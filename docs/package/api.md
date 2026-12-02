@@ -343,6 +343,47 @@ on the line. See [Curve fitting](../how-it-works/curve-fitting.md).
 Whether a cubic is a straight line (its handles within 0.15 px of the chord),
 and the point at parameter `t` (0–1).
 
+## Stickers
+
+### `sticker(result, options?)`, `stickerSvg(result, options?)`
+
+```ts
+type StickerShape = 'contour' | 'circle' | 'oval' | 'square' | 'rectangle'
+type StickerOptions = {
+  shape?: StickerShape   // default 'contour'
+  margin?: number        // px from the art to the cut; default 4% of the art's longer side
+  roundOff?: number      // contour: smallest inside-corner radius, px; default margin / 2
+  corners?: number       // square and rectangle: 0 sharp … 1 fully round; default 0
+  color?: string         // the backing's colour; default '#ffffff'
+  cutLine?: boolean      // also return the cut line
+  bleed?: number         // px the backing reaches past the cut line; default 0
+  background?: boolean   // leave out a background shape; default true
+}
+type StickerResult = {
+  backing: InlayPath     // the filled backing, drawn behind the art
+  cutLine?: string       // path data, with `cutLine`
+  box: { x: number; y: number; width: number; height: number }
+  art: InlayPath[]       // the shapes the backing was made for
+}
+
+function sticker(result: InlayResult, options?: StickerOptions): StickerResult
+function stickerSvg(result: InlayResult, options?: StickerOptions): string
+```
+
+A solid backing behind a trace, so it prints and cuts as one sticker. For a
+contour, the art's shapes (lines at their width) are drawn into a mask, their
+holes filled, the mask grown by `margin` and its tight inside corners rounded
+to `roundOff`, and the result traced, so the backing is one smooth path, one
+per object (objects closer than twice the margin share one). The other shapes
+are the smallest circle round the art, the smallest upright ellipse with its
+proportions, or its square or bounding rectangle, each `margin` out.
+
+A background (a filled shape at least 95% of the drawing's width and height)
+isn't art, so it is left out of both the backing and `art`. The backing can
+reach past the drawing's edges: `box` is its bounds, and `stickerSvg` uses it
+as the page, with the backing (`id="sticker-backing"`) first, the art, and the
+cut line (`id="cut-line"`, an unfilled hairline) on top.
+
 ## Path data
 
 ### `parsePath(d)`, `serializePath(subpaths)`

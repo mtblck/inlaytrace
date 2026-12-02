@@ -90,6 +90,10 @@ says what each does.
   rotational orders in an image, each scored by how much of the drawing
   matches (the app offers to enforce one at 95% or more).
 - `oklab(rgb)`: the perceptual colour space the palette and labelling use.
+- `sticker(result, options)` / `stickerSvg(…)`: a solid backing behind a trace,
+  so it prints and cuts as one sticker: the art's outline grown by a margin,
+  or a circle, oval, square or rectangle round it, with an optional cut line
+  and bleed.
 
 ## How it works
 
