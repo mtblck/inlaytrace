@@ -10,7 +10,8 @@ The image is decoded, traced, edited and exported in your browser. There is no
 upload, no server step and no third-party script. Tracing runs in
 a Web Worker; SVGO and paper.js are loaded from the same site, on first use.
 The site counts page views with Vercel Web Analytics (no cookies, nothing about
-your images), and sends page views, visits and finished traces and downloads to
+your images), and sends page views, visits and finished traces and downloads
+(and whether a download finished a guided trace or is a sticker) to
 mattblack.space's shared counter as daily totals (ADR 0002); the
 [privacy policy](https://inlaytrace.com/privacy/) lists what each records.
 
