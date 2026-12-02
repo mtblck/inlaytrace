@@ -16,6 +16,7 @@ import { checkGradient, normalizeHex } from './svg'
 import { addColors } from './colors'
 import { validOpacity, type Doc, type Edits } from './doc'
 import { checkCleanup } from './cleanup'
+import { checkSticker } from './sticker'
 
 const VERSION = 1
 export type SavedImage = { v: number; id: string; file: Blob; name: string }
@@ -157,5 +158,6 @@ export function checkEdits(x: unknown): Edits {
   const inDoc = new Set(doc?.paths.map((p) => p.id) ?? [])
   const hidden = ids(x.hidden).filter((i) => inDoc.has(i))
   const locked = ids(x.locked).filter((i) => inDoc.has(i))
-  return { inks: { recolor, removed }, doc, background, ...(cleanup?.length ? { cleanup } : {}), ...(hidden.length ? { hidden } : {}), ...(locked.length ? { locked } : {}) }
+  const sticker = checkSticker(x.sticker)
+  return { inks: { recolor, removed }, doc, background, ...(cleanup?.length ? { cleanup } : {}), ...(hidden.length ? { hidden } : {}), ...(locked.length ? { locked } : {}), ...(sticker ? { sticker } : {}) }
 }

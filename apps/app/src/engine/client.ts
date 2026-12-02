@@ -7,11 +7,12 @@
  * replaces whatever was waiting, and the worker only ever starts the latest.
  * Superseded requests resolve with `null` so callers can simply ignore them.
  */
+import type { StickerOptions } from 'inlaytrace'
 import type { Settings, TraceOptions } from './presets'
 import type { Candidate } from './targetSize'
 import type { WorkerRequest, WorkerResponse } from './worker'
 
-type Channel = 'trace' | 'optimize' | 'symmetry' | 'blur' | 'size'
+type Channel = 'trace' | 'optimize' | 'symmetry' | 'blur' | 'size' | 'sticker'
 type Pending = { request: WorkerRequest; resolve: (r: WorkerResponse | null) => void; progress?: (r: WorkerResponse) => void }
 
 export class TraceClient {
@@ -71,6 +72,11 @@ export class TraceClient {
     return this.send('size', request, (r) => r.type === 'progress' && progress(r.tried, r.best))
   }
 
+  /** A sticker's backing for the shapes as drawn (inlaytrace's `sticker`). */
+  sticker(width: number, height: number, paths: { d: string; fill: string; stroke?: number }[], options: StickerOptions) {
+    return this.send('sticker', { type: 'sticker', id: this.nextId++, width, height, paths: paths.map(({ d, fill, stroke }) => ({ d, fill, ...(stroke ? { stroke } : {}) })), options })
+  }
+
   optimize(svg: string) {
     return this.send('optimize', { type: 'optimize', id: this.nextId++, svg })
   }
@@ -93,9 +99,10 @@ export class TraceClient {
 
   private pump() {
     if (this.busy) return
-    // Traces first: an optimize of a stale trace is wasted work. Symmetry and
+    // Traces first: an optimize of a stale trace is wasted work; a sticker's
+    // backing goes into the SVG, so before the optimize too. Symmetry and
     // blur last: one is only needed once the Mirror tool opens, the other is a hint.
-    const channel = (['trace', 'optimize', 'symmetry', 'blur', 'size'] as const).find((c) => this.waiting.has(c))
+    const channel = (['trace', 'sticker', 'optimize', 'symmetry', 'blur', 'size'] as const).find((c) => this.waiting.has(c))
     if (!channel) return
     const next = this.waiting.get(channel)!
     this.waiting.delete(channel)

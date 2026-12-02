@@ -17,6 +17,7 @@
 import { checkGradient, gradientMarkup, moveGradient, normalizeHex, type Gradient, type Trace } from './svg'
 import { mapPoints, parsePath, serializePath, type Pt } from './pathdata'
 import type { CleanupOp } from './cleanup'
+import { isBackgroundPath, type StickerSettings, type StickerShapes } from './sticker'
 
 /**
  * `fill` is the path's colour; with `stroke` (a width in px) the path is
@@ -41,7 +42,7 @@ export type InkEdits = { recolor: Record<string, string>; removed: string[] }
  * locked one can't be selected, but both export as usual. They're edits, so
  * undo steps through them and the session keeps them.
  */
-export type Edits = { inks: InkEdits; doc: Doc | null; background: string | null; cleanup?: CleanupOp[]; hidden?: string[]; locked?: string[] }
+export type Edits = { inks: InkEdits; doc: Doc | null; background: string | null; cleanup?: CleanupOp[]; hidden?: string[]; locked?: string[]; sticker?: StickerSettings | null }
 /** `shaded`: every shape in it has a gradient, so its colour is an average, not one the tracer can merge. */
 export type Ink = { hex: string; count: number; shaded?: boolean }
 
@@ -150,26 +151,38 @@ export function visiblePaths(doc: Doc, inks: InkEdits, only?: string) {
  * The SVG to export. Nothing is drawn behind the paths unless a background is
  * set, so a removed colour leaves real transparency rather than a white box.
  */
-export function buildSvg(doc: Doc, inks: InkEdits = NO_INKS, only?: string, background: string | null = null): string {
+export function buildSvg(doc: Doc, inks: InkEdits = NO_INKS, only?: string, background: string | null = null, sticker: StickerShapes | null = null): string {
   const w = Number(doc.width) || 0
   const h = Number(doc.height) || 0
-  return svgOf(visiblePaths(doc, inks, only), { x: 0, y: 0, w, h }, background)
+  const view = sticker ? { x: sticker.box.x, y: sticker.box.y, w: sticker.box.width, h: sticker.box.height } : { x: 0, y: 0, w, h }
+  // A sticker is the art on its backing: the drawing's background shape isn't part of it.
+  const paths = visiblePaths(doc, inks, only)
+  return svgOf(sticker ? paths.filter((p) => !isBackgroundPath(p, w, h)) : paths, view, background, { w, h }, sticker)
 }
 
 /** Some of the paths as drawn (`ids`), on their own SVG cropped to `view`: one object of the drawing (#195). */
 export function buildSvgOf(doc: Doc, inks: InkEdits, ids: ReadonlySet<string>, view: { x: number; y: number; w: number; h: number }): string {
-  return svgOf(visiblePaths(doc, inks).filter((p) => ids.has(p.id)), view, null)
+  return svgOf(visiblePaths(doc, inks).filter((p) => ids.has(p.id)), view, null, view, null)
 }
 
-function svgOf(paths: ShownPath[], view: { x: number; y: number; w: number; h: number }, background: string | null): string {
+/** The cut line's colour: magenta, which cutters and print shops read as "cut here", never ink. */
+export const CUT_COLOR = '#ec008c'
+
+/**
+ * The shapes on a page `view`, with the background colour (`drawing` sized)
+ * behind them, and a sticker's backing behind that and its cut line on top.
+ */
+function svgOf(paths: ShownPath[], view: { x: number; y: number; w: number; h: number }, background: string | null, drawing: { w: number; h: number }, sticker: StickerShapes | null): string {
   const { w, h } = view
   const bg = background ? normalizeHex(background) : null
   const defs = paths.flatMap((p) => (p.gradient ? [gradientMarkup(p.gradient, gradientId(p.id))] : []))
   const body = [
     ...(defs.length ? ['<defs>', ...defs, '</defs>'] : []),
-    // First, so it sits behind every shape.
-    ...(bg ? [`<rect width="${w}" height="${h}" fill="${bg}"/>`] : []),
+    // First, so they sit behind every shape: the sticker's backing, then the background.
+    ...(sticker?.backing ? [`<path id="sticker-backing" d="${sticker.backing}" fill="${normalizeHex(sticker.fill) ?? '#ffffff'}"/>`] : []),
+    ...(bg ? [`<rect width="${drawing.w}" height="${drawing.h}" fill="${bg}"/>`] : []),
     ...grouped(paths),
+    ...(sticker?.cut ? [`<path id="cut-line" d="${sticker.cut}" fill="none" stroke="${CUT_COLOR}" stroke-width="1" vector-effect="non-scaling-stroke"/>`] : []),
   ].join('\n')
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${view.x} ${view.y} ${w} ${h}">\n${body}\n</svg>\n`
 }

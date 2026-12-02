@@ -21,7 +21,23 @@ export const convert = (v: number, from: Unit, to: Unit) => (v * PT[from]) / PT[
 export type ExportSize = { width: number; height: number; unit: Unit }
 
 /** Shapes as drawn: colour already resolved (recolours applied, removed inks gone). */
-export type Drawable = { width: number; height: number; background: string | null; paths: { d: string; fill: string; stroke?: number; gradient?: Gradient }[] }
+export type Drawable = {
+  width: number
+  height: number
+  background: string | null
+  paths: { d: string; fill: string; stroke?: number; gradient?: Gradient }[]
+  /** A sticker: its backing (behind the background and every shape), its cut line (on top), and the page, its box, which can reach past the drawing. */
+  sticker?: { backing: string; fill: string; cut: string | null; box: { x: number; y: number; width: number; height: number } } | null
+}
+
+/** The page a drawing is placed on: the sticker's box, or the drawing itself. */
+const pageOf = (d: Drawable) => d.sticker?.box ?? { x: 0, y: 0, width: d.width, height: d.height }
+
+/** The cut line in PDF and EPS: magenta, a hairline. */
+const CUT_RGB = [236 / 255, 0, 140 / 255]
+const CUT_PT = 0.25
+/** The cut line's DXF layer (colour 6, magenta). */
+const CUT_LAYER = 'CUT'
 
 const fmt = (n: number) => {
   const r = Math.round(n * 1000) / 1000
@@ -116,11 +132,20 @@ export function shadingOf(g: Gradient): string {
 const invertible = (t?: number[]) => !t || Math.abs(t[0] * t[3] - t[1] * t[2]) > 1e-9
 
 function body(drawing: Drawable, wPt: number, hPt: number, ops: Ops) {
-  const sx = wPt / drawing.width
-  const sy = hPt / drawing.height
-  const map = (x: number, y: number): [number, number] => [x * sx, hPt - y * sy]
+  const page = pageOf(drawing)
+  const sx = wPt / page.width
+  const sy = hPt / page.height
+  const map = (x: number, y: number): [number, number] => [(x - page.x) * sx, hPt - (y - page.y) * sy]
   const parts: string[] = []
-  if (drawing.background) parts.push(`${ops.color(rgb(drawing.background))}\n${['0 0', `${fmt(wPt)} 0`, `${fmt(wPt)} ${fmt(hPt)}`, `0 ${fmt(hPt)}`].map((q, i) => `${q} ${i ? ops.l : ops.m}`).join('\n')}\n${ops.h}\n${ops.fill}`)
+  const sticker = drawing.sticker
+  if (sticker?.backing) {
+    const geometry = pathOps(sticker.backing, map, ops)
+    if (geometry) parts.push(`${ops.color(rgb(sticker.fill))}\n${geometry}\n${ops.fill}`)
+  }
+  if (drawing.background) {
+    const corners = [map(0, 0), map(drawing.width, 0), map(drawing.width, drawing.height), map(0, drawing.height)]
+    parts.push(`${ops.color(rgb(drawing.background))}\n${corners.map(([x, y], i) => `${fmt(x)} ${fmt(y)} ${i ? ops.l : ops.m}`).join('\n')}\n${ops.h}\n${ops.fill}`)
+  }
   for (const path of drawing.paths) {
     const geometry = pathOps(path.d, map, ops)
     if (!geometry) continue
@@ -129,8 +154,12 @@ function body(drawing: Drawable, wPt: number, hPt: number, ops: Ops) {
     else if (path.gradient && invertible(path.gradient.transform)) {
       // Gradient space → drawing pixels (its transform) → points (map).
       const [a, b, c, d, e, f] = path.gradient.transform ?? [1, 0, 0, 1, 0, 0]
-      parts.push(ops.shade(geometry, [sx * a, -sy * b, sx * c, -sy * d, sx * e, hPt - sy * f], shadingOf(path.gradient)))
+      parts.push(ops.shade(geometry, [sx * a, -sy * b, sx * c, -sy * d, sx * (e - page.x), hPt - sy * (f - page.y)], shadingOf(path.gradient)))
     } else parts.push(`${ops.color(rgb(path.fill))}\n${geometry}\n${ops.fill}`)
+  }
+  if (sticker?.cut) {
+    const geometry = pathOps(sticker.cut, map, ops)
+    if (geometry) parts.push(`${ops.strokeStyle(CUT_RGB, CUT_PT)}\n${geometry}\n${ops.stroke}`)
   }
   return parts.join('\n')
 }
@@ -290,11 +319,15 @@ export function flattenCubic(a: { x: number; y: number }, b: { x: number; y: num
  * polylines; a cutter cuts holes as their own loops.
  */
 export function buildDxf(drawing: Drawable, size: ExportSize): string {
-  const sx = size.width / drawing.width
-  const sy = size.height / drawing.height
-  const map = (p: { x: number; y: number }) => [p.x * sx, size.height - p.y * sy]
-  const layers = [...new Set(drawing.paths.map((p) => p.fill))]
-  const layerName = (hex: string) => `INK_${hex.slice(1).toUpperCase()}`
+  const page = pageOf(drawing)
+  const sx = size.width / page.width
+  const sy = size.height / page.height
+  const map = (p: { x: number; y: number }) => [(p.x - page.x) * sx, size.height - (p.y - page.y) * sy]
+  const layerName = (hex: string) => (hex === CUT_LAYER ? CUT_LAYER : `INK_${hex.slice(1).toUpperCase()}`)
+  // A sticker's backing on its colour's layer, first; its cut line on a CUT layer of its own, last.
+  const sticker = drawing.sticker
+  const paths = [...(sticker?.backing ? [{ d: sticker.backing, fill: sticker.fill }] : []), ...drawing.paths, ...(sticker?.cut ? [{ d: sticker.cut, fill: CUT_LAYER }] : [])]
+  const layers = [...new Set(paths.map((p) => p.fill))]
   const out: (string | number)[] = []
   const g = (code: number, value: string | number) => out.push(code, value)
   // Header: units for programs that read them ($INSUNITS: 1 in, 4 mm; 0 unitless for px and pt).
@@ -320,7 +353,7 @@ export function buildDxf(drawing: Drawable, size: ExportSize): string {
     g(0, 'LAYER')
     g(2, layerName(hex))
     g(70, 0)
-    g(62, nearestAci(hex))
+    g(62, hex === CUT_LAYER ? 6 : nearestAci(hex))
     g(6, 'CONTINUOUS')
   }
   g(0, 'ENDTAB')
@@ -328,7 +361,7 @@ export function buildDxf(drawing: Drawable, size: ExportSize): string {
   g(0, 'SECTION')
   g(2, 'ENTITIES')
   const tol = DXF_TOLERANCE
-  for (const path of drawing.paths) {
+  for (const path of paths) {
     for (const s of parsePath(path.d)) {
       const n = s.nodes
       if (n.length < 2 && !(s.closed && n.length)) continue

@@ -39,6 +39,7 @@ import {
   restoreInk,
   shownFill,
   visiblePaths,
+  type Doc,
   type Edits,
 } from './lib/doc'
 import { push, redo, startHistory, undo, type History } from './lib/history'
@@ -74,6 +75,8 @@ import { CLEAN_TOOLS, EDIT_TOOLS, ModeSwitch, ToolRail, useWide, type WorkMode }
 import { Dock, DOCK_ICON, MoreMenu, type DockSlot } from './components/Dock'
 import { clearSession, loadSession, newSessionId, saveImage, saveState } from './lib/session'
 import { buildDxf, buildEps, buildPdf, pngPixels, withSize, type ExportSize } from './lib/vectorExport'
+import { artSide, isBackgroundPath, marginLabel, pageSize, stickerOptions, withoutCutLine, type StickerShapes } from './lib/sticker'
+import { StickerPanel } from './components/Sticker'
 import { IconButton, KeyboardIcon, MoonIcon, RedoIcon, SunIcon, UndoIcon } from './components/IconButton'
 import { EditPanel } from './components/EditPanel'
 import { Support, SUPPORT_URL } from './components/Support'
@@ -678,8 +681,38 @@ export default function App() {
   // into a stale trace.
   const traced = useMemo(() => (trace ? docFromTrace(trace) : null), [trace])
   const doc = traced ? docOf(edits, traced) : null
-  const svg = useMemo(() => (doc ? buildSvg(doc, edits.inks, undefined, edits.background) : ''), [doc, edits.inks, edits.background])
   const shown = useMemo(() => (doc ? visiblePaths(doc, edits.inks) : []), [doc, edits.inks])
+  /** The size every export uses, for the drawing itself (a sticker's page grows round it). */
+  const size: ExportSize = useMemo(
+    () => (exportSize && doc ? { ...exportSize, height: (exportSize.width * doc.height) / doc.width } : { width: doc?.width ?? 0, height: doc?.height ?? 0, unit: 'px' }),
+    [exportSize, doc?.width, doc?.height], // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
+  // ---- Sticker: a backing behind the drawing, worked out in the worker ------
+  const stickerSettings = edits.sticker ?? null
+  const side = useMemo(() => (doc ? artSide(shown, doc.width, doc.height) : 0), [doc, shown])
+  const stickerOpts = useMemo(
+    () => (stickerSettings && doc && side > 0 ? stickerOptions(stickerSettings, side, doc.width, size) : null),
+    [stickerSettings, doc, side, size], // eslint-disable-line react-hooks/exhaustive-deps
+  )
+  const [stickerShapes, setStickerShapes] = useState<{ for: Doc; shapes: StickerShapes } | null>(null)
+  useEffect(() => {
+    if (!stickerOpts || !doc || !traced) return
+    let live = true
+    const timer = setTimeout(async () => {
+      const res = await client.sticker(doc.width, doc.height, shown, stickerOpts)
+      if (live && res?.type === 'sticker') setStickerShapes({ for: traced, shapes: { backing: res.backing, fill: res.fill, cut: res.cut, box: res.box } })
+    }, 60)
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [client, doc, traced, shown, stickerOpts])
+  // The last backing worked out for this trace, while a newer one is on its way; none for another image's.
+  const sticker = stickerOpts && stickerShapes?.for === traced && stickerShapes.shapes.backing ? stickerShapes.shapes : null
+  const svg = useMemo(() => (doc ? buildSvg(doc, edits.inks, undefined, edits.background, sticker) : ''), [doc, edits.inks, edits.background, sticker])
+  /** The drawing's colours, commonest first, offered for the backing. */
+  const stickerInks = useMemo(() => [...new Set(shown.filter((p) => !p.stroke).map((p) => p.fill))], [shown])
   // Hidden shapes aren't drawn and locked ones can't be picked (#209); both still export.
   const hiddenSet = useMemo(() => new Set(edits.hidden ?? []), [edits.hidden])
   const lockedSet = useMemo(() => new Set(edits.locked ?? []), [edits.locked])
@@ -1367,29 +1400,30 @@ export default function App() {
   const stats = freshStats ?? (keptStats?.source === source ? keptStats.stats : null)
 
   // ---- Export -------------------------------------------------------------
-  const size: ExportSize = exportSize && doc ? { ...exportSize, height: (exportSize.width * doc.height) / doc.width } : { width: doc?.width ?? 0, height: doc?.height ?? 0, unit: 'px' }
+  /** The page every export is: the drawing at the export size, or with a sticker, its box at the same scale. */
+  const page = doc ? pageSize(size, doc, sticker?.box) : size
   /** The optimised SVG at the export size. */
-  const finalSvg = async () => withSize(fresh ?? (await optimizeHere(svg)), size)
+  const finalSvg = async () => withSize(fresh ?? (await optimizeHere(svg)), page)
 
   const download = async () => save(new Blob([await finalSvg()], { type: 'image/svg+xml' }), `${source!.name}.svg`)
 
   /** What PDF and EPS draw: the shapes as shown, with the background. */
-  const drawable = () => ({ width: doc!.width, height: doc!.height, background: edits.background ? normalizeHex(edits.background) : null, paths: visiblePaths(doc!, edits.inks) })
-  const downloadPdf = () => save(new Blob([buildPdf(drawable(), size, source!.name) as BlobPart], { type: 'application/pdf' }), `${source!.name}.pdf`)
-  const downloadDxf = () => save(new Blob([buildDxf(drawable(), size)], { type: 'application/dxf' }), `${source!.name}.dxf`)
+  const drawable = () => ({ width: doc!.width, height: doc!.height, background: edits.background ? normalizeHex(edits.background) : null, paths: visiblePaths(doc!, edits.inks), sticker })
+  const downloadPdf = () => save(new Blob([buildPdf(drawable(), page, source!.name) as BlobPart], { type: 'application/pdf' }), `${source!.name}.pdf`)
+  const downloadDxf = () => save(new Blob([buildDxf(drawable(), page)], { type: 'application/dxf' }), `${source!.name}.dxf`)
   /** The colours as drawn (#192), so a designer can take the palette into other tools. */
   const downloadSwatches = (format: SwatchFormat) => {
     const f = swatchFile(format, swatchColors(shown, edits.background), source!.name)
     save(new Blob([f.data as BlobPart], { type: f.type }), `${source!.name}-swatches.${f.ext}`)
   }
-  const downloadEps = () => save(new Blob([buildEps(drawable(), size, source!.name)], { type: 'application/postscript' }), `${source!.name}.eps`)
+  const downloadEps = () => save(new Blob([buildEps(drawable(), page, source!.name)], { type: 'application/postscript' }), `${source!.name}.eps`)
   /** A PNG rendered by the browser from the SVG, at the export size × scale (px) or at a dpi (physical units). */
   const downloadPng = async (scale: number, dpi: number) => {
-    const { width, height } = pngPixels(size, scale, dpi)
+    const { width, height } = pngPixels(page, scale, dpi)
     setPngError(null)
     if (width * height > MAX_PNG_PIXELS) return setPngError(`${width} × ${height} is larger than browsers can draw. Choose a smaller size or resolution.`)
     const img = new Image()
-    img.src = URL.createObjectURL(new Blob([withSize(fresh ?? (await optimizeHere(svg)), { width, height, unit: 'px' })], { type: 'image/svg+xml' }))
+    img.src = URL.createObjectURL(new Blob([withSize(withoutCutLine(fresh ?? (await optimizeHere(svg))), { width, height, unit: 'px' })], { type: 'image/svg+xml' }))
     try {
       await img.decode()
       const canvas = document.createElement('canvas')
@@ -1842,7 +1876,7 @@ export default function App() {
                   )}
                   <Canvas
                     imageUrl={(traceSource ?? source).url}
-                    paths={drawn}
+                    paths={sticker ? drawn.filter((p) => !isBackgroundPath(p, doc!.width, doc!.height)) : drawn}
                     locked={lockedSet}
                     width={doc!.width}
                     height={doc!.height}
@@ -1854,6 +1888,7 @@ export default function App() {
                     tool={tool}
                     overlays={overlays}
                     background={edits.background}
+                    sticker={sticker}
                     selectedIds={selectedIds}
                     selectedNodes={selectedNodes}
                     axis={axis}
@@ -2146,6 +2181,15 @@ export default function App() {
               the top of the panel keeps Download in reach. Nothing to export before an image is open. */}
           {source && (
             <div id="export" className="scroll-mt-4 border-t border-rule bg-paper px-5 py-4" data-phone="export">
+              {doc && (
+                <StickerPanel
+                  sticker={stickerSettings}
+                  onChange={(next, key) => commit((e) => ({ ...e, sticker: next }), key ?? null)}
+                  inks={stickerInks}
+                  marginLabel={stickerSettings ? marginLabel(stickerSettings, side, doc.width, size) : ''}
+                  busy={!!stickerOpts && !sticker}
+                />
+              )}
               <dl className="mb-3 grid grid-cols-3 gap-2">
                 <Stat label="Paths" value={stats ? stats.paths.toLocaleString() : '—'} />
                 <Stat label="Nodes" value={stats ? stats.nodes.toLocaleString() : '—'} />

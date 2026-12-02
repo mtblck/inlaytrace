@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react'
-import type { ShownPath } from '../lib/doc'
+import { CUT_COLOR, type ShownPath } from '../lib/doc'
+import type { StickerShapes } from '../lib/sticker'
 import { turnRadius, turnSlice, type Axis } from '../lib/mirror'
 import { isSmooth, parsePath, type NodePart, type NodeRef, type Pt, type Subpath } from '../lib/pathdata'
 import { angleAt, HANDLE_SET, handlePoint, hasRef, normRect, pathBounds, rotateAbout, scaleFromHandle, translate, union, type Affine, type Box, type Handle } from '../lib/transform'
@@ -35,6 +36,8 @@ type Props = {
   overlays: Overlays
   /** Drawn behind every shape, as it will be exported; null is transparent. */
   background: string | null
+  /** A sticker's backing, behind the background, and its cut line; its box can reach past the drawing, and the fit makes room for it. */
+  sticker?: StickerShapes | null
   /** Selected shapes. In the Nodes tool only the first is edited. */
   selectedIds: string[]
   /** Selected nodes of the shape being edited with the Nodes tool. */
@@ -101,6 +104,9 @@ export function Canvas(props: Props) {
   const matRef = useRef<HTMLDivElement>(null)
   const overlayRef = useRef<SVGSVGElement>(null)
   const [fit, setFit] = useState({ w: 0, h: 0 })
+  // How far a sticker's backing reaches past the drawing, each way (the larger side), in SVG units.
+  const stickerBox = props.sticker?.box
+  const reach = stickerBox ? { x: Math.max(0, -stickerBox.x, stickerBox.x + stickerBox.width - width), y: Math.max(0, -stickerBox.y, stickerBox.y + stickerBox.height - height) } : { x: 0, y: 0 }
   const [view, setView] = useState({ w: 0, h: 0 })
   const [split, setSplit] = useState(50)
   const drag = useRef<
@@ -133,7 +139,8 @@ export function Canvas(props: Props) {
       const pad = 32
       const availW = Math.max(0, mat.clientWidth - pad * 2)
       const availH = Math.max(0, mat.clientHeight - pad * 2)
-      const scale = Math.min(availW / width, availH / height)
+      // A sticker's backing reaches past the drawing: fit both, the drawing centred.
+      const scale = Math.min(availW / (width + 2 * reach.x), availH / (height + 2 * reach.y))
       setFit({ w: Math.floor(width * scale), h: Math.floor(height * scale) })
       setView({ w: mat.clientWidth, h: mat.clientHeight })
     }
@@ -141,7 +148,7 @@ export function Canvas(props: Props) {
     const ro = new ResizeObserver(measure)
     ro.observe(mat)
     return () => ro.disconnect()
-  }, [width, height])
+  }, [width, height, reach.x, reach.y])
 
   const fitScale = fit.w > 0 && props.naturalWidth > 0 ? fit.w / props.naturalWidth : 1
   const scale = effective(zoom, fitScale)
@@ -152,8 +159,10 @@ export function Canvas(props: Props) {
   // under the cursor instead of snapping to the edge. At fit or below it is
   // simply centred.
   const zoomedIn = scale > fitScale * 1.001
-  const padX = zoomedIn ? Math.max(32, Math.round(view.w / 2)) : 32
-  const padY = zoomedIn ? Math.max(32, Math.round(view.h / 2)) : 32
+  const stickerPadX = width > 0 ? Math.ceil((reach.x * w) / width) : 0
+  const stickerPadY = height > 0 ? Math.ceil((reach.y * h) / height) : 0
+  const padX = zoomedIn ? Math.max(32 + stickerPadX, Math.round(view.w / 2)) : 32 + stickerPadX
+  const padY = zoomedIn ? Math.max(32 + stickerPadY, Math.round(view.h / 2)) : 32 + stickerPadY
   // SVG units per screen pixel.
   const unit = w > 0 ? width / w : 1
 
@@ -515,7 +524,8 @@ export function Canvas(props: Props) {
       >
         <div
           ref={sheetRef}
-          className="checker relative shadow-[0_0_0_1px_var(--c-rule)] select-none"
+          // A sticker sits on the mat: no checks or sheet edge round it, as its backing reaches past them.
+          className={`relative select-none ${props.sticker && mode === 'vector' ? '' : 'checker shadow-[0_0_0_1px_var(--c-rule)]'}`}
           // Touch scrolls the page unless something on the canvas is draggable:
           // a selected shape's nodes or the mirror axis. The split handle opts
           // out on its own.
@@ -542,12 +552,16 @@ export function Canvas(props: Props) {
               clipPath: mode === 'split' ? `inset(0 0 0 ${split}%)` : undefined,
               mixBlendMode: mode === 'difference' ? 'difference' : undefined,
               pointerEvents: 'none',
+              // A sticker's backing reaches past the sheet.
+              overflow: props.sticker ? 'visible' : undefined,
             }}
           >
+            {props.sticker && <path d={props.sticker.backing} fill={props.sticker.fill} data-sticker="" />}
             {props.background && <rect width={width} height={height} fill={props.background} data-background="" />}
             {props.paths.map((p) => (
               <VectorPath key={p.id} id={p.id} d={p.d} fill={p.fill} stroke={p.stroke} gradient={p.gradient} opacity={p.opacity} />
             ))}
+            {props.sticker?.cut && <path d={props.sticker.cut} fill="none" stroke={CUT_COLOR} strokeWidth={1.5} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" data-cut-line="" />}
           </svg>
 
           {/* Everything interactive or editorial. Never exported. */}
