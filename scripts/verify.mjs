@@ -1422,6 +1422,44 @@ if (process.env.FIXTURE) {
   await bt.close()
 }
 
+// ---- Guided trace: a look by eye, tidy up, a sticker --------------------------------
+{
+  const gd = await newPage({ width: 1440, height: 900 })
+  const guideUrl = new URL(url)
+  guideUrl.searchParams.set('guide', '')
+  await gd.goto(guideUrl.href)
+  const dialog = gd.locator('dialog[data-guide]')
+  await dialog.waitFor()
+  check(!new URL(gd.url()).searchParams.has('guide'), '?guide opens the guided trace, and leaves the URL')
+  await dialog.getByRole('button', { name: 'Try a sample' }).click()
+  await gd.locator('dialog[data-guide="look"]').waitFor()
+  await gd.waitForFunction(() => document.querySelectorAll('[data-look] img').length >= 4, null, { timeout: 30_000 })
+  check((await dialog.getByRole('radio', { name: /Flat colours/ }).getAttribute('aria-checked')) === 'true', 'each look is traced to pick from, and the sample starts on Flat colours (its best guess)')
+  await dialog.getByRole('button', { name: 'Next: tidy it up' }).click()
+  await traced(gd)
+  await retrace(gd, () => dialog.getByRole('button', { name: 'More colours' }).click())
+  check(await dialog.getByText('9', { exact: true }).isVisible(), 'Tidy up re-traces as its choices change (8 colours → 9)')
+  await dialog.getByRole('button', { name: 'Next: finish' }).click()
+  await dialog.getByRole('radio', { name: 'Sticker' }).click()
+  await dialog.getByRole('switch', { name: /Add a cut line/ }).check()
+  await gd.waitForFunction(() => !document.querySelector('dialog[data-guide] button:disabled'), null, { timeout: 30_000 })
+  const [dl] = await Promise.all([gd.waitForEvent('download'), dialog.getByRole('button', { name: 'Download SVG' }).click()])
+  const svg = readFileSync(await dl.path(), 'utf8')
+  check(svg.includes('sticker-backing') && svg.includes('cut-line'), 'the guide downloads a sticker with its backing and cut line')
+  await dialog.getByRole('button', { name: 'Open in the full app' }).click()
+  check((await dialog.count()) === 0 && (await gd.getByRole('switch', { name: /^Sticker/ }).isChecked()), 'Open in the full app closes it, with the sticker on in the panel')
+  // Don't guide me next time keeps ?guide shut.
+  // The panel is scrolled down to the export column: click it where it is.
+  await gd.locator('[data-section="what-is-it"] [data-guide-me]').evaluate((b) => b.click())
+  await dialog.getByRole('button', { name: '← Back' }).click()
+  await dialog.getByLabel('Don’t guide me next time').check()
+  await dialog.getByRole('button', { name: 'Close the guide' }).click()
+  await gd.goto(guideUrl.href)
+  await traced(gd)
+  check((await dialog.count()) === 0, 'Don’t guide me next time keeps the landing page’s link from opening it again')
+  await gd.close()
+}
+
 // ---- Target size: search the settings for a file that fits -------------------
 {
   const ts = await newPage({ width: 1440, height: 900 })
