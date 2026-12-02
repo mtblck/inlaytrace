@@ -31,6 +31,10 @@ type Props = {
   settings: Settings
   /** Whether a look was chosen for this image; until one is, the guide picks its best guess. */
   presetPicked: boolean
+  /** Start an image opened here on a look, with the guide's defaults (Remove blur, and AI upscaling when small). */
+  onGuideStart: (id: PresetId) => void
+  /** Small enough for AI upscaling (under 512 px). */
+  smallImage: boolean
   onPreset: (id: PresetId) => void
   onSettings: (next: Settings) => void
   /** The drawing as traced, without a sticker (for comparing), and as it will download. */
@@ -288,11 +292,11 @@ function LookStep(props: Props & { source: Source; guessable: boolean }) {
   const chosen = lookOf(props.settings.preset).id
   const [more, setMore] = useState(MORE_LOOKS.some((l) => l.id === chosen))
   // An image opened here starts on the best guess, until a look is chosen for it.
-  const { presetPicked, onPreset, settings, guessable } = props
+  const { presetPicked, onGuideStart, guessable } = props
   const guess = previews?.guess
   useEffect(() => {
-    if (guessable && guess && !presetPicked && settings.preset !== guess) onPreset(guess)
-  }, [guessable, guess, presetPicked, settings.preset, onPreset])
+    if (guessable && guess && !presetPicked) onGuideStart(guess)
+  }, [guessable, guess, presetPicked, onGuideStart])
   const card = (l: (typeof LOOKS)[number]) => (
     <LookCard key={l.id} look={l} svg={previews?.svgs[l.id]} on={chosen === l.id} best={guess === l.id} onPick={() => chosen !== l.id && props.onPreset(l.id)} />
   )
@@ -459,6 +463,19 @@ function TidyStep(props: Props) {
   const background = props.background && (
     <Toggle label="Remove the background" hint="The colour behind the drawing goes, so it’s see-through." checked={props.background.removed} onChange={props.onBackground} />
   )
+  // Clean-up before tracing, as the full app's Prepare offers them: on by default for an image opened here.
+  const blurOk = look.id === 'logo' || look.id === 'illustration'
+  const sharpen =
+    look.id === 'pixel' || (!props.smallImage && !blurOk) ? null : (
+      <div className="space-y-4 border-b border-rule pb-4">
+        {props.smallImage && (
+          <Toggle label="Upscale 4× with AI" hint="A small image is sharpened and enlarged before tracing, so edges come out clean. Downloads a 4.9 MB model once." checked={s.aiUpscale} onChange={(on) => set('aiUpscale', on)} />
+        )}
+        {blurOk && (
+          <Toggle label="Remove blur" hint="Works out the flat shapes behind a soft photo or enlarged copy, so they don’t trace with a halo. Leaves a sharp image as it is." checked={s.deblur} onChange={(on) => set('deblur', on)} />
+        )}
+      </div>
+    )
   let controls: ReactNode
   if (look.id === 'logo')
     controls = (
@@ -530,6 +547,7 @@ function TidyStep(props: Props) {
           <h3 className="mt-1 text-[21px] font-semibold">Tidy it up</h3>
           <p className="mt-1 text-[13.5px] text-ink-muted">Drag the handle to compare. Each change re-traces in a moment.</p>
         </div>
+        {sharpen}
         {controls}
         {props.prepError && (
           <p role="alert" className="text-[12.5px] text-mark">

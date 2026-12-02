@@ -1653,7 +1653,8 @@ export default function App() {
   const blurry = smoothable && !!base && blurOf?.source === base && blurOf.px > BLURRY
   const suggestPoster = photo && !presetPicked && settings.preset !== 'photo'
 
-  const choosePreset = (id: PresetId) => {
+  /** `extra`: settings to set with it, over what a preset keeps (the guided trace's defaults). */
+  const choosePreset = (id: PresetId, extra: Partial<Settings> = {}) => {
     setPresetPicked(true)
     const next = settingsFor(id)
     // Reset (the same preset again) puts the sliders back but keeps merges:
@@ -1671,7 +1672,7 @@ export default function App() {
     next.ownColors = settings.ownColors
     next.useOwnColors = settings.useOwnColors
     if (isInk(id) && source && hasDarkBackground(source)) next.lightInk = true
-    changeSettings(next)
+    changeSettings({ ...next, ...extra })
   }
 
   const { theme, toggle } = useTheme()
@@ -1836,6 +1837,10 @@ export default function App() {
           onSample={openSample}
           settings={settings}
           presetPicked={presetPicked}
+          // An image opened in the guide starts on its best guess with the clean-up steps on:
+          // AI upscaling for a small image, and Remove blur (which leaves a sharp image alone).
+          onGuideStart={(id) => choosePreset(id, { deblur: true, aiUpscale: !!source && !source.svg && Math.max(source.bitmap.width, source.bitmap.height) < UPSCALE_BELOW })}
+          smallImage={!!source && Math.max(source.bitmap.width, source.bitmap.height) < UPSCALE_BELOW}
           onPreset={choosePreset}
           onSettings={changeSettings}
           plainSvg={plainSvg}

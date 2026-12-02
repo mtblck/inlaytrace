@@ -47,6 +47,10 @@ An SVG opened to edit, or several images at once, close it.
 
    *Edges* is Sharp (±0.5 px), the preset's own, or Smooth (±1.75 px); *Tiny
    bits* is Keep (0), the preset's own, or Tidier (2.5 times it, at least 8).
+   Above them, for an image opened in the guide, the clean-up steps start on:
+   **Upscale 4× with AI** for an image under 512 px (every look but Pixel art)
+   and **Remove blur** for Flat colours and Smooth colours, which leaves a
+   sharp image as it is. Either can be turned off.
    *Set text in a font* is the full app's Recognise text: lettering is read and
    redrawn in the closest matching font, and the guide says which it used.
 
