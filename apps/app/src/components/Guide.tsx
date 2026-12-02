@@ -1,0 +1,578 @@
+/**
+ * The guided trace: a dialog over the app that walks a beginner through four
+ * steps (an image, a look, a little tidying, a finish) with real traces at
+ * every step. It is a view over the app's own settings and edits, so whatever
+ * is chosen here is what the full app shows when the guide closes.
+ */
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { TraceClient } from '../engine/client'
+import { toTraceOptions, type PresetId, type Settings } from '../engine/presets'
+import { chosenEdge, chosenInk, chosenSpeck, COLOUR_RANGE, edgeChoices, guessLook, INK_CHOICES, lookOf, LOOKS, MORE_LOOKS, previewSettings, speckChoices, type Choice } from '../lib/guide'
+import { hasDarkBackground, looksLikePhoto, pixelsOf, type Source } from '../lib/image'
+import { MARGINS, STICKER_DEFAULTS, type StickerSettings } from '../lib/sticker'
+import { formatBytes } from '../lib/svg'
+import { ColourPicker, ShapePicker } from './Sticker'
+
+export type GuideStep = 'image' | 'look' | 'tidy' | 'finish'
+const STEPS: { id: GuideStep; label: string }[] = [
+  { id: 'image', label: 'Image' },
+  { id: 'look', label: 'Look' },
+  { id: 'tidy', label: 'Tidy up' },
+  { id: 'finish', label: 'Finish' },
+]
+
+type Props = {
+  source: Source | null
+  /** Opening or tracing the first time: nothing to show yet. */
+  loading: boolean
+  error: string | null
+  onChoose: () => void
+  onSample: () => void
+  settings: Settings
+  /** Whether a look was chosen for this image; until one is, the guide picks its best guess. */
+  presetPicked: boolean
+  onPreset: (id: PresetId) => void
+  onSettings: (next: Settings) => void
+  /** The drawing as traced, without a sticker (for comparing), and as it will download. */
+  plainSvg: string
+  svg: string
+  /** The trace is being worked on. */
+  working: boolean
+  stats: { paths: number; bytes: number } | null
+  /** The drawing's background colour (a shape filling it), and whether it is removed. */
+  background: { hex: string; removed: boolean } | null
+  onBackground: (remove: boolean) => void
+  inks: string[]
+  sticker: StickerSettings | null
+  onSticker: (s: StickerSettings | null, key?: string) => void
+  marginLabel: string
+  stickerBusy: boolean
+  onDownload: (kind: 'svg' | 'png' | 'pdf') => void
+  /** The app asking before a change that discards shape edits, shown here since the guide covers the app. */
+  confirm: { message: string; confirm: string } | null
+  onConfirm: (yes: boolean) => void
+  skipNextTime: boolean
+  onSkipNextTime: (skip: boolean) => void
+  onClose: () => void
+}
+
+/** An object URL for an SVG string, revoked when it changes. */
+function useSvgUrl(svg: string) {
+  const url = useMemo(() => (svg ? URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })) : ''), [svg])
+  useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url])
+  return url
+}
+
+export function Guide(props: Props) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const { source } = props
+  const [step, setStep] = useState<GuideStep>(source ? 'look' : 'image')
+  useEffect(() => {
+    const d = ref.current
+    if (d && !d.open) d.showModal()
+  }, [])
+  // A new image moves on to choosing a look.
+  const seen = useRef(source)
+  useEffect(() => {
+    if (source && source !== seen.current) setStep('look')
+    seen.current = source
+  }, [source])
+  const at = STEPS.findIndex((s) => s.id === step)
+  const go = (s: GuideStep) => {
+    setStep(s)
+    ref.current?.querySelector('[data-guide-body]')?.scrollTo({ top: 0 })
+  }
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby="guide-title"
+      onCancel={(e) => {
+        e.preventDefault()
+        props.onClose()
+      }}
+      className="m-0 flex h-full max-h-none w-full max-w-none flex-col overflow-hidden bg-paper p-0 text-ink backdrop:bg-ink/40 sm:m-auto sm:h-[min(800px,calc(100dvh-48px))] sm:w-[min(1180px,calc(100vw-48px))] sm:rounded-2xl sm:border sm:border-rule sm:shadow-2xl"
+      data-guide={step}
+    >
+      <header className="flex shrink-0 items-center gap-3 border-b border-rule px-4 py-3 sm:px-6">
+        <h2 id="guide-title" className="flex items-center gap-2 text-[17px] font-semibold sm:text-[19px]">
+          <svg className="logo-mark size-5" viewBox="0 0 128 128" aria-hidden="true">
+            <path className="logo-mark-square" d="M0 0H128V56A72 72 0 0 0 56 128H0Z" />
+            <path d="M128 56V128H56A72 72 0 0 1 128 56Z" fill="#f2c230" />
+          </svg>
+          Guided trace
+        </h2>
+        <ol className="ml-4 hidden items-center gap-1 text-[13.5px] md:flex" aria-label="Steps">
+          {STEPS.map((s, i) => (
+            <li key={s.id} className="flex items-center gap-1" aria-current={i === at ? 'step' : undefined}>
+              {i > 0 && <span className="mx-1 h-px w-4 bg-rule" aria-hidden="true" />}
+              <span className={`flex items-center gap-1.5 rounded-full px-2 py-1 ${i === at ? 'bg-paper-sunk font-semibold text-ink' : 'text-ink-muted'}`}>
+                <span className={`grid size-5 place-items-center rounded-full text-[11px] ${i < at ? 'bg-accent text-paper' : i === at ? 'bg-[#f2c230] text-[#1b1b1b]' : 'border border-rule'}`}>{i < at ? '✓' : i + 1}</span>
+                {s.label}
+              </span>
+            </li>
+          ))}
+        </ol>
+        <span className="num md:hidden">
+          Step {at + 1} of {STEPS.length}
+        </span>
+        <div className="flex-1" />
+        <button className="hidden text-[13.5px] font-medium text-accent hover:underline sm:block" onClick={props.onClose}>
+          Skip to the full app →
+        </button>
+        <button className="grid size-8 place-items-center rounded-md text-[20px] leading-none text-ink-muted hover:bg-paper-sunk hover:text-ink" onClick={props.onClose} aria-label="Close the guide">
+          ×
+        </button>
+      </header>
+
+      {props.confirm && (
+        <div role="alertdialog" aria-labelledby="guide-confirm" className="shrink-0 border-b border-rule bg-accent-dim px-4 py-3 sm:px-6">
+          <p id="guide-confirm" className="text-[13.5px]">
+            {props.confirm.message}
+          </p>
+          <div className="mt-2 flex gap-2">
+            <button className="btn btn-primary" onClick={() => props.onConfirm(true)}>
+              {props.confirm.confirm}
+            </button>
+            <button className="btn" autoFocus onClick={() => props.onConfirm(false)}>
+              Keep editing
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="min-h-0 flex-1 overflow-y-auto" data-guide-body="">
+        {step === 'image' && <ImageStep {...props} onNext={() => go('look')} />}
+        {step === 'look' && source && <LookStep {...props} source={source} />}
+        {step === 'tidy' && <TidyStep {...props} />}
+        {step === 'finish' && <FinishStep {...props} />}
+      </div>
+
+      <footer className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-rule px-4 py-3 sm:px-6">
+        {at > 0 ? (
+          <button className="btn h-10 px-3" onClick={() => go(STEPS[at - 1].id)}>
+            ← Back
+          </button>
+        ) : (
+          <label className="flex items-center gap-2 text-[13px] text-ink-muted">
+            <input type="checkbox" className="accent-[var(--c-accent)]" checked={props.skipNextTime} onChange={(e) => props.onSkipNextTime(e.target.checked)} />
+            Don’t guide me next time
+          </label>
+        )}
+        <div className="flex-1" />
+        {step === 'look' && <span className="hidden text-[13px] text-ink-muted sm:inline">{lookOf(props.settings.preset).title}</span>}
+        {step === 'tidy' && props.stats && (
+          <span className="num hidden sm:inline" aria-live="polite">
+            {props.stats.paths} paths · {formatBytes(props.stats.bytes)}
+          </span>
+        )}
+        {step === 'finish' && <span className="hidden text-[13px] text-ink-muted lg:inline">Want more control? Everything you chose carries over.</span>}
+        {step === 'image' && (
+          <button className="btn btn-primary h-10 px-4" disabled={!source} onClick={() => go('look')}>
+            Next: pick a look
+          </button>
+        )}
+        {step === 'look' && (
+          <button className="btn btn-primary h-10 px-4" onClick={() => go('tidy')}>
+            Next: tidy it up
+          </button>
+        )}
+        {step === 'tidy' && (
+          <button className="btn btn-primary h-10 px-4" onClick={() => go('finish')}>
+            Next: finish
+          </button>
+        )}
+        {step === 'finish' && (
+          <button className="btn h-10 px-4" onClick={props.onClose}>
+            Open in the full app
+          </button>
+        )}
+      </footer>
+    </dialog>
+  )
+}
+
+// ---- 1 · Image --------------------------------------------------------------
+
+function ImageStep(props: Props & { onNext: () => void }) {
+  const { source } = props
+  return (
+    <div className="grid min-h-full place-items-center p-4 sm:p-8">
+      <div className="w-full max-w-xl rounded-2xl border-2 border-dashed border-rule px-6 py-10 text-center sm:px-10">
+        {props.loading ? (
+          <p className="text-[15px]" aria-live="polite">
+            Opening…
+          </p>
+        ) : (
+          <>
+            <h3 className="font-display text-[30px] leading-tight sm:text-[38px]">{source ? 'This image, or another?' : 'Start with an image'}</h3>
+            <p className="mx-auto mt-3 max-w-md text-[14.5px] leading-relaxed text-balance text-ink-muted">
+              Drop one here, paste one, or choose a file: a logo, a drawing, a photo. It never leaves this device.
+            </p>
+            {source && (
+              <button className="mx-auto mt-5 flex items-center gap-3 rounded-lg border border-rule bg-paper-sunk p-2 pr-4 text-left hover:border-ink" onClick={props.onNext}>
+                <img src={source.url} alt="" className="checker size-14 rounded object-contain" />
+                <span>
+                  <span className="block text-[13.5px] font-medium">Carry on with {source.name}</span>
+                  <span className="block text-[12.5px] text-ink-muted">
+                    {source.originalWidth} × {source.originalHeight}
+                  </span>
+                </span>
+              </button>
+            )}
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button className={`btn h-11 px-5 text-[15px] ${source ? '' : 'btn-primary'}`} onClick={props.onChoose}>
+                {source ? 'Choose another' : 'Choose an image'}
+              </button>
+              <button className="btn h-11 px-5 text-[15px]" onClick={props.onSample}>
+                Try a sample
+              </button>
+            </div>
+            {props.error && (
+              <p role="alert" className="mt-4 text-[13.5px] text-mark">
+                {props.error}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ---- 2 · Look ---------------------------------------------------------------
+
+/** Each look traced from a small copy of the image, one after another, the best guess first. */
+function usePreviews(source: Source) {
+  const [previews, setPreviews] = useState<{ source: Source; guess: PresetId; svgs: Partial<Record<PresetId, string | null>> } | null>(null)
+  useEffect(() => {
+    const client = new TraceClient()
+    let stopped = false
+    const { rgba, width, height } = pixelsOf(source, 256, false)
+    const guess = guessLook(rgba, looksLikePhoto(source))
+    const dark = hasDarkBackground(source)
+    setPreviews({ source, guess, svgs: {} })
+    const order = [guess, ...[...LOOKS, ...MORE_LOOKS].map((l) => l.id).filter((id) => id !== guess)]
+    void (async () => {
+      for (const id of order) {
+        const px = id === 'pixel' ? pixelsOf(source, 256, false) : { rgba, width, height }
+        const res = await client.trace(px.rgba, px.width, px.height, toTraceOptions(previewSettings(id, dark)))
+        if (stopped) return
+        setPreviews((p) => (p && p.source === source ? { ...p, svgs: { ...p.svgs, [id]: res?.type === 'traced' ? res.svg : null } } : p))
+      }
+    })()
+    return () => {
+      stopped = true
+      client.dispose()
+    }
+  }, [source])
+  return previews?.source === source ? previews : null
+}
+
+function LookStep(props: Props & { source: Source }) {
+  const previews = usePreviews(props.source)
+  const chosen = lookOf(props.settings.preset).id
+  const [more, setMore] = useState(MORE_LOOKS.some((l) => l.id === chosen))
+  // Until a look is chosen for this image, start on the best guess.
+  const { presetPicked, onPreset, settings } = props
+  const guess = previews?.guess
+  useEffect(() => {
+    if (guess && !presetPicked && settings.preset !== guess) onPreset(guess)
+  }, [guess, presetPicked, settings.preset, onPreset])
+  const card = (l: (typeof LOOKS)[number]) => (
+    <LookCard key={l.id} look={l} svg={previews?.svgs[l.id]} on={chosen === l.id} best={guess === l.id} onPick={() => chosen !== l.id && props.onPreset(l.id)} />
+  )
+  return (
+    <div className="space-y-5 p-4 sm:p-6">
+      <div className="flex items-center gap-4">
+        <img src={props.source.url} alt="Your image" className="checker hidden size-20 shrink-0 rounded-lg border border-rule object-contain sm:block" />
+        <div>
+          <h3 className="font-display text-[26px] leading-tight sm:text-[34px]">Which looks most like what you want?</h3>
+          <p className="mt-1 text-[14px] text-ink-muted">Pick by the result, not by the name. You can change your mind later.</p>
+        </div>
+      </div>
+      <div role="radiogroup" aria-label="Look" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {LOOKS.map(card)}
+        {more && MORE_LOOKS.map(card)}
+      </div>
+      {!more && (
+        <p className="text-[13.5px] text-ink-muted">
+          More looks:{' '}
+          {MORE_LOOKS.map((l, i) => (
+            <span key={l.id}>
+              {i > 0 && ' · '}
+              <button
+                className="font-medium text-accent hover:underline"
+                onClick={() => {
+                  setMore(true)
+                  props.onPreset(l.id)
+                }}
+              >
+                {l.title}
+              </button>{' '}
+              ({l.id === 'centerline' ? 'pen plotters, engraving' : 'hard-edged pixels'})
+            </span>
+          ))}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function LookCard({ look, svg, on, best, onPick }: { look: (typeof LOOKS)[number]; svg: string | null | undefined; on: boolean; best: boolean; onPick: () => void }) {
+  const url = useSvgUrl(svg ?? '')
+  return (
+    <button
+      role="radio"
+      aria-checked={on}
+      onClick={onPick}
+      className={`group relative flex flex-col overflow-hidden rounded-xl border bg-paper text-left ${on ? 'border-ink shadow-[0_0_0_2px_var(--c-ink)]' : 'border-rule hover:border-ink-muted'}`}
+      data-look={look.id}
+    >
+      <span className="checker relative grid aspect-[4/3] place-items-center border-b border-rule p-3">
+        {url ? <img src={url} alt="" className="max-h-full max-w-full object-contain" /> : <span className="num">{svg === null ? 'No preview' : 'Tracing…'}</span>}
+        {best && <span className="absolute top-2 left-2 rounded-full bg-[#f2c230] px-2 py-0.5 text-[11.5px] font-semibold text-[#1b1b1b]">Best guess</span>}
+        <span className={`absolute top-2 right-2 size-4 rounded-full border-2 ${on ? 'border-ink bg-paper shadow-[inset_0_0_0_3px_var(--c-paper),inset_0_0_0_8px_var(--c-ink)]' : 'border-rule bg-paper'}`} aria-hidden="true" />
+      </span>
+      <span className="p-3">
+        <span className="block text-[14.5px] font-semibold">{look.title}</span>
+        <span className="mt-0.5 block text-[12.5px] leading-snug text-ink-muted">{look.hint}</span>
+      </span>
+    </button>
+  )
+}
+
+// ---- 3 · Tidy up ------------------------------------------------------------
+
+/** The original on the left and the trace on the right, parted by a handle. */
+function Compare({ imageUrl, svg, working }: { imageUrl: string; svg: string; working: boolean }) {
+  const url = useSvgUrl(svg)
+  const [at, setAt] = useState(50)
+  return (
+    <div className="relative mx-auto w-full max-w-[640px]">
+      <div className="checker relative overflow-hidden rounded-lg border border-rule">
+        <img src={imageUrl} alt="Your image" className="block h-auto w-full" />
+        {url && <img src={url} alt="The trace" className="checker absolute inset-0 h-full w-full object-contain" style={{ clipPath: `inset(0 0 0 ${at}%)` }} />}
+        <span className="pointer-events-none absolute inset-y-0 w-0.5 bg-ink" style={{ left: `${at}%` }} aria-hidden="true" />
+        <span className="absolute top-2 left-2 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">Your image</span>
+        <span className="absolute top-2 right-2 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">SVG</span>
+        {working && <span className="absolute right-2 bottom-2 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">Tracing…</span>}
+      </div>
+      <input type="range" min={0} max={100} value={at} onChange={(e) => setAt(Number(e.target.value))} className="range mt-2" aria-label="Compare: drag to show more of your image or of the SVG" />
+    </div>
+  )
+}
+
+function Segmented<T>({ label, options, value, onPick, hint }: { label: string; options: Choice<T>[]; value: Choice<T> | null; onPick: (v: T) => void; hint?: string }) {
+  return (
+    <div className="space-y-1.5">
+      <span className="text-[13.5px] font-semibold">{label}</span>
+      <div role="radiogroup" aria-label={label} className={`grid ${options.length === 2 ? 'grid-cols-2' : 'grid-cols-3'} gap-px overflow-hidden rounded-md border border-rule bg-rule`}>
+        {options.map((o) => {
+          const on = value?.label === o.label
+          return (
+            <button key={o.label} role="radio" aria-checked={on} onClick={() => !on && onPick(o.value)} className={`py-2 text-[13px] ${on ? 'bg-[#f2c230] font-semibold text-[#1b1b1b]' : 'bg-paper-sunk text-ink hover:bg-paper'}`}>
+              {o.label}
+            </button>
+          )
+        })}
+      </div>
+      {hint && <p className="field-hint">{hint}</p>}
+    </div>
+  )
+}
+
+function Toggle({ label, hint, checked, onChange }: { label: string; hint: ReactNode; checked: boolean; onChange: (on: boolean) => void }) {
+  const id = useId()
+  return (
+    <div className="flex items-start gap-3">
+      <input id={id} type="checkbox" role="switch" className="switch mt-0.5 shrink-0" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-describedby={`${id}-hint`} />
+      <label htmlFor={id} className="text-[13.5px]">
+        <span className="block font-semibold">{label}</span>
+        <span id={`${id}-hint`} className="field-hint block">
+          {hint}
+        </span>
+      </label>
+    </div>
+  )
+}
+
+function Stepper({ label, value, min, max, onChange, hint }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; hint: string }) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-baseline justify-between">
+        <span className="text-[13.5px] font-semibold">{label}</span>
+        <span className="num" aria-live="polite">
+          {value}
+        </span>
+      </div>
+      <div className="flex items-center gap-2">
+        <button className="btn size-9 justify-center p-0 text-[18px]" disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))} aria-label={`Fewer ${label.toLowerCase()}`}>
+          −
+        </button>
+        <input type="range" className="range flex-1" min={min} max={max} step={1} value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={label} />
+        <button className="btn size-9 justify-center p-0 text-[18px]" disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))} aria-label={`More ${label.toLowerCase()}`}>
+          +
+        </button>
+      </div>
+      <p className="field-hint">{hint}</p>
+    </div>
+  )
+}
+
+function TidyStep(props: Props) {
+  const s = props.settings
+  const set = <K extends keyof Settings>(k: K, v: Settings[K]) => props.onSettings({ ...s, [k]: v })
+  const look = lookOf(s.preset)
+  const edges = <Segmented label="Edges" options={edgeChoices(s.preset)} value={chosenEdge(s)} onPick={(v) => set('smoothing', v)} hint="Sharp follows every corner; smooth rounds off wobbles." />
+  const specks = <Segmented label="Tiny bits" options={speckChoices(s.preset)} value={chosenSpeck(s)} onPick={(v) => set('speckle', v)} hint="Drops specks of noise and stray pixels." />
+  const background = props.background && (
+    <Toggle label="Remove the background" hint="The colour behind the drawing goes, so it’s see-through." checked={props.background.removed} onChange={props.onBackground} />
+  )
+  let controls: ReactNode
+  if (look.id === 'logo')
+    controls = (
+      <>
+        <Stepper label="Colours" value={s.colors} min={COLOUR_RANGE.min} max={COLOUR_RANGE.max} onChange={(v) => set('colors', v)} hint="Two colours became one? Add one. Stray shades? Take one away." />
+        {edges}
+        {specks}
+        {background}
+      </>
+    )
+  else if (look.id === 'illustration')
+    controls = (
+      <>
+        <Stepper label="Colours" value={s.colors} min={COLOUR_RANGE.min} max={COLOUR_RANGE.max} onChange={(v) => set('colors', v)} hint="More keeps more shading; fewer makes it flatter and smaller." />
+        {specks}
+        <Toggle label="Keep outlines as lines" hint="Drawn outlines become editable lines of their own." checked={s.preset === 'outline'} onChange={(on) => props.onPreset(on ? 'outline' : 'illustration')} />
+        <Toggle label="Even out shading" hint="Brushy, painted shading traces as whole areas instead of flecks." checked={s.smoothShading} onChange={(on) => set('smoothShading', on)} />
+        {background}
+      </>
+    )
+  else if (look.id === 'lineart')
+    controls = (
+      <>
+        <Segmented label="Ink" options={INK_CHOICES} value={chosenInk(s)} onPick={(v) => set('threshold', v)} hint="Which lines count as ink: only the darkest, or faint pencil too." />
+        {specks}
+        <Toggle label="Close small gaps" hint="Joins a line’s ends across small breaks, so shapes close." checked={s.closeGaps} onChange={(on) => set('closeGaps', on)} />
+        <Toggle label="White lines on a dark background" hint="Traces the light lines instead of the dark." checked={s.lightInk} onChange={(on) => set('lightInk', on)} />
+      </>
+    )
+  else if (look.id === 'photo')
+    controls = (
+      <>
+        <Stepper label="Bands" value={s.colors} min={COLOUR_RANGE.min} max={COLOUR_RANGE.max} onChange={(v) => set('colors', v)} hint="Fewer bands for a bolder print, more for a closer likeness." />
+        <Toggle label="Black and white" hint="Bands of grey instead of colour." checked={s.grayscale} onChange={(on) => set('grayscale', on)} />
+        <Toggle label="Cut out the subject" hint="AI finds the subject and drops what’s behind it. Downloads a 4.4 MB model once." checked={s.removeBackground} onChange={(on) => set('removeBackground', on)} />
+      </>
+    )
+  else if (look.id === 'centerline')
+    controls = (
+      <>
+        <Segmented
+          label="Line thickness"
+          options={[
+            { label: 'As drawn', value: 0 },
+            { label: 'Thin', value: 1 },
+            { label: 'Bold', value: 4 },
+          ]}
+          value={s.strokeWidth === 0 ? { label: 'As drawn', value: 0 } : s.strokeWidth < 2.5 ? { label: 'Thin', value: 1 } : { label: 'Bold', value: 4 }}
+          onPick={(v) => set('strokeWidth', v)}
+          hint="Plotters draw at their pen’s width whatever this says."
+        />
+        {specks}
+        <Toggle label="Close small gaps" hint="Joins a line’s ends across small breaks." checked={s.closeGaps} onChange={(on) => set('closeGaps', on)} />
+        <Toggle label="White lines on a dark background" hint="Traces the light lines instead of the dark." checked={s.lightInk} onChange={(on) => set('lightInk', on)} />
+      </>
+    )
+  else controls = <p className="text-[13.5px] text-ink-muted">Pixel art keeps every pixel as it is: nothing to tidy. On to the finish.</p>
+  return (
+    <div className="grid min-h-full lg:grid-cols-[1fr_380px]">
+      <div className="mat grid place-items-center p-4 sm:p-6">
+        <Compare imageUrl={props.source?.url ?? ''} svg={props.plainSvg} working={props.working} />
+      </div>
+      <div className="space-y-5 border-rule p-4 sm:p-6 lg:border-l">
+        <div>
+          <p className="text-[12px] font-semibold tracking-widest text-ink-muted uppercase">{look.title}</p>
+          <h3 className="mt-1 text-[21px] font-semibold">Tidy it up</h3>
+          <p className="mt-1 text-[13.5px] text-ink-muted">Drag the handle to compare. Each change re-traces in a moment.</p>
+        </div>
+        {controls}
+      </div>
+    </div>
+  )
+}
+
+// ---- 4 · Finish -------------------------------------------------------------
+
+const BORDERS: Choice<number>[] = [
+  { label: 'Thin', value: MARGINS.thin },
+  { label: 'Medium', value: MARGINS.medium },
+  { label: 'Thick', value: MARGINS.thick },
+]
+
+function FinishStep(props: Props) {
+  const url = useSvgUrl(props.svg)
+  const st = props.sticker
+  const set = (patch: Partial<StickerSettings>, key?: string) => props.onSticker({ ...(st ?? STICKER_DEFAULTS), ...patch }, key)
+  const border = st ? BORDERS.reduce((a, b) => (Math.abs(b.value - st.margin) < Math.abs(a.value - st.margin) ? b : a)) : null
+  const cornered = st?.shape === 'square' || st?.shape === 'rectangle'
+  return (
+    <div className="grid min-h-full lg:grid-cols-[1fr_380px]">
+      <div className="mat relative grid place-items-center p-6">
+        {st?.cutLine && <span className="absolute top-3 left-3 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">The pink line is the cut line, left out of a PNG</span>}
+        {url ? <img src={url} alt="Your SVG" className="max-h-[min(560px,60vh)] max-w-full object-contain" data-guide-final="" /> : <span className="num text-on-mat">Tracing…</span>}
+        {(props.working || props.stickerBusy) && <span className="absolute right-3 bottom-3 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">{props.stickerBusy ? 'Making the backing…' : 'Tracing…'}</span>}
+      </div>
+      <div className="space-y-5 border-rule p-4 sm:p-6 lg:border-l">
+        <Segmented
+          label="Finish"
+          options={[
+            { label: 'Just the SVG', value: false },
+            { label: 'Sticker', value: true },
+          ]}
+          value={st ? { label: 'Sticker', value: true } : { label: 'Just the SVG', value: false }}
+          onPick={(on) => props.onSticker(on ? (st ?? STICKER_DEFAULTS) : null)}
+        />
+        {st && (
+          <>
+            <ShapePicker shape={st.shape} onShape={(shape) => set({ shape })} />
+            <div className="space-y-1.5">
+              <Segmented label={st.shape === 'contour' ? 'Border' : 'Margin'} options={BORDERS} value={border} onPick={(margin) => set({ margin })} />
+              <p className="num">{props.marginLabel} at the export size</p>
+            </div>
+            {cornered && (
+              <Segmented
+                label="Corners"
+                options={[
+                  { label: 'Sharp', value: 0 },
+                  { label: 'Rounded', value: 0.25 },
+                  { label: 'Round', value: 1 },
+                ]}
+                value={st.corners === 0 ? { label: 'Sharp', value: 0 } : st.corners >= 0.75 ? { label: 'Round', value: 1 } : { label: 'Rounded', value: 0.25 }}
+                onPick={(corners) => set({ corners })}
+              />
+            )}
+            <div className="space-y-1.5">
+              <span className="text-[13.5px] font-semibold">Backing colour</span>
+              <ColourPicker color={st.color} inks={props.inks} onColor={(color) => set({ color }, 'guide-colour')} />
+            </div>
+            <Toggle label="Add a cut line" hint="For Cricut, Silhouette or a print shop: on its own layer, with the backing running 1 mm past it so a slightly-off cut never shows a gap." checked={st.cutLine} onChange={(cutLine) => set({ cutLine })} />
+          </>
+        )}
+        <div className="space-y-2 border-t border-rule pt-5">
+          <button className="btn btn-primary h-11 w-full justify-center text-[15px]" disabled={!props.svg || props.stickerBusy} onClick={() => props.onDownload('svg')}>
+            Download SVG
+          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button className="btn h-10 justify-center" disabled={!props.svg || props.stickerBusy} onClick={() => props.onDownload('png')}>
+              PNG
+            </button>
+            <button className="btn h-10 justify-center" disabled={!props.svg || props.stickerBusy} onClick={() => props.onDownload('pdf')}>
+              PDF
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

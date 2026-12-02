@@ -5,7 +5,8 @@
  * Boards, so the app's CSP stays connect-src 'self'. Skipped off inlaytrace.com
  * (localhost, previews), so tests and dev never count.
  */
-export type UsedIt = 'traced' | 'downloaded'
+/** `guided`: a download from the guided trace, once per image. `sticker`: an export with a sticker on. */
+export type UsedIt = 'traced' | 'downloaded' | 'guided' | 'sticker'
 
 const once = new Set<string>()
 

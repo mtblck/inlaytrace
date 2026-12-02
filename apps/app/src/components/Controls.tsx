@@ -46,9 +46,11 @@ type Props = {
   /** The eyedropper is armed to add one of your own colours, and the button that arms it. */
   pickingOwn?: boolean
   onPickOwn?: () => void
+  /** Open the guided trace, which picks the type by its look. */
+  onGuide?: () => void
 }
 
-export function Controls({ settings, onChange, onPreset, suggestPoster, measuredStroke, prep, pickingOwn, onPickOwn, ...size }: Props) {
+export function Controls({ settings, onChange, onPreset, suggestPoster, measuredStroke, prep, pickingOwn, onPickOwn, onGuide, ...size }: Props) {
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => onChange({ ...settings, [key]: value })
   const p = settings.preset
   const greys = settings.grayscale && canGrayscale(p) && !ownPaletteOf(settings)
@@ -59,7 +61,17 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, measured
 
   return (
     <>
-      <Section title="What is it?" phone="type">
+      <Section
+        title="What is it?"
+        phone="type"
+        action={
+          onGuide && (
+            <button className="text-[12.5px] font-medium text-accent hover:underline" onClick={onGuide} title="Pick by the look instead: see each one traced, tidy it up and download" data-guide-me="">
+              Not sure? Guide me
+            </button>
+          )
+        }
+      >
         {/* A two-column grid: on a desktop so Adjust stays in view (#123), on a phone as the dock's Type view.
             The chosen preset's description sits under it. */}
         <div role="radiogroup" aria-label="Image type" className="grid grid-cols-2 gap-2">
