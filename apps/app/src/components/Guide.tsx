@@ -36,8 +36,12 @@ type Props = {
   /** The drawing as traced, without a sticker (for comparing), and as it will download. */
   plainSvg: string
   svg: string
-  /** The trace is being worked on. */
-  working: boolean
+  /** What the trace is waiting on ('Tracing', 'Reading text'…), or null. */
+  working: string | null
+  /** Recognise text: what it found, once it has run ('Set as type: …'), else null. */
+  textFound: string | null
+  /** An AI step (cutting out, reading text) failed. */
+  prepError: string | null
   stats: { paths: number; bytes: number } | null
   /** The drawing's background colour (a shape filling it), and whether it is removed. */
   background: { hex: string; removed: boolean } | null
@@ -355,7 +359,7 @@ function LookCard({ look, svg, on, best, onPick }: { look: (typeof LOOKS)[number
 // ---- 3 · Tidy up ------------------------------------------------------------
 
 /** The original on the left and the trace on the right, parted by a handle. */
-function Compare({ imageUrl, svg, working }: { imageUrl: string; svg: string; working: boolean }) {
+function Compare({ imageUrl, svg, working }: { imageUrl: string; svg: string; working: string | null }) {
   const url = useSvgUrl(svg)
   const [at, setAt] = useState(50)
   return (
@@ -366,7 +370,7 @@ function Compare({ imageUrl, svg, working }: { imageUrl: string; svg: string; wo
         <span className="pointer-events-none absolute inset-y-0 w-0.5 bg-ink" style={{ left: `${at}%` }} aria-hidden="true" />
         <span className="absolute top-2 left-2 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">Your image</span>
         <span className="absolute top-2 right-2 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">SVG</span>
-        {working && <span className="absolute right-2 bottom-2 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">Tracing…</span>}
+        {working && <span className="absolute right-2 bottom-2 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">{working}…</span>}
       </div>
       <input type="range" min={0} max={100} value={at} onChange={(e) => setAt(Number(e.target.value))} className="range mt-2" aria-label="Compare: drag to show more of your image or of the SVG" />
     </div>
@@ -436,6 +440,22 @@ function TidyStep(props: Props) {
   const look = lookOf(s.preset)
   const edges = <Segmented label="Edges" options={edgeChoices(s.preset)} value={chosenEdge(s)} onPick={(v) => set('smoothing', v)} hint="Sharp follows every corner; smooth rounds off wobbles." />
   const specks = <Segmented label="Tiny bits" options={speckChoices(s.preset)} value={chosenSpeck(s)} onPick={(v) => set('speckle', v)} hint="Drops specks of noise and stray pixels." />
+  // Text as type, in the colour looks (as the full app offers it).
+  const text = (
+    <div className="space-y-1.5">
+      <Toggle
+        label="Set text in a font"
+        hint="Reads any lettering and redraws it in the closest matching font, crisp instead of traced. Best on clear text over a flat colour. Downloads about 11 MB once."
+        checked={s.recogniseText}
+        onChange={(on) => set('recogniseText', on)}
+      />
+      {s.recogniseText && props.textFound && (
+        <p className="pl-12 text-[12.5px]" data-guide-text-found="">
+          {props.textFound}
+        </p>
+      )}
+    </div>
+  )
   const background = props.background && (
     <Toggle label="Remove the background" hint="The colour behind the drawing goes, so it’s see-through." checked={props.background.removed} onChange={props.onBackground} />
   )
@@ -446,6 +466,7 @@ function TidyStep(props: Props) {
         <Stepper label="Colours" value={s.colors} min={COLOUR_RANGE.min} max={COLOUR_RANGE.max} onChange={(v) => set('colors', v)} hint="Two colours became one? Add one. Stray shades? Take one away." />
         {edges}
         {specks}
+        {text}
         {background}
       </>
     )
@@ -456,6 +477,7 @@ function TidyStep(props: Props) {
         {specks}
         <Toggle label="Keep outlines as lines" hint="Drawn outlines become editable lines of their own." checked={s.preset === 'outline'} onChange={(on) => props.onPreset(on ? 'outline' : 'illustration')} />
         <Toggle label="Even out shading" hint="Brushy, painted shading traces as whole areas instead of flecks." checked={s.smoothShading} onChange={(on) => set('smoothShading', on)} />
+        {text}
         {background}
       </>
     )
@@ -474,6 +496,7 @@ function TidyStep(props: Props) {
         <Stepper label="Bands" value={s.colors} min={COLOUR_RANGE.min} max={COLOUR_RANGE.max} onChange={(v) => set('colors', v)} hint="Fewer bands for a bolder print, more for a closer likeness." />
         <Toggle label="Black and white" hint="Bands of grey instead of colour." checked={s.grayscale} onChange={(on) => set('grayscale', on)} />
         <Toggle label="Cut out the subject" hint="AI finds the subject and drops what’s behind it. Downloads a 4.4 MB model once." checked={s.removeBackground} onChange={(on) => set('removeBackground', on)} />
+        {text}
       </>
     )
   else if (look.id === 'centerline')
@@ -508,6 +531,11 @@ function TidyStep(props: Props) {
           <p className="mt-1 text-[13.5px] text-ink-muted">Drag the handle to compare. Each change re-traces in a moment.</p>
         </div>
         {controls}
+        {props.prepError && (
+          <p role="alert" className="text-[12.5px] text-mark">
+            {props.prepError}
+          </p>
+        )}
       </div>
     </div>
   )
@@ -537,7 +565,7 @@ function FinishStep(props: Props) {
             Couldn’t make the backing: {props.stickerError}
           </span>
         )}
-        {(props.working || props.stickerBusy) && <span className="absolute right-3 bottom-3 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">{props.stickerBusy ? 'Making the backing…' : 'Tracing…'}</span>}
+        {(props.working || props.stickerBusy) && <span className="absolute right-3 bottom-3 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">{props.stickerBusy ? 'Making the backing…' : `${props.working}…`}</span>}
       </div>
       <div className="space-y-5 border-rule p-4 sm:p-6 lg:border-l">
         <Segmented

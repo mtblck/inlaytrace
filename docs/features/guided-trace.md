@@ -39,14 +39,16 @@ An SVG opened to edit, or several images at once, close it.
 
    | Look | Choices | Sets |
    | --- | --- | --- |
-   | Flat colours | Colours, Edges, Tiny bits, Remove the background | Colours, Smoothing, Ignore specks, removing the background colour |
-   | Smooth colours | Colours, Tiny bits, Keep outlines as lines, Even out shading, Remove the background | Colours, Ignore specks, the Outline art preset, Even out shading |
+   | Flat colours | Colours, Edges, Tiny bits, Set text in a font, Remove the background | Colours, Smoothing, Ignore specks, Recognise text, removing the background colour |
+   | Smooth colours | Colours, Tiny bits, Keep outlines as lines, Even out shading, Set text in a font, Remove the background | Colours, Ignore specks, the Outline art preset, Even out shading, Recognise text |
    | Black lines | Ink (Darkest only, Auto, Faint lines too), Tiny bits, Close small gaps, White lines on a dark background | Ink threshold (90, Auto, 170), Ignore specks, Close gaps, Light on dark |
-   | Photo bands | Bands, Black and white, Cut out the subject | Colours, Grayscale, Remove background (AI) |
+   | Photo bands | Bands, Black and white, Cut out the subject, Set text in a font | Colours, Grayscale, Remove background (AI), Recognise text |
    | Single-line strokes | Line thickness, Tiny bits, Close small gaps, White lines | Stroke width, Ignore specks, Close gaps, Light on dark |
 
    *Edges* is Sharp (±0.5 px), the preset's own, or Smooth (±1.75 px); *Tiny
    bits* is Keep (0), the preset's own, or Tidier (2.5 times it, at least 8).
+   *Set text in a font* is the full app's Recognise text: lettering is read and
+   redrawn in the closest matching font, and the guide says which it used.
 
 4. **Finish**: *Just the SVG*, or a [sticker](export.md#sticker) with a shape,
    a Thin, Medium or Thick border (2%, 4% or 7% of the art's longer side), a

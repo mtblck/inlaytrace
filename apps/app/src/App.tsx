@@ -83,7 +83,7 @@ import { guideSkipped, setGuideSkipped } from './lib/guide'
 import { IconButton, KeyboardIcon, MoonIcon, RedoIcon, SunIcon, UndoIcon } from './components/IconButton'
 import { EditPanel } from './components/EditPanel'
 import { Support, SUPPORT_URL } from './components/Support'
-import { Controls, STAGE } from './components/Controls'
+import { Controls, fontsUsed, STAGE } from './components/Controls'
 import { Inks } from './components/Inks'
 import { useTheme } from './lib/theme'
 
@@ -1840,7 +1840,9 @@ export default function App() {
           onSettings={changeSettings}
           plainSvg={plainSvg}
           svg={svg}
-          working={status.kind === 'tracing' || !!prepStatus}
+          working={prepStatus ? STAGE[prepStatus.stage] : status.kind === 'tracing' ? 'Tracing' : null}
+          textFound={wantText && preparedNow ? (preparedNow.text.length ? `Set as type: ${fontsUsed(preparedNow.text)}.` : 'No text matched a font well enough, so it’s traced.') : null}
+          prepError={prepError}
           stats={stats}
           background={backgroundInk ? { hex: backgroundInk, removed: edits.inks.removed.includes(backgroundInk) } : null}
           onBackground={(remove) => backgroundInk && editInks((i) => (remove ? removeInk(i, backgroundInk) : restoreInk(i, backgroundInk)))}
