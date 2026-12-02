@@ -5,7 +5,7 @@
  */
 import { useId } from 'react'
 import { Slider } from './Controls'
-import { MARGIN_RANGE, STICKER_DEFAULTS, STICKER_SHAPES, type StickerSettings, type StickerShape } from '../lib/sticker'
+import { BLEED_MAX, MARGIN_RANGE, STICKER_DEFAULTS, STICKER_SHAPES, type StickerSettings, type StickerShape } from '../lib/sticker'
 import { normalizeHex } from '../lib/svg'
 
 type Props = {
@@ -19,6 +19,8 @@ type Props = {
   marginLabel: string
   /** Still working out the backing. */
   busy: boolean
+  /** Working out the backing failed. */
+  error?: string | null
 }
 
 /** A small picture of each shape. */
@@ -77,7 +79,7 @@ export function ColourPicker({ color, inks, onColor, onDone }: { color: string; 
   )
 }
 
-export function StickerPanel({ sticker, onChange, inks, marginLabel, busy }: Props) {
+export function StickerPanel({ sticker, onChange, inks, marginLabel, busy, error }: Props) {
   const on = !!sticker
   const s = sticker ?? STICKER_DEFAULTS
   const set = <K extends keyof StickerSettings>(k: K, v: StickerSettings[K], key?: string) => onChange({ ...s, [k]: v }, key)
@@ -145,7 +147,7 @@ export function StickerPanel({ sticker, onChange, inks, marginLabel, busy }: Pro
               label="Bleed"
               value={s.bleedMm}
               min={0}
-              max={3}
+              max={BLEED_MAX}
               step={0.25}
               format={(v) => `${v} mm`}
               hint="The backing reaches this far past the cut, so a cut a little off never shows a gap."
@@ -153,6 +155,11 @@ export function StickerPanel({ sticker, onChange, inks, marginLabel, busy }: Pro
             />
           )}
           {busy && <p className="num" aria-live="polite">Making the backing…</p>}
+          {error && (
+            <p role="alert" className="text-[12.5px] text-mark">
+              Couldn’t make the backing: {error}
+            </p>
+          )}
         </div>
       )}
     </div>

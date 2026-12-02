@@ -163,6 +163,6 @@ describe('a sticker', () => {
   it('gives the cut line a layer of its own in DXF', () => {
     const dxf = buildDxf(sticker, { width: 120, height: 70, unit: 'mm' })
     expect(dxf).toContain('\nCUT\n')
-    expect(dxf).toContain('\nINK_FFFFFF\n')
+    expect(dxf).toContain('\nBACKING\n')
   })
 })

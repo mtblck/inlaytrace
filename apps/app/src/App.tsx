@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { zipSync, strToU8 } from 'fflate'
+import type { StickerOptions } from 'inlaytrace'
 import { TraceClient } from './engine/client'
 import { BatchDialog } from './components/Batch'
 import { SVGO } from './engine/svgo'
@@ -711,13 +712,18 @@ export default function App() {
     () => (stickerSettings && doc && side > 0 ? stickerOptions(stickerSettings, side, doc.width, size) : null),
     [stickerSettings, doc, side, size], // eslint-disable-line react-hooks/exhaustive-deps
   )
-  const [stickerShapes, setStickerShapes] = useState<{ for: Doc; shapes: StickerShapes } | null>(null)
+  /** The backing as worked out, with what it was worked out from: the trace, the shapes as drawn and the options. */
+  const [stickerShapes, setStickerShapes] = useState<{ for: Doc; shown: typeof shown; opts: StickerOptions; shapes: StickerShapes | null; error?: string } | null>(null)
   useEffect(() => {
     if (!stickerOpts || !doc || !traced) return
     let live = true
     const timer = setTimeout(async () => {
       const res = await client.sticker(doc.width, doc.height, shown, stickerOpts)
-      if (live && res?.type === 'sticker') setStickerShapes({ for: traced, shapes: { backing: res.backing, fill: res.fill, cut: res.cut, box: res.box } })
+      if (!live || !res) return
+      const made = { for: traced, shown, opts: stickerOpts }
+      if (res.type === 'sticker') setStickerShapes({ ...made, shapes: { backing: res.backing, fill: res.fill, cut: res.cut, box: res.box } })
+      // Failed: say so, rather than wait for a backing that won't come.
+      else if (res.type === 'error') setStickerShapes({ ...made, shapes: null, error: res.message })
     }, 60)
     return () => {
       live = false
@@ -725,7 +731,10 @@ export default function App() {
     }
   }, [client, doc, traced, shown, stickerOpts])
   // The last backing worked out for this trace, while a newer one is on its way; none for another image's.
-  const sticker = stickerOpts && stickerShapes?.for === traced && stickerShapes.shapes.backing ? stickerShapes.shapes : null
+  const sticker = stickerOpts && stickerShapes?.for === traced && stickerShapes.shapes?.backing ? stickerShapes.shapes : null
+  /** A newer backing is on its way: exports wait for it, so they never save the one before a change. */
+  const stickerBusy = !!stickerOpts && !(stickerShapes?.for === traced && stickerShapes.shown === shown && stickerShapes.opts === stickerOpts)
+  const stickerError = stickerOpts && !stickerBusy ? (stickerShapes?.error ?? null) : null
   const svg = useMemo(() => (doc ? buildSvg(doc, edits.inks, undefined, edits.background, sticker) : ''), [doc, edits.inks, edits.background, sticker])
   /** The drawing's colours, commonest first, offered for the backing. */
   const stickerInks = useMemo(() => [...new Set(shown.filter((p) => !p.stroke).map((p) => p.fill))], [shown])
@@ -1439,7 +1448,11 @@ export default function App() {
   const download = async () => savePage(new Blob([await finalSvg()], { type: 'image/svg+xml' }), `${source!.name}.svg`)
 
   /** What PDF and EPS draw: the shapes as shown, with the background. */
-  const drawable = () => ({ width: doc!.width, height: doc!.height, background: edits.background ? normalizeHex(edits.background) : null, paths: visiblePaths(doc!, edits.inks), sticker })
+  const drawable = () => {
+    const paths = visiblePaths(doc!, edits.inks)
+    // As the SVG: a sticker's backing takes the drawing's background shape's place.
+    return { width: doc!.width, height: doc!.height, background: edits.background ? normalizeHex(edits.background) : null, paths: sticker ? paths.filter((p) => !isBackgroundPath(p, doc!.width, doc!.height)) : paths, sticker }
+  }
   const downloadPdf = () => savePage(new Blob([buildPdf(drawable(), page, source!.name) as BlobPart], { type: 'application/pdf' }), `${source!.name}.pdf`)
   const downloadDxf = () => savePage(new Blob([buildDxf(drawable(), page)], { type: 'application/dxf' }), `${source!.name}.dxf`)
   /** The colours as drawn (#192), so a designer can take the palette into other tools. */
@@ -1835,7 +1848,8 @@ export default function App() {
           sticker={stickerSettings}
           onSticker={(next, key) => commit((e) => ({ ...e, sticker: next }), key ?? null)}
           marginLabel={stickerSettings && doc ? marginLabel(stickerSettings, side, doc.width, size) : ''}
-          stickerBusy={!!stickerOpts && !sticker}
+          stickerBusy={stickerBusy}
+          stickerError={stickerError}
           onDownload={(kind) => {
             // A finished guided trace: once per image.
             if (source) track('guided', source.name)
@@ -2053,7 +2067,7 @@ export default function App() {
               <span className="num min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap" aria-live="polite">
                 {dockNote ?? (stats ? `${stats.paths.toLocaleString()} paths · ${formatBytes(stats.bytes)}` : 'Tracing…')}
               </span>
-              <button className="btn btn-primary h-10 shrink-0 px-4" disabled={!trace} onClick={download}>
+              <button className="btn btn-primary h-10 shrink-0 px-4" disabled={!trace || stickerBusy} onClick={download}>
                 Download SVG
               </button>
             </div>
@@ -2268,7 +2282,8 @@ export default function App() {
                   onChange={(next, key) => commit((e) => ({ ...e, sticker: next }), key ?? null)}
                   inks={stickerInks}
                   marginLabel={stickerSettings ? marginLabel(stickerSettings, side, doc.width, size) : ''}
-                  busy={!!stickerOpts && !sticker}
+                  busy={stickerBusy}
+                  error={stickerError}
                 />
               )}
               <dl className="mb-3 grid grid-cols-3 gap-2">
@@ -2283,7 +2298,7 @@ export default function App() {
                 {status.kind === 'error' && <span className="text-accent">{status.message}</span>}
               </p>
               <div className="grid grid-cols-2 gap-2">
-                <button className={`btn btn-primary hidden lg:inline-flex ${workMode === 'edit' ? 'col-span-2' : ''}`} disabled={!trace} onClick={download}>
+                <button className={`btn btn-primary hidden lg:inline-flex ${workMode === 'edit' ? 'col-span-2' : ''}`} disabled={!trace || stickerBusy} onClick={download}>
                   Download SVG
                 </button>
                 {workMode !== 'edit' && (
@@ -2291,7 +2306,7 @@ export default function App() {
                     Edit SVG
                   </button>
                 )}
-                <button className="btn" disabled={!trace} onClick={copy}>
+                <button className="btn" disabled={!trace || stickerBusy} onClick={copy}>
                   {copied ? 'Copied' : 'Copy SVG'}
                 </button>
                 <button className="btn" disabled={!trace} onClick={downloadLayers} title="One SVG per ink, in a .zip">
@@ -2315,7 +2330,7 @@ export default function App() {
                   pngError={pngError}
                   onReset={() => setExportSize(null)}
                   isDefault={exportSize === null}
-                  disabled={!trace}
+                  disabled={!trace || stickerBusy}
                   onPng={downloadPng}
                   onPdf={downloadPdf}
                   onEps={downloadEps}

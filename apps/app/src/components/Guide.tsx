@@ -4,7 +4,7 @@
  * every step. It is a view over the app's own settings and edits, so whatever
  * is chosen here is what the full app shows when the guide closes.
  */
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { TraceClient } from '../engine/client'
 import { toTraceOptions, type PresetId, type Settings } from '../engine/presets'
 import { chosenEdge, chosenInk, chosenSpeck, COLOUR_RANGE, edgeChoices, guessLook, INK_CHOICES, lookOf, LOOKS, MORE_LOOKS, previewSettings, speckChoices, type Choice } from '../lib/guide'
@@ -47,6 +47,7 @@ type Props = {
   onSticker: (s: StickerSettings | null, key?: string) => void
   marginLabel: string
   stickerBusy: boolean
+  stickerError: string | null
   onDownload: (kind: 'svg' | 'png' | 'pdf') => void
   /** The app asking before a change that discards shape edits, shown here since the guide covers the app. */
   confirm: { message: string; confirm: string } | null
@@ -56,10 +57,15 @@ type Props = {
   onClose: () => void
 }
 
-/** An object URL for an SVG string, revoked when it changes. */
+/** An object URL for an SVG string, made and revoked by one effect (StrictMode runs it twice). */
 function useSvgUrl(svg: string) {
-  const url = useMemo(() => (svg ? URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })) : ''), [svg])
-  useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url])
+  const [url, setUrl] = useState('')
+  useEffect(() => {
+    if (!svg) return setUrl('')
+    const u = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
+    setUrl(u)
+    return () => URL.revokeObjectURL(u)
+  }, [svg])
   return url
 }
 
@@ -71,10 +77,15 @@ export function Guide(props: Props) {
     const d = ref.current
     if (d && !d.open) d.showModal()
   }, [])
-  // A new image moves on to choosing a look.
+  // A new image moves on to choosing a look, and only an image opened here
+  // gets the best guess: one opened before has settings you may have tuned.
   const seen = useRef(source)
+  const [opened, setOpened] = useState<Source | null>(null)
   useEffect(() => {
-    if (source && source !== seen.current) setStep('look')
+    if (source && source !== seen.current) {
+      setStep('look')
+      setOpened(source)
+    }
     seen.current = source
   }, [source])
   const at = STEPS.findIndex((s) => s.id === step)
@@ -142,7 +153,7 @@ export function Guide(props: Props) {
       )}
       <div className="min-h-0 flex-1 overflow-y-auto" data-guide-body="">
         {step === 'image' && <ImageStep {...props} onNext={() => go('look')} />}
-        {step === 'look' && source && <LookStep {...props} source={source} />}
+        {step === 'look' && source && <LookStep {...props} source={source} guessable={opened === source} />}
         {step === 'tidy' && <TidyStep {...props} />}
         {step === 'finish' && <FinishStep {...props} />}
       </div>
@@ -268,16 +279,16 @@ function usePreviews(source: Source) {
   return previews?.source === source ? previews : null
 }
 
-function LookStep(props: Props & { source: Source }) {
+function LookStep(props: Props & { source: Source; guessable: boolean }) {
   const previews = usePreviews(props.source)
   const chosen = lookOf(props.settings.preset).id
   const [more, setMore] = useState(MORE_LOOKS.some((l) => l.id === chosen))
-  // Until a look is chosen for this image, start on the best guess.
-  const { presetPicked, onPreset, settings } = props
+  // An image opened here starts on the best guess, until a look is chosen for it.
+  const { presetPicked, onPreset, settings, guessable } = props
   const guess = previews?.guess
   useEffect(() => {
-    if (guess && !presetPicked && settings.preset !== guess) onPreset(guess)
-  }, [guess, presetPicked, settings.preset, onPreset])
+    if (guessable && guess && !presetPicked && settings.preset !== guess) onPreset(guess)
+  }, [guessable, guess, presetPicked, settings.preset, onPreset])
   const card = (l: (typeof LOOKS)[number]) => (
     <LookCard key={l.id} look={l} svg={previews?.svgs[l.id]} on={chosen === l.id} best={guess === l.id} onPick={() => chosen !== l.id && props.onPreset(l.id)} />
   )
@@ -521,6 +532,11 @@ function FinishStep(props: Props) {
       <div className="mat relative grid place-items-center p-6">
         {st?.cutLine && <span className="absolute top-3 left-3 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">The pink line is the cut line, left out of a PNG</span>}
         {url ? <img src={url} alt="Your SVG" className="max-h-[min(560px,60vh)] max-w-full object-contain" data-guide-final="" /> : <span className="num text-on-mat">Tracing…</span>}
+        {props.stickerError && (
+          <span role="alert" className="absolute inset-x-3 bottom-3 rounded bg-ink/80 px-2 py-1 text-[12.5px] text-paper">
+            Couldn’t make the backing: {props.stickerError}
+          </span>
+        )}
         {(props.working || props.stickerBusy) && <span className="absolute right-3 bottom-3 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">{props.stickerBusy ? 'Making the backing…' : 'Tracing…'}</span>}
       </div>
       <div className="space-y-5 border-rule p-4 sm:p-6 lg:border-l">

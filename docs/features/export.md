@@ -71,7 +71,8 @@ the art.
 - **Add a cut line**: a magenta (`#ec008c`) hairline round the sticker for
   Cricut, Silhouette or a print shop, with **Bleed** (0–3 mm) of backing past
   it. In the SVG it's `<path id="cut-line">`, last; in the PDF and EPS a
-  0.25 pt stroke; in the DXF its own `CUT` layer. A PNG leaves it out.
+  0.25 pt stroke; in the DXF its own `CUT` layer (the backing has a `BACKING`
+  layer). A PNG leaves it out.
 
 The backing is worked out by `sticker()` in the npm package (see
 [the API](../package/api.md#stickers)), in the tracing worker.

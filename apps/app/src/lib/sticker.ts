@@ -36,6 +36,8 @@ export const STICKER_SHAPES: { id: StickerShape; label: string }[] = [
 /** The three widths the guided trace offers, as shares of the art's longer side. */
 export const MARGINS = { thin: 0.02, medium: 0.04, thick: 0.07 } as const
 export const MARGIN_RANGE = { min: 0.005, max: 0.15 }
+/** The most bleed the panel offers, in mm. */
+export const BLEED_MAX = 3
 
 export const STICKER_DEFAULTS: StickerSettings = { shape: 'contour', margin: MARGINS.medium, color: '#ffffff', corners: 0.25, roundOff: 0.5, cutLine: false, bleedMm: 1 }
 
@@ -45,7 +47,7 @@ export type StickerShapes = { backing: string; fill: string; cut: string | null;
 /** A shape at least this share of the drawing's width and height is its background (as inlaytrace's sticker). */
 const BACKGROUND = 0.95
 
-/** The bounds of a path's nodes (a curve stays inside its handles; close enough for a background), widened by half a stroke. */
+/** The bounds of a path's nodes and handles (a curve stays inside them), widened by half a stroke: as the package measures, so both agree on the background. */
 function boundsOf(p: { d: string; stroke?: number }) {
   let x0 = Infinity
   let y0 = Infinity
@@ -53,12 +55,14 @@ function boundsOf(p: { d: string; stroke?: number }) {
   let y1 = -Infinity
   const e = (p.stroke ?? 0) / 2
   for (const s of parsePath(p.d))
-    for (const n of s.nodes) {
-      x0 = Math.min(x0, n.x - e)
-      y0 = Math.min(y0, n.y - e)
-      x1 = Math.max(x1, n.x + e)
-      y1 = Math.max(y1, n.y + e)
-    }
+    for (const n of s.nodes)
+      for (const q of [n, n.in, n.out]) {
+        if (!q) continue
+        x0 = Math.min(x0, q.x - e)
+        y0 = Math.min(y0, q.y - e)
+        x1 = Math.max(x1, q.x + e)
+        y1 = Math.max(y1, q.y + e)
+      }
   return x0 <= x1 ? { x0, y0, x1, y1 } : null
 }
 
@@ -130,7 +134,7 @@ export function checkSticker(x: unknown): StickerSettings | null {
     corners: num(o.corners, 0, 1, STICKER_DEFAULTS.corners),
     roundOff: num(o.roundOff, 0, 1, STICKER_DEFAULTS.roundOff),
     cutLine: typeof o.cutLine === 'boolean' ? o.cutLine : false,
-    bleedMm: num(o.bleedMm, 0, 5, STICKER_DEFAULTS.bleedMm),
+    bleedMm: num(o.bleedMm, 0, BLEED_MAX, STICKER_DEFAULTS.bleedMm),
   }
 }
 

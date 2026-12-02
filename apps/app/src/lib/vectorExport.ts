@@ -38,6 +38,8 @@ const CUT_RGB = [236 / 255, 0, 140 / 255]
 const CUT_PT = 0.25
 /** The cut line's DXF layer (colour 6, magenta). */
 const CUT_LAYER = 'CUT'
+/** The DXF layer of a sticker's backing, apart from the art's colours so a cutter can pick its outline alone. */
+const BACKING_LAYER = 'BACKING'
 
 const fmt = (n: number) => {
   const r = Math.round(n * 1000) / 1000
@@ -323,10 +325,10 @@ export function buildDxf(drawing: Drawable, size: ExportSize): string {
   const sx = size.width / page.width
   const sy = size.height / page.height
   const map = (p: { x: number; y: number }) => [(p.x - page.x) * sx, size.height - (p.y - page.y) * sy]
-  const layerName = (hex: string) => (hex === CUT_LAYER ? CUT_LAYER : `INK_${hex.slice(1).toUpperCase()}`)
-  // A sticker's backing on its colour's layer, first; its cut line on a CUT layer of its own, last.
+  const layerName = (hex: string) => (hex === CUT_LAYER || hex === BACKING_LAYER ? hex : `INK_${hex.slice(1).toUpperCase()}`)
+  // A sticker's backing on a BACKING layer, first; its cut line on a CUT layer, last.
   const sticker = drawing.sticker
-  const paths = [...(sticker?.backing ? [{ d: sticker.backing, fill: sticker.fill }] : []), ...drawing.paths, ...(sticker?.cut ? [{ d: sticker.cut, fill: CUT_LAYER }] : [])]
+  const paths = [...(sticker?.backing ? [{ d: sticker.backing, fill: BACKING_LAYER }] : []), ...drawing.paths, ...(sticker?.cut ? [{ d: sticker.cut, fill: CUT_LAYER }] : [])]
   const layers = [...new Set(paths.map((p) => p.fill))]
   const out: (string | number)[] = []
   const g = (code: number, value: string | number) => out.push(code, value)
@@ -353,7 +355,7 @@ export function buildDxf(drawing: Drawable, size: ExportSize): string {
     g(0, 'LAYER')
     g(2, layerName(hex))
     g(70, 0)
-    g(62, hex === CUT_LAYER ? 6 : nearestAci(hex))
+    g(62, hex === CUT_LAYER ? 6 : nearestAci(hex === BACKING_LAYER ? sticker!.fill : hex))
     g(6, 'CONTINUOUS')
   }
   g(0, 'ENDTAB')
