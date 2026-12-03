@@ -1196,8 +1196,22 @@ function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number
     }
 }
 
-/** A line of ink in a photo is no wider than this, in pixels (a 2048 px drawing's outline was 9–11). */
+/** A line of ink in a photo is no wider than this, in pixels (a 2048 px drawing's outline was 9–11); more in a larger image, in step with its long edge. */
 const SHADE_LINE_WIDEST = 16
+const SHADE_LINE_AT = 2048
+/**
+ * This share of a line's region is thin, long parts: an outline's were
+ * 0.66–1, a drawing's fills 0–0.1, a cat's fur 0.33. (Its own number, not
+ * Outline art's LINE_SHARE, which the fur passes.)
+ */
+const SHADE_LINE_SHARE = 0.5
+/**
+ * The colours a line's region holds are no further apart than this (OKLab):
+ * an outline's five near-blacks were 0.078 end to end. Past it the chain is a
+ * ramp, shading along a thin feature (a bar from #1e1e1e to #3c3c3c is 0.12),
+ * however evenly its pixels sit around their mean.
+ */
+const SHADE_EXTENT = 0.1
 /** Pixels further than this (OKLab) from their region's mean are another shade: a drawing's two tints of shading were 0.05 apart. */
 const SHADE_SPREAD = 0.05
 /** One shade has at most this share of such pixels: ink's anti-aliased rims gave 0.03–0.05, a cat's fur 0.3–0.5. */
@@ -1214,9 +1228,9 @@ const SHADE_STRAYS = 0.2
  * line is one region, and the region takes the colour, of those it holds,
  * nearest its mean. A chain can also drift a long way (a cat's fur ran through
  * 17 clusters, a pot's two tints through the one between them), so only a
- * region that is a line settles: LINE_SHARE of it in thin, long parts (the
- * outline's were 0.66–1, fills under 0.25 but for fur's 0.33), and its pixels
- * one shade (SHADE_STRAYS). The rest is left to `settleClosePairs`.
+ * region that is a line settles: SHADE_LINE_SHARE of it in thin, long parts,
+ * its colours within SHADE_EXTENT of each other, and its pixels one shade
+ * (SHADE_STRAYS). The rest is left to `settleClosePairs`.
  */
 function settleLines(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], lines?: ArrayLike<number>) {
   const labs = colors.map((c) => (c ? oklab(hexToRgb(c)) : null))
@@ -1301,7 +1315,7 @@ function settleLines(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: 
   for (let i = 0; i < labels.length; i++) if (part[i] !== VOID && has[part[i]].size < 3) part[i] = VOID
   // Measure each: its area, how much of it is thin and long, its mean colour, the pixels far from that.
   const np = has.length
-  const { thin } = thinParts(part, w, h, (l) => l >= 0, SHADE_LINE_WIDEST)
+  const { thin } = thinParts(part, w, h, (l) => l >= 0, Math.max(SHADE_LINE_WIDEST, Math.round((SHADE_LINE_WIDEST * Math.max(w, h)) / SHADE_LINE_AT)))
   const area = new Int32Array(np)
   const inLines = new Int32Array(np)
   const sum = new Float64Array(np * 3)
@@ -1312,7 +1326,12 @@ function settleLines(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: 
     if (thin[i]) inLines[c]++
     for (let k = 0; k < 3; k++) sum[c * 3 + k] += rgba[i * 4 + k]
   }
-  const line = Array.from(area, (n, c) => n > 0 && inLines[c] >= LINE_SHARE * n)
+  const extent = (held: Set<number>) => {
+    let most = 0
+    for (const p of held) for (const q of held) if (p < q) most = Math.max(most, dist(labs[p]!, labs[q]!))
+    return most
+  }
+  const line = Array.from(area, (n, c) => n > 0 && inLines[c] >= SHADE_LINE_SHARE * n && extent(has[c]) <= SHADE_EXTENT)
   const means = Array.from(area, (n, c) => oklab([sum[c * 3] / n, sum[c * 3 + 1] / n, sum[c * 3 + 2] / n]))
   const strays = new Int32Array(np)
   for (let i = 0; i < labels.length; i++) {

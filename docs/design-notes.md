@@ -784,16 +784,22 @@ though, which is why pairs alone were safe: joined like this a cat's fur ran
 through 17 clusters 0.27 apart end to end and went flat (mean error 9.77 →
 15.73), and the pot's lit and shaded terracotta joined through the tint
 between them. So a joined region settles only when it is a line of one ink:
-at least 30% of it in thin, long parts (no wider than 16 px; the outline's
-regions were 66–100%, the fills 0–10%, the fur 33%), and at most a fifth of
-its pixels further than 0.05 from its mean color (the ink's were 3–5%, its
-soft rim; the fur's 30–54%). Everything else is left to the pairs, as before.
+at least half of it in thin, long parts (no wider than 16 px at 2048 px, and
+wider in step with a larger image; the outline's regions were 66–100%, the
+fills 0–10%, the fur 33%), the colors it holds no more than 0.1 apart (the
+five near-blacks were 0.078 end to end; a thin bar shading from #1e1e1e to
+#3c3c3c is 0.12, a ramp, and settled as a line it went one flat gray), and at
+most a fifth of its pixels further than 0.05 from its mean color (the ink's
+were 3–5%, its soft rim; the fur's 30–54%). Everything else is left to the
+pairs, as before. A line that runs into a large solid area of the same ink
+(black hair, a filled shadow more than about its own area) fails the thin
+share with it, and keeps its seams.
 
 On the drawing each connected outline is now one ink: 4 px of seam left, 9
 dark shapes for 46, the whole trace 84 shapes and 81 KB (from 117 and 130
 KB), with every band of shading where it was. Outlines that don't touch can
 still take different near-blacks (two here, 0.016 apart). The three photos
-are where they were (mean error 9.21 → 9.23, 222 → 219 shapes, 194.0 → 191.7
+are where they were (mean error 9.21 → 9.20, the same 222 shapes, 194.0 → 192.0
 KB; the rocket's gantries, thin dark trusses, are a little plainer), and so
 are the fixtures. It costs time: about 15% more on the 2048 px drawing (2.0 →
 2.3 s) and on the photos.

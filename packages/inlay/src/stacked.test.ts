@@ -367,6 +367,32 @@ describe('a drawn outline in a chain of near-blacks, a different few along each 
   })
 })
 
+describe('a thin bar that shades evenly from one end to the other', () => {
+  // 8 px wide and 360 long, from #1e1e1e to #3c3c3c (0.12 in OKLab) with light noise, in six grays 6 levels apart:
+  // each pair along it is close and blotched, so they chain like an outline's inks, but end to end it is a ramp.
+  const W = 400
+  const H = 40
+  const GRAYS = [0x1e, 0x24, 0x2a, 0x30, 0x36, 0x3c].map((v) => '#' + v.toString(16).repeat(3))
+  const PAPER = '#ffffff'
+  const hash = (x: number, y: number) => {
+    let h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0
+    h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0
+    return (h & 0xffff) / 0xffff
+  }
+  const px = new Uint8ClampedArray(W * H * 4).fill(255)
+  for (let y = 16; y < 24; y++)
+    for (let x = 20; x < 380; x++) {
+      const v = Math.round(0x1e + ((x - 20) / 359) * 30 + (hash(x >> 1, y >> 1) - 0.5) * 8)
+      px.set([v, v, v, 255], (y * W + x) * 4)
+    }
+  const options = { mode: 'palette', palette: [PAPER, ...GRAYS], photo: true, stacked: true, speckle: 8, tolerance: 0.75, cornerAngle: 90 } as const
+
+  it('keeps its shading: three shades, where settled as one line it was a single flat gray', () => {
+    const shades = new Set(trace(px, W, H, options).paths.map((p) => p.fill).filter((f) => f !== PAPER))
+    expect(shades.size).toBeGreaterThanOrEqual(3)
+  })
+})
+
 describe('a fill in a chain of close tints, a different pair along each side', () => {
   // A pot's side: lit on the left, shaded on the right, each blotched with the tint between them (0.033 and 0.019
   // away; lit and shaded are 0.051 apart). The three chain into one region just as an outline's near-blacks do,

@@ -227,10 +227,10 @@ with the photo, as the mean per-channel difference (0–255).
 | Average of 3 photos | Mean error | Paths | Nodes | Size | Time |
 | --- | --- | --- | --- | --- | --- |
 | VTracer (Poster before) | 14.27 | 511 | 9,164 | 212.6 KB | 420 ms |
-| Inlay (Poster now) | 9.23 | 219 | 6,107 | 191.7 KB | 650 ms |
+| Inlay (Poster now) | 9.20 | 222 | 6,123 | 192.0 KB | 650 ms |
 
-Inlay is closer on every photo (14.04 → 9.82 on the cat, 13.79 → 10.75 on the
-coffee cup, 14.98 → 7.12 on the rocket), with under half the paths, in a file
+Inlay is closer on every photo (14.04 → 9.75 on the cat, 13.79 → 10.75 on the
+coffee cup, 14.98 → 7.09 on the rocket), with under half the paths, in a file
 10% smaller on average (smaller on the cat and the coffee cup, larger on the
 rocket); it's about 55% slower. `VARIANTS=more,noise` adds the configurations tried
 along the way (more colors, smaller specks, a looser tolerance, a slight blur
