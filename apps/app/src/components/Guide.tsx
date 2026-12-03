@@ -277,7 +277,9 @@ function usePreviews(source: Source) {
     const order = [guess, ...[...LOOKS, ...MORE_LOOKS].map((l) => l.id).filter((id) => id !== guess)]
     void (async () => {
       for (const id of order) {
-        const px = id === 'pixel' ? pixelsOf(source, 256, false) : { rgba, width, height }
+        // Poster's bands are clustered and its specks dropped by area, so at 256 px a drawing's thin
+        // outlines fall below both and the card left them out. Twice the size keeps them, for ~0.2 s more.
+        const px = id === 'photo' ? pixelsOf(source, 512, false) : id === 'pixel' ? pixelsOf(source, 256, false) : { rgba, width, height }
         const res = await client.trace(px.rgba, px.width, px.height, toTraceOptions(previewSettings(id, dark)))
         if (stopped) return
         setPreviews((p) => (p && p.source === source ? { ...p, svgs: { ...p.svgs, [id]: res?.type === 'traced' ? res.svg : null } } : p))
