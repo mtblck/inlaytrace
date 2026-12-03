@@ -20,15 +20,17 @@ An SVG opened to edit, or several images at once, close it.
 ## The four steps
 
 1. **Image**: drop, paste or choose an image, or try the sample.
-2. **Look**: the image traced four ways from a 256 px copy, one after another,
-   each card a real trace. The *Best guess* (Photo bands for a photo, Black
+2. **Look**: the image traced five ways from a 256 px copy, one after another,
+   each card a real trace and named with the full app's preset it uses
+   (*Logo preset*). The *Best guess* (Photo bands for a photo, Black
    lines for ink on paper, otherwise Flat colors) is chosen until you pick
    another. *More looks* adds Single-line strokes and Pixel art.
 
    | Look | Preset |
    | --- | --- |
    | Flat colors | Logo |
-   | Smooth colors | Illustration (Outline art with *Keep outlines as lines*) |
+   | Smooth colors | Illustration |
+   | Colors with outlines | Outline art |
    | Black lines | Line art |
    | Photo bands | Poster |
    | Single-line strokes | Centerline |
@@ -40,7 +42,7 @@ An SVG opened to edit, or several images at once, close it.
    | Look | Choices | Sets |
    | --- | --- | --- |
    | Flat colors | Colors, Edges, Tiny bits, Keep painted outlines, Set text in a font, Remove the background | Colors, Smoothing, Ignore specks, Keep painted outlines, Recognize text, removing the background color |
-   | Smooth colors | Colors, Tiny bits, Keep outlines as lines, Even out shading, Keep painted outlines, Set text in a font, Remove the background | Colors, Ignore specks, the Outline art preset, Even out shading, Keep painted outlines, Recognize text |
+   | Smooth colors, Colors with outlines | Colors, Tiny bits, Keep outlines as lines (switches between the two), Even out shading, Keep painted outlines, Set text in a font, Remove the background | Colors, Ignore specks, the Outline art preset, Even out shading, Keep painted outlines, Recognize text |
    | Black lines | Ink (Darkest only, Auto, Faint lines too), Tiny bits, Close small gaps, White lines on a dark background | Ink threshold (90, Auto, 170), Ignore specks, Close gaps, Light on dark |
    | Photo bands | Bands, Black and white, Cut out the subject, Set text in a font | Colors, Grayscale, Remove background (AI), Recognize text |
    | Single-line strokes | Line thickness, Tiny bits, Close small gaps, White lines | Stroke width, Ignore specks, Close gaps, Light on dark |
@@ -52,7 +54,7 @@ An SVG opened to edit, or several images at once, close it.
    bits* is Keep (0), the preset's own, or Tidier (2.5 times it, at least 8).
    Above them, for an image opened in the guide, the clean-up steps start on:
    **Upscale 4× with AI** for an image under 512 px (every look but Pixel art)
-   and **Remove blur** for Flat colors and Smooth colors, which leaves a
+   and **Remove blur** for Flat colors, Smooth colors and Colors with outlines, which leaves a
    sharp image as it is. Either can be turned off.
    *Set text in a font* is the full app's Recognize text: lettering is read and
    redrawn in the closest matching font, and the guide says which it used.

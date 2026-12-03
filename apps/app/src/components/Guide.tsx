@@ -7,7 +7,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { TraceClient } from '../engine/client'
 import { toTraceOptions, type PresetId, type Settings } from '../engine/presets'
-import { chosenEdge, chosenInk, chosenSpeck, COLOUR_RANGE, edgeChoices, guessLook, INK_CHOICES, lookOf, LOOKS, MORE_LOOKS, previewSettings, speckChoices, type Choice } from '../lib/guide'
+import { chosenEdge, chosenInk, chosenSpeck, COLOUR_RANGE, edgeChoices, guessLook, INK_CHOICES, lookOf, LOOKS, MORE_LOOKS, presetNameOf, previewSettings, speckChoices, type Choice } from '../lib/guide'
 import { hasDarkBackground, looksLikePhoto, pixelsOf, type Source } from '../lib/image'
 import { MARGINS, STICKER_DEFAULTS, type StickerSettings } from '../lib/sticker'
 import { formatBytes } from '../lib/svg'
@@ -311,7 +311,7 @@ function LookStep(props: Props & { source: Source; guessable: boolean }) {
           <p className="mt-1 text-[14px] text-ink-muted">Pick by the result, not by the name. These are rough first passes: the next step, Tidy up, smooths the edges, captures additional detail and color, and clears specks. You can change your mind later.</p>
         </div>
       </div>
-      <div role="radiogroup" aria-label="Look" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div role="radiogroup" aria-label="Look" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {LOOKS.map(card)}
         {more && MORE_LOOKS.map(card)}
       </div>
@@ -356,7 +356,10 @@ function LookCard({ look, svg, on, best, onPick }: { look: (typeof LOOKS)[number
       </span>
       <span className="p-3">
         <span className="block text-[14.5px] font-semibold">{look.title}</span>
-        <span className="mt-0.5 block text-[12.5px] leading-snug text-ink-muted">{look.hint}</span>
+        <span className="block text-[12px] text-ink-muted" data-look-preset="">
+          {presetNameOf(look)} preset
+        </span>
+        <span className="mt-1.5 block text-[12.5px] leading-snug text-ink-muted">{look.hint}</span>
       </span>
     </button>
   )
@@ -487,7 +490,7 @@ function TidyStep(props: Props) {
   const startKey = `${props.source?.url}|${s.preset}`
   useEffect(() => {
     if (startedOn.current === startKey || !found || found.settings !== s) return
-    if (look.id !== 'logo' && look.id !== 'illustration') return
+    if (look.id !== 'logo' && look.id !== 'illustration' && look.id !== 'outline') return
     startedOn.current = startKey
     if (!s.useOwnColors && found.colors >= COLOUR_RANGE.min && found.colors < s.colors) props.onSettings({ ...s, colors: found.colors })
   })
@@ -513,7 +516,7 @@ function TidyStep(props: Props) {
     <Toggle label="Remove the background" hint="The color behind the drawing goes, so it’s see-through." checked={props.background.removed} onChange={props.onBackground} />
   )
   // Clean-up before tracing, as the full app's Prepare offers them: on by default for an image opened here.
-  const blurOk = look.id === 'logo' || look.id === 'illustration'
+  const blurOk = look.id === 'logo' || look.id === 'illustration' || look.id === 'outline'
   const sharpen =
     look.id === 'pixel' || (!props.smallImage && !blurOk) ? null : (
       <div className="space-y-4 border-b border-rule pb-4">
@@ -541,7 +544,7 @@ function TidyStep(props: Props) {
         {background}
       </>
     )
-  else if (look.id === 'illustration')
+  else if (look.id === 'illustration' || look.id === 'outline')
     controls = (
       <>
         <Stepper label="Colors" value={s.colors} min={COLOUR_RANGE.min} max={COLOUR_RANGE.max} onChange={(v) => set('colors', v)} hint="More keeps more shading; fewer makes it flatter and smaller." />
