@@ -227,7 +227,11 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   // (judged before merged inks and lines relabel pixels), and not for photos.
   const clean = o.mode === 'palette' && !o.pixels && !o.photo && lossless(rgba, labels, w, h, colors)
   if (o.mode === 'palette' && o.merge) mergeLabels(labels, colors, o.merge)
-  if (o.mode === 'palette' && !o.photo && !o.pixels) settleClosePairs(labels, rgba, w, h, colors, o.lines)
+  if (o.mode === 'palette' && !o.pixels) {
+    // Photos: only clusters closer still, and regions more blotched (see PHOTO_CLOSE_PAIR).
+    if (o.photo) settleClosePairs(labels, rgba, w, h, colors, o.lines, PHOTO_CLOSE_PAIR, PHOTO_INTERLEAVED)
+    else settleClosePairs(labels, rgba, w, h, colors, o.lines)
+  }
   yield { stage: 'clean', done: 0 }
   // A lone pixel in pixel art is deliberate, not a stray.
   if (!o.pixels) despur(labels, w, h)
@@ -1094,6 +1098,21 @@ const CLOSE_PAIR = 0.07
 const CLOSE_PALE = 0.85
 /** Edges between the two colours, per pixel of the rarer one, past which a region is speckled with both, not two fills side by side. */
 const INTERLEAVED = 0.1
+/**
+ * Photos (Poster): the same, between clusters this close, in regions this
+ * blotched. A cluster is a mean, not a colour that is there, and 24 of them
+ * put several along one shade: a drawing's black outline took five, 0.02–0.03
+ * from one to the next, blotched into each other at 0.9–1.3 edges a pixel,
+ * and traced as hundreds of pieces with a kink where each pair met. Its
+ * shading's two tints are 0.05 apart and meet along one edge (0.01 a pixel),
+ * so they stay two. The distance is what a photo allows: a wooden table's
+ * grain is two tints 0.035–0.04 apart, as blotched as the ink, and at 0.04
+ * it went flat; at flat art's 0.07 and 0.1 photos were 17% further from the
+ * photo. At these they are 1% closer than without, in 9% fewer bytes
+ * (`score:photos`). At 0.5 edges a pixel the outline stayed in pieces.
+ */
+const PHOTO_CLOSE_PAIR = 0.035
+const PHOTO_INTERLEAVED = 0.2
 
 /**
  * A shade between two close palette colours goes one way, for the whole
@@ -1103,41 +1122,69 @@ const INTERLEAVED = 0.1
  * colours together, when it is blotched with both (more than INTERLEAVED
  * edges between them per pixel of the rarer), takes whichever is nearer its
  * mean colour. Two fills that meet along a clean edge are left as they are,
- * and so are painted lines marked by keepOutlines.
+ * and so are painted lines marked by keepOutlines. `close` and `interleaved`
+ * are CLOSE_PAIR and INTERLEAVED, or a photo's.
  */
-function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], lines?: ArrayLike<number>) {
+function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], lines?: ArrayLike<number>, close = CLOSE_PAIR, interleaved = INTERLEAVED) {
   const labs = colors.map((c) => (c ? oklab(hexToRgb(c)) : null))
   const dist = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  // Each colour's pixels, so a pair costs only as much as the two of them cover (a photo's 24 clusters make dozens of close pairs).
+  const count = new Int32Array(colors.length)
+  for (let i = 0; i < labels.length; i++) count[labels[i]]++
+  const of = Array.from(count, (n) => new Int32Array(n))
+  count.fill(0)
+  for (let i = 0; i < labels.length; i++) of[labels[i]][count[labels[i]]++] = i
+  // The pair a pixel was last reached for, so each is walked once per pair.
+  const reached = new Int32Array(labels.length)
+  let pair = 0
   for (let a = 0; a < colors.length; a++)
     for (let b = a + 1; b < colors.length; b++) {
       const la = labs[a]
       const lb = labs[b]
-      if (!la || !lb || dist(la, lb) >= CLOSE_PAIR || la[0] >= CLOSE_PALE || lb[0] >= CLOSE_PALE) continue
-      // The two as one label, so a region is everything either one fills; marked painted lines keep their own.
-      const joined = Int32Array.from(labels, (l, i) => (lines?.[i] ? -1 : l === b ? a : l))
-      const { comp, compLabel } = components(joined, w, h, (l) => l === a)
-      const n = compLabel.length
-      const na = new Float64Array(n)
-      const nb = new Float64Array(n)
-      const edges = new Float64Array(n)
-      const sum = new Float64Array(n * 3)
-      for (let i = 0, x = 0; i < labels.length; i++, x = x === w - 1 ? 0 : x + 1) {
-        const id = comp[i]
-        if (id === VOID) continue
-        if (labels[i] === a) na[id]++
-        else nb[id]++
-        for (let k = 0; k < 3; k++) sum[id * 3 + k] += rgba[i * 4 + k]
-        if (x < w - 1 && comp[i + 1] === id && labels[i + 1] !== labels[i]) edges[id]++
-        if (i + w < labels.length && comp[i + w] === id && labels[i + w] !== labels[i]) edges[id]++
+      if (!la || !lb || !of[a].length || !of[b].length || dist(la, lb) >= close || la[0] >= CLOSE_PALE || lb[0] >= CLOSE_PALE) continue
+      pair++
+      // A region is everything the two fill together (4-connected); marked painted lines keep their own.
+      const inPair = (j: number) => (labels[j] === a || labels[j] === b) && !lines?.[j]
+      const region = new Int32Array(of[a].length + of[b].length)
+      let changed = false
+      for (const seeds of [of[a], of[b]])
+        for (const seed of seeds) {
+          if (reached[seed] === pair || lines?.[seed]) continue
+          let n = 0
+          region[n++] = seed
+          reached[seed] = pair
+          let na = 0
+          let edges = 0
+          const sum = [0, 0, 0]
+          for (let k = 0; k < n; k++) {
+            const i = region[k]
+            const x = i % w
+            if (labels[i] === a) na++
+            for (let c = 0; c < 3; c++) sum[c] += rgba[i * 4 + c]
+            const right = x < w - 1 ? i + 1 : -1
+            const down = i + w < w * h ? i + w : -1
+            if (right >= 0 && inPair(right) && labels[right] !== labels[i]) edges++
+            if (down >= 0 && inPair(down) && labels[down] !== labels[i]) edges++
+            for (const j of [right, down, x > 0 ? i - 1 : -1, i - w])
+              if (j >= 0 && reached[j] !== pair && inPair(j)) {
+                reached[j] = pair
+                region[n++] = j
+              }
+          }
+          const nb = n - na
+          if (!na || !nb || edges <= interleaved * Math.min(na, nb)) continue
+          const mean = oklab([sum[0] / n, sum[1] / n, sum[2] / n])
+          const to = dist(mean, la) <= dist(mean, lb) ? a : b
+          for (let k = 0; k < n; k++) labels[region[k]] = to
+          changed = true
+        }
+      if (changed) {
+        const all = new Int32Array(of[a].length + of[b].length)
+        all.set(of[a])
+        all.set(of[b], of[a].length)
+        of[a] = all.filter((i) => labels[i] === a)
+        of[b] = all.filter((i) => labels[i] === b)
       }
-      const to = new Int32Array(n).fill(-1)
-      for (let id = 0; id < n; id++) {
-        if (!na[id] || !nb[id] || edges[id] <= INTERLEAVED * Math.min(na[id], nb[id])) continue
-        const t = na[id] + nb[id]
-        const mean = oklab([sum[id * 3] / t, sum[id * 3 + 1] / t, sum[id * 3 + 2] / t])
-        to[id] = dist(mean, la) <= dist(mean, lb) ? a : b
-      }
-      for (let i = 0; i < labels.length; i++) if (comp[i] !== VOID && to[comp[i]] >= 0) labels[i] = to[comp[i]]
     }
 }
 

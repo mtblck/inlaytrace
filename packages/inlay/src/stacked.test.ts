@@ -288,7 +288,7 @@ describe('a drawn outline that Poster sees as several near-blacks', () => {
   // the ring's edge are small enough to be specks, and touch more paper than
   // any one of the other two shades.
   const N = 120
-  const INKS = ['#151313', '#231c1c', '#2a2422']
+  const INKS = ['#1c1516', '#1c1a1b', '#231c1c']
   const PAPER = '#ffffff'
   const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
   const hash = (x: number, y: number) => {
@@ -321,6 +321,36 @@ describe('a drawn outline that Poster sees as several near-blacks', () => {
         }
     expect(ink).toBeGreaterThan(1500)
     expect(lost).toBe(0)
+  })
+
+  it('draws the ink as one shape: shades blotched into each other are one ink', () => {
+    // In pieces, each piece's stretch of the ring's edge was fitted on its own, with a kink where two met.
+    const inks = traced.paths.filter((p) => p.fill !== PAPER)
+    expect(inks.length).toBe(1)
+    // Its outer edge is one smooth loop of a few curves, not dozens of short pieces (stacked, the paper inside is painted over it).
+    const loops = parsePath(inks[0].d)
+    expect(loops.length).toBe(1)
+    expect(loops[0].nodes.length).toBeLessThan(16)
+  })
+})
+
+describe('two close tints that meet along one edge (shading)', () => {
+  // A terracotta pot's lit side and a tint of it 0.03 away in OKLab, as close as the near-blacks above, side by
+  // side with a little noise at the edge between them: a band of shading, which stays two shapes.
+  const N = 96
+  const LIT = '#c06845'
+  const SHADE = '#b16243'
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+  const px = new Uint8ClampedArray(N * N * 4)
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) px.set([...rgb(x < 48 + ((y * 7) % 3) ? LIT : SHADE), 255], (y * N + x) * 4)
+  const traced = trace(px, N, N, { mode: 'palette', palette: [LIT, SHADE], photo: true, stacked: true, speckle: 8, tolerance: 0.75, cornerAngle: 90 })
+
+  it('stay two shapes', () => {
+    expect(traced.paths.map((p) => p.fill).sort()).toEqual([SHADE, LIT].sort())
+    const top = render(traced)
+    expect(top[48 * N + 20]).toBe(LIT)
+    expect(top[48 * N + 76]).toBe(SHADE)
   })
 })
 
