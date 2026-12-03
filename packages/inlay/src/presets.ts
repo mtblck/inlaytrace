@@ -51,7 +51,7 @@ export type TraceOptions = {
   threshold?: number | 'auto' | null
   /** Ink presets: light ink on a dark background. */
   invert?: boolean
-  /** Ink presets: only lines (darker than both their sides), not dark areas, for coloured drawings. `threshold` then sets how much darker. Plain split when no lines are found. */
+  /** Ink presets: only lines (darker than both their sides), not dark areas, for colored drawings. `threshold` then sets how much darker. Plain split when no lines are found. */
   linesOnly?: boolean
   /** Centerline: the stroke width in px; measured from the ink when left out. */
   strokeWidth?: number

@@ -148,7 +148,8 @@ export function hasDarkBackground(source: Source): boolean {
 /**
  * Whether the image is in color: at least 3% of a 64 px copy's opaque pixels
  * have color (channels more than 40 apart). Ink on paper, scanned or
- * photographed, stays under it; the guide's look guess uses the same test.
+ * photographed, stays under it (the guide's look guess has a test like it,
+ * on its own sample).
  * Line art and Centerline start on Lines only for an image in color, so its
  * dark areas (shadows, a dark mug) don't come out as solid ink.
  */

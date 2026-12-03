@@ -194,7 +194,9 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, measured
                   })}
                 </div>
                 <p id={thresholdHintId} className="field-hint">
-                  {settings.threshold === 'auto'
+                  {settings.linesOnly
+                    ? 'With Lines only, how much darker than both its sides a line must be. Auto and Uneven light are the same here; Manual: lower asks for darker lines.'
+                    : settings.threshold === 'auto'
                     ? 'Splits ink from paper by their own shades, so colored ink works too.'
                     : settings.threshold === null
                       ? 'Compares each spot with its surroundings, for photos of paper under uneven light.'

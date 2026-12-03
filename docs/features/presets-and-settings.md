@@ -140,9 +140,11 @@ than both of its sides. A shadow, a dark mug or a green leaf is darker than
 the paper but not darker than both sides, so it's left out instead of coming
 out as solid black. It's on when you pick Line art or Centerline for an image
 in color, and off for black-and-white ink, where solid blacks (tattoo flash, a
-stamp) are usually meant. The line width is measured from the image, so thick
-and thin outlines both work. Lines closer together than their own width can
-merge into an area and drop out in places.
+stamp) are usually meant. The line width is measured from the image, one
+width for the whole image: a line much bolder than the rest (a thick outer
+contour around fine detail) can drop out with the dark areas, and lines closer
+together than their own width can merge into an area and drop out in places.
+Turn it off for those.
 
 **Ink threshold** (Line art, Centerline): which gray counts as ink. *Auto* (the
 default) splits ink from paper by the image's own shades, so colored ink
