@@ -186,10 +186,10 @@ export function Canvas(props: Props) {
   const pointer = useRef<{ x: number; y: number } | null>(null)
   const live = useRef({ scale, fitScale, onZoom: props.onZoom })
   live.current = { scale, fitScale, onZoom: props.onZoom }
-  /** Whether a finger sliding from `at` drags something there (see the touch handling below) rather than panning. */
   /** Whether a finger held still goes through as a press (not with Fill or the eyedropper, which act on a tap). */
   const holdPasses = useRef<() => boolean>(() => true)
   holdPasses.current = () => !props.picking && tool !== 'fill'
+  /** Whether a finger sliding from `at` drags something there (see the touch handling below) rather than panning. */
   const touchDrags = useRef<(at: EventTarget | null) => boolean>(() => false)
   touchDrags.current = (at) => {
     if (!(at instanceof Element)) return false

@@ -40,7 +40,8 @@ export function PanelHandle(p: {
     const col = p.column.current
     if (!d || !col) return
     const dy = e.clientY - d.y
-    if (!d.moved && Math.abs(dy) < 4) return
+    // A finger wobbles: under 10 px (the canvas's tap allowance) the press is still a tap.
+    if (!d.moved && Math.abs(dy) < 10) return
     d.moved = true
     col.style.height = `${Math.min(d.max, Math.max(d.min, d.h + dy))}px`
     col.style.flex = 'none'
