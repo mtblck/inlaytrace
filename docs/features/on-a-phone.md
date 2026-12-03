@@ -9,11 +9,16 @@ the image sits under it, the panel scrolls beneath the image, and a dock runs
 along the foot of the screen. Once an image is open, *Download SVG* sits at
 the top of the panel, so it stays in reach however far you scroll.
 
+The grip at the top of the panel, just under the image, tucks the panel away:
+drag it down and the image takes the screen, with only the grip, the view row
+(*Split*, *Diff*, *Vector*, *Paths*, *Nodes*) and *Download SVG* left above the
+dock. Drag it up, tap it, or tap a dock button to bring the panel back.
+
 ## The dock
 
-The yellow button in the middle of the dock is the mode. Tap it to choose
-*Clean up*, *Trace* or *Edit* (Clean up only shows for a traced image, not an
-opened SVG). The two buttons on each side of it follow the mode:
+*Modes*, in the middle of the dock, shows the mode you're in. Tap it to choose
+*Clean up*, *Trace* or *Edit*, side by side above the dock (Clean up only shows
+for a traced image, not an opened SVG). The two buttons on each side of it follow the mode:
 
 | Mode | Left | Right |
 | --- | --- | --- |
@@ -25,6 +30,24 @@ A button with a small arrow holds more than one tool. Tap it to pick its
 tool, then tap it again to list the others. The button then takes the name of
 the tool you picked. In Trace, each button shows its part of the panel and
 puts the others away.
+
+## Touch on the image
+
+The image takes deliberate gestures, so moving around never changes anything:
+
+- **Two fingers** pinch to zoom and slide to pan. Nothing is selected, however
+  the fingers land.
+- **One finger sliding** pans, unless it starts on something to drag: a
+  selected shape or its handles, a node of the shape you're editing, the
+  split line or the mirror axis. While drawing (*Pen*, *Shape*, *Eraser*,
+  *Knife*) it draws.
+- **A tap** selects the shape or node under it, or clears the selection on
+  empty canvas. With *Fill* or the eyedropper, a tap fills or picks.
+- **Touch and hold**, then slide, works like a mouse drag: it draws a selection
+  box, or moves the shape under your finger.
+
+In Clean up, two fingers pinch and pan too, and drop any stroke the first
+finger began.
 
 ## The header
 

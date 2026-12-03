@@ -74,6 +74,7 @@ import { REDO_KEYS, ShortcutsDialog, UNDO_KEYS } from './components/Shortcuts'
 import { ExportOptions } from './components/ExportOptions'
 import { CLEAN_TOOLS, EDIT_TOOLS, ModeSwitch, ToolRail, useWide, type WorkMode } from './components/Workspace'
 import { Dock, DOCK_ICON, MoreMenu, type DockSlot } from './components/Dock'
+import { PanelHandle } from './components/PanelHandle'
 import { clearSession, loadSession, newSessionId, saveImage, saveState } from './lib/session'
 import { buildDxf, buildEps, buildPdf, pngPixels, withSize, type ExportSize } from './lib/vectorExport'
 import { artSide, isBackgroundPath, marginLabel, pageSize, stickerOptions, withoutCutLine, type StickerShapes } from './lib/sticker'
@@ -200,6 +201,10 @@ export default function App() {
   /** A line under the canvas on a phone, after a dock button that needs something first. */
   const [dockNote, setDockNote] = useState<string | null>(null)
   const aside = useRef<HTMLElement>(null)
+  /** The canvas's column, which a phone's panel grip resizes while it drags. */
+  const canvasColumn = useRef<HTMLDivElement>(null)
+  /** A phone's options panel is tucked away under the canvas, its grip, view row and Download bar still showing. */
+  const [panelDown, setPanelDown] = useState(false)
   // The note goes after a while, or once there is a selection or another mode (below).
   useEffect(() => {
     if (!dockNote) return
@@ -1684,10 +1689,14 @@ export default function App() {
   const docked = !!(source && trace)
   const showPhone = (v: PhoneView) => {
     setPhoneView(v)
+    setPanelDown(false)
     aside.current?.scrollTo({ top: 0 })
   }
   /** Scroll the panel on a phone to a part of it, for the dock's Combine and Levels. */
-  const reveal = (selector: string) => requestAnimationFrame(() => aside.current?.querySelector(selector)?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+  const reveal = (selector: string) => {
+    setPanelDown(false)
+    requestAnimationFrame(() => aside.current?.querySelector(selector)?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+  }
   const editTools = EDIT_TOOLS(strokes, lineTrace)
   const cleanTools = CLEAN_TOOLS(settings.removeBackground)
   /** A slot that holds a few of the rail's tools. */
@@ -1907,7 +1916,10 @@ export default function App() {
       <main className="flex min-h-0 flex-1 flex-col lg:flex-row" data-traces={traceCount}>
         {/* ---- Work surface ---- */}
         {/* On a phone with a trace, a fixed share of the screen, the panel scrolling under it; before one, the drop zone. */}
-        <div className={`relative flex min-w-0 flex-col lg:min-h-0 lg:flex-1 ${docked ? 'h-[46svh] shrink-0 lg:h-auto' : 'min-h-[52vh] flex-1'}`}>
+        <div
+          ref={canvasColumn}
+          className={`relative flex min-w-0 flex-col lg:min-h-0 lg:flex-1 ${docked ? (panelDown ? 'min-h-0 flex-1' : 'h-[46svh] shrink-0 lg:h-auto') : 'min-h-[52vh] flex-1'}`}
+        >
           {source && trace ? (
             <>
               {/* The mode switcher, above the canvas; a phone switches modes and tools in the dock instead. */}
@@ -2023,7 +2035,9 @@ export default function App() {
               {/* One row, the same height as the sidebar's footer beside it (lg): the overlays and zoom on the left (a wide screen has
                   Split, Difference and Vector above, beside the modes). The hint shows where there's room for it, at the right
                   (each view's button carries it as a tooltip too), and shortens rather than wrapping. */}
-              <div className={`${workMode === 'clean' ? 'hidden' : 'flex'} flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-rule px-4 py-2 lg:h-13 lg:flex-nowrap lg:justify-start lg:gap-x-5 lg:py-0`}>
+              {/* A phone's panel starts here, under the canvas: its grip, then this row. */}
+              <PanelHandle down={panelDown} onDown={setPanelDown} column={canvasColumn} aside={aside} />
+              <div className={`${workMode === 'clean' ? 'hidden' : 'flex'} flex-wrap items-center justify-between gap-x-3 gap-y-2 border-rule px-4 py-2 lg:border-t lg:h-13 lg:flex-nowrap lg:justify-start lg:gap-x-5 lg:py-0`}>
                 {!wide && compare}
                 <div className="flex shrink-0 items-center gap-3" role="group" aria-label="Overlays">
                   <OverlayToggle
@@ -2069,7 +2083,8 @@ export default function App() {
         {/* ---- Controls ---- */}
         <aside
           ref={aside}
-          className={`flex w-full shrink-0 flex-col border-rule lg:w-[340px] lg:border-l lg:pb-0 ${docked ? 'min-h-0 flex-1 overflow-y-auto pb-[calc(var(--dock-h)+24px)] lg:flex-none lg:overflow-visible' : ''}`}
+          className={`flex w-full shrink-0 flex-col border-rule lg:w-[340px] lg:border-l lg:pb-0 ${docked ? (panelDown ? 'pb-(--dock-h) lg:flex-none lg:overflow-visible' : 'min-h-0 flex-1 overflow-y-auto pb-[calc(var(--dock-h)+24px)] lg:flex-none lg:overflow-visible') : ''}`}
+          data-panel={docked && panelDown ? 'down' : undefined}
           data-phone-show={docked && workMode === 'trace' && !source?.svg ? phoneView : undefined}
         >
           {/* A phone's Download, always in reach at the top of the panel; on a wide screen it is in the column's foot. */}

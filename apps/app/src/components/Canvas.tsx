@@ -83,6 +83,10 @@ const ROTATE_PX = 22
 const CURSORS: Record<string, string> = { '-1-1': 'nwse-resize', '11': 'nwse-resize', '1-1': 'nesw-resize', '-11': 'nesw-resize', '0-1': 'ns-resize', '01': 'ns-resize', '-10': 'ew-resize', '10': 'ew-resize' }
 /** Screen pixels the pointer must travel before a press on a node becomes a drag. */
 const DRAG_PX = 3
+/** A finger may wander this far, on screen, and still count as a tap. */
+const TAP_PX = 10
+/** Holding a finger still this long, in ms, hands the press to the tool, as a mouse press would (a marquee, a move). */
+const HOLD_MS = 450
 const HANDLES = ['in', 'out'] as const
 /** Beyond this many nodes the overlay is skipped: drawing them costs seconds and shows nothing legible. */
 export const MAX_OVERLAY_NODES = 20_000
@@ -182,6 +186,17 @@ export function Canvas(props: Props) {
   const pointer = useRef<{ x: number; y: number } | null>(null)
   const live = useRef({ scale, fitScale, onZoom: props.onZoom })
   live.current = { scale, fitScale, onZoom: props.onZoom }
+  /** Whether a finger sliding from `at` drags something there (see the touch handling below) rather than panning. */
+  const touchDrags = useRef<(at: EventTarget | null) => boolean>(() => false)
+  touchDrags.current = (at) => {
+    if (!(at instanceof Element)) return false
+    if ((tool === 'pen' || tool === 'shape' || tool === 'erase' || tool === 'knife') && props.draw && !props.picking) return true
+    if (props.picking || tool === 'fill') return false
+    if (at.closest('[role="slider"], [data-overlay="axis"]')) return true
+    if (tool === 'select') return !!at.closest('[data-rotate-handle], [data-box-handle]') || selectedSet.has((at as SVGElement).dataset?.pathId ?? '')
+    if (tool === 'nodes') return !!at.closest('[data-selected]') && !at.hasAttribute('data-outline-hit')
+    return false
+  }
 
   useLayoutEffect(() => {
     const mat = matRef.current
@@ -217,7 +232,8 @@ export function Canvas(props: Props) {
       e.preventDefault()
       zoomTo(target.current * wheelFactor(e.deltaY, e.deltaMode), { x: e.clientX, y: e.clientY })
     }
-    // Safari reports pinches as gesture events instead.
+    // Safari reports trackpad pinches as gesture events instead. On an iPhone or iPad it sends them for
+    // two fingers too, which the touch handling below already zooms with: those it only keeps from the page.
     type Gesture = UIEvent & { scale: number; clientX: number; clientY: number }
     let base = 1
     const onGestureStart = (e: Event) => {
@@ -227,7 +243,152 @@ export function Canvas(props: Props) {
     const onGestureChange = (e: Event) => {
       const g = e as Gesture
       e.preventDefault()
+      if (fingers.size) return
       zoomTo(base * g.scale, { x: g.clientX, y: g.clientY })
+    }
+
+    // ---- Touch: a pinch or a pan never selects; a tap does ----------------------
+    // A finger's press is held back from the canvas until it says what it is. Lifted
+    // where it landed, it was a tap, and the press and lift go through, so it selects
+    // (a shape, a node, or nothing). A second finger makes it a pinch: the two zoom and
+    // pan, and the canvas never hears of either. A finger that slides drags what is
+    // under it if that is something to drag (a selected shape or its handles, a node,
+    // the split or the mirror axis, or anything when drawing) and pans otherwise; one
+    // held still for HOLD_MS first goes through as it lands, as a mouse press would,
+    // so a drag after it draws a marquee or moves the shape under it. Mice and pens are
+    // left alone.
+    const fingers = new Map<number, { x: number; y: number }>()
+    let held: { e: PointerEvent; timer: number } | null = null
+    /** What the fingers are doing: deciding, panning, pinching, or `pass`: handed to the canvas. */
+    let gesture: 'hold' | 'pan' | 'pinch' | 'pass' | null = null
+    let last = { x: 0, y: 0 }
+    let pinch: { d: number; scale: number } | null = null
+    let replaying = false
+    const two = () => {
+      const [a, b] = [...fingers.values()]
+      return { d: Math.hypot(b.x - a.x, b.y - a.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
+    }
+    /** Send the held press on to the canvas, where it landed. */
+    const release = () => {
+      if (!held) return
+      const { e } = held
+      clearTimeout(held.timer)
+      held = null
+      const to = e.target instanceof Element && e.target.isConnected ? e.target : document.elementFromPoint(e.clientX, e.clientY)
+      if (!to) return
+      replaying = true
+      try {
+        to.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            pointerId: e.pointerId,
+            pointerType: 'touch',
+            isPrimary: e.isPrimary,
+            clientX: e.clientX,
+            clientY: e.clientY,
+            screenX: e.screenX,
+            screenY: e.screenY,
+            width: e.width,
+            height: e.height,
+            pressure: e.pressure,
+            button: 0,
+            buttons: 1,
+          }),
+        )
+      } finally {
+        replaying = false
+      }
+    }
+    const drop = () => {
+      if (held) clearTimeout(held.timer)
+      held = null
+    }
+    const keep = (e: Event) => {
+      e.stopPropagation()
+      if (e.cancelable) e.preventDefault()
+    }
+    const onTouchDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch' || replaying) return
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      // A finger added to a drag already under way is ignored: the drag carries on.
+      if (gesture === 'pass') return keep(e)
+      keep(e)
+      if (fingers.size === 1) {
+        gesture = 'hold'
+        last = { x: e.clientX, y: e.clientY }
+        held = {
+          e,
+          timer: window.setTimeout(() => {
+            if (gesture !== 'hold') return
+            gesture = 'pass'
+            release()
+          }, HOLD_MS),
+        }
+        return
+      }
+      drop()
+      gesture = 'pinch'
+      pinch = { d: Math.max(1, two().d), scale: target.current }
+      last = two().mid
+    }
+    const onTouchMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch' || replaying || !fingers.has(e.pointerId)) return
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (gesture === 'pass') return
+      if (gesture === 'hold' && held) {
+        if (Math.hypot(e.clientX - held.e.clientX, e.clientY - held.e.clientY) < TAP_PX) return keep(e)
+        if (touchDrags.current(held.e.target)) {
+          // The press goes through where it landed, then this move after it, so the drag starts from there.
+          gesture = 'pass'
+          release()
+          return
+        }
+        drop()
+        gesture = 'pan'
+      }
+      keep(e)
+      if (gesture === 'pan') {
+        mat.scrollLeft -= e.clientX - last.x
+        mat.scrollTop -= e.clientY - last.y
+        last = { x: e.clientX, y: e.clientY }
+      } else if (gesture === 'pinch' && pinch && fingers.size >= 2) {
+        const { d, mid } = two()
+        mat.scrollLeft -= mid.x - last.x
+        mat.scrollTop -= mid.y - last.y
+        last = mid
+        zoomTo(pinch.scale * (d / pinch.d), mid)
+      }
+    }
+    const onTouchUp = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch' || replaying || !fingers.has(e.pointerId)) return
+      fingers.delete(e.pointerId)
+      if (gesture === 'pass') {
+        if (!fingers.size) gesture = null
+        return
+      }
+      if (gesture === 'hold' && e.type === 'pointerup') {
+        // A tap: the press goes through, then this lift, so the canvas sees a click.
+        gesture = null
+        release()
+        return
+      }
+      keep(e)
+      drop()
+      if (!fingers.size) {
+        gesture = null
+        pinch = null
+      } else if (gesture === 'pinch' && fingers.size === 1) {
+        // One finger of a pinch lifted: the other pans until it lifts too.
+        gesture = 'pan'
+        pinch = null
+        last = [...fingers.values()][0]
+      }
+    }
+    // A long press would bring up the phone's own menu over the canvas.
+    const onContextMenu = (e: Event) => {
+      if (fingers.size) e.preventDefault()
     }
     const onScroll = () => {
       if (sheetRef.current) lastRect.current = sheetRef.current.getBoundingClientRect()
@@ -251,8 +412,19 @@ export function Canvas(props: Props) {
     mat.addEventListener('gesturestart', onGestureStart)
     mat.addEventListener('gesturechange', onGestureChange)
     mat.addEventListener('scroll', onScroll, { passive: true })
+    mat.addEventListener('pointerdown', onTouchDown, true)
+    mat.addEventListener('pointermove', onTouchMove, true)
+    mat.addEventListener('pointerup', onTouchUp, true)
+    mat.addEventListener('pointercancel', onTouchUp, true)
+    mat.addEventListener('contextmenu', onContextMenu)
     window.addEventListener('keydown', onKey)
     return () => {
+      drop()
+      mat.removeEventListener('pointerdown', onTouchDown, true)
+      mat.removeEventListener('pointermove', onTouchMove, true)
+      mat.removeEventListener('pointerup', onTouchUp, true)
+      mat.removeEventListener('pointercancel', onTouchUp, true)
+      mat.removeEventListener('contextmenu', onContextMenu)
       mat.removeEventListener('wheel', onWheel)
       mat.removeEventListener('gesturestart', onGestureStart)
       mat.removeEventListener('gesturechange', onGestureChange)
@@ -425,7 +597,11 @@ export function Canvas(props: Props) {
     e.stopPropagation()
     e.preventDefault()
     drag.current = next
-    ;(e.currentTarget as Element).setPointerCapture?.(e.pointerId)
+    try {
+      ;(e.currentTarget as Element).setPointerCapture?.(e.pointerId)
+    } catch {
+      // A tap's press reaches the canvas as the finger lifts (see the touch handling): nothing left to hold.
+    }
   }
   const modeOf = (e: { shiftKey: boolean; altKey: boolean }): SelectMode => (e.altKey ? 'subtract' : e.shiftKey ? 'add' : 'set')
   const startMarquee = (e: RPointerEvent, clickId: string | null) => {
@@ -503,7 +679,7 @@ export function Canvas(props: Props) {
   return (
     <div
       ref={matRef}
-      className="mat absolute inset-0 overflow-auto"
+      className="mat absolute inset-0 touch-none overflow-auto select-none [-webkit-touch-callout:none]"
       data-zoom={Math.round(scale * 1000) / 1000}
       onPointerMove={(e) => (pointer.current = { x: e.clientX, y: e.clientY })}
       onPointerLeave={() => (pointer.current = null)}
@@ -526,10 +702,8 @@ export function Canvas(props: Props) {
           ref={sheetRef}
           // A sticker sits on the mat: no checks or sheet edge round it, as its backing reaches past them.
           className={`relative select-none ${props.sticker && mode === 'vector' ? '' : 'checker shadow-[0_0_0_1px_var(--c-rule)]'}`}
-          // Touch scrolls the page unless something on the canvas is draggable:
-          // a selected shape's nodes or the mirror axis. The split handle opts
-          // out on its own.
-          style={{ width: w, height: h, touchAction: props.selectedIds.length || tool === 'mirror' ? 'none' : undefined }}
+          // Touches never scroll or zoom the page here: the mat sorts taps, drags, pans and pinches itself.
+          style={{ width: w, height: h }}
         >
           {mode !== 'vector' && (
             <img
