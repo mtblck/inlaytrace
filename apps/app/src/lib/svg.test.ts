@@ -12,7 +12,7 @@ const RAW = `<?xml version="1.0" encoding="UTF-8"?>
 </svg>`
 
 describe('parseTrace', () => {
-  it('reads size and valid paths, normalising fills', () => {
+  it('reads size and valid paths, normalizing fills', () => {
     const t = parseTrace(RAW)
     expect(t.width).toBe(64)
     expect(t.height).toBe(32)
@@ -27,21 +27,21 @@ describe('parseTrace', () => {
 })
 
 describe('centerline strokes', () => {
-  it('are read as strokes: the colour from stroke, the width from stroke-width', () => {
+  it('are read as strokes: the color from stroke, the width from stroke-width', () => {
     const t = parseTrace('<svg width="10" height="10"><path d="M1 1L9 9" fill="none" stroke="#123456" stroke-width="2.5" stroke-linecap="round"/><path d="M0 0L1 0L1 1Z" fill="#ff0000"/></svg>')
     expect(t.paths).toEqual([
       { d: 'M1 1L9 9', fill: '#123456', stroke: 2.5 },
       { d: 'M0 0L1 0L1 1Z', fill: '#ff0000' },
     ])
   })
-  it('skip a stroke with no usable colour or width', () => {
+  it('skip a stroke with no usable color or width', () => {
     expect(parseTrace('<svg width="10" height="10"><path d="M1 1L9 9" fill="none" stroke="url(#x)" stroke-width="2"/></svg>').paths).toEqual([])
     expect(parseTrace('<svg width="10" height="10"><path d="M1 1L9 9" fill="none" stroke="#123456"/></svg>').paths).toEqual([])
   })
 })
 
 describe('helpers', () => {
-  it('normalises hex', () => {
+  it('normalizes hex', () => {
     expect(normalizeHex('#ABC')).toBe('#aabbcc')
     expect(normalizeHex('blue')).toBeNull()
   })
@@ -53,7 +53,7 @@ describe('helpers', () => {
   })
 })
 
-describe('recognised text on a trace', () => {
+describe('recognized text on a trace', () => {
   it('goes on top, scaled from the image to the trace', () => {
     const trace = { width: 200, height: 100, paths: [{ d: 'M0 0L200 0L200 100Z', fill: '#ffffff' }] }
     const out = withText(trace, [{ d: 'M10 20Q15 10 20 20Z', fill: '#1D3557' }], 100)

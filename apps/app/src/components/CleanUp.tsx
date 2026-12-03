@@ -659,7 +659,7 @@ export function CleanCanvas(p: {
             <input type="range" className="range min-w-0 flex-1" min={0} max={100} step={5} value={Math.round(p.brush.hardness * 100)} onChange={(e) => p.onBrush({ ...p.brush, hardness: Number(e.target.value) / 100 })} aria-label="Brush hardness" />
           </label>
           {p.tool === 'brush' && (
-            <input type="color" className="size-7 shrink-0 cursor-pointer rounded border border-rule" value={p.brush.color} onChange={(e) => p.onBrush({ ...p.brush, color: e.target.value })} aria-label="Brush colour" />
+            <input type="color" className="size-7 shrink-0 cursor-pointer rounded border border-rule" value={p.brush.color} onChange={(e) => p.onBrush({ ...p.brush, color: e.target.value })} aria-label="Brush color" />
           )}
         </div>
       )}
@@ -774,7 +774,7 @@ export function CleanPanel(p: {
       <Section title="Rotate and flip">
         <div className="space-y-2">
           <div className="grid grid-cols-4 gap-1" role="group" aria-label="Rotate and flip">
-            <button className="btn h-8 px-1 text-[12px]" onClick={() => p.onOps(addOp(p.ops, { kind: 'rotate', degrees: -90 }))} title="Rotate a quarter turn anticlockwise">
+            <button className="btn h-8 px-1 text-[12px]" onClick={() => p.onOps(addOp(p.ops, { kind: 'rotate', degrees: -90 }))} title="Rotate a quarter turn counterclockwise">
               ⟲ 90°
             </button>
             <button className="btn h-8 px-1 text-[12px]" onClick={() => p.onOps(addOp(p.ops, { kind: 'rotate', degrees: 90 }))} title="Rotate a quarter turn clockwise">
@@ -826,7 +826,7 @@ export function CleanPanel(p: {
           {(
             [
               ['black', 'Black point', 0, 254, 'Everything this dark or darker becomes black: faded ink comes back.'],
-              ['white', 'White point', 1, 255, 'Everything this light or lighter becomes white: grey paper turns clean white.'],
+              ['white', 'White point', 1, 255, 'Everything this light or lighter becomes white: gray paper turns clean white.'],
             ] as const
           ).map(([k, label, min, max, hint]) => {
             const l = levels ?? LEVELS_DEFAULT
@@ -854,7 +854,7 @@ export function CleanPanel(p: {
             min={-2}
             max={2}
             step={0.05}
-            hint="Brighten or darken the middle greys without moving black or white."
+            hint="Brighten or darken the middle grays without moving black or white."
             format={(v) => (2 ** v).toFixed(2)}
             onChange={(v) => p.onOps(setAdjustment(p.ops, 'levels', { ...(levels ?? LEVELS_DEFAULT), gamma: Math.round(2 ** v * 100) / 100 }), sliderKey('gamma'))}
           />
@@ -926,15 +926,15 @@ function BrushFields(p: {
     <div className="space-y-3" data-brush-fields={p.tool}>
       <p className="field-hint">
         {p.tool === 'brush'
-          ? 'Paint over gaps in an outline, holes in a fill or a broken letter. Alt-click the image to pick its colour. A pen’s pressure sets the width.'
+          ? 'Paint over gaps in an outline, holes in a fill or a broken letter. Alt-click the image to pick its color. A pen’s pressure sets the width.'
           : p.tool === 'despeckle'
-            ? 'Paint over JPEG noise and specks: they even out and merge into the colour round them, only where you paint. Shapes more than a quarter of the brush’s size stay.'
+            ? 'Paint over JPEG noise and specks: they even out and merge into the color around them, only where you paint. Shapes more than a quarter of the brush’s size stay.'
             : p.tool === 'heal'
-              ? 'Paint over a mark (a stain, a watermark, a stray line) to fill it in from the pixels round it, keeping edges that run through it sharp.'
+              ? 'Paint over a mark (a stain, a watermark, a stray line) to fill it in from the pixels around it, keeping edges that run through it sharp.'
               : isMaskTool(p.tool)
                 ? `${p.tool === 'keep' ? 'Paint over what Remove the background took but should have kept, such as a pale edge or a thin part.' : 'Paint over what Remove the background left but should have taken, such as a shadow or a gap between shapes.'} The tint shows what’s removed. Your strokes apply each time it runs, so changing the image doesn’t lose them.`
                 : bg
-            ? `Paints the background colour, ${bg}, so stray marks, dust and signatures trace as nothing.`
+            ? `Paints the background color, ${bg}, so stray marks, dust and signatures trace as nothing.`
             : 'Paints the background, which is transparent here, so stray marks trace as nothing.'}
       </p>
       {isMaskTool(p.tool) && p.mask !== 'ready' && (
@@ -965,7 +965,7 @@ function ColourFields(p: { brush: BrushSettings; onBrush: (b: BrushSettings) => 
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <input type="color" className="size-8 shrink-0 cursor-pointer rounded border border-rule" value={b.color} onChange={(e) => p.onBrush({ ...b, color: e.target.value })} aria-label="Brush colour" />
+        <input type="color" className="size-8 shrink-0 cursor-pointer rounded border border-rule" value={b.color} onChange={(e) => p.onBrush({ ...b, color: e.target.value })} aria-label="Brush color" />
         <span className="num grow text-[13px]" data-brush-colour="">
           {b.color}
         </span>
@@ -975,8 +975,8 @@ function ColourFields(p: { brush: BrushSettings; onBrush: (b: BrushSettings) => 
       </div>
       {swatches.length > 0 && (
         <div>
-          <p className="field-label mb-1">The trace’s colours</p>
-          <div className="flex flex-wrap gap-1" role="group" aria-label="Brush colour from the trace">
+          <p className="field-label mb-1">The trace’s colors</p>
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Brush color from the trace">
             {swatches.map((hex) => (
               <button
                 key={hex}
@@ -1014,7 +1014,7 @@ function FillFields(p: {
 }) {
   const f = p.fill
   const sel = p.tool === 'wand' && p.wand ? selectionOf(p.img, p.wand, f) : null
-  const bg = p.background[3] ? `the background colour, #${p.background.slice(0, 3).map(hex2).join('')}` : 'transparent'
+  const bg = p.background[3] ? `the background color, #${p.background.slice(0, 3).map(hex2).join('')}` : 'transparent'
   const apply = (color?: string) => {
     if (!p.wand) return
     p.onOps(addOp(p.ops, fillOp(p.wand, f, color)))
@@ -1024,8 +1024,8 @@ function FillFields(p: {
     <div className="space-y-3" data-fill-fields={p.tool}>
       <p className="field-hint">
         {p.tool === 'fill'
-          ? 'Click the image to fill the area you click in the brush colour: a blotchy background, a speckled fill, a letter’s inside. Alt-click picks the colour.'
-          : 'Click the image to select an area of one colour; Shift-click to add another. Then fill it in the brush colour, or clear it to the background.'}
+          ? 'Click the image to fill the area you click in the brush color: a blotchy background, a speckled fill, a letter’s inside. Alt-click picks the color.'
+          : 'Click the image to select an area of one color; Shift-click to add another. Then fill it in the brush color, or clear it to the background.'}
       </p>
       <Slider
         label="Tolerance"
@@ -1033,7 +1033,7 @@ function FillFields(p: {
         min={0}
         max={128}
         step={1}
-        hint="How far a colour may stray from the one you clicked and still count. Raise it to take in a JPEG’s noise or an edge’s soft pixels."
+        hint="How far a color may stray from the one you clicked and still count. Raise it to take in a JPEG’s noise or an edge’s soft pixels."
         format={String}
         onChange={(v) => p.onFill({ ...f, tolerance: v })}
       />
@@ -1042,7 +1042,7 @@ function FillFields(p: {
           <input type="checkbox" checked={f.contiguous} onChange={(e) => p.onFill({ ...f, contiguous: e.target.checked })} />
           Touching only
         </label>
-        <p className="field-hint">Off, it takes that colour everywhere in the image.</p>
+        <p className="field-hint">Off, it takes that color everywhere in the image.</p>
       </div>
       {p.tool === 'wand' && (
         <div className="space-y-2" data-wand-actions="">

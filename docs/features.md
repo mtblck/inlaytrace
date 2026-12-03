@@ -14,14 +14,14 @@ Everything the tool does, how to use it, and how it works underneath.
 | The SVG editor: Edit SVG beside Download, and a page that opens the app ready to edit | Edit mode, [/svg-editor/](https://inlaytrace.com/svg-editor/) | [The SVG editor](features/svg-editor.md) |
 | Presets and settings, including Centerline single strokes for plotters and a target file size | Trace mode | [Presets and settings](features/presets-and-settings.md) |
 | Split, Difference and Vector views, overlays, zoom | Bar under the image | [Comparing and zooming](features/comparing-and-zoom.md) |
-| Replace, pick, merge and remove colours, background | Edit mode → Colours | [Colours and background](features/colours-and-background.md) |
+| Replace, pick, merge and remove colors, background | Edit mode → Colors | [Colors and background](features/colours-and-background.md) |
 | Open an existing SVG to edit, rather than trace | Drop or choose an .svg | [Open an SVG](features/open-an-svg.md) |
 | Select, move and scale shapes; edit nodes and curves; delete | Edit mode → Select, Nodes | [Editing shapes](features/editing-shapes.md) |
-| Mirror one half onto the other, or repeat a slice round a centre (detected for you) | Edit mode → Mirror | [Mirror](features/mirror.md) |
+| Mirror one half onto the other, or repeat a slice around a center (detected for you) | Edit mode → Mirror | [Mirror](features/mirror.md) |
 | Undo, redo, and what happens to edits when you re-trace | Edit mode, keyboard | [Undo and the edit model](features/undo-and-edits.md) |
 | Trace many images with one preset, download a zip | Drop or choose several | [Batch](features/batch.md) |
 | Download, copy, layers zip; size, PNG, PDF, EPS, DXF | Bottom of the panel | [Export](features/export.md) |
-| A sticker: a solid backing round the art (its outline, a circle, oval, square or rectangle), with a cut line and bleed for cutters | Top of the export column | [Export → Sticker](features/export.md#sticker) |
+| A sticker: a solid backing around the art (its outline, a circle, oval, square or rectangle), with a cut line and bleed for cutters | Top of the export column | [Export → Sticker](features/export.md#sticker) |
 | Keyboard shortcuts | Anywhere | [Keyboard shortcuts](features/keyboard-shortcuts.md) |
 | Install as an app; works offline after one visit | Browser's install option | [Install and offline](features/install-and-offline.md) |
 | Nothing leaves your device; the session is kept in your browser | Everywhere | [Privacy and security](features/privacy-and-security.md) |
@@ -30,8 +30,8 @@ Everything the tool does, how to use it, and how it works underneath.
 
 1. Drop, paste or choose an image (or *Try a sample*). It traces straight away
    with the Logo preset.
-2. Pick the preset that matches the image and adjust colours, specks,
+2. Pick the preset that matches the image and adjust colors, specks,
    smoothing and corners. Check the result in Split and Difference.
 3. Switch to Edit mode (above the canvas). The view switches to the SVG on its own. Remove a
-   background colour, recolour, fix a node or two, or mirror a symmetrical logo.
+   background color, recolor, fix a node or two, or mirror a symmetrical logo.
 4. Download the SVG, or the layers zip for printing or cutting.

@@ -120,7 +120,7 @@ const tracers = [
   ['Inlay (Poster), gradients', (px, w, h) => runTrace(px, w, h, { ...toTraceOptions(poster), gradients: true })],
   ...(variants.includes('more')
     ? [
-        ['Inlay, stacked, 32 colours', inlay({ colors: 32 })],
+        ['Inlay, stacked, 32 colors', inlay({ colors: 32 })],
         ['Inlay, stacked, speckle 4', inlay({ speckle: 4 })],
         ['Inlay, stacked, tolerance 1.25', inlay({ tolerance: 1.25 })],
       ]

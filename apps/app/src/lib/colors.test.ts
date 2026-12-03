@@ -12,7 +12,7 @@ describe('parseColorList', () => {
 })
 
 describe('addColors', () => {
-  it('keeps each colour once, in the order first given', () => {
+  it('keeps each color once, in the order first given', () => {
     expect(addColors(['#ff0000'], ['#00FF00', '#ff0000', '#0f0', '#0000ff'])).toEqual(['#ff0000', '#00ff00', '#0000ff'])
   })
   it(`stops at ${MAX_OWN_COLORS}`, () => {
@@ -26,7 +26,7 @@ describe('nearestColor', () => {
     expect(nearestColor('#d03020', ['#000000', '#ffffff', '#cc0000', '#0044aa'])).toBe('#cc0000')
     expect(nearestColor('#202830', ['#000000', '#ffffff', '#cc0000'])).toBe('#000000')
   })
-  it('leaves the colour alone with no palette', () => {
+  it('leaves the color alone with no palette', () => {
     expect(nearestColor('#123456', [])).toBe('#123456')
   })
 })

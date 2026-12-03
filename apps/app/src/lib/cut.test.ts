@@ -77,7 +77,7 @@ describe('the Eraser', () => {
 })
 
 describe('the Knife', () => {
-  it('cuts a shape it crosses into two that keep its colour, group and place', () => {
+  it('cuts a shape it crosses into two that keep its color, group and place', () => {
     const r = ok(knifeDoc(paper, doc, ['sq', 'bg'], { x: 55, y: 70 }, { x: 95, y: 70 }))
     expect(ids(r.doc).slice(0, 3)).toEqual(['bg', 'sq', expect.stringMatching(/^p/)])
     const [a, b] = [r.doc.paths[1], r.doc.paths[2]]

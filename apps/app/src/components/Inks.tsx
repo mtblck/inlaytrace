@@ -36,7 +36,7 @@ function Dropper({ target, label, picking, onPick }: { target: string; label: st
       onClick={() => onPick(target)}
       aria-pressed={on}
       aria-label={label}
-      title={on ? 'Click the image to pick a colour (Esc to cancel)' : 'Pick a colour from the image'}
+      title={on ? 'Click the image to pick a color (Esc to cancel)' : 'Pick a color from the image'}
       className={`grid size-7 shrink-0 place-items-center rounded ${on ? 'bg-accent text-accent-ink' : 'text-ink-muted hover:bg-paper-sunk hover:text-ink'}`}
     >
       <PipetteIcon />
@@ -77,7 +77,7 @@ export function Inks({ inks, edits, selectedInk, onReplace, onReplaceDone, onRem
 
   return (
     <Section
-      title={`Colours (${inks.length})`}
+      title={`Colors (${inks.length})`}
       action={
         edited && (
           <button className="text-[12.5px] text-ink-muted underline-offset-2 hover:text-ink hover:underline" onClick={onRestoreAll}>
@@ -87,8 +87,8 @@ export function Inks({ inks, edits, selectedInk, onReplace, onReplaceDone, onRem
       }
     >
       <p className="field-hint -mt-1 mb-3">
-        Click a swatch to replace a colour, or the pipette to pick one from the image. Remove deletes its shapes, so that area is transparent, or shows the
-        background if you add one below.{merged && ' Merge folds a colour into another and re-traces, so the edge between them goes.'}
+        Click a swatch to replace a color, or the pipette to pick one from the image. Remove deletes its shapes, so that area is transparent, or shows the
+        background if you add one below.{merged && ' Merge folds a color into another and re-traces, so the edge between them goes.'}
       </p>
       <ul className="max-h-80 space-y-1 overflow-y-auto pr-1">
         {inks.map((ink) => {
@@ -104,7 +104,7 @@ export function Inks({ inks, edits, selectedInk, onReplace, onReplaceDone, onRem
                 htmlFor={inputId}
                 className={`relative h-7 w-10 shrink-0 overflow-hidden rounded border border-rule ${isRemoved ? 'checker' : ''}`}
                 style={isRemoved ? undefined : { background: shown }}
-                title="Replace colour"
+                title="Replace color"
               >
                 {changed && !isRemoved && <span className="absolute inset-y-0 left-0 w-2" style={{ background: ink.hex }} aria-hidden="true" />}
                 <input
@@ -114,10 +114,10 @@ export function Inks({ inks, edits, selectedInk, onReplace, onReplaceDone, onRem
                   onChange={(e) => onReplace(ink.hex, e.target.value)}
                   onBlur={onReplaceDone}
                   className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                  aria-label={`Replace colour ${ink.hex}`}
+                  aria-label={`Replace color ${ink.hex}`}
                 />
               </label>
-              {!isRemoved && <Dropper target={ink.hex} label={`Pick a colour for ${ink.hex} from the image`} picking={picking} onPick={onPick} />}
+              {!isRemoved && <Dropper target={ink.hex} label={`Pick a color for ${ink.hex} from the image`} picking={picking} onPick={onPick} />}
               <div className="ml-1 min-w-0 flex-1">
                 <div className={`font-mono text-[12.5px] ${isRemoved ? 'text-ink-faint line-through' : 'text-ink'}`}>{isRemoved ? ink.hex : shown}</div>
                 <div className="text-[12px] text-ink-faint">
@@ -125,7 +125,7 @@ export function Inks({ inks, edits, selectedInk, onReplace, onReplaceDone, onRem
                   {changed && !isRemoved && (
                     <>
                       {' '}· was {ink.hex} ·{' '}
-                      <button className="text-ink-muted underline-offset-2 hover:text-ink hover:underline" onClick={() => onRestore(ink.hex)} aria-label={`Reset ${ink.hex} to its traced colour`}>
+                      <button className="text-ink-muted underline-offset-2 hover:text-ink hover:underline" onClick={() => onRestore(ink.hex)} aria-label={`Reset ${ink.hex} to its traced color`}>
                         Reset
                       </button>
                     </>
@@ -143,7 +143,7 @@ export function Inks({ inks, edits, selectedInk, onReplace, onReplaceDone, onRem
                       className="text-[12.5px] text-ink-muted hover:text-ink"
                       onClick={() => setMerging((m) => (m === ink.hex ? null : ink.hex))}
                       aria-expanded={merging === ink.hex}
-                      aria-label={`Merge ${ink.hex} into another colour`}
+                      aria-label={`Merge ${ink.hex} into another color`}
                     >
                       Merge
                     </button>
@@ -169,7 +169,7 @@ export function Inks({ inks, edits, selectedInk, onReplace, onReplaceDone, onRem
                           onMerge(ink.hex, o.hex)
                         }}
                         aria-label={`Merge into ${o.hex}`}
-                        title={`Merge into ${edits.recolor[o.hex] ?? o.hex}: re-traces with one colour, so the edge between them goes`}
+                        title={`Merge into ${edits.recolor[o.hex] ?? o.hex}: re-traces with one color, so the edge between them goes`}
                       />
                     ))}
                 </div>
@@ -179,7 +179,7 @@ export function Inks({ inks, edits, selectedInk, onReplace, onReplaceDone, onRem
         })}
       </ul>
       {mergedAway.length > 0 && (
-        <ul className="mt-2 space-y-1 border-t border-rule-soft px-1.5 pt-2" aria-label="Merged colours">
+        <ul className="mt-2 space-y-1 border-t border-rule-soft px-1.5 pt-2" aria-label="Merged colors">
           {mergedAway.map(([from, into]) => (
             <li key={from} data-merged={from} className="flex items-center gap-2 text-[12.5px]">
               <span className="h-4 w-5 rounded-sm border border-rule" style={{ background: from }} aria-hidden="true" />
@@ -210,7 +210,7 @@ function Background({ color, onChange, onDone, picking, onPick }: { color: strin
         htmlFor="background-colour"
         className={`relative h-7 w-10 shrink-0 overflow-hidden rounded border border-rule ${color ? '' : 'checker'}`}
         style={color ? { background: color } : undefined}
-        title={color ? 'Change background colour' : 'Add a background colour'}
+        title={color ? 'Change background color' : 'Add a background color'}
       >
         <input
           id="background-colour"
@@ -219,7 +219,7 @@ function Background({ color, onChange, onDone, picking, onPick }: { color: strin
           onChange={(e) => onChange(e.target.value)}
           onBlur={onDone}
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-          aria-label="Background colour"
+          aria-label="Background color"
         />
       </label>
       <Dropper target="background" label="Eyedropper: pick the background from the image" picking={picking} onPick={onPick} />

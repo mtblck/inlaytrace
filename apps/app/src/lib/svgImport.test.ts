@@ -6,7 +6,7 @@ const svg = (body: string, attrs = 'viewBox="0 0 100 100"') => `<svg xmlns="http
 const nodes = (d: string) => parsePath(d).flatMap((s) => s.nodes)
 
 describe('importing an SVG', () => {
-  it('reads basic shapes as paths in the viewBox, colours as hex', () => {
+  it('reads basic shapes as paths in the viewBox, colors as hex', () => {
     const { trace, notes } = importSvg(svg('<rect x="10" y="20" width="30" height="40" fill="red"/><circle cx="50" cy="50" r="10" style="fill: rgb(0, 128, 255)"/>', 'viewBox="5 5 100 100" width="200"'))
     expect(trace.width).toBe(100)
     expect(trace.paths.map((p) => p.fill)).toEqual(['#ff0000', '#0080ff'])
@@ -54,7 +54,7 @@ describe('importing an SVG', () => {
       ),
     )
     expect(trace.paths[0].fill).toBe('#ff8800')
-    expect(notes).toEqual(expect.arrayContaining(['gradient (drawn in its first colour)', '2 × text', 'image', '<use> reference', 'transparency (drawn opaque)']))
+    expect(notes).toEqual(expect.arrayContaining(['gradient (drawn in its first color)', '2 × text', 'image', '<use> reference', 'transparency (drawn opaque)']))
   })
 
   it('refuses something that isn’t an SVG', () => {

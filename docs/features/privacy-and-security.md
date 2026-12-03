@@ -20,7 +20,7 @@ is a plain link to Ko-fi, for anyone who wants to leave a tip; it opens in a
 new tab and the app sends nothing with it.
 
 The optional AI steps (*Remove the background*, *Upscale 4× with AI*,
-*Recognise text*) run in the browser too. Their runtimes (ONNX Runtime, about
+*Recognize text*) run in the browser too. Their runtimes (ONNX Runtime, about
 3.7 MB compressed; Tesseract, about 1 MB), models (about 4.5 MB each; 3 MB for
 reading text) and the fonts text is matched to (7 MB, from Google Fonts but
 served by this site) are downloaded **from this site** the first time a step is
@@ -38,7 +38,7 @@ under the file name appears once it's saved. *Start over* (beside *Replace*)
 asks, then deletes it; so does clearing this site's data in your browser. A
 private window keeps nothing after it closes. Saved data is checked on the
 way back in, like everything else that becomes markup.
-Your light/dark theme and overlay colours are kept in localStorage. The app's
+Your light/dark theme and overlay colors are kept in localStorage. The app's
 own files (not your images) are cached by its service worker, so it works
 offline; see [Install and offline](install-and-offline.md).
 
@@ -76,7 +76,7 @@ everything that becomes markup is checked first:
 
 - Every `d`, `fill` and `transform` is validated against what the tracers emit.
 - Edited path data is validated once per shape before it's drawn.
-- Recolours and the background are normalised hex, or ignored.
+- Recolors and the background are normalized hex, or ignored.
 
 ## Hosting
 

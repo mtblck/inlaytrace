@@ -3,7 +3,7 @@ import { moves, render, searchSize } from './targetSize'
 import { settingsFor } from './presets'
 
 describe('drawing back', () => {
-  it('fills with the nonzero rule at pixel centres, holes included', () => {
+  it('fills with the nonzero rule at pixel centers, holes included', () => {
     const img = render('<svg><path d="M1 1L9 1L9 9L1 9ZM3 3L3 7L7 7L7 3Z" fill="#ff0000"/></svg>', 10, 10)
     const at = (x: number, y: number) => Array.from(img.slice((y * 10 + x) * 3, (y * 10 + x) * 3 + 3))
     expect(at(1, 1)).toEqual([255, 0, 0])
@@ -59,8 +59,8 @@ describe('target size', () => {
   })
 })
 
-describe('moves with your own colours', () => {
-  it('never tries fewer colours: the list is fixed, and the count is ignored', () => {
+describe('moves with your own colors', () => {
+  it('never tries fewer colors: the list is fixed, and the count is ignored', () => {
     const own = { ...settingsFor('logo'), ownColors: ['#000000', '#ffffff', '#ff0000'], useOwnColors: true }
     for (const big of [false, true]) {
       const tried = moves(own, big)

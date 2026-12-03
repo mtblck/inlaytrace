@@ -37,7 +37,7 @@ describe('the trace', () => {
     expect(traced('illustration', 'cutout')).not.toMatch(/Gradient/)
   })
 
-  it('is read with its gradient, its ink the average colour', () => {
+  it('is read with its gradient, its ink the average color', () => {
     const t = parseTrace(traced('illustration'))
     expect(t.paths).toHaveLength(2)
     const sky = t.paths.find((p) => p.gradient)!
@@ -56,7 +56,7 @@ describe('the trace', () => {
     expect(one('x1="5" y1="5" x2="5" y2="5"').fill).toBe('#808080')
   })
 
-  it('lists a shaded shape under its average colour, which cannot be merged', () => {
+  it('lists a shaded shape under its average color, which cannot be merged', () => {
     const inks = inksOf(docFromTrace(parseTrace(traced('illustration'))))
     expect(inks.filter((i) => i.shaded)).toHaveLength(1)
     expect(inks.filter((i) => !i.shaded)).toHaveLength(1)
@@ -79,13 +79,13 @@ describe('the document', () => {
   const doc = docFromTrace(parseTrace(traced('illustration')))
   const sky = doc.paths.find((p) => p.gradient)!
 
-  it('exports the gradient, its colour as the fallback', () => {
+  it('exports the gradient, its color as the fallback', () => {
     const svg = buildSvg(doc, NO_INKS)
     expect(svg).toMatch(new RegExp(`<defs>\\n<linearGradient id="gr-${sky.id}" gradientUnits="userSpaceOnUse"`))
     expect(svg).toContain(`fill="url(#gr-${sky.id}) ${sky.fill}"`)
   })
 
-  it('recolouring the ink draws it flat', () => {
+  it('recoloring the ink draws it flat', () => {
     const inks = recolorInk(NO_INKS, sky.fill, '#ff0000')
     expect(visiblePaths(doc, inks).find((p) => p.id === sky.id)).toEqual(expect.not.objectContaining({ gradient: expect.anything() }))
     expect(buildSvg(doc, inks)).not.toContain('Gradient')
@@ -136,7 +136,7 @@ describe('exports', () => {
     expect(eps).toMatch(/clip newpath\n\[[-\d. ]+\] concat\n<< \/ShadingType 2 [^\n]* shfill/)
   })
 
-  it('DXF puts the shape on its average colour’s layer', () => {
+  it('DXF puts the shape on its average color’s layer', () => {
     const sky = doc.paths.find((p) => p.gradient)!
     expect(buildDxf(drawing, size)).toContain(`INK_${sky.fill.slice(1).toUpperCase()}`)
   })
@@ -153,7 +153,7 @@ describe('exports', () => {
     expect(buildEps(flat, size)).not.toContain('shfill')
   })
 
-  it('a shading holds its end colours before the first stop and after the last', () => {
+  it('a shading holds its end colors before the first stop and after the last', () => {
     const s = shadingOf({ type: 'radial', cx: 5, cy: 5, r: 10, stops: [{ offset: 0.4, color: '#ff0000' }, { offset: 1, color: '#0000ff' }] })
     expect(s).toContain('/ShadingType 3')
     expect(s).toContain('/Coords [5 5 0 5 5 10]')

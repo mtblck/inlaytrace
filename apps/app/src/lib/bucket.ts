@@ -52,7 +52,7 @@ export function bucketFill(paper: Paper, doc: Doc, inks: InkEdits, drawn: Readon
     if (!item.bounds.contains(point) || !item.contains(point)) continue
     if (locked.has(p.id)) return { error: 'That shape is locked: unlock it in the Shapes list to fill it.' }
     // Compared as drawn: a recoloured ink shows its new colour, flat.
-    if (shownFill(inks, p.fill) === want && (!p.gradient || inks.recolor[p.fill])) return { error: 'That shape is already this colour.' }
+    if (shownFill(inks, p.fill) === want && (!p.gradient || inks.recolor[p.fill])) return { error: 'That shape is already this color.' }
     return { doc: { ...doc, paths: doc.paths.map((q) => (q.id === p.id ? stylePath(q, { fill: colour }, inks) : q)) }, id: p.id, added: false }
   }
 

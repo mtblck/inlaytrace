@@ -204,7 +204,7 @@ describe('the shapes Matt reported (#19)', () => {
     expect(parsePath(d)[0].nodes).toHaveLength(4) // the fourth side is the closing Z
   })
 
-  it('an acute peak where three colours meet stays one sharp point', () => {
+  it('an acute peak where three colors meet stays one sharp point', () => {
     // A narrow snow-cap wedge (about 50°) poking into a disc, over a third colour.
     const w = 80
     const h = 60
@@ -237,7 +237,7 @@ describe('the shapes Matt reported (#19)', () => {
     expect(close).toEqual([])
   })
 
-  it('merging a colour removes the edge between the two', () => {
+  it('merging a color removes the edge between the two', () => {
     // Red and blue squares side by side on cream: merged, one red rectangle.
     const w = 80
     const h = 50
@@ -287,7 +287,7 @@ describe('shared-edge tracer', () => {
     expect(Math.abs(Math.abs(total) - w * h) / (w * h)).toBeLessThan(0.002)
   })
 
-  it('straight edges are single lines, and shared by both neighbours', () => {
+  it('straight edges are single lines, and shared by both neighbors', () => {
     const w = 100
     const h = 80
     // Two colours split by a slanted straight line.
@@ -396,7 +396,7 @@ describe('shared-edge tracer', () => {
 })
 
 describe('toSvg', () => {
-  it("keeps a caller's colour inside its attribute", () => {
+  it("keeps a caller's color inside its attribute", () => {
     const svg = toSvg({ width: 2, height: 2, paths: [{ d: 'M0 0L2 0L2 2Z', fill: '#fff" onload="alert(1)' }, { d: 'M0 0L2 2', fill: '<x>', stroke: 1 }] })
     expect(svg).not.toContain('" onload')
     expect(svg).toContain('fill="#fff&quot; onload=&quot;alert(1)"')

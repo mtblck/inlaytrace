@@ -49,7 +49,7 @@ describe('trace(image, { preset }) (#162, #163)', () => {
     expect(fills(trace(img))).toBe(3)
   })
 
-  it('traces in your own colours only, and never shades them with gradients', () => {
+  it('traces in your own colors only, and never shades them with gradients', () => {
     const mine = ['#ffffff', '#cc0000', '#0044aa']
     for (const preset of ['logo', 'illustration', 'poster'] as const) {
       const r = trace(card(), { preset, palette: mine })
@@ -79,7 +79,7 @@ describe('trace(image, { preset }) (#162, #163)', () => {
     expect(trace(ring(), { preset: 'centerline', strokeWidth: 1.5 }).paths[0]!.stroke).toBe(1.5)
   })
 
-  it('keeps pixel art’s exact colours and staircase', () => {
+  it('keeps pixel art’s exact colors and staircase', () => {
     const r = trace(card(), { preset: 'pixel' })
     for (const p of r.paths) expect(p.d).not.toContain('C')
   })
@@ -98,7 +98,7 @@ describe('trace(image, { preset }) (#162, #163)', () => {
 })
 
 describe('grayscale (#196)', () => {
-  it('traces in greys only, as many as asked, and keeps light and dark apart', () => {
+  it('traces in grays only, as many as asked, and keeps light and dark apart', () => {
     for (const preset of ['poster', 'illustration', 'logo'] as const) {
       const r = trace(card(), { preset, grayscale: true, colors: 3 })
       const fills = new Set(r.paths.map((p) => p.fill))

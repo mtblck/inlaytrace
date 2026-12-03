@@ -306,7 +306,7 @@ function LookStep(props: Props & { source: Source; guessable: boolean }) {
         <img src={props.source.url} alt="Your image" className="checker hidden size-20 shrink-0 rounded-lg border border-rule object-contain sm:block" />
         <div>
           <h3 className="font-display text-[26px] leading-tight sm:text-[34px]">Which looks most like what you want?</h3>
-          <p className="mt-1 text-[14px] text-ink-muted">Pick by the result, not by the name. These are rough first passes: the next step, Tidy up, smooths the edges, captures additional detail and colour, and clears specks. You can change your mind later.</p>
+          <p className="mt-1 text-[14px] text-ink-muted">Pick by the result, not by the name. These are rough first passes: the next step, Tidy up, smooths the edges, captures additional detail and color, and clears specks. You can change your mind later.</p>
         </div>
       </div>
       <div role="radiogroup" aria-label="Look" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -484,7 +484,7 @@ function TidyStep(props: Props) {
     <div className="space-y-1.5">
       <Toggle
         label="Set text in a font"
-        hint="Reads any lettering and redraws it in the closest matching font, crisp instead of traced. Best on clear text over a flat colour. Downloads about 11 MB once."
+        hint="Reads any lettering and redraws it in the closest matching font, crisp instead of traced. Best on clear text over a flat color. Downloads about 11 MB once."
         checked={s.recogniseText}
         onChange={(on) => set('recogniseText', on)}
       />
@@ -496,7 +496,7 @@ function TidyStep(props: Props) {
     </div>
   )
   const background = props.background && (
-    <Toggle label="Remove the background" hint="The colour behind the drawing goes, so it’s see-through." checked={props.background.removed} onChange={props.onBackground} />
+    <Toggle label="Remove the background" hint="The color behind the drawing goes, so it’s see-through." checked={props.background.removed} onChange={props.onBackground} />
   )
   // Clean-up before tracing, as the full app's Prepare offers them: on by default for an image opened here.
   const blurOk = look.id === 'logo' || look.id === 'illustration'
@@ -515,7 +515,7 @@ function TidyStep(props: Props) {
   if (look.id === 'logo')
     controls = (
       <>
-        <Stepper label="Colours" value={s.colors} min={COLOUR_RANGE.min} max={COLOUR_RANGE.max} onChange={(v) => set('colors', v)} hint="Two colours became one? Add one. Stray shades? Take one away." />
+        <Stepper label="Colors" value={s.colors} min={COLOUR_RANGE.min} max={COLOUR_RANGE.max} onChange={(v) => set('colors', v)} hint="Two colors became one? Add one. Stray shades? Take one away." />
         {edges}
         {specks}
         {text}
@@ -525,7 +525,7 @@ function TidyStep(props: Props) {
   else if (look.id === 'illustration')
     controls = (
       <>
-        <Stepper label="Colours" value={s.colors} min={COLOUR_RANGE.min} max={COLOUR_RANGE.max} onChange={(v) => set('colors', v)} hint="More keeps more shading; fewer makes it flatter and smaller." />
+        <Stepper label="Colors" value={s.colors} min={COLOUR_RANGE.min} max={COLOUR_RANGE.max} onChange={(v) => set('colors', v)} hint="More keeps more shading; fewer makes it flatter and smaller." />
         {specks}
         <Toggle label="Keep outlines as lines" hint="Drawn outlines become editable lines of their own." checked={s.preset === 'outline'} onChange={(on) => props.onPreset(on ? 'outline' : 'illustration')} />
         <Toggle label="Even out shading" hint="Brushy, painted shading traces as whole areas instead of flecks." checked={s.smoothShading} onChange={(on) => set('smoothShading', on)} />
@@ -546,7 +546,7 @@ function TidyStep(props: Props) {
     controls = (
       <>
         <Stepper label="Bands" value={s.colors} min={COLOUR_RANGE.min} max={COLOUR_RANGE.max} onChange={(v) => set('colors', v)} hint="Fewer bands for a bolder print, more for a closer likeness." />
-        <Toggle label="Black and white" hint="Bands of grey instead of colour." checked={s.grayscale} onChange={(on) => set('grayscale', on)} />
+        <Toggle label="Black and white" hint="Bands of gray instead of color." checked={s.grayscale} onChange={(on) => set('grayscale', on)} />
         <Toggle label="Cut out the subject" hint="AI finds the subject and drops what’s behind it. Downloads a 4.4 MB model once." checked={s.removeBackground} onChange={(on) => set('removeBackground', on)} />
         {text}
       </>
@@ -650,7 +650,7 @@ function FinishStep(props: Props) {
               />
             )}
             <div className="space-y-1.5">
-              <span className="text-[13.5px] font-semibold">Backing colour</span>
+              <span className="text-[13.5px] font-semibold">Backing color</span>
               <ColourPicker color={st.color} inks={props.inks} onColor={(color) => set({ color }, 'guide-colour')} />
             </div>
             <Toggle label="Add a cut line" hint="For Cricut, Silhouette or a print shop: on its own layer, with the backing running 1 mm past it so a slightly-off cut never shows a gap." checked={st.cutLine} onChange={(cutLine) => set({ cutLine })} />

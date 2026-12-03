@@ -52,14 +52,14 @@ describe('paint bucket', () => {
     expect(area(r.doc.paths[0].d)).toBeCloseTo(100 * 100 - 60 * 60, 0)
   })
 
-  it('recolours a shape you click on, the topmost one there', () => {
+  it('recolors a shape you click on, the topmost one there', () => {
     const r = ok(bucketFill(paper, doc, NO_INKS, all, none, { x: 50, y: 50 }, '#ff0000'))
     expect(r).toMatchObject({ id: 'dot', added: false })
     expect(r.doc.paths.map((p) => p.fill)).toEqual(['#000000', '#ff0000'])
     expect(bucketFill(paper, r.doc, NO_INKS, all, none, { x: 50, y: 50 }, '#ff0000')).toHaveProperty('error')
   })
 
-  it('leaves a locked shape its colour', () => {
+  it('leaves a locked shape its color', () => {
     expect(bucketFill(paper, doc, NO_INKS, all, new Set(['dot']), { x: 50, y: 50 }, '#ff0000')).toHaveProperty('error')
   })
 
@@ -69,7 +69,7 @@ describe('paint bucket', () => {
     expect(area(r.doc.paths[0].d)).toBeCloseTo(50 * 50, 0)
   })
 
-  it('steps off a colour that has been replaced, and ignores removed colours’ shapes', () => {
+  it('steps off a color that has been replaced, and ignores removed colors’ shapes', () => {
     const inks = { recolor: { '#ffcc00': '#123456' }, removed: [] }
     expect(ok(bucketFill(paper, doc, inks, all, none, { x: 30, y: 30 }, '#ffcc00')).doc.paths[0].fill).toBe('#ffcc01')
     // With the ink removed, nothing is drawn: the whole frame is one area.
@@ -78,7 +78,7 @@ describe('paint bucket', () => {
     expect(bucketFill(paper, doc, NO_INKS, all, none, { x: 150, y: 30 }, '#ffcc00')).toHaveProperty('error')
   })
 
-  it('knows a recoloured ink is already the colour it shows', () => {
+  it('knows a recolored ink is already the color it shows', () => {
     const inks = { recolor: { '#000000': '#ff0000' }, removed: [] }
     expect(bucketFill(paper, doc, inks, all, none, { x: 50, y: 50 }, '#ff0000')).toHaveProperty('error')
   })

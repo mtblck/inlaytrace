@@ -22,7 +22,7 @@ const edit = (d: Doc, id: string, f: (s: ReturnType<typeof parsePath>) => Return
 const d = (x: Doc, id: string) => x.paths.find((p) => p.id === id)!.d
 
 describe('shared edges', () => {
-  it('a node moved on a shared edge moves the neighbour’s copy, and nothing else', () => {
+  it('a node moved on a shared edge moves the neighbor’s copy, and nothing else', () => {
     const out = edit(doc, 'a', (s) => moveNode(s, { sub: 0, index: 1 }, 'anchor', { x: 12, y: 1 }))
     expect(d(out, 'b')).toBe('M12 1L20 0L20 10L10 10Z')
     expect(d(out, 'c')).toBe(d(doc, 'c'))
@@ -30,7 +30,7 @@ describe('shared edges', () => {
     expect(d(out, 'line')).toBe(d(doc, 'line'))
   })
 
-  it('a handle bent on a shared edge bends the neighbour’s matching handle', () => {
+  it('a handle bent on a shared edge bends the neighbor’s matching handle', () => {
     const curved: Doc = {
       ...doc,
       paths: [
@@ -42,7 +42,7 @@ describe('shared edges', () => {
     expect(d(out, 'b')).toBe('M10 0L20 0L20 10L10 10C12 7 15 3 10 0Z')
   })
 
-  it('Smooth and Sharpen on a shared corner give the neighbour the same handles, and take them away again', () => {
+  it('Smooth and Sharpen on a shared corner give the neighbor the same handles, and take them away again', () => {
     // The edited shape's own change, and its neighbours following it.
     const both = (x: Doc, f: (s: ReturnType<typeof parsePath>) => ReturnType<typeof parsePath>) => {
       const after = f(parsePath(d(x, 'a')))
@@ -90,7 +90,7 @@ describe('simplify by shared edge', () => {
     return segs(a).filter(([p, q]) => back.has(`${k(p, p)}|${k(p.out, p)}|${k(q.in, q)}|${k(q, q)}`)).length
   }
 
-  it('re-fits the shared edge once and writes it into the neighbour too, so they still meet exactly', () => {
+  it('re-fits the shared edge once and writes it into the neighbor too, so they still meet exactly', () => {
     expect(sharedSegs(two, 'l', 'r')).toBe(40)
     const out = simplifyShared(two, ['l'], 1)
     expect(nodes(out, 'l')).toBeLessThan(nodes(two, 'l'))
@@ -103,7 +103,7 @@ describe('simplify by shared edge', () => {
     expect(d(out, 'far')).toBe(d(two, 'far'))
   })
 
-  it('re-fits an island once and writes it into the hole round it, running the other way', () => {
+  it('re-fits an island once and writes it into the hole around it, running the other way', () => {
     // A 10 px square island with a node every pixel, in a container with a matching hole.
     const ring = [
       ...Array.from({ length: 10 }, (_, i) => `${i} 0`),
@@ -134,7 +134,7 @@ describe('simplify by shared edge', () => {
     expect(parsePath(d(out, 'box'))[0].nodes.length).toBe(4)
   })
 
-  it('leaves a locked neighbour’s edge, and the selected shape along it, as they were', () => {
+  it('leaves a locked neighbor’s edge, and the selected shape along it, as they were', () => {
     const out = simplifyShared(two, ['l'], 1, new Set(['r']))
     expect(d(out, 'r')).toBe(d(two, 'r'))
     expect(sharedSegs(out, 'l', 'r')).toBe(40)

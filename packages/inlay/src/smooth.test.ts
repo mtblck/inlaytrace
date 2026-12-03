@@ -34,12 +34,12 @@ describe('smoothShading', () => {
   })
   const out = smoothShading(src, w, h)
 
-  it('evens out the noise inside a colour', () => {
+  it('evens out the noise inside a color', () => {
     expect(spread(src, w, 4, 16, 4, 26)).toBeGreaterThan(20)
     expect(spread(out, w, 4, 16, 4, 26)).toBeLessThan(8)
   })
 
-  it('keeps the edge between colours sharp', () => {
+  it('keeps the edge between colors sharp', () => {
     for (let y = 4; y < 26; y++) {
       expect(out[(y * w + 19) * 4]).toBeGreaterThan(200)
       expect(out[(y * w + 20) * 4]).toBeLessThan(70)
@@ -90,7 +90,7 @@ describe('boostLines', () => {
     expect([lines[20 * w + 29], lines[20 * w + 30], lines[20 * w + 20], lines[10 * w + 10]]).toEqual([1, 1, 0, 0])
   })
 
-  it('darkens a strong line only a little, so it keeps its colour', () => {
+  it('darkens a strong line only a little, so it keeps its color', () => {
     const brow = image(w, h, (x) => (x === 29 || x === 30 ? [140, 90, 58] : [243, 214, 164]))
     const r = boostLines(brow, w, h, 2)[(20 * w + 29) * 4]
     expect(r).toBeGreaterThan(90)

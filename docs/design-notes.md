@@ -23,7 +23,7 @@ with an async `init(url)`, asserting every substitution matched. Once Inlay
 took Poster too, the app stopped shipping VTracer; it's now a benchmark only,
 loaded in Node as published (`scripts/vtracer.mjs`).
 
-**Flat art traces each edge once.** VTracer traces every colour region on
+**Flat art traces each edge once.** VTracer traces every color region on
 its own and smooths the pixel outline into curves without knowing where the
 corners are. On the sample badge that turned the straight mountain slopes into
 slow S-bends and the snow-cap peaks into rounded bumps with two nodes a pixel
@@ -32,13 +32,13 @@ Fitting each traced shape separately fixed the lines but opened hairline gaps,
 because cut-out shapes trace every shared edge twice and the two copies were
 fitted a fraction of a pixel apart. So Logo, Illustration and Line art now use
 a tracer of our own, **Inlay** (`packages/inlay/src/inlay.ts`), named for inlaid wood,
-where every piece is cut to fit its neighbours:
+where every piece is cut to fit its neighbors:
 
-1. Label every pixel with a palette colour (the histogram peaks below). A pixel
-   between two colours (anti-aliasing) takes the nearest colour *among its
-   neighbours*, so a red/blue edge never grows a purple sliver.
+1. Label every pixel with a palette color (the histogram peaks below). A pixel
+   between two colors (anti-aliasing) takes the nearest color *among its
+   neighbors*, so a red/blue edge never grows a purple sliver.
 2. Merge specks into their surroundings.
-3. Walk the cracks between differently labelled pixels. Where three regions
+3. Walk the cracks between differently labeled pixels. Where three regions
    meet is a junction; each boundary between junctions is one chain, with one
    region either side.
 4. Fit each chain once (`packages/inlay/src/fit.ts`): find corners (two straight sides,
@@ -46,10 +46,10 @@ where every piece is cut to fit its neighbours:
    parallel, so it stays a curve), then a straight line wherever one fits
    within 1.5× tolerance, otherwise straight stretches as lines and the rest as
    least-squares Béziers (Schneider) with matching tangents. The line test sees
-   a plain moving average, which removes JPEG's 16 px colour-block ripple;
+   a plain moving average, which removes JPEG's 16 px color-block ripple;
    curves see an average whose window shrinks with local curvature, so small
    dots keep their size.
-5. Build each region from its chains. Neighbours share the same fitted edge
+5. Build each region from its chains. Neighbors share the same fitted edge
    exactly: no gaps, no overlaps, which is also what a vinyl cutter wants.
 
 Scored with `npm run score` (rendered back at 4× against the clean art, where
@@ -82,7 +82,7 @@ a 2048 px image Inlay took 1.3 s where VTracer took 17.5 s.
 **Pixel art moved to Inlay too.** Pixel art wants its exact staircase, which
 Inlay already walks before it fits anything, so a pixel mode skips the
 clean-up and the fitting and joins straight runs. Its palette is the image's
-exact colours, because histogram peaks drop a one-pixel eye for being rare and
+exact colors, because histogram peaks drop a one-pixel eye for being rare and
 fold close shades together. On a test sprite both engines draw every pixel
 exactly; Inlay uses 14% fewer nodes, about the same bytes, and on a 1024 px
 sprite is 4× faster (0.2 s against 0.85 s). That left Poster on VTracer, since
@@ -91,11 +91,11 @@ there, until [#53](https://github.com/mtblck/inlaytrace/issues/53) (below).
 
 **Tuning the presets.** Each candidate setting was scored by tracing, rendering
 the SVG back in Chromium, and measuring the error against the *clean source
-art*, not the JPEG. On the built-in sample badge (5 colours, JPEG at q72):
+art*, not the JPEG. On the built-in sample badge (5 colors, JPEG at q72):
 
 | Change | Wrong pixels | Paths | Size |
 | --- | --- | --- | --- |
-| Colour cap 6 (first attempt) | 8.75% | 346 | 68 KB |
+| Color cap 6 (first attempt) | 8.75% | 346 | 68 KB |
 | Cap 8 | 1.39% | 373 | 70 KB |
 | + `layerDifference: 32`, speckle 8 | 1.50% | 45 | 13 KB |
 | + cut-out shapes | 0.95% | 15 | 7 KB |
@@ -103,16 +103,16 @@ art*, not the JPEG. On the built-in sample badge (5 colours, JPEG at q72):
 
 Two of those were surprises worth remembering:
 
-- *A cap equal to the number of colours is too low.* Anti-aliased edge shades
-  take quantizer slots, so with a cap of 6 on a 5-colour badge the red
-  mountain and green hill merged into one brown. The colour hint in the UI says
+- *A cap equal to the number of colors is too low.* Anti-aliased edge shades
+  take quantizer slots, so with a cap of 6 on a 5-color badge the red
+  mountain and green hill merged into one brown. The color hint in the UI says
   to raise the cap if that happens.
-- *VTracer's quantizer drifts flat colours towards their neighbours.* The gold
+- *VTracer's quantizer drifts flat colors towards their neighbors.* The gold
   sun came out pale peach, plainly visible in the Difference view. Flat art's
-  real colours are sharp peaks in the histogram, with anti-aliasing a thin
+  real colors are sharp peaks in the histogram, with anti-aliasing a thin
   spread between them, so `packages/inlay/src/palette.ts` takes the peaks (5-bit bins,
   most frequent first, accepted only if perceptually distinct in OKLab) and
-  passed them to VTracer as a fixed palette (Inlay uses them the same way now). That recovered the source colours
+  passed them to VTracer as a fixed palette (Inlay uses them the same way now). That recovered the source colors
   almost exactly, and on a real illustration cut mean error from 11.1 to 4.3.
   On a photo it made things worse (9.9 → 15.3), since photos have no peaks, so
   Poster kept VTracer's quantizer; it now uses Inlay's own (`quantizePalette`).
@@ -122,7 +122,7 @@ art, costs on photos, so they are per-preset rather than global.
 
 **Small images.** A 146×156 logo has eye slits and teeth 2–3 px wide, and
 VTracer faithfully traces their pixel steps, so the result came out wobbly with
-the anti-aliasing as an extra grey ink. Sources under 512 px are now upscaled to
+the anti-aliasing as an extra gray ink. Sources under 512 px are now upscaled to
 1024 px with smoothing and a blur of half the scale factor before tracing; the
 same logo then traced to clean curves with every detail intact. Mid-size images
 are left alone: the 640 px sample was already at 0.93% wrong pixels natively.
@@ -145,21 +145,21 @@ lossy WebP) traced as almost nothing. Six separate causes, each now fixed:
   stroke into two shades of its ink (0.08 apart in OKLab, so both made the
   palette), and each fragment was a speck. A speck joined the label it shared
   most edge with, which for a piece of a 3 px stroke is the paper; and a speck
-  whose neighbour had just joined its own colour was still judged alone. Specks
-  now join the neighbour nearest in colour, and wait a pass once they've grown.
-  Slivers under 2 px wide fold into a neighbour within 0.12 of their colour
-  (a hairline of a colour of its own has none, so it stays), one at a time so
+  whose neighbor had just joined its own color was still judged alone. Specks
+  now join the neighbor nearest in color, and wait a pass once they've grown.
+  Slivers under 2 px wide fold into a neighbor within 0.12 of their color
+  (a hairline of a color of its own has none, so it stays), one at a time so
   two side by side don't just swap. Poster keeps the old clean-up (the
   `photo` option): on photos the new one kept so many real regions that files
   grew by half (203 → 310 KB on `score:photos`, though 22% closer).
 - *Pale fills never made the palette.* A light-blue fill is 0.03 from white,
-  under the 0.07 that makes a colour distinct, and on the line from white to
+  under the 0.07 that makes a color distinct, and on the line from white to
   the ink, so it read as an edge. Fills are *flat* (every pixel matches its
-  four neighbours) and edges never are, so `peakPalette` now fills spare slots
+  four neighbors) and edges never are, so `peakPalette` now fills spare slots
   with flat tints at least 0.02 from the others, and drops a blend that is
   never flat at any share under 2% (the anti-aliasing of thin outlines on
   white is plentiful enough to pass `minShare`; above 2%, 1 px rules and
-  dithered fills, never flat either, are real colours).
+  dithered fills, never flat either, are real colors).
 - *Line art's fixed 128 sat on the ink.* The blue's luminance is 122, with
   noise either side. Line art and Centerline now default to the image's own
   ink/paper split (Otsu, "Auto"); the fixed level is still there as "Manual".
@@ -176,37 +176,37 @@ lossy WebP) traced as almost nothing. Six separate causes, each now fixed:
   a real point thins below a pixel), and handles longer than their run fall
   back to a third of the chord.
 - *Pixel art took the page for pixel art.* 88% of the image was one exact
-  white, so the exact palette "covered" it; the other 31 colours were
+  white, so the exact palette "covered" it; the other 31 colors were
   near-whites and the drawing traced white. Coverage no longer counts the
-  commonest colour.
+  commonest color.
 
 `npm run score` has the case as `scripts/fixtures/outline.svg`, scored wrong
 past 24 instead of 96 (a missing pale fill is under 96 from white): Logo went
 from 13.0% to 2.1% of pixels wrong, with the badge, emblems and photos
 unchanged.
 
-**Small text beside an illustration.** The same page's body text (grey
+**Small text beside an illustration.** The same page's body text (gray
 letters of 1.5 px strokes, 10–40 px each) vanished in Logo and broke apart in
 Illustration, for three reasons, all in flat art only (Poster unchanged):
 
-- *No pixel of a thin letter is sure of its grey.* Each is a mix of grey and
-  white, so each was "unsure" and took a sure neighbour's colour, and the only
-  sure neighbours were white. An unsure pixel next to just one colour isn't
+- *No pixel of a thin letter is sure of its gray.* Each is a mix of gray and
+  white, so each was "unsure" and took a sure neighbor's color, and the only
+  sure neighbors were white. An unsure pixel next to just one color isn't
   an edge between two, so it now keeps its own.
-- *Pale grey read as light blue.* The palette has no light grey, and by plain
+- *Pale gray read as light blue.* The palette has no light gray, and by plain
   OKLab distance a letter's pale edge was nearer the light blue ink. An
-  in-between pixel more than 0.05 from every palette colour is now read as a
+  in-between pixel more than 0.05 from every palette color is now read as a
   mix of the two whose blend (in sRGB, as a renderer mixes) comes nearest it,
   and goes to the one it holds more of. (Not nearer than that: a pale blue
   fill lies on the line from white to the blue ink too, and read as a mix a
   pale "+" eroded to white.)
 - *Every letter was a speck.* Under Logo's 64 px each one merged into the
-  paper. A speck 0.25 or more from every colour around it (grey on white is
+  paper. A speck 0.25 or more from every color around it (gray on white is
   0.47) is a shape, not noise, and stays, from an eighth of the speck size up
   (never under 6 px): a 2 × 2 dot still goes, and raising Speckle still
   clears text. Rings of a 1.5 px stroke hold at Speckle 8 and go at 30.
 
-A grey fleck inside a blue letter, or the reverse, now folds smallest first,
+A gray fleck inside a blue letter, or the reverse, now folds smallest first,
 so the fleck joins the letter and not the letter the fleck. The ship's text
 is legible at the default settings in both presets, at a cost in size (Logo
 30 → 77 KB, nearly all of it the letters), and the moon's small pale "+"
@@ -216,8 +216,8 @@ and the pen drawing is unchanged.
 
 **Outline art: lines as strokes.** Even traced well, an outline drawn as a
 3 px line comes out as a thin filled ring whose two edges are fitted apart, so
-it wobbles in width, and it can't be thinned, recoloured as one line or moved
-off the fill. With `strokes` (the Outline art preset) the colours that are
+it wobbles in width, and it can't be thinned, recolored as one line or moved
+off the fill. With `strokes` (the Outline art preset) the colors that are
 mostly lines are traced as Centerline traces ink, down the middle, sharing its
 skeleton code (`skeleton.ts`), and the shapes either side grow into the line's
 pixels a step at a time so they meet under its middle. What it took on the
@@ -227,19 +227,19 @@ sinking ship, and in review:
   deeper than an 8 px line; those discs are cut away, and what remains of each
   region is thin when it is at least three times as long as wide. Judging
   whole regions instead lost any outline that runs into a solid area of the
-  same ink. A colour is lines when it stands 0.25 (OKLab) from the paper (a
+  same ink. A color is lines when it stands 0.25 (OKLab) from the paper (a
   pale fill squeezed between two lines is thin too) and 30% of it is thin.
-  On a transparent background there is no paper colour: the ink can be the
-  commonest colour there.
+  On a transparent background there is no paper color: the ink can be the
+  commonest color there.
 - *Lossy shades.* The ship's outline is two blues, the second darker in
   stretches, and short dashes come in halves of each. A line's ink takes the
-  thin parts of every colour between the paper and it (or beyond, darker)
+  thin parts of every color between the paper and it (or beyond, darker)
   within 0.15 of the blend, taken together, then grows into any touching
-  pixel of such a colour, its anti-aliased edges included, short of the solid
-  areas cut away above. Grey text near blue lines doesn't count: 0.3 off.
-- *One width a colour, measured a piece at a time.* Each connected piece of
+  pixel of such a color, its anti-aliased edges included, short of the solid
+  areas cut away above. Gray text near blue lines doesn't count: 0.3 off.
+- *One width a color, measured a piece at a time.* Each connected piece of
   ink gets its own width (area over skeleton length). Only pieces at least
-  2.5 px wide, eight times as long as wide and within 20% of the colour's
+  2.5 px wide, eight times as long as wide and within 20% of the color's
   usual (area-weighted median) width are drawn, at that width. At 1.5 px a
   letter's skeleton is a few pixels between junctions and pruning ate stems
   ("h" came out as "n"); at five times as long, the heading's "t" and "r"
@@ -273,7 +273,7 @@ run together for a stroke's width. The line-drawing papers (Noris et al. 2013
 and later) re-trace each arm from outside the junction. Here, within a stroke
 width of a junction, each arm's skeleton is dropped, its direction is measured
 just outside, and the arms are drawn straight on to the point nearest all
-their lines (least squares; the junction's centre if the arms are near
+their lines (least squares; the junction's center if the arms are near
 parallel or that point is more than a stroke width away). The X now stays
 within a pixel of straight, and Centerline uses 43 nodes there instead of 55;
 the other fixtures lose a few nodes and score the same.
@@ -286,7 +286,7 @@ Logo made 25 pieces of 8 and Line art 16. Wherever two pixels of a label touch
 only at a corner across two of another (a 2 × 2 checkerboard), one of the two
 corner pixels now joins them: for the label that isn't the background (the
 commonest label, or one not drawn), else for the pair the corner pixel is
-nearer in colour, and always the corner pixel nearer the pair's colour, the
+nearer in color, and always the corner pixel nearer the pair's color, the
 anti-aliased half of the step. Every preset but Poster then makes 8 of 8 there
 (Logo 176 nodes instead of 1126), and the other fixtures score the same. On
 photos it cut error 2% for 5% more size, so Poster doesn't join. Gap closing
@@ -296,7 +296,7 @@ proper (pairing the ends of lines that really are broken, as Fourey et al.
 **Stacked flat art is layers, each shape whole.** Cut out, a shape partly
 behind another is only its visible pixels: on the overlap fixture a moon behind
 a bar came out as an odd sliver, and only 3 of its 8 shapes were whole. The
-layered-vectorization papers (LIVE 2022 onward) find layers by optimising on a
+layered-vectorization papers (LIVE 2022 onward) find layers by optimizing on a
 GPU; flat art shows the old cue instead, good continuation at T-junctions.
 Where the boundary between two shapes ends, the shape whose outline carries
 straight on (under 20°) is in front if the other turns sharply there (over 40°),
@@ -311,15 +311,15 @@ straight edge across the hill that also covered a navy sliver, and lost it.
 All 8 overlap shapes now come out whole, the badge scores the same, and with
 holes that later shapes fill dropped (the paper is one rectangle) Illustration
 uses about half the nodes on the junction fixtures. Photos keep their own
-stacking, which reaches under every later neighbour so no seam shows; flat art
+stacking, which reaches under every later neighbor so no seam shows; flat art
 keeps cut-out seams, as before. Illustration and Outline art stack by default;
 Logo stays cut out, for vinyl.
 
 **Edges sit between pixels when the image is clean.** Chains run along pixel
 cracks, so every edge was on the pixel grid, up to half a pixel off, and a small
 shape came out lumpy. Open Vectorizer (MIT) reads an anti-aliased pixel as a
-measurement instead: between colours A and B it is a blend, a share α of A.
-With A's pixel and B's either side of a crack, and each solidly its colour one
+measurement instead: between colors A and B it is a blend, a share α of A.
+With A's pixel and B's either side of a crack, and each solidly its color one
 and two pixels further in, the edge is α_A + α_B − 1 px off the crack (at most
 0.35 px). Each crack's midpoint moves by that, a crack too near a corner to be
 measured takes the nearest measured offset along its own run, and a pixel
@@ -329,13 +329,13 @@ sides land within 0.05 px, with exact corners, where the grid rounded them.
 Only for images saved without loss: on JPEG the blends beside an edge are
 skewed by ringing, and the overlap fixture got worse (0.18% to 0.19% wrong),
 so it applies only when 99% of the pixels inside regions are within 3 levels
-of their colour (PNGs of the fixtures: 99.99%; JPEG q72: 84–97%). That is judged
+of their color (PNGs of the fixtures: 99.99%; JPEG q72: 84–97%). That is judged
 from the pixels before merged inks or lines relabel any, so a lossless WebP or
 a very clean JPEG counts too, and a small image the app enlarges (with a blur)
 passes but finds no solid pixels beside its edges, so traces the same. Poster
 never uses it. On the PNG
 badge, emblem, outline and overlap fixtures wrong pixels fall 2–16% for the
-same nodes; brightness alone gives the blend where the colours differ in it.
+same nodes; brightness alone gives the blend where the colors differ in it.
 
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
@@ -363,7 +363,7 @@ after JPEG: on the outline and junction fixtures about a third of the long
 lines were under 1° from square (a 191 px edge 1.15 px out of level). A line at
 least 8 px long and within 1° of horizontal, vertical or 45° is made exactly
 that (`snapLines` in fit.ts), turned about its middle or about an open chain's
-end, which stays fixed so the edge is still shared exactly; neighbouring lines
+end, which stays fixed so the edge is still shared exactly; neighboring lines
 in one direction become one line, and each node moves to where its snapped
 lines meet (at most 1.5 px, else the line is left), turning the handle of a
 curve beside it too, so a smooth join stays smooth. A needle whose two sides
@@ -382,16 +382,16 @@ are not square are left alone for now.
 2020, MIT) fits a polygon to the pixels first, then a random forest picks a
 curve or a corner for each run; people preferred it to earlier tracers on
 low-resolution clip art. Its research code builds on Linux after small fixes
-(Windows `dirent.h` and `cairo.lib`, MSVC-only syntax). It takes exact colours,
+(Windows `dirent.h` and `cairo.lib`, MSVC-only syntax). It takes exact colors,
 so the fixtures were rendered at 32, 64 and 128 px with every pixel snapped to
-its palette colour, traced by both, and compared with the clean art at 640 px
+its palette color, traced by both, and compared with the clean art at 640 px
 (skipping a one-pixel border). In black and white, PolyFit's home ground, it
 got up to 7 times as many pixels wrong as Logo, never fewer (emblem at 64 px: 3.9% against
 1.4%; badge at 128: 6.2% against 0.9%), used more nodes in all but two cases,
 took 0.2 s to 7 min against Inlay's 20 to 100 ms, and crashed on an internal
-check for 2 of the 18 inputs (on 6 of 12 in colour, where it also leaves
-pixel steps at three-colour junctions). Part of the gap is that its outlines run
-through the boundary pixels' centres, about 0.7 px inside a shape. By eye,
+check for 2 of the 18 inputs (on 6 of 12 in color, where it also leaves
+pixel steps at three-color junctions). Part of the gap is that its outlines run
+through the boundary pixels' centers, about 0.7 px inside a shape. By eye,
 its corners are not better either: it rounds the emblem's top point that
 Inlay keeps sharp and turns the round hole into a diamond. The one thing it does
 better is keep some of the pinwheel's leaf tips sharp at 64 px, where Inlay
@@ -403,72 +403,72 @@ C++ build.
 **Soft shading becomes gradients again (#150).** A palette splits a smooth
 shade into bands of flat tints: on a test drawing with two linear gradients
 and a radial one (`shaded.svg`), Illustration drew 20 shapes and got 32.5% of
-pixels wrong, since a band's one colour is off by more than the score allows
+pixels wrong, since a band's one color is off by more than the score allows
 across most of its width. With `gradients`, two regions are one shade when
 their boundary is soft: across it, over three pixels, the image changes by
-under 0.4 of the difference between their colours (a hard edge, even
+under 0.4 of the difference between their colors (a hard edge, even
 anti-aliased, changes by all of it), or by under 10 levels, as JPEG blocks
 alone make bands of close tints in a photo palette look hard. Each shade is
 then fitted in closed form, in sRGB as SVG draws it: each channel as a plane
 for a linear gradient (the planes' main direction is its axis), and the
-colour's main component as a + bx + cy + d(x² + y²) for a radial one, whose
-vertex is the centre, refined by Gauss–Newton; then up to five evenly
+color's main component as a + bx + cy + d(x² + y²) for a radial one, whose
+vertex is the center, refined by Gauss–Newton; then up to five evenly
 spaced stops along the axis or the radius, as few as come within a level of
-the best. It is kept when it at least halves a flat colour's error and is no
-more than 10% worse than the bands; a neighbouring region the gradient draws
-at least as well as its own colour then joins (a band whose edge was too
+the best. It is kept when it at least halves a flat color's error and is no
+more than 10% worse than the bands; a neighboring region the gradient draws
+at least as well as its own color then joins (a band whose edge was too
 short to judge, or a lighter speck on the shade's anti-aliased rim). On the
 test drawing Illustration then draws 6 shapes with 0.19% wrong and 61 nodes
 (from 397), and Poster 7 shapes for 1,540 nodes down to 93; every other
 fixture traces the same with it on. On the three photos Poster's error is
 unchanged (10.41 to 10.43), with 3% fewer shapes and 70% more time, so
 Poster leaves it off; so do Logo and anything cut out, since a cutter can
-only cut flat colour. In the package it is an option, off by default.
+only cut flat color. In the package it is an option, off by default.
 
 **A faint background is one shape.** AI-made logos often sit on a near-white
 background with a vignette too slight to see, about 25 levels from corner to
 corner. Pale tints (a light fill on white is that close too) split it into
 three or four ragged bands, which on a dump-truck logo made a third of the
-SVG. Logo, Illustration and Outline art now join neighbouring regions whose
-colours are within 0.07 of each other in OKLab (closer than the peak walk
+SVG. Logo, Illustration and Outline art now join neighboring regions whose
+colors are within 0.07 of each other in OKLab (closer than the peak walk
 tells apart) when the image passes between them without an edge: across at
-least half of their boundary it steps by under 0.4 of their colours'
+least half of their boundary it steps by under 0.4 of their colors'
 difference, both over three pixels and between the two pixels themselves (so a
 line one pixel wide still counts as an edge), with no allowance for noise. A
 pale fill on white steps by its whole difference, so it stays. The joined run,
-if its shades span no more than 0.1, takes its commonest colour, and its edges
+if its shades span no more than 0.1, takes its commonest color, and its edges
 are fitted without sub-pixel placement, which would read the blend against that
-colour rather than the band's. It stays flat in Illustration too: a gradient
+color rather than the band's. It stays flat in Illustration too: a gradient
 over the truck's vignette, which isn't one straight ramp, drew some band over
 10 levels off, and letting faint shades skip the per-band check would also
 smear a close pastel shape into a soft background. With your own palette it is
-off, as every colour there was chosen. On the truck, Logo went from 107 to 63
+off, as every color there was chosen. On the truck, Logo went from 107 to 63
 KB and Illustration from 126 to 71 KB, the background one shape and the truck
 unchanged pixel for pixel.
 
 **Blurry flat art is solved for, not sharpened.** A soft photo of a printed
-logo traced with a pale band round every shape: each edge is a ramp, and the
-ramp's middle is nearest some third palette colour. Everything that works on
+logo traced with a pale band around every shape: each edge is a ramp, and the
+ramp's middle is nearest some third palette color. Everything that works on
 the ramp itself failed on the test image, a dump-truck logo (Nov 2026).
 Unsharp masking and Richardson–Lucy sharpened the grain and kept the band; a
-colour shock filter made hard edges but turned the band solid; growing regions
+color shock filter made hard edges but turned the band solid; growing regions
 from the flat areas lost the thin trim; giving each edge pixel the nearer of
-the colours either side lost the halo and left ragged shapes; Real-ESRGAN and
-Restormer (defocus deblurring; tested only, its licence is academic) barely
+the colors either side lost the halo and left ragged shapes; Real-ESRGAN and
+Restormer (defocus deblurring; tested only, its license is academic) barely
 sharpened it. `deblur` (*Remove blur*) fits a model instead: the map of a few
-flat colours that, blurred as the image was, best matches it, at the least
+flat colors that, blurred as the image was, best matches it, at the least
 boundary. The blur is measured per edge (contrast ÷ steepest slope ÷ √2π) and
 pooled into a map by block medians, since a photo taken at an angle is sharper
 on one side (the truck: 3.5 px across the middle, 7–8 at the left); the
-colours are the commonest of the flat areas, plus any no blend of two of those
-explains (a pinstripe's). The search starts from each pixel's nearest colour
+colors are the commonest of the flat areas, plus any no blend of two of those
+explains (a pinstripe's). The search starts from each pixel's nearest color
 and flips pixels one at a time, down the picture and back up, wherever misfit
-plus boundary drops, then re-reads thin areas of a colour two others blend to
-as those two: a line thinner than the blur fades to the blend's colour and is
+plus boundary drops, then re-reads thin areas of a color two others blend to
+as those two: a line thinner than the blur fades to the blend's color and is
 first read as a wider line of it, which no single flip gets out of. Only a
-line running through one colour is re-read so. A strip between two different
-colours can as well be the wider, duller strip it was first read as, and under
-a blur nothing tells the two apart: the truck's cab-grey strip between the
+line running through one color is re-read so. A strip between two different
+colors can as well be the wider, duller strip it was first read as, and under
+a blur nothing tells the two apart: the truck's cab-gray strip between the
 orange trim and the navy rim came back as a pale hairline until this was the
 rule. The map
 that comes out is right about where the shapes are and wrong about their
@@ -502,14 +502,14 @@ circle the smoothed edge was already within 0.12 px of true (rms), and the
 refit made that 0.10 with a pull inwards on curves. The
 picture is then drawn along those boundaries at twice its size and halved,
 for anti-aliased edges. Slivers no more than two pixels wide, left where
-three colours' ramps cross and read as gaps between shapes, are given to
-their neighbours first where the photo barely notices; only between two
-colours, since with one colour all round such an area is a thin line (a 3 px
+three colors' ramps cross and read as gaps between shapes, are given to
+their neighbors first where the photo barely notices; only between two
+colors, since with one color all round such an area is a thin line (a 3 px
 line on a 2048 px picture, solved at a quarter of its size, is one work pixel
 wide, and was erased until this was the rule). What
 mattered most was what the blur acted on. A lens blurs light; a resize or a
 filter blurs the stored sRGB values, and the same step blurred each way
-differs by about half a blur in where its middle sits. Modelled as light, the
+differs by about half a blur in where its middle sits. Modeled as light, the
 truck (blurred as stored, it turned out) came back with every dark outline too
 fat. Now the starkest edges' ramps decide: blurred as light they are lopsided
 (by 1.5–5% of their width; as stored, under 1%). To measure any of this the
@@ -521,25 +521,25 @@ to 71 KB without, the orange trim back. On the score fixtures blurred by 2
 and 3.5 px, wrong pixels fell from 1.5–8% to 0.03–1% on flat art (emblem,
 icons, pinwheel, overlap, badge; the badge blurred as light by 3.5 px, 9.5 →
 3.5%). It is opt in, suggested when an image
-measures soft (over 1.6 px), because it only suits flat colour: shading comes
+measures soft (over 1.6 px), because it only suits flat color: shading comes
 out flat (the shaded fixture got worse, 0.8 → 2.2%), art with no flat areas
-is returned as it was (strokes), hairlines that never reach their own colour
+is returned as it was (strokes), hairlines that never reach their own color
 are not recovered (outline at 3.5 px: 2.6 → 3.8%), and where the blur is wider
-than the details (the truck's left tyre, at 7–8 px) they come back rounded or
+than the details (the truck's left tire, at 7–8 px) they come back rounded or
 merged. A picture over 420,000 pixels is solved at a half, a third or a
 quarter of its size, for time; a line under about two of those work pixels
-wide is kept, but in the colour it fades to and a little wide. About 4 s for
+wide is kept, but in the color it fades to and a little wide. About 4 s for
 a megapixel image, and `traceAsync` pauses after each sweep of the search.
 
 **Only the latest request ever waits.** Dragging a slider fires many trace
 requests a second and a trace can take a second or more. `TraceClient` holds at
-most one waiting request per channel (trace, optimise), replacing it when a
+most one waiting request per channel (trace, optimize), replacing it when a
 newer one arrives, so the preview is never more than one trace behind the
 slider. The worker is created lazily because React StrictMode's double effect
 run would otherwise leave the app holding a terminated worker in development.
 
 **The numbers shown are the numbers exported.** Path, node and byte counts come
-from the SVGO-optimised output, computed in the background after each change,
+from the SVGO-optimized output, computed in the background after each change,
 not from the raw trace. Before this, the panel showed 41 KB for a file that
 downloaded at 31 KB.
 
@@ -583,18 +583,18 @@ and headers, and `verify` fails on any CSP violation in the console.
 **Untrusted output stays out of the markup.** The trace is shown inline (the
 overlays and hit targets need real DOM paths), so every `d`, `fill` and `transform` is
 validated against what the tracers emit before it is rebuilt into the document.
-Recolours are normalised hex or ignored.
+Recolors are normalized hex or ignored.
 
 **Edits sit on top of the trace until they can't.** The document is
-`{ inks, doc, background }`. Colour edits (`inks`) are keyed by the traced
-colour, so they survive re-tracing, as does the background. `doc` stays `null`, meaning "whatever the tracer produces",
+`{ inks, doc, background }`. Color edits (`inks`) are keyed by the traced
+color, so they survive re-tracing, as does the background. `doc` stays `null`, meaning "whatever the tracer produces",
 until the first geometric edit (a node drag, a delete, a mirror) copies the
 trace into an editable document with fresh ids. From then on a trace setting
 would throw the edits away, so changing one asks first; going back to the trace
 is itself an undoable step. Undo/redo stores whole snapshots (cheap at these
-sizes, capped at 100) and coalesces a drag or a colour-picker sweep into one step.
+sizes, capped at 100) and coalesces a drag or a color-picker sweep into one step.
 
-**Path data is normalised once, then round-trips exactly.** Editing converts each
+**Path data is normalized once, then round-trips exactly.** Editing converts each
 path to absolute M/L/C/Z nodes with explicit handles (`apps/app/src/lib/pathdata.ts`).
 Numbers are written to three decimals and the serialiser is idempotent, so
 touching one node never nudges the rest of the drawing.
@@ -626,7 +626,7 @@ let go of its partner.
 
 **Marquees take shapes wholly inside.** Touching is the other common rule,
 but a trace usually has one large shape behind everything, and touching would
-add it to every selection. A marquee can start in the margin round the image,
+add it to every selection. A marquee can start in the margin around the image,
 for when that background shape covers all of it.
 
 **PDF and EPS are written by hand.** Both are a few path operators per
@@ -638,27 +638,27 @@ Coordinates are flipped (both formats put the origin bottom-left) and scaled
 from the viewBox to points.
 
 **A gradient is a fill, not an ink.** The trace writes a shaded shape's
-fill as `url(#…) #rrggbb`: the gradient, then its average colour as the
-fallback. The app keys the shape's ink by that colour, so the palette, ink
-edits and per-colour layers work as before, and replacing the colour fills
-the shape flat (a recoloured gradient would need a rule for every stop, and
-flat is what someone replacing a colour usually wants). The gradient is read
-into numbers and colours and written back from them, never copied as
+fill as `url(#…) #rrggbb`: the gradient, then its average color as the
+fallback. The app keys the shape's ink by that color, so the palette, ink
+edits and per-color layers work as before, and replacing the color fills
+the shape flat (a recolored gradient would need a rule for every stop, and
+flat is what someone replacing a color usually wants). The gradient is read
+into numbers and colors and written back from them, never copied as
 markup. Moving, scaling or turning a shape composes the transform into the
 gradient's own `gradientTransform`, so the gradient goes with it exactly,
 even under a stretch; a node edit leaves it where it is. Mirror can't join a
 shaded shape to its copy, as one path has one gradient, so it keeps the two
 halves (or the turned copies) as shapes of their own, each copy's gradient
-mirrored or turned with it. A shaded ink can't be merged: its colour is an
-average no pixel is labelled with. PDF clips a shading
-(`sh`, axial or radial, its colour a stitching of linear pieces, extended
+mirrored or turned with it. A shaded ink can't be merged: its color is an
+average no pixel is labeled with. PDF clips a shading
+(`sh`, axial or radial, its color a stitching of linear pieces, extended
 past both ends as SVG pads) to the path; EPS does the same with
 PostScript 3's `shfill`; DXF has no fills. Stacked Illustration and Outline
 art turn it on; Logo, Poster and anything cut out don't.
 
-**Merging colours happens before regions exist.** Making two colours the same
-leaves two shapes and the seam between them. Merging relabels one colour's
-pixels as the other's after palette labelling (so anti-aliased edges were
+**Merging colors happens before regions exist.** Making two colors the same
+leaves two shapes and the seam between them. Merging relabels one color's
+pixels as the other's after palette labeling (so anti-aliased edges were
 still judged against both) and before specks, components and edges are
 built, so the seam never exists. It's a trace setting, so it costs a
 re-trace and asks first after shape edits.
@@ -669,7 +669,7 @@ nodes, handles and the mirror axis. Nodes and handles are sized in screen pixels
 (scaled by the current zoom), so they stay grabbable at 8×. A press only becomes a
 drag after 3 px of travel and keeps the grab offset, so clicking a node selects
 it without nudging it. Invisible hit targets sit beneath every visible node, so
-a neighbour's target can't steal the node under the pointer.
+a neighbor's target can't steal the node under the pointer.
 
 **Zoom is a scale, not a level.** Zoom is stored as screen pixels per
 original pixel (`null` means fit, which follows the window), so 100% means the
@@ -683,8 +683,8 @@ cursor stay put (0.1% drift over a 1,100% pinch) even near an edge.
 
 **Busy traces stay responsive.** A Poster trace of a photo can be 2,500 paths
 and 60,000 nodes. The node overlay is one `<path>` and is skipped (with a note)
-past 20,000 nodes; each shape is a memoised element; path data is validated
-once per path, not per render; and the stats panel measures only the optimised
+past 20,000 nodes; each shape is a memoized element; path data is validated
+once per path, not per render; and the stats panel measures only the optimized
 file. On that trace a node drag went from 117 ms to 25 ms a move, and toggling
 the overlay from 2.4 s to 0.3 s.
 
@@ -706,22 +706,22 @@ a further 10%, but softens real edges; it's left for a future setting. At
 VTracer took (2.9–4.5 s), and the SVG is about 30% larger at that size; at the
 photos' own size (450–640 px wide) it's both smaller and closer.
 
-**Stacked shapes still had seams, between neighbours.** Stacking covers a hole
+**Stacked shapes still had seams, between neighbors.** Stacking covers a hole
 with what fills it, but two shapes side by side over a third each anti-alias
 their shared edge, and the third shows through as a darker hairline; more
-colours meant more such edges, so raising Poster's colours seemed to add
-random lines. Drawing each shape in its own colour as a 0.5 px outline cut
+colors meant more such edges, so raising Poster's colors seemed to add
+random lines. Drawing each shape in its own color as a 0.5 px outline cut
 error on a product photo by 11%, which measured the seams' cost. The fix keeps
-plain fills: each shape's outline is now that of itself plus every neighbour
+plain fills: each shape's outline is now that of itself plus every neighbor
 painted after it (still from the same fitted edges), so every edge is drawn
-once, by the later shape over the earlier one's colour. A hole in that outline
+once, by the later shape over the earlier one's color. A hole in that outline
 stays open if a shape painted earlier is inside it, or transparency. On the
 three photos mean error went 11.83 → 10.42 (12%) for 37% more path data
 (148.7 → 203.1 KB, still under VTracer's 212.6).
 
 **Centerline is a skeleton, not an outline (#38).** Plotters and engravers want
 one stroke per line. AutoTrace does this but is GPL, so Inlay grew its own: the
-ink is thinned (Zhang–Suen), then any pixel whose neighbours stay connected
+ink is thinned (Zhang–Suen), then any pixel whose neighbors stay connected
 without it is dropped, because Zhang–Suen leaves the line two pixels thick at
 staircases, and every one of those read as a junction: a ring came out as four
 strokes until that pass, and as one after. The width started as twice the

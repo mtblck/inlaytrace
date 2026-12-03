@@ -45,7 +45,7 @@ Then:
 
 ## 2. Smooth, in two strengths
 
-The pixel staircase and JPEG ripple (colour is stored in 16 px blocks) have to
+The pixel staircase and JPEG ripple (color is stored in 16 px blocks) have to
 go before fitting. Smoothing comes in two versions:
 
 - **Flat:** a moving average over ±12 px. It removes ripple almost completely,

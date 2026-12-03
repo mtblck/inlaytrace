@@ -81,7 +81,7 @@ export function ShapesList(p: {
     <Section title={`Shapes (${p.paths.length})`}>
       <div className="space-y-3" data-shapes="">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[12.5px]">
-          <Toggle label="List by" value={by} options={[['colour', 'Colour'], ['group', 'Group']]} onChange={setBy} />
+          <Toggle label="List by" value={by} options={[['colour', 'Color'], ['group', 'Group']]} onChange={setBy} />
           <Toggle label="Order" value={sort} options={[['order', 'Paint order'], ['size', 'Size']]} onChange={setSort} />
         </div>
         <ul className="divide-y divide-rule-soft rounded-md border border-rule">
@@ -239,12 +239,12 @@ export function StyleFields(p: { paths: ShownPath[]; defaultStroke: number; onSt
     <Section title="Fill and stroke">
       <div className="space-y-3" data-style-fields="" onPointerUp={done} onKeyUp={done} onBlur={done}>
         <div className="flex items-center gap-2">
-          <input type="color" className="size-8 shrink-0 cursor-pointer rounded border border-rule" value={fill ?? '#000000'} onChange={(e) => p.onStyle({ fill: e.target.value }, key('fill'))} aria-label="Fill colour" />
+          <input type="color" className="size-8 shrink-0 cursor-pointer rounded border border-rule" value={fill ?? '#000000'} onChange={(e) => p.onStyle({ fill: e.target.value }, key('fill'))} aria-label="Fill color" />
           <span className="num grow text-[13px]" data-style-fill="">
             {fill ?? 'Mixed'}
           </span>
         </div>
-        <p className="field-hint">A colour of its own takes {n === 1 ? 'the shape' : 'the shapes'} out of {n === 1 ? 'its' : 'their'} colour in the list below, so recolouring that won’t change {n === 1 ? 'it' : 'them'}.</p>
+        <p className="field-hint">A color of its own takes {n === 1 ? 'the shape' : 'the shapes'} out of {n === 1 ? 'its' : 'their'} color in the list below, so recoloring that won’t change {n === 1 ? 'it' : 'them'}.</p>
         <label className="flex items-center gap-2 text-[13px]">
           <input
             type="checkbox"
@@ -316,16 +316,16 @@ export function BucketFields(p: { colour: string; onColour: (hex: string) => voi
   return (
     <div className="space-y-3" data-bucket-fields="">
       <p className="field-hint">
-        Click a shape to fill it with this colour, or click between shapes (inside an outline traced as Line art, say) to fill the area they enclose, behind the lines. A
+        Click a shape to fill it with this color, or click between shapes (inside an outline traced as Line art, say) to fill the area they enclose, behind the lines. A
         break in a hand-drawn line lets the fill run into the next area.
       </p>
       <div className="flex items-center gap-2">
-        <input type="color" className="size-8 shrink-0 cursor-pointer rounded border border-rule" value={p.colour} onChange={(e) => p.onColour(e.target.value)} aria-label="Fill tool colour" />
+        <input type="color" className="size-8 shrink-0 cursor-pointer rounded border border-rule" value={p.colour} onChange={(e) => p.onColour(e.target.value)} aria-label="Fill tool color" />
         <span className="num grow text-[13px]">{p.colour}</span>
         <span className="text-[12.5px] text-ink-muted" role="status">{p.busy ? 'Filling…' : ''}</span>
       </div>
       {swatches.length > 0 && (
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Fill with a colour from the drawing">
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Fill with a color from the drawing">
           {swatches.map((hex) => (
             <button
               key={hex}

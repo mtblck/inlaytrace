@@ -9,15 +9,15 @@ yellow mode button in the dock). Its tools are in the rail beside the canvas
 (in the dock, on a phone: see [On a phone](on-a-phone.md)): *Select* (V) for whole
 shapes, *Nodes* (A) for one shape's outline, *Mirror* (M), *Fill* (K), *Pen* (P), *Shape* (U), *Eraser* (E) and *Knife* (C), then *Undo* and
 *Redo*. The panel (on the right; below the canvas on a phone) shows the chosen tool's settings, then the
-colours. Selecting a shape from the canvas switches to Edit mode; going back
+colors. Selecting a shape from the canvas switches to Edit mode; going back
 to Trace mode deselects and puts the tool back to Select.
 
 ## Select: pick, move and scale shapes
 
-- **Click** a shape to select it. A dashed box goes round it with eight square
+- **Click** a shape to select it. A dashed box goes around it with eight square
   handles.
 - **⇧-click** adds a shape to the selection, or takes it out.
-- **Drag on empty canvas** (or start in the margin round the image) to draw a
+- **Drag on empty canvas** (or start in the margin around the image) to draw a
   marquee: it selects every shape wholly inside it. ⇧ adds to the selection,
   ⌥ removes from it. Shapes have to be *wholly* inside because a trace usually
   has one large shape behind everything, and "touching" would sweep it into
@@ -26,7 +26,7 @@ to Trace mode deselects and puts the tool back to Select.
   axis. Pressing one shape of several and letting go without dragging selects
   just that one.
 - **Drag a square handle** to scale. The opposite corner or edge stays put;
-  ⇧ keeps proportions; ⌥ scales from the centre. Dragging past the opposite
+  ⇧ keeps proportions; ⌥ scales from the center. Dragging past the opposite
   edge flips the selection, as in other editors.
 - **Arrow keys** nudge by 1 px of the trace, ⇧ + arrows by 10 px.
 - **X, Y, W, H** in the panel are the selection's bounds in pixels of the trace.
@@ -34,13 +34,13 @@ to Trace mode deselects and puts the tool back to Select.
   is one undo step however many digits you type.
 - **Rotate** by dragging the round handle above the box (⇧ snaps to 15°), with
   *↺ 90°* and *↻ 90°*, or by typing an angle (clockwise; negative turns
-  anticlockwise). Rotation is about the centre of the selection's box, and the
+  counterclockwise). Rotation is about the center of the selection's box, and the
   box stays square to the page: it is the bounds of the rotated shapes.
   Quarter turns are exact, so four of them put every point back.
 - **Simplify** re-fits the selected shapes with fewer nodes, using the tracer's
   own fitter at the tolerance on the slider. The button says how many nodes
   you'll have before you press it. It works edge by edge: an edge a shape
-  shares with a neighbour is re-fitted once and changes in both, so they still
+  shares with a neighbor is re-fitted once and changes in both, so they still
   meet exactly (see *Shared edges* below). The nodes where three shapes meet
   stay put.
 - **Double-click** a shape to edit its nodes.
@@ -56,7 +56,7 @@ With shapes selected, *Arrange* in the Edit panel:
   selects them all, and a marquee that catches one catches the group. The
   members move together to where the topmost of them was painted, so the
   picture only changes where one sat between two others. **Ungroup** (⇧⌘G)
-  undoes it. A group exports as a `<g>` round its paths.
+  undoes it. A group exports as a `<g>` around its paths.
 - **Forward** and **Back** (⌘] and ⌘[) move the selection one step up or down
   the paint order, past one shape or one whole group; **To front** and **To
   back** (⇧⌘] and ⇧⌘[) move it to the top or bottom. In cut-out traces shapes
@@ -74,17 +74,17 @@ inside another) becomes one group, so a sheet of icons or stickers comes apart
 into pieces you can click, move and export one at a time. Pieces closer than a
 quarter of their size, like the letters of a word or the dot of an *i*, count
 as one object, so a logo stays whole. A shape as big as the drawing is the
-background and stays out of every group, and so do hidden colours. Shapes you
+background and stays out of every group, and so do hidden colors. Shapes you
 grouped yourself stay together. The panel says how many objects it found;
 doing it again changes nothing. It's one undo step.
 
 ## Align, distribute and snap
 
 With shapes selected, *Align* in the Edit panel lines them up on the
-selection's bounds: **Left**, **Centre** and **Right** side to side, **Top**,
+selection's bounds: **Left**, **Center** and **Right** side to side, **Top**,
 **Middle** and **Bottom** up and down. A group counts as one item and keeps
 its shape. With one shape or one group selected, it lines up with the drawing
-instead, so **Centre** then **Middle** centres it on the page. **Space
+instead, so **Center** then **Middle** centers it on the page. **Space
 across** and **Space down** (three or more items) make the gaps between them
 even; the two at the ends stay where they are. Each is one undo step.
 
@@ -93,7 +93,7 @@ even; the two at the ends stay where they are. Each is one undo step.
 - **To nodes** (on at first): a node or handle dragged within 6 screen pixels
   of another shape's node lands on it, and a ring shows where. Moving shapes
   snaps the same way, by whichever of their nodes is nearest a node of the
-  shapes standing still, so redrawn pieces meet their neighbours with no gap.
+  shapes standing still, so redrawn pieces meet their neighbors with no gap.
 - **To whole pixels**: a dragged node lands on a whole pixel of the trace, and
   moved shapes keep the top-left of their box on one.
 
@@ -113,11 +113,11 @@ it, cut a shape out of the background, join two halves.
 - **Intersect** keeps only the area every shape covers. If they don't all
   overlap it says so and changes nothing.
 - **Divide** splits the selection at every edge into pieces that don't
-  overlap, each in the colour that was on top there, so each can be
-  recoloured, moved or deleted on its own.
+  overlap, each in the color that was on top there, so each can be
+  recolored, moved or deleted on its own.
 
 The back shape is the lowest in paint order. Unite and Intersect leave one
-shape in its colour, gradient and group, painted where the topmost selected
+shape in its color, gradient and group, painted where the topmost selected
 shape was (as Group does), so nothing that was above a selected shape ends up
 under it; Subtract leaves the back shape where it was. Divide makes one piece
 per separate area. The result is selected. If nothing would change (shapes
@@ -128,12 +128,12 @@ be combined. One undo step each, and they detach the drawing from the trace.
 
 With shapes selected (Select tool), *Fill and stroke* sets their own style:
 
-- **Fill:** a colour of their own. They leave their colour in the Colours
-  list for one of the new colour, so recolouring the old one no longer changes
-  them. A gradient fill becomes flat. (If the colour you pick is one you've
-  replaced or removed in the Colours list, they get the nearest colour that
-  isn't, one step of blue away, so they don't vanish or turn another colour.)
-- **Outline only** draws them as a stroke in their colour instead of filling
+- **Fill:** a color of their own. They leave their color in the Colors
+  list for one of the new color, so recoloring the old one no longer changes
+  them. A gradient fill becomes flat. (If the color you pick is one you've
+  replaced or removed in the Colors list, they get the nearest color that
+  isn't, one step of blue away, so they don't vanish or turn another color.)
+- **Outline only** draws them as a stroke in their color instead of filling
   them, at the *stroke width* you set; untick it to fill them again.
 - **Opacity** makes them see-through, in the SVG and PNG too. PDF, EPS and
   DXF draw them solid.
@@ -142,22 +142,22 @@ A value the selection doesn't share shows as *Mixed*; changing it sets them
 all. Each change is one undo step (a slider's drag is one), and it detaches
 the drawing from the trace.
 
-## Fill (K): colour in a line drawing
+## Fill (K): color in a line drawing
 
-The *Fill* tool works like a paint bucket. Pick a colour (or one of the
+The *Fill* tool works like a paint bucket. Pick a color (or one of the
 drawing's own) and click:
 
-- **On a shape:** it takes the colour, as a colour of its own (see *Fill and
+- **On a shape:** it takes the color, as a color of its own (see *Fill and
   stroke* above).
 - **Between shapes:** the area they enclose there (the paper inside an outline
-  traced as Line art, a gap in a colouring-book page, or the background round
-  everything) becomes a new shape in that colour, at the back, so the lines stay
+  traced as Line art, a gap in a coloring-book page, or the background round
+  everything) becomes a new shape in that color, at the back, so the lines stay
   on top. Its edges are cut from the lines themselves, so there's no gap or
   overlap, and it exports like any other shape (SVG, PDF, EPS, DXF and the
   layers zip).
 
 Hidden shapes don't stop a fill (it runs on under them); locked ones do, and
-keep their own colour. Line art closes breaks of a few pixels when it traces
+keep their own color. Line art closes breaks of a few pixels when it traces
 (*Close small gaps*); a wider break in a hand-drawn line lets the fill run
 through to the next area, so close it first, or fill the larger area and cut
 it with *Combine*. Lines traced as strokes (Centerline) have no inside, so Fill is off
@@ -180,9 +180,9 @@ last node.
 The *Shape* tool draws a rectangle (with rounded corners if you give it a
 *Corner radius*), an ellipse, a regular polygon (3 to 24 *Sides*, a corner at
 the top) or a straight line. Drag from corner to corner. Hold ⇧ for a square, a
-circle or a line at a multiple of 45°, and ⌥ to draw from the centre out.
+circle or a line at a multiple of 45°, and ⌥ to draw from the center out.
 
-New shapes are drawn in the tool's colour, which is shared with *Fill*: type
+New shapes are drawn in the tool's color, which is shared with *Fill*: type
 one, click a swatch from the drawing, or *Pick* one from the original image.
 Lines take the *Line width* set in the panel. A new shape goes just above the
 selected one (or on top of everything with nothing selected) and becomes the
@@ -204,7 +204,7 @@ half a pixel along it goes too, so there are no hairline slivers. A shape rubbed
 out entirely is deleted.
 
 The *Knife* cuts along a straight line (⇧ keeps it to 45°). Each shape the line
-goes right through comes apart into pieces that keep its colour, group and place
+goes right through comes apart into pieces that keep its color, group and place
 in the paint order, and meet exactly along the cut. It cuts through holes (a
 ring cut across makes two halves), and a compound shape loses only the parts the
 line crosses. A cut that stops inside a shape leaves it whole.
@@ -216,16 +216,16 @@ step.
 
 ## Shapes: find, hide and lock
 
-The *Shapes* list in the Edit panel lists every shape, by colour (as the
-Colours list groups them) or by group, in paint order or biggest first. Open
-a colour or group to list its shapes; a big one lists a page at a time. Click
+The *Shapes* list in the Edit panel lists every shape, by color (as the
+Colors list groups them) or by group, in paint order or biggest first. Open
+a color or group to list its shapes; a big one lists a page at a time. Click
 a row to select its shape, even one too small to click on the canvas; ⇧ or
 ⌘/Ctrl-click adds it to the selection.
 
 - **The eye hides** a shape from the canvas while you work on what's behind it.
 - **The padlock locks** it: still drawn, but clicks and marquees go through it,
   so it can't be moved by accident.
-- The buttons on a colour or group's row hide or lock all of it; *Show all*
+- The buttons on a color or group's row hide or lock all of it; *Show all*
   and *Unlock all* undo the lot. A shape in a group hides and locks with its
   group, so a group never splits.
 
@@ -252,21 +252,21 @@ Click a shape to show its nodes and handles.
   previous node towards the next), so the curve passes through without a kink.
 - **Sharpen** drops their handles, making sharp points.
 - **Round corner** replaces each selected corner with an arc that starts the
-  given radius along each side (at most 45% of a side, so neighbouring corners
+  given radius along each side (at most 45% of a side, so neighboring corners
   never overlap), shaped like a circular arc for that turn. Smooth nodes and
   the open ends of a line are left alone.
 - **Arrow keys** nudge the selected nodes.
 
 ### Shared edges
 
-Inlay traces each boundary between two colours once, so neighbouring shapes
+Inlay traces each boundary between two colors once, so neighboring shapes
 share the very same edge, and they tile with no gap. Editing keeps it that
-way: moving a node or bending a handle on a shared edge moves the neighbour's
+way: moving a node or bending a handle on a shared edge moves the neighbor's
 copy too, and a node where three shapes meet moves in all three. Smooth,
 Sharpen and the arrow keys follow the same rule. Locked shapes keep their edge.
 
-To reshape one side only (pulling a shape away from its neighbour on
-purpose), untick *Move shared edges with neighbours* in the Nodes panel. It
+To reshape one side only (pulling a shape away from its neighbor on
+purpose), untick *Move shared edges with neighbors* in the Nodes panel. It
 also turns off edge-by-edge Simplify.
 
 A press only becomes a drag after 3 px of movement, so clicking a node selects
@@ -274,7 +274,7 @@ it without nudging it. The node keeps its offset from the pointer instead of
 jumping to it. A whole drag is one undo step.
 
 Nodes, handles and their invisible hit targets are drawn in layers: hit targets
-underneath, visible handles above them, visible nodes on top. A neighbour's
+underneath, visible handles above them, visible nodes on top. A neighbor's
 larger target can never take the press from the node under your pointer.
 Everything stays the same size on screen at any zoom.
 
@@ -291,7 +291,7 @@ See [Clean up](clean-up.md).
 Delete or Backspace (or the button in the panel) removes what's selected:
 
 - With the Nodes tool and nodes selected, those nodes. The curve closes up using
-  the neighbours' handles. A subpath left with one node disappears, and a shape
+  the neighbors' handles. A subpath left with one node disappears, and a shape
   left with none is deleted.
 - Otherwise, the selected shapes.
 
@@ -315,6 +315,6 @@ and writes each result back through the same path writer. During a drag, each up
 shapes as they were when the drag began, not to the previous update, so a long
 drag never accumulates rounding; the whole drag is one undo step.
 
-Busy traces stay responsive: each shape is a memoised element and path data is
+Busy traces stay responsive: each shape is a memoized element and path data is
 validated once per shape, so on a 2,500-shape trace a node drag takes about
 25 ms per move.

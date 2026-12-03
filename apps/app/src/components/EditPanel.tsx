@@ -106,7 +106,7 @@ export function EditPanel(p: Props) {
           {p.selection ? (
             <>
               <p className="field-hint">
-                {p.selection.shapes === 1 ? '1 shape' : `${p.selection.shapes} shapes`} selected. Drag to move, drag a square to scale (⇧ in proportion, ⌥ from the centre). Arrows nudge.
+                {p.selection.shapes === 1 ? '1 shape' : `${p.selection.shapes} shapes`} selected. Drag to move, drag a square to scale (⇧ in proportion, ⌥ from the center). Arrows nudge.
               </p>
               {/* Keyed to the selection, so a half-typed value never carries over to other shapes. */}
               {p.selection.box && <BoxFields key={p.selection.key} box={p.selection.box} onBox={p.onBox} onDone={p.onBoxDone} />}
@@ -157,7 +157,7 @@ export function EditPanel(p: Props) {
               {p.onShareEdges && (
                 <label className="flex items-center gap-1.5 text-[12.5px] text-ink-muted" title="Shapes traced side by side share their edge: move it in both, so no gap opens">
                   <input type="checkbox" className="accent-[var(--c-accent)]" checked={!!p.shareEdges} onChange={(e) => p.onShareEdges!(e.target.checked)} data-share-edges="" />
-                  Move shared edges with neighbours
+                  Move shared edges with neighbors
                 </label>
               )}
               {p.snapping && p.onSnapping && <SnapFields value={p.snapping} onChange={p.onSnapping} />}
@@ -243,7 +243,7 @@ function Choice<T extends string>(props: { label: string; value: T; options: [T,
 
 const round = (n: number) => Math.round(n * 100) / 100
 
-const SHIFT_HINT = `${SHIFT} makes it square, a circle or a 45° line; ${ALT} draws it from the centre.`
+const SHIFT_HINT = `${SHIFT} makes it square, a circle or a 45° line; ${ALT} draws it from the center.`
 /** The Eraser's and the Knife's fields (#211). */
 function CutFields(p: CutProps & { tool: 'erase' | 'knife' }) {
   const on = p.selected ? 'the selected shapes' : 'any shape (select some to keep it to those)'
@@ -252,7 +252,7 @@ function CutFields(p: CutProps & { tool: 'erase' | 'knife' }) {
       <p className="field-hint">
         {p.tool === 'erase'
           ? `Drag to rub out part of ${on}. A shape you rub out entirely is deleted. Lines are left alone.`
-          : `Drag a line right through ${on} to cut it into pieces that keep its colour. ${SHIFT} keeps the line to 45°. A cut that stops inside a shape leaves it whole.`}
+          : `Drag a line right through ${on} to cut it into pieces that keep its color. ${SHIFT} keeps the line to 45°. A cut that stops inside a shape leaves it whole.`}
       </p>
       {p.tool === 'erase' && <AxisNumber id="eraser-width" label="Eraser width" value={p.eraserWidth} min={1} max={500} step={1} onChange={p.onEraserWidth} />}
       <p className="text-[12.5px] text-ink-muted" role="status">
@@ -322,14 +322,14 @@ function DrawFields(p: DrawProps & { tool: 'pen' | 'shape' }) {
       )}
       {lines && <AxisNumber id="draw-stroke" label="Line width" value={p.strokeWidth} min={0.5} max={500} step={0.5} onChange={p.onStrokeWidth} />}
       <div className="flex items-center gap-2">
-        <input type="color" className="size-8 shrink-0 cursor-pointer rounded border border-rule" value={p.colour} onChange={(e) => p.onColour(e.target.value)} aria-label="Drawing colour" />
+        <input type="color" className="size-8 shrink-0 cursor-pointer rounded border border-rule" value={p.colour} onChange={(e) => p.onColour(e.target.value)} aria-label="Drawing color" />
         <span className="num grow text-[13px]">{p.colour}</span>
-        <button className={`btn ${p.picking ? 'text-accent' : ''}`} onClick={p.onPick} aria-pressed={p.picking} title="Pick the colour from the original image">
+        <button className={`btn ${p.picking ? 'text-accent' : ''}`} onClick={p.onPick} aria-pressed={p.picking} title="Pick the color from the original image">
           Pick
         </button>
       </div>
       {swatches.length > 0 && (
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Draw with a colour from the drawing">
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Draw with a color from the drawing">
           {swatches.map((hex) => (
             <button
               key={hex}
@@ -446,7 +446,7 @@ function RotateFields({ onRotate }: { onRotate: (deg: number) => void }) {
     <div className="space-y-1">
       <span className="field-label">Rotate</span>
       <div className="grid grid-cols-[auto_auto_1fr_auto] items-center gap-1.5">
-        <button className={btn} onClick={() => onRotate(-90)} aria-label="Rotate 90° anticlockwise" title="Rotate 90° anticlockwise">
+        <button className={btn} onClick={() => onRotate(-90)} aria-label="Rotate 90° counterclockwise" title="Rotate 90° counterclockwise">
           ↺ 90°
         </button>
         <button className={btn} onClick={() => onRotate(90)} aria-label="Rotate 90° clockwise" title="Rotate 90° clockwise">
@@ -467,7 +467,7 @@ function RotateFields({ onRotate }: { onRotate: (deg: number) => void }) {
           />
           °
         </label>
-        <button className={btn} onClick={() => onRotate(angle)} title="Rotate clockwise by this angle (negative turns anticlockwise). Or drag the round handle above the box; ⇧ snaps to 15°.">
+        <button className={btn} onClick={() => onRotate(angle)} title="Rotate clockwise by this angle (negative turns counterclockwise). Or drag the round handle above the box; ⇧ snaps to 15°.">
           Apply
         </button>
       </div>
@@ -500,8 +500,8 @@ function SimplifyFields({ now, preview, onSimplify, shared }: { now: number | nu
       </button>
       <p className="field-hint">
         {shared
-          ? 'An edge shared with a neighbouring shape is re-fitted once, in both, so they still meet exactly.'
-          : 'Neighbouring shapes no longer share the simplified edges exactly (Move shared edges is off).'}
+          ? 'An edge shared with a neighboring shape is re-fitted once, in both, so they still meet exactly.'
+          : 'Neighboring shapes no longer share the simplified edges exactly (Move shared edges is off).'}
       </p>
     </div>
   )
@@ -590,7 +590,7 @@ function MirrorFields({ axis, width, height, onAxis }: { axis: MirrorAxis; width
         onChange={(k) => set({ keep: k })}
       />
       <div>
-        <AxisNumber id="axis-pos" label="Position" value={axis.position} min={0} max={max} step={0.5} onChange={(n) => set({ position: n })} action={['Centre', () => set({ position: max / 2 })]} />
+        <AxisNumber id="axis-pos" label="Position" value={axis.position} min={0} max={max} step={0.5} onChange={(n) => set({ position: n })} action={['Center', () => set({ position: max / 2 })]} />
         <p className="field-hint mt-1">Drag the dashed line on the canvas, or type a position. The faded side gets replaced.</p>
       </div>
     </>
@@ -604,10 +604,10 @@ function TurnFields({ axis, width, height, onAxis }: { axis: TurnAxis; width: nu
       <AxisNumber id="turn-order" label="Repeats" value={axis.order} min={MIN_ORDER} max={MAX_ORDER} step={1} onChange={(n) => set({ order: Math.round(n) })} />
       <div>
         <div className="grid grid-cols-2 gap-2">
-          <AxisNumber id="turn-x" label="Centre x" value={axis.cx} min={0} max={width} step={0.5} onChange={(n) => set({ cx: n })} />
-          <AxisNumber id="turn-y" label="Centre y" value={axis.cy} min={0} max={height} step={0.5} onChange={(n) => set({ cy: n })} />
+          <AxisNumber id="turn-x" label="Center x" value={axis.cx} min={0} max={width} step={0.5} onChange={(n) => set({ cx: n })} />
+          <AxisNumber id="turn-y" label="Center y" value={axis.cy} min={0} max={height} step={0.5} onChange={(n) => set({ cy: n })} />
         </div>
-        <p className="field-hint mt-1">Drag the dot on the canvas to move the centre. Inside the circle, the slice pointing up is kept and the faded rest is replaced by copies of it. Outside the circle stays as it is.</p>
+        <p className="field-hint mt-1">Drag the dot on the canvas to move the center. Inside the circle, the slice pointing up is kept and the faded rest is replaced by copies of it. Outside the circle stays as it is.</p>
       </div>
     </>
   )
@@ -633,10 +633,10 @@ function CombineFields(p: { shapes: number; onCombine: (op: BooleanOp) => Promis
       <div className="grid grid-cols-4 gap-1" role="group" aria-label="Combine">
         {(
           [
-            ['unite', 'Unite', 'Join the shapes into one, in the back shape’s colour'],
+            ['unite', 'Unite', 'Join the shapes into one, in the back shape’s color'],
             ['subtract', 'Subtract', 'Cut the front shapes out of the back one'],
             ['intersect', 'Intersect', 'Keep only where every shape overlaps'],
-            ['divide', 'Divide', 'Split into pieces at every edge, each in the colour on top'],
+            ['divide', 'Divide', 'Split into pieces at every edge, each in the color on top'],
           ] as const
         ).map(([op, label, hint]) => (
           <button key={op} className="btn h-7 px-1 text-[12px]" disabled={p.shapes < 2 || busy} onClick={() => void run(op)} title={hint}>
@@ -658,7 +658,7 @@ function CombineFields(p: { shapes: number; onCombine: (op: BooleanOp) => Promis
 function AlignFields(p: { onAlign: (how: AlignHow) => void; onDistribute: (how: DistributeHow) => void }) {
   const align: [AlignHow, string, string][] = [
     ['left', 'Left', 'Align left edges'],
-    ['centre', 'Centre', 'Align centres, side to side'],
+    ['centre', 'Center', 'Align centers, side to side'],
     ['right', 'Right', 'Align right edges'],
     ['top', 'Top', 'Align top edges'],
     ['middle', 'Middle', 'Align middles, top to bottom'],

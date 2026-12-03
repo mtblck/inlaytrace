@@ -9,15 +9,15 @@ into one part in depth.
 
 1. **Load and prepare** the image: decode it, downscale big ones, upscale small
    ones. → [The pipeline](how-it-works/pipeline.md)
-2. **Find the colours.** Flat art's real colours are sharp peaks in its
+2. **Find the colors.** Flat art's real colors are sharp peaks in its
    histogram; those become the palette. → [Palettes](how-it-works/palettes.md)
 3. **Trace.** Every preset uses **Inlay**, our own shared-edge tracer, which
-   traces every boundary between two colours once, so the pieces fit together
+   traces every boundary between two colors once, so the pieces fit together
    like inlaid wood. → [Inlay](how-it-works/inlay.md)
 4. **Fit curves.** Each boundary becomes the fewest straight lines and curves
    that follow it, with sharp corners kept sharp; Pixel art keeps its exact
    pixel staircase instead. → [Curve fitting](how-it-works/curve-fitting.md)
-5. **Optimise** with SVGO in the background, so the numbers shown are the
+5. **Optimize** with SVGO in the background, so the numbers shown are the
    numbers you download.
 
 Throughout, quality is measured rather than judged by eye.

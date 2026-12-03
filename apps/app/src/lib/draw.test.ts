@@ -13,7 +13,7 @@ describe('dragBox', () => {
   it('⇧ squares it on the longer side, toward the pointer', () => {
     expect(dragBox({ x: 10, y: 10 }, { x: 0, y: 14 }, { square: true })).toEqual({ x: 0, y: 10, w: 10, h: 10 })
   })
-  it('⌥ draws it from the start as the centre', () => {
+  it('⌥ draws it from the start as the center', () => {
     expect(dragBox({ x: 10, y: 10 }, { x: 14, y: 7 }, { fromCentre: true })).toEqual({ x: 6, y: 7, w: 8, h: 6 })
   })
 })

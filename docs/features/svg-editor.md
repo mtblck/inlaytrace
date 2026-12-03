@@ -17,8 +17,8 @@ traced or opened as SVG. Three ways in:
 
 What you can do there:
 
-- [Colours and background](colours-and-background.md): replace, pick, merge
-  and remove colours; add a background.
+- [Colors and background](colours-and-background.md): replace, pick, merge
+  and remove colors; add a background.
 - [Editing shapes](editing-shapes.md): select, move, scale, rotate, group and
   reorder shapes; edit nodes and curves; simplify.
 - [Mirror](mirror.md): keep one half and reflect it, or repeat a slice.

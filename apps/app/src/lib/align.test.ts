@@ -8,7 +8,7 @@ const b = { x: 50, y: 30, w: 40, h: 10 }
 const c = { x: 120, y: 5, w: 10, h: 50 }
 
 describe('align and distribute', () => {
-  it('lines edges and centres up on the selection’s bounds', () => {
+  it('lines edges and centers up on the selection’s bounds', () => {
     expect(alignMoves([a, b, c], 'left', page)).toEqual([{ dx: 0, dy: 0 }, { dx: -40, dy: 0 }, { dx: -110, dy: 0 }])
     expect(alignMoves([a, b, c], 'right', page).map((m) => m.dx)).toEqual([100, 40, 0])
     expect(alignMoves([a, b, c], 'centre', page).map((m) => m.dx)).toEqual([50, 0, -55])

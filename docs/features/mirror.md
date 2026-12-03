@@ -5,7 +5,7 @@ order: 5
 # Mirror
 
 Edit mode → *Mirror* in the tool rail. Make a drawing exactly symmetrical: keep one half and
-reflect it onto the other, or keep one slice and repeat it round a centre. For
+reflect it onto the other, or keep one slice and repeat it around a center. For
 logos that should be symmetrical but weren't drawn (or scanned) quite that way.
 
 ## Detected symmetry
@@ -23,7 +23,7 @@ It runs in the tracing worker and takes about 0.3 s, once per image.
 
 1. Choose the **Axis**: *Vertical* (left/right) or *Horizontal* (top/bottom).
 2. Choose which side to **Keep**. The other side is washed out on the canvas.
-3. Set the **Position**: drag the dashed line, type a value, or *Centre*.
+3. Set the **Position**: drag the dashed line, type a value, or *Center*.
 4. Press *Mirror left onto right* (or the matching label). The tool switches back
    to Select so you can see the result. It's one undo step.
 
@@ -31,12 +31,12 @@ It runs in the tracing worker and takes about 0.3 s, once per image.
 
 1. Choose *Turn* as the **Axis**.
 2. Set **Repeats** (2 to 12): how many times the drawing goes round.
-3. Set the **centre**: drag the dot, or type *Centre x* and *Centre y*.
+3. Set the **center**: drag the dot, or type *Center x* and *Center y*.
 4. Press *Repeat the top slice 5 times* (or the matching number).
 
 Inside the dotted circle, the slice pointing straight up is kept and the
 washed-out rest is replaced by copies of it. The circle is the largest that fits
-the picture round the centre; anything outside it stays as it was, so a square
+the picture around the center; anything outside it stays as it was, so a square
 background keeps its corners.
 
 Afterwards, the *Difference* view shows how far the result is from your
@@ -60,10 +60,10 @@ tests run the same build, and the browser tests render the exported SVG and
 compare each half pixel by pixel: 0.0% of pixels differ on a symmetrical logo.
 
 Detection is `detectSymmetry` in the [package](../package/api.md). It finds the
-background (the most common colour round the border), takes the centroid of
-everything else, which lies on any mirror axis and at any centre of turn, and
+background (the most common color around the border), takes the centroid of
+everything else, which lies on any mirror axis and at any center of turn, and
 scores candidates near it: the share of the drawing whose reflection or turn
-lands on the same colour. On the test emblem in `npm run score` the axis it
+lands on the same color. On the test emblem in `npm run score` the axis it
 finds is exact, and mirroring takes the trace from 0.25% asymmetric to 0.00%;
 see [Measuring quality](../how-it-works/measuring-quality.md).
 

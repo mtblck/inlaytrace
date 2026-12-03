@@ -139,11 +139,11 @@ function colourOf(paint: string, ids: Map<string, Element>, note: (what: string)
   if (ref) {
     const target = ids.get(ref[1])
     const stop = target ? firstStop(target, ids) : null
-    note(target?.localName === 'pattern' ? 'pattern (drawn in one colour)' : 'gradient (drawn in its first colour)')
+    note(target?.localName === 'pattern' ? 'pattern (drawn in one color)' : 'gradient (drawn in its first color)')
     return stop ?? '#000000'
   }
   const hex = normalizeHexSafe(paint)
-  if (!hex) note(`colour it couldn’t read (${paint.slice(0, 24)}), left out`)
+  if (!hex) note(`color it couldn’t read (${paint.slice(0, 24)}), left out`)
   return hex
 }
 

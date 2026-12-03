@@ -92,7 +92,7 @@ describe('DXF', () => {
   const dxf = buildDxf(drawing, { width: 200, height: 100, unit: 'mm' })
   const lines = dxf.trim().split('\n')
   const pairs = Array.from({ length: lines.length / 2 }, (_, i) => [Number(lines[i * 2]), lines[i * 2 + 1]] as const)
-  it('is R12, one layer per colour, units in the header', () => {
+  it('is R12, one layer per color, units in the header', () => {
     expect(lines.length % 2).toBe(0)
     expect(dxf).toContain('$ACADVER\n1\nAC1009')
     expect(dxf).toContain('$INSUNITS\n70\n4') // millimetres
