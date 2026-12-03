@@ -67,7 +67,8 @@ export type InlayOptions = FitOptions & {
    * Photos: specks join the colour they share the most edge with, of those
    * about as near their own as the nearest (see `SPECK_NEAR`), and slivers
    * are left alone. Clusters nearly the same colour that are blotched into
-   * each other settle into one (see `PHOTO_CLOSE_PAIR`; not with `faint: false`). Flat art's clean-up (specks join the nearest colour, and
+   * each other settle into one (see `PHOTO_CLOSE_PAIR`), and a line blotched with a chain of them takes one
+   * colour end to end (see `settleLines`); not with `faint: false`. Flat art's clean-up (specks join the nearest colour, and
    * slivers of one ink's two shades fold together) keeps thin strokes whole,
    * but on photos it kept so many real regions that files grew by half.
    */
@@ -232,7 +233,12 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   if (o.mode === 'palette' && !o.pixels) {
     // Photos: only clusters closer still, and regions more blotched (see PHOTO_CLOSE_PAIR).
     // Not your own palette (`faint: false`): its every colour was chosen, where a cluster is only a mean.
-    if (o.photo) o.faint !== false && settleClosePairs(labels, rgba, w, h, colors, o.lines, PHOTO_CLOSE_PAIR, PHOTO_INTERLEAVED)
+    if (o.photo) {
+      if (o.faint !== false) {
+        settleLines(labels, rgba, w, h, colors, o.lines)
+        settleClosePairs(labels, rgba, w, h, colors, o.lines, PHOTO_CLOSE_PAIR, PHOTO_INTERLEAVED)
+      }
+    }
     else settleClosePairs(labels, rgba, w, h, colors, o.lines)
   }
   yield { stage: 'clean', done: 0 }
@@ -1168,11 +1174,10 @@ function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number
             const down = i + w < w * h ? i + w : -1
             if (right >= 0 && inPair(right) && labels[right] !== labels[i]) edges++
             if (down >= 0 && inPair(down) && labels[down] !== labels[i]) edges++
-            for (const j of [right, down, x > 0 ? i - 1 : -1, i - w])
-              if (j >= 0 && reached[j] !== pair && inPair(j)) {
-                reached[j] = pair
-                region[n++] = j
-              }
+            if (right >= 0 && reached[right] !== pair && inPair(right)) (reached[right] = pair), (region[n++] = right)
+            if (down >= 0 && reached[down] !== pair && inPair(down)) (reached[down] = pair), (region[n++] = down)
+            if (x > 0 && reached[i - 1] !== pair && inPair(i - 1)) (reached[i - 1] = pair), (region[n++] = i - 1)
+            if (i >= w && reached[i - w] !== pair && inPair(i - w)) (reached[i - w] = pair), (region[n++] = i - w)
           }
           const nb = n - na
           if (!na || !nb || edges <= interleaved * Math.min(na, nb)) continue
@@ -1189,6 +1194,144 @@ function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number
         of[b] = all.filter((i) => labels[i] === b)
       }
     }
+}
+
+/** A line of ink in a photo is no wider than this, in pixels (a 2048 px drawing's outline was 9–11). */
+const SHADE_LINE_WIDEST = 16
+/** Pixels further than this (OKLab) from their region's mean are another shade: a drawing's two tints of shading were 0.05 apart. */
+const SHADE_SPREAD = 0.05
+/** One shade has at most this share of such pixels: ink's anti-aliased rims gave 0.03–0.05, a cat's fur 0.3–0.5. */
+const SHADE_STRAYS = 0.2
+
+/**
+ * Photos (Poster): a line drawn in one ink takes one colour, end to end.
+ * `settleClosePairs` settles two clusters at a time, so of the five an outline
+ * was blotched with, each stretch went to whichever of its two was nearer: the
+ * line came out in two or three near-blacks, lengths of each side by side,
+ * with a kink where each seam met the line's edge and a step in its width
+ * (each claims the soft rim differently). Here the blotched regions of every
+ * close pair are joined where they overlap, so a chain of clusters along one
+ * line is one region, and the region takes the colour, of those it holds,
+ * nearest its mean. A chain can also drift a long way (a cat's fur ran through
+ * 17 clusters, a pot's two tints through the one between them), so only a
+ * region that is a line settles: LINE_SHARE of it in thin, long parts (the
+ * outline's were 0.66–1, fills under 0.25 but for fur's 0.33), and its pixels
+ * one shade (SHADE_STRAYS). The rest is left to `settleClosePairs`.
+ */
+function settleLines(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], lines?: ArrayLike<number>) {
+  const labs = colors.map((c) => (c ? oklab(hexToRgb(c)) : null))
+  const dist = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  const count = new Int32Array(colors.length)
+  for (let i = 0; i < labels.length; i++) count[labels[i]]++
+  const of = Array.from(count, (n) => new Int32Array(n))
+  count.fill(0)
+  for (let i = 0; i < labels.length; i++) of[labels[i]][count[labels[i]]++] = i
+  const reached = new Int32Array(labels.length)
+  // The region each pixel is joined into (union-find); -1 while it is in none.
+  const parent = new Int32Array(labels.length).fill(-1)
+  const find = (i: number) => {
+    let r = i
+    while (parent[r] !== r) r = parent[r]
+    while (parent[i] !== r) {
+      const next = parent[i]
+      parent[i] = r
+      i = next
+    }
+    return r
+  }
+  let pair = 0
+  let any = false
+  for (let a = 0; a < colors.length; a++)
+    for (let b = a + 1; b < colors.length; b++) {
+      const la = labs[a]
+      const lb = labs[b]
+      if (!la || !lb || !of[a].length || !of[b].length || dist(la, lb) >= PHOTO_CLOSE_PAIR || la[0] >= CLOSE_PALE || lb[0] >= CLOSE_PALE) continue
+      pair++
+      const inPair = (j: number) => (labels[j] === a || labels[j] === b) && !lines?.[j]
+      const region = new Int32Array(of[a].length + of[b].length)
+      for (const seeds of [of[a], of[b]])
+        for (const seed of seeds) {
+          if (reached[seed] === pair || lines?.[seed]) continue
+          let n = 0
+          region[n++] = seed
+          reached[seed] = pair
+          let na = 0
+          let edges = 0
+          for (let k = 0; k < n; k++) {
+            const i = region[k]
+            const x = i % w
+            if (labels[i] === a) na++
+            const right = x < w - 1 ? i + 1 : -1
+            const down = i + w < w * h ? i + w : -1
+            if (right >= 0 && inPair(right) && labels[right] !== labels[i]) edges++
+            if (down >= 0 && inPair(down) && labels[down] !== labels[i]) edges++
+            if (right >= 0 && reached[right] !== pair && inPair(right)) (reached[right] = pair), (region[n++] = right)
+            if (down >= 0 && reached[down] !== pair && inPair(down)) (reached[down] = pair), (region[n++] = down)
+            if (x > 0 && reached[i - 1] !== pair && inPair(i - 1)) (reached[i - 1] = pair), (region[n++] = i - 1)
+            if (i >= w && reached[i - w] !== pair && inPair(i - w)) (reached[i - w] = pair), (region[n++] = i - w)
+          }
+          const nb = n - na
+          if (!na || !nb || edges <= PHOTO_INTERLEAVED * Math.min(na, nb)) continue
+          any = true
+          let root = -1
+          for (let k = 0; k < n; k++) {
+            const i = region[k]
+            if (parent[i] < 0) parent[i] = root < 0 ? (root = i) : root
+            else {
+              const r = find(i)
+              if (root < 0) root = r
+              else if (r !== root) parent[r] = root
+            }
+          }
+        }
+    }
+  if (!any) return
+  // Number the joined regions, with the colours each holds. Two colours are one pair's region, which `settleClosePairs` settles the same way.
+  const ids = new Map<number, number>()
+  const has: Set<number>[] = []
+  const part = new Int32Array(labels.length).fill(VOID)
+  for (let i = 0; i < labels.length; i++) {
+    if (parent[i] < 0) continue
+    const r = find(i)
+    let id = ids.get(r)
+    if (id === undefined) ids.set(r, (id = has.push(new Set()) - 1))
+    part[i] = id
+    has[id].add(labels[i])
+  }
+  for (let i = 0; i < labels.length; i++) if (part[i] !== VOID && has[part[i]].size < 3) part[i] = VOID
+  // Measure each: its area, how much of it is thin and long, its mean colour, the pixels far from that.
+  const np = has.length
+  const { thin } = thinParts(part, w, h, (l) => l >= 0, SHADE_LINE_WIDEST)
+  const area = new Int32Array(np)
+  const inLines = new Int32Array(np)
+  const sum = new Float64Array(np * 3)
+  for (let i = 0; i < labels.length; i++) {
+    const c = part[i]
+    if (c < 0) continue
+    area[c]++
+    if (thin[i]) inLines[c]++
+    for (let k = 0; k < 3; k++) sum[c * 3 + k] += rgba[i * 4 + k]
+  }
+  const line = Array.from(area, (n, c) => n > 0 && inLines[c] >= LINE_SHARE * n)
+  const means = Array.from(area, (n, c) => oklab([sum[c * 3] / n, sum[c * 3 + 1] / n, sum[c * 3 + 2] / n]))
+  const strays = new Int32Array(np)
+  for (let i = 0; i < labels.length; i++) {
+    const c = part[i]
+    if (c >= 0 && line[c] && dist(oklab([rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]]), means[c]) > SHADE_SPREAD) strays[c]++
+  }
+  const to = new Int32Array(np).fill(-1)
+  for (let c = 0; c < np; c++) {
+    if (!line[c] || strays[c] > SHADE_STRAYS * area[c]) continue
+    let nearest = Infinity
+    for (const l of [...has[c]].sort((p, q) => p - q)) {
+      const d = dist(means[c], labs[l]!)
+      if (d < nearest) (nearest = d), (to[c] = l)
+    }
+  }
+  for (let i = 0; i < labels.length; i++) {
+    const c = part[i]
+    if (c >= 0 && to[c] >= 0) labels[i] = to[c]
+  }
 }
 
 /**
