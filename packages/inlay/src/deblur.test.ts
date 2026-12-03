@@ -276,7 +276,8 @@ describe('deblur, on a large image', () => {
     expect(Math.max(at(400), at(401), at(402))).toBeGreaterThan(110)
     expect(at(392)).toBeLessThan(60)
     expect(at(410)).toBeLessThan(60)
-  })
+    // The slowest test here: 4.8 s on CI against the 5 s default, so a slow runner timed it out (PR #274).
+  }, 20_000)
 })
 
 describe('trace, with deblur', () => {
