@@ -264,10 +264,10 @@ function ImageStep(props: Props & { onNext: () => void }) {
 
 // ---- 2 · Look ---------------------------------------------------------------
 
-/** Each look traced from a small copy of the image, one after another, the best guess first. */
 /** The long side of the copy each Look card is traced from. */
 const PREVIEW_EDGE = 512
 
+/** Each look traced from a 512 px copy of the image (Pixel art from 256 px), one after another, the best guess first. */
 function usePreviews(source: Source) {
   const [previews, setPreviews] = useState<{ source: Source; guess: PresetId; svgs: Partial<Record<PresetId, string | null>> } | null>(null)
   useEffect(() => {
