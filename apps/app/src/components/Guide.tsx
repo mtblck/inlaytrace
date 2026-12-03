@@ -306,7 +306,7 @@ function LookStep(props: Props & { source: Source; guessable: boolean }) {
         <img src={props.source.url} alt="Your image" className="checker hidden size-20 shrink-0 rounded-lg border border-rule object-contain sm:block" />
         <div>
           <h3 className="font-display text-[26px] leading-tight sm:text-[34px]">Which looks most like what you want?</h3>
-          <p className="mt-1 text-[14px] text-ink-muted">Pick by the result, not by the name. These are rough first passes: the next step, Tidy up, smooths the edges, captures more detail and colour, and clears specks. You can change your mind later.</p>
+          <p className="mt-1 text-[14px] text-ink-muted">Pick by the result, not by the name. These are rough first passes: the next step, Tidy up, smooths the edges, captures additional detail and colour, and clears specks. You can change your mind later.</p>
         </div>
       </div>
       <div role="radiogroup" aria-label="Look" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
