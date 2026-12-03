@@ -265,21 +265,26 @@ function ImageStep(props: Props & { onNext: () => void }) {
 // ---- 2 · Look ---------------------------------------------------------------
 
 /** Each look traced from a small copy of the image, one after another, the best guess first. */
+/** The long side of the copy each Look card is traced from. */
+const PREVIEW_EDGE = 512
+
 function usePreviews(source: Source) {
   const [previews, setPreviews] = useState<{ source: Source; guess: PresetId; svgs: Partial<Record<PresetId, string | null>> } | null>(null)
   useEffect(() => {
     const client = new TraceClient()
     let stopped = false
-    const { rgba, width, height } = pixelsOf(source, 256, false)
-    const guess = guessLook(rgba, looksLikePhoto(source))
+    // The guess reads a small copy; the cards are traced from a 512 px one. At 256 px a drawing's
+    // outlines were a pixel or two wide, so Poster dropped them and the other looks came out rough.
+    const small = pixelsOf(source, 256, false)
+    const guess = guessLook(small.rgba, looksLikePhoto(source))
+    const card = pixelsOf(source, PREVIEW_EDGE, false)
     const dark = hasDarkBackground(source)
     setPreviews({ source, guess, svgs: {} })
     const order = [guess, ...[...LOOKS, ...MORE_LOOKS].map((l) => l.id).filter((id) => id !== guess)]
     void (async () => {
       for (const id of order) {
-        // Poster's bands are clustered and its specks dropped by area, so at 256 px a drawing's thin
-        // outlines fall below both and the card left them out. Twice the size keeps them, for ~0.2 s more.
-        const px = id === 'photo' ? pixelsOf(source, 512, false) : id === 'pixel' ? pixelsOf(source, 256, false) : { rgba, width, height }
+        // Pixel art stays small: its card shows the squares, and a photo as pixel art at 512 px is a lot of them.
+        const px = id === 'pixel' ? small : card
         const res = await client.trace(px.rgba, px.width, px.height, toTraceOptions(previewSettings(id, dark)))
         if (stopped) return
         setPreviews((p) => (p && p.source === source ? { ...p, svgs: { ...p.svgs, [id]: res?.type === 'traced' ? res.svg : null } } : p))

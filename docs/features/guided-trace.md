@@ -20,7 +20,7 @@ An SVG opened to edit, or several images at once, close it.
 ## The four steps
 
 1. **Image**: drop, paste or choose an image, or try the sample.
-2. **Look**: the image traced five ways from a 256 px copy, one after another,
+2. **Look**: the image traced five ways from a 512 px copy (Pixel art from 256 px), one after another,
    each card a real trace and named with the full app's preset it uses
    (*Logo preset*). The *Best guess* (Photo bands for a photo, Black
    lines for ink on paper, otherwise Flat colors) is chosen until you pick
