@@ -1,5 +1,5 @@
 /**
- * The guided trace (components/Guide.tsx): four looks named by what they make
+ * The guided trace (components/Guide.tsx): looks named by what they make
  * rather than by preset, a best guess between them, and the few plain choices
  * each look offers, every one of them an existing setting so nothing is lost
  * moving to the full app.
@@ -8,10 +8,11 @@ import { presetById, settingsFor, smoothingFor, type PresetId, type Settings } f
 
 export type Look = { id: PresetId; title: string; hint: string }
 
-/** The four looks the guide shows first. */
+/** The looks the guide shows first. */
 export const LOOKS: Look[] = [
   { id: 'logo', title: 'Flat colors', hint: 'A few solid colors with crisp edges. Logos, icons, stickers.' },
   { id: 'illustration', title: 'Smooth colors', hint: 'More colors and softer curves. Cartoons and drawings.' },
+  { id: 'outline', title: 'Colors with outlines', hint: 'Smooth colors, with drawn outlines kept as lines you can edit. Comics, coloring pages.' },
   { id: 'lineart', title: 'Black lines', hint: 'One color of ink. Sketches, scans, tattoo flash, stamps.' },
   { id: 'photo', title: 'Photo bands', hint: 'Photos flattened into bands of color, like a screen print.' },
 ]
@@ -22,8 +23,11 @@ export const MORE_LOOKS: Look[] = [
   { id: 'pixel', title: 'Pixel art', hint: 'Every pixel a square, nothing smoothed.' },
 ]
 
-/** The look a preset belongs to: Outline art is Smooth colours with its outlines kept as lines. */
-export const lookOf = (preset: PresetId): Look => [...LOOKS, ...MORE_LOOKS].find((l) => l.id === (preset === 'outline' ? 'illustration' : preset)) ?? LOOKS[0]
+/** The look a preset belongs to (one each). */
+export const lookOf = (preset: PresetId): Look => [...LOOKS, ...MORE_LOOKS].find((l) => l.id === preset) ?? LOOKS[0]
+
+/** The full app's name for a look's preset, so the guide points back to it ("Logo preset"). */
+export const presetNameOf = (look: Look) => presetById(look.id).label
 
 /**
  * Whether an image is ink on paper: almost no pixel has colour, and some are

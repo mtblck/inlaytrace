@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { settingsFor } from '../engine/presets'
-import { chosenEdge, chosenInk, chosenSpeck, edgeChoices, guessLook, lookOf, looksInky, previewSettings, speckChoices } from './guide'
+import { chosenEdge, chosenInk, chosenSpeck, edgeChoices, guessLook, lookOf, looksInky, presetNameOf, previewSettings, speckChoices } from './guide'
 
 /** `n` pixels of one colour, as RGBA. */
 const px = (n: number, r: number, g: number, b: number, a = 255) => Array.from({ length: n }, () => [r, g, b, a]).flat()
@@ -23,7 +23,8 @@ describe('guide', () => {
   })
 
   it('puts Outline art under Smooth colors', () => {
-    expect(lookOf('outline').id).toBe('illustration')
+    expect(lookOf('outline').id).toBe('outline')
+    expect(presetNameOf(lookOf('photo'))).toBe('Poster')
     expect(lookOf('centerline').title).toBe('Single-line strokes')
   })
 
