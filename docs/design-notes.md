@@ -768,6 +768,52 @@ bytes (203.9 → 194.0 KB). On the fixtures Poster keeps regions it dropped
 nodes on the badge (1280 → 731); the outline illustration's lines come out as
 10 pieces for 7 drawn, where they were 5.
 
+*The line was still two or three inks.* Settled a pair at a time, each
+stretch of the outline went to whichever of its two near-blacks was nearer,
+so lengths of different near-blacks lay end to end: 1,080 px of seam between
+them on the drawing, in 46 pieces. Each seam showed three ways. The line's
+edge was fitted in two stretches with a kink where the seam met it; the two
+inks claim the soft rim differently, so the line stepped in width there; and
+some pieces were 0.046 from the ink beside them, enough to see. Every jagged
+spot left on the drawing was one of these (Illustration, which gives the
+outline one color, has none). The answer is to settle the whole chain at
+once: the blotched regions of every close pair are joined where they overlap,
+and the joined region takes the color, of those it holds, nearest its mean
+(`settleLines`, before `settleClosePairs`). A chain can drift a long way,
+though, which is why pairs alone were safe: joined like this a cat's fur ran
+through 17 clusters 0.27 apart end to end and went flat (mean error 9.77 →
+15.73), and the pot's lit and shaded terracotta joined through the tint
+between them. So a joined region settles only when it is a line of one ink:
+at least half of it in thin, long parts (no wider than 16 px at 2048 px, and
+wider in step with a larger image; the outline's regions were 66–100%, the
+fills 0–10%, the fur 33%), the colors it holds no more than 0.1 apart (the
+five near-blacks were 0.078 end to end; a thin bar shading from #1e1e1e to
+#3c3c3c is 0.12, a ramp, and settled as a line it went one flat gray), and at
+most a fifth of its pixels further than 0.05 from its mean color (the ink's
+were 3–5%, its soft rim; the fur's 30–54%). Everything else is left to the
+pairs, as before. A line that runs into a large solid area of the same ink
+(black hair, a filled shadow more than about its own area) fails the thin
+share with it, and keeps its seams.
+
+On the drawing each connected outline is now one ink: 4 px of seam left, 9
+dark shapes for 46, the whole trace 84 shapes and 81 KB (from 117 and 130
+KB), with every band of shading where it was. Outlines that don't touch can
+still take different near-blacks (two here, 0.016 apart). The three photos
+are where they were (mean error 9.21 → 9.20, the same 222 shapes, 194.0 → 192.0
+KB; the rocket's gantries, thin dark trusses, are a little plainer), and so
+are the fixtures. It costs time: about 15% more on the 2048 px drawing (2.0 →
+2.3 s) and on the photos.
+
+The outline illustration's 10 pieces for 7 are not this. Its lines are 3.2 px
+wide at 640 px, so after JPEG no pixel of them is the ink: the clusters along
+a line run from #51748d to #a4c5dc, a real ramp 0.2 long, not one shade in
+blotches, and every stretch is under the speck size. Where a stretch comes
+out in one of the lighter blues the score reads it as fill, and the line
+counts as broken. (The 5 before these fixes was no better: pieces were
+missing, with 12 of 20 regions found. It was 7 after the speck rule, 8 after
+the pairs, 10 after the review's changes to the speck rule.) Outline art is
+the preset for such lines.
+
 Known limit: the edge count can't tell a blotch from a thin clean band. A
 stripe under about 10 px wide in a tint under 0.035 from its surround (4 px
 stripes of #b16243 on #c06845) passes for blotched and is flattened too; a
@@ -776,11 +822,24 @@ any 0.035 or more apart, are kept. Your own palette is never settled (the
 presets pass `faint: false`), and a speck beside transparency goes to it by
 edge unless a shade of its own ink is beside it.
 
+A test for two peaks was measured and doesn't separate them on JPEGs. Along
+the line from one cluster to the other, clean stripes are two peaks with
+nothing between and a blotch is one spread: the pixels in the middle third
+against those on the rarer side were 0 for the stripes drawn clean or saved
+at quality 80 and up, but 0.11–0.5 at quality 72 and under (2–8 px stripes),
+while the blotched regions of the drawing and the three photos ran from 0.19
+up. Only a lossless or lightly compressed stripe could be told apart, so the
+limit stands.
+
 Also tried: fitting an edge straight through a junction whose third boundary
 is between two near-identical colors, so pieces of one outline don't each get
 their own stretch of its edge. It cost 7% more bytes and 5% more error on the
 photos (it rounds real corners at junctions), and settling the pieces into
-one region does the same job without it.
+one region does the same job without it. And for the chain: joining touching
+pixels of any close pair in one pass, without asking each pair's region to
+be blotched, was twice as fast on photos but muddied a 4 px sliver between
+two fills (the overlap fixture, 0.66% → 0.84% wrong), since the soft rim
+between two colors is a chain of close clusters too.
 
 **Centerline is a skeleton, not an outline (#38).** Plotters and engravers want
 one stroke per line. AutoTrace does this but is GPL, so Inlay grew its own: the

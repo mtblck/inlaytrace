@@ -57,6 +57,12 @@ color rather than taking the paper's.
   least 0.25 from every color around it (a letter, a dot) is a shape and
   stays, from an eighth of the speck size up (at least 6 px), so raising the
   setting still clears it.
+- **Shades of one color:** two palette colors that are nearly the same and
+  blotched into each other, region by region, become whichever is nearer the
+  region's mean (noise splits one shade between them). On photos (Poster)
+  only clusters under 0.035 apart, and a thin line blotched with a chain of
+  them, as a drawing's outline is with several near-blacks, takes one color
+  end to end. Colors that meet along a clean edge stay apart.
 - **Gaps** (Line art, and Outline art's lines; `closeGaps`): the ink is
   thinned to its skeleton, and each line end's direction and width are
   measured a few widths back from it. Two ends that point at each other

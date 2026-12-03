@@ -334,6 +334,94 @@ describe('a drawn outline that Poster sees as several near-blacks', () => {
   })
 })
 
+describe('a drawn outline in a chain of near-blacks, a different few along each stretch', () => {
+  // The ring above, in five near-blacks 0.02–0.03 apart and 0.08 end to end: its left half is blotched with the
+  // darker three, its right half with the lighter three. Settled a pair at a time each half took its own middle
+  // one, and the line was two inks with a seam, a kink and a step in its width where they met.
+  const N = 120
+  const INKS = ['#151313', '#1c1516', '#1c1a1b', '#231c1c', '#2a2422']
+  const PAPER = '#ffffff'
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+  const hash = (x: number, y: number) => {
+    let h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0
+    h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0
+    return (h & 0xffff) / 0xffff
+  }
+  const px = new Uint8ClampedArray(N * N * 4)
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const r = Math.hypot(x + 0.5 - N / 2, y + 0.5 - N / 2)
+      const ink = INKS[(x < N / 2 ? 0 : 2) + Math.floor(hash(Math.floor(x / 3), Math.floor(y / 3)) * 3)]
+      px.set([...rgb(r >= 35 && r <= 45 ? ink : PAPER), 255], (y * N + x) * 4)
+    }
+  const options = { mode: 'palette', palette: [PAPER, ...INKS], photo: true, stacked: true, speckle: 8, tolerance: 0.75, cornerAngle: 90 } as const
+
+  it('is one ink, end to end', () => {
+    const inks = trace(px, N, N, options).paths.filter((p) => p.fill !== PAPER)
+    expect(inks.length).toBe(1)
+    expect(parsePath(inks[0].d).length).toBe(1)
+  })
+
+  it('keeps every ink chosen, with faint off', () => {
+    expect(new Set(trace(px, N, N, { ...options, faint: false }).paths.map((p) => p.fill)).size).toBeGreaterThan(3)
+  })
+})
+
+describe('a thin bar that shades evenly from one end to the other', () => {
+  // 8 px wide and 360 long, from #1e1e1e to #3c3c3c (0.12 in OKLab) with light noise, in six grays 6 levels apart:
+  // each pair along it is close and blotched, so they chain like an outline's inks, but end to end it is a ramp.
+  const W = 400
+  const H = 40
+  const GRAYS = [0x1e, 0x24, 0x2a, 0x30, 0x36, 0x3c].map((v) => '#' + v.toString(16).repeat(3))
+  const PAPER = '#ffffff'
+  const hash = (x: number, y: number) => {
+    let h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0
+    h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0
+    return (h & 0xffff) / 0xffff
+  }
+  const px = new Uint8ClampedArray(W * H * 4).fill(255)
+  for (let y = 16; y < 24; y++)
+    for (let x = 20; x < 380; x++) {
+      const v = Math.round(0x1e + ((x - 20) / 359) * 30 + (hash(x >> 1, y >> 1) - 0.5) * 8)
+      px.set([v, v, v, 255], (y * W + x) * 4)
+    }
+  const options = { mode: 'palette', palette: [PAPER, ...GRAYS], photo: true, stacked: true, speckle: 8, tolerance: 0.75, cornerAngle: 90 } as const
+
+  it('keeps its shading: three shades, where settled as one line it was a single flat gray', () => {
+    const shades = new Set(trace(px, W, H, options).paths.map((p) => p.fill).filter((f) => f !== PAPER))
+    expect(shades.size).toBeGreaterThanOrEqual(3)
+  })
+})
+
+describe('a fill in a chain of close tints, a different pair along each side', () => {
+  // A pot's side: lit on the left, shaded on the right, each blotched with the tint between them (0.033 and 0.019
+  // away; lit and shaded are 0.051 apart). The three chain into one region just as an outline's near-blacks do,
+  // but it is a fill, not a line, and its two sides stay two shades.
+  const N = 120
+  const LIT = '#c06845'
+  const BETWEEN = '#b16243'
+  const SHADED = '#ab5c3d'
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+  const hash = (x: number, y: number) => {
+    let h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0
+    h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0
+    return (h & 0xffff) / 0xffff
+  }
+  const px = new Uint8ClampedArray(N * N * 4)
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const between = hash(Math.floor(x / 3), Math.floor(y / 3)) < 0.3
+      px.set([...rgb(between ? BETWEEN : x < N / 2 ? LIT : SHADED), 255], (y * N + x) * 4)
+    }
+  const traced = trace(px, N, N, { mode: 'palette', palette: [LIT, BETWEEN, SHADED], photo: true, stacked: true, speckle: 8, tolerance: 0.75, cornerAngle: 90 })
+
+  it('stays two shades', () => {
+    const top = render(traced)
+    expect(top[60 * N + 20]).toBe(LIT)
+    expect(top[60 * N + 100]).toBe(SHADED)
+  })
+})
+
 describe('two close tints that meet along one edge (shading)', () => {
   // A terracotta pot's lit side and a tint of it 0.03 away in OKLab, as close as the near-blacks above, side by
   // side with a little noise at the edge between them: a band of shading, which stays two shapes.
