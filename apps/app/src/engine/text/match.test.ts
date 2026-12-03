@@ -54,8 +54,8 @@ function draw(img: Image, s: FontStyle, words: string[], size: number, x: number
   return line
 }
 
-describe('recognising text', () => {
-  it('finds the font, weight, size and colour, and outlines every word', () => {
+describe('recognizing text', () => {
+  it('finds the font, weight, size and color, and outlines every word', () => {
     const img = blank(560, 120, () => [245, 240, 230])
     const line = draw(img, style('Montserrat-700'), ['Fresh', 'coffee', 'roasted', 'daily'], 36, 20, 70, [29, 53, 87])
     const [run, ...rest] = matchText(img.rgba, img.width, img.height, [line], CANDIDATES)
@@ -80,7 +80,7 @@ describe('recognising text', () => {
     expect(both / either).toBeGreaterThan(0.75)
   })
 
-  it('tells a serif from its neighbours', () => {
+  it('tells a serif from its neighbors', () => {
     const img = blank(520, 90, () => [255, 255, 255])
     const line = draw(img, style('Lora-400'), ['Quality', 'you', 'can', 'trust'], 30, 16, 55, [17, 17, 17])
     const [run] = matchText(img.rgba, img.width, img.height, [line], CANDIDATES)
@@ -124,7 +124,7 @@ describe('recognising text', () => {
     expect(run.boxes).toHaveLength(3)
   })
 
-  it('keeps words whose apostrophe, comma or bracket is too faint to bound them, in small grey text', () => {
+  it('keeps words whose apostrophe, comma or bracket is too faint to bound them, in small gray text', () => {
     // From a 404 page's small print, which once lost "we're", "you" and "see)" from its line.
     const img = blank(700, 60, () => [255, 255, 255])
     const line = draw(img, style('Montserrat-400'), ['Sorry,', "we're", 'having', 'technical', 'issues', '(as', 'you', 'see)'], 14, 10, 35, [110, 110, 110])

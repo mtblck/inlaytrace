@@ -32,7 +32,7 @@ that the traces don't get worse.
   changing a result type; changing what an option means; raising the minimum
   Node version or dropping a browser.
 - **Minor (1.1):** a new option, preset or export; changes to the traced
-  output, such as different paths, colours or shape counts, as long as the
+  output, such as different paths, colors or shape counts, as long as the
   measured quality (`npm run score`, error against the source and node count)
   doesn't get worse.
 - **Patch (1.0.1):** bug fixes. A fix that changes output on the images it

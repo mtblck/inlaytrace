@@ -26,7 +26,7 @@ describe('detectSymmetry', () => {
     return PAPER
   })
 
-  it('finds a mirror axis, even off the centre', () => {
+  it('finds a mirror axis, even off the center', () => {
     const found = detectSymmetry(shield, 200, 160)
     expect(found[0]).toMatchObject({ kind: 'mirror', orientation: 'vertical', position: 70 })
     expect(found[0].score).toBeGreaterThan(0.99)

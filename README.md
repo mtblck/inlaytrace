@@ -5,14 +5,14 @@
 Trace images into vector shapes that fit together.
 
 Inlay turns logos, illustrations, line art and pixel art into SVG. Every edge
-between two colours is traced once and shared by both shapes, so they fit
+between two colors is traced once and shared by both shapes, so they fit
 together exactly, like inlaid wood: no gaps, no overlaps, no slivers when you
-recolour, cut or print one colour at a time.
+recolor, cut or print one color at a time.
 
 It comes two ways:
 
 - **The app** traces an image in your browser, lets you check the result against
-  the original, fix colours and shapes, and download SVG, PDF, EPS, DXF or PNG,
+  the original, fix colors and shapes, and download SVG, PDF, EPS, DXF or PNG,
   or a sticker with a cut line. A guided trace walks beginners through it.
   Nothing is uploaded. **[Open the app](https://inlaytrace.com/app/)**
 - **The package**, [`inlaytrace`](https://www.npmjs.com/package/inlaytrace), is
@@ -100,7 +100,7 @@ checked, and what to include in a bug report.
 
 Inlay is free. If it has saved you time, you can [buy it a coffee on Ko-fi](https://ko-fi.com/mtblck).
 
-## Licence
+## License
 
 MIT. SVGO, fflate and paper.js are MIT. VTracer (MIT OR Apache-2.0) is only a
 benchmark in the scoring scripts, not part of the app or the package. Potrace

@@ -65,7 +65,7 @@ async function licence(family) {
     const res = await fetch(`https://raw.githubusercontent.com/google/fonts/main/${sub}/${dir}/${file}`)
     if (res.ok) return { kind, text: await res.text() }
   }
-  throw new Error(`${family}: no OFL, Apache or UFL licence found in google/fonts.`)
+  throw new Error(`${family}: no OFL, Apache or UFL license found in google/fonts.`)
 }
 
 const tmp = mkdtempSync(join(tmpdir(), 'inlay-fonts-'))
@@ -95,9 +95,9 @@ rmSync(tmp, { recursive: true, force: true })
 writeFileSync(join(OUT, 'index.json'), JSON.stringify({ styles }, null, 0) + '\n')
 const byKind = (k) => licences.filter((l) => l.kind === k).map((l) => l.family)
 const notice = [
-  'Fonts served with the Inlay app for "Recognise text", used only in your browser to match and',
+  'Fonts served with the Inlay app for "Recognize text", used only in your browser to match and',
   'redraw text found in an image. From Google Fonts (https://fonts.google.com), subset to Latin.',
-  'Text Inlay outlines with these fonts is your artwork: font licences do not cover documents made with a font.',
+  'Text Inlay outlines with these fonts is your artwork: font licenses do not cover documents made with a font.',
   '',
   ...['OFL-1.1', 'Apache-2.0', 'UFL-1.0'].flatMap((k) => (byKind(k).length ? [`${k}: ${byKind(k).join(', ')}`, ''] : [])),
   ...licences.flatMap((l) => ['='.repeat(72), `${l.family} (${l.kind})`, '='.repeat(72), l.text.trim(), '']),

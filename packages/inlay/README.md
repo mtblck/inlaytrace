@@ -1,8 +1,8 @@
 # Inlay
 
 A raster-to-vector tracer whose shapes **share their edges exactly**, like
-inlaid wood: every boundary between two colours is traced and fitted once and
-used by both neighbours, so layers never gap or overlap. Straight edges come out
+inlaid wood: every boundary between two colors is traced and fitted once and
+used by both neighbors, so layers never gap or overlap. Straight edges come out
 as single lines, corners as single sharp points, and round things as smooth
 curves. Pixel art keeps its exact staircase.
 
@@ -28,7 +28,7 @@ Versions are 0.x while the API settles: a minor version (0.1 → 0.2) may change
 it, and the [changelog](https://github.com/mtblck/inlaytrace/blob/main/packages/inlay/CHANGELOG.md)
 says how.
 From 1.0, a minor version can change the traced output (different paths or
-colours) but not the API, and never makes the measured quality worse; a major
+colors) but not the API, and never makes the measured quality worse; a major
 version is any change to an export, option, preset or result type. Pin an exact
 version if you need byte-identical SVGs. The [full policy](https://github.com/mtblck/inlaytrace/blob/main/docs/package.md#versions)
 says what counts as what.
@@ -61,15 +61,15 @@ PNGs need nothing else. For JPEG, WebP, GIF or TIFF, install
 
 | Preset | For |
 | --- | --- |
-| `logo` (default) | Few flat colours (8), crisp corners, shapes cut out to tile, exact circles and rectangles. |
-| `illustration` | More colours (24), smooth curves, shapes in layers (each whole, a disc behind a bar stays a disc), soft shading as gradients. |
+| `logo` (default) | Few flat colors (8), crisp corners, shapes cut out to tile, exact circles and rectangles. |
+| `illustration` | More colors (24), smooth curves, shapes in layers (each whole, a disc behind a bar stays a disc), soft shading as gradients. |
 | `outline` | Illustration, with thin drawn outlines (2.5–8 px; give `scale` if the image was enlarged) traced down their middle as round-capped strokes, and the shapes either side meeting beneath them. |
-| `lineart` | Ink drawings and scans: ink darker than the image's own ink/paper split (Otsu; coloured ink works too), small breaks in lines closed. Only the ink is drawn. |
+| `lineart` | Ink drawings and scans: ink darker than the image's own ink/paper split (Otsu; colored ink works too), small breaks in lines closed. Only the ink is drawn. |
 | `centerline` | Single strokes down the middle of the ink, at the width measured from it, for pen plotters and engraving. |
-| `poster` | Photos as flat colour bands: colours clustered (k-means in OKLab, deterministic), each shape whole, larger first. |
-| `pixel` | Pixel art: exact colours, no clean-up of lone pixels, no curve fitting; every boundary is its pixel staircase. |
+| `poster` | Photos as flat color bands: colors clustered (k-means in OKLab, deterministic), each shape whole, larger first. |
+| `pixel` | Pixel art: exact colors, no clean-up of lone pixels, no curve fitting; every boundary is its pixel staircase. |
 
-Any option overrides the preset: `colors`, `palette` (your own colours, as
+Any option overrides the preset: `colors`, `palette` (your own colors, as
 `#rrggbb`), `merge` (`{ '#from': '#into' }`), `speckle`, `tolerance`,
 `cornerAngle`, `layers`, `shapes`, `strokes`, `gradients`, `closeGaps`,
 `threshold`, `invert`, `strokeWidth`, `deblur`, `smoothShading`, `keepOutlines`, `grayscale` and
@@ -89,20 +89,20 @@ says what each does.
 - `detectSymmetry(rgba, width, height)`: the likeliest mirror axes and
   rotational orders in an image, each scored by how much of the drawing
   matches (the app offers to enforce one at 95% or more).
-- `oklab(rgb)`: the perceptual colour space the palette and labelling use.
+- `oklab(rgb)`: the perceptual color space the palette and labeling use.
 - `sticker(result, options)` / `stickerSvg(…)`: a solid backing behind a trace,
   so it prints and cuts as one sticker: the art's outline grown by a margin,
-  or a circle, oval, square or rectangle round it, with an optional cut line
+  or a circle, oval, square or rectangle around it, with an optional cut line
   and bleed.
 
 ## How it works
 
-1. **Label** every pixel with a palette colour in OKLab. A pixel between two
-   colours (anti-aliasing) takes the nearest colour *among its neighbours*, so
+1. **Label** every pixel with a palette color in OKLab. A pixel between two
+   colors (anti-aliasing) takes the nearest color *among its neighbors*, so
    a red/blue edge never grows a purple sliver.
-2. **Clean up**: a pixel whose neighbours nearly all disagree joins them;
+2. **Clean up**: a pixel whose neighbors nearly all disagree joins them;
    regions smaller than `speckle`² merge into their surroundings.
-3. **Walk the cracks** between differently labelled pixels. Where three regions
+3. **Walk the cracks** between differently labeled pixels. Where three regions
    meet is a junction; each boundary between junctions is one chain, with one
    region on either side.
 4. **Fit each chain once**: corners are two straight sides meeting near the
@@ -110,7 +110,7 @@ says what each does.
    cubic Béziers with matching tangents, smoothed only as much as the local
    curvature allows.
 5. **Assemble** each region from its chains (reversed where it sees them from
-   the other side). Neighbours share the same fitted edge exactly.
+   the other side). Neighbors share the same fitted edge exactly.
 
 The full write-up, with measurements, is in the
 [docs](https://github.com/mtblck/inlaytrace/blob/main/docs/how-it-works/inlay.md);
@@ -121,9 +121,9 @@ every export.
 
 ## Measured
 
-On a 640 px JPEG of a five-colour badge, scored by rendering at 4× against the
+On a 640 px JPEG of a five-color badge, scored by rendering at 4× against the
 clean source art: 0.54% wrong pixels with 175 nodes with `shapes` on (0.70%
-and 177 without), against 0.85% with 271 nodes for VTracer tracing each colour
+and 177 without), against 0.85% with 271 nodes for VTracer tracing each color
 on its own. At 2048 px it traces in about
 1.3 s (VTracer: 17.5 s, timed by hand). On pixel art both draw every pixel exactly; Inlay uses
 about 14% fewer nodes and is about 4× faster on a 1024 px sprite.

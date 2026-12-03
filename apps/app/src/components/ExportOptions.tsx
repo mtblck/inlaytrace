@@ -141,7 +141,7 @@ export function ExportOptions(p: Props) {
           <button className="btn" disabled={p.disabled} onClick={p.onEps} title="Encapsulated PostScript, for print and cutting software">
             EPS
           </button>
-          <button className="btn" disabled={p.disabled} onClick={p.onDxf} title="DXF for CAD, CNC and laser cutting: one layer per colour, curves as polylines">
+          <button className="btn" disabled={p.disabled} onClick={p.onDxf} title="DXF for CAD, CNC and laser cutting: one layer per color, curves as polylines">
             DXF
           </button>
         </div>
@@ -149,7 +149,7 @@ export function ExportOptions(p: Props) {
           <span className="field-label shrink-0">Swatches</span>
           <div className="grid flex-1 grid-cols-3 gap-2">
             {SWATCHES.map(([format, label, title]) => (
-              <button key={format} className="btn" disabled={p.disabled || !p.hasSwatches} onClick={() => p.onSwatches(format)} title={`${title}: the colours as drawn`}>
+              <button key={format} className="btn" disabled={p.disabled || !p.hasSwatches} onClick={() => p.onSwatches(format)} title={`${title}: the colors as drawn`}>
                 {label}
               </button>
             ))}

@@ -159,16 +159,16 @@ function peakPalette(
 ): string[]
 ```
 
-Up to `maxColors` colours from the peaks of the histogram, heaviest first (a
-colour's weight is the pixels within `minDistance / 2` of it). `minDistance`
-(OKLab, default 0.07) is how far apart two colours must be to count
-separately; `minShare` (default 0.002) is the share of the image a colour
+Up to `maxColors` colors from the peaks of the histogram, heaviest first (a
+color's weight is the pixels within `minDistance / 2` of it). `minDistance`
+(OKLab, default 0.07) is how far apart two colors must be to count
+separately; `minShare` (default 0.002) is the share of the image a color
 needs, and `minDetail` (default 0.0005) the smaller share enough for one that
-isn't a blend of two colours already picked. Given the image's `width`, it
-also looks at which pixels are flat (their four neighbours within 8 per
+isn't a blend of two colors already picked. Given the image's `width`, it
+also looks at which pixels are flat (their four neighbors within 8 per
 channel): a blend that is never flat is an edge and is left out at any share
 under 2%, and spare slots go to pale flat tints at least `minTint` (default 0.02)
-from every colour picked and flat over at least `minFlat` (default 0.001) of
+from every color picked and flat over at least `minFlat` (default 0.001) of
 the image, such as a pale fill on white.
 
 ### `exactPalette(rgba, maxColors)`
@@ -177,7 +177,7 @@ the image, such as a pale fill on white.
 function exactPalette(rgba: ArrayLike<number>, maxColors: number): string[]
 ```
 
-The image's exact colours, most-used first, up to `maxColors`.
+The image's exact colors, most-used first, up to `maxColors`.
 
 ### `quantizePalette(rgba, maxColors, options?)`
 
@@ -185,11 +185,11 @@ The image's exact colours, most-used first, up to `maxColors`.
 function quantizePalette(rgba: ArrayLike<number>, maxColors: number, options?: { iterations?: number }): string[]
 ```
 
-Up to `maxColors` colours that best summarise the image, for photos: k-means
-in OKLab over a colour histogram, seeded deterministically (the most common
-colour, then the farthest from those chosen), at most `iterations` rounds
-(default 16). Each colour is the mean of its cluster's pixels, most common
-first. Fewer colours come back when the image has fewer.
+Up to `maxColors` colors that best summarize the image, for photos: k-means
+in OKLab over a color histogram, seeded deterministically (the most common
+color, then the farthest from those chosen), at most `iterations` rounds
+(default 16). Each color is the mean of its cluster's pixels, most common
+first. Fewer colors come back when the image has fewer.
 
 ### `oklab(rgb)`
 
@@ -197,7 +197,7 @@ first. Fewer colours come back when the image has fewer.
 function oklab(rgb: [number, number, number]): [number, number, number]
 ```
 
-sRGB (0–255) to OKLab, the perceptual colour space the palettes and labelling
+sRGB (0–255) to OKLab, the perceptual color space the palettes and labeling
 use.
 
 ### `smoothShading(rgba, width, height, keep?)`
@@ -207,9 +207,9 @@ function smoothShading(rgba: ArrayLike<number>, width: number, height: number, k
 ```
 
 A smoothed copy of the image for tracing painted art: a bilateral filter
-(radius 4 px, three passes) that averages each pixel only with neighbours of
-a similar colour. Brush and JPEG noise inside a shadow evens out, so the shadow
-labels as one colour instead of flecks of two; edges between colours stay put.
+(radius 4 px, three passes) that averages each pixel only with neighbors of
+a similar color. Brush and JPEG noise inside a shadow evens out, so the shadow
+labels as one color instead of flecks of two; edges between colors stay put.
 Transparent pixels, and any non-zero in `keep` (one entry per pixel), are left
 alone and never averaged in. Run it before picking the palette and pass the
 result to `trace`.
@@ -228,17 +228,17 @@ blurred by 2 px reads about 2.
 
 `deblur` returns a copy with the blur taken out, for tracing a soft photo,
 screenshot or enlargement of flat art. It measures the blur place by place,
-finds the flat colours the image is made of, and searches for the map of those
-colours that, blurred the same way, best matches the image with the least
+finds the flat colors the image is made of, and searches for the map of those
+colors that, blurred the same way, best matches the image with the least
 boundary. That map's boundaries are then smoothed along their length, as far
 as the blur leaves their place open, a stretch that a line fits is drawn as
 that line, and corners stay corners; then it is drawn with clean anti-aliased edges. It works out
 whether the blur was a lens's (of light) or a resize's (of the stored values),
-which decides where each edge sits, and undoes a colour fringe first. `blur`
+which decides where each edge sits, and undoes a color fringe first. `blur`
 is `edgeBlur`'s reading, measured when left out; under 1.5 px the image is
 only copied. For an image enlarged `scale` times first, that threshold grows
-with it. Alpha is kept, and the colour under transparent pixels isn't blurred
-in. An image with fewer than two flat colours (a line drawing, a photo) is
+with it. Alpha is kept, and the color under transparent pixels isn't blurred
+in. An image with fewer than two flat colors (a line drawing, a photo) is
 only copied. Shading comes out flat. About 4 s for a megapixel image.
 
 ### `boostLines(rgba, width, height, radius?, lines?)`
@@ -248,14 +248,14 @@ function boostLines(rgba: ArrayLike<number>, width: number, height: number, radi
 ```
 
 A copy of the image with faint painted outlines darkened, so they label apart
-from the colours on either side: a black-hat filter over `radius` px (default
+from the colors on either side: a black-hat filter over `radius` px (default
 2; 3 for an image enlarged 2×) finds lines up to about twice that wide that are
 darker than both sides, and each is darkened by twice its depth, at most 30
-levels, keeping its colour. Lines shorter than four times the radius are left
+levels, keeping its color. Lines shorter than four times the radius are left
 alone as texture. Each pixel darkened is set to 1 in `lines` when it's given
 (one entry per pixel): pass that to `smoothShading` as `keep` and to `trace`
 as `lines`, or smoothing blurs a dark line back into its sides and the
-clean-up after labelling folds it into a near-black neighbour. Run it before
+clean-up after labeling folds it into a near-black neighbor. Run it before
 `smoothShading`.
 
 ## Centerline
@@ -278,12 +278,12 @@ type CenterlineResult = InlayResult & { measuredWidth: number } // the ink's wid
 ```
 
 Since 0.4 each path is `{ d, fill, stroke }` like Outline art's lines: `fill`
-is the colour and `stroke` the width. `trace(image, { preset: 'centerline' })`
+is the color and `stroke` the width. `trace(image, { preset: 'centerline' })`
 is the same trace with the preset's defaults.
 
 Single strokes down the middle of the ink, for pen plotters and engraving,
-instead of outlines round it. The ink is thinned to a one-pixel skeleton
-(Zhang–Suen, then any pixel its neighbours don't need), spurs shorter than the
+instead of outlines around it. The ink is thinned to a one-pixel skeleton
+(Zhang–Suen, then any pixel its neighbors don't need), spurs shorter than the
 stroke is wide are pruned, and the skeleton is walked into strokes between ends
 and junctions. Strokes that carry straight on through a crossing (within 30°)
 are joined, so a pen lifts less. Each stroke is fitted with the same curve
@@ -292,7 +292,7 @@ fitter as outlines. The width is the ink's area over the skeleton's length.
 ### `traceCenterline(rgba, width, height, options)`, `centerlineToSvg(result)`
 
 Deprecated since 0.4, going in 1.0: use `traceInlay(image, { preset: 'centerline' })`
-and `toSvg`, which draw the same `<path>` (`fill="none"`, the stroke colour and
+and `toSvg`, which draw the same `<path>` (`fill="none"`, the stroke color and
 width, round caps and joins).
 
 ## Symmetry
@@ -312,17 +312,17 @@ type SymmetryOptions = {
 }
 ```
 
-Scores the best vertical and horizontal mirror axis and the best centre for
+Scores the best vertical and horizontal mirror axis and the best center for
 each rotational order, highest score first. `score` is the share of the drawing
 (every pixel that isn't background, on either side) whose reflection or turn
-has the same colour, 0–1. A clean symmetric drawing scores close to 1; about
+has the same color, 0–1. A clean symmetric drawing scores close to 1; about
 0.95 is a sensible bar for "likely". Positions are in pixels: a vertical axis at
 `position` 50 lies between pixels 49 and 50. A round drawing scores well for
 every order. Returns `[]` when there's almost nothing but background.
 
-The background is the most common colour round the border (or transparency).
+The background is the most common color around the border (or transparency).
 Only candidates near the foreground's centroid are scored, since that's where
-any axis or centre of a symmetric drawing lies.
+any axis or center of a symmetric drawing lies.
 
 ## Curves
 
@@ -375,7 +375,7 @@ contour, the art's shapes (lines at their width) are drawn into a mask, their
 holes filled, the mask grown by `margin` and its tight inside corners rounded
 to `roundOff`, and the result traced, so the backing is one smooth path, one
 per object (objects closer than twice the margin share one). The other shapes
-are the smallest circle round the art, the smallest upright ellipse with its
+are the smallest circle around the art, the smallest upright ellipse with its
 proportions, or its square or bounding rectangle, each `margin` out.
 
 A background (a filled shape at least 95% of the drawing's width and height)

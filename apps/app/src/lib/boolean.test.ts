@@ -41,7 +41,7 @@ const ok = (r: ReturnType<typeof booleanOp>) => {
 }
 
 describe('boolean ops', () => {
-  it('unites into one path in the back shape’s colour and group, painted where the top one was', () => {
+  it('unites into one path in the back shape’s color and group, painted where the top one was', () => {
     const r = ok(booleanOp(paper, doc, ['a', 'b'], 'unite'))
     // mid sat under b, so it stays under the result.
     expect(r.doc.paths.map((p) => p.id)).toEqual(['bg', 'mid', 'a', 'top'])
@@ -68,7 +68,7 @@ describe('boolean ops', () => {
     expect(booleanOp(paper, doc, ['mid', 'top'], 'intersect')).toHaveProperty('error')
   })
 
-  it('divides into pieces that don’t overlap, each in the colour on top there', () => {
+  it('divides into pieces that don’t overlap, each in the color on top there', () => {
     const r = ok(booleanOp(paper, doc, ['a', 'b'], 'divide'))
     const pieces = r.doc.paths.filter((p) => r.selected.includes(p.id))
     // a's uncovered L, then b whole (its part over a, and the rest).

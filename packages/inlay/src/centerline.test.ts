@@ -112,7 +112,7 @@ describe('centerline', () => {
     expect(centerlineToSvg(r)).toContain('fill="none" stroke="#000000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"')
   })
 
-  it("keeps a caller's size and colour inside their attributes", () => {
+  it("keeps a caller's size and color inside their attributes", () => {
     const svg = centerlineToSvg({ width: '2" onload="alert(1)' as unknown as number, height: 2, measuredWidth: 1, paths: [{ d: 'M0 0L2 2', fill: '<x>', stroke: 1 }] })
     expect(svg).not.toContain('" onload')
     expect(svg).toContain('width="2&quot; onload=&quot;alert(1)"')

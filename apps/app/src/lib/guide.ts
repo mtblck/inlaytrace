@@ -10,10 +10,10 @@ export type Look = { id: PresetId; title: string; hint: string }
 
 /** The four looks the guide shows first. */
 export const LOOKS: Look[] = [
-  { id: 'logo', title: 'Flat colours', hint: 'A few solid colours with crisp edges. Logos, icons, stickers.' },
-  { id: 'illustration', title: 'Smooth colours', hint: 'More colours and softer curves. Cartoons and drawings.' },
-  { id: 'lineart', title: 'Black lines', hint: 'One colour of ink. Sketches, scans, tattoo flash, stamps.' },
-  { id: 'photo', title: 'Photo bands', hint: 'Photos flattened into bands of colour, like a screen print.' },
+  { id: 'logo', title: 'Flat colors', hint: 'A few solid colors with crisp edges. Logos, icons, stickers.' },
+  { id: 'illustration', title: 'Smooth colors', hint: 'More colors and softer curves. Cartoons and drawings.' },
+  { id: 'lineart', title: 'Black lines', hint: 'One color of ink. Sketches, scans, tattoo flash, stamps.' },
+  { id: 'photo', title: 'Photo bands', hint: 'Photos flattened into bands of color, like a screen print.' },
 ]
 
 /** Under "More looks". */

@@ -73,7 +73,7 @@ describe('rounding a corner', () => {
     const mid = pointAt(cubicOf(ns[1], ns[2]), 0.5)
     expect(Math.hypot(mid.x - 7, mid.y - 3)).toBeCloseTo(3, 2)
   })
-  it('caps the radius so neighbouring corners never overlap', () => {
+  it('caps the radius so neighboring corners never overlap', () => {
     const ns = roundNode(square, { sub: 0, index: 1 }, 50)[0].nodes
     expect(ns[1].x).toBeCloseTo(5.5)
   })

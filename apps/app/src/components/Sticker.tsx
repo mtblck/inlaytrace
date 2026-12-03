@@ -59,7 +59,7 @@ export function ColourPicker({ color, inks, onColor, onDone }: { color: string; 
   const current = normalizeHex(color) ?? '#ffffff'
   const offered = [...new Set(['#ffffff', '#000000', ...inks.map((c) => normalizeHex(c) ?? c)])].slice(0, 7)
   return (
-    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Backing colour">
+    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Backing color">
       {offered.map((c) => (
         <button
           key={c}
@@ -70,8 +70,8 @@ export function ColourPicker({ color, inks, onColor, onDone }: { color: string; 
           style={{ background: c }}
         />
       ))}
-      <label htmlFor={id} className="relative size-6 overflow-hidden rounded-full border border-black/20" title="Any colour" style={{ background: 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
-        <span className="sr-only">Any colour</span>
+      <label htmlFor={id} className="relative size-6 overflow-hidden rounded-full border border-black/20" title="Any color" style={{ background: 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
+        <span className="sr-only">Any color</span>
         <input id={id} type="color" value={current} onChange={(e) => onColor(e.target.value)} onBlur={onDone} className="absolute inset-0 cursor-pointer opacity-0" />
       </label>
       <span className="num ml-1">{current}</span>
@@ -132,7 +132,7 @@ export function StickerPanel({ sticker, onChange, inks, marginLabel, busy, error
             />
           )}
           <div>
-            <span className="field-label mb-1.5 block">Colour</span>
+            <span className="field-label mb-1.5 block">Color</span>
             <ColourPicker color={s.color} inks={inks} onColor={(c) => set('color', c, 'sticker-colour')} />
           </div>
           <label className="flex items-start gap-2 text-[13px]">

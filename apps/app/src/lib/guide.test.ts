@@ -6,7 +6,7 @@ import { chosenEdge, chosenInk, chosenSpeck, edgeChoices, guessLook, lookOf, loo
 const px = (n: number, r: number, g: number, b: number, a = 255) => Array.from({ length: n }, () => [r, g, b, a]).flat()
 
 describe('guide', () => {
-  it('calls black ink on white paper inky, and a coloured logo not', () => {
+  it('calls black ink on white paper inky, and a colored logo not', () => {
     expect(looksInky([...px(90, 255, 255, 255), ...px(10, 20, 20, 20)])).toBe(true)
     expect(looksInky([...px(80, 255, 255, 255), ...px(10, 20, 20, 20), ...px(10, 230, 60, 40)])).toBe(false)
     // Blank paper has no ink.
@@ -15,14 +15,14 @@ describe('guide', () => {
     expect(looksInky([...px(50, 255, 0, 0, 0), ...px(45, 255, 255, 255), ...px(5, 0, 0, 0)])).toBe(true)
   })
 
-  it('guesses Photo bands for a photo, Black lines for ink, else Flat colours', () => {
+  it('guesses Photo bands for a photo, Black lines for ink, else Flat colors', () => {
     const ink = [...px(90, 255, 255, 255), ...px(10, 0, 0, 0)]
     expect(guessLook(ink, true)).toBe('photo')
     expect(guessLook(ink, false)).toBe('lineart')
     expect(guessLook(px(100, 30, 120, 200), false)).toBe('logo')
   })
 
-  it('puts Outline art under Smooth colours', () => {
+  it('puts Outline art under Smooth colors', () => {
     expect(lookOf('outline').id).toBe('illustration')
     expect(lookOf('centerline').title).toBe('Single-line strokes')
   })

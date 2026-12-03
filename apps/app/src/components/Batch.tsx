@@ -72,7 +72,7 @@ export function BatchDialog({ files, settings, onClose, onSave }: { files: File[
       </div>
       <div className="space-y-3 px-5 py-4">
         <p className="text-[13px]">
-          Each image is traced with the <strong>{preset}</strong> preset and the settings you have now, optimised as a download would be, and put in one zip. The image on screen
+          Each image is traced with the <strong>{preset}</strong> preset and the settings you have now, optimized as a download would be, and put in one zip. The image on screen
           isn't touched. Everything runs in this browser.
         </p>
         <ul className="divide-y divide-rule-soft rounded-md border border-rule text-[13px]" aria-label="Images">

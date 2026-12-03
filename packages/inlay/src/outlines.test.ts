@@ -146,7 +146,7 @@ describe('the edges of those fixes', () => {
     expect(pathsOf(svg).filter((p) => p.fill !== '#ffffff')).toHaveLength(1)
   })
 
-  it('keeps a plentiful colour that is never flat: 1 px grey rules beside black', () => {
+  it('keeps a plentiful color that is never flat: 1 px gray rules beside black', () => {
     const img = flat(100, 100, (x, y) => (x < 30 && y < 30 ? [0, 0, 0] : y % 4 === 0 && y > 40 ? [120, 120, 120] : WHITE))
     expect(peakPalette(img, 8, { width: 100 })).toContain('#787878')
   })
@@ -164,7 +164,7 @@ describe('the edges of those fixes', () => {
     expect(peakPalette(img, 16, { width: 200 })).toEqual(peakPalette(img, 16))
   })
 
-  it('keeps a flat grey close to a picked blue-grey, given the width', () => {
+  it('keeps a flat gray close to a picked blue-gray, given the width', () => {
     // A truck logo: navy body, a blue-grey cab panel, neutral-grey grille bars 0.057 from the cab, on white.
     const NAVY: Rgb = [22, 33, 51]
     const CAB: Rgb = [69, 76, 93]
@@ -178,7 +178,7 @@ describe('the edges of those fixes', () => {
     expect(peakPalette(img, 8, { width: 200 }).some((c) => near(c, BAR, 0.01))).toBe(true)
   })
 
-  it('gives a shade between two close colours one of them for its whole region, not blotches of both', () => {
+  it('gives a shade between two close colors one of them for its whole region, not blotches of both', () => {
     const NAVY: Rgb = [22, 33, 51]
     const CAB: Rgb = [69, 76, 93]
     const BAR: Rgb = [90, 90, 95]
@@ -333,7 +333,7 @@ describe('small text on an illustration', () => {
     }
   const palette = ['#ffffff', '#568cb6', '#3c6c8c', '#6b6b6b']
 
-  it('keeps every letter, in grey, at the default speck size', () => {
+  it('keeps every letter, in gray, at the default speck size', () => {
     const paths = pathsOf(traceInlay(text, TW, TH, { ...LOGO, mode: 'palette', palette }))
     expect(paths.filter((p) => p.fill === '#6b6b6b')).toHaveLength(8)
     expect(paths.filter((p) => p.fill === '#568cb6')).toHaveLength(1)
@@ -438,7 +438,7 @@ describe('lines as strokes', () => {
   }
   const traceIt = (img: Uint8Array, palette: string[], extra = {}) => traceInlay(img, 160, 120, { ...LOGO, speckle: 4, mode: 'palette', palette, strokes: true, ...extra })
 
-  it('finds lines on a transparent background, where the ink is the commonest colour', () => {
+  it('finds lines on a transparent background, where the ink is the commonest color', () => {
     const img = paint(160, 120, (x, y) => card(x, y, () => null), null)
     const lines = strokesOf(traceIt(img, ['#141414']))
     expect(lines).toHaveLength(1)

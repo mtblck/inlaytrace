@@ -93,7 +93,7 @@ describe('pixel art', () => {
     const inlay = stats(runTrace(sprite(), W, H, { preset: 'pixel', colors: 32 }))
     // VTracer's pixel mode, as the app used before pixel art moved to Inlay (a benchmark only now).
     const vt = stats(vtracer(sprite(), W, H, { mode: 'pixel', maxColors: 32, filterSpeckle: 0, hierarchical: 'stacked' }))
-    console.log(`  pixel sprite 16×16, ${Object.keys(PAL).length} colours: Inlay ${inlay.wrong} wrong px, ${inlay.paths} paths, ${inlay.nodes} nodes, ${inlay.bytes} B; VTracer ${vt.wrong} wrong px, ${vt.paths} paths, ${vt.nodes} nodes, ${vt.bytes} B`)
+    console.log(`  pixel sprite 16×16, ${Object.keys(PAL).length} colors: Inlay ${inlay.wrong} wrong px, ${inlay.paths} paths, ${inlay.nodes} nodes, ${inlay.bytes} B; VTracer ${vt.wrong} wrong px, ${vt.paths} paths, ${vt.nodes} nodes, ${vt.bytes} B`)
     expect(inlay.wrong).toBe(0)
     for (const p of inlay.doc.paths) for (const s of parsePath(p.d)) for (const n of s.nodes) expect([n.x % 1, n.y % 1, n.in, n.out]).toEqual([0, 0, null, null])
     // The two skin shades stay two colours.
@@ -101,7 +101,7 @@ describe('pixel art', () => {
     expect(inlay.nodes).toBeLessThanOrEqual(vt.nodes)
   })
 
-  it("clusters the colours of an image that isn't pixel art, so they aren't copies of one", () => {
+  it("clusters the colors of an image that isn't pixel art, so they aren't copies of one", () => {
     // A noisy grey field (a photo's background) with a small red square: its 4
     // commonest exact colours are greys a shade apart, covering under half of it.
     const n = 40

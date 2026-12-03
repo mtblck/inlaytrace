@@ -102,7 +102,7 @@ describe('clean-up replay', () => {
     expect(sizeAfter(3, 2, ops)).toEqual({ width: 2, height: 2 })
   })
 
-  it('finds the background round the edge, ignoring the middle', () => {
+  it('finds the background around the edge, ignoring the middle', () => {
     expect(backgroundOf(image(20, 20, (x, y) => (x > 2 && x < 17 && y > 2 && y < 17 ? 0 : 240)))).toEqual([240, 240, 240, 255])
     const clear = { ...small(), rgba: new Uint8ClampedArray(24) }
     expect(backgroundOf(clear)).toEqual([0, 0, 0, 0])
@@ -143,7 +143,7 @@ describe('brush and eraser', () => {
     expect(at(out, 50, 80)).toBe(255)
   })
 
-  it('erases to the background colour, worked out from the image at that step', () => {
+  it('erases to the background color, worked out from the image at that step', () => {
     const page = image(60, 60, (x, y) => (x > 20 && x < 40 && y > 20 && y < 40 ? 0 : 230))
     const out = replay(page, [{ kind: 'paint', tool: 'eraser', size: 0.5, hardness: 1, points: [0.5, 0.5, 1] }])
     expect(at(out, 30, 30)).toBe(230)
@@ -183,13 +183,13 @@ describe('despeckle and heal (#206)', () => {
   const stroke = (tool: 'despeckle' | 'heal', points: number[], size = 0.2): CleanupOp => ({ kind: 'paint', tool, size, hardness: 1, points })
   const rgbAt = (img: Img, x: number, y: number) => Array.from(img.rgba.slice((y * img.width + x) * 4, (y * img.width + x) * 4 + 3))
 
-  it('heals a mark from the colour round it', () => {
+  it('heals a mark from the color around it', () => {
     const page = image(60, 60, (x, y) => (Math.hypot(x - 30, y - 30) < 5 ? 0 : 240))
     const out = replay(page, [stroke('heal', [0.5, 0.5, 1])])
     expect(grid(out).flat().every((v) => v === 240)).toBe(true)
   })
 
-  it('keeps an edge sharp where it heals across two colours', () => {
+  it('keeps an edge sharp where it heals across two colors', () => {
     // Black left, white right, a red blot on the line between.
     const img = image(60, 60, (x) => (x < 30 ? 0 : 255))
     for (let y = 26; y < 34; y++) for (let x = 26; x < 34; x++) img.rgba.set([255, 0, 0, 255], (y * 60 + x) * 4)
@@ -309,13 +309,13 @@ describe('fill and the magic wand (#205)', () => {
     expect(count(regionOf(img, centre, 0, false))).toBe(121)
   })
 
-  it('joins the regions of every point clicked, each by its own colour', () => {
+  it('joins the regions of every point clicked, each by its own color', () => {
     const both = regionOf(rings(), [...centre, 0.76, 0.51], 0, true)
     expect(count(both)).toBe(242)
     expect(count(regionOf(rings(), [0.01, 0.01], 0, true))).toBe(40 * 20 - 2 * 169)
   })
 
-  it('fills in a colour, or clears to the background, and replays the same', () => {
+  it('fills in a color, or clears to the background, and replays the same', () => {
     const filled = replay(rings(), [{ kind: 'fill', seeds: centre, tolerance: 0, contiguous: true, color: '#ff0000' }])
     expect(Array.from(filled.rgba.slice((10 * 40 + 10) * 4, (10 * 40 + 10) * 4 + 4))).toEqual([255, 0, 0, 255])
     expect(at(filled, 30, 10)).toBe(60)
@@ -326,7 +326,7 @@ describe('fill and the magic wand (#205)', () => {
     expect(at(cleared, 30, 10)).toBe(60)
   })
 
-  it('treats every transparent pixel alike, whatever colour it hides', () => {
+  it('treats every transparent pixel alike, whatever color it hides', () => {
     const img = image(10, 1, (x) => x * 20)
     for (let x = 0; x < 6; x++) img.rgba[x * 4 + 3] = 0
     expect(count(regionOf(img, [0.05, 0.5], 0, true))).toBe(6)

@@ -24,7 +24,7 @@ steps), Home and End.
 ## Overlays
 
 **Paths** draws every shape's outline; **Nodes** draws every node. Each has its
-own colour picker, remembered in your browser. Neither ever exports.
+own color picker, remembered in your browser. Neither ever exports.
 
 On very busy traces (a Poster of a photo can have 60,000 nodes) the node overlay
 is skipped past 20,000 nodes, with a note; select a shape to see its own nodes.

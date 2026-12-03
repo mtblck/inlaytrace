@@ -19,17 +19,17 @@ mode switches to Edit mode.
 | Esc | Cancel the box, or the wand's selection |
 | L | Straighten: drag along a line that should be level or upright |
 | B | Brush: paint over gaps, holes and blotches |
-| E | Eraser: paint the background colour over stray marks |
+| E | Eraser: paint the background color over stray marks |
 | D | Despeckle: even out noise and specks where you paint |
-| J | Heal: fill a mark in from the pixels round it |
-| G | Fill: fill the area you click in the brush colour |
-| W | Magic wand: select an area of one colour (⇧ click adds) |
+| J | Heal: fill a mark in from the pixels around it |
+| G | Fill: fill the area you click in the brush color |
+| W | Magic wand: select an area of one color (⇧ click adds) |
 | Delete | Clear the wand's selection to the background |
 | K | Keep: paint back in what Remove the background took |
 | R | Remove: take away what Remove the background left |
 | [ / ] | Brush smaller, bigger (every brush) |
 | Shift [ / Shift ] | Brush softer, harder |
-| ⌥ click | Pick the brush colour from the image (Brush, Fill, Magic wand) |
+| ⌥ click | Pick the brush color from the image (Brush, Fill, Magic wand) |
 | Space drag | Pan when zoomed in (or drag with the middle button) |
 | ⌘ + / ⌘ − / ⌘ 0 | Zoom the image in, out, back to fit (pinch and ⌘ wheel too) |
 
@@ -41,13 +41,13 @@ mode switches to Edit mode.
 | A | Nodes: edit one shape's nodes and curves |
 | M | Mirror |
 | F | Fix in image: open Clean up zoomed on the selected shapes |
-| K | Fill: fill a shape, or the area between shapes, with a colour |
+| K | Fill: fill a shape, or the area between shapes, with a color |
 | Tab, arrows, Enter | Fill or pick without a pointer: with Fill or the eyedropper on, Tab to the image, move the crosshair (⇧ for bigger steps), Enter fills or picks under it |
 | P | Pen: click for corners, drag for curves, click the first node to close |
 | Enter or Esc | Pen: end an open path as a line |
 | Backspace | Pen: take back the last node |
 | U | Shape: drag a rectangle, ellipse, polygon or line |
-| ⇧ drag, ⌥ drag | Shape: a square, circle or 45° line; from the centre |
+| ⇧ drag, ⌥ drag | Shape: a square, circle or 45° line; from the center |
 | E | Eraser: rub out part of the shapes (the selected ones, if any) |
 | C | Knife: drag a line through shapes to cut them in pieces (⇧ for 45°) |
 | Double-click a shape | Edit its nodes (from Select) |
@@ -70,7 +70,7 @@ mode switches to Edit mode.
 | ← ↑ → ↓ | Nudge the selection 1 px (of the trace) |
 | ⇧ + arrows | Nudge 10 px |
 | ⇧ while dragging | Move along one axis; scale in proportion; rotate in 15° steps |
-| ⌥ while dragging | Scale from the centre; bend one handle on its own |
+| ⌥ while dragging | Scale from the center; bend one handle on its own |
 | ⌘ while dragging | Don't snap this drag (Ctrl on Windows and Linux) |
 | Delete, Backspace | Delete the selected nodes or shapes |
 | ⌘G, ⇧⌘G | Group / ungroup the selected shapes |

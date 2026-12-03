@@ -159,7 +159,7 @@ describe('stacked shapes around nested transparency', () => {
     expect(stacked).toEqual(cut)
   })
 
-  it('also when the hole is bordered by more than one colour', () => {
+  it('also when the hole is bordered by more than one color', () => {
     // The square is blue, green and gold, so the panel's hole is walked along
     // chains in both directions; the window sits off the square's centre.
     const n = 48
@@ -189,7 +189,7 @@ describe('quantizePalette', () => {
     return px
   }
 
-  it('returns the colours asked for, distinct, as hex', () => {
+  it('returns the colors asked for, distinct, as hex', () => {
     const p = quantizePalette(photoLike(), 8)
     expect(p).toHaveLength(8)
     expect(new Set(p).size).toBe(8)
@@ -200,13 +200,13 @@ describe('quantizePalette', () => {
     expect(quantizePalette(photoLike(), 12)).toEqual(quantizePalette(photoLike(), 12))
   })
 
-  it('returns fewer colours when the image has fewer', () => {
+  it('returns fewer colors when the image has fewer', () => {
     const two = new Uint8ClampedArray(16 * 4 * 4)
     for (let i = 0; i < 16 * 4; i++) two.set(i % 2 ? [255, 0, 0, 255] : [0, 0, 255, 255], i * 4)
     expect(quantizePalette(two, 8).sort()).toEqual(['#0000ff', '#ff0000'])
   })
 
-  it('takes at least one colour, even for 0 or NaN', () => {
+  it('takes at least one color, even for 0 or NaN', () => {
     expect(quantizePalette(photoLike(), 0)).toHaveLength(1)
     expect(quantizePalette(photoLike(), NaN)).toHaveLength(1)
   })

@@ -81,13 +81,13 @@ the fitting the Inlay app uses for it:
 
 | Preset | For |
 | --- | --- |
-| `logo` (the default) | Few flat colours, crisp corners, shapes cut out to tile |
-| `illustration` | More colours, smooth curves, layered shapes, soft shading as gradients |
+| `logo` (the default) | Few flat colors, crisp corners, shapes cut out to tile |
+| `illustration` | More colors, smooth curves, layered shapes, soft shading as gradients |
 | `outline` | Illustration with its drawn outlines as stroked lines |
 | `lineart` | Ink drawings and scans: one ink, only the ink drawn |
 | `centerline` | Single strokes down the ink's middle, for plotters and engraving |
-| `poster` | Photos flattened into colour bands |
-| `pixel` | Pixel art: exact colours, every pixel edge kept |
+| `poster` | Photos flattened into color bands |
+| `pixel` | Pixel art: exact colors, every pixel edge kept |
 
 Any [option](options.md) overrides the preset's default:
 
@@ -115,8 +115,8 @@ the order to paint them in:
 ```
 
 Each `d` is absolute `M`/`L`/`C`/`Z` path data, filled with the default nonzero
-rule (holes are wound the other way). Neighbouring shapes share their edges
-exactly, so they tile with no gaps and no overlaps: you can recolour, remove
+rule (holes are wound the other way). Neighboring shapes share their edges
+exactly, so they tile with no gaps and no overlaps: you can recolor, remove
 or cut any of them separately.
 
 `toSvg(result)` wraps them in an `<svg>` with a `viewBox`. For smaller files,
@@ -126,7 +126,7 @@ run that through [SVGO](https://svgo.dev/).
 
 `sticker` puts a solid backing behind a trace, so it prints and cuts as one
 piece: the art's outline grown by a margin (or a circle, oval, square or
-rectangle round it), with a cut line for Cricut, Silhouette or a print shop.
+rectangle around it), with a cut line for Cricut, Silhouette or a print shop.
 
 ```ts
 import { sticker, stickerSvg, trace } from 'inlaytrace'

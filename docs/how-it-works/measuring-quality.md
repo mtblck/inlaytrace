@@ -26,14 +26,14 @@ broken into pieces (a few pixels, however bad it looks). So it also reports:
 - **Past 24**: wrong pixels again at a summed difference of 24, which a missing
   pale fill does cross.
 - **Regions**: how many of the clean art's flat areas over 16 px (at 1×) come
-  out mostly in their own colour. Each pixel is labelled with the nearest of the
-  fixture's colours; a region is a connected piece of one colour, counting only
-  pixels well inside it so the anti-aliasing between two colours never makes a
+  out mostly in their own color. Each pixel is labeled with the nearest of the
+  fixture's colors; a region is a connected piece of one color, counting only
+  pixels well inside it so the anti-aliasing between two colors never makes a
   sliver of a third. A dropped shape counts here whatever its size.
-- **Lines**: the number of separate pieces the fixture's line colour makes in
+- **Lines**: the number of separate pieces the fixture's line color makes in
   the trace, against the clean art. More means broken lines, fewer means lines
   run together. Line art and Centerline draw in black, which is still nearest
-  the line colour, so they count too.
+  the line color, so they count too.
 
 Current results:
 
@@ -50,7 +50,7 @@ stays fitted.
 
 Poster scored 1.13% / 948 nodes / 24.4 KB here when VTracer traced it. It's
 worse on this badge now because it's the wrong preset for one: a quantized
-palette spends colours on the anti-aliased edges that Logo's histogram peaks
+palette spends colors on the anti-aliased edges that Logo's histogram peaks
 ignore. Poster is judged on photos, below.
 
 Then two symmetric marks drawn for the test (`scripts/fixtures/emblem.svg`, a
@@ -159,7 +159,7 @@ Centerline, and Illustration lost two of the regions.
 And flat shapes partly behind others (`scripts/fixtures/overlap.svg`: a pale
 moon and a disc behind a bar, a crescent, and an L-shaped sliver 1.5 units wide).
 *Whole* counts the drawing's shapes the trace draws whole, hidden parts
-included: a path of the shape's colour matching all of it (over 0.95 of the
+included: a path of the shape's color matching all of it (over 0.95 of the
 union, at 1×):
 
 | Preset | Wrong pixels at 4× | Regions | Whole | Nodes | Size |
@@ -227,7 +227,7 @@ with the photo, as the mean per-channel difference (0–255).
 Inlay is closer on every photo (14.04 → 12.89 on the cat, 13.79 → 13.63 on the
 coffee cup, 14.98 → 8.96 on the rocket), with fewer paths and a smaller file on
 each; it's about 20% slower. `VARIANTS=more,noise` adds the configurations tried
-along the way (more colours, smaller specks, a looser tolerance, a slight blur
+along the way (more colors, smaller specks, a looser tolerance, a slight blur
 before tracing).
 
 **The landing page's figures** come from `npm run site:assets`, which runs the
@@ -248,7 +248,7 @@ from 0.6 to 0.92. Sweeping quality is now part of checking a fitter change.
 Unit tests (Vitest) pin what the output must be, not just that it runs:
 
 - Shapes tile the image: their areas add up to the whole within 0.2%.
-- A slanted straight edge is one line, shared exactly by both neighbours.
+- A slanted straight edge is one line, shared exactly by both neighbors.
 - A stroke with round ends stays within 0.75 px of its true outline; one with
   square ends keeps exactly four corners.
 - A circle is four curves within 0.5 px; an acute peak at a junction is one
@@ -257,16 +257,16 @@ Unit tests (Vitest) pin what the output must be, not just that it runs:
   two consecutive nodes are closer than 3 px.
 - Every preset runs through the real engine; mirror and turn output is
   symmetric, and a background outside the turn keeps its corners; symmetry
-  detection finds an off-centre axis, a five-fold turn, and nothing in a
+  detection finds an off-center axis, a five-fold turn, and nothing in a
   lopsided drawing; path
-  data round-trips without drift; undo/redo and colour edits behave.
+  data round-trips without drift; undo/redo and color edits behave.
 
 ## `npm run verify`: the real app in a real browser
 
 `scripts/verify.mjs` drives the built app in Chromium with the production
 security headers, on the sample and optionally on an image of your own
 (`FIXTURE=path`). It fails on any console error or CSP violation, and checks:
-tracing and presets, colour replace and remove, the background, export and the
+tracing and presets, color replace and remove, the background, export and the
 layers zip, the compare views and zoom (including that a pinch keeps the point
 under the cursor in place), overlays, node selection and drag, undo/redo,
 mirror symmetry measured on the exported SVG, detected symmetry (a five-fold

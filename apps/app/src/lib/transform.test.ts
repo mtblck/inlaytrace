@@ -34,10 +34,10 @@ describe('scaling from a handle', () => {
   it('keeps proportions with the larger factor', () => {
     close(after(scaleFromHandle(box, { h: 1, v: 1 }, { x: 50, y: 22 }, { proportional: true })), { x: 10, y: 10, w: 40, h: 20 })
   })
-  it('scales from the centre', () => {
+  it('scales from the center', () => {
     close(after(scaleFromHandle(box, { h: 1, v: 0 }, { x: 40, y: 0 }, { fromCentre: true })), { x: 0, y: 10, w: 40, h: 10 })
   })
-  it('scales the other axis about its centre on a proportional edge drag', () => {
+  it('scales the other axis about its center on a proportional edge drag', () => {
     close(after(scaleFromHandle(box, { h: 0, v: 1 }, { x: 0, y: 30 }, { proportional: true })), { x: 0, y: 10, w: 40, h: 20 })
   })
   it('leaves the untouched axis alone and never collapses to zero', () => {
@@ -83,7 +83,7 @@ describe('rectangle selection', () => {
 
 describe('node edits', () => {
   const smooth = parsePath('M0 0C0 -5 5 -10 10 -10C15 -10 20 -5 20 0Z')
-  it('recognises a smooth node and a corner', () => {
+  it('recognizes a smooth node and a corner', () => {
     expect(isSmooth(smooth[0].nodes[1])).toBe(true)
     expect(isSmooth(parsePath('M0 0C0 -5 5 -10 10 -10C10 -5 20 -5 20 0Z')[0].nodes[1])).toBe(false)
     expect(isSmooth(parsePath('M0 0L10 0L10 10Z')[0].nodes[1])).toBe(false)

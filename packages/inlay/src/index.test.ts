@@ -38,7 +38,7 @@ describe('the public API', () => {
     expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width="40" height="20" viewBox="0 0 40 20">/)
     expect(svg.match(/<path /g)).toHaveLength(3)
   })
-  it("traces with a caller's own palette: every fill is one of its colours", () => {
+  it("traces with a caller's own palette: every fill is one of its colors", () => {
     // Noisy, with soft edges, in colours that aren't the palette's: each shape
     // must still come out in one of the caller's colours, whatever the options.
     const w = 48

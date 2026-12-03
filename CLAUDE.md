@@ -5,6 +5,7 @@ and the tracer behind it, `inlaytrace` (`packages/inlay`, on npm). Public repo `
 (renamed from img-to-svg); site and docs at https://inlaytrace.com. History: `docs/launch-plan.md`.
 `docs/design-notes.md` has the design notes and measurements; README is the public front door.
 One npm workspace: run every command from the repo root.
+**American English** in everything people read (app, site, docs, README): color, center, gray, optimize. Older code names, comments and stored keys (`own-colours`, `draw-colour`, `kind: 'colour'`) keep their British spelling; don't rename those.
 
 ## Commands
 

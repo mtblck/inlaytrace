@@ -64,7 +64,7 @@ describe('document', () => {
 })
 
 describe('remove and replace', () => {
-  it('recolours without reordering paths', () => {
+  it('recolors without reordering paths', () => {
     const svg = buildSvg(doc, recolorInk(NO_INKS, '#dc3c1e', '#0000FF'))
     expect(svg.match(/#0000ff/g)).toHaveLength(2)
     expect(svg.indexOf('M4,4')).toBeLessThan(svg.indexOf('M21'))
@@ -82,7 +82,7 @@ describe('remove and replace', () => {
     expect(recolorInk(NO_INKS, '#fafaf5', null)).toEqual(removeInk(NO_INKS, '#fafaf5'))
   })
 
-  it('replacing a removed ink brings it back in the new colour', () => {
+  it('replacing a removed ink brings it back in the new color', () => {
     const inks = recolorInk(removeInk(NO_INKS, '#fafaf5'), '#fafaf5', '#ffffff')
     expect(inks.removed).toEqual([])
     expect(visiblePaths(doc, inks)[0].fill).toBe('#ffffff')
@@ -93,7 +93,7 @@ describe('remove and replace', () => {
     expect(restoreInk(restoreInk(inks, '#dc3c1e'), '#fafaf5')).toEqual(NO_INKS)
   })
 
-  it('writes one layer per remaining ink, named by its shown colour', () => {
+  it('writes one layer per remaining ink, named by its shown color', () => {
     const files = layerFiles(doc, removeInk(recolorInk(NO_INKS, '#fafaf5', '#ffffff'), '#dc3c1e'), 'logo')
     expect(files.map((f) => f.name)).toEqual(['logo-01-ffffff.svg'])
     expect(files[0].svg).toContain('fill="#ffffff"')
@@ -107,7 +107,7 @@ describe('background', () => {
     expect(svg).toContain('<rect width="64" height="32" fill="#ffaa00"/>')
   })
 
-  it('is left out when transparent, and malformed colours are ignored', () => {
+  it('is left out when transparent, and malformed colors are ignored', () => {
     expect(buildSvg(doc)).not.toContain('<rect')
     expect(buildSvg(doc, NO_INKS, undefined, 'red;}')).not.toContain('<rect')
   })
@@ -174,7 +174,7 @@ describe('undo and redo', () => {
 
 describe('centerline strokes', () => {
   const t = parseTrace('<svg width="10" height="10"><path d="M1 1L9 9" fill="none" stroke="#123456" stroke-width="2.5"/></svg>')
-  it('export as round-capped strokes, and recolour like any ink', () => {
+  it('export as round-capped strokes, and recolor like any ink', () => {
     const doc = docFromTrace(t)
     expect(buildSvg(doc)).toContain('<path d="M1 1L9 9" fill="none" stroke="#123456" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>')
     expect(buildSvg(doc, { recolor: { '#123456': '#ff0000' }, removed: [] })).toContain('stroke="#ff0000"')
@@ -195,7 +195,7 @@ describe('groups and paint order', () => {
     expect(ungroupPaths(g, ['d']).paths.every((p) => !p.group)).toBe(true)
   })
 
-  it('exports a group as a <g> round its paths, in paint order', () => {
+  it('exports a group as a <g> around its paths, in paint order', () => {
     const svg = buildSvg(groupPaths(doc('abc'), ['a', 'b']))
     expect(svg).toMatch(/<g id="g\d+">\n {2}<path[^>]*\/>\n {2}<path[^>]*\/>\n<\/g>\n<path/)
   })

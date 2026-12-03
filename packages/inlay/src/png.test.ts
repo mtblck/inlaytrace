@@ -90,7 +90,7 @@ describe('the CLI’s PNG decoder', () => {
       }
   })
 
-  it('reads 16-bit grey and 8-bit grey with alpha', () => {
+  it('reads 16-bit gray and 8-bit gray with alpha', () => {
     const rows16 = Array.from({ length: H }, (_, y) => {
       const r = Buffer.alloc(W * 2)
       for (let x = 0; x < W; x++) r.writeUInt16BE(x * 9000 + y, x * 2)
@@ -104,7 +104,7 @@ describe('the CLI’s PNG decoder', () => {
     expect(Array.from(ga.data.slice((3 * W + 5) * 4, (3 * W + 5) * 4 + 4))).toEqual([150, 150, 150, 120])
   })
 
-  it('keys out tRNS’s grey at 2 bits, and stops at a cut-off file', () => {
+  it('keys out tRNS’s gray at 2 bits, and stops at a cut-off file', () => {
     // Greys 0–3, four to a byte; tRNS makes 2 (as stored) transparent.
     const rows = Array.from({ length: H }, (_, y) => {
       const r = Buffer.alloc(Math.ceil(W / 4))

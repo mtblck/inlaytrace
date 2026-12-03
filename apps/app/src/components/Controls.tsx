@@ -127,14 +127,14 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, measured
 
           {!isInk(p) && !ownPaletteOf(settings) && (
             <Slider
-              label={greys ? 'Greys' : 'Colours'}
+              label={greys ? 'Grays' : 'Colors'}
               value={settings.colors}
               min={2}
               max={64}
               step={1}
               onChange={(v) => set('colors', v)}
               format={(v) => `${v}`}
-              hint={greys ? 'How many shades of grey, white and black included.' : 'Fewer means a smaller file. If two colours merge into one, raise this.'}
+              hint={greys ? 'How many shades of gray, white and black included.' : 'Fewer means a smaller file. If two colors merge into one, raise this.'}
             />
           )}
 
@@ -142,8 +142,8 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, measured
             <label className="flex items-start gap-2 text-[13px]">
               <input type="checkbox" className="mt-0.5 accent-[var(--c-accent)]" checked={settings.grayscale} onChange={(e) => set('grayscale', e.target.checked)} />
               <span>
-                Greys only
-                <span className="field-hint block">For laser engraving, one-colour print or a black-and-white photo: each colour becomes the grey of its lightness.</span>
+                Grays only
+                <span className="field-hint block">For laser engraving, one-color print or a black-and-white photo: each color becomes the gray of its lightness.</span>
               </span>
             </label>
           )}
@@ -188,7 +188,7 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, measured
                 </div>
                 <p id={thresholdHintId} className="field-hint">
                   {settings.threshold === 'auto'
-                    ? 'Splits ink from paper by their own shades, so coloured ink works too.'
+                    ? 'Splits ink from paper by their own shades, so colored ink works too.'
                     : settings.threshold === null
                       ? 'Compares each spot with its surroundings, for photos of paper under uneven light.'
                       : `Ink is anything ${settings.lightInk ? 'lighter' : 'darker'} than the threshold.`}
@@ -316,14 +316,14 @@ function OwnColors({ settings, onChange, picking, onPick }: { settings: Settings
       <label className="flex items-start gap-2 text-[13px]">
         <input type="checkbox" className="mt-0.5 accent-[var(--c-accent)]" checked={settings.useOwnColors} onChange={(e) => onChange({ ...settings, useOwnColors: e.target.checked })} />
         <span>
-          Use my colours
-          <span className="field-hint block">Trace with only the colours you have: vinyl, threads, inks or brand colours.</span>
+          Use my colors
+          <span className="field-hint block">Trace with only the colors you have: vinyl, threads, inks or brand colors.</span>
         </span>
       </label>
       {settings.useOwnColors && (
         <div className="space-y-2 pl-6">
           {list.length > 0 && (
-            <ul className="flex flex-wrap gap-1.5" aria-label="My colours">
+            <ul className="flex flex-wrap gap-1.5" aria-label="My colors">
               {list.map((c) => (
                 <li key={c} className="flex items-center gap-1 rounded-full border border-rule py-0.5 pr-1 pl-0.5">
                   <span className="size-5 rounded-full border border-rule-soft" style={{ background: c }} aria-hidden="true" />
@@ -353,7 +353,7 @@ function OwnColors({ settings, onChange, picking, onPick }: { settings: Settings
               onChange={(e) => setText(e.target.value)}
               disabled={full}
               placeholder="#1d3557, #e63946"
-              aria-label="Add colours as hex codes"
+              aria-label="Add colors as hex codes"
               className="min-w-0 flex-1 rounded-md border border-rule bg-paper px-2 py-1.5 font-mono text-[13px]"
             />
             <button type="submit" className="btn h-[34px]" disabled={full || !text.trim()}>
@@ -365,8 +365,8 @@ function OwnColors({ settings, onChange, picking, onPick }: { settings: Settings
                 onClick={onPick}
                 disabled={full}
                 aria-pressed={picking}
-                aria-label="Eyedropper: add a colour from the image"
-                title={picking ? 'Click the image to pick a colour (Esc to cancel)' : 'Add a colour from the image'}
+                aria-label="Eyedropper: add a color from the image"
+                title={picking ? 'Click the image to pick a color (Esc to cancel)' : 'Add a color from the image'}
                 className={`grid size-[34px] shrink-0 place-items-center rounded-md border border-rule ${picking ? 'bg-accent text-accent-ink' : 'text-ink-muted hover:bg-paper-sunk hover:text-ink'}`}
               >
                 <PipetteIcon />
@@ -375,7 +375,7 @@ function OwnColors({ settings, onChange, picking, onPick }: { settings: Settings
           </form>
           {bad.length > 0 && (
             <p role="alert" className="text-[12.5px] text-accent">
-              Not a hex colour: {bad.join(', ')}
+              Not a hex color: {bad.join(', ')}
             </p>
           )}
           <p className="field-hint">
@@ -383,7 +383,7 @@ function OwnColors({ settings, onChange, picking, onPick }: { settings: Settings
               ? 'Paste hex codes, separated by commas, spaces or new lines, or pick them from the image. Until then the image picks its own.'
               : full
                 ? `That's the most there can be (${MAX_OWN_COLORS}).`
-                : `${list.length} ${list.length === 1 ? 'colour' : 'colours'}. Each shape takes the nearest. Kept when you change the preset or open another image.`}
+                : `${list.length} ${list.length === 1 ? 'color' : 'colors'}. Each shape takes the nearest. Kept when you change the preset or open another image.`}
           </p>
         </div>
       )}
@@ -394,7 +394,7 @@ function OwnColors({ settings, onChange, picking, onPick }: { settings: Settings
 /** The settings a search chose, in words: only what differs from where it started. */
 function changes(from: Settings, to: Settings) {
   const out: string[] = []
-  if (to.colors !== from.colors) out.push(`${to.colors} colours`)
+  if (to.colors !== from.colors) out.push(`${to.colors} colors`)
   if (to.speckle !== from.speckle) out.push(`specks ${to.speckle} px`)
   if (to.smoothing !== from.smoothing) out.push(`smoothing ${to.smoothing}`)
   return out.length ? out.join(', ') : 'the current settings'
@@ -439,7 +439,7 @@ function TargetSize(p: Omit<Props, 'settings' | 'onChange' | 'onPreset' | 'measu
             Find settings
           </button>
         </form>
-        {!run && <p className="field-hint">Tries smoother curves, fewer specks and fewer colours, and keeps the most accurate trace that fits.{p.currentBytes ? ` Now ${formatBytes(p.currentBytes)}.` : ''}</p>}
+        {!run && <p className="field-hint">Tries smoother curves, fewer specks and fewer colors, and keeps the most accurate trace that fits.{p.currentBytes ? ` Now ${formatBytes(p.currentBytes)}.` : ''}</p>}
         {run && !r && !run.error && (
           <div className="flex items-center justify-between gap-3 text-[12.5px]" role="status">
             <span>
@@ -466,7 +466,7 @@ function TargetSize(p: Omit<Props, 'settings' | 'onChange' | 'onPreset' | 'measu
               </p>
             ) : (
               <p>
-                Couldn't get under {formatBytes(run.target)}. The smallest found is {formatBytes(r.best.bytes)} with {changes(run.from, r.best.settings)}. Removing a colour or editing shapes may get further.
+                Couldn't get under {formatBytes(run.target)}. The smallest found is {formatBytes(r.best.bytes)} with {changes(run.from, r.best.settings)}. Removing a color or editing shapes may get further.
               </p>
             )}
             <div className="flex gap-2">
@@ -597,7 +597,7 @@ function Prepare({ settings, set, prep }: { settings: Settings; set: <K extends 
             Remove blur
             {prep.smoothable && prep.blurry && !settings.deblur && <span className="field-hint"> (this image looks soft)</span>}
             <span className="field-hint block">
-              {prep.smoothable ? 'For soft photos, screenshots and enlarged copies of logos: works out the flat shapes behind the blur, so it doesn’t trace as a halo round every shape. Takes a few seconds; does nothing to sharp images.' : 'For Logo, Illustration and Outline art.'}
+              {prep.smoothable ? 'For soft photos, screenshots and enlarged copies of logos: works out the flat shapes behind the blur, so it doesn’t trace as a halo around every shape. Takes a few seconds; does nothing to sharp images.' : 'For Logo, Illustration and Outline art.'}
             </span>
           </span>
         </label>
@@ -622,11 +622,11 @@ function Prepare({ settings, set, prep }: { settings: Settings; set: <K extends 
         <label className={`flex items-start gap-2 text-[13px] ${prep.textPreset ? '' : 'opacity-60'}`}>
           <input type="checkbox" className="mt-0.5 accent-[var(--c-accent)]" checked={settings.recogniseText} disabled={!prep.textPreset} onChange={(e) => set('recogniseText', e.target.checked)} />
           <span>
-            Recognise text <span className="field-hint">(experimental)</span>
+            Recognize text <span className="field-hint">(experimental)</span>
             <span className="field-hint block">
               {prep.textPreset
-                ? 'Reads the text (Tesseract, 4 MB) and redraws it in the closest of 108 Google Fonts (7 MB), as outlined shapes. Best on clear text over a flat colour, 18 px and up.'
-                : 'Text comes out as type in the colour presets (Logo, Illustration, Outline art, Poster); this one traces it.'}
+                ? 'Reads the text (Tesseract, 4 MB) and redraws it in the closest of 108 Google Fonts (7 MB), as outlined shapes. Best on clear text over a flat color, 18 px and up.'
+                : 'Text comes out as type in the color presets (Logo, Illustration, Outline art, Poster); this one traces it.'}
             </span>
           </span>
         </label>

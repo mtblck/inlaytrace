@@ -750,7 +750,7 @@ export function Canvas(props: Props) {
                 style={{ cursor: props.picking ? 'crosshair' : 'cell', outline: 'none' }}
                 tabIndex={0}
                 role="application"
-                aria-label={props.picking ? 'Pick a colour. Arrow keys move the crosshair, Enter picks the colour under it.' : 'Fill. Arrow keys move the crosshair, Enter fills under it.'}
+                aria-label={props.picking ? 'Pick a color. Arrow keys move the crosshair, Enter picks the color under it.' : 'Fill. Arrow keys move the crosshair, Enter fills under it.'}
                 onKeyDown={onAimKey}
                 onFocus={() => {
                   setCrossShown(true)

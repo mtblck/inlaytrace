@@ -10,7 +10,7 @@ order: 6
 steps.
 
 One step is one thing you meant to do: a whole node drag, one session in a
-colour picker, one mirror. Adding a background and then choosing its colour are
+color picker, one mirror. Adding a background and then choosing its color are
 two steps.
 
 ## What survives a re-trace
@@ -19,8 +19,8 @@ The document is these parts (`apps/app/src/lib/doc.ts`):
 
 | Part | Holds | On re-trace |
 | --- | --- | --- |
-| `inks` | Colour replacements and removals, keyed by traced colour | Kept |
-| `background` | The background colour, or none | Kept |
+| `inks` | Color replacements and removals, keyed by traced color | Kept |
+| `background` | The background color, or none | Kept |
 | `doc` | Your edited shapes, or nothing | See below |
 | `cleanup` | Clean up's edits to the image | Kept (it's what is traced) |
 | `hidden`, `locked` | Shapes hidden or locked while you edit (by id; setting one detaches `doc`) | Kept with `doc` |

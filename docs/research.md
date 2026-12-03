@@ -26,10 +26,10 @@ browser, and an optional paid "HD" mode behind a server function with a cap.
 
 | Engine | License | Browser | Notes |
 | --- | --- | --- | --- |
-| **VTracer** (visioncortex) | MIT OR Apache-2.0 | Yes (WASM) | Colour + B/W, stacked or cutout shapes, spline/polygon/pixel modes. 1.0.0-alpha.4 (2026-08-29) adds `simplify`, fixed `palette` (OKLab matching), `maxColors`, adaptive threshold, presets. **Best base.** |
+| **VTracer** (visioncortex) | MIT OR Apache-2.0 | Yes (WASM) | Color + B/W, stacked or cutout shapes, spline/polygon/pixel modes. 1.0.0-alpha.4 (2026-08-29) adds `simplify`, fixed `palette` (OKLab matching), `maxColors`, adaptive threshold, presets. **Best base.** |
 | `vtracer-wasm` (jsscheller) | MIT | Yes, ESM | 0.1.0, ~59 KB gzipped wasm, wraps the older 0.8.8 engine — classic settings only. Fastest way to start. |
 | `@visioncortex/vtracer` | MIT OR Apache-2.0 | **No, as published** | Official 1.0 package loads its wasm with `fs.readFileSync` (Node only). Rebuild the repo's crate with `wasm-pack --target web` to get 1.0 features in the browser. |
-| Potrace / `esm-potrace-wasm` | **GPL-2.0** | Yes | B/W only (colour via posterize + layering). Smooth curves. Bundling it into the client makes the shipped bundle GPL. Avoid unless the repo goes GPL, or run it server-side. |
+| Potrace / `esm-potrace-wasm` | **GPL-2.0** | Yes | B/W only (color via posterize + layering). Smooth curves. Bundling it into the client makes the shipped bundle GPL. Avoid unless the repo goes GPL, or run it server-side. |
 | imagetracerjs | Unlicense | Yes | Unmaintained since 2020; noisier, larger output than VTracer. |
 | Open Vectorizer (vardirhq) | MIT | Yes (Rust/WASM, ~150 KB) | New. Sub-pixel edges via anti-aliasing, recovers real `<circle>/<rect>/<ellipse>`. Logos only, no gradients, 2048 px cap. *npm availability unverified.* Worth a look as a second "geometric" engine. |
 | AutoTrace | GPL / LGPL | No maintained WASM | Has **centerline** tracing (useful for line art / plotters). Server-side only. |
@@ -77,7 +77,7 @@ and **`@imgly/vectorizer`** (AGPL-3.0).
 
 | Service | Price | Notes |
 | --- | --- | --- |
-| **Recraft Vectorize** | $0.01/image | Direct, or via fal / Picsart. 256–4096 px. No colour-count control. Inputs train their models by default (opt-out). Cheapest good option. |
+| **Recraft Vectorize** | $0.01/image | Direct, or via fal / Picsart. 256–4096 px. No color-count control. Inputs train their models by default (opt-out). Cheapest good option. |
 | **Vectorizer.ai** | $0.05–0.20/image | Most controls (`max_colors`, palette, stacked/cutout, SVG/EPS/PDF/DXF). Free watermarked `test` mode for building the integration. Commercial terms *unverified*. |
 | fal StarVector | ~$0.10/MP | Icons only. |
 | Adobe Image Trace API | Beta, enterprise-ish | Not realistic for a hobby project. |
@@ -99,10 +99,10 @@ The good server tools (Vectorizer.ai, Vector Magic, vectorizer.io) charge for
 downloads; the free browser tools (SVGcode, VTracer's demo) have thin controls
 and no palette editing. Nothing surveyed offered:
 
-1. **Free + private** with an editable palette and region recolour — images never leave the device.
+1. **Free + private** with an editable palette and region recolor — images never leave the device.
 2. **A real diff view** — split slider or overlay with a per-pixel error heatmap.
 3. **Live complexity budget** — path, node and byte counts as you drag, with a target file size.
-4. **Per-colour layer export** — one group or file per colour, for screen printing and vinyl cutting.
+4. **Per-color layer export** — one group or file per color, for screen printing and vinyl cutting.
 5. **Purpose presets** — logo, line art, pixel art, poster/photo; centerline for line art.
 
 ## Recommended architecture

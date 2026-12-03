@@ -65,7 +65,7 @@ describe('fitting', () => {
       expect(Math.hypot(...colorAt(fit.gradient, x, y).map((v, k) => v - mix(SKY_TOP, SKY_LOW, (x + y) / 98)[k]))).toBeLessThan(2)
   })
 
-  it('finds a radial gradient and its centre', () => {
+  it('finds a radial gradient and its center', () => {
     const xs: number[] = []
     const ys: number[] = []
     const cs: Rgb[] = []
@@ -193,7 +193,7 @@ describe('faint shading', () => {
     expect(r.paths.map((p) => p.fill).sort()).toEqual(['#162133', '#ebebed', '#fdfdfe'])
   })
 
-  it('keeps every colour when told to (your own palette)', () => {
+  it('keeps every color when told to (your own palette)', () => {
     const r = trace(image(W, H, vignette), W, H, { ...opts, faint: false })
     expect(new Set(r.paths.map((p) => p.fill)).size).toBeGreaterThan(2)
   })

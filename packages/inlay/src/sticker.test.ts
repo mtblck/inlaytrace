@@ -87,7 +87,7 @@ describe('sticker', () => {
     expect(back.x1 - cut.x1).toBeCloseTo(4, 0)
   })
 
-  it('makes a circle round the art', () => {
+  it('makes a circle around the art', () => {
     const s = sticker(square, { shape: 'circle', margin: 10 })
     const b = bounds(s.backing.d)
     // The square's half-diagonal is 50√2 ≈ 70.7.

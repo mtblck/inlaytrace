@@ -12,16 +12,16 @@ re-traces within about 120 ms of the last change.
 
 | Preset | For | Tracer | Defaults |
 | --- | --- | --- | --- |
-| **Logo** | Few flat colours, crisp corners | Inlay | 8 colours, specks 8 px, smoothing 1.5, corners 45° |
-| **Illustration** | More colours, smooth curves | Inlay | 24 colours, specks 4 px, smoothing 1, corners 60° |
-| **Outline art** | Drawn outlines kept as editable lines | Inlay, with lines as strokes | 24 colours, specks 4 px, smoothing 1, corners 60° |
-| **Line art** | Ink drawings and scans, one colour | Inlay | Threshold Auto, specks 6 px, smoothing 1.5, corners 45° |
+| **Logo** | Few flat colors, crisp corners | Inlay | 8 colors, specks 8 px, smoothing 1.5, corners 45° |
+| **Illustration** | More colors, smooth curves | Inlay | 24 colors, specks 4 px, smoothing 1, corners 60° |
+| **Outline art** | Drawn outlines kept as editable lines | Inlay, with lines as strokes | 24 colors, specks 4 px, smoothing 1, corners 60° |
+| **Line art** | Ink drawings and scans, one color | Inlay | Threshold Auto, specks 6 px, smoothing 1.5, corners 45° |
 | **Centerline** | Single strokes for plotters and engraving | Inlay (skeleton) | Threshold Auto, specks 4 px, smoothing 1.5, corners 45°, stroke width measured |
-| **Poster** | Photos flattened into colour bands | Inlay (quantized palette) | 24 colours, specks 8 px, smoothing 1, corners 90°, stacked |
-| **Pixel art** | Hard edges, nothing smoothed | Inlay (pixel staircase) | Its exact colours (up to 32); on an image that isn't pixel art (its top colours cover under 90% of it), clustered colours as Poster picks them. No speck filter, up to 4096 px |
+| **Poster** | Photos flattened into color bands | Inlay (quantized palette) | 24 colors, specks 8 px, smoothing 1, corners 90°, stacked |
+| **Pixel art** | Hard edges, nothing smoothed | Inlay (pixel staircase) | Its exact colors (up to 32); on an image that isn't pixel art (its top colors cover under 90% of it), clustered colors as Poster picks them. No speck filter, up to 4096 px |
 
 **A photo gets a suggestion.** When an image opens on another preset and looks
-like a photo (it takes more than 30 colours, at 4 bits a channel, to cover 90% of
+like a photo (it takes more than 30 colors, at 4 bits a channel, to cover 90% of
 it drawn at 96 px), a line under the presets suggests Poster, with a button to
 switch. It never switches by itself, and once you pick a preset for that image
 it doesn't come back.
@@ -32,8 +32,8 @@ Optional steps run before tracing, in your browser:
 
 - **Remove the background**: U²-Net finds the subject and everything else
   becomes transparent, so it isn't traced. Best on photos and product shots;
-  logos on a plain background usually don't need it (removing that colour in
-  Edit → Colours is exact).
+  logos on a plain background usually don't need it (removing that color in
+  Edit → Colors is exact).
 - **Upscale 4× with AI** (images under 512 px): Real-ESRGAN rebuilds a small,
   blurry image at four times the size, with sharper edges, before tracing.
 - **Trace at 2× for fine detail** (images 512 px and up, below 2048 px): the
@@ -43,51 +43,51 @@ Optional steps run before tracing, in your browser:
   bigger (about 3×).
 - **Remove blur** (Logo, Illustration, Outline art): for a soft photo,
   screenshot or enlarged copy of a logo. Blurred, each edge is a ramp, and the
-  ramp's middle traces as a band of an in-between colour round every shape (a
+  ramp's middle traces as a band of an in-between color around every shape (a
   pale halo between a navy outline and white paper); thin lines fade into
   their ramps and drop out. This measures how blurred the image is, place by
-  place, finds the few flat colours it is made of, and works out the flat
+  place, finds the few flat colors it is made of, and works out the flat
   shapes that, blurred the same way, would look like your image. Those are
   what get traced, so shapes meet edge to edge again and thin trim keeps its
-  colour. A colour fringe round the edges (common in phone photos) is taken
+  color. A color fringe around the edges (common in phone photos) is taken
   out on the way. The app suggests it when an image's edges measure soft. Not
   AI. Slower: about 4 s for a megapixel image. Images whose edges are already
-  crisp are left as they are. It is for flat colour: shading and gradients
+  crisp are left as they are. It is for flat color: shading and gradients
   come out as flat areas, line drawings are left as they are, and where the
   blur is very heavy (wider than the details themselves) small details come
   back rounded or not at all.
 - **Smooth painted shading** (Logo, Illustration, Outline art): before the
-  colours are picked, each pixel is averaged with nearby pixels of a similar
-  colour only (a bilateral filter), so brush and JPEG noise inside a shadow
-  evens out while the edges between colours stay sharp. Without it, a painted
-  shadow traces as flecks of the two nearest colours. On a painted film poster
+  colors are picked, each pixel is averaged with nearby pixels of a similar
+  color only (a bilateral filter), so brush and JPEG noise inside a shadow
+  evens out while the edges between colors stay sharp. Without it, a painted
+  shadow traces as flecks of the two nearest colors. On a painted film poster
   at 2× it made the arm and neck shadows whole shapes, kept the face lines, and
   cut the file from 3.3 MB to 2.1 MB, for about 4 s more. Not AI. Off by default:
   flat art has no noise to remove, and it can soften the finest lines.
 - **Keep painted outlines** (Logo, Illustration, Outline art): before smoothing
-  and picking colours, thin lines darker than both their sides (a black-hat
+  and picking colors, thin lines darker than both their sides (a black-hat
   filter) are darkened, so a faint painted line labels apart from what it
   parts. Only lines that run a while: short dark marks are texture. On the
   painted poster at 2× it brought back the mouth, eyes, brows and jaw lines,
   for twice the paths (2.1 to 3.6 MB with smoothing). The lines it finds are kept through smoothing and the
-  clean-up after labelling, so a dark outline between two dark areas (the
+  clean-up after labeling, so a dark outline between two dark areas (the
   poster's trousers on a dark background) stays and keeps them apart. One line
   often labels as a few dark shades along its length; its pieces join each
   other (never what the line parts), which took 9–15% off the file on crops of
   the poster, at 1× and 2×. Not AI. Off by default.
-- **Recognise text** (experimental): Tesseract finds and reads the text, then
+- **Recognize text** (experimental): Tesseract finds and reads the text, then
   each block of text is matched to the closest of 108 Google Fonts
   families (467 styles) by drawing the same words in every one and keeping the
   best overlap. The words come out as outlined glyph shapes in that font, at
-  the measured size and colour, like *Create Outlines* in Illustrator, and the
+  the measured size and color, like *Create Outlines* in Illustrator, and the
   tracer draws the rest of the image without them. A block that matches no
   font well (custom lettering, a script logo, text the OCR misread) stays
   traced, and so does text on a busy background, which can't be painted out
-  cleanly. Works best on clear text over a flat colour, 18 px tall and up: on a
+  cleanly. Works best on clear text over a flat color, 18 px tall and up: on a
   benchmark of 60 images it picked the right family 56 times and the weight
   54, with the size within about 1%, but small text in a damaged JPEG is often
-  a lookalike. The text shapes are ordinary shapes: recolour, edit or delete
-  them like any other. Only in the colour presets (Logo, Illustration, Outline
+  a lookalike. The text shapes are ordinary shapes: recolor, edit or delete
+  them like any other. Only in the color presets (Logo, Illustration, Outline
   art, Poster): Line art keeps to one ink, and Centerline and Pixel art trace
   text as usual.
 
@@ -99,35 +99,35 @@ when you change preset.
 
 ## Settings
 
-**Colours** (2–64): the cap on palette colours. Fewer means a smaller file. Set
-it a little *above* the number of colours you see: anti-aliased edge shades
-compete for slots, and with too low a cap two real colours merge into one.
-Flat art stops at the colours it has, so the cap only matters on painted art,
+**Colors** (2–64): the cap on palette colors. Fewer means a smaller file. Set
+it a little *above* the number of colors you see: anti-aliased edge shades
+compete for slots, and with too low a cap two real colors merge into one.
+Flat art stops at the colors it has, so the cap only matters on painted art,
 where a background with more shades than the cap takes every slot: at 16 on a
-painted film poster, skin had no colour of its own and split between the white
+painted film poster, skin had no color of its own and split between the white
 shirt and a dark tan, in ragged patches. Illustration's 24 gave it skin and its
 shadow (about 6% more file).
 
-**Greys only** (Poster, Illustration): trace in shades of grey instead of
-colours, like Illustrator's Grayscale mode, for laser engraving, one-colour
-print or a black-and-white photo. Each pixel becomes the grey of its own
-lightness (OKLab L) before the palette is picked, so *Colours* becomes
-*Greys*: how many shades, white and black included. Two colours of the same
-lightness, such as a mid red and a mid green, become one grey. Off with *Use my
-colours*, whose colours are traced as they are. Kept when you change preset.
+**Grays only** (Poster, Illustration): trace in shades of gray instead of
+colors, like Illustrator's Grayscale mode, for laser engraving, one-color
+print or a black-and-white photo. Each pixel becomes the gray of its own
+lightness (OKLab L) before the palette is picked, so *Colors* becomes
+*Grays*: how many shades, white and black included. Two colors of the same
+lightness, such as a mid red and a mid green, become one gray. Off with *Use my
+colors*, whose colors are traced as they are. Kept when you change preset.
 In the package it's the `grayscale` option.
 
-**Use my colours** (Logo, Illustration, Outline art, Poster): trace with only
-colours you choose, such as vinyl stock, embroidery threads, screen-print inks
-or brand colours. Paste hex codes into the box (commas, spaces, semicolons or
+**Use my colors** (Logo, Illustration, Outline art, Poster): trace with only
+colors you choose, such as vinyl stock, embroidery threads, screen-print inks
+or brand colors. Paste hex codes into the box (commas, spaces, semicolons or
 new lines; the `#` is optional) and press *Add*, or use the eyedropper beside
-it to add a colour from the image. Each pixel takes the nearest of your
-colours, and anti-aliased edge pixels that mix two of them are split between
-the two, so shapes are found with your colours, not traced in the image's and
-recoloured afterwards (which is what *Replace* and *Merge* do). While it's on,
-*Colours* is hidden, gradients are off (their stops come from the image),
-*Target size* doesn't try fewer colours, and text set as type takes the
-nearest of your colours too. Up to 64. The list is kept when you change preset
+it to add a color from the image. Each pixel takes the nearest of your
+colors, and anti-aliased edge pixels that mix two of them are split between
+the two, so shapes are found with your colors, not traced in the image's and
+recolored afterwards (which is what *Replace* and *Merge* do). While it's on,
+*Colors* is hidden, gradients are off (their stops come from the image),
+*Target size* doesn't try fewer colors, and text set as type takes the
+nearest of your colors too. Up to 64. The list is kept when you change preset
 or open another image, and switching it off keeps it for next time.
 
 **Ink is** (Line art, Centerline): *Dark on light* or *Light on dark*. Line art keeps one
@@ -135,19 +135,19 @@ side and makes the rest transparent; *Light on dark* inverts first. It's chosen
 automatically when the image's border is dark, which turns a white logo on black
 into black shapes on transparent in one step.
 
-**Ink threshold** (Line art, Centerline): which grey counts as ink. *Auto* (the
-default) splits ink from paper by the image's own shades, so coloured ink
+**Ink threshold** (Line art, Centerline): which gray counts as ink. *Auto* (the
+default) splits ink from paper by the image's own shades, so colored ink
 works as well as black. *Manual* sets the level yourself (1–254). *Uneven
 light* compares each pixel with its surroundings instead, for photos of paper.
 
 **Stroke width** (Centerline, Auto or 0.5–24 px): Centerline draws each line
-of ink as one stroke down its middle, rather than the outline round it, which
+of ink as one stroke down its middle, rather than the outline around it, which
 is what a pen plotter, a laser engraving a single line, or a cutting plotter
 with a pen wants. *Auto* uses the width measured from the ink (shown beside
 it); set it to your pen or bit and the strokes keep their path. Widths are in
 the traced image's pixels, like every other setting. Where lines cross or
 branch, strokes that carry straight on stay one stroke, so the pen lifts less.
-Strokes can be recoloured, moved, scaled (their width scales with them) and
+Strokes can be recolored, moved, scaled (their width scales with them) and
 node-edited like shapes; *Mirror* works on filled shapes only, so it's off for
 them. A 2048 px drawing with thick ink traces in about 1.5 s.
 
@@ -178,7 +178,7 @@ is told apart from a tight curve.
 that is a circle, an ellipse, a rectangle, a rounded rectangle or a regular
 polygon is drawn as that exact shape, with true right angles and equal sides,
 instead of curves fitted to its pixels. Only outlines that follow the shape
-closely all the way round count, and only those with a single colour round
+closely all the way round count, and only those with a single color round
 them (a circle overlapping another shape stays fitted). Turn it off to keep
 every outline as traced.
 
@@ -186,22 +186,22 @@ every outline as traced.
 outlines of a flat illustration become single lines of even width down their
 middle (stroked paths with round ends), instead of thin filled rings, and the
 fills either side meet under each line's middle, so nothing shows through if
-you move or thin a line. A colour counts as lines when it stands out from the
+you move or thin a line. A color counts as lines when it stands out from the
 paper and at least 30% of it is in thin, long parts (up to 8 px wide); an
 outline that runs into a solid area of the same ink still counts. Its
 anti-aliased edges and any darker shade a lossy save left along it join the
 line. Each connected piece is then measured, and only the long ones (eight
-times as long as wide) near the colour's usual width become lines, at that
+times as long as wide) near the color's usual width become lines, at that
 width: small lettering (under 2.5 px), short marks, dots and a heading in the
-same ink stay shapes, since a centreline can't follow letters well. The widths
+same ink stay shapes, since a centerline can't follow letters well. The widths
 grow with the image when it was upscaled for tracing. On the outline test
 illustration it is as accurate as Illustration (2.06% of pixels wrong against
-2.01%) with a quarter fewer nodes and a 30% smaller file. The lines can be recoloured, moved and node-edited like
+2.01%) with a quarter fewer nodes and a 30% smaller file. The lines can be recolored, moved and node-edited like
 Centerline's strokes, and as with Centerline, *Mirror* is off.
 
 **Shapes** (Poster only): *Stacked* draws each shape whole, larger shapes
 first, so smaller ones sit on top, and each shape also reaches under the
-neighbours drawn after it, so no hairline seam shows where two shapes meet
+neighbors drawn after it, so no hairline seam shows where two shapes meet
 (on photos, 12% closer to the photo, for about a third more path data). *Cut out* gives every shape holes where others sit,
 so none overlaps (for vinyl and screen print layers). Both look the same, and
 both share every edge exactly.
@@ -209,11 +209,11 @@ both share every edge exactly.
 **Gradients** (Illustration and Outline art, stacked): soft shading, which a
 palette would split into bands of flat tints, is traced as one shape filled
 with a linear or radial gradient, when the gradient fits it far better than
-a flat colour. On a test drawing of a shaded sky, hill and ball that took the
+a flat color. On a test drawing of a shaded sky, hill and ball that took the
 error from 32.5% of pixels wrong to 0.19%, with 6 shapes instead of 20.
-A shaded shape's colour in the palette is its average: replacing that colour
+A shaded shape's color in the palette is its average: replacing that color
 fills the shape flat in the new one. *Cut out* turns gradients off, as
-cutters can only cut flat colour.
+cutters can only cut flat color.
 
 ## Target size
 
@@ -221,18 +221,18 @@ Under the settings, *Target size*: type a size in KB and press *Find
 settings*. The app traces the image again and again, starting from the current
 settings, and each time takes whichever change costs the least accuracy for
 the bytes it saves: smoother curves (+0.5 smoothing), a bigger speck filter, or
-one colour fewer (bigger steps while the file is far over). It stops once the
+one color fewer (bigger steps while the file is far over). It stops once the
 file fits, or after 30 traces. Then it says what it chose and what it cost, and
 nothing changes until you press *Use these settings*.
 
-Size is the optimised SVG, exactly as exported. Accuracy is the average
-difference per colour channel (0–255) between the trace, drawn back, and your
+Size is the optimized SVG, exactly as exported. Accuracy is the average
+difference per color channel (0–255) between the trace, drawn back, and your
 image. The search runs in a worker of its own, so the preview keeps tracing
 while it works; *Stop* ends it.
 
 On the sample badge (4.3 KB), asking for 3.9 KB raised smoothing from 1.5 to 2:
 3.9 KB, average error 2.5 → 2.6. On a 600 px photo with Poster (145 KB), asking
-for 60 KB took 16 traces and 10 s: 52 KB with 15 colours, specks 24 px and
+for 60 KB took 16 traces and 10 s: 52 KB with 15 colors, specks 24 px and
 smoothing 3, error 10.7 → 13.7. When nothing fits, it offers the smallest trace
 it found.
 
@@ -245,6 +245,6 @@ enlarges them up to 2×, capped at 2048 px. The panel says when it happens. See
 
 ## Changing settings after editing
 
-Colour edits survive a re-trace. Shape edits (nodes, deletes, mirror) can't, so
+Color edits survive a re-trace. Shape edits (nodes, deletes, mirror) can't, so
 once you've made one, changing a trace setting asks first. See
 [Undo and the edit model](undo-and-edits.md).

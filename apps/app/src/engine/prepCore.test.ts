@@ -39,7 +39,7 @@ describe('upscale tiling', () => {
 })
 
 describe('background model', () => {
-  it('normalises the input as rembg does: by the brightest value, then ImageNet mean and deviation', () => {
+  it('normalizes the input as rembg does: by the brightest value, then ImageNet mean and deviation', () => {
     const px = new Uint8ClampedArray(2 * 2 * 4).fill(255)
     px.set([0, 0, 0, 255], 0)
     const input = u2Input(px, 2)

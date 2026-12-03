@@ -2,18 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { swatchColors, swatchFile, toAse, toCss, toGpl } from './swatches'
 
 describe('swatchColors', () => {
-  it('lists colours as drawn, in paint order, background first, each once', () => {
+  it('lists colors as drawn, in paint order, background first, each once', () => {
     expect(swatchColors([{ fill: '#FF0000' }, { fill: '#00ff00' }, { fill: '#ff0000' }], '#fff')).toEqual(['#ffffff', '#ff0000', '#00ff00'])
     expect(swatchColors([{ fill: '#123456' }])).toEqual(['#123456'])
   })
-  it('lists a gradient shape by the colours it draws, its stops', () => {
+  it('lists a gradient shape by the colors it draws, its stops', () => {
     const gradient = { stops: [{ color: '#ff0000' }, { color: '#0000ff' }] }
     expect(swatchColors([{ fill: '#800080', gradient }, { fill: '#00ff00' }])).toEqual(['#ff0000', '#0000ff', '#00ff00'])
   })
 })
 
 describe('GIMP palette', () => {
-  it('has the header and one line per colour, named by hex', () => {
+  it('has the header and one line per color, named by hex', () => {
     expect(toGpl(['#1d3557', '#ffffff'], 'logo\nbad')).toBe('GIMP Palette\nName: logo bad\nColumns: 0\n#\n 29  53  87\t#1d3557\n255 255 255\t#ffffff\n')
   })
 })

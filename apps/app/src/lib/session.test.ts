@@ -26,7 +26,7 @@ describe('restoring a saved session', () => {
     expect(checkEdits('x')).toEqual({ inks: { recolor: {}, removed: [] }, doc: null, background: null })
     const e = checkEdits({
       inks: { recolor: { '#ff0000': '#00ff00', '#00ff00': 'red"/><script>' }, removed: ['#0000ff', 7] },
-      background: 'not a colour',
+      background: 'not a color',
       doc: { width: 10, height: 10, paths: [{ id: 'p1', d: 'M0 0L1 1Z', fill: '#ff0000' }, { id: 2 }] },
     })
     expect(e.inks).toEqual({ recolor: { '#ff0000': '#00ff00' }, removed: ['#0000ff'] })
@@ -88,7 +88,7 @@ describe('groups in a saved session', () => {
     expect(checkEdits({ ...base, doc: null, locked: 'p1' })).not.toHaveProperty('locked')
   })
 
-  it('gives a shape its own fill, stepping off a colour that has been replaced or removed', () => {
+  it('gives a shape its own fill, stepping off a color that has been replaced or removed', () => {
     const inks = { recolor: { '#ff0000': '#0000ff' }, removed: ['#00ff00'] }
     expect(ownFill('#123456', inks)).toBe('#123456')
     expect(ownFill('#ff0000', inks)).toBe('#ff0001')

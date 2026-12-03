@@ -1414,7 +1414,7 @@ export default function App() {
     : status.kind === 'tracing'
       ? 'Tracing'
       : (status.kind === 'done' || status.kind === 'opened') && !fresh && optimized?.trace !== trace
-        ? 'Optimising'
+        ? 'Optimizing'
         : null
   // Numbers come only from the optimised file. While a drag or a sweep keeps
   // changing the SVG, the last optimised numbers stay up rather than measuring
@@ -1508,7 +1508,7 @@ export default function App() {
     const sy = size.height / doc!.height
     const objects = objectFiles(doc!, edits.inks, source!.name)
     if (!objects.length) {
-      setObjectsError('Nothing to export: every shape is the background or a hidden colour.')
+      setObjectsError('Nothing to export: every shape is the background or a hidden color.')
       return
     }
     setObjectsError(null)
@@ -1934,7 +1934,7 @@ export default function App() {
                 <div className="relative min-h-0 flex-1">
                   {picking && (
                     <div role="status" className="absolute top-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-md border border-rule bg-paper px-3 py-2 text-[13px] shadow-md" data-picking={picking.target}>
-                      <span>Click the image to pick a colour from the original.</span>
+                      <span>Click the image to pick a color from the original.</span>
                       {screenDropper && (
                         <button className="text-ink-muted underline-offset-2 hover:text-ink hover:underline" onClick={pickFromScreen}>
                           Pick from screen
@@ -2300,8 +2300,8 @@ export default function App() {
               </dl>
               <p className="num mb-3 min-h-[1.25em]" aria-live="polite">
                 {status.kind === 'tracing' && 'Tracing…'}
-                {status.kind === 'done' && `Traced in ${status.ms.toLocaleString()} ms${fresh ? '' : ', optimising…'}`}
-                {status.kind === 'opened' && `Opened the SVG${fresh ? '' : ', optimising…'}`}
+                {status.kind === 'done' && `Traced in ${status.ms.toLocaleString()} ms${fresh ? '' : ', optimizing…'}`}
+                {status.kind === 'opened' && `Opened the SVG${fresh ? '' : ', optimizing…'}`}
                 {status.kind === 'error' && <span className="text-accent">{status.message}</span>}
               </p>
               <div className="grid grid-cols-2 gap-2">
@@ -2309,7 +2309,7 @@ export default function App() {
                   Download SVG
                 </button>
                 {workMode !== 'edit' && (
-                  <button className="btn hidden lg:inline-flex" disabled={!trace} onClick={() => chooseMode('edit')} title="Fix the shapes before you download: recolour, move, reshape, mirror">
+                  <button className="btn hidden lg:inline-flex" disabled={!trace} onClick={() => chooseMode('edit')} title="Fix the shapes before you download: recolor, move, reshape, mirror">
                     Edit SVG
                   </button>
                 )}
@@ -2472,13 +2472,13 @@ function OverlayToggle(props: { label: string; on: boolean; color: string; onTog
         {props.label}
       </label>
       {/* The colour swatch waits for a wider screen, so a phone's compare row stays one line. */}
-      <label className="relative hidden h-4 w-4 overflow-hidden rounded-sm border border-rule sm:block" style={{ background: props.color }} title={`${props.label} colour`}>
+      <label className="relative hidden h-4 w-4 overflow-hidden rounded-sm border border-rule sm:block" style={{ background: props.color }} title={`${props.label} color`}>
         <input
           type="color"
           value={props.color}
           onChange={(e) => props.onColor(e.target.value)}
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-          aria-label={`${props.label} overlay colour`}
+          aria-label={`${props.label} overlay color`}
         />
       </label>
     </span>

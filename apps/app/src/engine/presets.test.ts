@@ -77,7 +77,7 @@ describe('presets against the real engine', () => {
     expect(toTraceOptions(settingsFor('lineart')).invert).toBeUndefined()
   })
 
-  it('the colour cap is honoured', () => {
+  it('the color cap is honored', () => {
     const s = { ...settingsFor('illustration'), colors: 3 }
     expect(inksOf(trace(px, w, h, toTraceOptions(s))).length).toBeLessThanOrEqual(3)
   })
@@ -86,7 +86,7 @@ describe('presets against the real engine', () => {
 describe('peak palette', () => {
   const { px } = testCard()
 
-  it('returns the flat colours, not their anti-aliased blends', () => {
+  it('returns the flat colors, not their anti-aliased blends', () => {
     const palette = peakPalette(px, 8)
     // Background, red, blue and the dark outline; the grey edge shade is too rare to count.
     expect(palette).toHaveLength(4)
@@ -180,11 +180,11 @@ describe('Outline art', () => {
   })
 })
 
-describe('your own colours', () => {
+describe('your own colors', () => {
   const { px, w, h } = testCard()
   const mine = ['#111111', '#ffffff', '#cc0000', '#ffcc00', '#0044aa', '#00aa44']
 
-  it('are offered on the colour presets whose palettes are picked', () => {
+  it('are offered on the color presets whose palettes are picked', () => {
     for (const p of PRESETS) expect(canOwnColors(p.id)).toBe(p.id === 'logo' || p.id === 'illustration' || p.id === 'outline' || p.id === 'photo')
   })
 
@@ -197,7 +197,7 @@ describe('your own colours', () => {
     expect(toTraceOptions({ ...s, preset: 'lineart', useOwnColors: true }).palette).toBeUndefined()
   })
 
-  it('turn off gradients, whose stops would bring back the image’s colours', () => {
+  it('turn off gradients, whose stops would bring back the image’s colors', () => {
     // The package turns them off for a given palette; the app mustn't turn them back on.
     expect(toTraceOptions({ ...settingsFor('illustration'), ownColors: mine, useOwnColors: true }).gradients).toBeUndefined()
     const t = trace(px, w, h, toTraceOptions({ ...settingsFor('illustration'), ownColors: mine, useOwnColors: true }))
@@ -205,7 +205,7 @@ describe('your own colours', () => {
   })
 
   for (const id of ['logo', 'illustration', 'outline', 'photo'] as const)
-    it(`trace ${id} in only those colours`, () => {
+    it(`trace ${id} in only those colors`, () => {
       const t = trace(px, w, h, toTraceOptions({ ...settingsFor(id), ownColors: mine, useOwnColors: true }))
       expect(t.paths.length).toBeGreaterThan(0)
       for (const p of t.paths) expect(mine).toContain(p.fill)
@@ -237,14 +237,14 @@ describe('close small gaps (#145)', () => {
   })
 })
 
-describe('greys only (#196)', () => {
-  it('reaches the tracer only on Poster and Illustration, and not with your own colours', () => {
+describe('grays only (#196)', () => {
+  it('reaches the tracer only on Poster and Illustration, and not with your own colors', () => {
     for (const p of PRESETS) expect(!!toTraceOptions({ ...settingsFor(p.id), grayscale: true }).grayscale).toBe(p.id === 'photo' || p.id === 'illustration')
     expect(toTraceOptions(settingsFor('photo')).grayscale).toBeUndefined()
     expect(toTraceOptions({ ...settingsFor('photo'), grayscale: true, ownColors: ['#ff0000', '#ffffff'], useOwnColors: true }).grayscale).toBeUndefined()
   })
 
-  it('traces Poster in greys, as many as the slider says', () => {
+  it('traces Poster in grays, as many as the slider says', () => {
     const { px, w, h } = testCard()
     const t = trace(px, w, h, toTraceOptions({ ...settingsFor('photo'), grayscale: true, colors: 4 }))
     const inks = inksOf(t).map((i) => i.hex)

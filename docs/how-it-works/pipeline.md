@@ -15,7 +15,7 @@ BMP all work; transparency is kept. Nothing leaves the browser.
 
 | Image | What happens | Why |
 | --- | --- | --- |
-| Long edge under 512 px | Upscaled to 1024 px (at most 8×) with smoothing and a blur of half the scale factor | A 146×156 logo has details 2–3 px wide. Traced as-is, every pixel step became a wobble and the anti-aliasing became an extra grey colour. Upscaled and softened, the same logo traces to clean curves. |
+| Long edge under 512 px | Upscaled to 1024 px (at most 8×) with smoothing and a blur of half the scale factor | A 146×156 logo has details 2–3 px wide. Traced as-is, every pixel step became a wobble and the anti-aliasing became an extra gray color. Upscaled and softened, the same logo traces to clean curves. |
 | 512 px to 2048 px | Traced at its own size, or up to 2× (capped at 2048 px, no blur) with *Trace at 2× for fine detail* | The 640 px sample already traced accurately. On a painted 820 × 1162 poster, faces' 1 px lines were lost as specks at its own size and kept at 2×, for about 2.5× the time and 3× the file. |
 | Long edge over 2048 px | Downscaled to 2048 px | Keeps traces around a second. Pixel art allows 4096 px. |
 
@@ -39,12 +39,12 @@ which the unit tests also call, so the tests and the app can't drift apart:
   ramps don't trace as halos.
   With *Smooth painted shading*, the pixels first go through an edge-preserving
   (bilateral) filter, `smoothShading` in `packages/inlay/src/smooth.ts`, so a
-  painted shadow's noise doesn't break it into flecks of two colours. With
+  painted shadow's noise doesn't break it into flecks of two colors. With
   *Keep painted outlines*, `boostLines` (same file) darkens faint drawn lines
-  before that, so they don't label as the colours on either side, and marks
+  before that, so they don't label as the colors on either side, and marks
   them so smoothing leaves them be and the sliver clean-up folds a piece of
   a line only into another piece of a line.
-- **Pixel art** → Inlay with the image's exact colours, keeping every pixel.
+- **Pixel art** → Inlay with the image's exact colors, keeping every pixel.
 - **Poster** → Inlay with a [quantized palette](palettes.md) and stacked shapes.
 
 For line art with **Light on dark**, the worker inverts the pixels first, since
@@ -63,10 +63,10 @@ what the tracers emit before it becomes markup (see
 draws three layers: the original, the vector exactly as it will export, and an
 overlay for selection, nodes and the mirror axis or turn.
 
-## 5. Optimise in the background
+## 5. Optimize in the background
 
 300 ms after the last change, the worker runs SVGO (`preset-default`,
 multipass, two decimals). The Paths, Nodes and Size figures come from that
-optimised file, not the raw trace: before this, the panel showed 41 KB for a
+optimized file, not the raw trace: before this, the panel showed 41 KB for a
 file that downloaded at 31 KB. SVGO is about 200 KB gzipped, so it loads on
 first use, not with the page.

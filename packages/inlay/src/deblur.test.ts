@@ -75,7 +75,7 @@ describe('deblur', () => {
     expect([...deblur(crisp, W, H)]).toEqual([...crisp])
   })
 
-  it('turns a blurred edge back into a step, with no halo of the colour between', () => {
+  it('turns a blurred edge back into a step, with no halo of the color between', () => {
     const before = row(art(2.5), 24)
     const after = row(deblur(art(2.5), W, H), 24)
     // Pixels across the box's left edge that are nearer the grey than the navy or the pale.
@@ -88,7 +88,7 @@ describe('deblur', () => {
     expect(after.slice(108, W).every((v) => Math.abs(v - GREY[0]) < 8)).toBe(true)
   })
 
-  it('makes every area one flat colour', () => {
+  it('makes every area one flat color', () => {
     const out = deblur(art(2.5), W, H)
     const seen = new Set<number>()
     for (let y = 4; y < H - 4; y++) for (const x of [8, 40, 68, 90, 130]) seen.add(out[(y * W + x) * 4]!)
@@ -114,7 +114,7 @@ describe('deblur', () => {
     expect(Math.abs(crossing(row(deblur(art(3), W, H), 24), 10) - 20.5)).toBeLessThan(1)
   })
 
-  it('takes out a colour fringe', () => {
+  it('takes out a color fringe', () => {
     // Red 2 px to the right: every pale edge has a cyan rim on one side and a red one on the other.
     const fringed = art(2.5, { redShift: 2 })
     const rim = (px: Uint8ClampedArray) => {
@@ -148,7 +148,7 @@ describe('deblur', () => {
     for (let p = 0; p < W * H; p++) expect(out[p * 4 + 3]).toBe(px[p * 4 + 3])
   })
 
-  it('leaves alone an image it finds no flat colours in', () => {
+  it('leaves alone an image it finds no flat colors in', () => {
     // A soft gradient with one blurred edge: nothing to solve for.
     const px = new Uint8ClampedArray(W * H * 4)
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) px.set([x * 2, x * 2, x * 2, 255], (y * W + x) * 4)

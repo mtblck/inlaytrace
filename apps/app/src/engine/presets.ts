@@ -106,12 +106,12 @@ function defaultsOf(id: PresetId): Preset['defaults'] {
 }
 
 export const PRESETS: Preset[] = [
-  { id: 'logo', label: 'Logo', hint: 'Few flat colours, crisp corners', defaults: defaultsOf('logo') },
-  { id: 'illustration', label: 'Illustration', hint: 'More colours, smooth curves', defaults: defaultsOf('illustration') },
+  { id: 'logo', label: 'Logo', hint: 'Few flat colors, crisp corners', defaults: defaultsOf('logo') },
+  { id: 'illustration', label: 'Illustration', hint: 'More colors, smooth curves', defaults: defaultsOf('illustration') },
   { id: 'outline', label: 'Outline art', hint: 'Drawn outlines kept as editable lines', defaults: defaultsOf('outline') },
-  { id: 'lineart', label: 'Line art', hint: 'Ink drawings and scans, one colour', defaults: defaultsOf('lineart') },
+  { id: 'lineart', label: 'Line art', hint: 'Ink drawings and scans, one color', defaults: defaultsOf('lineart') },
   { id: 'centerline', label: 'Centerline', hint: 'Single strokes for plotters and engraving', defaults: defaultsOf('centerline') },
-  { id: 'photo', label: 'Poster', hint: 'Photos flattened into colour bands', defaults: defaultsOf('photo') },
+  { id: 'photo', label: 'Poster', hint: 'Photos flattened into color bands', defaults: defaultsOf('photo') },
   { id: 'pixel', label: 'Pixel art', hint: 'Hard edges, nothing smoothed', defaults: defaultsOf('pixel') },
 ]
 
