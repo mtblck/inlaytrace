@@ -41,17 +41,20 @@ Current results:
 | --- | --- | --- | --- | --- | --- | --- |
 | Logo | shared edges, exact shapes | 0.54% | 0.75% | 12/12 | 181 | 5.6 KB |
 | Illustration | shared edges, exact shapes, stacked | 0.49% | 0.70% | 12/12 | 195 | 6.4 KB |
-| Poster | shared edges, quantized, stacked | 3.19% | 4.05% | 9/12 | 1280 | 44.3 KB |
+| Poster | shared edges, quantized, stacked | 0.81% | 1.80% | 12/12 | 731 | 23.0 KB |
 
 Exact shapes (#37) took Logo from 0.70% / 177 nodes and Illustration from
 0.59% / 201: the badge's big disc is now a true circle rather than four fitted
 curves. The sun overlaps the mountains, so its outline isn't one closed edge and
 stays fitted.
 
-Poster scored 1.13% / 948 nodes / 24.4 KB here when VTracer traced it. It's
-worse on this badge now because it's the wrong preset for one: a quantized
-palette spends colors on the anti-aliased edges that Logo's histogram peaks
-ignore. Poster is judged on photos, below.
+Poster scored 1.13% / 948 nodes / 24.4 KB here when VTracer traced it. It
+still takes four times Logo's nodes, because it's the wrong preset for a
+badge: a quantized palette spends colors on the anti-aliased edges that
+Logo's histogram peaks ignore. (It was 3.19%, 9/12 regions and 1280 nodes
+until specks stopped joining a far color over a near one and blotched close
+clusters were settled into one; see the design notes, "Poster's outlines came
+out jagged".) Poster is judged on photos, below.
 
 Then two symmetric marks drawn for the test (`scripts/fixtures/emblem.svg`, a
 mirror-symmetric shield, and `pinwheel.svg`, five-fold with no mirror axis) go
@@ -97,12 +100,12 @@ the badge's measure; here a pixel is wrong past 24:
 | Illustration | 2.03% | 20/20 | 7/7 | 216 | 21 | 6.3 KB |
 | Outline art | 2.07% | 20/20 | 7/7 | 195 | 15 | 5.9 KB |
 | Line art | 13.36% | 13/20 | 6/7 | 128 | 6 | 3.7 KB |
-| Poster | 2.62% | 12/20 | 5/7 | 614 | 53 | 20.2 KB |
+| Poster | 1.84% | 19/20 | 10/7 | 965 | 79 | 27.4 KB |
 
 Before the outline fixes Logo and Illustration were 13.0% wrong here: the
 fills weren't in the palette and the outlines dissolved into the paper. Line
 art draws only the ink, so the fills count against it, and so do the regions
-it leaves white. Poster loses pale fills and breaks two lines.
+it leaves white. Poster loses one region and breaks lines into 10 pieces for 7 drawn.
 
 Then the same outlines meeting (`scripts/fixtures/junctions.svg`: a T, a Y, an
 X, a box with a cross, a box drawn with a gap, and three dashes, 8 pieces as
@@ -168,7 +171,7 @@ union, at 1×):
 | Logo, stacked | 0.18% | 8/8 | 8/8 | 52 | 1.5 KB |
 | Illustration (stacked) | 0.18% | 8/8 | 8/8 | 53 | 1.5 KB |
 | Illustration, cut out | 0.18% | 8/8 | 3/8 | 88 | 2.2 KB |
-| Poster | 1.13% | 8/8 | 2/8 | 288 | 6.4 KB |
+| Poster | 0.66% | 8/8 | 2/8 | 198 | 5.0 KB |
 
 Cut out, only the three shapes nothing covers are whole. Stacked flat art
 (#146) completes the moon, the disc, the crescent's disc, the square under the
@@ -188,7 +191,7 @@ shade is one shape with a gradient again:
 | Logo | 32.84% | 6/8 | 222 | 13 | 6.6 KB |
 | Illustration (stacked, gradients) | 0.19% | 8/8 | 61 | 6 | 2.2 KB |
 | Illustration, cut out (flat) | 32.50% | 7/8 | 414 | 20 | 12.7 KB |
-| Poster | 0.85% | 8/8 | 1540 | 37 | 50.1 KB |
+| Poster | 0.82% | 8/8 | 1512 | 37 | 49.0 KB |
 | Poster, gradients | 0.76% | 8/8 | 93 | 7 | 3.7 KB |
 
 Every drawing above arrives as JPEG. The badge and three fixtures saved as PNG
@@ -221,12 +224,13 @@ with the photo, as the mean per-channel difference (0–255).
 
 | Average of 3 photos | Mean error | Paths | Nodes | Size | Time |
 | --- | --- | --- | --- | --- | --- |
-| VTracer (Poster before) | 14.27 | 511 | 9,164 | 212.6 KB | 510 ms |
-| Inlay (Poster now) | 11.83 | 222 | 4,474 | 148.7 KB | 607 ms |
+| VTracer (Poster before) | 14.27 | 511 | 9,164 | 212.6 KB | 374 ms |
+| Inlay (Poster now) | 9.21 | 222 | 6,177 | 194.0 KB | 510 ms |
 
-Inlay is closer on every photo (14.04 → 12.89 on the cat, 13.79 → 13.63 on the
-coffee cup, 14.98 → 8.96 on the rocket), with fewer paths and a smaller file on
-each; it's about 20% slower. `VARIANTS=more,noise` adds the configurations tried
+Inlay is closer on every photo (14.04 → 9.77 on the cat, 13.79 → 10.75 on the
+coffee cup, 14.98 → 7.11 on the rocket), with under half the paths, in a file
+9% smaller on average (smaller on the cat and the coffee cup, larger on the
+rocket); it's about 35% slower. `VARIANTS=more,noise` adds the configurations tried
 along the way (more colors, smaller specks, a looser tolerance, a slight blur
 before tracing).
 

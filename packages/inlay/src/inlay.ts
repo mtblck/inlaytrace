@@ -64,8 +64,10 @@ export type InlayOptions = FitOptions & {
    */
   stacked?: boolean
   /**
-   * Photos: specks join the colour they share the most edge with, and slivers
-   * are left alone. Flat art's clean-up (specks join the nearest colour, and
+   * Photos: specks join the colour they share the most edge with, of those
+   * about as near their own as the nearest (see `SPECK_NEAR`), and slivers
+   * are left alone. Clusters nearly the same colour that are blotched into
+   * each other settle into one (see `PHOTO_CLOSE_PAIR`; not with `faint: false`). Flat art's clean-up (specks join the nearest colour, and
    * slivers of one ink's two shades fold together) keeps thin strokes whole,
    * but on photos it kept so many real regions that files grew by half.
    */
@@ -98,7 +100,8 @@ export type InlayOptions = FitOptions & {
    * the image passes between without an edge (a barely-there gradient in a
    * background, banded by close tints) join, in their commonest colour.
    * Palette mode, not photos or pixel art. On by default; the presets turn it
-   * off with your own palette, whose every colour you chose.
+   * off with your own palette, whose every colour you chose. Off, a photo's
+   * close clusters are not settled into one either (see `photo`).
    */
   faint?: boolean
   /**
@@ -226,14 +229,21 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   // (judged before merged inks and lines relabel pixels), and not for photos.
   const clean = o.mode === 'palette' && !o.pixels && !o.photo && lossless(rgba, labels, w, h, colors)
   if (o.mode === 'palette' && o.merge) mergeLabels(labels, colors, o.merge)
-  if (o.mode === 'palette' && !o.photo && !o.pixels) settleClosePairs(labels, rgba, w, h, colors, o.lines)
+  if (o.mode === 'palette' && !o.pixels) {
+    // Photos: only clusters closer still, and regions more blotched (see PHOTO_CLOSE_PAIR).
+    // Not your own palette (`faint: false`): its every colour was chosen, where a cluster is only a mean.
+    if (o.photo) o.faint !== false && settleClosePairs(labels, rgba, w, h, colors, o.lines, PHOTO_CLOSE_PAIR, PHOTO_INTERLEAVED)
+    else settleClosePairs(labels, rgba, w, h, colors, o.lines)
+  }
   yield { stage: 'clean', done: 0 }
   // A lone pixel in pixel art is deliberate, not a stray.
   if (!o.pixels) despur(labels, w, h)
   // Not photos: there it traded 2% less error for 5% more size (score:photos).
   if (!o.pixels && !(o.mode === 'palette' && o.photo)) joinDiagonals(labels, w, h, rgba, drawn)
-  const labs = o.mode === 'palette' && !o.photo ? colors.map((c) => (c ? oklab(hexToRgb(c)) : null)) : undefined
-  mergeSpecks(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2, labs)
+  const photo = o.mode === 'palette' && !!o.photo
+  const allLabs = o.mode === 'palette' ? colors.map((c) => (c ? oklab(hexToRgb(c)) : null)) : undefined
+  const labs = photo ? undefined : allLabs
+  mergeSpecks(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2, allLabs, photo)
   // Joins can close off a pocket of paper too small to keep: specks again after.
   if (o.mode === 'binary' && o.closeGaps && closeInkGaps(labels, w, h, o.scale)) mergeSpecks(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2)
   if (labs && !o.pixels) mergeSlivers(labels, w, h, labs, o.lines)
@@ -1091,6 +1101,21 @@ const CLOSE_PAIR = 0.07
 const CLOSE_PALE = 0.85
 /** Edges between the two colours, per pixel of the rarer one, past which a region is speckled with both, not two fills side by side. */
 const INTERLEAVED = 0.1
+/**
+ * Photos (Poster): the same, between clusters this close, in regions this
+ * blotched. A cluster is a mean, not a colour that is there, and 24 of them
+ * put several along one shade: a drawing's black outline took five, 0.02–0.03
+ * from one to the next, blotched into each other at 0.9–1.3 edges a pixel,
+ * and traced as hundreds of pieces with a kink where each pair met. Its
+ * shading's two tints are 0.05 apart and meet along one edge (0.01 a pixel),
+ * so they stay two. The distance is what a photo allows: a wooden table's
+ * grain is two tints 0.035–0.04 apart, as blotched as the ink, and at 0.04
+ * it went flat; at flat art's 0.07 and 0.1 photos were 17% further from the
+ * photo. At these they are 1% closer than without, in 9% fewer bytes
+ * (`score:photos`). At 0.5 edges a pixel the outline stayed in pieces.
+ */
+const PHOTO_CLOSE_PAIR = 0.035
+const PHOTO_INTERLEAVED = 0.2
 
 /**
  * A shade between two close palette colours goes one way, for the whole
@@ -1100,41 +1125,69 @@ const INTERLEAVED = 0.1
  * colours together, when it is blotched with both (more than INTERLEAVED
  * edges between them per pixel of the rarer), takes whichever is nearer its
  * mean colour. Two fills that meet along a clean edge are left as they are,
- * and so are painted lines marked by keepOutlines.
+ * and so are painted lines marked by keepOutlines. `close` and `interleaved`
+ * are CLOSE_PAIR and INTERLEAVED, or a photo's.
  */
-function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], lines?: ArrayLike<number>) {
+function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], lines?: ArrayLike<number>, close = CLOSE_PAIR, interleaved = INTERLEAVED) {
   const labs = colors.map((c) => (c ? oklab(hexToRgb(c)) : null))
   const dist = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  // Each colour's pixels, so a pair costs only as much as the two of them cover (a photo's 24 clusters make dozens of close pairs).
+  const count = new Int32Array(colors.length)
+  for (let i = 0; i < labels.length; i++) count[labels[i]]++
+  const of = Array.from(count, (n) => new Int32Array(n))
+  count.fill(0)
+  for (let i = 0; i < labels.length; i++) of[labels[i]][count[labels[i]]++] = i
+  // The pair a pixel was last reached for, so each is walked once per pair.
+  const reached = new Int32Array(labels.length)
+  let pair = 0
   for (let a = 0; a < colors.length; a++)
     for (let b = a + 1; b < colors.length; b++) {
       const la = labs[a]
       const lb = labs[b]
-      if (!la || !lb || dist(la, lb) >= CLOSE_PAIR || la[0] >= CLOSE_PALE || lb[0] >= CLOSE_PALE) continue
-      // The two as one label, so a region is everything either one fills; marked painted lines keep their own.
-      const joined = Int32Array.from(labels, (l, i) => (lines?.[i] ? -1 : l === b ? a : l))
-      const { comp, compLabel } = components(joined, w, h, (l) => l === a)
-      const n = compLabel.length
-      const na = new Float64Array(n)
-      const nb = new Float64Array(n)
-      const edges = new Float64Array(n)
-      const sum = new Float64Array(n * 3)
-      for (let i = 0, x = 0; i < labels.length; i++, x = x === w - 1 ? 0 : x + 1) {
-        const id = comp[i]
-        if (id === VOID) continue
-        if (labels[i] === a) na[id]++
-        else nb[id]++
-        for (let k = 0; k < 3; k++) sum[id * 3 + k] += rgba[i * 4 + k]
-        if (x < w - 1 && comp[i + 1] === id && labels[i + 1] !== labels[i]) edges[id]++
-        if (i + w < labels.length && comp[i + w] === id && labels[i + w] !== labels[i]) edges[id]++
+      if (!la || !lb || !of[a].length || !of[b].length || dist(la, lb) >= close || la[0] >= CLOSE_PALE || lb[0] >= CLOSE_PALE) continue
+      pair++
+      // A region is everything the two fill together (4-connected); marked painted lines keep their own.
+      const inPair = (j: number) => (labels[j] === a || labels[j] === b) && !lines?.[j]
+      const region = new Int32Array(of[a].length + of[b].length)
+      let changed = false
+      for (const seeds of [of[a], of[b]])
+        for (const seed of seeds) {
+          if (reached[seed] === pair || lines?.[seed]) continue
+          let n = 0
+          region[n++] = seed
+          reached[seed] = pair
+          let na = 0
+          let edges = 0
+          const sum = [0, 0, 0]
+          for (let k = 0; k < n; k++) {
+            const i = region[k]
+            const x = i % w
+            if (labels[i] === a) na++
+            for (let c = 0; c < 3; c++) sum[c] += rgba[i * 4 + c]
+            const right = x < w - 1 ? i + 1 : -1
+            const down = i + w < w * h ? i + w : -1
+            if (right >= 0 && inPair(right) && labels[right] !== labels[i]) edges++
+            if (down >= 0 && inPair(down) && labels[down] !== labels[i]) edges++
+            for (const j of [right, down, x > 0 ? i - 1 : -1, i - w])
+              if (j >= 0 && reached[j] !== pair && inPair(j)) {
+                reached[j] = pair
+                region[n++] = j
+              }
+          }
+          const nb = n - na
+          if (!na || !nb || edges <= interleaved * Math.min(na, nb)) continue
+          const mean = oklab([sum[0] / n, sum[1] / n, sum[2] / n])
+          const to = dist(mean, la) <= dist(mean, lb) ? a : b
+          for (let k = 0; k < n; k++) labels[region[k]] = to
+          changed = true
+        }
+      if (changed) {
+        const all = new Int32Array(of[a].length + of[b].length)
+        all.set(of[a])
+        all.set(of[b], of[a].length)
+        of[a] = all.filter((i) => labels[i] === a)
+        of[b] = all.filter((i) => labels[i] === b)
       }
-      const to = new Int32Array(n).fill(-1)
-      for (let id = 0; id < n; id++) {
-        if (!na[id] || !nb[id] || edges[id] <= INTERLEAVED * Math.min(na[id], nb[id])) continue
-        const t = na[id] + nb[id]
-        const mean = oklab([sum[id * 3] / t, sum[id * 3 + 1] / t, sum[id * 3 + 2] / t])
-        to[id] = dist(mean, la) <= dist(mean, lb) ? a : b
-      }
-      for (let i = 0; i < labels.length; i++) if (comp[i] !== VOID && to[comp[i]] >= 0) labels[i] = to[comp[i]]
     }
 }
 
@@ -1207,9 +1260,9 @@ function components(labels: Int32Array, w: number, h: number, keep: (label: numb
  * label they took and are stranded as a new speck. On photos that left
  * thousands of fragments, and a larger `speckle` left more, not fewer.
  */
-export function mergeSpecks(labels: Int32Array, w: number, h: number, minArea: number, labs?: (Rgb | null)[]) {
+export function mergeSpecks(labels: Int32Array, w: number, h: number, minArea: number, labs?: (Rgb | null)[], photo = false) {
   if (minArea <= 1) return
-  for (let pass = 0; pass < 8; pass++) if (!mergeSpecksOnce(labels, w, h, minArea, labs)) return
+  for (let pass = 0; pass < 8; pass++) if (!mergeSpecksOnce(labels, w, h, minArea, labs, photo)) return
 }
 
 /**
@@ -1225,8 +1278,21 @@ const SPECK_CONTRAST = 0.25
  */
 const SPECK_SHAPE = 1 / 8
 const SPECK_MIN = 6
+/**
+ * Photos: a speck joins the colour it shares the most edge with, but only of
+ * the colours around it within this (OKLab) of the nearest to its own. By
+ * edge alone, a drawing's black outline lost bites to the paper: Poster's
+ * clusters split the black into five near-blacks (0.02–0.08 apart), in pieces
+ * of a few dozen pixels, and a piece at the outline's edge touched more paper
+ * (0.75 away) than ink, so it became paper and left a notch: 9% of the
+ * outline's pixels went that way. Shades this close are one ink (as
+ * `SLIVER_DISTANCE`). With no margin at all (the nearest colour, as flat
+ * art) photos kept a quarter more shapes and bytes; with this one they are
+ * 10% closer to the photo for 4% more bytes (`score:photos`).
+ */
+const SPECK_NEAR = 0.1
 /** One pass of mergeSpecks; false when there was nothing left to merge. */
-function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: number, labs?: (Rgb | null)[]) {
+function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: number, labs?: (Rgb | null)[], photo = false) {
   const { comp, compArea } = components(labels, w, h, () => true)
   const small = compArea.map((a, id) => ({ a, id })).filter((c) => c.a < minArea)
   if (!small.length) return false
@@ -1243,7 +1309,7 @@ function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: numb
     const end = start[id + 1]
     const own = labels[pixels[begin]]
     const votes = new Map<number, number>()
-    let joined = false
+    let joined = 0
     for (let k = begin; k < end; k++) {
       const i = pixels[k]
       const x = i % w
@@ -1251,7 +1317,7 @@ function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: numb
       const vote = (j: number) => {
         const l = labels[j]
         if (l !== own) votes.set(l, (votes.get(l) ?? 0) + 1)
-        else if (comp[j] !== id) joined = true
+        else if (comp[j] !== id) joined++
       }
       if (x > 0) vote(i - 1)
       if (x < w - 1) vote(i + 1)
@@ -1262,22 +1328,39 @@ function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: numb
     // it is part of a larger region now: the next pass decides whether it's
     // still small. (Flat art only: on photos waiting kept regions that, merged
     // a pass early as before, cost nothing visible.)
-    if (joined && labs) continue
+    if (joined && labs && !photo) continue
     let best = own
     let most = 0
     const mine = labs?.[own]
     if (mine) {
       // Nearest colour first: a stroke broken into pieces of two shades of
       // its ink rejoins the ink, rather than the paper it mostly touches.
+      const far = (l: number) => {
+        const lab = labs![l]
+        return lab ? Math.hypot(lab[0] - mine[0], lab[1] - mine[1], lab[2] - mine[2]) : Infinity
+      }
       let near = Infinity
       for (const [l, v] of votes) {
-        const lab = labs![l]
-        const d = lab ? Math.hypot(lab[0] - mine[0], lab[1] - mine[1], lab[2] - mine[2]) : Infinity
+        const d = far(l)
         if (d < near || (d === near && v > most)) (near = d), (most = v), (best = l)
       }
-      // Nothing around it is anywhere near its colour: a letter, not noise.
-      // (Not one with only transparency around it: that's dust on nothing.)
-      if (near > SPECK_CONTRAST && near < Infinity && end - begin >= Math.max(SPECK_MIN, minArea * SPECK_SHAPE)) continue
+      if (photo) {
+        // Photos: the most edge, among the colours about as near as the nearest. A speck whose
+        // neighbour took its colour earlier in the pass has that as its near colour, so with nothing
+        // else near it stays (the neighbour doesn't vote, and the speck went to the paper instead).
+        if (joined && near > SPECK_NEAR) continue
+        // Transparency has no colour to be near. With none of the speck's own ink beside it, it competes by
+        // edge as before, so a spur on a cut-out's silhouette still goes; with its ink beside it, the ink keeps it.
+        const inRange = (l: number) => (labs![l] ? far(l) <= near + SPECK_NEAR : near > SPECK_NEAR)
+        most = 0
+        let bestFar = Infinity
+        // Equal edge: the nearer colour, not whichever was met first.
+        for (const [l, v] of votes) if (inRange(l) && (v > most || (v === most && far(l) < bestFar))) (most = v), (best = l), (bestFar = far(l))
+      } else if (near > SPECK_CONTRAST && near < Infinity && end - begin >= Math.max(SPECK_MIN, minArea * SPECK_SHAPE)) {
+        // Nothing around it is anywhere near its colour: a letter, not noise.
+        // (Not one with only transparency around it: that's dust on nothing.)
+        continue
+      }
     } else for (const [l, v] of votes) if (v > most) (most = v), (best = l)
     if (best !== own) {
       for (let k = begin; k < end; k++) labels[pixels[k]] = best

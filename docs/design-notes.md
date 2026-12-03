@@ -149,9 +149,10 @@ lossy WebP) traced as almost nothing. Six separate causes, each now fixed:
   now join the neighbor nearest in color, and wait a pass once they've grown.
   Slivers under 2 px wide fold into a neighbor within 0.12 of their color
   (a hairline of a color of its own has none, so it stays), one at a time so
-  two side by side don't just swap. Poster keeps the old clean-up (the
+  two side by side don't just swap. Poster kept the old clean-up (the
   `photo` option): on photos the new one kept so many real regions that files
-  grew by half (203 → 310 KB on `score:photos`, though 22% closer).
+  grew by half (203 → 310 KB on `score:photos`, though 22% closer). It has
+  since taken a part of it: see "Poster's outlines came out jagged" below.
 - *Pale fills never made the palette.* A light-blue fill is 0.03 from white,
   under the 0.07 that makes a color distinct, and on the line from white to
   the ink, so it read as an edge. Fills are *flat* (every pixel matches its
@@ -718,6 +719,68 @@ once, by the later shape over the earlier one's color. A hole in that outline
 stays open if a shape painted earlier is inside it, or transparency. On the
 three photos mean error went 11.83 → 10.42 (12%) for 37% more path data
 (148.7 → 203.1 KB, still under VTracer's 212.6).
+
+**Poster's outlines came out jagged.** A painted drawing (flat shading, 9 px
+black outlines, saved as JPEG at 2048 px) traced well with Poster, shading
+included, except that every outline had notches and bumps along it. Poster's
+24 clusters spent five on the outline, near-blacks 0.02–0.03 from one to the
+next (brush grain and JPEG noise spread the ink that far), so the outline
+labeled as several hundred pieces, blotched into each other. Two things
+followed, and each got its fix.
+
+*Pieces of the ink became paper.* Many pieces were under the 64 px speck
+size. A speck joined the color it shared the most edge with, and a piece at
+the outline's edge touches more paper than any one of the other near-blacks:
+9% of the outline's pixels became paper or the fill beside it, a bite each
+time. It is the stroke bug flat art had (above), and the fix is a part of
+that one: a speck in a photo still joins the color it shares the most edge
+with, but only among the colors around it within 0.1 (OKLab) of the nearest
+to its own; and a speck whose neighbor took its color earlier in the pass
+stays, when nothing else that near is beside it. On the three photos mean
+error went 10.41 → 9.37 for 12% more shapes and 4% more bytes.
+
+*The ink stayed in pieces.* Each piece's stretch of the outline's edge was
+fitted on its own, with a kink where two pieces met, and the line showed its
+patchwork up close. Merging close clusters in the palette is not the answer:
+by distance alone (single link under 0.035) the five near-blacks join, but so
+does the pot's lit terracotta with its shaded one, through a tint between
+them 0.033 from the first and 0.019 from the second. What tells them apart is
+where they are, not what they are: the near-blacks are blotched into each
+other (0.9–1.3 edges between two of them per pixel of the rarer), and the lit
+and shaded terracotta, 0.05 apart, meet along one edge (0.01). Flat art
+already settles such pairs region by region (`settleClosePairs`: a region of
+two close colors that is blotched with both takes the one nearer its mean),
+and Poster now does too, between clusters under 0.035 apart in regions with
+over 0.2 edges per pixel of the rarer. The distance is what photos allow: a
+wooden table's grain is two tints 0.035–0.04 apart, as blotched as the ink,
+and at 0.04 it went flat; at flat art's 0.07 and 0.1 photos were 17% further
+from the photo. It runs over each color's own pixels now, not the whole image
+for each pair, so a photo's dozens of close pairs cost little.
+
+On the drawing the outline is now two near-blacks 0.016 apart in 32 shapes
+(with 8 small pieces of the other three), where it was 388; the whole trace
+is 117 shapes and 132 KB, from 533 and 367 KB; and the lit and shaded bands
+are as they were. What it flattens is the grain inside a band, where two
+tints under 0.035 apart were blotched together. On the three photos, both
+fixes together: mean error 10.41 → 9.21 (12%), the same 222 shapes, 5% fewer
+bytes (203.9 → 194.0 KB). On the fixtures Poster keeps regions it dropped
+(the badge 9 → 12 of 12, the outline illustration 12 → 19 of 20) in fewer
+nodes on the badge (1280 → 731); the outline illustration's lines come out as
+10 pieces for 7 drawn, where they were 5.
+
+Known limit: the edge count can't tell a blotch from a thin clean band. A
+stripe under about 10 px wide in a tint under 0.035 from its surround (4 px
+stripes of #b16243 on #c06845) passes for blotched and is flattened too; a
+blotch's own pieces are bands 2–4 px wide along the line. Wider bands, and
+any 0.035 or more apart, are kept. Your own palette is never settled (the
+presets pass `faint: false`), and a speck beside transparency goes to it by
+edge unless a shade of its own ink is beside it.
+
+Also tried: fitting an edge straight through a junction whose third boundary
+is between two near-identical colors, so pieces of one outline don't each get
+their own stretch of its edge. It cost 7% more bytes and 5% more error on the
+photos (it rounds real corners at junctions), and settling the pieces into
+one region does the same job without it.
 
 **Centerline is a skeleton, not an outline (#38).** Plotters and engravers want
 one stroke per line. AutoTrace does this but is GPL, so Inlay grew its own: the

@@ -129,8 +129,8 @@ on its own. At 2048 px it traces in about
 about 14% fewer nodes and is about 4× faster on a 1024 px sprite.
 
 On three photos (quantized palette, stacked), rendered back and compared with
-each photo: a mean error of 11.8 against VTracer's 14.3, with 57% fewer shapes
-and a 30% smaller file.
+each photo: a mean error of 9.2 against VTracer's 14.3, with 57% fewer shapes
+and a 9% smaller file.
 
 ## License
 
