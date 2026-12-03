@@ -6,13 +6,14 @@ order: 0.4
 
 Below 1024 px wide, the app fits the screen. The header stays at the top,
 the image sits under it, the panel scrolls beneath the image, and a dock runs
-along the foot of the screen. Once an image is open, *Download SVG* sits at
-the top of the panel, so it stays in reach however far you scroll.
+along the foot of the screen. Once an image is open, the top of the panel has
+*Split*, *Diff* and *Vector* with *Download SVG* beside them, then the path
+count and size with the *Paths* and *Nodes* overlays; both rows stay put however
+far you scroll. (Clean up has no views, so *Download SVG* sits beside its stats.)
 
 The grip at the top of the panel, just under the image, tucks the panel away:
-drag it down and the image takes the screen, with only the grip, the view row
-(*Split*, *Diff*, *Vector*, *Paths*, *Nodes*) and *Download SVG* left above the
-dock. Drag it up, tap it, or tap a dock button to bring the panel back.
+drag it down and the image takes the screen, with only the grip and the top row
+(*Split*, *Diff*, *Vector* and *Download SVG*) left above the dock. Drag it up, tap it, or tap a dock button to bring the panel back.
 
 ## The dock
 

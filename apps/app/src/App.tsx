@@ -1760,6 +1760,32 @@ export default function App() {
           ]
         : [view('image', 'Image'), view('type', 'Type'), view('tune', 'Tune'), view('export', 'Export')]
 
+  /** Show paths and nodes over the canvas: in the canvas's foot on a wide screen, beside the stats on a phone. */
+  const overlayToggles = (
+    <div className="flex shrink-0 items-center gap-3" role="group" aria-label="Overlays">
+      <OverlayToggle
+        label="Paths"
+        on={overlays.paths}
+        color={overlays.pathColor}
+        onToggle={(paths) => setOverlays({ ...overlays, paths })}
+        onColor={(pathColor) => setOverlays({ ...overlays, pathColor })}
+      />
+      <OverlayToggle
+        label="Nodes"
+        on={overlays.nodes}
+        color={overlays.nodeColor}
+        onToggle={(nodes) => setOverlays({ ...overlays, nodes })}
+        onColor={(nodeColor) => setOverlays({ ...overlays, nodeColor })}
+      />
+    </div>
+  )
+  /** A phone's Download, in reach above the panel even with the panel tucked away (in Clean up, at the panel's top). */
+  const downloadButton = (
+    <button className="btn btn-primary h-10 shrink-0 px-4" disabled={!trace || stickerBusy} onClick={download}>
+      Download SVG
+    </button>
+  )
+
   /** Split, Difference and Vector: beside the mode tabs on a wide screen, in the canvas's foot on a phone. Active in the primary buttons' mustard. */
   const compare = (
     <div role="radiogroup" aria-label="Compare" className="flex shrink-0 gap-px overflow-hidden rounded-md border border-rule bg-rule">
@@ -2077,22 +2103,8 @@ export default function App() {
               <PanelHandle down={panelDown} onDown={setPanelDown} column={canvasColumn} aside={aside} />
               <div className={`${workMode === 'clean' ? 'hidden' : 'flex'} flex-wrap items-center justify-between gap-x-3 gap-y-2 border-rule px-4 py-2 lg:border-t lg:h-13 lg:flex-nowrap lg:justify-start lg:gap-x-5 lg:py-0`}>
                 {!wide && compare}
-                <div className="flex shrink-0 items-center gap-3" role="group" aria-label="Overlays">
-                  <OverlayToggle
-                    label="Paths"
-                    on={overlays.paths}
-                    color={overlays.pathColor}
-                    onToggle={(paths) => setOverlays({ ...overlays, paths })}
-                    onColor={(pathColor) => setOverlays({ ...overlays, pathColor })}
-                  />
-                  <OverlayToggle
-                    label="Nodes"
-                    on={overlays.nodes}
-                    color={overlays.nodeColor}
-                    onToggle={(nodes) => setOverlays({ ...overlays, nodes })}
-                    onColor={(nodeColor) => setOverlays({ ...overlays, nodeColor })}
-                  />
-                </div>
+                {/* A phone keeps Download up here, beside the views, and the overlays in the bar below with the stats. */}
+                {wide ? overlayToggles : downloadButton}
                 <span className="hidden sm:contents">
                   <ZoomControl zoom={zoom} fit={fitScale} onZoom={setZoom} />
                 </span>
@@ -2122,18 +2134,17 @@ export default function App() {
         <aside
           ref={aside}
           className={`flex w-full shrink-0 flex-col border-rule lg:w-[340px] lg:border-l lg:pb-0 ${docked ? (panelDown ? 'pb-(--dock-h) lg:flex-none lg:overflow-visible' : 'min-h-0 flex-1 overflow-y-auto pb-[calc(var(--dock-h)+24px)] lg:flex-none lg:overflow-visible') : ''}`}
-          data-panel={docked && panelDown ? 'down' : undefined}
+          data-panel={docked && panelDown ? (workMode === 'clean' ? 'down' : 'gone') : undefined}
           data-phone-show={docked && workMode === 'trace' && !source?.svg ? phoneView : undefined}
         >
-          {/* A phone's Download, always in reach at the top of the panel; on a wide screen it is in the column's foot. */}
-          {docked && (
-            <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-rule bg-paper px-4 py-2 lg:hidden" data-export-bar="">
+          {/* A phone's stats bar at the top of the panel, with the overlays (Download is above it, beside the views), or in
+              Clean up, which has no views, Download itself. On a wide screen these are in the column's foot. */}
+          {docked && !wide && (
+            <div className="sticky top-0 z-10 flex min-h-14 items-center gap-3 border-b border-rule bg-paper px-4 py-2" data-export-bar="">
               <span className="num min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap" aria-live="polite">
                 {dockNote ?? (stats ? `${stats.paths.toLocaleString()} paths · ${formatBytes(stats.bytes)}` : 'Tracing…')}
               </span>
-              <button className="btn btn-primary h-10 shrink-0 px-4" disabled={!trace || stickerBusy} onClick={download}>
-                Download SVG
-              </button>
+              {workMode === 'clean' ? downloadButton : overlayToggles}
             </div>
           )}
           {/* On a phone the whole aside scrolls (docked), so this must not shrink inside it. */}

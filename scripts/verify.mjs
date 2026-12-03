@@ -1756,7 +1756,7 @@ await mobile.getByRole('menuitemradio', { name: /Trace/ }).click()
   await mobile.mouse.down()
   await mobile.mouse.move(grip.x + grip.width / 2, grip.y + 200, { steps: 6 })
   await mobile.mouse.up()
-  check((await mobile.locator('aside').getAttribute('data-panel')) === 'down', 'dragging the panel’s grip down tucks the panel away')
+  check((await mobile.locator('aside').getAttribute('data-panel')) === 'gone', 'dragging the panel’s grip down tucks the panel away')
   check(
     (await mobile.locator('main > div').first().boundingBox()).height > tall + 150 &&
       (await mobile.getByRole('button', { name: 'Download SVG' }).isVisible()) &&

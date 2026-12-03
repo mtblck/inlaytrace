@@ -426,8 +426,10 @@
   [data-phone-show='export'] [data-phone~='export'] {
     display: block;
   }
-  /* Tucked away by its grip (components/PanelHandle.tsx), the panel keeps only its Download bar. */
-  [data-panel='down'] > :not([data-export-bar]) {
+  /* Tucked away by its grip (components/PanelHandle.tsx), the panel goes, leaving the row above it (the views and
+     Download); in Clean up, which has no such row, it keeps its Download bar. */
+  [data-panel='down'] > :not([data-export-bar]),
+  [data-panel='gone'] > * {
     display: none;
   }
 }
