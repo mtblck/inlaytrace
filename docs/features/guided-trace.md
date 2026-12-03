@@ -39,8 +39,8 @@ An SVG opened to edit, or several images at once, close it.
 
    | Look | Choices | Sets |
    | --- | --- | --- |
-   | Flat colors | Colors, Edges, Tiny bits, Set text in a font, Remove the background | Colors, Smoothing, Ignore specks, Recognize text, removing the background color |
-   | Smooth colors | Colors, Tiny bits, Keep outlines as lines, Even out shading, Set text in a font, Remove the background | Colors, Ignore specks, the Outline art preset, Even out shading, Recognize text |
+   | Flat colors | Colors, Edges, Tiny bits, Keep painted outlines, Set text in a font, Remove the background | Colors, Smoothing, Ignore specks, Keep painted outlines, Recognize text, removing the background color |
+   | Smooth colors | Colors, Tiny bits, Keep outlines as lines, Even out shading, Keep painted outlines, Set text in a font, Remove the background | Colors, Ignore specks, the Outline art preset, Even out shading, Keep painted outlines, Recognize text |
    | Black lines | Ink (Darkest only, Auto, Faint lines too), Tiny bits, Close small gaps, White lines on a dark background | Ink threshold (90, Auto, 170), Ignore specks, Close gaps, Light on dark |
    | Photo bands | Bands, Black and white, Cut out the subject, Set text in a font | Colors, Grayscale, Remove background (AI), Recognize text |
    | Single-line strokes | Line thickness, Tiny bits, Close small gaps, White lines | Stroke width, Ignore specks, Close gaps, Light on dark |

@@ -511,6 +511,10 @@ function TidyStep(props: Props) {
         )}
       </div>
     )
+  // Keep painted outlines, as the full app's Prepare offers it on Logo, Illustration and Outline art.
+  const outlines = (
+    <Toggle label="Keep painted outlines" hint="Darkens faint drawn lines, like a mouth or a dark edge on a dark background, so they stay in the trace. Can add paths on textured backgrounds." checked={s.keepOutlines} onChange={(on) => set('keepOutlines', on)} />
+  )
   let controls: ReactNode
   if (look.id === 'logo')
     controls = (
@@ -518,6 +522,7 @@ function TidyStep(props: Props) {
         <Stepper label="Colors" value={s.colors} min={COLOUR_RANGE.min} max={COLOUR_RANGE.max} onChange={(v) => set('colors', v)} hint="Two colors became one? Add one. Stray shades? Take one away." />
         {edges}
         {specks}
+        {outlines}
         {text}
         {background}
       </>
@@ -529,6 +534,7 @@ function TidyStep(props: Props) {
         {specks}
         <Toggle label="Keep outlines as lines" hint="Drawn outlines become editable lines of their own." checked={s.preset === 'outline'} onChange={(on) => props.onPreset(on ? 'outline' : 'illustration')} />
         <Toggle label="Even out shading" hint="Brushy, painted shading traces as whole areas instead of flecks." checked={s.smoothShading} onChange={(on) => set('smoothShading', on)} />
+        {outlines}
         {text}
         {background}
       </>

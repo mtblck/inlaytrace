@@ -1451,6 +1451,7 @@ if (process.env.FIXTURE) {
   }
   await retrace(gd, () => dialog.getByRole('button', { name: 'More colors' }).click())
   check(await dialog.getByText('9', { exact: true }).isVisible(), 'Tidy up re-traces as its choices change (8 colors → 9)')
+  await retrace(gd, () => dialog.getByRole('switch', { name: /Keep painted outlines/ }).check())
   await dialog.getByRole('button', { name: 'Next: finish' }).click()
   await dialog.getByRole('radio', { name: 'Sticker' }).click()
   await dialog.getByRole('switch', { name: /Add a cut line/ }).check()
@@ -1460,6 +1461,7 @@ if (process.env.FIXTURE) {
   check(svg.includes('sticker-backing') && svg.includes('cut-line'), 'the guide downloads a sticker with its backing and cut line')
   await dialog.getByRole('button', { name: 'Open in the full app' }).click()
   check((await dialog.count()) === 0 && (await gd.getByRole('switch', { name: /^Sticker/ }).isChecked()), 'Open in the full app closes it, with the sticker on in the panel')
+  check(await gd.getByRole('checkbox', { name: /Keep painted outlines/ }).isChecked(), 'Keep painted outlines, turned on in Tidy up, is on in the full app')
   // Don't guide me next time keeps ?guide shut.
   // The panel is scrolled down to the export column: click it where it is.
   await gd.locator('[data-section="what-is-it"] [data-guide-me]').evaluate((b) => b.click())
