@@ -1773,10 +1773,12 @@ await mobile.getByRole('menuitemradio', { name: /Edit/ }).click()
 check((await dock.getAttribute('data-dock')) === 'edit', 'the Modes button switches to Edit')
 check((await dock.locator('[data-dock-slot]').allInnerTexts()).map((t) => t.trim()).join() === 'Select,Nodes,Combine,Draw', `Edit's dock has Select, Nodes, Combine and Draw (${(await dock.locator('[data-dock-slot]').allInnerTexts()).join()})`)
 await dock.locator('[data-dock-slot=draw]').click()
-await dock.locator('[data-dock-slot=draw]').click()
-check((await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio').allInnerTexts()).join() === 'Pen,Shape,Fill,Eraser,Knife', 'tapping Draw again lists its tools')
+check((await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio').allInnerTexts()).join() === 'Pen,Shape,Fill,Eraser,Knife', 'tapping Draw lists its tools')
 await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio', { name: 'Shape' }).click()
-check((await dock.locator('[data-dock-slot=draw]').innerText()).trim() === 'Shape', 'and the slot takes the tool picked')
+check(
+  (await dock.locator('[data-dock-slot=draw]').innerText()).trim() === 'Draw' && (await dock.locator('[data-dock-slot=draw]').getAttribute('aria-pressed')) === 'true',
+  'and picks the tool, keeping its name',
+)
 await shot(mobile, '10-mobile-edit')
 
 // Touch on the edit canvas: two fingers pinch to zoom and one slides to pan, and neither selects; a tap does.

@@ -1731,7 +1731,8 @@ export default function App() {
               reveal('[data-combine]')
             },
           },
-          toolSlot('draw', 'Draw', DOCK_ICON.draw, editTools, ['pen', 'shape', 'fill', 'erase', 'knife'], tool, chooseTool),
+          // Draw keeps its name and lists its five tools on the first tap: none of them is the obvious one to pick.
+          { ...toolSlot('draw', 'Draw', DOCK_ICON.draw, editTools, ['pen', 'shape', 'fill', 'erase', 'knife'], tool, chooseTool), label: 'Draw', listFirst: true },
         ]
       : workMode === 'clean'
         ? [

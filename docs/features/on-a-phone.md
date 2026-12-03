@@ -28,7 +28,8 @@ for a traced image, not an opened SVG). The two buttons on each side of it follo
 
 A button with a small arrow holds more than one tool. Tap it to pick its
 tool, then tap it again to list the others. The button then takes the name of
-the tool you picked. In Trace, each button shows its part of the panel and
+the tool you picked. *Draw* is the exception: none of its five tools comes
+first, so a tap lists them all, and it keeps the name *Draw*. In Trace, each button shows its part of the panel and
 puts the others away.
 
 ## Touch on the image

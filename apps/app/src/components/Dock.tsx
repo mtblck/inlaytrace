@@ -36,6 +36,8 @@ export type DockSlot = {
   onSelect: () => void
   /** More tools under this slot, listed when it is tapped while active. */
   items?: DockItem[]
+  /** List the tools on the first tap too, instead of picking one (a slot with no obvious first tool, like Draw). */
+  listFirst?: boolean
   /** The item in `items` that is in use. */
   current?: string
   onItem?: (id: string) => void
@@ -179,7 +181,7 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
       aria-expanded={s.items && s.items.length > 1 ? list === s.id : undefined}
       onClick={() => {
         setPicking(false)
-        if (s.active && s.items && s.items.length > 1) setList((l) => (l === s.id ? null : s.id))
+        if ((s.active || s.listFirst) && s.items && s.items.length > 1) setList((l) => (l === s.id ? null : s.id))
         else {
           setList(null)
           s.onSelect()
