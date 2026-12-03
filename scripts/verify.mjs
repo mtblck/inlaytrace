@@ -1449,8 +1449,17 @@ if (process.env.FIXTURE) {
     const now = Number(await split.getAttribute('aria-valuenow'))
     check(Math.abs(mid) < 2 && Math.abs(now - 25) <= 2, `the compare grip sits in the middle of the image (${mid.toFixed(1)} px off) and dragging it moves the split (${now}%)`)
   }
+  // The Colors stepper starts on the colors the trace found (at most Logo's 8), not the cap.
+  const colorsShown = async () => Number(await dialog.getByRole('slider', { name: 'Colors' }).inputValue())
+  // The count the trace found, once the trace on screen matches the settings.
+  const fills = async () => Number(await gd.locator('dialog [data-guide-found]').getAttribute('data-guide-found'))
+  await gd.locator('dialog [data-guide-found]').waitFor()
+  await gd.waitForTimeout(1500)
+  const startAt = await colorsShown()
+  const found = await fills()
+  check(startAt === Math.min(8, found), `the Colors stepper starts on the ${found} colors the trace found (shows ${startAt}), not Logo's cap of 8`)
   await retrace(gd, () => dialog.getByRole('button', { name: 'More colors' }).click())
-  check(await dialog.getByText('9', { exact: true }).isVisible(), 'Tidy up re-traces as its choices change (8 colors → 9)')
+  check((await colorsShown()) === startAt + 1, `Tidy up re-traces as its choices change (${startAt} colors → ${startAt + 1})`)
   await retrace(gd, () => dialog.getByRole('switch', { name: /Keep painted outlines/ }).check())
   await dialog.getByRole('button', { name: 'Next: finish' }).click()
   await dialog.getByRole('radio', { name: 'Sticker' }).click()

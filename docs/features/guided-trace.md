@@ -45,6 +45,9 @@ An SVG opened to edit, or several images at once, close it.
    | Photo bands | Bands, Black and white, Cut out the subject, Set text in a font | Colors, Grayscale, Remove background (AI), Recognize text |
    | Single-line strokes | Line thickness, Tiny bits, Close small gaps, White lines | Stroke width, Ignore specks, Close gaps, Light on dark |
 
+   *Colors* starts on the number of colors the first trace found, not the
+   preset's cap (Logo takes up to 8, Illustration 24), so each step adds or
+   takes away one you can see.
    *Edges* is Sharp (±0.5 px), the preset's own, or Smooth (±1.75 px); *Tiny
    bits* is Keep (0), the preset's own, or Tidier (2.5 times it, at least 8).
    Above them, for an image opened in the guide, the clean-up steps start on:

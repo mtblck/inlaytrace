@@ -128,6 +128,8 @@ export default function App() {
   /** Whether a preset was chosen for the image on screen; until one is, a photo gets the Poster suggestion. */
   const [presetPicked, setPresetPicked] = useState(false)
   const [trace, setTrace] = useState<Trace | null>(null)
+  /** The settings the trace on screen was made with (the guide's Colors stepper starts on what it found). */
+  const [tracedWith, setTracedWith] = useState<Settings | null>(null)
   const [traceCount, setTraceCount] = useState(0)
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -682,6 +684,7 @@ export default function App() {
       else if (res.type === 'traced') {
         try {
           setTrace(withText(parseTrace(res.svg), traceText, source.bitmap.width))
+          setTracedWith(settings)
           setTraceCount((n) => n + 1)
           setStatus({ kind: 'done', ms: res.ms })
           // Once per image, not per retrace as the settings change.
@@ -1849,6 +1852,7 @@ export default function App() {
           textFound={wantText && preparedNow ? (preparedNow.text.length ? `Set as type: ${fontsUsed(preparedNow.text)}.` : 'No text matched a font well enough, so it’s traced.') : null}
           prepError={prepError}
           stats={stats}
+          found={traced && tracedWith ? { settings: tracedWith, colors: inksOf(traced).length } : null}
           background={backgroundInk ? { hex: backgroundInk, removed: edits.inks.removed.includes(backgroundInk) } : null}
           onBackground={(remove) => backgroundInk && editInks((i) => (remove ? removeInk(i, backgroundInk) : restoreInk(i, backgroundInk)))}
           inks={stickerInks}

@@ -47,6 +47,8 @@ type Props = {
   /** An AI step (cutting out, reading text) failed. */
   prepError: string | null
   stats: { paths: number; bytes: number } | null
+  /** How many colors the trace on screen found, and the settings it was made with. */
+  found: { settings: Settings; colors: number } | null
   /** The drawing's background colour (a shape filling it), and whether it is removed. */
   background: { hex: string; removed: boolean } | null
   onBackground: (remove: boolean) => void
@@ -477,6 +479,18 @@ function TidyStep(props: Props) {
   const s = props.settings
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => props.onSettings({ ...s, [k]: v })
   const look = lookOf(s.preset)
+  // The Colors stepper starts on what the trace found, not the preset's cap: Logo and Illustration
+  // take up to 8 or 24 colors but often find fewer, and a step below the cap would change nothing.
+  // Once per image and look, so it never undoes a choice.
+  const startedOn = useRef<string | null>(null)
+  const found = props.found
+  const startKey = `${props.source?.url}|${s.preset}`
+  useEffect(() => {
+    if (startedOn.current === startKey || !found || found.settings !== s) return
+    if (look.id !== 'logo' && look.id !== 'illustration') return
+    startedOn.current = startKey
+    if (!s.useOwnColors && found.colors >= COLOUR_RANGE.min && found.colors < s.colors) props.onSettings({ ...s, colors: found.colors })
+  })
   const edges = <Segmented label="Edges" options={edgeChoices(s.preset)} value={chosenEdge(s)} onPick={(v) => set('smoothing', v)} hint="Sharp follows every corner; smooth rounds off wobbles." />
   const specks = <Segmented label="Tiny bits" options={speckChoices(s.preset)} value={chosenSpeck(s)} onPick={(v) => set('speckle', v)} hint="Drops specks of noise and stray pixels." />
   // Text as type, in the colour looks (as the full app offers it).
@@ -578,7 +592,7 @@ function TidyStep(props: Props) {
     )
   else controls = <p className="text-[13.5px] text-ink-muted">Pixel art keeps every pixel as it is: nothing to tidy. On to the finish.</p>
   return (
-    <div className="grid min-h-full lg:grid-cols-[1fr_380px]">
+    <div className="grid min-h-full lg:grid-cols-[1fr_380px]" data-guide-found={props.found?.settings === s ? props.found.colors : undefined}>
       <div className="mat grid place-items-center p-4 sm:p-6">
         <Compare imageUrl={props.source?.url ?? ''} svg={props.plainSvg} working={props.working} />
       </div>
