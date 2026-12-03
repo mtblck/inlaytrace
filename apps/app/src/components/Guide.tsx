@@ -4,7 +4,7 @@
  * every step. It is a view over the app's own settings and edits, so whatever
  * is chosen here is what the full app shows when the guide closes.
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { TraceClient } from '../engine/client'
 import { toTraceOptions, type PresetId, type Settings } from '../engine/presets'
 import { chosenEdge, chosenInk, chosenSpeck, COLOUR_RANGE, edgeChoices, guessLook, INK_CHOICES, lookOf, LOOKS, MORE_LOOKS, previewSettings, speckChoices, type Choice } from '../lib/guide'
@@ -306,7 +306,7 @@ function LookStep(props: Props & { source: Source; guessable: boolean }) {
         <img src={props.source.url} alt="Your image" className="checker hidden size-20 shrink-0 rounded-lg border border-rule object-contain sm:block" />
         <div>
           <h3 className="font-display text-[26px] leading-tight sm:text-[34px]">Which looks most like what you want?</h3>
-          <p className="mt-1 text-[14px] text-ink-muted">Pick by the result, not by the name. You can change your mind later.</p>
+          <p className="mt-1 text-[14px] text-ink-muted">Pick by the result, not by the name. These are rough first passes: the next step, Tidy up, smooths the edges and clears the specks. You can change your mind later.</p>
         </div>
       </div>
       <div role="radiogroup" aria-label="Look" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -366,17 +366,52 @@ function LookCard({ look, svg, on, best, onPick }: { look: (typeof LOOKS)[number
 function Compare({ imageUrl, svg, working }: { imageUrl: string; svg: string; working: string | null }) {
   const url = useSvgUrl(svg)
   const [at, setAt] = useState(50)
+  const box = useRef<HTMLDivElement>(null)
+  const follow = (e: ReactPointerEvent) => {
+    const r = box.current?.getBoundingClientRect()
+    if (r && r.width) setAt(Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100)))
+  }
+  const onKey = (e: ReactKeyboardEvent) => {
+    const step = e.shiftKey ? 10 : 2
+    const next = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? at - step : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? at + step : e.key === 'Home' ? 0 : e.key === 'End' ? 100 : null
+    if (next === null) return
+    e.preventDefault()
+    setAt(Math.min(100, Math.max(0, next)))
+  }
   return (
     <div className="relative mx-auto w-full max-w-[640px]">
-      <div className="checker relative overflow-hidden rounded-lg border border-rule">
+      <div ref={box} className="checker relative overflow-hidden rounded-lg border border-rule">
         <img src={imageUrl} alt="Your image" className="block h-auto w-full" />
         {url && <img src={url} alt="The trace" className="checker absolute inset-0 h-full w-full object-contain" style={{ clipPath: `inset(0 0 0 ${at}%)` }} />}
-        <span className="pointer-events-none absolute inset-y-0 w-0.5 bg-ink" style={{ left: `${at}%` }} aria-hidden="true" />
-        <span className="absolute top-2 left-2 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">Your image</span>
-        <span className="absolute top-2 right-2 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">SVG</span>
-        {working && <span className="absolute right-2 bottom-2 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">{working}…</span>}
+        <span className="pointer-events-none absolute top-2 left-2 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">Your image</span>
+        <span className="pointer-events-none absolute top-2 right-2 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">SVG</span>
+        {working && <span className="pointer-events-none absolute right-2 bottom-2 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">{working}…</span>}
+        {/* The split handle, as in the main view (Canvas.tsx): a line down the image with a round grip at its middle. */}
+        <div
+          role="slider"
+          tabIndex={0}
+          aria-label="Compare: drag to show more of your image or of the SVG"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(at)}
+          data-guide-split
+          onKeyDown={onKey}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId)
+            follow(e)
+          }}
+          onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && follow(e)}
+          className="absolute top-0 bottom-0 -ml-3 w-6 cursor-ew-resize"
+          style={{ left: `${at}%`, touchAction: 'none' }}
+        >
+          <div className="mx-auto h-full w-0.5 bg-white shadow-[0_0_0_1px_rgb(22_32_28/0.55)]" />
+          <div className="absolute top-1/2 left-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#16201c] bg-mark text-mark-ink shadow-sm">
+            <svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true">
+              <path d="M5 3 1 7l4 4M9 3l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" />
+            </svg>
+          </div>
+        </div>
       </div>
-      <input type="range" min={0} max={100} value={at} onChange={(e) => setAt(Number(e.target.value))} className="range mt-2" aria-label="Compare: drag to show more of your image or of the SVG" />
     </div>
   )
 }

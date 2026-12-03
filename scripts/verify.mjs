@@ -1437,6 +1437,18 @@ if (process.env.FIXTURE) {
   check((await dialog.getByRole('radio', { name: /Flat colours/ }).getAttribute('aria-checked')) === 'true', 'each look is traced to pick from, and the sample starts on Flat colours (its best guess)')
   await dialog.getByRole('button', { name: 'Next: tidy it up' }).click()
   await traced(gd)
+  {
+    const split = dialog.locator('[data-guide-split]')
+    const box = await split.locator('xpath=..').boundingBox()
+    const grip = await split.locator('div').nth(1).boundingBox()
+    const mid = grip.y + grip.height / 2 - (box.y + box.height / 2)
+    await gd.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+    await gd.mouse.down()
+    await gd.mouse.move(box.x + box.width * 0.25, grip.y + grip.height / 2, { steps: 4 })
+    await gd.mouse.up()
+    const now = Number(await split.getAttribute('aria-valuenow'))
+    check(Math.abs(mid) < 2 && Math.abs(now - 25) <= 2, `the compare grip sits in the middle of the image (${mid.toFixed(1)} px off) and dragging it moves the split (${now}%)`)
+  }
   await retrace(gd, () => dialog.getByRole('button', { name: 'More colours' }).click())
   check(await dialog.getByText('9', { exact: true }).isVisible(), 'Tidy up re-traces as its choices change (8 colours → 9)')
   await dialog.getByRole('button', { name: 'Next: finish' }).click()

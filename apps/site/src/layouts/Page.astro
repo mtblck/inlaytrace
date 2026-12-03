@@ -23,12 +23,14 @@ const tip = tipjar({ href: SUPPORT, label: 'Support Inlay', description: 'on Ko-
 const headerTip = tipjar({ href: SUPPORT, label: 'Support Inlay', description: 'on Ko-fi', icon: 'heart', newTab: true, position: 'inline', compact: 'always', className: 'top-tip' })
 /** The app (apps/app), served beside this site. */
 const APP = '/app/'
+/** The app with its guided trace open (it stays shut for anyone who chose "Don't guide me next time"). */
+const GUIDED = `${APP}?guide`
 /** The footer's columns. */
 const FOOTER = [
   {
     title: 'Inlay',
     links: [
-      { label: 'Open the app', href: APP },
+      { label: 'Open the app', href: GUIDED },
       { label: 'SVG editor', href: '/svg-editor/' },
       { label: 'Support Inlay', href: SUPPORT },
     ],
@@ -88,7 +90,7 @@ const FOOTER = [
       </a>
       <nav aria-label="Site">
         <a href="/docs/package/getting-started/">Docs</a>
-        <a class:list={['button small', { 'top-app': floatingApp }]} href={APP}>Open the app</a>
+        <a class:list={['button small', { 'top-app': floatingApp }]} href={GUIDED}>Open the app</a>
         <Fragment set:html={headerTip} />
       </nav>
     </header>
@@ -124,7 +126,7 @@ const FOOTER = [
     <Fragment set:html={tip} />
     {
       floatingApp && (
-        <a class="button float-app" href={APP} hidden>
+        <a class="button float-app" href={GUIDED} hidden>
           Trace an image, free
         </a>
       )
