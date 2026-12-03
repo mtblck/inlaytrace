@@ -51,7 +51,7 @@ color rather than taking the paper's.
   and nicks where colors meet, and fitted they became bumps and notches.
 - **Specks:** regions smaller than *Ignore specks*² pixels merge into the
   nearest color among their neighbors, smallest first (on photos, Poster,
-  the color they share most edge with). Lossy compression splits a thin
+  the color they share most edge with, of those about as near as the nearest). Lossy compression splits a thin
   stroke into two shades of its ink, and by shared edge each piece joined the
   paper it mostly touches, so the stroke dissolved. In flat art a speck at
   least 0.25 from every color around it (a letter, a dot) is a shape and

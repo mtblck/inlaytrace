@@ -725,7 +725,7 @@ black outlines, saved as JPEG at 2048 px) traced well with Poster, shading
 included, except that every outline had notches and bumps along it. Poster's
 24 clusters spent five on the outline, near-blacks 0.02–0.03 from one to the
 next (brush grain and JPEG noise spread the ink that far), so the outline
-labelled as several hundred pieces, blotched into each other. Two things
+labeled as several hundred pieces, blotched into each other. Two things
 followed, and each got its fix.
 
 *Pieces of the ink became paper.* Many pieces were under the 64 px speck
@@ -762,11 +762,19 @@ On the drawing the outline is now two near-blacks 0.016 apart in 32 shapes
 is 117 shapes and 132 KB, from 533 and 367 KB; and the lit and shaded bands
 are as they were. What it flattens is the grain inside a band, where two
 tints under 0.035 apart were blotched together. On the three photos, both
-fixes together: mean error 10.41 → 9.23 (11%), the same 222 shapes, 5% fewer
-bytes (203.9 → 194.2 KB). On the fixtures Poster keeps regions it dropped
+fixes together: mean error 10.41 → 9.21 (12%), the same 222 shapes, 5% fewer
+bytes (203.9 → 194.0 KB). On the fixtures Poster keeps regions it dropped
 (the badge 9 → 12 of 12, the outline illustration 12 → 19 of 20) in fewer
-nodes on the badge (1282 → 727); the outline illustration's lines come out as
-8 pieces for 7 drawn, where they were 5.
+nodes on the badge (1280 → 731); the outline illustration's lines come out as
+10 pieces for 7 drawn, where they were 5.
+
+Known limit: the edge count can't tell a blotch from a thin clean band. A
+stripe under about 10 px wide in a tint under 0.035 from its surround (4 px
+stripes of #b16243 on #c06845) passes for blotched and is flattened too; a
+blotch's own pieces are bands 2–4 px wide along the line. Wider bands, and
+any 0.035 or more apart, are kept. Your own palette is never settled (the
+presets pass `faint: false`), and a speck beside transparency goes to it by
+edge unless a shade of its own ink is beside it.
 
 Also tried: fitting an edge straight through a junction whose third boundary
 is between two near-identical colors, so pieces of one outline don't each get

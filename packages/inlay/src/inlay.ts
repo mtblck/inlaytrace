@@ -66,7 +66,8 @@ export type InlayOptions = FitOptions & {
   /**
    * Photos: specks join the colour they share the most edge with, of those
    * about as near their own as the nearest (see `SPECK_NEAR`), and slivers
-   * are left alone. Flat art's clean-up (specks join the nearest colour, and
+   * are left alone. Clusters nearly the same colour that are blotched into
+   * each other settle into one (see `PHOTO_CLOSE_PAIR`; not with `faint: false`). Flat art's clean-up (specks join the nearest colour, and
    * slivers of one ink's two shades fold together) keeps thin strokes whole,
    * but on photos it kept so many real regions that files grew by half.
    */
@@ -99,7 +100,8 @@ export type InlayOptions = FitOptions & {
    * the image passes between without an edge (a barely-there gradient in a
    * background, banded by close tints) join, in their commonest colour.
    * Palette mode, not photos or pixel art. On by default; the presets turn it
-   * off with your own palette, whose every colour you chose.
+   * off with your own palette, whose every colour you chose. Off, a photo's
+   * close clusters are not settled into one either (see `photo`).
    */
   faint?: boolean
   /**
@@ -229,7 +231,8 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   if (o.mode === 'palette' && o.merge) mergeLabels(labels, colors, o.merge)
   if (o.mode === 'palette' && !o.pixels) {
     // Photos: only clusters closer still, and regions more blotched (see PHOTO_CLOSE_PAIR).
-    if (o.photo) settleClosePairs(labels, rgba, w, h, colors, o.lines, PHOTO_CLOSE_PAIR, PHOTO_INTERLEAVED)
+    // Not your own palette (`faint: false`): its every colour was chosen, where a cluster is only a mean.
+    if (o.photo) o.faint !== false && settleClosePairs(labels, rgba, w, h, colors, o.lines, PHOTO_CLOSE_PAIR, PHOTO_INTERLEAVED)
     else settleClosePairs(labels, rgba, w, h, colors, o.lines)
   }
   yield { stage: 'clean', done: 0 }
@@ -1346,8 +1349,13 @@ function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: numb
         // neighbour took its colour earlier in the pass has that as its near colour, so with nothing
         // else near it stays (the neighbour doesn't vote, and the speck went to the paper instead).
         if (joined && near > SPECK_NEAR) continue
+        // Transparency has no colour to be near. With none of the speck's own ink beside it, it competes by
+        // edge as before, so a spur on a cut-out's silhouette still goes; with its ink beside it, the ink keeps it.
+        const inRange = (l: number) => (labs![l] ? far(l) <= near + SPECK_NEAR : near > SPECK_NEAR)
         most = 0
-        for (const [l, v] of votes) if (v > most && far(l) <= near + SPECK_NEAR) (most = v), (best = l)
+        let bestFar = Infinity
+        // Equal edge: the nearer colour, not whichever was met first.
+        for (const [l, v] of votes) if (inRange(l) && (v > most || (v === most && far(l) < bestFar))) (most = v), (best = l), (bestFar = far(l))
       } else if (near > SPECK_CONTRAST && near < Infinity && end - begin >= Math.max(SPECK_MIN, minArea * SPECK_SHAPE)) {
         // Nothing around it is anywhere near its colour: a letter, not noise.
         // (Not one with only transparency around it: that's dust on nothing.)
