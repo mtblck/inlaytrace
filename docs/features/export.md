@@ -52,6 +52,31 @@ and offers PNG, PDF, EPS, DXF and swatches.
   your colour edits: a replaced colour is listed as its new colour, a merged
   one isn't listed, and a removed one is left out.
 
+## Sticker
+
+The **Sticker** switch, at the top of the export column, puts a solid backing
+behind the whole drawing, and every download (SVG, PNG, PDF, EPS, DXF) becomes
+the sticker: its page is the backing's bounds at the export size's scale.
+The drawing's own background shape is left out, so the backing shows round
+the art.
+
+- **Shape**: *Follow* (the art's outline, grown by the border, holes filled,
+  objects closer than twice the border joined), *Circle* (the smallest circle
+  round the art), *Oval* (the art's proportions), *Square* or *Rectangle*.
+- **Border** or **Margin**: from 0.5% to 15% of the art's longer side, shown
+  in mm at a physical export size.
+- **Round off** (Follow): fills tight inside corners, so a blade can follow
+  the line. **Corners** (Square, Rectangle): sharp to fully round.
+- **Colour**: white, black, the drawing's colours or any colour.
+- **Add a cut line**: a magenta (`#ec008c`) hairline round the sticker for
+  Cricut, Silhouette or a print shop, with **Bleed** (0–3 mm) of backing past
+  it. In the SVG it's `<path id="cut-line">`, last; in the PDF and EPS a
+  0.25 pt stroke; in the DXF its own `CUT` layer (the backing has a `BACKING`
+  layer). A PNG leaves it out.
+
+The backing is worked out by `sticker()` in the npm package (see
+[the API](../package/api.md#stickers)), in the tracing worker.
+
 ## What's in the SVG
 
 - A `viewBox` at the traced size, so it scales cleanly.

@@ -1,0 +1,142 @@
+/**
+ * The sticker finish: a solid backing behind the drawing (inlaytrace's
+ * `sticker`), kept with the edits so it follows every change to the shapes
+ * and can be turned off at any time. The backing itself is worked out in the
+ * worker (a contour takes a few hundred ms) and drawn behind the shapes, on
+ * the canvas and in every export.
+ */
+import { parsePath, type StickerOptions, type StickerShape } from 'inlaytrace'
+import { normalizeHex } from './svg'
+import { convert, type ExportSize } from './vectorExport'
+
+export type { StickerShape }
+
+export type StickerSettings = {
+  shape: StickerShape
+  /** From the art to the cut, as a share of the art's longer side. */
+  margin: number
+  color: string
+  /** Square and rectangle: 0 sharp … 1 fully round. */
+  corners: number
+  /** Contour: how round the tight inside corners are, as a share of the margin. */
+  roundOff: number
+  cutLine: boolean
+  /** How far the backing reaches past the cut line, in mm at the export size. */
+  bleedMm: number
+}
+
+export const STICKER_SHAPES: { id: StickerShape; label: string }[] = [
+  { id: 'contour', label: 'Follow' },
+  { id: 'circle', label: 'Circle' },
+  { id: 'oval', label: 'Oval' },
+  { id: 'square', label: 'Square' },
+  { id: 'rectangle', label: 'Rectangle' },
+]
+
+/** The three widths the guided trace offers, as shares of the art's longer side. */
+export const MARGINS = { thin: 0.02, medium: 0.04, thick: 0.07 } as const
+export const MARGIN_RANGE = { min: 0.005, max: 0.15 }
+/** The most bleed the panel offers, in mm. */
+export const BLEED_MAX = 3
+
+export const STICKER_DEFAULTS: StickerSettings = { shape: 'contour', margin: MARGINS.medium, color: '#ffffff', corners: 0.25, roundOff: 0.5, cutLine: false, bleedMm: 1 }
+
+/** The backing as worked out, in the drawing's px. `box` is the sticker's page: the backing's bounds. */
+export type StickerShapes = { backing: string; fill: string; cut: string | null; box: { x: number; y: number; width: number; height: number } }
+
+/** A shape at least this share of the drawing's width and height is its background (as inlaytrace's sticker). */
+const BACKGROUND = 0.95
+
+/** The bounds of a path's nodes and handles (a curve stays inside them), widened by half a stroke: as the package measures, so both agree on the background. */
+function boundsOf(p: { d: string; stroke?: number }) {
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
+  const e = (p.stroke ?? 0) / 2
+  for (const s of parsePath(p.d))
+    for (const n of s.nodes)
+      for (const q of [n, n.in, n.out]) {
+        if (!q) continue
+        x0 = Math.min(x0, q.x - e)
+        y0 = Math.min(y0, q.y - e)
+        x1 = Math.max(x1, q.x + e)
+        y1 = Math.max(y1, q.y + e)
+      }
+  return x0 <= x1 ? { x0, y0, x1, y1 } : null
+}
+
+/** Whether a shape is the drawing's background: filled, and at least 95% of its width and height. A sticker leaves it out. */
+export function isBackgroundPath(p: { d: string; stroke?: number }, width: number, height: number): boolean {
+  if (p.stroke) return false
+  const b = boundsOf(p)
+  return !!b && b.x1 - b.x0 >= BACKGROUND * width && b.y1 - b.y0 >= BACKGROUND * height
+}
+
+/** The art's longer side in px (the shapes the backing goes round: not the background), or 0 with nothing drawn. */
+export function artSide(paths: { d: string; stroke?: number }[], width: number, height: number): number {
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
+  for (const p of paths) {
+    const b = boundsOf(p)
+    if (!b || isBackgroundPath(p, width, height)) continue
+    x0 = Math.min(x0, b.x0)
+    y0 = Math.min(y0, b.y0)
+    x1 = Math.max(x1, b.x1)
+    y1 = Math.max(y1, b.y1)
+  }
+  return x0 <= x1 ? Math.max(x1 - x0, y1 - y0) : 0
+}
+
+/** Drawing px per mm at the export size (a px size counts 96 to the inch, as CSS does). */
+export const pxPerMm = (drawingWidth: number, size: ExportSize) => drawingWidth / convert(size.width, size.unit, 'mm')
+
+/** The options for inlaytrace's `sticker`, in the drawing's px. */
+export function stickerOptions(s: StickerSettings, side: number, drawingWidth: number, size: ExportSize): StickerOptions {
+  const margin = s.margin * side
+  return {
+    shape: s.shape,
+    margin,
+    roundOff: s.roundOff * margin,
+    corners: s.corners,
+    color: normalizeHex(s.color) ?? '#ffffff',
+    cutLine: s.cutLine,
+    bleed: s.cutLine ? Math.max(0, s.bleedMm) * pxPerMm(drawingWidth, size) : 0,
+  }
+}
+
+/** The margin as it will print, for the panel: "3 mm" at a physical export size, "24 px" otherwise. */
+export function marginLabel(s: StickerSettings, side: number, drawingWidth: number, size: ExportSize): string {
+  const px = s.margin * side
+  if (size.unit === 'px') return `${Math.round((px * size.width) / drawingWidth)} px`
+  const mm = px / pxPerMm(drawingWidth, size)
+  return mm >= 10 ? `${Math.round(mm)} mm` : `${Math.round(mm * 10) / 10} mm`
+}
+
+/** The export size of the whole sticker page, scaled from the drawing's own export size. */
+export function pageSize(size: ExportSize, drawing: { width: number; height: number }, box: StickerShapes['box'] | null | undefined): ExportSize {
+  if (!box) return size
+  return { width: (size.width * box.width) / drawing.width, height: (size.height * box.height) / drawing.height, unit: size.unit }
+}
+
+/** Saved sticker settings with anything malformed dropped, or null when there are none. */
+export function checkSticker(x: unknown): StickerSettings | null {
+  if (typeof x !== 'object' || x === null) return null
+  const o = x as Record<string, unknown>
+  const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d)
+  const shape = STICKER_SHAPES.some((s) => s.id === o.shape) ? (o.shape as StickerShape) : STICKER_DEFAULTS.shape
+  return {
+    shape,
+    margin: num(o.margin, MARGIN_RANGE.min, MARGIN_RANGE.max, STICKER_DEFAULTS.margin),
+    color: (typeof o.color === 'string' && normalizeHex(o.color)) || STICKER_DEFAULTS.color,
+    corners: num(o.corners, 0, 1, STICKER_DEFAULTS.corners),
+    roundOff: num(o.roundOff, 0, 1, STICKER_DEFAULTS.roundOff),
+    cutLine: typeof o.cutLine === 'boolean' ? o.cutLine : false,
+    bleedMm: num(o.bleedMm, 0, BLEED_MAX, STICKER_DEFAULTS.bleedMm),
+  }
+}
+
+/** The SVG without its cut line, for a PNG: a cut line is for the cutter, not to be printed. */
+export const withoutCutLine = (svg: string) => svg.replace(/<path\b[^>]*\bid="cut-line"[^>]*\/>\s*/g, '')

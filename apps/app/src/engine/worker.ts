@@ -4,7 +4,7 @@
  * page. Both are synchronous inside the worker; the client is responsible for
  * making sure only the latest request is ever waiting (see client.ts).
  */
-import { detectSymmetry, edgeBlur, type Symmetry } from 'inlaytrace'
+import { detectSymmetry, edgeBlur, sticker, type StickerOptions, type Symmetry } from 'inlaytrace'
 import { runTrace } from './run'
 import { SVGO } from './svgo'
 import type { Settings, TraceOptions } from './presets'
@@ -16,6 +16,8 @@ export type WorkerRequest =
   | { type: 'symmetry'; id: number; rgba: ArrayBuffer; width: number; height: number }
   | { type: 'blur'; id: number; rgba: ArrayBuffer; width: number; height: number }
   | { type: 'size'; id: number; rgba: ArrayBuffer; width: number; height: number; settings: Settings; target: number; scale: number }
+  /** A sticker's backing (and cut line) for the shapes as drawn. */
+  | { type: 'sticker'; id: number; width: number; height: number; paths: { d: string; fill: string; stroke?: number }[]; options: StickerOptions }
 
 export type WorkerResponse =
   | { type: 'traced'; id: number; svg: string; ms: number }
@@ -24,6 +26,7 @@ export type WorkerResponse =
   /** How soft the image's edges are, in px (`edgeBlur`). */
   | { type: 'blur'; id: number; px: number }
   | { type: 'sized'; id: number; result: SizeSearch }
+  | { type: 'sticker'; id: number; backing: string; fill: string; cut: string | null; box: { x: number; y: number; width: number; height: number } }
   /** Sent while a size search runs; the request isn't finished. */
   | { type: 'progress'; id: number; tried: number; best: Candidate }
   | { type: 'error'; id: number; message: string }
@@ -49,6 +52,9 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       post({ type: 'sized', id: req.id, result })
     } else if (req.type === 'symmetry') {
       post({ type: 'symmetry', id: req.id, found: detectSymmetry(new Uint8Array(req.rgba), req.width, req.height) })
+    } else if (req.type === 'sticker') {
+      const s = sticker({ width: req.width, height: req.height, paths: req.paths }, req.options)
+      post({ type: 'sticker', id: req.id, backing: s.backing.d, fill: s.backing.fill, cut: s.cutLine ?? null, box: s.box })
     } else if (req.type === 'blur') {
       post({ type: 'blur', id: req.id, px: edgeBlur(new Uint8Array(req.rgba), req.width, req.height) })
     } else {

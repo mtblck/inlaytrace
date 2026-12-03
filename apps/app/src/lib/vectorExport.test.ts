@@ -135,3 +135,34 @@ describe('DXF', () => {
     expect((dxf.slice(dxf.indexOf('8\nINK_0000FF\n66')).match(/VERTEX/g) ?? []).length).toBeGreaterThan(12)
   })
 })
+
+describe('a sticker', () => {
+  // The drawing is 100 × 50; the sticker's page reaches 10 past it each way.
+  const sticker: Drawable = {
+    width: 100,
+    height: 50,
+    background: null,
+    paths: [{ d: 'M10 10L90 10L90 40L10 40Z', fill: '#ff0000' }],
+    sticker: { backing: 'M-10 -10L110 -10L110 60L-10 60Z', fill: '#ffffff', cut: 'M-8 -8L108 -8L108 58L-8 58Z', box: { x: -10, y: -10, width: 120, height: 70 } },
+  }
+  const content = (pdf: Uint8Array) => {
+    const text = strFromU8(pdf, true)
+    return strFromU8(unzlibSync(pdf.slice(text.indexOf('stream\n') + 7, text.indexOf('\nendstream'))))
+  }
+  it('puts the backing first and the cut line last, on a page that is its box', () => {
+    const c = content(buildPdf(sticker, { width: 120, height: 70, unit: 'pt' }))
+    // The backing's top-left corner is the page's: (0, 70) in PDF's y-up points.
+    expect(c.indexOf('1 1 1 rg')).toBeLessThan(c.indexOf('1 0 0 rg'))
+    expect(c).toMatch(/^0 70 m$/m)
+    // The drawing's own (10, 10) is 20 in from the page's corner.
+    expect(c).toMatch(/^20 50 m$/m)
+    // The cut line: a magenta hairline, stroked, after the shapes.
+    expect(c.lastIndexOf(' RG 0.25 w')).toBeGreaterThan(c.indexOf('1 0 0 rg'))
+    expect(c).toMatch(/^S$/m)
+  })
+  it('gives the cut line a layer of its own in DXF', () => {
+    const dxf = buildDxf(sticker, { width: 120, height: 70, unit: 'mm' })
+    expect(dxf).toContain('\nCUT\n')
+    expect(dxf).toContain('\nBACKING\n')
+  })
+})

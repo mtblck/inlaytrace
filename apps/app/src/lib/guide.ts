@@ -1,0 +1,124 @@
+/**
+ * The guided trace (components/Guide.tsx): four looks named by what they make
+ * rather than by preset, a best guess between them, and the few plain choices
+ * each look offers, every one of them an existing setting so nothing is lost
+ * moving to the full app.
+ */
+import { presetById, settingsFor, smoothingFor, type PresetId, type Settings } from '../engine/presets'
+
+export type Look = { id: PresetId; title: string; hint: string }
+
+/** The four looks the guide shows first. */
+export const LOOKS: Look[] = [
+  { id: 'logo', title: 'Flat colours', hint: 'A few solid colours with crisp edges. Logos, icons, stickers.' },
+  { id: 'illustration', title: 'Smooth colours', hint: 'More colours and softer curves. Cartoons and drawings.' },
+  { id: 'lineart', title: 'Black lines', hint: 'One colour of ink. Sketches, scans, tattoo flash, stamps.' },
+  { id: 'photo', title: 'Photo bands', hint: 'Photos flattened into bands of colour, like a screen print.' },
+]
+
+/** Under "More looks". */
+export const MORE_LOOKS: Look[] = [
+  { id: 'centerline', title: 'Single-line strokes', hint: 'One stroke down the middle of each line, for pen plotters and engraving.' },
+  { id: 'pixel', title: 'Pixel art', hint: 'Every pixel a square, nothing smoothed.' },
+]
+
+/** The look a preset belongs to: Outline art is Smooth colours with its outlines kept as lines. */
+export const lookOf = (preset: PresetId): Look => [...LOOKS, ...MORE_LOOKS].find((l) => l.id === (preset === 'outline' ? 'illustration' : preset)) ?? LOOKS[0]
+
+/**
+ * Whether an image is ink on paper: almost no pixel has colour, and some are
+ * dark. Measured on a small copy (RGBA), transparent pixels left out.
+ */
+export function looksInky(rgba: ArrayLike<number>): boolean {
+  let opaque = 0
+  let coloured = 0
+  let dark = 0
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (rgba[i + 3] < 128) continue
+    opaque++
+    const r = rgba[i]
+    const g = rgba[i + 1]
+    const b = rgba[i + 2]
+    if (Math.max(r, g, b) - Math.min(r, g, b) > 40) coloured++
+    if (0.299 * r + 0.587 * g + 0.114 * b < 96) dark++
+  }
+  return opaque > 0 && coloured / opaque < 0.03 && dark / opaque > 0.01
+}
+
+/** The look to start on: Photo bands for a photo, Black lines for ink on paper, otherwise Flat colours. */
+export function guessLook(rgba: ArrayLike<number>, photo: boolean): PresetId {
+  if (photo) return 'photo'
+  return looksInky(rgba) ? 'lineart' : 'logo'
+}
+
+/** A three-way choice over one setting. `value` reads which option the settings are on (the nearest). */
+export type Choice<T> = { label: string; value: T }
+
+const nearest = (options: Choice<number>[], v: number) => options.reduce((a, b) => (Math.abs(b.value - v) < Math.abs(a.value - v) ? b : a))
+
+/** Edges: the fitting tolerance, from ±0.5 px to the preset's own, to a smooth ±1.75 px. */
+export function edgeChoices(preset: PresetId): Choice<number>[] {
+  const own = presetById(preset).defaults.smoothing
+  return [
+    { label: 'Sharp', value: Math.min(own, smoothingFor(0.5)) },
+    { label: 'Balanced', value: own },
+    { label: 'Smooth', value: Math.max(own, smoothingFor(1.75)) },
+  ]
+}
+
+/** Tiny bits: keep every speck, the preset's own tidying, or tidier still. */
+export function speckChoices(preset: PresetId): Choice<number>[] {
+  const own = presetById(preset).defaults.speckle
+  return [
+    { label: 'Keep', value: 0 },
+    { label: 'Tidy', value: Math.max(1, own) },
+    { label: 'Tidier', value: Math.max(8, Math.round(own * 2.5)) },
+  ]
+}
+
+/** Line art's ink: only the darkest lines, the image's own split, or faint pencil too. */
+export const INK_CHOICES: Choice<number | 'auto'>[] = [
+  { label: 'Darkest only', value: 90 },
+  { label: 'Auto', value: 'auto' },
+  { label: 'Faint lines too', value: 170 },
+]
+
+export const chosenEdge = (s: Settings) => nearest(edgeChoices(s.preset), s.smoothing)
+export const chosenSpeck = (s: Settings) => nearest(speckChoices(s.preset), s.speckle)
+export function chosenInk(s: Settings): Choice<number | 'auto'> | null {
+  if (s.threshold === 'auto') return INK_CHOICES[1]
+  if (typeof s.threshold !== 'number') return null
+  return s.threshold < 128 ? INK_CHOICES[0] : INK_CHOICES[2]
+}
+
+/** The settings each look's preview traces with, as choosing it would set them. */
+export function previewSettings(id: PresetId, darkBackground: boolean): Settings {
+  const s = settingsFor(id)
+  if ((id === 'lineart' || id === 'centerline') && darkBackground) s.lightInk = true
+  return s
+}
+
+/** Colours the stepper allows. */
+export const COLOUR_RANGE = { min: 2, max: 64 }
+
+// ---- Remembered skip ----------------------------------------------------------
+
+const SKIP_KEY = 'inlay:guide-skip'
+
+/** Whether the guide should stay shut when a landing page link asks for it. */
+export function guideSkipped(): boolean {
+  try {
+    return localStorage.getItem(SKIP_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function setGuideSkipped(skip: boolean) {
+  try {
+    if (skip) localStorage.setItem(SKIP_KEY, '1')
+    else localStorage.removeItem(SKIP_KEY)
+  } catch {
+    /* storage blocked: it asks again next time */
+  }
+}

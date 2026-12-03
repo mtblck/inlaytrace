@@ -1,0 +1,63 @@
+---
+order: 0.3
+---
+
+# Guided trace
+
+A walk-through for anyone new to tracing: pick a look by eye, tidy it up with
+a few plain choices, and download. It opens from the landing page's **Trace
+an image** and **Open the app** buttons (the app's `?guide` link), from
+**Guide me through it** in the empty drop box, and from **Not sure? Guide me**
+beside *What is it?*. **Don't guide me next time** (on its first step) keeps
+the landing page's buttons from opening it again on this browser; the other
+two links still do.
+
+It's a window over the app, not a separate tool: every choice is one of the
+app's own settings, so **Skip to the full app**, **Open in the full app**,
+**×** or Esc leave the image, the look and the tidying exactly as chosen.
+An SVG opened to edit, or several images at once, close it.
+
+## The four steps
+
+1. **Image**: drop, paste or choose an image, or try the sample.
+2. **Look**: the image traced four ways from a 256 px copy, one after another,
+   each card a real trace. The *Best guess* (Photo bands for a photo, Black
+   lines for ink on paper, otherwise Flat colours) is chosen until you pick
+   another. *More looks* adds Single-line strokes and Pixel art.
+
+   | Look | Preset |
+   | --- | --- |
+   | Flat colours | Logo |
+   | Smooth colours | Illustration (Outline art with *Keep outlines as lines*) |
+   | Black lines | Line art |
+   | Photo bands | Poster |
+   | Single-line strokes | Centerline |
+   | Pixel art | Pixel art |
+
+3. **Tidy up**: the trace beside your image (drag the handle to compare),
+   with the few choices that matter for the look:
+
+   | Look | Choices | Sets |
+   | --- | --- | --- |
+   | Flat colours | Colours, Edges, Tiny bits, Set text in a font, Remove the background | Colours, Smoothing, Ignore specks, Recognise text, removing the background colour |
+   | Smooth colours | Colours, Tiny bits, Keep outlines as lines, Even out shading, Set text in a font, Remove the background | Colours, Ignore specks, the Outline art preset, Even out shading, Recognise text |
+   | Black lines | Ink (Darkest only, Auto, Faint lines too), Tiny bits, Close small gaps, White lines on a dark background | Ink threshold (90, Auto, 170), Ignore specks, Close gaps, Light on dark |
+   | Photo bands | Bands, Black and white, Cut out the subject, Set text in a font | Colours, Grayscale, Remove background (AI), Recognise text |
+   | Single-line strokes | Line thickness, Tiny bits, Close small gaps, White lines | Stroke width, Ignore specks, Close gaps, Light on dark |
+
+   *Edges* is Sharp (±0.5 px), the preset's own, or Smooth (±1.75 px); *Tiny
+   bits* is Keep (0), the preset's own, or Tidier (2.5 times it, at least 8).
+   Above them, for an image opened in the guide, the clean-up steps start on:
+   **Upscale 4× with AI** for an image under 512 px (every look but Pixel art)
+   and **Remove blur** for Flat colours and Smooth colours, which leaves a
+   sharp image as it is. Either can be turned off.
+   *Set text in a font* is the full app's Recognise text: lettering is read and
+   redrawn in the closest matching font, and the guide says which it used.
+
+4. **Finish**: *Just the SVG*, or a [sticker](export.md#sticker) with a shape,
+   a Thin, Medium or Thick border (2%, 4% or 7% of the art's longer side), a
+   backing colour and an optional cut line. **Download SVG**, **PNG** (twice
+   the export size, or 300 dpi at a physical size) or **PDF**.
+
+The download counts once per image as a finished guided trace, as a number
+only (see [Privacy and security](privacy-and-security.md)).

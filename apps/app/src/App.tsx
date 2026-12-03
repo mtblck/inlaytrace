@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { zipSync, strToU8 } from 'fflate'
+import type { StickerOptions } from 'inlaytrace'
 import { TraceClient } from './engine/client'
 import { BatchDialog } from './components/Batch'
 import { SVGO } from './engine/svgo'
@@ -39,6 +40,7 @@ import {
   restoreInk,
   shownFill,
   visiblePaths,
+  type Doc,
   type Edits,
 } from './lib/doc'
 import { push, redo, startHistory, undo, type History } from './lib/history'
@@ -74,10 +76,14 @@ import { CLEAN_TOOLS, EDIT_TOOLS, ModeSwitch, ToolRail, useWide, type WorkMode }
 import { Dock, DOCK_ICON, MoreMenu, type DockSlot } from './components/Dock'
 import { clearSession, loadSession, newSessionId, saveImage, saveState } from './lib/session'
 import { buildDxf, buildEps, buildPdf, pngPixels, withSize, type ExportSize } from './lib/vectorExport'
+import { artSide, isBackgroundPath, marginLabel, pageSize, stickerOptions, withoutCutLine, type StickerShapes } from './lib/sticker'
+import { StickerPanel } from './components/Sticker'
+import { Guide } from './components/Guide'
+import { guideSkipped, setGuideSkipped } from './lib/guide'
 import { IconButton, KeyboardIcon, MoonIcon, RedoIcon, SunIcon, UndoIcon } from './components/IconButton'
 import { EditPanel } from './components/EditPanel'
 import { Support, SUPPORT_URL } from './components/Support'
-import { Controls, STAGE } from './components/Controls'
+import { Controls, fontsUsed, STAGE } from './components/Controls'
 import { Inks } from './components/Inks'
 import { useTheme } from './lib/theme'
 
@@ -161,6 +167,20 @@ export default function App() {
   /** Opened as the SVG editor (/app/?mode=edit, from the site's /svg-editor/ page): the empty screen asks for an SVG, and the first file opens in Edit mode. */
   const [editEntry] = useState(() => typeof location !== 'undefined' && new URLSearchParams(location.search).get('mode') === 'edit')
   const editFirst = useRef(editEntry)
+  /**
+   * The guided trace (components/Guide.tsx): opened by the landing page's links
+   * (/app/?guide) unless you asked not to be guided, or by Guide me. Never for
+   * the SVG editor link.
+   */
+  const [guideOpen, setGuideOpen] = useState(() => typeof location !== 'undefined' && new URLSearchParams(location.search).has('guide') && !editEntry && !guideSkipped())
+  const [skipGuide, setSkipGuide] = useState(guideSkipped)
+  // ?guide has done its job once read: a reload brings back the work, not the guide.
+  useEffect(() => {
+    const url = new URL(location.href)
+    if (!url.searchParams.has('guide')) return
+    url.searchParams.delete('guide')
+    window.history.replaceState(window.history.state, '', url)
+  }, [])
   /**
    * Once a file has opened, ?mode=edit has done its job: drop it from the URL,
    * so a reload restores the work like any other session instead of starting empty.
@@ -678,8 +698,46 @@ export default function App() {
   // into a stale trace.
   const traced = useMemo(() => (trace ? docFromTrace(trace) : null), [trace])
   const doc = traced ? docOf(edits, traced) : null
-  const svg = useMemo(() => (doc ? buildSvg(doc, edits.inks, undefined, edits.background) : ''), [doc, edits.inks, edits.background])
   const shown = useMemo(() => (doc ? visiblePaths(doc, edits.inks) : []), [doc, edits.inks])
+  /** The size every export uses, for the drawing itself (a sticker's page grows round it). */
+  const size: ExportSize = useMemo(
+    () => (exportSize && doc ? { ...exportSize, height: (exportSize.width * doc.height) / doc.width } : { width: doc?.width ?? 0, height: doc?.height ?? 0, unit: 'px' }),
+    [exportSize, doc?.width, doc?.height], // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
+  // ---- Sticker: a backing behind the drawing, worked out in the worker ------
+  const stickerSettings = edits.sticker ?? null
+  const side = useMemo(() => (doc ? artSide(shown, doc.width, doc.height) : 0), [doc, shown])
+  const stickerOpts = useMemo(
+    () => (stickerSettings && doc && side > 0 ? stickerOptions(stickerSettings, side, doc.width, size) : null),
+    [stickerSettings, doc, side, size], // eslint-disable-line react-hooks/exhaustive-deps
+  )
+  /** The backing as worked out, with what it was worked out from: the trace, the shapes as drawn and the options. */
+  const [stickerShapes, setStickerShapes] = useState<{ for: Doc; shown: typeof shown; opts: StickerOptions; shapes: StickerShapes | null; error?: string } | null>(null)
+  useEffect(() => {
+    if (!stickerOpts || !doc || !traced) return
+    let live = true
+    const timer = setTimeout(async () => {
+      const res = await client.sticker(doc.width, doc.height, shown, stickerOpts)
+      if (!live || !res) return
+      const made = { for: traced, shown, opts: stickerOpts }
+      if (res.type === 'sticker') setStickerShapes({ ...made, shapes: { backing: res.backing, fill: res.fill, cut: res.cut, box: res.box } })
+      // Failed: say so, rather than wait for a backing that won't come.
+      else if (res.type === 'error') setStickerShapes({ ...made, shapes: null, error: res.message })
+    }, 60)
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [client, doc, traced, shown, stickerOpts])
+  // The last backing worked out for this trace, while a newer one is on its way; none for another image's.
+  const sticker = stickerOpts && stickerShapes?.for === traced && stickerShapes.shapes?.backing ? stickerShapes.shapes : null
+  /** A newer backing is on its way: exports wait for it, so they never save the one before a change. */
+  const stickerBusy = !!stickerOpts && !(stickerShapes?.for === traced && stickerShapes.shown === shown && stickerShapes.opts === stickerOpts)
+  const stickerError = stickerOpts && !stickerBusy ? (stickerShapes?.error ?? null) : null
+  const svg = useMemo(() => (doc ? buildSvg(doc, edits.inks, undefined, edits.background, sticker) : ''), [doc, edits.inks, edits.background, sticker])
+  /** The drawing's colours, commonest first, offered for the backing. */
+  const stickerInks = useMemo(() => [...new Set(shown.filter((p) => !p.stroke).map((p) => p.fill))], [shown])
   // Hidden shapes aren't drawn and locked ones can't be picked (#209); both still export.
   const hiddenSet = useMemo(() => new Set(edits.hidden ?? []), [edits.hidden])
   const lockedSet = useMemo(() => new Set(edits.locked ?? []), [edits.locked])
@@ -1366,30 +1424,50 @@ export default function App() {
   if (freshStats && source && keptStats?.stats !== freshStats) setKeptStats({ source, stats: freshStats })
   const stats = freshStats ?? (keptStats?.source === source ? keptStats.stats : null)
 
-  // ---- Export -------------------------------------------------------------
-  const size: ExportSize = exportSize && doc ? { ...exportSize, height: (exportSize.width * doc.height) / doc.width } : { width: doc?.width ?? 0, height: doc?.height ?? 0, unit: 'px' }
-  /** The optimised SVG at the export size. */
-  const finalSvg = async () => withSize(fresh ?? (await optimizeHere(svg)), size)
+  // ---- The guided trace ----------------------------------------------------------
+  // An SVG opens straight into Edit, and several images into the batch: neither is the guide's.
+  useEffect(() => {
+    if (source?.svg || batch) setGuideOpen(false)
+  }, [source, batch])
+  /** The drawing's background shape's colour (as traced), for the guide's Remove the background. */
+  const backgroundInk = useMemo(() => (doc ? (doc.paths.find((p) => !p.stroke && isBackgroundPath(p, doc.width, doc.height))?.fill ?? null) : null), [doc])
+  /** The drawing without a sticker, for the guide's compare. */
+  const plainSvg = useMemo(() => (guideOpen && doc ? buildSvg(doc, edits.inks, undefined, edits.background) : ''), [guideOpen, doc, edits.inks, edits.background])
 
-  const download = async () => save(new Blob([await finalSvg()], { type: 'image/svg+xml' }), `${source!.name}.svg`)
+  // ---- Export -------------------------------------------------------------
+  /** The page every export is: the drawing at the export size, or with a sticker, its box at the same scale. */
+  const page = doc ? pageSize(size, doc, sticker?.box) : size
+  /** The optimised SVG at the export size. */
+  const finalSvg = async () => withSize(fresh ?? (await optimizeHere(svg)), page)
+
+  /** Save an export of the whole page, counting it as a sticker too when it is one. */
+  const savePage = (blob: Blob, name: string) => {
+    if (sticker) track('sticker')
+    save(blob, name)
+  }
+  const download = async () => savePage(new Blob([await finalSvg()], { type: 'image/svg+xml' }), `${source!.name}.svg`)
 
   /** What PDF and EPS draw: the shapes as shown, with the background. */
-  const drawable = () => ({ width: doc!.width, height: doc!.height, background: edits.background ? normalizeHex(edits.background) : null, paths: visiblePaths(doc!, edits.inks) })
-  const downloadPdf = () => save(new Blob([buildPdf(drawable(), size, source!.name) as BlobPart], { type: 'application/pdf' }), `${source!.name}.pdf`)
-  const downloadDxf = () => save(new Blob([buildDxf(drawable(), size)], { type: 'application/dxf' }), `${source!.name}.dxf`)
+  const drawable = () => {
+    const paths = visiblePaths(doc!, edits.inks)
+    // As the SVG: a sticker's backing takes the drawing's background shape's place.
+    return { width: doc!.width, height: doc!.height, background: edits.background ? normalizeHex(edits.background) : null, paths: sticker ? paths.filter((p) => !isBackgroundPath(p, doc!.width, doc!.height)) : paths, sticker }
+  }
+  const downloadPdf = () => savePage(new Blob([buildPdf(drawable(), page, source!.name) as BlobPart], { type: 'application/pdf' }), `${source!.name}.pdf`)
+  const downloadDxf = () => savePage(new Blob([buildDxf(drawable(), page)], { type: 'application/dxf' }), `${source!.name}.dxf`)
   /** The colours as drawn (#192), so a designer can take the palette into other tools. */
   const downloadSwatches = (format: SwatchFormat) => {
     const f = swatchFile(format, swatchColors(shown, edits.background), source!.name)
     save(new Blob([f.data as BlobPart], { type: f.type }), `${source!.name}-swatches.${f.ext}`)
   }
-  const downloadEps = () => save(new Blob([buildEps(drawable(), size, source!.name)], { type: 'application/postscript' }), `${source!.name}.eps`)
+  const downloadEps = () => savePage(new Blob([buildEps(drawable(), page, source!.name)], { type: 'application/postscript' }), `${source!.name}.eps`)
   /** A PNG rendered by the browser from the SVG, at the export size × scale (px) or at a dpi (physical units). */
   const downloadPng = async (scale: number, dpi: number) => {
-    const { width, height } = pngPixels(size, scale, dpi)
+    const { width, height } = pngPixels(page, scale, dpi)
     setPngError(null)
     if (width * height > MAX_PNG_PIXELS) return setPngError(`${width} × ${height} is larger than browsers can draw. Choose a smaller size or resolution.`)
     const img = new Image()
-    img.src = URL.createObjectURL(new Blob([withSize(fresh ?? (await optimizeHere(svg)), { width, height, unit: 'px' })], { type: 'image/svg+xml' }))
+    img.src = URL.createObjectURL(new Blob([withSize(withoutCutLine(fresh ?? (await optimizeHere(svg))), { width, height, unit: 'px' })], { type: 'image/svg+xml' }))
     try {
       await img.decode()
       const canvas = document.createElement('canvas')
@@ -1400,7 +1478,7 @@ export default function App() {
       ctx.drawImage(img, 0, 0, width, height)
       const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'))
       if (!blob) throw new Error('no PNG')
-      save(blob, `${source!.name}.png`)
+      savePage(blob, `${source!.name}.png`)
     } catch {
       setPngError('The browser couldn’t make that PNG. Try a smaller size or resolution.')
     } finally {
@@ -1575,7 +1653,8 @@ export default function App() {
   const blurry = smoothable && !!base && blurOf?.source === base && blurOf.px > BLURRY
   const suggestPoster = photo && !presetPicked && settings.preset !== 'photo'
 
-  const choosePreset = (id: PresetId) => {
+  /** `extra`: settings to set with it, over what a preset keeps (the guided trace's defaults). */
+  const choosePreset = (id: PresetId, extra: Partial<Settings> = {}) => {
     setPresetPicked(true)
     const next = settingsFor(id)
     // Reset (the same preset again) puts the sliders back but keeps merges:
@@ -1593,7 +1672,7 @@ export default function App() {
     next.ownColors = settings.ownColors
     next.useOwnColors = settings.useOwnColors
     if (isInk(id) && source && hasDarkBackground(source)) next.lightInk = true
-    changeSettings(next)
+    changeSettings({ ...next, ...extra })
   }
 
   const { theme, toggle } = useTheme()
@@ -1749,6 +1828,61 @@ export default function App() {
       </header>
 
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      {guideOpen && (
+        <Guide
+          source={source && !source.svg ? source : null}
+          loading={!!source && !trace && status.kind !== 'error'}
+          error={loadError ?? (status.kind === 'error' ? status.message : null)}
+          onChoose={() => fileInput.current?.click()}
+          onSample={openSample}
+          settings={settings}
+          presetPicked={presetPicked}
+          // An image opened in the guide starts on its best guess with the clean-up steps on:
+          // AI upscaling for a small image, and Remove blur (which leaves a sharp image alone).
+          onGuideStart={(id) => choosePreset(id, { deblur: true, aiUpscale: !!source && !source.svg && Math.max(source.bitmap.width, source.bitmap.height) < UPSCALE_BELOW })}
+          smallImage={!!source && Math.max(source.bitmap.width, source.bitmap.height) < UPSCALE_BELOW}
+          onPreset={choosePreset}
+          onSettings={changeSettings}
+          plainSvg={plainSvg}
+          svg={svg}
+          working={prepStatus ? STAGE[prepStatus.stage] : status.kind === 'tracing' ? 'Tracing' : null}
+          textFound={wantText && preparedNow ? (preparedNow.text.length ? `Set as type: ${fontsUsed(preparedNow.text)}.` : 'No text matched a font well enough, so it’s traced.') : null}
+          prepError={prepError}
+          stats={stats}
+          background={backgroundInk ? { hex: backgroundInk, removed: edits.inks.removed.includes(backgroundInk) } : null}
+          onBackground={(remove) => backgroundInk && editInks((i) => (remove ? removeInk(i, backgroundInk) : restoreInk(i, backgroundInk)))}
+          inks={stickerInks}
+          sticker={stickerSettings}
+          onSticker={(next, key) => commit((e) => ({ ...e, sticker: next }), key ?? null)}
+          marginLabel={stickerSettings && doc ? marginLabel(stickerSettings, side, doc.width, size) : ''}
+          stickerBusy={stickerBusy}
+          stickerError={stickerError}
+          onDownload={(kind) => {
+            // A finished guided trace: once per image.
+            if (source) track('guided', source.name)
+            void (kind === 'svg' ? download() : kind === 'png' ? downloadPng(2, 300) : downloadPdf())
+          }}
+          confirm={pending}
+          onConfirm={(yes) => {
+            const run = pending?.run
+            setPending(null)
+            if (yes) run?.()
+          }}
+          skipNextTime={skipGuide}
+          onSkipNextTime={(skip) => {
+            setSkipGuide(skip)
+            setGuideSkipped(skip)
+          }}
+          onClose={() => {
+            setGuideOpen(false)
+            // The drawing as chosen, not half hidden behind the original.
+            if (trace) {
+              viewChosen.current = true
+              setMode('vector')
+            }
+          }}
+        />
+      )}
       {batch && <BatchDialog key={batch.map((f) => f.name).join('|')} files={batch} settings={settings} onClose={() => setBatch(null)} onSave={(zip) => save(zip, `inlay-${settings.preset}-${batch.length}.zip`)} />}
 
       <input
@@ -1842,7 +1976,7 @@ export default function App() {
                   )}
                   <Canvas
                     imageUrl={(traceSource ?? source).url}
-                    paths={drawn}
+                    paths={sticker ? drawn.filter((p) => !isBackgroundPath(p, doc!.width, doc!.height)) : drawn}
                     locked={lockedSet}
                     width={doc!.width}
                     height={doc!.height}
@@ -1854,6 +1988,7 @@ export default function App() {
                     tool={tool}
                     overlays={overlays}
                     background={edits.background}
+                    sticker={sticker}
                     selectedIds={selectedIds}
                     selectedNodes={selectedNodes}
                     axis={axis}
@@ -1917,6 +2052,7 @@ export default function App() {
               error={loadError ?? (status.kind === 'error' ? status.message : null)}
               onChoose={() => fileInput.current?.click()}
               onSample={openSample}
+              onGuide={() => setGuideOpen(true)}
             />
           )}
           {dragOver && (
@@ -1938,7 +2074,7 @@ export default function App() {
               <span className="num min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap" aria-live="polite">
                 {dockNote ?? (stats ? `${stats.paths.toLocaleString()} paths · ${formatBytes(stats.bytes)}` : 'Tracing…')}
               </span>
-              <button className="btn btn-primary h-10 shrink-0 px-4" disabled={!trace} onClick={download}>
+              <button className="btn btn-primary h-10 shrink-0 px-4" disabled={!trace || stickerBusy} onClick={download}>
                 Download SVG
               </button>
             </div>
@@ -2127,6 +2263,7 @@ export default function App() {
                 settings={settings}
                 onChange={changeSettings}
                 onPreset={choosePreset}
+                onGuide={() => setGuideOpen(true)}
                 suggestPoster={suggestPoster}
                 measuredStroke={settings.preset === 'centerline' && settings.strokeWidth === 0 ? (trace?.paths[0]?.stroke ?? null) : null}
                 prep={{ smallImage: !!base && Math.max(base.bitmap.width, base.bitmap.height) < UPSCALE_BELOW, finer: !!base && settings.preset !== 'pixel' && canTraceFiner(base, maxTraceEdge(settings.preset)), textPreset: canSetText(settings.preset), smoothable: canSmooth(settings.preset), blurry, text: wantText && preparedNow ? preparedNow.text : null, status: prepStatus, error: prepError }}
@@ -2146,6 +2283,16 @@ export default function App() {
               the top of the panel keeps Download in reach. Nothing to export before an image is open. */}
           {source && (
             <div id="export" className="scroll-mt-4 border-t border-rule bg-paper px-5 py-4" data-phone="export">
+              {doc && (
+                <StickerPanel
+                  sticker={stickerSettings}
+                  onChange={(next, key) => commit((e) => ({ ...e, sticker: next }), key ?? null)}
+                  inks={stickerInks}
+                  marginLabel={stickerSettings ? marginLabel(stickerSettings, side, doc.width, size) : ''}
+                  busy={stickerBusy}
+                  error={stickerError}
+                />
+              )}
               <dl className="mb-3 grid grid-cols-3 gap-2">
                 <Stat label="Paths" value={stats ? stats.paths.toLocaleString() : '—'} />
                 <Stat label="Nodes" value={stats ? stats.nodes.toLocaleString() : '—'} />
@@ -2158,7 +2305,7 @@ export default function App() {
                 {status.kind === 'error' && <span className="text-accent">{status.message}</span>}
               </p>
               <div className="grid grid-cols-2 gap-2">
-                <button className={`btn btn-primary hidden lg:inline-flex ${workMode === 'edit' ? 'col-span-2' : ''}`} disabled={!trace} onClick={download}>
+                <button className={`btn btn-primary hidden lg:inline-flex ${workMode === 'edit' ? 'col-span-2' : ''}`} disabled={!trace || stickerBusy} onClick={download}>
                   Download SVG
                 </button>
                 {workMode !== 'edit' && (
@@ -2166,7 +2313,7 @@ export default function App() {
                     Edit SVG
                   </button>
                 )}
-                <button className="btn" disabled={!trace} onClick={copy}>
+                <button className="btn" disabled={!trace || stickerBusy} onClick={copy}>
                   {copied ? 'Copied' : 'Copy SVG'}
                 </button>
                 <button className="btn" disabled={!trace} onClick={downloadLayers} title="One SVG per ink, in a .zip">
@@ -2190,7 +2337,7 @@ export default function App() {
                   pngError={pngError}
                   onReset={() => setExportSize(null)}
                   isDefault={exportSize === null}
-                  disabled={!trace}
+                  disabled={!trace || stickerBusy}
                   onPng={downloadPng}
                   onPdf={downloadPdf}
                   onEps={downloadEps}
@@ -2230,7 +2377,7 @@ const COMPARE_HINT = {
   vector: 'The SVG on its own, over a check pattern where it is transparent.',
 } as const
 
-function Empty(props: { editFirst: boolean; loading: boolean; error: string | null; onChoose: () => void; onSample: () => void }) {
+function Empty(props: { editFirst: boolean; loading: boolean; error: string | null; onChoose: () => void; onSample: () => void; onGuide: () => void }) {
   return (
     <div className="mat grid flex-1 place-items-center p-4 sm:p-6">
       <div className="w-full max-w-lg rounded-2xl border-2 border-dashed border-on-mat/45 bg-mat-panel px-6 py-10 text-center sm:px-10 sm:py-14">
@@ -2254,6 +2401,15 @@ function Empty(props: { editFirst: boolean; loading: boolean; error: string | nu
                 Try a sample
               </button>
             </div>
+            {!props.editFirst && (
+              <p className="mt-6 border-t border-on-mat/25 pt-5 text-[14px] text-on-mat">
+                New to tracing?{' '}
+                <button className="font-semibold text-on-mat-strong underline underline-offset-2 hover:no-underline" onClick={props.onGuide} data-guide-me="">
+                  Guide me through it
+                </button>
+                : pick a look by eye, tidy it up, and download.
+              </p>
+            )}
             {props.error && (
               <p role="alert" className="mt-4 text-[13.5px] text-mark">
                 {props.error}

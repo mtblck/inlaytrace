@@ -35,3 +35,6 @@ name only.
   this plan. A page view carries only the project; the first page of an arrival
   from another site adds that site's hostname, which Boards turns into a kind
   (search, LinkedIn, other) and drops.
+- 2026-12-02: Two more events, `guided` (a download from the guided trace, once per
+  image per page load) and `sticker` (an export with a sticker on), with a line on the
+  privacy page. Like any new event, they count once Boards' projects.json lists them.
