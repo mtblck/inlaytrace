@@ -8,6 +8,7 @@ Everything the tool does, how to use it, and how it works underneath.
 
 | Feature | Where | Page |
 | --- | --- | --- |
+| A walk-through for beginners: pick a look by eye, tidy it up, finish as an SVG or a sticker | The landing page's buttons, *Guide me* in the app | [Guided trace](features/guided-trace.md) |
 | The phone layout: the dock, its mode button and tools, and the sticky header | Below 1024 px wide | [On a phone](features/on-a-phone.md) |
 | Crop, straighten, rotate and flip the image; paint over gaps and erase marks; levels and threshold; a cleaned PNG | Clean up mode | [Clean up](features/clean-up.md) |
 | The SVG editor: Edit SVG beside Download, and a page that opens the app ready to edit | Edit mode, [/svg-editor/](https://inlaytrace.com/svg-editor/) | [The SVG editor](features/svg-editor.md) |
@@ -19,7 +20,8 @@ Everything the tool does, how to use it, and how it works underneath.
 | Mirror one half onto the other, or repeat a slice round a centre (detected for you) | Edit mode → Mirror | [Mirror](features/mirror.md) |
 | Undo, redo, and what happens to edits when you re-trace | Edit mode, keyboard | [Undo and the edit model](features/undo-and-edits.md) |
 | Trace many images with one preset, download a zip | Drop or choose several | [Batch](features/batch.md) |
-| Download, copy, layers zip; size, PNG, PDF, EPS | Bottom of the panel | [Export](features/export.md) |
+| Download, copy, layers zip; size, PNG, PDF, EPS, DXF | Bottom of the panel | [Export](features/export.md) |
+| A sticker: a solid backing round the art (its outline, a circle, oval, square or rectangle), with a cut line and bleed for cutters | Top of the export column | [Export → Sticker](features/export.md#sticker) |
 | Keyboard shortcuts | Anywhere | [Keyboard shortcuts](features/keyboard-shortcuts.md) |
 | Install as an app; works offline after one visit | Browser's install option | [Install and offline](features/install-and-offline.md) |
 | Nothing leaves your device; the session is kept in your browser | Everywhere | [Privacy and security](features/privacy-and-security.md) |

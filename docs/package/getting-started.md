@@ -122,6 +122,26 @@ or cut any of them separately.
 `toSvg(result)` wraps them in an `<svg>` with a `viewBox`. For smaller files,
 run that through [SVGO](https://svgo.dev/).
 
+## Make a sticker
+
+`sticker` puts a solid backing behind a trace, so it prints and cuts as one
+piece: the art's outline grown by a margin (or a circle, oval, square or
+rectangle round it), with a cut line for Cricut, Silhouette or a print shop.
+
+```ts
+import { sticker, stickerSvg, trace } from 'inlaytrace'
+
+const result = trace(imageData, { preset: 'logo' })
+
+stickerSvg(result, { margin: 12, cutLine: true, bleed: 4 })
+// '<svg …>': a white backing, the art, then the cut line on top
+
+const { backing, cutLine, box } = sticker(result, { shape: 'circle', margin: 12 })
+```
+
+Sizes are in the drawing's px. The [API reference](api.md#stickers) lists
+every option.
+
 ## Next
 
 - [Options](options.md) for each kind of image.

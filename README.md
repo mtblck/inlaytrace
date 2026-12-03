@@ -12,11 +12,13 @@ recolour, cut or print one colour at a time.
 It comes two ways:
 
 - **The app** traces an image in your browser, lets you check the result against
-  the original, fix colours and shapes, and download SVG, PDF, EPS or PNG.
+  the original, fix colours and shapes, and download SVG, PDF, EPS, DXF or PNG,
+  or a sticker with a cut line. A guided trace walks beginners through it.
   Nothing is uploaded. **[Open the app](https://inlaytrace.com/app/)**
 - **The package**, [`inlaytrace`](https://www.npmjs.com/package/inlaytrace), is
-  the tracer on its own: no dependencies and no WebAssembly, for browsers, Web
-  Workers and Node 20+.
+  the tracer on its own (plus stickers, centerline strokes and symmetry
+  detection): no dependencies and no WebAssembly, for browsers, Web Workers and
+  Node 20+.
 
 ## Use the package
 
