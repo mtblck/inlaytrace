@@ -33,8 +33,8 @@ const check = (ok, message) => {
   if (!ok) failures.push(message)
 }
 
-async function newPage(viewport, colorScheme = 'light') {
-  const context = await browser.newContext({ viewport, colorScheme, acceptDownloads: true })
+async function newPage(viewport, colorScheme = 'light', options = {}) {
+  const context = await browser.newContext({ viewport, colorScheme, acceptDownloads: true, ...options })
   const page = await context.newPage()
   page.on('console', (m) => m.type() === 'error' && failures.push(`console: ${m.text()}`))
   page.on('pageerror', (e) => failures.push(`pageerror: ${e.message}`))
@@ -1729,7 +1729,7 @@ await traced(mobile)
 const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 check(overflow <= 0, `no horizontal scroll on a phone (${overflow}px)`)
 await shot(mobile, '09-mobile')
-// The phone's dock: Trace's panel one part at a time, and the Mode button for the others.
+// The phone's dock: Trace's panel one part at a time, and the Modes button for the others.
 const dock = mobile.locator('[data-dock]')
 check(await dock.isVisible(), 'a phone has the dock at the foot of the screen')
 check((await mobile.locator('[data-workspace]').isHidden()) && (await mobile.locator('[data-rail]').count()) === 0, 'and no mode tabs or tool rail above the canvas')
@@ -1741,16 +1741,120 @@ const canvasTop = (await mobile.locator('main > div').first().boundingBox()).y
 await mobile.locator('aside').evaluate((a) => a.scrollTo({ top: 400 }))
 check((await mobile.locator('main > div').first().boundingBox()).y === canvasTop, 'the canvas stays put while the panel scrolls')
 check(await mobile.getByRole('button', { name: 'Download SVG' }).isVisible(), 'Download stays in reach')
+check((await mobile.locator('[data-mode-button]').innerText()).trim() === 'Modes', 'the dock’s middle slot is labeled Modes')
+await mobile.locator('[data-mode-button]').click()
+{
+  const tops = await mobile.locator('[data-mode-picker] [role=menuitemradio]').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+  check(tops.length >= 2 && new Set(tops).size === 1, `the modes sit in one row (${tops.join()})`)
+}
+await mobile.getByRole('menuitemradio', { name: /Trace/ }).click()
+// The panel's grip: dragged down, the panel tucks away under the canvas, leaving the view row and Download.
+{
+  const grip = await mobile.locator('[data-panel-handle]').boundingBox()
+  const tall = (await mobile.locator('main > div').first().boundingBox()).height
+  await mobile.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+  await mobile.mouse.down()
+  await mobile.mouse.move(grip.x + grip.width / 2, grip.y + 200, { steps: 6 })
+  await mobile.mouse.up()
+  check((await mobile.locator('aside').getAttribute('data-panel')) === 'gone', 'dragging the panel’s grip down tucks the panel away')
+  check(
+    (await mobile.locator('main > div').first().boundingBox()).height > tall + 150 &&
+      (await mobile.getByRole('button', { name: 'Download SVG' }).isVisible()) &&
+      (await mobile.getByRole('radio', { name: 'Vector' }).isVisible()) &&
+      (await mobile.getByRole('radiogroup', { name: 'Image type' }).isHidden()),
+    'the canvas takes the room, with the view row and Download still showing',
+  )
+  await shot(mobile, '09-mobile-tucked')
+  await dock.locator('[data-dock-slot=type]').click()
+  check((await mobile.locator('aside').getAttribute('data-panel')) === null && (await mobile.getByRole('radiogroup', { name: 'Image type' }).isVisible()), 'a dock button brings the panel back')
+}
 await mobile.locator('[data-mode-button]').click()
 await mobile.getByRole('menuitemradio', { name: /Edit/ }).click()
-check((await dock.getAttribute('data-dock')) === 'edit', 'the Mode button switches to Edit')
+check((await dock.getAttribute('data-dock')) === 'edit', 'the Modes button switches to Edit')
 check((await dock.locator('[data-dock-slot]').allInnerTexts()).map((t) => t.trim()).join() === 'Select,Nodes,Combine,Draw', `Edit's dock has Select, Nodes, Combine and Draw (${(await dock.locator('[data-dock-slot]').allInnerTexts()).join()})`)
 await dock.locator('[data-dock-slot=draw]').click()
-await dock.locator('[data-dock-slot=draw]').click()
-check((await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio').allInnerTexts()).join() === 'Pen,Shape,Fill,Eraser,Knife', 'tapping Draw again lists its tools')
+check((await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio').allInnerTexts()).join() === 'Pen,Shape,Fill,Eraser,Knife', 'tapping Draw lists its tools')
 await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio', { name: 'Shape' }).click()
-check((await dock.locator('[data-dock-slot=draw]').innerText()).trim() === 'Shape', 'and the slot takes the tool picked')
+check(
+  (await mobile.locator('[data-dock-choice=shape]').getByRole('menuitemradio').allInnerTexts()).join() === 'Rectangle,Ellipse,Polygon,Line',
+  'picking Shape swaps the list for the shapes',
+)
+await mobile.getByRole('menuitemradio', { name: 'Polygon' }).click()
+check(
+  (await mobile.locator('[data-dock-list]').count()) === 0 &&
+    (await dock.locator('[data-dock-slot=draw]').innerText()).trim() === 'Draw' &&
+    (await dock.locator('[data-dock-slot=draw]').getAttribute('aria-pressed')) === 'true',
+  'picking a shape closes the list, and Draw keeps its name',
+)
+check(await mobile.locator('[data-tool-bar=shape]').getByLabel('Sides').isVisible(), 'the canvas’s tool bar shows the polygon’s sides')
+await mobile.locator('[data-tool-more]').click()
+await mobile.waitForTimeout(500)
+check(await mobile.getByRole('radiogroup', { name: 'Shape' }).isVisible(), 'and More opens the panel at the Shape tool’s settings')
 await shot(mobile, '10-mobile-edit')
+
+// Touch on the edit canvas: two fingers pinch to zoom and one slides to pan, and neither selects; a tap does.
+{
+  const tp = await newPage({ width: 390, height: 844 }, 'light', { hasTouch: true, isMobile: true })
+  await tp.goto(url)
+  await tp.getByRole('button', { name: 'Try a sample' }).click()
+  await traced(tp)
+  await tp.locator('[data-mode-button]').click()
+  await tp.getByRole('menuitemradio', { name: /Edit/ }).click()
+  const cdp = await tp.context().newCDPSession(tp)
+  const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) })
+  const selected = () => tp.evaluate(() => Number(document.querySelector('[data-selection-box]')?.getAttribute('data-selection-box') ?? 0))
+  const zoom = () => tp.evaluate(() => Number(document.querySelector('.mat').getAttribute('data-zoom')))
+  const r = await tp.locator('.mat').boundingBox()
+  const [cx, cy] = [r.x + r.width / 2, r.y + r.height / 2]
+  const z0 = await zoom()
+  await touch('touchStart', [[cx - 20, cy]])
+  await touch('touchStart', [[cx - 20, cy], [cx + 20, cy]])
+  for (let i = 1; i <= 8; i++) await touch('touchMove', [[cx - 20 - i * 8, cy], [cx + 20 + i * 8, cy]])
+  await touch('touchEnd', [])
+  await tp.waitForTimeout(200)
+  check((await zoom()) > z0 * 2 && (await selected()) === 0, `a pinch on the canvas zooms (${z0}× to ${await zoom()}×) and selects nothing`)
+  const scrolled = () => tp.locator('.mat').evaluate((m) => m.scrollLeft + m.scrollTop)
+  const s0 = await scrolled()
+  await touch('touchStart', [[cx, cy]])
+  for (let i = 1; i <= 6; i++) await touch('touchMove', [[cx - i * 10, cy - i * 6]])
+  await touch('touchEnd', [])
+  await tp.waitForTimeout(200)
+  check((await scrolled()) !== s0 && (await selected()) === 0, 'one finger sliding pans the canvas and selects nothing')
+  await touch('touchStart', [[cx, cy]])
+  await touch('touchEnd', [])
+  await tp.waitForTimeout(200)
+  check((await selected()) === 1, 'a tap selects the shape under it')
+  const undo = tp.getByRole('button', { name: 'Undo' }).first()
+  const undoOn = () => undo.isEnabled()
+  check(!(await undoOn()), 'and changes nothing')
+  // One finger sliding from the selected shape drags it.
+  await touch('touchStart', [[cx, cy]])
+  for (let i = 1; i <= 6; i++) await touch('touchMove', [[cx + i * 6, cy]])
+  await touch('touchEnd', [])
+  await tp.waitForTimeout(200)
+  check((await undoOn()) && (await selected()) === 1, 'one finger sliding from the selected shape moves it')
+  await undo.click()
+  await tp.waitForTimeout(200)
+  // Clear the selection with a tap where the first pinch landed's margin is, then touch and hold: the press goes through.
+  await touch('touchStart', [[r.x + 4, r.y + 4]])
+  await touch('touchEnd', [])
+  await tp.waitForTimeout(200)
+  const before = await selected()
+  await touch('touchStart', [[cx, cy]])
+  await tp.waitForTimeout(600)
+  for (let i = 1; i <= 6; i++) await touch('touchMove', [[cx + i * 6, cy + i * 3]])
+  await touch('touchEnd', [])
+  await tp.waitForTimeout(200)
+  check((await selected()) >= 1 && (await undoOn()), `touch and hold, then slide, works like a mouse drag: it picks up the shape and moves it (${before} → ${await selected()} selected)`)
+  // A cancelled touch mid-hold leaves nothing behind.
+  await undo.click()
+  await tp.waitForTimeout(200)
+  await touch('touchStart', [[cx, cy]])
+  await touch('touchCancel', [])
+  await tp.waitForTimeout(200)
+  check(!(await undoOn()), 'a cancelled touch changes nothing')
+  await tp.close()
+}
 
 // ---- The site: landing page and docs ----------------------------------------
 const siteOrigin = process.env.SITE ?? (new URL(url).hostname.endsWith('mattblack.space') ? null : new URL('/', url).href)

@@ -118,7 +118,11 @@ export function DrawLayer(p: DrawLayerProps) {
     if (document.activeElement instanceof HTMLElement && document.activeElement.closest('input, select, textarea')) document.activeElement.blur()
     // On the first node, the Pen closes the path when the press ends; a drag there shapes the closing curve.
     const closing = p.tool === 'pen' && nearFirst(at) && canClose
-    e.currentTarget.setPointerCapture(e.pointerId)
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {
+      // A tap's press reaches the canvas as the finger lifts (Canvas's touch handling): nothing left to hold.
+    }
     setMods({ shift: e.shiftKey, alt: e.altKey })
     setPress({ at: closing ? { x: nodes[0].x, y: nodes[0].y } : at, client: { x: e.clientX, y: e.clientY }, to: null, track: [at], closing })
   }

@@ -394,8 +394,7 @@
 }
 
 /* ---- The phone's dock (components/Dock.tsx) --------------------------------
-   Flush with the foot of the screen, full width, with the Mode button sitting
-   on it, its top rising just above the dock's edge. */
+   Flush with the foot of the screen, full width; the Modes button is a slot like the others. */
 .dock {
   height: var(--dock-h);
   padding: 0 6px env(safe-area-inset-bottom);
@@ -416,9 +415,6 @@
 .dock-on svg .f {
   fill: currentColor;
 }
-.dock-fab {
-  box-shadow: 0 8px 18px -6px rgb(140 100 0 / 0.55);
-}
 @media (max-width: 1023.98px) {
   /* Trace's panel on a phone shows one part at a time, the one picked in the dock. */
   [data-phone-show] [data-phone] {
@@ -429,6 +425,12 @@
   [data-phone-show='tune'] [data-phone~='tune'],
   [data-phone-show='export'] [data-phone~='export'] {
     display: block;
+  }
+  /* Tucked away by its grip (components/PanelHandle.tsx), the panel goes, leaving the row above it (the views and
+     Download); in Clean up, which has no such row, it keeps its Download bar. */
+  [data-panel='down'] > :not([data-export-bar]),
+  [data-panel='gone'] > * {
+    display: none;
   }
 }
 

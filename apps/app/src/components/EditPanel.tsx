@@ -181,18 +181,8 @@ export function EditPanel(p: Props) {
           <Choice
             label="Axis"
             value={axis.orientation}
-            options={[
-              ['vertical', 'Vertical'],
-              ['horizontal', 'Horizontal'],
-              ['rotation', 'Turn'],
-            ]}
-            onChange={(o) =>
-              p.onAxis(
-                o === 'rotation'
-                  ? { orientation: 'rotation', cx: p.width / 2, cy: p.height / 2, order: 4 }
-                  : { orientation: o, position: (o === 'vertical' ? p.width : p.height) / 2, keep: axis.orientation === 'rotation' ? 'start' : axis.keep },
-              )
-            }
+            options={AXIS_CHOICES}
+            onChange={(o) => p.onAxis(axisFor(o, axis, p.width, p.height))}
           />
           {axis.orientation === 'rotation' ? (
             <TurnFields axis={axis} width={p.width} height={p.height} onAxis={p.onAxis} />
@@ -267,7 +257,7 @@ function CutFields(p: CutProps & { tool: 'erase' | 'knife' }) {
   )
 }
 
-const SHAPE_KINDS: [ShapeKind, string][] = [
+export const SHAPE_KINDS: [ShapeKind, string][] = [
   ['rect', 'Rectangle'],
   ['ellipse', 'Ellipse'],
   ['polygon', 'Polygon'],
@@ -507,9 +497,23 @@ function SimplifyFields({ now, preview, onSimplify, shared }: { now: number | nu
   )
 }
 
+/** The axis after choosing an orientation: centered on the drawing, keeping the side kept where it can. */
+export function axisFor(o: Axis['orientation'], axis: Axis, width: number, height: number): Axis {
+  return o === 'rotation'
+    ? { orientation: 'rotation', cx: width / 2, cy: height / 2, order: 4 }
+    : { orientation: o, position: (o === 'vertical' ? width : height) / 2, keep: axis.orientation === 'rotation' ? 'start' : axis.keep }
+}
+
+/** Mirror's axis choices, as the panel names them. */
+export const AXIS_CHOICES: [Axis['orientation'], string][] = [
+  ['vertical', 'Vertical'],
+  ['horizontal', 'Horizontal'],
+  ['rotation', 'Turn'],
+]
+
 const withoutScore = ({ score: _, ...axis }: Axis & { score: number }): Axis => axis as Axis
 
-function actionLabel(axis: Axis) {
+export function actionLabel(axis: Axis) {
   if (axis.orientation === 'rotation') return `Repeat the top slice ${axis.order} times`
   const v = axis.orientation === 'vertical'
   return `Mirror ${v ? (axis.keep === 'start' ? 'left onto right' : 'right onto left') : axis.keep === 'start' ? 'top onto bottom' : 'bottom onto top'}`
