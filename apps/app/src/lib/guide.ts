@@ -96,9 +96,10 @@ export function chosenInk(s: Settings): Choice<number | 'auto'> | null {
 }
 
 /** The settings each look's preview traces with, as choosing it would set them. */
-export function previewSettings(id: PresetId, darkBackground: boolean): Settings {
+export function previewSettings(id: PresetId, darkBackground: boolean, color = false): Settings {
   const s = settingsFor(id)
   if ((id === 'lineart' || id === 'centerline') && darkBackground) s.lightInk = true
+  if ((id === 'lineart' || id === 'centerline') && color) s.linesOnly = true
   return s
 }
 

@@ -43,10 +43,12 @@ An SVG opened to edit, or several images at once, close it.
    | --- | --- | --- |
    | Flat colors | Colors, Edges, Tiny bits, Keep painted outlines, Set text in a font, Remove the background | Colors, Smoothing, Ignore specks, Keep painted outlines, Recognize text, removing the background color |
    | Smooth colors, Colors with outlines | Colors, Tiny bits, Keep outlines as lines (switches between the two), Even out shading, Keep painted outlines, Set text in a font, Remove the background | Colors, Ignore specks, the Outline art preset, Even out shading, Keep painted outlines, Recognize text |
-   | Black lines | Ink (Darkest only, Auto, Faint lines too), Tiny bits, Close small gaps, White lines on a dark background | Ink threshold (90, Auto, 170), Ignore specks, Close gaps, Light on dark |
+   | Black lines | Ink (Darkest only, Auto, Faint lines too), Tiny bits, Close small gaps, Lines only, White lines on a dark background | Ink threshold (90, Auto, 170), Ignore specks, Close gaps, Lines only, Light on dark |
    | Photo bands | Bands, Black and white, Cut out the subject, Set text in a font | Colors, Grayscale, Remove background (AI), Recognize text |
-   | Single-line strokes | Line thickness, Tiny bits, Close small gaps, White lines | Stroke width, Ignore specks, Close gaps, Light on dark |
+   | Single-line strokes | Line thickness, Tiny bits, Close small gaps, Lines only, White lines | Stroke width, Ignore specks, Close gaps, Lines only, Light on dark |
 
+   *Lines only* starts on for an image in color, so Black lines and
+   Single-line strokes draw its outlines, not its shadows and dark fills.
    *Colors* starts on the number of colors the first trace found, not the
    preset's cap (Logo takes up to 8, Illustration 24), so each step adds or
    takes away one you can see.

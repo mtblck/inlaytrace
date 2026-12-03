@@ -11,6 +11,7 @@ import { run, toSvg, traceRaw, traceSteps, type InlayOptions, type InlayResult, 
 import { exactPalette, oklab, peakPalette, quantizePalette } from './palette'
 import { deblurSteps } from './deblur'
 import { boostLines, smoothShading } from './smooth'
+import { lineInk } from './lines'
 
 export type PresetName = 'logo' | 'illustration' | 'outline' | 'lineart' | 'centerline' | 'poster' | 'pixel'
 
@@ -50,6 +51,8 @@ export type TraceOptions = {
   threshold?: number | 'auto' | null
   /** Ink presets: light ink on a dark background. */
   invert?: boolean
+  /** Ink presets: only lines (darker than both their sides), not dark areas, for coloured drawings. `threshold` then sets how much darker. Plain split when no lines are found. */
+  linesOnly?: boolean
   /** Centerline: the stroke width in px; measured from the ink when left out. */
   strokeWidth?: number
   /** Colour presets but pixel art: take the blur out of a soft image before picking colours, so it doesn't trace as a band round every shape. Does nothing to crisp images. */
@@ -141,7 +144,13 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
       for (let i = 0; i < flipped.length; i += 4) for (let k = 0; k < 3; k++) flipped[i + k] = 255 - flipped[i + k]!
       px = flipped
     }
-    const threshold = o.threshold === undefined ? 'auto' : o.threshold
+    let threshold = o.threshold === undefined ? 'auto' : o.threshold
+    // Lines only: the lines found come back black on white, so any split between takes them.
+    const found = o.linesOnly ? lineInk(px, width, height, threshold) : null
+    if (found) {
+      px = found.rgba
+      threshold = 128
+    }
     if (p.kind === 'centerline') {
       yield { stage: 'label', done: 0 }
       return centerline(px, width, height, { ...fit, threshold, closeGaps: !!o.closeGaps, scale, ...(o.strokeWidth ? { strokeWidth: o.strokeWidth } : {}) })

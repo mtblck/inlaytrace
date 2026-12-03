@@ -72,7 +72,7 @@ PNGs need nothing else. For JPEG, WebP, GIF or TIFF, install
 Any option overrides the preset: `colors`, `palette` (your own colors, as
 `#rrggbb`), `merge` (`{ '#from': '#into' }`), `speckle`, `tolerance`,
 `cornerAngle`, `layers`, `shapes`, `strokes`, `gradients`, `closeGaps`,
-`threshold`, `invert`, `strokeWidth`, `deblur`, `smoothShading`, `keepOutlines`, `grayscale` and
+`threshold`, `invert`, `linesOnly`, `strokeWidth`, `deblur`, `smoothShading`, `keepOutlines`, `grayscale` and
 `scale`. [Options](https://github.com/mtblck/inlaytrace/blob/main/docs/package/options.md)
 says what each does.
 

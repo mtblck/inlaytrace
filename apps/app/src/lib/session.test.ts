@@ -21,6 +21,8 @@ describe('restoring a saved session', () => {
     expect(checkSettings({ preset: 'lineart', threshold: 90 }).threshold).toBe(90)
     expect(checkSettings({ preset: 'lineart', threshold: null }).threshold).toBeNull()
     expect(checkSettings({ preset: 'lineart', threshold: 'dark' }).threshold).toBe('auto')
+    expect(checkSettings({ preset: 'lineart', linesOnly: true }).linesOnly).toBe(true)
+    expect(checkSettings({ preset: 'lineart' }).linesOnly).toBe(false)
   })
   it('drops malformed edits rather than letting them into markup or files', () => {
     expect(checkEdits('x')).toEqual({ inks: { recolor: {}, removed: [] }, doc: null, background: null })

@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { lineInk } from "./lines";
+import { trace } from "./index";
+
+/**
+ * 200 × 160, a painted drawing: a dark blue-grey mug body (lightness ~60, 70 px
+ * wide) and an orange pot (~120), each outlined in black 4 px wide, on white.
+ * Line art's plain split takes the mug body as ink with its outline.
+ */
+function painted() {
+  const width = 200;
+  const height = 160;
+  const data = new Uint8ClampedArray(width * height * 4);
+  const inBox = (
+    x: number,
+    y: number,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+  ) => x >= x0 && x < x1 && y >= y0 && y < y1;
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      let c = [255, 255, 255];
+      const mug = inBox(x, y, 20, 30, 90, 130);
+      const pot = inBox(x, y, 110, 40, 180, 130);
+      if (mug) c = [50, 62, 75];
+      if (pot) c = [205, 105, 50];
+      const edge = (x0: number, y0: number, x1: number, y1: number) =>
+        inBox(x, y, x0 - 2, y0 - 2, x1 + 2, y1 + 2) &&
+        !inBox(x, y, x0 + 2, y0 + 2, x1 - 2, y1 - 2);
+      if (edge(20, 30, 90, 130) || edge(110, 40, 180, 130)) c = [10, 10, 10];
+      data.set([...c, 255], (y * width + x) * 4);
+    }
+  return { data, width, height };
+}
+
+/** How many pixels of `rgba` are ink (dark) inside the box. */
+function inkIn(
+  rgba: ArrayLike<number>,
+  width: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+) {
+  let n = 0;
+  for (let y = y0; y < y1; y++)
+    for (let x = x0; x < x1; x++) if (rgba[(y * width + x) * 4]! < 128) n++;
+  return n;
+}
+
+describe("lineInk (linesOnly)", () => {
+  it("keeps the outlines of a painted drawing and leaves out its dark fill", () => {
+    const img = painted();
+    const found = lineInk(img.data, img.width, img.height)!;
+    expect(found).not.toBeNull();
+    // The mug's middle is dark, but not darker than both its sides: no ink.
+    expect(inkIn(found.rgba, img.width, 30, 40, 80, 120)).toBe(0);
+    // Its outline, all four sides, is ink, at its drawn width (4 px), not wider.
+    for (const [x0, y0, x1, y1] of [
+      [18, 60, 22, 100],
+      [88, 60, 92, 100],
+      [40, 28, 70, 32],
+      [40, 128, 70, 132],
+    ] as const)
+      expect(inkIn(found.rgba, img.width, x0, y0, x1, y1)).toBe(
+        (x1 - x0) * (y1 - y0),
+      );
+    expect(inkIn(found.rgba, img.width, 23, 60, 25, 100)).toBe(0);
+    // The radius covers the line (at least half its width) and stays well under the fill's.
+    expect(found.radius).toBeGreaterThanOrEqual(2);
+    expect(found.radius).toBeLessThan(20);
+  });
+
+  it("traces the drawing as outlines with lineart, where the plain split fills the mug", () => {
+    const img = painted();
+    const plain = trace(img, { preset: "lineart" });
+    const lines = trace(img, { preset: "lineart", linesOnly: true });
+    // Plain: the mug is one solid shape (no hole); lines only: two rings, each a shape with a hole.
+    const holes = (r: typeof plain) =>
+      r.paths.reduce((n, p) => n + (p.d.match(/M/g)?.length ?? 0) - 1, 0);
+    expect(holes(lines)).toBeGreaterThan(holes(plain));
+  });
+
+  it("finds no lines in an image with none, so the plain split is used", () => {
+    const width = 80;
+    const height = 80;
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let i = 0; i < width * height; i++)
+      data.set(i % width < 40 ? [0, 0, 0, 255] : [255, 255, 255, 255], i * 4);
+    expect(lineInk(data, width, height)).toBeNull();
+    // trace still draws the black half.
+    expect(
+      trace({ data, width, height }, { preset: "lineart", linesOnly: true })
+        .paths.length,
+    ).toBeGreaterThan(0);
+  });
+});

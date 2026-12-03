@@ -8,7 +8,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboard
 import { TraceClient } from '../engine/client'
 import { toTraceOptions, type PresetId, type Settings } from '../engine/presets'
 import { chosenEdge, chosenInk, chosenSpeck, COLOUR_RANGE, edgeChoices, guessLook, INK_CHOICES, lookOf, LOOKS, MORE_LOOKS, presetNameOf, previewSettings, speckChoices, type Choice } from '../lib/guide'
-import { hasDarkBackground, looksLikePhoto, pixelsOf, type Source } from '../lib/image'
+import { hasColor, hasDarkBackground, looksLikePhoto, pixelsOf, type Source } from '../lib/image'
 import { MARGINS, STICKER_DEFAULTS, type StickerSettings } from '../lib/sticker'
 import { formatBytes } from '../lib/svg'
 import { ColourPicker, ShapePicker } from './Sticker'
@@ -279,13 +279,14 @@ function usePreviews(source: Source) {
     const guess = guessLook(small.rgba, looksLikePhoto(source))
     const card = pixelsOf(source, PREVIEW_EDGE, false)
     const dark = hasDarkBackground(source)
+    const color = hasColor(source)
     setPreviews({ source, guess, svgs: {} })
     const order = [guess, ...[...LOOKS, ...MORE_LOOKS].map((l) => l.id).filter((id) => id !== guess)]
     void (async () => {
       for (const id of order) {
         // Pixel art stays small: its card shows the squares, and a photo as pixel art at 512 px is a lot of them.
         const px = id === 'pixel' ? small : card
-        const res = await client.trace(px.rgba, px.width, px.height, toTraceOptions(previewSettings(id, dark)))
+        const res = await client.trace(px.rgba, px.width, px.height, toTraceOptions(previewSettings(id, dark, color)))
         if (stopped) return
         setPreviews((p) => (p && p.source === source ? { ...p, svgs: { ...p.svgs, [id]: res?.type === 'traced' ? res.svg : null } } : p))
       }
@@ -572,6 +573,7 @@ function TidyStep(props: Props & { startedOn: { current: string | null } }) {
         <Segmented label="Ink" options={INK_CHOICES} value={chosenInk(s)} onPick={(v) => set('threshold', v)} hint="Which lines count as ink: only the darkest, or faint pencil too." />
         {specks}
         <Toggle label="Close small gaps" hint="Joins a line’s ends across small breaks, so shapes close." checked={s.closeGaps} onChange={(on) => set('closeGaps', on)} />
+        <Toggle label="Lines only" hint="Keeps the drawn lines and leaves out dark areas, like shadows or a dark mug. On for images in color." checked={s.linesOnly} onChange={(on) => set('linesOnly', on)} />
         <Toggle label="White lines on a dark background" hint="Traces the light lines instead of the dark." checked={s.lightInk} onChange={(on) => set('lightInk', on)} />
       </>
     )
@@ -600,6 +602,7 @@ function TidyStep(props: Props & { startedOn: { current: string | null } }) {
         />
         {specks}
         <Toggle label="Close small gaps" hint="Joins a line’s ends across small breaks." checked={s.closeGaps} onChange={(on) => set('closeGaps', on)} />
+        <Toggle label="Lines only" hint="Keeps the drawn lines and leaves out dark areas, like shadows or a dark mug. On for images in color." checked={s.linesOnly} onChange={(on) => set('linesOnly', on)} />
         <Toggle label="White lines on a dark background" hint="Traces the light lines instead of the dark." checked={s.lightInk} onChange={(on) => set('lightInk', on)} />
       </>
     )

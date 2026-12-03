@@ -146,6 +146,28 @@ export function hasDarkBackground(source: Source): boolean {
 }
 
 /**
+ * Whether the image is in color: at least 3% of a 64 px copy's opaque pixels
+ * have color (channels more than 40 apart). Ink on paper, scanned or
+ * photographed, stays under it; the guide's look guess uses the same test.
+ * Line art and Centerline start on Lines only for an image in color, so its
+ * dark areas (shadows, a dark mug) don't come out as solid ink.
+ */
+export function hasColor(source: Source): boolean {
+  const size = 64
+  const ctx = new OffscreenCanvas(size, size).getContext('2d', { willReadFrequently: true })!
+  ctx.drawImage(source.bitmap, 0, 0, size, size)
+  const { data } = ctx.getImageData(0, 0, size, size)
+  let opaque = 0
+  let colored = 0
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 128) continue
+    opaque++
+    if (Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]) > 40) colored++
+  }
+  return opaque > 0 && colored / opaque >= 0.03
+}
+
+/**
  * How many colours (at 4 bits a channel) it takes to cover 90% of an image
  * drawn at 96 px. Flat art needs a handful: the scripts/fixtures logos 2 to 4,
  * the sample badge 13 to 19 as a JPEG. Photos need dozens: 36 to 81 for
