@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { traceRaw as trace, type InlayResult } from './inlay'
+import { mergeSpecks, traceRaw as trace, type InlayResult } from './inlay'
+import { oklab } from './palette'
 import { quantizePalette } from './palette'
 import { parsePath, type Pt } from './path'
 
@@ -277,5 +278,82 @@ describe('stacked flat art', () => {
     const order = result.paths.map((p) => p.fill)
     expect(order.indexOf('#1e3c8c')).toBeLessThan(order.indexOf('#d23228'))
     expect(order.indexOf('#d23228')).toBeLessThan(order.indexOf('#ebaa28'))
+  })
+})
+
+describe('a drawn outline that Poster sees as several near-blacks', () => {
+  // A 10 px black ring on white paper, as a painted drawing has it: the ink
+  // is three near-blacks in blotches a few pixels across (brush grain and
+  // JPEG noise), which Poster's clusters keep apart. Pieces of one shade at
+  // the ring's edge are small enough to be specks, and touch more paper than
+  // any one of the other two shades.
+  const N = 120
+  const INKS = ['#151313', '#231c1c', '#2a2422']
+  const PAPER = '#ffffff'
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+  const hash = (x: number, y: number) => {
+    let h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0
+    h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0
+    return (h & 0xffff) / 0xffff
+  }
+  const inRing = (x: number, y: number, margin = 0) => {
+    const r = Math.hypot(x - N / 2, y - N / 2)
+    return r >= 35 + margin && r <= 45 - margin
+  }
+  const px = new Uint8ClampedArray(N * N * 4)
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const ink = INKS[Math.floor(hash(Math.floor(x / 3), Math.floor(y / 3)) * 3)]
+      px.set([...rgb(inRing(x + 0.5, y + 0.5) ? ink : PAPER), 255], (y * N + x) * 4)
+    }
+  const traced = trace(px, N, N, { mode: 'palette', palette: [PAPER, ...INKS], photo: true, stacked: true, speckle: 8, tolerance: 0.75, cornerAngle: 90 })
+
+  it('keeps the ink whole: no piece of it becomes paper, and no notch is left in its edge', () => {
+    const top = render(traced)
+    let ink = 0
+    let lost = 0
+    // A pixel and a half in from the ring's edges, clear of the fitted curve's own wobble.
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++)
+        if (inRing(x + 0.5, y + 0.5, 1.5)) {
+          ink++
+          if (top[y * N + x] === PAPER) lost++
+        }
+    expect(ink).toBeGreaterThan(1500)
+    expect(lost).toBe(0)
+  })
+})
+
+describe('specks in a photo', () => {
+  const lab = (hex: string) => oklab([1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number])
+  // Labels: 0 paper, 1 and 2 two near-blacks (0.05 apart), 3 a mid grey.
+  const labs = ['#ffffff', '#151313', '#231c1c', '#808080'].map(lab)
+  /** A 20 × 12 page of paper with a 4 px band of ink 1 along rows 4–7, and `speck` painted over it. */
+  const page = (speck: (x: number, y: number) => number | undefined) => {
+    const labels = new Int32Array(20 * 12)
+    for (let y = 0; y < 12; y++) for (let x = 0; x < 20; x++) labels[y * 20 + x] = speck(x, y) ?? (y >= 4 && y < 8 ? 1 : 0)
+    return labels
+  }
+
+  it('join the near colour, not the far one they touch more of', () => {
+    // A 6 × 1 strip of the second near-black along the band's top edge: 6 px of edge on the paper, 8 on the ink (6 below, 2 at its ends)…
+    const onEdge = page((x, y) => (y === 4 && x >= 6 && x < 12 ? 2 : undefined))
+    mergeSpecks(onEdge, 20, 12, 64, labs, true)
+    expect(onEdge[4 * 20 + 8]).toBe(1)
+    // …and one standing proud of it, 6 × 2 with only its foot on the ink: 10 px of edge on the paper, 6 on the ink. By edge alone it was paper, and the band lost a bite.
+    const proud = page((x, y) => ((y === 3 || y === 4) && x >= 6 && x < 12 ? 2 : undefined))
+    const byEdge = Int32Array.from(proud)
+    mergeSpecks(byEdge, 20, 12, 64)
+    expect(byEdge[4 * 20 + 8]).toBe(0)
+    mergeSpecks(proud, 20, 12, 64, labs, true)
+    expect(proud[4 * 20 + 8]).toBe(1)
+    expect(proud[3 * 20 + 8]).toBe(1)
+  })
+
+  it('still join the colour they touch most, of colours equally far', () => {
+    // A grey speck between ink and paper is about as far from both: the most edge decides, as before.
+    const grey = page((x, y) => (y === 3 && x >= 6 && x < 12 ? 3 : undefined))
+    mergeSpecks(grey, 20, 12, 64, labs, true)
+    expect(grey[3 * 20 + 8]).toBe(0)
   })
 })

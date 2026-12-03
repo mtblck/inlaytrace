@@ -149,9 +149,10 @@ lossy WebP) traced as almost nothing. Six separate causes, each now fixed:
   now join the neighbor nearest in color, and wait a pass once they've grown.
   Slivers under 2 px wide fold into a neighbor within 0.12 of their color
   (a hairline of a color of its own has none, so it stays), one at a time so
-  two side by side don't just swap. Poster keeps the old clean-up (the
+  two side by side don't just swap. Poster kept the old clean-up (the
   `photo` option): on photos the new one kept so many real regions that files
-  grew by half (203 → 310 KB on `score:photos`, though 22% closer).
+  grew by half (203 → 310 KB on `score:photos`, though 22% closer). It has
+  since taken a part of it: see "Poster's outlines came out jagged" below.
 - *Pale fills never made the palette.* A light-blue fill is 0.03 from white,
   under the 0.07 that makes a color distinct, and on the line from white to
   the ink, so it read as an edge. Fills are *flat* (every pixel matches its
@@ -718,6 +719,33 @@ once, by the later shape over the earlier one's color. A hole in that outline
 stays open if a shape painted earlier is inside it, or transparency. On the
 three photos mean error went 11.83 → 10.42 (12%) for 37% more path data
 (148.7 → 203.1 KB, still under VTracer's 212.6).
+
+**Poster's outlines came out jagged.** A painted drawing (flat shading, 9 px
+black outlines, saved as JPEG at 2048 px) traced well with Poster, shading
+included, except that every outline had notches and bumps along it. Poster's
+24 clusters spent five on the outline, near-blacks 0.02–0.08 apart (brush
+grain and JPEG noise spread the ink that far), so the outline labelled as
+several hundred pieces, many under the 64 px speck size. A speck joined the
+color it shared the most edge with, and a piece at the outline's edge touches
+more paper than any one of the other near-blacks: 9% of the outline's pixels
+became paper or the fill beside it, a bite each time. It is the stroke bug
+flat art had (above), and the fix is a part of that one: a speck in a photo
+still joins the color it shares the most edge with, but only among the colors
+around it within 0.1 (OKLab) of the nearest to its own; and a speck whose
+neighbor took its color earlier in the pass stays, when nothing else that
+near is beside it. On the drawing 0.3% of the outline's pixels now leave it,
+and the file is 8% smaller. On the three photos mean error went 10.41 → 9.37
+(10%) for 12% more shapes and 4% more bytes (203.9 → 212.9 KB); with no
+margin (the nearest color, as flat art) it was 8.95 for 24% more bytes. On
+the fixtures Poster now keeps regions and lines it dropped (the badge 9 → 12
+of 12 regions, the outline illustration 12 → 19 of 20 and 5 → 7 of 7 lines),
+for more nodes where it does. Also tried: fitting an edge straight through a
+junction whose third boundary is between two near-identical colors, so
+pieces of one outline don't each get their own kinked stretch of its edge. It
+smoothed what was left, but cost 7% more bytes and 5% more error on the
+photos (it rounds real corners at junctions), so it was left out; and merging
+near-identical clusters in the palette, which can't tell the outline's
+near-blacks from the shading's close tints (both 0.02–0.03 apart).
 
 **Centerline is a skeleton, not an outline (#38).** Plotters and engravers want
 one stroke per line. AutoTrace does this but is GPL, so Inlay grew its own: the
