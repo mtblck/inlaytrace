@@ -204,8 +204,10 @@ export default function App() {
   const aside = useRef<HTMLElement>(null)
   /** The canvas's column, which a phone's panel grip resizes while it drags. */
   const canvasColumn = useRef<HTMLDivElement>(null)
-  /** A phone's options panel is tucked away under the canvas, its grip, view row and Download bar still showing. */
+  /** A phone's options panel is tucked away under the canvas, its grip and the row under it still showing (components/PanelHandle.tsx). */
   const [panelDown, setPanelDown] = useState(false)
+  // A new image starts with the panel out.
+  useEffect(() => setPanelDown(false), [source?.name])
   // The note goes after a while, or once there is a selection or another mode (below).
   useEffect(() => {
     if (!dockNote) return
@@ -2100,7 +2102,7 @@ export default function App() {
                   Split, Difference and Vector above, beside the modes). The hint shows where there's room for it, at the right
                   (each view's button carries it as a tooltip too), and shortens rather than wrapping. */}
               {/* A phone's panel starts here, under the canvas: its grip, then this row. */}
-              <PanelHandle down={panelDown} onDown={setPanelDown} column={canvasColumn} aside={aside} />
+              <PanelHandle down={panelDown} onDown={setPanelDown} column={canvasColumn} aside={aside} keepBar={workMode === 'clean'} />
               <div className={`${workMode === 'clean' ? 'hidden' : 'flex'} flex-wrap items-center justify-between gap-x-3 gap-y-2 border-rule px-4 py-2 lg:border-t lg:h-13 lg:flex-nowrap lg:justify-start lg:gap-x-5 lg:py-0`}>
                 {!wide && compare}
                 {/* A phone keeps Download up here, beside the views, and the overlays in the bar below with the stats. */}

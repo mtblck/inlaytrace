@@ -13,7 +13,11 @@ far you scroll. (Clean up has no views, so *Download SVG* sits beside its stats.
 
 The grip at the top of the panel, just under the image, tucks the panel away:
 drag it down and the image takes the screen, with only the grip and the top row
-(*Split*, *Diff*, *Vector* and *Download SVG*) left above the dock. Drag it up, tap it, or tap a dock button to bring the panel back.
+(*Split*, *Diff*, *Vector* and *Download SVG*; in Clean up, the stats and
+*Download SVG*) left above the dock. Switching tools leaves it tucked, with the
+tool's settings in the bar on the image (below). Drag the grip up or tap it to
+bring the panel back; so do Trace's *Image*, *Type*, *Tune* and *Export*,
+*Combine*, *Levels*, the tool bar's *More*, and opening another image.
 
 ## The dock
 

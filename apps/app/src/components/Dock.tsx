@@ -273,7 +273,7 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
                   focusSlot(open.id)
                   setList(null)
                 }}
-                className={`pointer-events-auto flex flex-col items-center gap-2 text-center disabled:cursor-not-allowed disabled:opacity-40 ${n >= 5 ? 'w-16' : n === 4 ? 'w-[76px]' : 'w-[88px]'}`}
+                className={`pointer-events-auto flex flex-col items-center gap-2 text-center disabled:cursor-not-allowed disabled:opacity-40 ${n >= 5 ? 'w-[min(64px,18vw)]' : n === 4 ? 'w-[min(76px,22vw)]' : 'w-[88px]'}`}
               >
                 <span className={`grid place-items-center rounded-full text-[#16201c] shadow-lg ${n >= 5 ? 'size-12 [&_svg]:size-5' : n === 4 ? 'size-14 [&_svg]:size-6' : 'size-16 [&_svg]:size-6'} ${on ? 'bg-mark ring-4 ring-white' : 'bg-[#f5f6f2]'}`}>{it.icon}</span>
                 <span className={`font-semibold text-white ${n >= 5 ? 'text-[12.5px]' : 'text-[14px]'}`}>{it.label}</span>

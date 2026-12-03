@@ -187,6 +187,9 @@ export function Canvas(props: Props) {
   const live = useRef({ scale, fitScale, onZoom: props.onZoom })
   live.current = { scale, fitScale, onZoom: props.onZoom }
   /** Whether a finger sliding from `at` drags something there (see the touch handling below) rather than panning. */
+  /** Whether a finger held still goes through as a press (not with Fill or the eyedropper, which act on a tap). */
+  const holdPasses = useRef<() => boolean>(() => true)
+  holdPasses.current = () => !props.picking && tool !== 'fill'
   const touchDrags = useRef<(at: EventTarget | null) => boolean>(() => false)
   touchDrags.current = (at) => {
     if (!(at instanceof Element)) return false
@@ -264,6 +267,8 @@ export function Canvas(props: Props) {
     let last = { x: 0, y: 0 }
     let pinch: { d: number; scale: number } | null = null
     let replaying = false
+    /** The finger whose press was handed to the canvas: while it drags, other fingers are kept from the canvas. */
+    let passId: number | null = null
     const two = () => {
       const [a, b] = [...fingers.values()]
       return { d: Math.hypot(b.x - a.x, b.y - a.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
@@ -274,6 +279,7 @@ export function Canvas(props: Props) {
       const { e } = held
       clearTimeout(held.timer)
       held = null
+      passId = e.pointerId
       const to = e.target instanceof Element && e.target.isConnected ? e.target : document.elementFromPoint(e.clientX, e.clientY)
       if (!to) return
       replaying = true
@@ -317,11 +323,13 @@ export function Canvas(props: Props) {
       keep(e)
       if (fingers.size === 1) {
         gesture = 'hold'
+        passId = null
         last = { x: e.clientX, y: e.clientY }
         held = {
           e,
           timer: window.setTimeout(() => {
-            if (gesture !== 'hold') return
+            // Fill and the eyedropper act on a tap only, so a held finger that then pans changes nothing.
+            if (gesture !== 'hold' || !holdPasses.current()) return
             gesture = 'pass'
             release()
           }, HOLD_MS),
@@ -336,7 +344,7 @@ export function Canvas(props: Props) {
     const onTouchMove = (e: PointerEvent) => {
       if (e.pointerType !== 'touch' || replaying || !fingers.has(e.pointerId)) return
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
-      if (gesture === 'pass') return
+      if (gesture === 'pass') return e.pointerId === passId ? undefined : keep(e)
       if (gesture === 'hold' && held) {
         if (Math.hypot(e.clientX - held.e.clientX, e.clientY - held.e.clientY) < TAP_PX) return keep(e)
         if (touchDrags.current(held.e.target)) {
@@ -365,8 +373,13 @@ export function Canvas(props: Props) {
       if (e.pointerType !== 'touch' || replaying || !fingers.has(e.pointerId)) return
       fingers.delete(e.pointerId)
       if (gesture === 'pass') {
-        if (!fingers.size) gesture = null
-        return
+        const mine = e.pointerId === passId
+        if (!fingers.size) {
+          gesture = null
+          passId = null
+        }
+        // The dragging finger's lift ends its drag; another finger's lift is none of the canvas's business.
+        return mine ? undefined : keep(e)
       }
       if (gesture === 'hold' && e.type === 'pointerup') {
         // A tap: the press goes through, then this lift, so the canvas sees a click.
