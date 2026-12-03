@@ -48,7 +48,7 @@ import { centreAxis, likelyAxis, mirrorDoc, type Axis } from './lib/mirror'
 import { booleanOp, type BooleanOp } from './lib/boolean'
 import { BucketFields, ShapesList, StyleFields, type ShapeFlag, type StylePatch } from './components/Shapes'
 import { bucketFill } from './lib/bucket'
-import { addShape, SHAPE_DEFAULT, type ShapeSettings } from './lib/draw'
+import { addShape, SHAPE_DEFAULT, type ShapeKind, type ShapeSettings } from './lib/draw'
 import { eraseDoc, knifeDoc } from './lib/cut'
 import { followShared, simplifyShared } from './lib/shared'
 import { groupByObject, objectFiles } from './lib/objects'
@@ -73,8 +73,9 @@ import { Canvas, type Overlays, type SelectMode, type Tool, type ViewMode } from
 import { REDO_KEYS, ShortcutsDialog, UNDO_KEYS } from './components/Shortcuts'
 import { ExportOptions } from './components/ExportOptions'
 import { CLEAN_TOOLS, EDIT_TOOLS, ModeSwitch, ToolRail, useWide, type WorkMode } from './components/Workspace'
-import { Dock, DOCK_ICON, MoreMenu, type DockSlot } from './components/Dock'
+import { Dock, DOCK_ICON, MoreMenu, type DockChoice, type DockSlot } from './components/Dock'
 import { PanelHandle } from './components/PanelHandle'
+import { ToolBar } from './components/ToolBar'
 import { clearSession, loadSession, newSessionId, saveImage, saveState } from './lib/session'
 import { buildDxf, buildEps, buildPdf, pngPixels, withSize, type ExportSize } from './lib/vectorExport'
 import { artSide, isBackgroundPath, marginLabel, pageSize, stickerOptions, withoutCutLine, type StickerShapes } from './lib/sticker'
@@ -82,7 +83,7 @@ import { StickerPanel } from './components/Sticker'
 import { Guide } from './components/Guide'
 import { guideSkipped, setGuideSkipped } from './lib/guide'
 import { IconButton, KeyboardIcon, MoonIcon, RedoIcon, SunIcon, UndoIcon } from './components/IconButton'
-import { EditPanel } from './components/EditPanel'
+import { AXIS_CHOICES, axisFor, EditPanel, SHAPE_KINDS } from './components/EditPanel'
 import { Support, SUPPORT_URL } from './components/Support'
 import { Controls, fontsUsed, STAGE } from './components/Controls'
 import { Inks } from './components/Inks'
@@ -1714,11 +1715,27 @@ export default function App() {
       onItem: (t) => pick(t as T),
     }
   }
+  /** Give one tool in a slot a follow-up choice, made right after picking it (Shape's shapes, Mirror's axes). */
+  const withChoice = (slot: DockSlot, id: string, then: DockChoice): DockSlot => ({ ...slot, items: slot.items?.map((it) => (it.id === id ? { ...it, then } : it)) })
+  const shapeChoice: DockChoice = {
+    label: 'Shape',
+    items: SHAPE_KINDS.map(([k, label]) => ({ id: k, label, icon: DOCK_ICON[k] })),
+    current: shape.kind,
+    onItem: (k) => setShape((s) => ({ ...s, kind: k as ShapeKind })),
+  }
+  const axisChoice: DockChoice = {
+    label: 'Axis',
+    items: AXIS_CHOICES.map(([o, label]) => ({ id: o, label, icon: DOCK_ICON[o] })),
+    current: axis?.orientation,
+    onItem: (o) => {
+      if (axis && doc) moveAxis(axisFor(o as Axis['orientation'], axis, doc.width, doc.height))
+    },
+  }
   const view = (v: PhoneView, label: string): DockSlot => ({ id: v, label, icon: DOCK_ICON[v], active: phoneView === v, onSelect: () => showPhone(v) })
   const dockSlots: [DockSlot, DockSlot, DockSlot, DockSlot] =
     workMode === 'edit'
       ? [
-          toolSlot('select', 'Select', DOCK_ICON.select, editTools, ['select', 'mirror'], tool, chooseTool),
+          withChoice(toolSlot('select', 'Select', DOCK_ICON.select, editTools, ['select', 'mirror'], tool, chooseTool), 'mirror', axisChoice),
           toolSlot('nodes', 'Nodes', DOCK_ICON.nodes, editTools, ['nodes'], tool, chooseTool),
           {
             id: 'combine',
@@ -1732,7 +1749,7 @@ export default function App() {
             },
           },
           // Draw keeps its name and lists its five tools on the first tap: none of them is the obvious one to pick.
-          { ...toolSlot('draw', 'Draw', DOCK_ICON.draw, editTools, ['pen', 'shape', 'fill', 'erase', 'knife'], tool, chooseTool), label: 'Draw', listFirst: true },
+          { ...withChoice(toolSlot('draw', 'Draw', DOCK_ICON.draw, editTools, ['pen', 'shape', 'fill', 'erase', 'knife'], tool, chooseTool), 'shape', shapeChoice), label: 'Draw', listFirst: true },
         ]
       : workMode === 'clean'
         ? [
@@ -2030,6 +2047,26 @@ export default function App() {
                         {busy}…
                       </div>
                     </div>
+                  )}
+                  {/* A phone's Edit tool settings, along the foot of the canvas so they show with the panel tucked away. */}
+                  {docked && !wide && workMode === 'edit' && (
+                    <ToolBar
+                      tool={tool}
+                      shape={shape}
+                      onShape={setShape}
+                      colour={fillColour}
+                      onColour={setFillColour}
+                      strokeWidth={drawStroke}
+                      onStrokeWidth={setDrawStroke}
+                      eraserWidth={eraserWidth}
+                      onEraserWidth={setEraserWidth}
+                      penNodes={penNodes}
+                      onPenCommand={(kind) => setPenCommand((c) => ({ kind, seq: (c?.seq ?? 0) + 1 }))}
+                      axis={axis}
+                      mirroring={mirroring}
+                      onMirror={mirror}
+                      onMore={() => reveal('#panel-edit')}
+                    />
                   )}
                 </div>
               </div>

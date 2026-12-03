@@ -29,7 +29,17 @@ for a traced image, not an opened SVG). The two buttons on each side of it follo
 A button with a small arrow holds more than one tool. Tap it to pick its
 tool, then tap it again to list the others. The button then takes the name of
 the tool you picked. *Draw* is the exception: none of its five tools comes
-first, so a tap lists them all, and it keeps the name *Draw*. In Trace, each button shows its part of the panel and
+first, so a tap lists them all, and it keeps the name *Draw*. The lists, like
+the modes, are round buttons in a row over the darkened screen. Picking *Shape*
+then offers the shapes (Rectangle, Ellipse, Polygon, Line), and picking
+*Mirror* its axis (Vertical, Horizontal, Turn); your pick closes the list.
+
+In Edit, the tool you're using puts its settings in a slim bar along the foot
+of the image, so they're there even with the panel tucked away: the color and
+the corner radius, sides or line width for *Shape*; the color, line width,
+*Finish* and *Cancel* for *Pen*; the color for *Fill*; the width for *Eraser*;
+and the mirror button for *Mirror*. *More*, at the bar's end, opens the panel
+at the rest. In Trace, each button shows its part of the panel and
 puts the others away.
 
 ## Touch on the image

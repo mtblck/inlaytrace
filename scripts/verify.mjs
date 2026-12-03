@@ -1776,9 +1776,20 @@ await dock.locator('[data-dock-slot=draw]').click()
 check((await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio').allInnerTexts()).join() === 'Pen,Shape,Fill,Eraser,Knife', 'tapping Draw lists its tools')
 await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio', { name: 'Shape' }).click()
 check(
-  (await dock.locator('[data-dock-slot=draw]').innerText()).trim() === 'Draw' && (await dock.locator('[data-dock-slot=draw]').getAttribute('aria-pressed')) === 'true',
-  'and picks the tool, keeping its name',
+  (await mobile.locator('[data-dock-choice=shape]').getByRole('menuitemradio').allInnerTexts()).join() === 'Rectangle,Ellipse,Polygon,Line',
+  'picking Shape swaps the list for the shapes',
 )
+await mobile.getByRole('menuitemradio', { name: 'Polygon' }).click()
+check(
+  (await mobile.locator('[data-dock-list]').count()) === 0 &&
+    (await dock.locator('[data-dock-slot=draw]').innerText()).trim() === 'Draw' &&
+    (await dock.locator('[data-dock-slot=draw]').getAttribute('aria-pressed')) === 'true',
+  'picking a shape closes the list, and Draw keeps its name',
+)
+check(await mobile.locator('[data-tool-bar=shape]').getByLabel('Sides').isVisible(), 'the canvas’s tool bar shows the polygon’s sides')
+await mobile.locator('[data-tool-more]').click()
+await mobile.waitForTimeout(500)
+check(await mobile.getByRole('radiogroup', { name: 'Shape' }).isVisible(), 'and More opens the panel at the Shape tool’s settings')
 await shot(mobile, '10-mobile-edit')
 
 // Touch on the edit canvas: two fingers pinch to zoom and one slides to pan, and neither selects; a tap does.

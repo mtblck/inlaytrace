@@ -24,7 +24,16 @@ function menuKeys(e: ReactKeyboardEvent<HTMLElement>) {
 }
 
 /** One tool or view in a slot's list. */
-export type DockItem = { id: string; label: string; icon: ReactNode; disabled?: string }
+export type DockItem = {
+  id: string
+  label: string
+  icon: ReactNode
+  disabled?: string
+  /** A choice to make straight after picking this tool (Shape's shapes, Mirror's axes): the list swaps to it, and picking from it closes the list. */
+  then?: DockChoice
+}
+/** The follow-up choice of a tool in a slot's list. */
+export type DockChoice = { label: string; items: DockItem[]; current?: string; onItem: (id: string) => void }
 
 /** A slot either side of the Modes button. */
 export type DockSlot = {
@@ -105,6 +114,19 @@ export const DOCK_ICON = {
     </>,
   ),
   levels: svg(<path d="M4 20V11M10 20V4M16 20v-8M22 20H2" />),
+  // Shape's shapes and Mirror's axes, for their follow-up choices.
+  rect: svg(<rect x="4" y="6" width="16" height="12" rx="1.5" />),
+  ellipse: svg(<ellipse cx="12" cy="12" rx="9" ry="6.5" />),
+  polygon: svg(<path d="M12 3.5l8.5 6.2-3.2 10H6.7l-3.2-10z" />),
+  line: svg(<path d="M5 19L19 5" />),
+  vertical: svg(<path d="M12 3v18M9 7l-5 5 5 5M15 7l5 5-5 5" />),
+  horizontal: svg(<path d="M3 12h18M7 9l5-5 5 5M7 15l5 5 5-5" />),
+  rotation: svg(
+    <>
+      <path d="M20 12a8 8 0 1 1-3-6.2" />
+      <path d="M17 2v4h4" />
+    </>,
+  ),
 }
 
 /** Each mode's icon: in the mode picker, and on the Modes button for the mode in use. */
@@ -143,6 +165,9 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
   const [picking, setPicking] = useState(false)
   /** The slot whose list is open, by id. */
   const [list, setList] = useState<string | null>(null)
+  /** The tool in the open list whose follow-up choice is showing, by id. */
+  const [follow, setFollow] = useState<string | null>(null)
+  useEffect(() => setFollow(null), [list])
   const modesButton = useRef<HTMLButtonElement>(null)
   const nav = useRef<HTMLElement>(null)
   // Closing a menu by choosing from it hands focus back to the button that opened it (WCAG 2.4.3).
@@ -167,9 +192,13 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
   useEffect(() => {
     const m = menu.current
     if (picking || list) (m?.querySelector<HTMLElement>('[aria-checked="true"]:not(:disabled)') ?? m?.querySelector<HTMLElement>('[role^="menuitem"]:not(:disabled)'))?.focus({ preventScroll: true })
-  }, [picking, list])
+  }, [picking, list, follow])
 
   const open = p.slots.find((s) => s.id === list)
+  /** What the open list shows: the slot's tools, or the follow-up choice of the one just picked. */
+  const choice: DockChoice | null = open?.items
+    ? (open.items.find((it) => it.id === follow)?.then ?? { label: open.label, items: open.items, current: open.current, onItem: (id) => open.onItem?.(id) })
+    : null
   const others = p.modes.filter((m) => m !== p.mode)
 
   const slot = (s: DockSlot) => (
@@ -206,7 +235,7 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
     <>
       {(picking || open) && (
         <div
-          className={`fixed inset-0 z-40 lg:hidden ${picking ? 'bg-[#0d1613]/90' : ''}`}
+          className="fixed inset-0 z-40 bg-[#0d1613]/90 lg:hidden"
           aria-hidden="true"
           onClick={() => {
             setPicking(false)
@@ -215,27 +244,42 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
         />
       )}
 
-      {open?.items && (
-        <div ref={menu} role="menu" aria-label={open.label} onKeyDown={menuKeys} className="fixed inset-x-3 bottom-[calc(var(--dock-h)+10px)] z-50 grid grid-cols-2 gap-1 rounded-xl border border-rule bg-paper p-1.5 shadow-lg lg:hidden" data-dock-list={open.id}>
-          {open.items.map((it) => (
-            <button
-              key={it.id}
-              type="button"
-              role="menuitemradio"
-              aria-checked={open.current === it.id}
-              disabled={!!it.disabled}
-              title={it.disabled}
-              onClick={() => {
-                focusSlot(open.id)
-                setList(null)
-                open.onItem?.(it.id)
-              }}
-              className={`flex h-11 items-center gap-2.5 rounded-lg px-3 text-left text-[14px] disabled:cursor-not-allowed disabled:text-ink-faint ${open.current === it.id ? 'bg-accent-dim font-semibold text-accent' : 'text-ink hover:bg-paper-sunk'}`}
-            >
-              <span className="shrink-0">{it.icon}</span>
-              {it.label}
-            </button>
-          ))}
+      {open && choice && (
+        // A slot's tools, as round buttons in one row above the dock, like the mode picker; smaller when there are more of them.
+        <div
+          ref={menu}
+          role="menu"
+          aria-label={choice.label}
+          onKeyDown={menuKeys}
+          className={`pointer-events-none fixed inset-x-0 bottom-[calc(var(--dock-h)+18px)] z-50 flex items-start justify-center lg:hidden ${choice.items.length >= 5 ? 'gap-1.5' : choice.items.length === 4 ? 'gap-2' : 'gap-5'}`}
+          data-dock-list={open.id}
+          data-dock-choice={follow ?? undefined}
+        >
+          {choice.items.map((it) => {
+            const on = choice.current === it.id
+            const n = choice.items.length
+            return (
+              <button
+                key={it.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={on}
+                disabled={!!it.disabled}
+                title={it.disabled}
+                onClick={() => {
+                  choice.onItem(it.id)
+                  // A tool with a follow-up choice keeps the list open, showing that choice.
+                  if (!follow && it.then) return setFollow(it.id)
+                  focusSlot(open.id)
+                  setList(null)
+                }}
+                className={`pointer-events-auto flex flex-col items-center gap-2 text-center disabled:cursor-not-allowed disabled:opacity-40 ${n >= 5 ? 'w-16' : n === 4 ? 'w-[76px]' : 'w-[88px]'}`}
+              >
+                <span className={`grid place-items-center rounded-full text-[#16201c] shadow-lg ${n >= 5 ? 'size-12 [&_svg]:size-5' : n === 4 ? 'size-14 [&_svg]:size-6' : 'size-16 [&_svg]:size-6'} ${on ? 'bg-mark ring-4 ring-white' : 'bg-[#f5f6f2]'}`}>{it.icon}</span>
+                <span className={`font-semibold text-white ${n >= 5 ? 'text-[12.5px]' : 'text-[14px]'}`}>{it.label}</span>
+              </button>
+            )
+          })}
         </div>
       )}
 
