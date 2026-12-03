@@ -80,6 +80,8 @@ function useSvgUrl(svg: string) {
 }
 
 export function Guide(props: Props) {
+  /** Which image and look Tidy up last started the Colors stepper for (see TidyStep). */
+  const startedOn = useRef<string | null>(null)
   const ref = useRef<HTMLDialogElement>(null)
   const { source } = props
   const [step, setStep] = useState<GuideStep>(source ? 'look' : 'image')
@@ -164,7 +166,7 @@ export function Guide(props: Props) {
       <div className="min-h-0 flex-1 overflow-y-auto" data-guide-body="">
         {step === 'image' && <ImageStep {...props} onNext={() => go('look')} />}
         {step === 'look' && source && <LookStep {...props} source={source} guessable={opened === source} />}
-        {step === 'tidy' && <TidyStep {...props} />}
+        {step === 'tidy' && <TidyStep {...props} startedOn={startedOn} />}
         {step === 'finish' && <FinishStep {...props} />}
       </div>
 
@@ -478,14 +480,15 @@ function Stepper({ label, value, min, max, onChange, hint }: { label: string; va
   )
 }
 
-function TidyStep(props: Props) {
+function TidyStep(props: Props & { startedOn: { current: string | null } }) {
   const s = props.settings
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => props.onSettings({ ...s, [k]: v })
   const look = lookOf(s.preset)
   // The Colors stepper starts on what the trace found, not the preset's cap: Logo and Illustration
   // take up to 8 or 24 colors but often find fewer, and a step below the cap would change nothing.
-  // Once per image and look, so it never undoes a choice.
-  const startedOn = useRef<string | null>(null)
+  // Once per image and look (remembered by the guide, so leaving the step and coming back
+  // doesn't count again), so it never undoes a choice.
+  const startedOn = props.startedOn
   const found = props.found
   const startKey = `${props.source?.url}|${s.preset}`
   useEffect(() => {
