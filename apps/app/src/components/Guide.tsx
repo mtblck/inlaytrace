@@ -6,7 +6,7 @@
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { TraceClient } from '../engine/client'
-import { toTraceOptions, type PresetId, type Settings } from '../engine/presets'
+import { maxTraceEdge, toTraceOptions, type PresetId, type Settings } from '../engine/presets'
 import { chosenEdge, chosenInk, chosenSpeck, COLOUR_RANGE, edgeChoices, guessLook, INK_CHOICES, lookOf, LOOKS, MORE_LOOKS, presetNameOf, previewSettings, speckChoices, type Choice } from '../lib/guide'
 import { hasDarkBackground, looksLikePhoto, pixelsOf, type Source } from '../lib/image'
 import { MARGINS, STICKER_DEFAULTS, type StickerSettings } from '../lib/sticker'
@@ -264,12 +264,21 @@ function ImageStep(props: Props & { onNext: () => void }) {
 
 // ---- 2 · Look ---------------------------------------------------------------
 
-/** The long side of the copy each Look card is traced from. */
+/** The long side of the quick copy each Look card is first traced from. */
 const PREVIEW_EDGE = 512
 
-/** Each look traced from a 512 px copy of the image (Pixel art from 256 px), one after another, the best guess first. */
+type Previews = { source: Source; guess: PresetId; svgs: Partial<Record<PresetId, string | null>>; full: Partial<Record<PresetId, true>> }
+
+/**
+ * Each look traced twice, the best guess first each time. First from a 512 px
+ * copy (Pixel art from 256 px), so every card has something in a second or
+ * two; then as Tidy up will trace it, at full size with the guide's defaults
+ * (Remove blur, Keep painted outlines, Trace at 2×), swapped in card by card.
+ * At 512 px a poster's faces and fine lines were specks, so the cards
+ * undersold every look.
+ */
 function usePreviews(source: Source) {
-  const [previews, setPreviews] = useState<{ source: Source; guess: PresetId; svgs: Partial<Record<PresetId, string | null>> } | null>(null)
+  const [previews, setPreviews] = useState<Previews | null>(null)
   useEffect(() => {
     const client = new TraceClient()
     let stopped = false
@@ -279,15 +288,30 @@ function usePreviews(source: Source) {
     const guess = guessLook(small.rgba, looksLikePhoto(source))
     const card = pixelsOf(source, PREVIEW_EDGE, false)
     const dark = hasDarkBackground(source)
-    setPreviews({ source, guess, svgs: {} })
+    const long = Math.max(source.bitmap.width, source.bitmap.height)
+    setPreviews({ source, guess, svgs: {}, full: {} })
     const order = [guess, ...[...LOOKS, ...MORE_LOOKS].map((l) => l.id).filter((id) => id !== guess)]
+    const show = (id: PresetId, svg: string | null, full: boolean) =>
+      setPreviews((p) => (p && p.source === source ? { ...p, svgs: { ...p.svgs, [id]: svg }, full: full ? { ...p.full, [id]: true } : p.full } : p))
     void (async () => {
       for (const id of order) {
         // Pixel art stays small: its card shows the squares, and a photo as pixel art at 512 px is a lot of them.
         const px = id === 'pixel' ? small : card
+        // Bare settings: Remove blur alone took a blurry truck's first card from 0.3 to 3.6 s.
         const res = await client.trace(px.rgba, px.width, px.height, toTraceOptions(previewSettings(id, dark)))
         if (stopped) return
-        setPreviews((p) => (p && p.source === source ? { ...p, svgs: { ...p.svgs, [id]: res?.type === 'traced' ? res.svg : null } } : p))
+        show(id, res?.type === 'traced' ? res.svg : null, id === 'pixel')
+      }
+      // Full size, one at a time so a phone keeps up: 10 to 30 s for all of them on a laptop, the
+      // guess in a few. Leaving the step stops it. Pixel art's quick card is already its look.
+      for (const id of order) {
+        if (id === 'pixel') continue
+        const s = previewSettings(id, dark, long)
+        const px = pixelsOf(source, maxTraceEdge(id), true, s.fineDetail)
+        const res = await client.trace(px.rgba, px.width, px.height, toTraceOptions(s, px.upscale))
+        if (stopped) return
+        // A failed full trace keeps the quick card rather than blanking it.
+        if (res?.type === 'traced') show(id, res.svg, true)
       }
     })()
     return () => {
@@ -309,7 +333,7 @@ function LookStep(props: Props & { source: Source; guessable: boolean }) {
     if (guessable && guess && !presetPicked) onGuideStart(guess)
   }, [guessable, guess, presetPicked, onGuideStart])
   const card = (l: (typeof LOOKS)[number]) => (
-    <LookCard key={l.id} look={l} svg={previews?.svgs[l.id]} on={chosen === l.id} best={guess === l.id} onPick={() => chosen !== l.id && props.onPreset(l.id)} />
+    <LookCard key={l.id} look={l} svg={previews?.svgs[l.id]} full={!!previews?.full[l.id]} on={chosen === l.id} best={guess === l.id} onPick={() => chosen !== l.id && props.onPreset(l.id)} />
   )
   return (
     <div className="space-y-5 p-4 sm:p-6">
@@ -317,7 +341,7 @@ function LookStep(props: Props & { source: Source; guessable: boolean }) {
         <img src={props.source.url} alt="Your image" className="checker hidden size-20 shrink-0 rounded-lg border border-rule object-contain sm:block" />
         <div>
           <h3 className="font-display text-[26px] leading-tight sm:text-[34px]">Which looks most like what you want?</h3>
-          <p className="mt-1 text-[14px] text-ink-muted">Pick by the result, not by the name. These are rough first passes: the next step, Tidy up, smooths the edges, captures additional detail and color, and clears specks. You can change your mind later.</p>
+          <p className="mt-1 text-[14px] text-ink-muted">Pick by the result, not by the name. Each card sharpens to the full trace in a moment, with blur removed and fine detail kept. Tidy up, next, fine-tunes colors, edges and specks, and you can change your mind later.</p>
         </div>
       </div>
       <div role="radiogroup" aria-label="Look" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
@@ -348,7 +372,7 @@ function LookStep(props: Props & { source: Source; guessable: boolean }) {
   )
 }
 
-function LookCard({ look, svg, on, best, onPick }: { look: (typeof LOOKS)[number]; svg: string | null | undefined; on: boolean; best: boolean; onPick: () => void }) {
+function LookCard({ look, svg, full, on, best, onPick }: { look: (typeof LOOKS)[number]; svg: string | null | undefined; full: boolean; on: boolean; best: boolean; onPick: () => void }) {
   const url = useSvgUrl(svg ?? '')
   return (
     <button
@@ -357,9 +381,11 @@ function LookCard({ look, svg, on, best, onPick }: { look: (typeof LOOKS)[number
       onClick={onPick}
       className={`group relative flex flex-col overflow-hidden rounded-xl border bg-paper text-left ${on ? 'border-ink shadow-[0_0_0_2px_var(--c-ink)]' : 'border-rule hover:border-ink-muted'}`}
       data-look={look.id}
+      data-look-quality={svg ? (full ? 'full' : 'quick') : undefined}
     >
       <span className="checker relative grid aspect-[4/3] place-items-center border-b border-rule p-3">
         {url ? <img src={url} alt="" className="max-h-full max-w-full object-contain" /> : <span className="num">{svg === null ? 'No preview' : 'Tracing…'}</span>}
+        {url && !full && <span className="absolute right-2 bottom-2 rounded bg-ink/70 px-2 py-0.5 text-[11.5px] text-paper">Sharpening…</span>}
         {best && <span className="absolute top-2 left-2 rounded-full bg-[#f2c230] px-2 py-0.5 text-[11.5px] font-semibold text-[#1b1b1b]">Best guess</span>}
         <span className={`absolute top-2 right-2 size-4 rounded-full border-2 ${on ? 'border-ink bg-paper shadow-[inset_0_0_0_3px_var(--c-paper),inset_0_0_0_8px_var(--c-ink)]' : 'border-rule bg-paper'}`} aria-hidden="true" />
       </span>

@@ -4,7 +4,8 @@
  * each look offers, every one of them an existing setting so nothing is lost
  * moving to the full app.
  */
-import { presetById, settingsFor, smoothingFor, type PresetId, type Settings } from '../engine/presets'
+import { maxTraceEdge, presetById, settingsFor, smoothingFor, type PresetId, type Settings } from '../engine/presets'
+import { UPSCALE_BELOW } from './image'
 
 export type Look = { id: PresetId; title: string; hint: string }
 
@@ -31,7 +32,9 @@ export const presetNameOf = (look: Look) => presetById(look.id).label
 
 /**
  * Whether an image is ink on paper: almost no pixel has colour, and some are
- * dark. Measured on a small copy (RGBA), transparent pixels left out.
+ * dark but not most. Measured on a small copy (RGBA), transparent pixels left out.
+ * A dark gray truck on pale gray (half its pixels dark) is a drawing in gray,
+ * not ink: as Black lines it came out a black blot.
  */
 export function looksInky(rgba: ArrayLike<number>): boolean {
   let opaque = 0
@@ -46,7 +49,7 @@ export function looksInky(rgba: ArrayLike<number>): boolean {
     if (Math.max(r, g, b) - Math.min(r, g, b) > 40) coloured++
     if (0.299 * r + 0.587 * g + 0.114 * b < 96) dark++
   }
-  return opaque > 0 && coloured / opaque < 0.03 && dark / opaque > 0.01
+  return opaque > 0 && coloured / opaque < 0.03 && dark / opaque > 0.01 && dark / opaque < 0.35
 }
 
 /** The look to start on: Photo bands for a photo, Black lines for ink on paper, otherwise Flat colours. */
@@ -95,9 +98,33 @@ export function chosenInk(s: Settings): Choice<number | 'auto'> | null {
   return s.threshold < 128 ? INK_CHOICES[0] : INK_CHOICES[2]
 }
 
-/** The settings each look's preview traces with, as choosing it would set them. */
-export function previewSettings(id: PresetId, darkBackground: boolean): Settings {
+/**
+ * What the guide turns on for an image opened in it: whatever makes the best
+ * artwork, since a beginner won't know to look for it. Each is a no-op where it
+ * doesn't apply (Remove blur and Keep painted outlines outside the color looks,
+ * text outside the looks that set it), so they carry across looks as they are.
+ * Trace at 2× applies from 512 px up to the trace's size cap; below 512 px the
+ * AI upscale does that job.
+ */
+export function bestSettings(longEdge: number): Pick<Settings, 'deblur' | 'keepOutlines' | 'recogniseText' | 'aiUpscale' | 'fineDetail'> {
+  return {
+    deblur: true,
+    keepOutlines: true,
+    recogniseText: true,
+    aiUpscale: longEdge < UPSCALE_BELOW,
+    fineDetail: longEdge >= UPSCALE_BELOW && longEdge < maxTraceEdge('logo'),
+  }
+}
+
+/**
+ * The settings each look's preview traces with, as choosing it would set them.
+ * `best` adds the guide's defaults (bestSettings), so the card shows the trace
+ * Tidy up will start on, short of the AI steps (upscaling, text), which the
+ * cards don't run: they take a model download and run once a look is chosen.
+ */
+export function previewSettings(id: PresetId, darkBackground: boolean, longEdge?: number): Settings {
   const s = settingsFor(id)
+  if (longEdge !== undefined) Object.assign(s, bestSettings(longEdge))
   if ((id === 'lineart' || id === 'centerline') && darkBackground) s.lightInk = true
   return s
 }

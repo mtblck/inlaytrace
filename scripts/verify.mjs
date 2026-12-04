@@ -1435,6 +1435,8 @@ if (process.env.FIXTURE) {
   await gd.locator('dialog[data-guide="look"]').waitFor()
   await gd.waitForFunction(() => document.querySelectorAll('[data-look] img').length >= 4, null, { timeout: 30_000 })
   check((await dialog.getByRole('radio', { name: /Flat colors/ }).getAttribute('aria-checked')) === 'true', 'each look is traced to pick from, and the sample starts on Flat colors (its best guess)')
+  await gd.waitForFunction(() => document.querySelector('[data-look="logo"]')?.getAttribute('data-look-quality') === 'full', null, { timeout: 60_000 })
+  check(true, 'the best guess’s card swaps in its full-size trace')
   await dialog.getByRole('button', { name: 'Next: tidy it up' }).click()
   await traced(gd)
   {
@@ -1460,7 +1462,11 @@ if (process.env.FIXTURE) {
   check(startAt === Math.min(8, found), `the Colors stepper starts on the ${found} colors the trace found (shows ${startAt}), not Logo's cap of 8`)
   await retrace(gd, () => dialog.getByRole('button', { name: 'More colors' }).click())
   check((await colorsShown()) === startAt + 1, `Tidy up re-traces as its choices change (${startAt} colors → ${startAt + 1})`)
-  await retrace(gd, () => dialog.getByRole('switch', { name: /Keep painted outlines/ }).check())
+  {
+    const on = async (name) => dialog.getByRole('switch', { name }).isChecked()
+    check((await on(/Remove blur/)) && (await on(/Keep painted outlines/)) && (await on(/Set text in a font/)), 'the guide starts with Remove blur, Keep painted outlines and Set text in a font on')
+  }
+  await retrace(gd, () => dialog.getByRole('switch', { name: /Keep painted outlines/ }).uncheck())
   await dialog.getByRole('button', { name: 'Next: finish' }).click()
   await dialog.getByRole('radio', { name: 'Sticker' }).click()
   await dialog.getByRole('switch', { name: /Add a cut line/ }).check()
@@ -1470,7 +1476,7 @@ if (process.env.FIXTURE) {
   check(svg.includes('sticker-backing') && svg.includes('cut-line'), 'the guide downloads a sticker with its backing and cut line')
   await dialog.getByRole('button', { name: 'Open in the full app' }).click()
   check((await dialog.count()) === 0 && (await gd.getByRole('switch', { name: /^Sticker/ }).isChecked()), 'Open in the full app closes it, with the sticker on in the panel')
-  check(await gd.getByRole('checkbox', { name: /Keep painted outlines/ }).isChecked(), 'Keep painted outlines, turned on in Tidy up, is on in the full app')
+  check(!(await gd.getByRole('checkbox', { name: /Keep painted outlines/ }).isChecked()), 'Keep painted outlines, turned off in Tidy up, is off in the full app')
   // Don't guide me next time keeps ?guide shut.
   // The panel is scrolled down to the export column: click it where it is.
   await gd.locator('[data-section="what-is-it"] [data-guide-me]').evaluate((b) => b.click())

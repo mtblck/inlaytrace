@@ -81,7 +81,7 @@ import { buildDxf, buildEps, buildPdf, pngPixels, withSize, type ExportSize } fr
 import { artSide, isBackgroundPath, marginLabel, pageSize, stickerOptions, withoutCutLine, type StickerShapes } from './lib/sticker'
 import { StickerPanel } from './components/Sticker'
 import { Guide } from './components/Guide'
-import { guideSkipped, setGuideSkipped } from './lib/guide'
+import { bestSettings, guideSkipped, setGuideSkipped } from './lib/guide'
 import { IconButton, KeyboardIcon, MoonIcon, RedoIcon, SunIcon, UndoIcon } from './components/IconButton'
 import { AXIS_CHOICES, axisFor, EditPanel, SHAPE_KINDS } from './components/EditPanel'
 import { Support, SUPPORT_URL } from './components/Support'
@@ -1914,7 +1914,7 @@ export default function App() {
           presetPicked={presetPicked}
           // An image opened in the guide starts on its best guess with the clean-up steps on:
           // AI upscaling for a small image, and Remove blur (which leaves a sharp image alone).
-          onGuideStart={(id) => choosePreset(id, { deblur: true, aiUpscale: !!source && !source.svg && Math.max(source.bitmap.width, source.bitmap.height) < UPSCALE_BELOW })}
+          onGuideStart={(id) => source && choosePreset(id, bestSettings(Math.max(source.bitmap.width, source.bitmap.height)))}
           smallImage={!!source && Math.max(source.bitmap.width, source.bitmap.height) < UPSCALE_BELOW}
           onPreset={choosePreset}
           onSettings={changeSettings}
