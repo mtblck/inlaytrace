@@ -360,6 +360,19 @@ describe('the edges of those fixes', () => {
       })
       expect(peakPalette(img, 8, { width: 200 }).some((c) => near(c, FACE, 0.03))).toBe(true)
     })
+
+    it('lets a small solid fill take the place of a blend waiting under the cap', () => {
+      // Navy over white, a soft 40-row navy-to-white ramp down one side (flat, never solid), and a 10 px red square.
+      // Enlarged 2×, a poster's pale rain blends waited ahead of a red dress, and Logo's cap cut the dress.
+      const NAVY: Rgb = [20, 40, 90]
+      const RED: Rgb = [230, 50, 60]
+      const img = flat(200, 200, (x, y) => {
+        if (x >= 150 && x < 160 && y >= 150 && y < 160) return RED
+        if (x >= 10 && x < 40 && y >= 80 && y < 120) return mix(NAVY, WHITE, (y - 80) / 40)
+        return y < 100 ? NAVY : WHITE
+      })
+      expect(peakPalette(img, 3, { width: 200 }).some((c) => near(c, RED, 0.03))).toBe(true)
+    })
   })
 })
 

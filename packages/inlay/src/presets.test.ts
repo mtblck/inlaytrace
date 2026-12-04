@@ -113,3 +113,25 @@ describe('grayscale (#196)', () => {
     expect(toSvg(trace(card(), { preset: 'poster', grayscale: false }))).toBe(toSvg(trace(card(), { preset: 'poster' })))
   })
 })
+
+describe('Keep painted outlines', () => {
+  it('puts the outlines’ ink on top of the color cap, so it pushes out no fill', () => {
+    // Two near-equal tans parted by a faint 2 px line, with a small red square and a blue one; a cap of 3.
+    const w = 120
+    const h = 80
+    const data = new Uint8ClampedArray(w * h * 4)
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        let c = x === 59 || x === 60 ? [150, 110, 80] : x < 59 ? [200, 160, 120] : [210, 170, 130]
+        if (x >= 20 && x < 30 && y >= 20 && y < 30) c = [220, 40, 50]
+        if (x >= 80 && x < 100 && y >= 40 && y < 60) c = [30, 60, 160]
+        data.set([...c, 255], (y * w + x) * 4)
+      }
+    const fills = (keepOutlines: boolean) => new Set(traceInlay({ data, width: w, height: h }, { preset: 'logo', colors: 3, shapes: false, keepOutlines }).match(/#[0-9a-f]{6}/g))
+    // Without it the line is one of the three, and red is cut.
+    expect(fills(false).has('#dc2832')).toBe(false)
+    const kept = fills(true)
+    expect(kept.size).toBe(4)
+    expect(kept.has('#dc2832')).toBe(true)
+  })
+})

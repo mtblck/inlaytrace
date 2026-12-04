@@ -67,7 +67,12 @@ export function peakPalette(
   const later: typeof sorted = []
   for (const it of sorted) {
     // A colour that waits keeps its place under the cap: thin mid-grey rules, a blend of black and white, aren't crowded out by smaller colours.
-    if (picked.length + later.length >= maxColors) break
+    // Except by a solid fill, which takes the place of the last one waiting: enlarged 2×, a poster's
+    // pale rain blends (4% solid) waited ahead of the girl's red dress (83% solid), and Logo's 8 cut the dress.
+    const full = picked.length + later.length >= maxColors
+    if (full && !(later.length && solid)) break
+    // Only a fill that matters beside the blend it replaces: a speck doesn't push out 1 px grey rules.
+    if (full && (it.solidWeight < LATER_SOLID * it.weight || it.weight < BUMP_WEIGHT * later[later.length - 1]!.weight)) continue
     const share = it.weight / opaque
     if (share < minDetail && picked.length > 0) break
     if (!picked.every((p) => distance(p.lab, it.lab) >= minDistance)) continue
@@ -90,6 +95,7 @@ export function peakPalette(
       later.push(it)
       continue
     }
+    if (full) later.pop()
     picked.push({ lab: it.lab, rgb: it.rgb })
   }
   for (const it of later) {
@@ -125,6 +131,8 @@ const EDGE_SOLID = 0.15
  * see, is 0.07 from it, and traced as a third colour of a black-and-white image.
  */
 const SOLID_APART = 24
+/** A solid fill takes a waiting blend's place under the cap only if it weighs at least this much of it (a red dress beside rain blends: 0.95). */
+const BUMP_WEIGHT = 0.5
 /** A blend with less solid than this is picked after the rest (the girl's skin was 0.87 solid, the rain's blend beside it 0.14). */
 const LATER_SOLID = 0.5
 /**
