@@ -1,0 +1,113 @@
+/**
+ * A phone's tool bar (below lg): the Edit tool's settings in a slim bar along the
+ * foot of the canvas, so they are in reach while you draw, even with the panel
+ * tucked away. Shape: color, and its corner radius, sides or line width; Pen: color,
+ * line width, Finish and Cancel; Fill: color; Eraser: width; Mirror: the mirror
+ * itself. *More* opens the panel at the tool's full settings. Clean up's brush has
+ * its own bar (CleanUp.tsx). On a wide screen the sidebar holds all of this.
+ */
+import { useEffect, useState } from 'react'
+import type { Tool } from './Canvas'
+import { MAX_SIDES, MIN_SIDES, type ShapeSettings } from '../lib/draw'
+import type { Axis } from '../lib/mirror'
+import { actionLabel } from './EditPanel'
+
+export type ToolBarProps = {
+  tool: Tool
+  shape: ShapeSettings
+  onShape: (s: ShapeSettings) => void
+  colour: string
+  onColour: (hex: string) => void
+  strokeWidth: number
+  onStrokeWidth: (n: number) => void
+  eraserWidth: number
+  onEraserWidth: (n: number) => void
+  penNodes: number
+  onPenCommand: (kind: 'finish' | 'cancel') => void
+  axis: Axis | null
+  mirroring: boolean
+  onMirror: () => void
+  onMore: () => void
+}
+
+/** The tools that have a bar. Knife has nothing to set, and Select and Nodes work on what's selected. */
+export const hasToolBar = (tool: Tool) => tool === 'pen' || tool === 'shape' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
+
+/** A small number box that keeps what you type while it has focus and applies each valid number. */
+function Num(p: { label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; id: string }) {
+  const [text, setText] = useState(String(p.value))
+  const [editing, setEditing] = useState(false)
+  useEffect(() => {
+    if (!editing) setText(String(p.value))
+  }, [p.value, editing])
+  return (
+    <label className="flex shrink-0 items-center gap-1.5" htmlFor={p.id}>
+      <span className="text-ink-muted">{p.label}</span>
+      <input
+        id={p.id}
+        type="number"
+        inputMode="decimal"
+        className="h-8 w-14 rounded-md border border-rule bg-paper px-1.5 font-mono text-[13px]"
+        min={p.min}
+        max={p.max}
+        step={p.step}
+        value={text}
+        onFocus={() => setEditing(true)}
+        onBlur={() => setEditing(false)}
+        onChange={(e) => {
+          setText(e.target.value)
+          const n = Number(e.target.value)
+          if (e.target.value !== '' && Number.isFinite(n)) p.onChange(Math.min(p.max, Math.max(p.min, n)))
+        }}
+      />
+    </label>
+  )
+}
+
+export function ToolBar(p: ToolBarProps) {
+  if (!hasToolBar(p.tool)) return null
+  const colour = (label: string) => (
+    <input type="color" className="size-8 shrink-0 cursor-pointer rounded border border-rule" value={p.colour} onChange={(e) => p.onColour(e.target.value)} aria-label={label} />
+  )
+  const set = (patch: Partial<ShapeSettings>) => p.onShape({ ...p.shape, ...patch })
+  const width = <Num id="bar-stroke" label="Width" value={p.strokeWidth} min={0.5} max={500} step={0.5} onChange={p.onStrokeWidth} />
+  return (
+    <div className="absolute inset-x-2 bottom-2 z-10 flex h-12 items-center gap-2.5 rounded-md border border-rule bg-paper px-2.5 text-[12.5px] shadow-md lg:hidden" role="toolbar" aria-label="Tool settings" data-tool-bar={p.tool}>
+      {p.tool === 'shape' && (
+        <>
+          {colour('Drawing color')}
+          {p.shape.kind === 'rect' && <Num id="bar-radius" label="Corners" value={p.shape.radius} min={0} max={10000} step={1} onChange={(n) => set({ radius: n })} />}
+          {p.shape.kind === 'polygon' && <Num id="bar-sides" label="Sides" value={p.shape.sides} min={MIN_SIDES} max={MAX_SIDES} step={1} onChange={(n) => set({ sides: Math.round(n) })} />}
+          {p.shape.kind === 'line' && width}
+        </>
+      )}
+      {p.tool === 'pen' && (
+        <>
+          {colour('Drawing color')}
+          {width}
+          <button className="btn h-8 shrink-0 px-2.5" onClick={() => p.onPenCommand('finish')} disabled={p.penNodes < 2} title="End the path here, as a line">
+            Finish
+          </button>
+          <button className="btn h-8 shrink-0 px-2.5" onClick={() => p.onPenCommand('cancel')} disabled={p.penNodes < 1} title="Drop the path you’re drawing">
+            Cancel
+          </button>
+        </>
+      )}
+      {p.tool === 'fill' && (
+        <>
+          {colour('Fill tool color')}
+          <span className="num min-w-0 truncate">{p.colour}</span>
+        </>
+      )}
+      {p.tool === 'erase' && <Num id="bar-eraser" label="Eraser width" value={p.eraserWidth} min={1} max={500} step={1} onChange={p.onEraserWidth} />}
+      {p.tool === 'mirror' && p.axis && (
+        <button className="btn btn-primary h-8 min-w-0 truncate px-3" onClick={p.onMirror} disabled={p.mirroring}>
+          {p.mirroring ? 'Mirroring…' : actionLabel(p.axis)}
+        </button>
+      )}
+      <button className="ml-auto h-8 shrink-0 px-1.5 font-medium text-ink-muted hover:text-ink" onClick={p.onMore} data-tool-more="">
+        More
+      </button>
+    </div>
+  )
+}

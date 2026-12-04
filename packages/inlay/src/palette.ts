@@ -40,7 +40,8 @@ export function peakPalette(
     width,
     minTint = 0.02,
     minFlat = 0.001,
-  }: { minDistance?: number; minShare?: number; minDetail?: number; width?: number; minTint?: number; minFlat?: number } = {},
+    scale = 1,
+  }: { minDistance?: number; minShare?: number; minDetail?: number; width?: number; minTint?: number; minFlat?: number; scale?: number } = {},
 ): string[] {
   const bins = histogram(rgba)
   for (let i = 0; i < rgba.length; i += 4) if (rgba[i + 3] >= 128) bins.add(i)
@@ -52,9 +53,10 @@ export function peakPalette(
   // greys, and a photo of a grey ship with red and yellow details got 6
   // colours (black, white, greys and one blue) at any cap.
   const flat = width ? flatBins(rgba, width) : null
+  const solid = width ? solidBins(rgba, width, Math.max(1, Math.round(scale))) : null
   const items = bins.keys.map((key) => {
     const rgb = bins.mean(key)
-    return { n: bins.n[key], flat: flat?.n[key] ?? 0, rgb, lab: oklab(rgb), weight: 0, flatWeight: 0, peak: true }
+    return { n: bins.n[key], flat: flat?.n[key] ?? 0, solid: solid?.n[key] ?? 0, rgb, lab: oklab(rgb), weight: 0, flatWeight: 0, solidWeight: 0, peak: true }
   })
   weigh(items, minDistance / 2)
 
@@ -62,8 +64,10 @@ export function peakPalette(
   // colour is its own bin, not a neighbour that borrowed its weight; heaviest first.
   const sorted = items.filter((it) => it.peak).sort((a, b) => b.weight - a.weight || b.n - a.n)
   const picked: { lab: Rgb; rgb: Rgb }[] = []
+  const later: typeof sorted = []
   for (const it of sorted) {
-    if (picked.length >= maxColors) break
+    // A colour that waits keeps its place under the cap: thin mid-grey rules, a blend of black and white, aren't crowded out by smaller colours.
+    if (picked.length + later.length >= maxColors) break
     const share = it.weight / opaque
     if (share < minDetail && picked.length > 0) break
     if (!picked.every((p) => distance(p.lab, it.lab) >= minDistance)) continue
@@ -72,9 +76,25 @@ export function peakPalette(
     // anti-aliased edges and JPEG ringing between them are made of. Given the
     // width, a blend that is almost never flat is an edge at any share: thin
     // blue outlines on white have so much edge that it outweighed minShare.
-    const edge = share < minShare || (flat !== null && share < EDGE_SHARE && it.flatWeight < EDGE_FLAT * it.weight)
-    if (edge && isBlend(it.rgb, it.lab, picked, minDistance)) continue
+    // But a colour with a solid inside is a fill however small or noisy: a
+    // poster's hair shading and a mouth, both on the line between their
+    // neighbours, were dropped as edges and traced as the colours around them.
+    const edge = (share < minShare || (flat !== null && share < EDGE_SHARE && it.flatWeight < EDGE_FLAT * it.weight)) && !(solid && it.solidWeight >= EDGE_SOLID * it.weight && picked.every((p) => Math.hypot(p.rgb[0] - it.rgb[0], p.rgb[1] - it.rgb[1], p.rgb[2] - it.rgb[2]) >= SOLID_APART))
+    const blend = isBlend(it.rgb, it.lab, picked, minDistance)
+    if (edge && blend) continue
+    // A blend with little solid inside waits until the walk is done, so it
+    // can't shut out a real fill near it: enlarged 2×, a poster's anti-aliased
+    // white-to-blue rain was heavier than the girl's skin, 0.06 away, and her
+    // face traced pale grey.
+    if (solid && blend && share < EDGE_SHARE && it.solidWeight < LATER_SOLID * it.weight) {
+      later.push(it)
+      continue
+    }
     picked.push({ lab: it.lab, rgb: it.rgb })
+  }
+  for (const it of later) {
+    if (picked.length >= maxColors) break
+    if (picked.every((p) => distance(p.lab, it.lab) >= minDistance)) picked.push({ lab: it.lab, rgb: it.rgb })
   }
   // The flat pass skips the outer ring of pixels, so a small icon's share is measured inside it.
   const inner = width ? Math.min(opaque, Math.max(0, width - 2) * Math.max(0, rgba.length / 4 / width - 2)) : 0
@@ -91,6 +111,33 @@ const EDGE_FLAT = 0.05
  * are never flat either, and at 8% of a logo they are a colour of their own.
  */
 const EDGE_SHARE = 0.02
+
+/**
+ * A colour is a fill, not an edge, when at least this share of its pixels are
+ * solid (see solidBins). On a screen-printed poster (noisy, half its pixels
+ * flat) its anti-aliased edge blends measured 0 to 0.03 solid, its 1-3 px hair
+ * shading band 0.31 and the mouth 0.69.
+ */
+const EDGE_SOLID = 0.15
+/**
+ * …and it is this far (0–255, all channels together) from every colour picked.
+ * OKLab stretches near black: a smudge of #0b0000 on black, which nobody can
+ * see, is 0.07 from it, and traced as a third colour of a black-and-white image.
+ */
+const SOLID_APART = 24
+/** A blend with less solid than this is picked after the rest (the girl's skin was 0.87 solid, the rain's blend beside it 0.14). */
+const LATER_SOLID = 0.5
+/**
+ * How near (OKLab) a solid pixel's four neighbours are to it: past print or
+ * JPEG noise, short of an edge's step. In an image enlarged `scale` times the
+ * neighbours are that many pixels away, one pixel of the image at its own
+ * size: enlarging with a blur gives a faint 1 px line a smooth, flat crest,
+ * solid by the pixel beside it (a dark ring left on a black-and-white image
+ * traced as a third colour).
+ */
+const SOLID_STEP = 0.04
+/** A slope's every step is at least this far (OKLab) the same way. */
+const RAMP_STEP = 0.002
 
 /**
  * Pixels binned at 5 bits per channel (a 15-bit key), with each bin's colour
@@ -147,11 +194,60 @@ function flatBins(rgba: ArrayLike<number>, w: number) {
 }
 
 /**
+ * The image's solid pixels, binned as peakPalette bins them: a pixel is solid
+ * when its four neighbours (`reach` px away) are within SOLID_STEP of it in OKLab. That's
+ * flatBins' test for noisy art: a print's grain or JPEG noise unflattens a
+ * fill there (8 levels a channel), but a 1-2 px anti-aliased edge, a step of
+ * a tenth or more from each side, is never solid.
+ */
+function solidBins(rgba: ArrayLike<number>, w: number, reach: number) {
+  const h = Math.floor(rgba.length / 4 / w)
+  const lab = new Float32Array(w * h * 3)
+  for (let p = 0; p < w * h; p++) {
+    const [l, a, b] = oklab([rgba[p * 4], rgba[p * 4 + 1], rgba[p * 4 + 2]])
+    lab[p * 3] = l
+    lab[p * 3 + 1] = a
+    lab[p * 3 + 2] = b
+  }
+  const step2 = SOLID_STEP * SOLID_STEP
+  const near = (p: number, q: number) =>
+    rgba[q * 4 + 3] >= 128 && (lab[p * 3] - lab[q * 3]) ** 2 + (lab[p * 3 + 1] - lab[q * 3 + 1]) ** 2 + (lab[p * 3 + 2] - lab[q * 3 + 2]) ** 2 <= step2
+  const bins = histogram(rgba)
+  for (let y = reach; y < h - reach; y++)
+    for (let x = reach; x < w - reach; x++) {
+      const p = y * w + x
+      if (rgba[p * 4 + 3] >= 128 && near(p, p - reach) && near(p, p + reach) && near(p, p - reach * w) && near(p, p + reach * w) && !ramp(x, y)) bins.add(p * 4)
+    }
+  return bins
+
+  /**
+   * On a slope: the colour keeps changing the same way over five samples (two each side, `reach` apart)
+   * along whichever of x and y it changes more. That is the soft edge of a blurred image, whose bands
+   * pass for solid by their neighbours alone; grain steps both ways (5 samples run one way 1 time in 60).
+   */
+  function ramp(x: number, y: number): boolean {
+    const p = y * w + x
+    const diff = (q: number, r: number, c: number) => lab[q * 3 + c] - lab[r * 3 + c]
+    const span = (o: number) => diff(p + o, p - o, 0) ** 2 + diff(p + o, p - o, 1) ** 2 + diff(p + o, p - o, 2) ** 2
+    const alongX = span(reach) >= span(reach * w)
+    if (alongX ? x < 2 * reach || x >= w - 2 * reach : y < 2 * reach || y >= h - 2 * reach) return false
+    const o = alongX ? reach : reach * w
+    const d = [diff(p + o, p - o, 0), diff(p + o, p - o, 1), diff(p + o, p - o, 2)]
+    const least = RAMP_STEP * Math.hypot(d[0], d[1], d[2])
+    for (let k = -2; k < 2; k++) {
+      const a = p + k * o
+      if (diff(a + o, a, 0) * d[0] + diff(a + o, a, 1) * d[1] + diff(a + o, a, 2) * d[2] <= least) return false
+    }
+    return true
+  }
+}
+
+/**
  * Each item's weight (the pixels of every bin within `radius` of it in OKLab)
  * and flat weight, and whether it is a local peak (no bin within
  * `radius` has more). A grid of `radius` cells keeps it near linear.
  */
-function weigh<T extends { n: number; flat: number; lab: Rgb; weight: number; flatWeight: number; peak: boolean }>(items: T[], radius: number) {
+function weigh<T extends { n: number; flat: number; lab: Rgb; weight: number; flatWeight: number; peak: boolean; solid?: number; solidWeight?: number }>(items: T[], radius: number) {
   radius = Math.max(radius, 1e-3) // a zero radius would make every grid cell infinite
   const cell = (v: number) => Math.floor(v / radius)
   const grid = new Map<string, T[]>()
@@ -170,6 +266,7 @@ function weigh<T extends { n: number; flat: number; lab: Rgb; weight: number; fl
             if (distance(o.lab, it.lab) <= radius) {
               it.weight += o.n
               it.flatWeight += o.flat
+              if (it.solidWeight !== undefined) it.solidWeight += o.solid ?? 0
               if (o.n > it.n) it.peak = false
             }
   }

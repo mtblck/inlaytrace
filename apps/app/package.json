@@ -11,6 +11,7 @@
     "onnxruntime-web": "1.31.1",
     "opentype.js": "2.0.0",
     "paper": "0.17.0",
+    "peepless": "1.0.0-rc.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "svgo": "4.1.0",

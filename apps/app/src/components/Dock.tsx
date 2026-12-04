@@ -1,6 +1,6 @@
 /**
  * The phone's dock (below lg): a bar along the foot of the screen with the
- * yellow Mode button at its centre and two tools either side,
+ * Modes button at its centre (it opens the mode picker) and two tools either side,
  * which follow the mode (Trace: Image, Type, Tune, Export; Edit: Select,
  * Nodes, Combine, Draw; Clean up: Crop, Brush, Erase, Levels). On a wide
  * screen the mode tabs, the tool rail and the sidebar do this instead.
@@ -24,9 +24,18 @@ function menuKeys(e: ReactKeyboardEvent<HTMLElement>) {
 }
 
 /** One tool or view in a slot's list. */
-export type DockItem = { id: string; label: string; icon: ReactNode; disabled?: string }
+export type DockItem = {
+  id: string
+  label: string
+  icon: ReactNode
+  disabled?: string
+  /** A choice to make straight after picking this tool (Shape's shapes, Mirror's axes): the list swaps to it, and picking from it closes the list. */
+  then?: DockChoice
+}
+/** The follow-up choice of a tool in a slot's list. */
+export type DockChoice = { label: string; items: DockItem[]; current?: string; onItem: (id: string) => void }
 
-/** A slot either side of the Mode button. */
+/** A slot either side of the Modes button. */
 export type DockSlot = {
   id: string
   label: string
@@ -36,6 +45,8 @@ export type DockSlot = {
   onSelect: () => void
   /** More tools under this slot, listed when it is tapped while active. */
   items?: DockItem[]
+  /** List the tools on the first tap too, instead of picking one (a slot with no obvious first tool, like Draw). */
+  listFirst?: boolean
   /** The item in `items` that is in use. */
   current?: string
   onItem?: (id: string) => void
@@ -103,10 +114,23 @@ export const DOCK_ICON = {
     </>,
   ),
   levels: svg(<path d="M4 20V11M10 20V4M16 20v-8M22 20H2" />),
+  // Shape's shapes and Mirror's axes, for their follow-up choices.
+  rect: svg(<rect x="4" y="6" width="16" height="12" rx="1.5" />),
+  ellipse: svg(<ellipse cx="12" cy="12" rx="9" ry="6.5" />),
+  polygon: svg(<path d="M12 3.5l8.5 6.2-3.2 10H6.7l-3.2-10z" />),
+  line: svg(<path d="M5 19L19 5" />),
+  vertical: svg(<path d="M12 3v18M9 7l-5 5 5 5M15 7l5 5-5 5" />),
+  horizontal: svg(<path d="M3 12h18M7 9l5-5 5 5M7 15l5 5 5-5" />),
+  rotation: svg(
+    <>
+      <path d="M20 12a8 8 0 1 1-3-6.2" />
+      <path d="M17 2v4h4" />
+    </>,
+  ),
 }
 
-/** The Mode button's icon for each mode. */
-const MODE_ICON: Record<WorkMode, ReactNode> = {
+/** Each mode's icon: in the mode picker, and on the Modes button for the mode in use. */
+const modeIcon = (size: number): Record<WorkMode, ReactNode> => ({
   trace: svg(
     <>
       <path d="M4 18c3-9 6-12 8-12s3 3 2 6-1 6 6 6" />
@@ -114,14 +138,14 @@ const MODE_ICON: Record<WorkMode, ReactNode> = {
       <circle cx="20" cy="18" r="1.6" fill="currentColor" />
       <circle cx="12" cy="6" r="1.6" fill="currentColor" />
     </>,
-    28,
+    size,
   ),
   clean: svg(
     <>
       <path d="M14 4l6 6-8 8H6v-6z" />
       <path d="M4 21h16" />
     </>,
-    28,
+    size,
   ),
   edit: svg(
     <>
@@ -131,17 +155,20 @@ const MODE_ICON: Record<WorkMode, ReactNode> = {
       <circle cx="12" cy="19" r="1.4" fill="currentColor" />
       <circle cx="4" cy="11" r="1.4" fill="currentColor" />
     </>,
-    28,
+    size,
   ),
-}
-
-const MODE_HINT: Record<WorkMode, string> = { clean: 'Fix the pixels', trace: 'Pixels to shapes', edit: 'Change the shapes' }
+})
+const MODE_ICON = modeIcon(28)
+const MODE_ICON_SMALL = modeIcon(24)
 
 export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMode) => void; edited: boolean; slots: [DockSlot, DockSlot, DockSlot, DockSlot] }) {
   const [picking, setPicking] = useState(false)
   /** The slot whose list is open, by id. */
   const [list, setList] = useState<string | null>(null)
-  const fab = useRef<HTMLButtonElement>(null)
+  /** The tool in the open list whose follow-up choice is showing, by id. */
+  const [follow, setFollow] = useState<string | null>(null)
+  useEffect(() => setFollow(null), [list])
+  const modesButton = useRef<HTMLButtonElement>(null)
   const nav = useRef<HTMLElement>(null)
   // Closing a menu by choosing from it hands focus back to the button that opened it (WCAG 2.4.3).
   const focusSlot = (id: string) => nav.current?.querySelector<HTMLElement>(`[data-dock-slot="${id}"]`)?.focus({ preventScroll: true })
@@ -154,7 +181,7 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
       e.stopPropagation()
       setPicking(false)
       setList(null)
-      fab.current?.focus()
+      modesButton.current?.focus()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
@@ -165,9 +192,13 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
   useEffect(() => {
     const m = menu.current
     if (picking || list) (m?.querySelector<HTMLElement>('[aria-checked="true"]:not(:disabled)') ?? m?.querySelector<HTMLElement>('[role^="menuitem"]:not(:disabled)'))?.focus({ preventScroll: true })
-  }, [picking, list])
+  }, [picking, list, follow])
 
   const open = p.slots.find((s) => s.id === list)
+  /** What the open list shows: the slot's tools, or the follow-up choice of the one just picked. */
+  const choice: DockChoice | null = open?.items
+    ? (open.items.find((it) => it.id === follow)?.then ?? { label: open.label, items: open.items, current: open.current, onItem: (id) => open.onItem?.(id) })
+    : null
   const others = p.modes.filter((m) => m !== p.mode)
 
   const slot = (s: DockSlot) => (
@@ -179,7 +210,7 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
       aria-expanded={s.items && s.items.length > 1 ? list === s.id : undefined}
       onClick={() => {
         setPicking(false)
-        if (s.active && s.items && s.items.length > 1) setList((l) => (l === s.id ? null : s.id))
+        if ((s.active || s.listFirst) && s.items && s.items.length > 1) setList((l) => (l === s.id ? null : s.id))
         else {
           setList(null)
           s.onSelect()
@@ -204,7 +235,7 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
     <>
       {(picking || open) && (
         <div
-          className={`fixed inset-0 z-40 lg:hidden ${picking ? 'bg-[#0d1613]/90' : ''}`}
+          className="fixed inset-0 z-40 bg-[#0d1613]/90 lg:hidden"
           aria-hidden="true"
           onClick={() => {
             setPicking(false)
@@ -213,32 +244,47 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
         />
       )}
 
-      {open?.items && (
-        <div ref={menu} role="menu" aria-label={open.label} onKeyDown={menuKeys} className="fixed inset-x-3 bottom-[calc(var(--dock-h)+10px)] z-50 grid grid-cols-2 gap-1 rounded-xl border border-rule bg-paper p-1.5 shadow-lg lg:hidden" data-dock-list={open.id}>
-          {open.items.map((it) => (
-            <button
-              key={it.id}
-              type="button"
-              role="menuitemradio"
-              aria-checked={open.current === it.id}
-              disabled={!!it.disabled}
-              title={it.disabled}
-              onClick={() => {
-                focusSlot(open.id)
-                setList(null)
-                open.onItem?.(it.id)
-              }}
-              className={`flex h-11 items-center gap-2.5 rounded-lg px-3 text-left text-[14px] disabled:cursor-not-allowed disabled:text-ink-faint ${open.current === it.id ? 'bg-accent-dim font-semibold text-accent' : 'text-ink hover:bg-paper-sunk'}`}
-            >
-              <span className="shrink-0">{it.icon}</span>
-              {it.label}
-            </button>
-          ))}
+      {open && choice && (
+        // A slot's tools, as round buttons in one row above the dock, like the mode picker; smaller when there are more of them.
+        <div
+          ref={menu}
+          role="menu"
+          aria-label={choice.label}
+          onKeyDown={menuKeys}
+          className={`pointer-events-none fixed inset-x-0 bottom-[calc(var(--dock-h)+18px)] z-50 flex items-start justify-center lg:hidden ${choice.items.length >= 5 ? 'gap-1.5' : choice.items.length === 4 ? 'gap-2' : 'gap-5'}`}
+          data-dock-list={open.id}
+          data-dock-choice={follow ?? undefined}
+        >
+          {choice.items.map((it) => {
+            const on = choice.current === it.id
+            const n = choice.items.length
+            return (
+              <button
+                key={it.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={on}
+                disabled={!!it.disabled}
+                title={it.disabled}
+                onClick={() => {
+                  choice.onItem(it.id)
+                  // A tool with a follow-up choice keeps the list open, showing that choice.
+                  if (!follow && it.then) return setFollow(it.id)
+                  focusSlot(open.id)
+                  setList(null)
+                }}
+                className={`pointer-events-auto flex flex-col items-center gap-2 text-center disabled:cursor-not-allowed disabled:opacity-40 ${n >= 5 ? 'w-[min(64px,18vw)]' : n === 4 ? 'w-[min(76px,22vw)]' : 'w-[88px]'}`}
+              >
+                <span className={`grid place-items-center rounded-full text-[#16201c] shadow-lg ${n >= 5 ? 'size-12 [&_svg]:size-5' : n === 4 ? 'size-14 [&_svg]:size-6' : 'size-16 [&_svg]:size-6'} ${on ? 'bg-mark ring-4 ring-white' : 'bg-[#f5f6f2]'}`}>{it.icon}</span>
+                <span className={`font-semibold text-white ${n >= 5 ? 'text-[12.5px]' : 'text-[14px]'}`}>{it.label}</span>
+              </button>
+            )
+          })}
         </div>
       )}
 
       {picking && (
-        <div ref={menu} role="menu" aria-label="Mode" onKeyDown={menuKeys} className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--dock-h)+18px)] z-50 flex items-end justify-center gap-6 lg:hidden" data-mode-picker="">
+        <div ref={menu} role="menu" aria-label="Mode" onKeyDown={menuKeys} className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--dock-h)+18px)] z-50 flex items-start justify-center gap-5 lg:hidden" data-mode-picker="">
           {p.modes.map((m) => (
             <button
               key={m}
@@ -246,18 +292,17 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
               role="menuitemradio"
               aria-checked={m === p.mode}
               onClick={() => {
-                fab.current?.focus({ preventScroll: true })
+                modesButton.current?.focus({ preventScroll: true })
                 setPicking(false)
                 if (m !== p.mode) p.onMode(m)
               }}
-              className={`pointer-events-auto flex w-24 flex-col items-center gap-1.5 text-center ${p.modes.length === 3 && m === p.mode ? 'mb-12' : ''}`}
+              className="pointer-events-auto flex w-[88px] flex-col items-center gap-2 text-center"
             >
               <span className={`grid size-16 place-items-center rounded-full text-[#16201c] shadow-lg ${m === p.mode ? 'bg-mark ring-4 ring-white' : 'bg-[#f5f6f2]'}`}>{MODE_ICON[m]}</span>
               <span className="text-[14px] font-semibold text-white">
                 {MODE_LABEL[m]}
                 {m === 'edit' && p.edited && <span className="sr-only"> (edited)</span>}
               </span>
-              <span className="text-[11.5px] leading-tight text-[#b3c0b8]">{MODE_HINT[m]}</span>
             </button>
           ))}
         </div>
@@ -266,26 +311,29 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
       <nav ref={nav} aria-label="Tools" className="dock fixed inset-x-0 bottom-0 z-40 flex lg:hidden" data-dock={p.mode}>
         {slot(p.slots[0])}
         {slot(p.slots[1])}
-        <div className="relative w-[84px] shrink-0">
-          <button
-            ref={fab}
-            type="button"
-            aria-haspopup="menu"
-            aria-expanded={picking}
-            aria-label={`Mode: ${MODE_LABEL[p.mode]}`}
-            title={others.length ? `Switch to ${others.map((m) => MODE_LABEL[m]).join(' or ')}` : undefined}
-            onClick={() => {
-              setList(null)
-              setPicking((v) => !v)
-            }}
-            className={`dock-fab absolute top-[14px] left-1/2 grid size-[62px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full ${picking ? 'bg-ink text-paper' : 'bg-mark text-[#16201c]'}`}
-            data-mode-button=""
-          >
-            {picking
-              ? svg(<path d="M6 6l12 12M18 6L6 18" />, 26)
-              : MODE_ICON[p.mode]}
-          </button>
-        </div>
+        <button
+          ref={modesButton}
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={picking}
+          aria-label={`Modes (now ${MODE_LABEL[p.mode]})`}
+          title={others.length ? `Switch to ${others.map((m) => MODE_LABEL[m]).join(' or ')}` : undefined}
+          onClick={() => {
+            setList(null)
+            setPicking((v) => !v)
+          }}
+          className={`relative flex min-w-0 flex-1 flex-col items-center gap-1 pt-2.5 text-[11.5px] text-ink ${picking ? 'font-semibold' : 'font-medium'}`}
+          data-mode-button=""
+        >
+          {/* The mode in use, and a chevron: the modes open above the dock. It turns over while they are open. */}
+          {MODE_ICON_SMALL[p.mode]}
+          <span className="flex items-center gap-0.5 truncate">
+            Modes
+            <svg aria-hidden="true" width="8" height="8" viewBox="0 0 8 8" className={`opacity-60 transition-transform duration-150 ${picking ? 'rotate-180' : ''}`}>
+              <path d="M1.5 5.5L4 3l2.5 2.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+            </svg>
+          </span>
+        </button>
         {slot(p.slots[2])}
         {slot(p.slots[3])}
       </nav>

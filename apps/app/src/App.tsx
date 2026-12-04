@@ -48,7 +48,7 @@ import { centreAxis, likelyAxis, mirrorDoc, type Axis } from './lib/mirror'
 import { booleanOp, type BooleanOp } from './lib/boolean'
 import { BucketFields, ShapesList, StyleFields, type ShapeFlag, type StylePatch } from './components/Shapes'
 import { bucketFill } from './lib/bucket'
-import { addShape, SHAPE_DEFAULT, type ShapeSettings } from './lib/draw'
+import { addShape, SHAPE_DEFAULT, type ShapeKind, type ShapeSettings } from './lib/draw'
 import { eraseDoc, knifeDoc } from './lib/cut'
 import { followShared, simplifyShared } from './lib/shared'
 import { groupByObject, objectFiles } from './lib/objects'
@@ -67,21 +67,23 @@ import { addNode, nearestOnPath, roundNode, sharpenNode, simplifySubpaths, smoot
 import { allRefs, boxToBox, rotateAbout, hasRef, nodesInRect, pathBounds, pathsInRect, transformShape, translate, union, type Affine, type Box } from './lib/transform'
 import { usePersisted } from './lib/persisted'
 import { bounds, effective, fromSlider, snap, step, toSlider, type Zoom } from './lib/zoom'
-import { sampleImage } from './lib/sample'
+import { SAMPLE_NAME, sampleImage } from './lib/sample'
 import { track } from './lib/track'
 import { Canvas, type Overlays, type SelectMode, type Tool, type ViewMode } from './components/Canvas'
 import { REDO_KEYS, ShortcutsDialog, UNDO_KEYS } from './components/Shortcuts'
 import { ExportOptions } from './components/ExportOptions'
 import { CLEAN_TOOLS, EDIT_TOOLS, ModeSwitch, ToolRail, useWide, type WorkMode } from './components/Workspace'
-import { Dock, DOCK_ICON, MoreMenu, type DockSlot } from './components/Dock'
+import { Dock, DOCK_ICON, MoreMenu, type DockChoice, type DockSlot } from './components/Dock'
+import { PanelHandle } from './components/PanelHandle'
+import { ToolBar } from './components/ToolBar'
 import { clearSession, loadSession, newSessionId, saveImage, saveState } from './lib/session'
 import { buildDxf, buildEps, buildPdf, pngPixels, withSize, type ExportSize } from './lib/vectorExport'
 import { artSide, isBackgroundPath, marginLabel, pageSize, stickerOptions, withoutCutLine, type StickerShapes } from './lib/sticker'
 import { StickerPanel } from './components/Sticker'
 import { Guide } from './components/Guide'
-import { guideSkipped, setGuideSkipped } from './lib/guide'
+import { bestSettings, guideSkipped, setGuideSkipped } from './lib/guide'
 import { IconButton, KeyboardIcon, MoonIcon, RedoIcon, SunIcon, UndoIcon } from './components/IconButton'
-import { EditPanel } from './components/EditPanel'
+import { AXIS_CHOICES, axisFor, EditPanel, SHAPE_KINDS } from './components/EditPanel'
 import { Support, SUPPORT_URL } from './components/Support'
 import { Controls, fontsUsed, STAGE } from './components/Controls'
 import { Inks } from './components/Inks'
@@ -122,6 +124,10 @@ export default function App() {
   const [batch, setBatch] = useState<File[] | null>(null)
 
   const [source, setSource] = useState<Source | null>(null)
+  /** The open image's name, for counts made outside render (edits). */
+  const sourceName = useRef<string | null>(null)
+  /** Whether this image's first trace counts as "traced": not the sample, and not a session restored on reload. */
+  const countTrace = useRef(false)
   const [settings, setSettings] = useState<Settings>(() => settingsFor('logo'))
   const settingsRef = useRef(settings)
   settingsRef.current = settings
@@ -147,7 +153,13 @@ export default function App() {
     setSelectedNodes([])
   }, [])
   const commit = useCallback(
-    (next: (present: Edits) => Edits, key: string | null = null) => setHistory((h) => push(h, next(h.present), key)),
+    (next: (present: Edits) => Edits, key: string | null = null) =>
+      setHistory((h) => {
+        const edits = next(h.present)
+        // A change to the drawing itself (colors or shapes), not export settings such as the sticker. Once per image.
+        if ((edits.inks !== h.present.inks || edits.doc !== h.present.doc) && sourceName.current) track('edited', sourceName.current)
+        return push(h, edits, key)
+      }),
     [],
   )
   /** Bumped when a colour picker closes, so the next sweep is its own undo step. */
@@ -200,6 +212,12 @@ export default function App() {
   /** A line under the canvas on a phone, after a dock button that needs something first. */
   const [dockNote, setDockNote] = useState<string | null>(null)
   const aside = useRef<HTMLElement>(null)
+  /** The canvas's column, which a phone's panel grip resizes while it drags. */
+  const canvasColumn = useRef<HTMLDivElement>(null)
+  /** A phone's options panel is tucked away under the canvas, its grip and the row under it still showing (components/PanelHandle.tsx). */
+  const [panelDown, setPanelDown] = useState(false)
+  // A new image starts with the panel out.
+  useEffect(() => setPanelDown(false), [source?.name])
   // The note goes after a while, or once there is a selection or another mode (below).
   useEffect(() => {
     if (!dockNote) return
@@ -285,6 +303,10 @@ export default function App() {
         return
       }
       fileRef.current = file
+      sourceName.current = next.name
+      countTrace.current = !restore && !next.svg && next.name !== SAMPLE_NAME
+      if (!restore && next.svg) track('svg_opened', next.name)
+      if (!restore && next.name === SAMPLE_NAME) track('sampled')
       sessionId.current = restore?.id ?? newSessionId()
       imageSaved.current = !!restore
       setSessionNote(restore ? 'restored' : null)
@@ -431,7 +453,7 @@ export default function App() {
 
   const openSample = async () => {
     setSettings(keepOwnColors)
-    await open(await sampleImage(), 'sample-badge')
+    await open(await sampleImage(), SAMPLE_NAME)
   }
 
   useEffect(() => {
@@ -586,6 +608,8 @@ export default function App() {
           return
         }
         prepRawRef.current = { key: prepKey, source, rgba: r.rgba, width: r.width, height: r.height, text: r.text }
+        // Background removal, upscaling or text recognition finished: once per image.
+        track('ai_cleanup', source.name)
         setPrepRaw(prepRawRef.current)
         setPrepStatus(null)
       })
@@ -687,8 +711,8 @@ export default function App() {
           setTracedWith(settings)
           setTraceCount((n) => n + 1)
           setStatus({ kind: 'done', ms: res.ms })
-          // Once per image, not per retrace as the settings change.
-          track('traced', source.name)
+          // Once per image, not per retrace as the settings change; never the sample or a restored session.
+          if (countTrace.current) track('traced', source.name)
         } catch (error) {
           setStatus({ kind: 'error', message: error instanceof Error ? error.message : String(error) })
         }
@@ -1491,6 +1515,7 @@ export default function App() {
 
   const copy = async () => {
     await navigator.clipboard.writeText(await finalSvg())
+    track('copied')
     setCopied(true)
     setTimeout(() => setCopied(false), 1600)
   }
@@ -1685,10 +1710,14 @@ export default function App() {
   const docked = !!(source && trace)
   const showPhone = (v: PhoneView) => {
     setPhoneView(v)
+    setPanelDown(false)
     aside.current?.scrollTo({ top: 0 })
   }
   /** Scroll the panel on a phone to a part of it, for the dock's Combine and Levels. */
-  const reveal = (selector: string) => requestAnimationFrame(() => aside.current?.querySelector(selector)?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+  const reveal = (selector: string) => {
+    setPanelDown(false)
+    requestAnimationFrame(() => aside.current?.querySelector(selector)?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+  }
   const editTools = EDIT_TOOLS(strokes, lineTrace)
   const cleanTools = CLEAN_TOOLS(settings.removeBackground)
   /** A slot that holds a few of the rail's tools. */
@@ -1706,11 +1735,27 @@ export default function App() {
       onItem: (t) => pick(t as T),
     }
   }
+  /** Give one tool in a slot a follow-up choice, made right after picking it (Shape's shapes, Mirror's axes). */
+  const withChoice = (slot: DockSlot, id: string, then: DockChoice): DockSlot => ({ ...slot, items: slot.items?.map((it) => (it.id === id ? { ...it, then } : it)) })
+  const shapeChoice: DockChoice = {
+    label: 'Shape',
+    items: SHAPE_KINDS.map(([k, label]) => ({ id: k, label, icon: DOCK_ICON[k] })),
+    current: shape.kind,
+    onItem: (k) => setShape((s) => ({ ...s, kind: k as ShapeKind })),
+  }
+  const axisChoice: DockChoice = {
+    label: 'Axis',
+    items: AXIS_CHOICES.map(([o, label]) => ({ id: o, label, icon: DOCK_ICON[o] })),
+    current: axis?.orientation,
+    onItem: (o) => {
+      if (axis && doc) moveAxis(axisFor(o as Axis['orientation'], axis, doc.width, doc.height))
+    },
+  }
   const view = (v: PhoneView, label: string): DockSlot => ({ id: v, label, icon: DOCK_ICON[v], active: phoneView === v, onSelect: () => showPhone(v) })
   const dockSlots: [DockSlot, DockSlot, DockSlot, DockSlot] =
     workMode === 'edit'
       ? [
-          toolSlot('select', 'Select', DOCK_ICON.select, editTools, ['select', 'mirror'], tool, chooseTool),
+          withChoice(toolSlot('select', 'Select', DOCK_ICON.select, editTools, ['select', 'mirror'], tool, chooseTool), 'mirror', axisChoice),
           toolSlot('nodes', 'Nodes', DOCK_ICON.nodes, editTools, ['nodes'], tool, chooseTool),
           {
             id: 'combine',
@@ -1723,7 +1768,8 @@ export default function App() {
               reveal('[data-combine]')
             },
           },
-          toolSlot('draw', 'Draw', DOCK_ICON.draw, editTools, ['pen', 'shape', 'fill', 'erase', 'knife'], tool, chooseTool),
+          // Draw keeps its name and lists its five tools on the first tap: none of them is the obvious one to pick.
+          { ...withChoice(toolSlot('draw', 'Draw', DOCK_ICON.draw, editTools, ['pen', 'shape', 'fill', 'erase', 'knife'], tool, chooseTool), 'shape', shapeChoice), label: 'Draw', listFirst: true },
         ]
       : workMode === 'clean'
         ? [
@@ -1733,6 +1779,32 @@ export default function App() {
             { id: 'levels', label: 'Levels', icon: DOCK_ICON.levels, active: false, onSelect: () => reveal('[data-section="levels"]') },
           ]
         : [view('image', 'Image'), view('type', 'Type'), view('tune', 'Tune'), view('export', 'Export')]
+
+  /** Show paths and nodes over the canvas: in the canvas's foot on a wide screen, beside the stats on a phone. */
+  const overlayToggles = (
+    <div className="flex shrink-0 items-center gap-3" role="group" aria-label="Overlays">
+      <OverlayToggle
+        label="Paths"
+        on={overlays.paths}
+        color={overlays.pathColor}
+        onToggle={(paths) => setOverlays({ ...overlays, paths })}
+        onColor={(pathColor) => setOverlays({ ...overlays, pathColor })}
+      />
+      <OverlayToggle
+        label="Nodes"
+        on={overlays.nodes}
+        color={overlays.nodeColor}
+        onToggle={(nodes) => setOverlays({ ...overlays, nodes })}
+        onColor={(nodeColor) => setOverlays({ ...overlays, nodeColor })}
+      />
+    </div>
+  )
+  /** A phone's Download, in reach above the panel even with the panel tucked away (in Clean up, at the panel's top). */
+  const downloadButton = (
+    <button className="btn btn-primary h-10 shrink-0 px-4" disabled={!trace || stickerBusy} onClick={download}>
+      Download SVG
+    </button>
+  )
 
   /** Split, Difference and Vector: beside the mode tabs on a wide screen, in the canvas's foot on a phone. Active in the primary buttons' mustard. */
   const compare = (
@@ -1843,7 +1915,7 @@ export default function App() {
           presetPicked={presetPicked}
           // An image opened in the guide starts on its best guess with the clean-up steps on:
           // AI upscaling for a small image, and Remove blur (which leaves a sharp image alone).
-          onGuideStart={(id) => choosePreset(id, { deblur: true, aiUpscale: !!source && !source.svg && Math.max(source.bitmap.width, source.bitmap.height) < UPSCALE_BELOW })}
+          onGuideStart={(id) => source && !source.svg && choosePreset(id, { ...bestSettings(Math.max(source.bitmap.width, source.bitmap.height)), recogniseText: false })}
           smallImage={!!source && Math.max(source.bitmap.width, source.bitmap.height) < UPSCALE_BELOW}
           onPreset={choosePreset}
           onSettings={changeSettings}
@@ -1888,7 +1960,10 @@ export default function App() {
           }}
         />
       )}
-      {batch && <BatchDialog key={batch.map((f) => f.name).join('|')} files={batch} settings={settings} onClose={() => setBatch(null)} onSave={(zip) => save(zip, `inlay-${settings.preset}-${batch.length}.zip`)} />}
+      {batch && <BatchDialog key={batch.map((f) => f.name).join('|')} files={batch} settings={settings} onClose={() => setBatch(null)} onSave={(zip) => {
+            track('batch')
+            save(zip, `inlay-${settings.preset}-${batch.length}.zip`)
+          }} />}
 
       <input
         ref={fileInput}
@@ -1908,7 +1983,10 @@ export default function App() {
       <main className="flex min-h-0 flex-1 flex-col lg:flex-row" data-traces={traceCount}>
         {/* ---- Work surface ---- */}
         {/* On a phone with a trace, a fixed share of the screen, the panel scrolling under it; before one, the drop zone. */}
-        <div className={`relative flex min-w-0 flex-col lg:min-h-0 lg:flex-1 ${docked ? 'h-[46svh] shrink-0 lg:h-auto' : 'min-h-[52vh] flex-1'}`}>
+        <div
+          ref={canvasColumn}
+          className={`relative flex min-w-0 flex-col lg:min-h-0 lg:flex-1 ${docked ? (panelDown ? 'min-h-0 flex-1' : 'h-[46svh] shrink-0 lg:h-auto') : 'min-h-[52vh] flex-1'}`}
+        >
           {source && trace ? (
             <>
               {/* The mode switcher, above the canvas; a phone switches modes and tools in the dock instead. */}
@@ -2019,29 +2097,37 @@ export default function App() {
                       </div>
                     </div>
                   )}
+                  {/* A phone's Edit tool settings, along the foot of the canvas so they show with the panel tucked away. */}
+                  {docked && !wide && workMode === 'edit' && (
+                    <ToolBar
+                      tool={tool}
+                      shape={shape}
+                      onShape={setShape}
+                      colour={fillColour}
+                      onColour={setFillColour}
+                      strokeWidth={drawStroke}
+                      onStrokeWidth={setDrawStroke}
+                      eraserWidth={eraserWidth}
+                      onEraserWidth={setEraserWidth}
+                      penNodes={penNodes}
+                      onPenCommand={(kind) => setPenCommand((c) => ({ kind, seq: (c?.seq ?? 0) + 1 }))}
+                      axis={axis}
+                      mirroring={mirroring}
+                      onMirror={mirror}
+                      onMore={() => reveal('#panel-edit')}
+                    />
+                  )}
                 </div>
               </div>
               {/* One row, the same height as the sidebar's footer beside it (lg): the overlays and zoom on the left (a wide screen has
                   Split, Difference and Vector above, beside the modes). The hint shows where there's room for it, at the right
                   (each view's button carries it as a tooltip too), and shortens rather than wrapping. */}
-              <div className={`${workMode === 'clean' ? 'hidden' : 'flex'} flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-rule px-4 py-2 lg:h-13 lg:flex-nowrap lg:justify-start lg:gap-x-5 lg:py-0`}>
+              {/* A phone's panel starts here, under the canvas: its grip, then this row. */}
+              <PanelHandle down={panelDown} onDown={setPanelDown} column={canvasColumn} aside={aside} keepBar={workMode === 'clean'} />
+              <div className={`${workMode === 'clean' ? 'hidden' : 'flex'} flex-wrap items-center justify-between gap-x-3 gap-y-2 border-rule px-4 py-2 lg:border-t lg:h-13 lg:flex-nowrap lg:justify-start lg:gap-x-5 lg:py-0`}>
                 {!wide && compare}
-                <div className="flex shrink-0 items-center gap-3" role="group" aria-label="Overlays">
-                  <OverlayToggle
-                    label="Paths"
-                    on={overlays.paths}
-                    color={overlays.pathColor}
-                    onToggle={(paths) => setOverlays({ ...overlays, paths })}
-                    onColor={(pathColor) => setOverlays({ ...overlays, pathColor })}
-                  />
-                  <OverlayToggle
-                    label="Nodes"
-                    on={overlays.nodes}
-                    color={overlays.nodeColor}
-                    onToggle={(nodes) => setOverlays({ ...overlays, nodes })}
-                    onColor={(nodeColor) => setOverlays({ ...overlays, nodeColor })}
-                  />
-                </div>
+                {/* A phone keeps Download up here, beside the views, and the overlays in the bar below with the stats. */}
+                {wide ? overlayToggles : downloadButton}
                 <span className="hidden sm:contents">
                   <ZoomControl zoom={zoom} fit={fitScale} onZoom={setZoom} />
                 </span>
@@ -2070,18 +2156,18 @@ export default function App() {
         {/* ---- Controls ---- */}
         <aside
           ref={aside}
-          className={`flex w-full shrink-0 flex-col border-rule lg:w-[340px] lg:border-l lg:pb-0 ${docked ? 'min-h-0 flex-1 overflow-y-auto pb-[calc(var(--dock-h)+24px)] lg:flex-none lg:overflow-visible' : ''}`}
+          className={`flex w-full shrink-0 flex-col border-rule lg:w-[340px] lg:border-l lg:pb-0 ${docked ? (panelDown ? 'pb-(--dock-h) lg:flex-none lg:overflow-visible' : 'min-h-0 flex-1 overflow-y-auto pb-[calc(var(--dock-h)+24px)] lg:flex-none lg:overflow-visible') : ''}`}
+          data-panel={docked && panelDown ? (workMode === 'clean' ? 'down' : 'gone') : undefined}
           data-phone-show={docked && workMode === 'trace' && !source?.svg ? phoneView : undefined}
         >
-          {/* A phone's Download, always in reach at the top of the panel; on a wide screen it is in the column's foot. */}
-          {docked && (
-            <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-rule bg-paper px-4 py-2 lg:hidden" data-export-bar="">
+          {/* A phone's stats bar at the top of the panel, with the overlays (Download is above it, beside the views), or in
+              Clean up, which has no views, Download itself. On a wide screen these are in the column's foot. */}
+          {docked && !wide && (
+            <div className="sticky top-0 z-10 flex min-h-14 items-center gap-3 border-b border-rule bg-paper px-4 py-2" data-export-bar="">
               <span className="num min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap" aria-live="polite">
                 {dockNote ?? (stats ? `${stats.paths.toLocaleString()} paths · ${formatBytes(stats.bytes)}` : 'Tracing…')}
               </span>
-              <button className="btn btn-primary h-10 shrink-0 px-4" disabled={!trace || stickerBusy} onClick={download}>
-                Download SVG
-              </button>
+              {workMode === 'clean' ? downloadButton : overlayToggles}
             </div>
           )}
           {/* On a phone the whole aside scrolls (docked), so this must not shrink inside it. */}

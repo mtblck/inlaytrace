@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { settingsFor } from '../engine/presets'
-import { chosenEdge, chosenInk, chosenSpeck, edgeChoices, guessLook, lookOf, looksInky, presetNameOf, previewSettings, speckChoices } from './guide'
+import { bestSettings, chosenEdge, chosenInk, chosenSpeck, edgeChoices, guessLook, lookOf, looksInky, presetNameOf, previewSettings, speckChoices } from './guide'
 
 /** `n` pixels of one colour, as RGBA. */
 const px = (n: number, r: number, g: number, b: number, a = 255) => Array.from({ length: n }, () => [r, g, b, a]).flat()
@@ -20,6 +20,21 @@ describe('guide', () => {
     expect(guessLook(ink, true)).toBe('photo')
     expect(guessLook(ink, false)).toBe('lineart')
     expect(guessLook(px(100, 30, 120, 200), false)).toBe('logo')
+    // A dark gray drawing on pale gray, half of it dark, is a drawing in gray, not ink.
+    expect(guessLook([...px(50, 230, 230, 235), ...px(50, 35, 38, 45)], false)).toBe('logo')
+    // But a black silhouette is ink, however much of it there is.
+    expect(guessLook([...px(50, 255, 255, 255), ...px(50, 5, 5, 5)], false)).toBe('lineart')
+  })
+
+  it('turns on what makes the best artwork, sized to the image', () => {
+    expect(bestSettings(1000)).toEqual({ deblur: true, keepOutlines: true, recogniseText: true, aiUpscale: false, fineDetail: true })
+    // Small images are upscaled with AI instead of at 2×; at the size cap there's no room for 2×.
+    expect(bestSettings(400)).toMatchObject({ aiUpscale: true, fineDetail: false })
+    expect(bestSettings(2048)).toMatchObject({ aiUpscale: false, fineDetail: false })
+    // The preview traces with them, light ink still following the background.
+    const s = previewSettings('illustration', false, bestSettings(1000))
+    expect(s.deblur && s.keepOutlines && s.fineDetail).toBe(true)
+    expect(previewSettings('illustration', false).deblur).toBe(false)
   })
 
   it('puts Outline art under Smooth colors', () => {
@@ -50,9 +65,9 @@ describe('guide', () => {
   it('previews ink looks as light ink on a dark background', () => {
     expect(previewSettings('lineart', true).lightInk).toBe(true)
     expect(previewSettings('logo', true).lightInk).toBe(false)
-    expect(previewSettings('lineart', false, true).linesOnly).toBe(true)
-    expect(previewSettings('centerline', false, true).linesOnly).toBe(true)
+    expect(previewSettings('lineart', false, undefined, true).linesOnly).toBe(true)
+    expect(previewSettings('centerline', false, undefined, true).linesOnly).toBe(true)
     expect(previewSettings('lineart', false).linesOnly).toBe(false)
-    expect(previewSettings('logo', false, true).linesOnly).toBe(false)
+    expect(previewSettings('logo', false, undefined, true).linesOnly).toBe(false)
   })
 })

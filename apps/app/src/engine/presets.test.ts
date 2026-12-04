@@ -155,10 +155,11 @@ describe('Outline art', () => {
     expect(toTraceOptions({ ...settingsFor('photo'), keepOutlines: true }).keepOutlines).toBeUndefined()
   })
 
-  it('passes on how far the image was enlarged, for its line widths', () => {
+  it('passes on how far the image was enlarged, for its line widths and its palette', () => {
     expect(toTraceOptions(settingsFor('outline'), 2.5).scale).toBe(2.5)
     expect(toTraceOptions(settingsFor('outline')).scale).toBeUndefined()
-    expect(toTraceOptions(settingsFor('illustration'), 2.5).scale).toBeUndefined()
+    expect(toTraceOptions(settingsFor('illustration'), 2.5).scale).toBe(2.5)
+    expect(toTraceOptions(settingsFor('photo'), 2.5).scale).toBeUndefined()
   })
 
   it('traces an outlined card with a stroked line, the fills meeting beneath it', () => {

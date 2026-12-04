@@ -515,3 +515,28 @@ describe('specks in a photo', () => {
     expect(grey[3 * 20 + 8]).toBe(0)
   })
 })
+
+describe('stacked shapes: a hole with an earlier shape deep inside it', () => {
+  it("keeps an eye's white when only a later shade touches the rim around it", () => {
+    // A dark rim round a pale shaded ring round the white of an eye. The rim is in front of a bar outside it, so it waits
+    // for the bar and is painted after the white; the shade is in front of a dot on the white, so it is painted after the rim.
+    // Only the shade is across the rim's hole, yet the white inside was painted first: without its hole the rim covers it.
+    const [BG, RIM, SHADE, WHITE, BAR, DOT] = ['#346293', '#011a3e', '#7da1c3', '#fefefe', '#e58652', '#f34151']
+    const color = (x: number, y: number) => {
+      const r = Math.hypot(x - 100, y - 100)
+      if (r < 26) return r >= 22 ? SHADE : x >= 112 && Math.abs(y - 100) < 4 ? DOT : WHITE
+      if (r < 40) return RIM
+      return x >= 130 && x < 170 && Math.abs(y - 100) < 6 ? BAR : BG
+    }
+    const px = new Uint8ClampedArray(200 * 200 * 4)
+    for (let p = 0; p < 200 * 200; p++) {
+      const c = color(p % 200, Math.floor(p / 200))
+      px.set([parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16), 255], p * 4)
+    }
+    const paths = trace(px, 200, 200, { mode: 'palette', palette: [BG, RIM, SHADE, WHITE, BAR, DOT], speckle: 2, tolerance: 0.5, cornerAngle: 45, stacked: true }).paths
+    const at = (fill: string) => paths.findIndex((p) => p.fill === fill)
+    expect(at(WHITE)).toBeLessThan(at(RIM))
+    expect(at(RIM)).toBeLessThan(at(SHADE))
+    expect(parsePath(paths[at(RIM)].d)).toHaveLength(2)
+  })
+})
