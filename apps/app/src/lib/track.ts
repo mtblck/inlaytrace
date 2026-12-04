@@ -1,21 +1,28 @@
 /**
- * "Used it" counts for mattblack.space/analytics (mtblck/boards docs/events.md).
- * Sends only the event's name: never the image, its name, the settings or
- * anything about the visitor. Same-origin: vercel.json rewrites /_mb/events to
- * Boards, so the app's CSP stays connect-src 'self'. Skipped off inlaytrace.com
- * (localhost, previews), so tests and dev never count.
+ * Counts for mattblack.space's dashboard, through the peepless package
+ * (mtblck/peepless; mtblck/dashboard docs/events.md, ADR 0033; here ADR 0008). Sends only an
+ * event's name, never the image, its name, the settings or anything about the
+ * visitor. Same-origin: vercel.json rewrites /_mb/events to the counter, so the
+ * CSP stays connect-src 'self'. peepless sends nothing off inlaytrace.com, in
+ * automated browsers or on a device opted out with ?mb-ignore.
  */
-/** `guided`: a download from the guided trace, once per image. `sticker`: an export with a sticker on. */
-export type UsedIt = 'traced' | 'downloaded' | 'guided' | 'sticker'
+import { start, track as send } from 'peepless'
 
-const once = new Set<string>()
+/**
+ * The actions Inlay counts; each must be listed for "inlay" in the dashboard's projects.json.
+ * `guided`: a download from the guided trace. `sticker`: an export with a sticker on.
+ * `edited`: the first change to an image's colors or shapes. `ai_cleanup`: background removal,
+ * upscaling or text recognition finished.
+ */
+export type UsedIt = 'traced' | 'downloaded' | 'copied' | 'sampled' | 'svg_opened' | 'edited' | 'ai_cleanup' | 'batch' | 'guided' | 'sticker'
+
+/** Page types, the same as projects.json's for "inlay" and the site's data-routes. Only the matching pattern is sent. */
+export const ROUTES = ['/', '/app/*', '/docs/*', '/svg-editor/*', '/privacy/*', '/terms/*']
+
+/** Page views and engaged visits for the app. Call once. */
+export const startCounting = () =>
+  // Matt's counter and opt-out name, not peepless's defaults (/api/peepless, ?peepless-ignore).
+  start({ project: 'inlay', host: 'inlaytrace.com', endpoint: '/_mb/events', ignoreParam: 'mb-ignore', routes: ROUTES })
 
 /** @param key Count this event once per key per page load, e.g. once per image. */
-export function track(event: UsedIt, key?: string) {
-  if (location.hostname !== 'inlaytrace.com' || typeof navigator.sendBeacon !== 'function') return
-  if (key !== undefined) {
-    if (once.has(`${event}:${key}`)) return
-    once.add(`${event}:${key}`)
-  }
-  navigator.sendBeacon('/_mb/events', JSON.stringify({ project: 'inlay', event }))
-}
+export const track = (event: UsedIt, key?: string) => send(event, key)

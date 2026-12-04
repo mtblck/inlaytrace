@@ -67,7 +67,7 @@ import { addNode, nearestOnPath, roundNode, sharpenNode, simplifySubpaths, smoot
 import { allRefs, boxToBox, rotateAbout, hasRef, nodesInRect, pathBounds, pathsInRect, transformShape, translate, union, type Affine, type Box } from './lib/transform'
 import { usePersisted } from './lib/persisted'
 import { bounds, effective, fromSlider, snap, step, toSlider, type Zoom } from './lib/zoom'
-import { sampleImage } from './lib/sample'
+import { SAMPLE_NAME, sampleImage } from './lib/sample'
 import { track } from './lib/track'
 import { Canvas, type Overlays, type SelectMode, type Tool, type ViewMode } from './components/Canvas'
 import { REDO_KEYS, ShortcutsDialog, UNDO_KEYS } from './components/Shortcuts'
@@ -124,6 +124,10 @@ export default function App() {
   const [batch, setBatch] = useState<File[] | null>(null)
 
   const [source, setSource] = useState<Source | null>(null)
+  /** The open image's name, for counts made outside render (edits). */
+  const sourceName = useRef<string | null>(null)
+  /** Whether this image's first trace counts as "traced": not the sample, and not a session restored on reload. */
+  const countTrace = useRef(false)
   const [settings, setSettings] = useState<Settings>(() => settingsFor('logo'))
   const settingsRef = useRef(settings)
   settingsRef.current = settings
@@ -149,7 +153,13 @@ export default function App() {
     setSelectedNodes([])
   }, [])
   const commit = useCallback(
-    (next: (present: Edits) => Edits, key: string | null = null) => setHistory((h) => push(h, next(h.present), key)),
+    (next: (present: Edits) => Edits, key: string | null = null) =>
+      setHistory((h) => {
+        const edits = next(h.present)
+        // A change to the drawing itself (colors or shapes), not export settings such as the sticker. Once per image.
+        if ((edits.inks !== h.present.inks || edits.doc !== h.present.doc) && sourceName.current) track('edited', sourceName.current)
+        return push(h, edits, key)
+      }),
     [],
   )
   /** Bumped when a colour picker closes, so the next sweep is its own undo step. */
@@ -293,6 +303,10 @@ export default function App() {
         return
       }
       fileRef.current = file
+      sourceName.current = next.name
+      countTrace.current = !restore && !next.svg && next.name !== SAMPLE_NAME
+      if (!restore && next.svg) track('svg_opened', next.name)
+      if (!restore && next.name === SAMPLE_NAME) track('sampled')
       sessionId.current = restore?.id ?? newSessionId()
       imageSaved.current = !!restore
       setSessionNote(restore ? 'restored' : null)
@@ -439,7 +453,7 @@ export default function App() {
 
   const openSample = async () => {
     setSettings(keepOwnColors)
-    await open(await sampleImage(), 'sample-badge')
+    await open(await sampleImage(), SAMPLE_NAME)
   }
 
   useEffect(() => {
@@ -594,6 +608,8 @@ export default function App() {
           return
         }
         prepRawRef.current = { key: prepKey, source, rgba: r.rgba, width: r.width, height: r.height, text: r.text }
+        // Background removal, upscaling or text recognition finished: once per image.
+        track('ai_cleanup', source.name)
         setPrepRaw(prepRawRef.current)
         setPrepStatus(null)
       })
@@ -695,8 +711,8 @@ export default function App() {
           setTracedWith(settings)
           setTraceCount((n) => n + 1)
           setStatus({ kind: 'done', ms: res.ms })
-          // Once per image, not per retrace as the settings change.
-          track('traced', source.name)
+          // Once per image, not per retrace as the settings change; never the sample or a restored session.
+          if (countTrace.current) track('traced', source.name)
         } catch (error) {
           setStatus({ kind: 'error', message: error instanceof Error ? error.message : String(error) })
         }
@@ -1499,6 +1515,7 @@ export default function App() {
 
   const copy = async () => {
     await navigator.clipboard.writeText(await finalSvg())
+    track('copied')
     setCopied(true)
     setTimeout(() => setCopied(false), 1600)
   }
@@ -1942,7 +1959,10 @@ export default function App() {
           }}
         />
       )}
-      {batch && <BatchDialog key={batch.map((f) => f.name).join('|')} files={batch} settings={settings} onClose={() => setBatch(null)} onSave={(zip) => save(zip, `inlay-${settings.preset}-${batch.length}.zip`)} />}
+      {batch && <BatchDialog key={batch.map((f) => f.name).join('|')} files={batch} settings={settings} onClose={() => setBatch(null)} onSave={(zip) => {
+            track('batch')
+            save(zip, `inlay-${settings.preset}-${batch.length}.zip`)
+          }} />}
 
       <input
         ref={fileInput}

@@ -2,6 +2,10 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import './index.css'
+import { startCounting } from './lib/track'
+
+// Page views, engaged visits and the counted actions (lib/track.ts): nothing off inlaytrace.com.
+startCounting()
 
 // Offline and installable: the service worker (built from sw.template.js) caches the app.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

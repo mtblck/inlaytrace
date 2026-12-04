@@ -9,4 +9,4 @@ export const ADDRESS = '3781 Harris Blvd NW, Kennesaw, GA 30144, USA'
 export const CONTACT = 'hello@inlaytrace.com'
 /** Where tips go: the site's footer and tip button, the app's header and the README. */
 export const SUPPORT = 'https://ko-fi.com/mtblck'
-export const UPDATED = '3 November 2026'
+export const UPDATED = '4 December 2026'

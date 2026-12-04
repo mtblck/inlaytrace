@@ -15,7 +15,7 @@
     "hosting:check": "node scripts/check-hosting.mjs",
     "verify": "node scripts/verify.mjs",
     "score": "node scripts/score.mjs",
-    "site:sync": "node scripts/sync-docs.mjs",
+    "site:sync": "node scripts/sync-docs.mjs && node scripts/sync-peepless.mjs",
     "site:build": "npm run site:sync && astro build --root apps/site",
     "site:dev": "npm run site:sync && astro dev --root apps/site",
     "site:assets": "node scripts/site-assets.mjs",

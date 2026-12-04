@@ -22,8 +22,10 @@ Marking it ready also triggers the Claude review workflow.
 ## Load-bearing decisions
 
 - **Client-only.** Tracing runs in a Web Worker (`apps/app/src/engine/`). Images never leave the device.
-- **Counts only.** Vercel Web Analytics plus page views to mattblack.space's shared counter (`/_mb/events`), same-origin, via `apps/app/public/analytics.js` and
-  `apps/site/public/analytics.js` (keep identical; skipped on localhost). No cookies; the privacy page lists what it records (ADRs 0001, 0002).
+- **Counts only.** Vercel Web Analytics (`apps/app/public/analytics.js` and `apps/site/public/analytics.js`, keep identical; skipped on localhost)
+  plus mattblack.space's shared counter (`/_mb/events`, same-origin) through the `peepless` package: the app bundles it (`apps/app/src/lib/track.ts`),
+  the site loads `/peepless.js` (copied by `scripts/sync-peepless.mjs`; keep its `data-routes` as `ROUTES`). Each counted action must be listed
+  for `inlay` in mtblck/dashboard's projects.json. No cookies; the privacy page lists what it records (ADRs 0001, 0002, 0008).
 - **Layout:** `apps/app` (Vite root; its config sets `root`, so scripts run it from the repo root with
   `-c apps/app/vite.config.ts`), `apps/site` (Astro + Starlight: landing at `/`, docs at `/docs/`),
   `packages/inlay`, root `vitest.config.ts` running app and package as projects.
