@@ -40,7 +40,8 @@ export function peakPalette(
     width,
     minTint = 0.02,
     minFlat = 0.001,
-  }: { minDistance?: number; minShare?: number; minDetail?: number; width?: number; minTint?: number; minFlat?: number } = {},
+    scale = 1,
+  }: { minDistance?: number; minShare?: number; minDetail?: number; width?: number; minTint?: number; minFlat?: number; scale?: number } = {},
 ): string[] {
   const bins = histogram(rgba)
   for (let i = 0; i < rgba.length; i += 4) if (rgba[i + 3] >= 128) bins.add(i)
@@ -52,7 +53,7 @@ export function peakPalette(
   // greys, and a photo of a grey ship with red and yellow details got 6
   // colours (black, white, greys and one blue) at any cap.
   const flat = width ? flatBins(rgba, width) : null
-  const solid = width ? solidBins(rgba, width) : null
+  const solid = width ? solidBins(rgba, width, Math.max(1, Math.round(scale))) : null
   const items = bins.keys.map((key) => {
     const rgb = bins.mean(key)
     return { n: bins.n[key], flat: flat?.n[key] ?? 0, solid: solid?.n[key] ?? 0, rgb, lab: oklab(rgb), weight: 0, flatWeight: 0, solidWeight: 0, peak: true }
@@ -77,7 +78,7 @@ export function peakPalette(
     // But a colour with a solid inside is a fill however small or noisy: a
     // poster's hair shading and a mouth, both on the line between their
     // neighbours, were dropped as edges and traced as the colours around them.
-    const edge = (share < minShare || (flat !== null && share < EDGE_SHARE && it.flatWeight < EDGE_FLAT * it.weight)) && !(solid && it.solidWeight >= EDGE_SOLID * it.weight)
+    const edge = (share < minShare || (flat !== null && share < EDGE_SHARE && it.flatWeight < EDGE_FLAT * it.weight)) && !(solid && it.solidWeight >= EDGE_SOLID * it.weight && picked.every((p) => Math.hypot(p.rgb[0] - it.rgb[0], p.rgb[1] - it.rgb[1], p.rgb[2] - it.rgb[2]) >= SOLID_APART))
     const blend = isBlend(it.rgb, it.lab, picked, minDistance)
     if (edge && blend) continue
     // A blend with little solid inside waits until the walk is done, so it
@@ -117,9 +118,22 @@ const EDGE_SHARE = 0.02
  * shading band 0.31 and the mouth 0.69.
  */
 const EDGE_SOLID = 0.15
+/**
+ * …and it is this far (0–255, all channels together) from every colour picked.
+ * OKLab stretches near black: a smudge of #0b0000 on black, which nobody can
+ * see, is 0.07 from it, and traced as a third colour of a black-and-white image.
+ */
+const SOLID_APART = 24
 /** A blend with less solid than this is picked after the rest (the girl's skin was 0.87 solid, the rain's blend beside it 0.14). */
 const LATER_SOLID = 0.5
-/** How near (OKLab) a solid pixel's four neighbours are to it: past print or JPEG noise, short of an edge's step. */
+/**
+ * How near (OKLab) a solid pixel's four neighbours are to it: past print or
+ * JPEG noise, short of an edge's step. In an image enlarged `scale` times the
+ * neighbours are that many pixels away, one pixel of the image at its own
+ * size: enlarging with a blur gives a faint 1 px line a smooth, flat crest,
+ * solid by the pixel beside it (a dark ring left on a black-and-white image
+ * traced as a third colour).
+ */
 const SOLID_STEP = 0.04
 
 /**
@@ -178,12 +192,12 @@ function flatBins(rgba: ArrayLike<number>, w: number) {
 
 /**
  * The image's solid pixels, binned as peakPalette bins them: a pixel is solid
- * when its four neighbours are within SOLID_STEP of it in OKLab. That's
+ * when its four neighbours (`reach` px away) are within SOLID_STEP of it in OKLab. That's
  * flatBins' test for noisy art: a print's grain or JPEG noise unflattens a
  * fill there (8 levels a channel), but a 1-2 px anti-aliased edge, a step of
  * a tenth or more from each side, is never solid.
  */
-function solidBins(rgba: ArrayLike<number>, w: number) {
+function solidBins(rgba: ArrayLike<number>, w: number, reach: number) {
   const h = Math.floor(rgba.length / 4 / w)
   const lab = new Float32Array(w * h * 3)
   for (let p = 0; p < w * h; p++) {
@@ -196,10 +210,10 @@ function solidBins(rgba: ArrayLike<number>, w: number) {
   const near = (p: number, q: number) =>
     rgba[q * 4 + 3] >= 128 && (lab[p * 3] - lab[q * 3]) ** 2 + (lab[p * 3 + 1] - lab[q * 3 + 1]) ** 2 + (lab[p * 3 + 2] - lab[q * 3 + 2]) ** 2 <= step2
   const bins = histogram(rgba)
-  for (let y = 1; y < h - 1; y++)
-    for (let x = 1; x < w - 1; x++) {
+  for (let y = reach; y < h - reach; y++)
+    for (let x = reach; x < w - reach; x++) {
       const p = y * w + x
-      if (rgba[p * 4 + 3] >= 128 && near(p, p - 1) && near(p, p + 1) && near(p, p - w) && near(p, p + w)) bins.add(p * 4)
+      if (rgba[p * 4 + 3] >= 128 && near(p, p - reach) && near(p, p + reach) && near(p, p - reach * w) && near(p, p + reach * w)) bins.add(p * 4)
     }
   return bins
 }

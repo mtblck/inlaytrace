@@ -331,6 +331,12 @@ describe('the edges of those fixes', () => {
       expect(peakPalette(img, 8, { width: 200 })).toHaveLength(2)
     })
 
+    it("doesn't pick a smudge on black that nobody can see, though OKLab puts it 0.07 away", () => {
+      // Black and white, with a flat patch of #0b0000: 0.1% of the image.
+      const img = flat(200, 200, (x, y) => (x >= 100 && y >= 100 ? WHITE : x >= 20 && x < 28 && y >= 20 && y < 25 ? [11, 0, 0] : [0, 0, 0]))
+      expect(peakPalette(img, 8, { width: 200 })).toEqual(['#000000', '#ffffff'])
+    })
+
     it("doesn't let a blend shut out a fill near it by being picked first", () => {
       // Light-blue water with a white crest, a 3 px blend band under it, and a small warm-gray face 0.068 from that blend.
       const BLUE: Rgb = [125, 161, 195]

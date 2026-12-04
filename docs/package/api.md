@@ -155,7 +155,7 @@ type FitOptions = { tolerance: number; cornerAngle: number; smoothing?: number }
 function peakPalette(
   rgba: ArrayLike<number>,
   maxColors: number,
-  options?: { minDistance?: number; minShare?: number; minDetail?: number; width?: number; minTint?: number; minFlat?: number },
+  options?: { minDistance?: number; minShare?: number; minDetail?: number; width?: number; minTint?: number; minFlat?: number; scale?: number },
 ): string[]
 ```
 
@@ -169,7 +169,11 @@ also looks at which pixels are flat (their four neighbors within 8 per
 channel): a blend that is never flat is an edge and is left out at any share
 under 2%, and spare slots go to pale flat tints at least `minTint` (default 0.02)
 from every color picked and flat over at least `minFlat` (default 0.001) of
-the image, such as a pale fill on white.
+the image, such as a pale fill on white. A color with a solid inside (at
+least 15% of its pixels have their four neighbors, `scale` pixels away,
+within 0.04 of them in OKLab) is a fill, not an edge, however small or grainy:
+thin shading that lies between its neighbors' colors. `scale` (default 1) is
+how many times the image was enlarged before tracing.
 
 ### `exactPalette(rgba, maxColors)`
 

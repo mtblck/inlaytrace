@@ -905,6 +905,15 @@ was unchanged but for the painted figure, where Illustration keeps 7 of its
 photos: one more color on the rocket (3% bigger), the others the same. The
 solid pass costs about 10% of a trace's time.
 
+In an image enlarged for tracing, the four neighbors are that many pixels
+away: one pixel of the image at its own size. A small image is enlarged with
+a blur, which gives a faint 1 px line a smooth, flat crest, solid by the
+pixel beside it: a dark-red ring left on a 160 × 320 black-and-white image
+could trace as a third color. What the browser check for Clean up's
+threshold did catch was plainer: a smudge of #0b0000 left on black, flat and
+solid, which OKLab puts 0.07 from black though nobody can see it. So a solid
+color must also be 24 levels (all channels together) from every color picked.
+
 At 2× the fish's big eye on the right then traced as a black disc. Its
 dark rim was painted after the white inside it (the rim was voted in front),
 with a thin shaded ring between the two painted after both. A stacked flat
