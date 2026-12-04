@@ -12,7 +12,7 @@ override it. Left out, each comes from the preset (`presets` lists them).
 | Option | Type | What it does |
 | --- | --- | --- |
 | `preset` | `'logo'` (default), `'illustration'`, `'outline'`, `'lineart'`, `'centerline'`, `'poster'`, `'pixel'` | What the image is. Color presets pick their palette from the image: `logo`, `illustration` and `outline` from the histogram's peaks (`peakPalette`), `poster` by clustering (`quantizePalette`), `pixel` from its exact colors (`exactPalette`, or clustering when they cover under 90% of it, as a JPEG's do). `lineart` and `centerline` trace one ink. |
-| `colors` | number | Color presets: at most this many colors. Logo 8, Illustration, Outline and Poster 24, Pixel art 32. |
+| `colors` | number | Color presets: at most this many colors. Logo 8, Illustration, Outline and Poster 24, Pixel art 32. With `keepOutlines`, the outlines' ink can be one more on top. |
 | `palette` | `string[]` | Color presets: your own colors (`#rrggbb`), traced with only these instead of picking from the image. Gradients go off with it, since their stops would bring back the image's colors. |
 | `merge` | `Record<string, string>` | See [`merge`](#mode-palette-colour-art) below. |
 | `layers` | boolean | Shapes in layers, each whole, instead of cut out to tile. See `stacked` below, which is what it sets. On for Illustration, Outline and Poster; off for Logo, since cutters and screen printers want cut-out shapes. |
@@ -21,7 +21,7 @@ override it. Left out, each comes from the preset (`presets` lists them).
 | `strokeWidth` | number, px | `centerline`: the stroke width; measured from the ink when left out. |
 | `deblur` | boolean | Color presets but `pixel`: [`deblur`](api.md) first, so a blurry image's soft edges don't trace as a band of an in-between color around every shape. For flat-color art; does nothing to an image whose edges measure crisp. |
 | `smoothShading` | boolean | Color presets: [`smoothShading`](api.md) first, so painted shading doesn't break into flecks. |
-| `keepOutlines` | boolean | Color presets: [`boostLines`](api.md) first, so faint painted outlines stay apart from the shapes they part. Looks for wider lines on an enlarged image (`scale`). |
+| `keepOutlines` | boolean | Color presets: [`boostLines`](api.md) first, so faint painted outlines stay apart from the shapes they part. Looks for wider lines on an enlarged image (`scale`). The outlines' ink doesn't take one of the `colors`: when it would, the palette gets one more. |
 | `grayscale` | boolean | Color presets but `pixel`: trace in grays only, `colors` of them. Each pixel becomes the gray of its own OKLab lightness before the palette is picked. Ignored with your own `palette`. |
 
 ## Fitting

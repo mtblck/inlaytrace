@@ -20,7 +20,7 @@ export type ImageLike = { data: ArrayLike<number>; width: number; height: number
 export type TraceOptions = {
   /** What the image is: picks the palette, the steps before tracing and every default below. Default 'logo'. */
   preset?: PresetName
-  /** Colour presets: at most this many colours. */
+  /** Colour presets: at most this many colours (with `keepOutlines`, the outlines' ink can be one more). */
   colors?: number
   /** Colour presets: trace with exactly these colours (#rrggbb), instead of picking them from the image. */
   palette?: string[]
@@ -56,7 +56,7 @@ export type TraceOptions = {
   deblur?: boolean
   /** Colour presets: even out painted shading (brush and JPEG noise) before picking colours. */
   smoothShading?: boolean
-  /** Colour presets: darken faint painted outlines first, so the shapes they part don't merge. */
+  /** Colour presets: darken faint painted outlines first, so the shapes they part don't merge. Their ink comes on top of `colors`. */
   keepOutlines?: boolean
   /** Colour presets but pixel art: trace in greys only, `colors` of them (each pixel's OKLab lightness, as a grey). */
   grayscale?: boolean
@@ -165,7 +165,11 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   let palette = own ?? (picker === 'exact' ? exactPalette(px, colors) : picker === 'quantize' ? quantizePalette(px, colors) : peakPalette(px, colors, { width, scale }))
   // The outlines' ink is a line, not a fill: it comes on top of the cap. On a busy poster at 2×,
   // Keep painted outlines' near-black took Logo's eighth color and cut the red dress.
-  if (!own && lines && picker === 'peak' && palette.length >= colors && hasInkOf(px, lines, palette)) palette = peakPalette(px, colors + 1, { width, scale })
+  // Kept only if the outlines' ink is still one of them.
+  if (!own && lines && picker === 'peak' && palette.length >= colors && hasInkOf(px, lines, palette)) {
+    const more = peakPalette(px, colors + 1, { width, scale })
+    if (hasInkOf(px, lines, more)) palette = more
+  }
   // Pixel art is its exact colours, which cover all of it. When they cover
   // little (a photo, or art saved as JPEG), the most common exact colours are
   // near-copies of the commonest one: a photo's 32 were all black and grey.
@@ -326,16 +330,22 @@ export async function traceAsync(image: ImageLike, options: TraceAsyncOptions = 
 
 /**
  * Whether a colour of `palette` is the painted outlines' ink: most of the
- * pixels nearest it (by RGB) are ones boostLines marked as lines.
+ * pixels nearest it (by RGB) are ones boostLines marked as lines, and there
+ * are enough of them to be lines (0.1% of the image), not a small dark fill
+ * beside one.
  */
+const INK_SHARE = 0.001
+
 function hasInkOf(px: ArrayLike<number>, lines: Uint8Array, palette: string[]): boolean {
   const rgb = palette.map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)] as const)
   const all = new Uint32Array(rgb.length)
   const inLines = new Uint32Array(rgb.length)
   let any = false
+  let opaque = 0
   for (let p = 0; p < lines.length; p++) {
     const i = p * 4
     if (px[i + 3]! < 128) continue
+    opaque++
     let best = 0
     let bestD = Infinity
     for (let k = 0; k < rgb.length; k++) {
@@ -352,5 +362,5 @@ function hasInkOf(px: ArrayLike<number>, lines: Uint8Array, palette: string[]): 
       any = true
     }
   }
-  return any && rgb.some((_, k) => all[k]! > 0 && inLines[k]! * 2 >= all[k]!)
+  return any && rgb.some((_, k) => all[k]! >= INK_SHARE * opaque && inLines[k]! * 2 >= all[k]!)
 }
