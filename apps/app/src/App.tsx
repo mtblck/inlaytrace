@@ -1914,7 +1914,7 @@ export default function App() {
           presetPicked={presetPicked}
           // An image opened in the guide starts on its best guess with the clean-up steps on:
           // AI upscaling for a small image, and Remove blur (which leaves a sharp image alone).
-          onGuideStart={(id) => source && choosePreset(id, bestSettings(Math.max(source.bitmap.width, source.bitmap.height)))}
+          onGuideStart={(id) => source && !source.svg && choosePreset(id, { ...bestSettings(Math.max(source.bitmap.width, source.bitmap.height)), recogniseText: false })}
           smallImage={!!source && Math.max(source.bitmap.width, source.bitmap.height) < UPSCALE_BELOW}
           onPreset={choosePreset}
           onSettings={changeSettings}

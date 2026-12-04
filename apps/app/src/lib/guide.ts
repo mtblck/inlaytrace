@@ -32,14 +32,16 @@ export const presetNameOf = (look: Look) => presetById(look.id).label
 
 /**
  * Whether an image is ink on paper: almost no pixel has colour, and some are
- * dark but not most. Measured on a small copy (RGBA), transparent pixels left out.
- * A dark gray truck on pale gray (half its pixels dark) is a drawing in gray,
- * not ink: as Black lines it came out a black blot.
+ * dark: either few, or nearly all of them black. Measured on a small copy
+ * (RGBA), transparent pixels left out. A dark gray truck on pale gray (half its
+ * pixels dark, few black) is a drawing in gray, not ink: as Black lines it came
+ * out a black blot.
  */
 export function looksInky(rgba: ArrayLike<number>): boolean {
   let opaque = 0
   let coloured = 0
   let dark = 0
+  let black = 0
   for (let i = 0; i < rgba.length; i += 4) {
     if (rgba[i + 3] < 128) continue
     opaque++
@@ -47,9 +49,12 @@ export function looksInky(rgba: ArrayLike<number>): boolean {
     const g = rgba[i + 1]
     const b = rgba[i + 2]
     if (Math.max(r, g, b) - Math.min(r, g, b) > 40) coloured++
-    if (0.299 * r + 0.587 * g + 0.114 * b < 96) dark++
+    const luma = 0.299 * r + 0.587 * g + 0.114 * b
+    if (luma < 96) dark++
+    if (luma < 32) black++
   }
-  return opaque > 0 && coloured / opaque < 0.03 && dark / opaque > 0.01 && dark / opaque < 0.35
+  // Mostly dark is still ink when the dark is black (a silhouette, a stencil).
+  return opaque > 0 && coloured / opaque < 0.03 && dark / opaque > 0.01 && (dark / opaque < 0.35 || black / dark > 0.8)
 }
 
 /** The look to start on: Photo bands for a photo, Black lines for ink on paper, otherwise Flat colours. */
@@ -116,15 +121,18 @@ export function bestSettings(longEdge: number): Pick<Settings, 'deblur' | 'keepO
   }
 }
 
+/** The tracer-side settings a Look card's full-size trace uses with its preset (bestSettings, or the app's own). */
+export type PreviewExtras = Pick<Settings, 'deblur' | 'keepOutlines' | 'fineDetail'>
+
 /**
  * The settings each look's preview traces with, as choosing it would set them.
- * `best` adds the guide's defaults (bestSettings), so the card shows the trace
- * Tidy up will start on, short of the AI steps (upscaling, text), which the
- * cards don't run: they take a model download and run once a look is chosen.
+ * `extras` adds Remove blur, Keep painted outlines and Trace at 2×, so the
+ * full-size card shows the trace Tidy up will start on, short of the AI steps
+ * (upscaling, text), which the cards don't run: they take a model download.
  */
-export function previewSettings(id: PresetId, darkBackground: boolean, longEdge?: number): Settings {
+export function previewSettings(id: PresetId, darkBackground: boolean, extras?: PreviewExtras): Settings {
   const s = settingsFor(id)
-  if (longEdge !== undefined) Object.assign(s, bestSettings(longEdge))
+  if (extras) Object.assign(s, { deblur: extras.deblur, keepOutlines: extras.keepOutlines, fineDetail: extras.fineDetail })
   if ((id === 'lineart' || id === 'centerline') && darkBackground) s.lightInk = true
   return s
 }

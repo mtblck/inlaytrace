@@ -7,7 +7,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { TraceClient } from '../engine/client'
 import { maxTraceEdge, toTraceOptions, type PresetId, type Settings } from '../engine/presets'
-import { chosenEdge, chosenInk, chosenSpeck, COLOUR_RANGE, edgeChoices, guessLook, INK_CHOICES, lookOf, LOOKS, MORE_LOOKS, presetNameOf, previewSettings, speckChoices, type Choice } from '../lib/guide'
+import { bestSettings, chosenEdge, chosenInk, chosenSpeck, COLOUR_RANGE, edgeChoices, guessLook, INK_CHOICES, lookOf, LOOKS, MORE_LOOKS, presetNameOf, previewSettings, speckChoices, type Choice, type PreviewExtras } from '../lib/guide'
 import { hasDarkBackground, looksLikePhoto, pixelsOf, type Source } from '../lib/image'
 import { MARGINS, STICKER_DEFAULTS, type StickerSettings } from '../lib/sticker'
 import { formatBytes } from '../lib/svg'
@@ -31,7 +31,7 @@ type Props = {
   settings: Settings
   /** Whether a look was chosen for this image; until one is, the guide picks its best guess. */
   presetPicked: boolean
-  /** Start an image opened here on a look, with the guide's defaults (Remove blur, and AI upscaling when small). */
+  /** Start an image opened here on a look, with the guide's defaults (lib/guide bestSettings) but text, which the guide turns on at Tidy up. */
   onGuideStart: (id: PresetId) => void
   /** Small enough for AI upscaling (under 512 px). */
   smallImage: boolean
@@ -101,7 +101,14 @@ export function Guide(props: Props) {
     seen.current = source
   }, [source])
   const at = STEPS.findIndex((s) => s.id === step)
+  // Set text in a font comes on as an image opened here reaches Tidy up, once: on the Look
+  // step its model download and reading would hold up the cards.
+  const textOn = useRef<Source | null>(null)
   const go = (s: GuideStep) => {
+    if (s === 'tidy' && source && opened === source && textOn.current !== source) {
+      textOn.current = source
+      if (!props.settings.recogniseText) props.onSettings({ ...props.settings, recogniseText: true })
+    }
     setStep(s)
     ref.current?.querySelector('[data-guide-body]')?.scrollTo({ top: 0 })
   }
@@ -277,7 +284,10 @@ type Previews = { source: Source; guess: PresetId; svgs: Partial<Record<PresetId
  * At 512 px a poster's faces and fine lines were specks, so the cards
  * undersold every look.
  */
-function usePreviews(source: Source) {
+function usePreviews(source: Source, extras: PreviewExtras) {
+  // Read when an image arrives: later changes are Tidy up's, and don't re-trace the cards.
+  const extrasNow = useRef(extras)
+  extrasNow.current = extras
   const [previews, setPreviews] = useState<Previews | null>(null)
   useEffect(() => {
     const client = new TraceClient()
@@ -288,11 +298,12 @@ function usePreviews(source: Source) {
     const guess = guessLook(small.rgba, looksLikePhoto(source))
     const card = pixelsOf(source, PREVIEW_EDGE, false)
     const dark = hasDarkBackground(source)
-    const long = Math.max(source.bitmap.width, source.bitmap.height)
+    const extras = extrasNow.current
     setPreviews({ source, guess, svgs: {}, full: {} })
     const order = [guess, ...[...LOOKS, ...MORE_LOOKS].map((l) => l.id).filter((id) => id !== guess)]
-    const show = (id: PresetId, svg: string | null, full: boolean) =>
-      setPreviews((p) => (p && p.source === source ? { ...p, svgs: { ...p.svgs, [id]: svg }, full: full ? { ...p.full, [id]: true } : p.full } : p))
+    /** `svg` undefined keeps the card as it is (a full trace that failed keeps the quick one). */
+    const show = (id: PresetId, svg: string | null | undefined, full: boolean) =>
+      setPreviews((p) => (p && p.source === source ? { ...p, svgs: svg === undefined ? p.svgs : { ...p.svgs, [id]: svg }, full: full ? { ...p.full, [id]: true } : p.full } : p))
     void (async () => {
       for (const id of order) {
         // Pixel art stays small: its card shows the squares, and a photo as pixel art at 512 px is a lot of them.
@@ -304,14 +315,16 @@ function usePreviews(source: Source) {
       }
       // Full size, one at a time so a phone keeps up: 10 to 30 s for all of them on a laptop, the
       // guess in a few. Leaving the step stops it. Pixel art's quick card is already its look.
+      // Every look but Pixel art is traced from the same pixels: made once.
+      let full: ReturnType<typeof pixelsOf> | null = null
       for (const id of order) {
         if (id === 'pixel') continue
-        const s = previewSettings(id, dark, long)
-        const px = pixelsOf(source, maxTraceEdge(id), true, s.fineDetail)
-        const res = await client.trace(px.rgba, px.width, px.height, toTraceOptions(s, px.upscale))
+        const s = previewSettings(id, dark, extras)
+        full ??= pixelsOf(source, maxTraceEdge(id), true, s.fineDetail)
+        const res = await client.trace(full.rgba, full.width, full.height, toTraceOptions(s, full.upscale))
         if (stopped) return
-        // A failed full trace keeps the quick card rather than blanking it.
-        if (res?.type === 'traced') show(id, res.svg, true)
+        // A failed full trace keeps the quick card rather than blanking it, and stops saying it's sharpening.
+        show(id, res?.type === 'traced' ? res.svg : undefined, true)
       }
     })()
     return () => {
@@ -323,7 +336,9 @@ function usePreviews(source: Source) {
 }
 
 function LookStep(props: Props & { source: Source; guessable: boolean }) {
-  const previews = usePreviews(props.source)
+  // An image opened here gets the guide's defaults; one opened before keeps the settings it has.
+  const long = Math.max(props.source.bitmap.width, props.source.bitmap.height)
+  const previews = usePreviews(props.source, props.guessable && !props.presetPicked ? bestSettings(long) : props.settings)
   const chosen = lookOf(props.settings.preset).id
   const [more, setMore] = useState(MORE_LOOKS.some((l) => l.id === chosen))
   // An image opened here starts on the best guess, until a look is chosen for it.

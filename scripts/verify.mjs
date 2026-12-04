@@ -1435,8 +1435,10 @@ if (process.env.FIXTURE) {
   await gd.locator('dialog[data-guide="look"]').waitFor()
   await gd.waitForFunction(() => document.querySelectorAll('[data-look] img').length >= 4, null, { timeout: 30_000 })
   check((await dialog.getByRole('radio', { name: /Flat colors/ }).getAttribute('aria-checked')) === 'true', 'each look is traced to pick from, and the sample starts on Flat colors (its best guess)')
-  await gd.waitForFunction(() => document.querySelector('[data-look="logo"]')?.getAttribute('data-look-quality') === 'full', null, { timeout: 60_000 })
-  check(true, 'the best guess’s card swaps in its full-size trace')
+  const swapped = await gd
+    .waitForFunction(() => document.querySelector('[data-look="logo"]')?.getAttribute('data-look-quality') === 'full', null, { timeout: 60_000 })
+    .then(() => true, () => false)
+  check(swapped, 'the best guess’s card swaps in its full-size trace')
   await dialog.getByRole('button', { name: 'Next: tidy it up' }).click()
   await traced(gd)
   {

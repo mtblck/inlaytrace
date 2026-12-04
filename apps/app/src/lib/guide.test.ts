@@ -22,6 +22,8 @@ describe('guide', () => {
     expect(guessLook(px(100, 30, 120, 200), false)).toBe('logo')
     // A dark gray drawing on pale gray, half of it dark, is a drawing in gray, not ink.
     expect(guessLook([...px(50, 230, 230, 235), ...px(50, 35, 38, 45)], false)).toBe('logo')
+    // But a black silhouette is ink, however much of it there is.
+    expect(guessLook([...px(50, 255, 255, 255), ...px(50, 5, 5, 5)], false)).toBe('lineart')
   })
 
   it('turns on what makes the best artwork, sized to the image', () => {
@@ -30,7 +32,7 @@ describe('guide', () => {
     expect(bestSettings(400)).toMatchObject({ aiUpscale: true, fineDetail: false })
     expect(bestSettings(2048)).toMatchObject({ aiUpscale: false, fineDetail: false })
     // The preview traces with them, light ink still following the background.
-    const s = previewSettings('illustration', false, 1000)
+    const s = previewSettings('illustration', false, bestSettings(1000))
     expect(s.deblur && s.keepOutlines && s.fineDetail).toBe(true)
     expect(previewSettings('illustration', false).deblur).toBe(false)
   })
