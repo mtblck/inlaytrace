@@ -14,7 +14,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "svgo": "4.1.0",
-    "tallyjar": "0.1.0",
+    "peepless": "0.1.0",
     "tesseract.js-core": "7.0.0",
     "tipjar": "2.2.0"
   }

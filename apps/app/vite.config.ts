@@ -111,5 +111,7 @@ export default defineConfig({
   worker: { format: 'es' },
   test: {
     environment: 'jsdom',
+    // Inline peepless so vi.resetModules() gives each test a fresh one: it starts only once per load.
+    server: { deps: { inline: ['peepless'] } },
   },
 })

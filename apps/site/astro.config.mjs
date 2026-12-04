@@ -22,11 +22,11 @@ export default defineConfig({
       title: 'Inlay',
       description: 'Trace images into vector shapes that fit together exactly.',
       favicon: '/favicon.svg',
-      // Vercel Web Analytics (public/analytics.js), and counts for mattblack.space through tallyjar
-      // (copied by scripts/sync-tallyjar.mjs; data-routes as apps/app/src/lib/track.ts ROUTES; ADR 0008).
+      // Vercel Web Analytics (public/analytics.js), and counts for mattblack.space through peepless
+      // (copied by scripts/sync-peepless.mjs; data-routes as apps/app/src/lib/track.ts ROUTES; ADR 0008).
       head: [
         { tag: 'script', attrs: { src: '/analytics.js', defer: true } },
-        { tag: 'script', attrs: { src: '/tallyjar.js', defer: true, 'data-project': 'inlay', 'data-host': 'inlaytrace.com', 'data-routes': '/ /app/* /docs/* /svg-editor/* /privacy/* /terms/*', 'data-endpoint': '/_mb/events', 'data-ignore-param': 'mb-ignore' } },
+        { tag: 'script', attrs: { src: '/peepless.js', defer: true, 'data-project': 'inlay', 'data-host': 'inlaytrace.com', 'data-routes': '/ /app/* /docs/* /svg-editor/* /privacy/* /terms/*', 'data-endpoint': '/_mb/events', 'data-ignore-param': 'mb-ignore' } },
       ],
       customCss: ['./src/styles/fonts.css', './src/styles/docs.css'],
       sidebar: [

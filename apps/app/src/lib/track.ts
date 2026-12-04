@@ -1,12 +1,12 @@
 /**
- * Counts for mattblack.space's dashboard, through the tallyjar package
- * (mtblck/tallyjar; mtblck/dashboard docs/events.md, ADR 0033; here ADR 0008). Sends only an
+ * Counts for mattblack.space's dashboard, through the peepless package
+ * (mtblck/peepless; mtblck/dashboard docs/events.md, ADR 0033; here ADR 0008). Sends only an
  * event's name, never the image, its name, the settings or anything about the
  * visitor. Same-origin: vercel.json rewrites /_mb/events to the counter, so the
- * CSP stays connect-src 'self'. tallyjar sends nothing off inlaytrace.com, in
+ * CSP stays connect-src 'self'. peepless sends nothing off inlaytrace.com, in
  * automated browsers or on a device opted out with ?mb-ignore.
  */
-import { start, track as send } from 'tallyjar'
+import { start, track as send } from 'peepless'
 
 /**
  * The actions Inlay counts; each must be listed for "inlay" in the dashboard's projects.json.
@@ -21,7 +21,7 @@ export const ROUTES = ['/', '/app/*', '/docs/*', '/svg-editor/*', '/privacy/*', 
 
 /** Page views and engaged visits for the app. Call once. */
 export const startCounting = () =>
-  // Matt's counter and opt-out name, not tallyjar's defaults (/api/tallyjar, ?tallyjar-ignore).
+  // Matt's counter and opt-out name, not peepless's defaults (/api/peepless, ?peepless-ignore).
   start({ project: 'inlay', host: 'inlaytrace.com', endpoint: '/_mb/events', ignoreParam: 'mb-ignore', routes: ROUTES })
 
 /** @param key Count this event once per key per page load, e.g. once per image. */

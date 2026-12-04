@@ -13,4 +13,4 @@ apps/site/.astro/
 
 # brand-kit export: one zip of brand/kit, rebuilt on export
 brand/kit/*.zip
-apps/site/public/tallyjar.js
+apps/site/public/peepless.js
