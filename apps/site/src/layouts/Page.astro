@@ -79,8 +79,10 @@ const FOOTER = [
         if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t
       } catch {}
     </script>
-    <!-- Page views for mattblack.space/analytics; skipped on localhost. A file, so no CSP hash. -->
+    <!-- Vercel Web Analytics page views; skipped on localhost. A file, so no CSP hash. -->
     <script is:inline src="/analytics.js" defer></script>
+    <!-- Counts for mattblack.space (tallyjar, copied into public/ by scripts/sync-tallyjar.mjs; ADR 0008). Keep data-routes as apps/app/src/lib/track.ts ROUTES. -->
+    <script is:inline src="/tallyjar.js" data-project="inlay" data-host="inlaytrace.com" data-routes="/ /app/* /docs/* /svg-editor/* /privacy/* /terms/*" defer></script>
   </head>
   <body>
     <header class="top">

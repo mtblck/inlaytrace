@@ -17,6 +17,9 @@ const ART = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
   <path d="M120 312 Q200 290 280 312" fill="none" stroke="#f3ede1" stroke-width="5" stroke-linecap="round"/>
 </svg>`
 
+/** The sample's name as opened, which keeps it out of the "traced" count. */
+export const SAMPLE_NAME = 'sample-badge'
+
 export async function sampleImage(size = 640): Promise<Blob> {
   const img = new Image()
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(ART)}`

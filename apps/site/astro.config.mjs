@@ -22,8 +22,12 @@ export default defineConfig({
       title: 'Inlay',
       description: 'Trace images into vector shapes that fit together exactly.',
       favicon: '/favicon.svg',
-      // Page views for mattblack.space/analytics (public/analytics.js; skipped on localhost).
-      head: [{ tag: 'script', attrs: { src: '/analytics.js', defer: true } }],
+      // Vercel Web Analytics (public/analytics.js), and counts for mattblack.space through tallyjar
+      // (copied by scripts/sync-tallyjar.mjs; data-routes as apps/app/src/lib/track.ts ROUTES; ADR 0008).
+      head: [
+        { tag: 'script', attrs: { src: '/analytics.js', defer: true } },
+        { tag: 'script', attrs: { src: '/tallyjar.js', defer: true, 'data-project': 'inlay', 'data-host': 'inlaytrace.com', 'data-routes': '/ /app/* /docs/* /svg-editor/* /privacy/* /terms/*' } },
+      ],
       customCss: ['./src/styles/fonts.css', './src/styles/docs.css'],
       sidebar: [
         {
