@@ -331,6 +331,16 @@ describe('the edges of those fixes', () => {
       expect(peakPalette(img, 8, { width: 200 })).toHaveLength(2)
     })
 
+    it("doesn't take the bands of a blurred edge for solid colours, smooth as they are", () => {
+      // A navy disc on cream, its edge blurred about 6 px: every step of the slope is small, so each band is solid by its neighbours.
+      const CREAM: Rgb = [240, 232, 216]
+      const BLUE: Rgb = [27, 58, 107]
+      const img = flat(300, 300, (x, y) => mix(BLUE, CREAM, 1 / (1 + Math.exp(-(Math.hypot(x - 150, y - 150) - 90) / 3.5))))
+      // One blend is picked with or without the solid test, as the color of a wide soft edge always was.
+      const picked = peakPalette(img, 24, { width: 300 })
+      expect(picked.filter((c) => !near(c, CREAM, 0.1) && !near(c, BLUE, 0.1)).length).toBeLessThanOrEqual(1)
+    })
+
     it("doesn't pick a smudge on black that nobody can see, though OKLab puts it 0.07 away", () => {
       // Black and white, with a flat patch of #0b0000: 0.1% of the image.
       const img = flat(200, 200, (x, y) => (x >= 100 && y >= 100 ? WHITE : x >= 20 && x < 28 && y >= 20 && y < 25 ? [11, 0, 0] : [0, 0, 0]))

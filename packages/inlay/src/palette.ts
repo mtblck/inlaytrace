@@ -66,7 +66,8 @@ export function peakPalette(
   const picked: { lab: Rgb; rgb: Rgb }[] = []
   const later: typeof sorted = []
   for (const it of sorted) {
-    if (picked.length >= maxColors) break
+    // A colour that waits keeps its place under the cap: thin mid-grey rules, a blend of black and white, aren't crowded out by smaller colours.
+    if (picked.length + later.length >= maxColors) break
     const share = it.weight / opaque
     if (share < minDetail && picked.length > 0) break
     if (!picked.every((p) => distance(p.lab, it.lab) >= minDistance)) continue
@@ -135,6 +136,8 @@ const LATER_SOLID = 0.5
  * traced as a third colour).
  */
 const SOLID_STEP = 0.04
+/** A slope's every step is at least this far (OKLab) the same way. */
+const RAMP_STEP = 0.002
 
 /**
  * Pixels binned at 5 bits per channel (a 15-bit key), with each bin's colour
@@ -213,9 +216,30 @@ function solidBins(rgba: ArrayLike<number>, w: number, reach: number) {
   for (let y = reach; y < h - reach; y++)
     for (let x = reach; x < w - reach; x++) {
       const p = y * w + x
-      if (rgba[p * 4 + 3] >= 128 && near(p, p - reach) && near(p, p + reach) && near(p, p - reach * w) && near(p, p + reach * w)) bins.add(p * 4)
+      if (rgba[p * 4 + 3] >= 128 && near(p, p - reach) && near(p, p + reach) && near(p, p - reach * w) && near(p, p + reach * w) && !ramp(x, y)) bins.add(p * 4)
     }
   return bins
+
+  /**
+   * On a slope: the colour keeps changing the same way over five samples (two each side, `reach` apart)
+   * along whichever of x and y it changes more. That is the soft edge of a blurred image, whose bands
+   * pass for solid by their neighbours alone; grain steps both ways (5 samples run one way 1 time in 60).
+   */
+  function ramp(x: number, y: number): boolean {
+    const p = y * w + x
+    const diff = (q: number, r: number, c: number) => lab[q * 3 + c] - lab[r * 3 + c]
+    const span = (o: number) => diff(p + o, p - o, 0) ** 2 + diff(p + o, p - o, 1) ** 2 + diff(p + o, p - o, 2) ** 2
+    const alongX = span(reach) >= span(reach * w)
+    if (alongX ? x < 2 * reach || x >= w - 2 * reach : y < 2 * reach || y >= h - 2 * reach) return false
+    const o = alongX ? reach : reach * w
+    const d = [diff(p + o, p - o, 0), diff(p + o, p - o, 1), diff(p + o, p - o, 2)]
+    const least = RAMP_STEP * Math.hypot(d[0], d[1], d[2])
+    for (let k = -2; k < 2; k++) {
+      const a = p + k * o
+      if (diff(a + o, a, 0) * d[0] + diff(a + o, a, 1) * d[1] + diff(a + o, a, 2) * d[2] <= least) return false
+    }
+    return true
+  }
 }
 
 /**

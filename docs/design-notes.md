@@ -913,6 +913,18 @@ could trace as a third color. What the browser check for Clean up's
 threshold did catch was plainer: a smudge of #0b0000 left on black, flat and
 solid, which OKLab puts 0.07 from black though nobody can see it. So a solid
 color must also be 24 levels (all channels together) from every color picked.
+The app passes how far it enlarged the image whenever it traces Logo,
+Illustration or Outline art, so the test is the same one with or without the
+other options that use `scale`.
+
+A blurred image passes the test by its neighbors too: across a soft edge
+every step is small, so each band of the slope looked solid, and a disc
+blurred 6 px picked up eight colors where it had four. A pixel is not solid
+when the color keeps changing the same way over five samples in a row (two
+each side, along whichever of x and y changes more). Grain steps both ways:
+five samples run one way 1 time in 60. A blend that waits for the end of the
+walk keeps its place under the color limit, so a full palette can't push out
+a fill it would have had.
 
 At 2× the fish's big eye on the right then traced as a black disc. Its
 dark rim was painted after the white inside it (the rim was voted in front),
@@ -933,13 +945,15 @@ of the image was marked, the skin came out freckled, the hair's shading lost
 its solid inside (and its place in the palette), and the SVG doubled
 (1.3 → 2.5 MB at 2×). Grain differs from a line in being light specks as
 well as dark: so a line must now also be 1.25 times deeper than the light
-specks within the radius are high (the image minus its opening). On the
+specks within the radius are high (the image minus its opening, at half the
+radius: at the whole radius the paint between two lines drawn close
+together counted as a speck, and hatching lost its lines). On the
 poster 2.7% is marked, the brows, eye rims, nose and the outline of the face
 and hair trace near-black with the shading intact, and the SVG is 1.45 MB.
 At 2 times, the painted trouser-leg test lost its faint outline (10 levels
 deep in ±3 of brush texture), which set the factor. On the score's painted
-figure, Illustration with outlines went 2.47% → 2.20% wrong in 213 nodes
-(from 358), with the same 5 of 14 regions and 1 of 2 lines as before; it
+figure, Illustration with outlines went 2.47% → 2.19% wrong in 209 nodes
+(from 358), with the same 5 of 14 regions as before; it
 does not gain the two regions the palette change gave the other rows.
 
 Tried and dropped for the same lines, without the option: reading thin,

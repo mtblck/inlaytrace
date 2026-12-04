@@ -128,12 +128,13 @@ const GRAIN = 1.25
  * enough to the dark grey on either side to be folded in as a sliver.
  */
 export function boostLines(rgba: ArrayLike<number>, width: number, height: number, radius = 2, lines?: Uint8Array): Uint8ClampedArray {
+  const r = radius
   const n = width * height
   const out = Uint8ClampedArray.from(rgba)
   const lum = new Float32Array(n)
   for (let i = 0; i < n; i++) lum[i] = 0.299 * out[i * 4] + 0.587 * out[i * 4 + 1] + 0.114 * out[i * 4 + 2]
   // Closing: the brightest over a square, then the darkest over it, each separable.
-  const sweep = (src: Float32Array, max: boolean) => {
+  const sweep = (src: Float32Array, max: boolean, radius = r) => {
     const across = new Float32Array(n)
     const down = new Float32Array(n)
     for (let y = 0; y < height; y++)
@@ -156,7 +157,11 @@ export function boostLines(rgba: ArrayLike<number>, width: number, height: numbe
   // is also deeper than the light specks around it are high (the image minus
   // its opening, at its most within the radius): a print's stipple on skin
   // was darkened into freckles, and a tenth of a poster marked as lines.
-  const opened = sweep(sweep(lum, false), true)
+  // Specks are small, so the opening is over half the radius: the paint
+  // between two lines drawn close together (hatching, a double outline) is a
+  // light strip too, and wider than a speck.
+  const speck = Math.ceil(radius / 2)
+  const opened = sweep(sweep(lum, false, speck), true, speck)
   const rise = new Float32Array(n)
   for (let i = 0; i < n; i++) rise[i] = lum[i] - opened[i]
   const grain = sweep(rise, true)
