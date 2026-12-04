@@ -67,7 +67,11 @@ export function peakPalette(
   const later: typeof sorted = []
   for (const it of sorted) {
     // A colour that waits keeps its place under the cap: thin mid-grey rules, a blend of black and white, aren't crowded out by smaller colours.
-    if (picked.length + later.length >= maxColors) break
+    // Except by a solid fill, which takes the place of the last one waiting: enlarged 2×, a poster's
+    // pale rain blends (4% solid) waited ahead of the girl's red dress (83% solid), and Logo's 8 cut the dress.
+    const full = picked.length + later.length >= maxColors
+    if (full && !(later.length && solid)) break
+    if (full && it.solidWeight < LATER_SOLID * it.weight) continue
     const share = it.weight / opaque
     if (share < minDetail && picked.length > 0) break
     if (!picked.every((p) => distance(p.lab, it.lab) >= minDistance)) continue
@@ -90,6 +94,7 @@ export function peakPalette(
       later.push(it)
       continue
     }
+    if (full) later.pop()
     picked.push({ lab: it.lab, rgb: it.rgb })
   }
   for (const it of later) {
