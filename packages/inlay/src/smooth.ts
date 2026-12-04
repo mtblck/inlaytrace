@@ -102,6 +102,8 @@ const LINE_GAIN = 2
 const LINE_MAX = 30
 /** A line is kept only when it spans this many times the radius (bounding-box diagonal): texture is short. */
 const LINE_SPAN = 4
+/** And a line is this many times deeper than the light specks around it are high. */
+const GRAIN = 1.25
 
 /**
  * Painted outlines made plain, before the palette is picked. A painter's line
@@ -112,7 +114,8 @@ const LINE_SPAN = 4
  * that wide that are darker than both sides; each is darkened by twice its
  * depth, at most LINE_MAX, colour kept, so it labels apart from both sides.
  * Only lines that run a while are kept: brick, foliage and brush texture are
- * dark too, but short. When `lines` (one entry per pixel) is given, each
+ * dark too, but short. And only lines deeper than the grain around them: a
+ * print's stipple is dark specks and light ones alike (see GRAIN). When `lines` (one entry per pixel) is given, each
  * pixel darkened is marked in it with 1, for `smoothShading`'s `keep` and
  * the tracer's `lines`, which leave them be.
  *
@@ -149,7 +152,15 @@ export function boostLines(rgba: ArrayLike<number>, width: number, height: numbe
   }
   const closed = sweep(sweep(lum, true), false)
   const depth = new Float32Array(n)
-  for (let i = 0; i < n; i++) if (out[i * 4 + 3] >= 128 && closed[i] - lum[i] > LINE_DEPTH) depth[i] = closed[i] - lum[i]
+  // Grain is dark specks and light ones alike; a line is only dark. So a line
+  // is also deeper than the light specks around it are high (the image minus
+  // its opening, at its most within the radius): a print's stipple on skin
+  // was darkened into freckles, and a tenth of a poster marked as lines.
+  const opened = sweep(sweep(lum, false), true)
+  const rise = new Float32Array(n)
+  for (let i = 0; i < n; i++) rise[i] = lum[i] - opened[i]
+  const grain = sweep(rise, true)
+  for (let i = 0; i < n; i++) if (out[i * 4 + 3] >= 128 && closed[i] - lum[i] > Math.max(LINE_DEPTH, GRAIN * grain[i])) depth[i] = closed[i] - lum[i]
   // Each 8-connected line, kept when its extent is long enough.
   const seen = new Uint8Array(n)
   const stack: number[] = []

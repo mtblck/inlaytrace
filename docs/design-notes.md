@@ -913,3 +913,31 @@ edge, and only the shaded ring was, so the rim was drawn whole over the
 white. A hole now stays if a shape painted earlier is anywhere inside it
 (found by walking the regions that touch, from its edge inwards, without
 crossing the shape itself). `score` was unchanged.
+
+The poster's line work was the last of it. Its face is drawn in 1 px
+near-black lines, which the palette never sees as a color (0.03% of the
+image, all anti-aliasing), so they traced in navy or the hair's brown. Keep
+painted outlines is the step that darkens thin lines until they label as
+ink, but on this poster it made things worse: the print's stipple is dark
+specks too, close enough together to pass as lines that run a while, so 12%
+of the image was marked, the skin came out freckled, the hair's shading lost
+its solid inside (and its place in the palette), and the SVG doubled
+(1.3 → 2.5 MB at 2×). Grain differs from a line in being light specks as
+well as dark: so a line must now also be 1.25 times deeper than the light
+specks within the radius are high (the image minus its opening). On the
+poster 2.7% is marked, the brows, eye rims, nose and the outline of the face
+and hair trace near-black with the shading intact, and the SVG is 1.45 MB.
+At 2 times, the painted trouser-leg test lost its faint outline (10 levels
+deep in ±3 of brush texture), which set the factor. On the score's painted
+figure, Illustration with outlines went 2.47% → 2.20% wrong in 213 nodes
+(from 358), with the same 5 of 14 regions and 1 of 2 lines as before; it
+does not gain the two regions the palette change gave the other rows.
+
+Tried and dropped for the same lines, without the option: reading thin,
+never-solid pixels of a blend color as the mix they are (brows turned
+orange and white where another pair fitted better; with one ink only, the
+darkest color, it helped only once a near-black was in the palette, and
+enlarged 2× there is none: its 1–2 px outlines are 0.025% of the image, a
+dark tail on the navy); picking an enlarged image's palette from a shrunk
+copy (the blur stays); and a palette pass for colors no blend reaches (the
+tail is under `minDetail`).
