@@ -878,3 +878,89 @@ Every other fixture scored as before. Ends come from the pruned skeleton (its
 degree-1 pixels) rather than GIMP's curvature on the ink's border, since the
 skeleton is already there for Centerline and Outline art, and its direction is
 taken a few widths back, past the end's round cap.
+
+**A grainy poster lost its small shading and a face.** A screen-printed
+poster (767 × 1024, saved lossily; a girl running over stylized fish) traced
+in Illustration without the darker band in her hair or the inside of her
+mouth, and at 2× her face came out pale gray. Its grain unflattens fills:
+only half its pixels pass the flat test (four neighbors within 8 a channel),
+under the 80% that close fills need, so `peakPalette`'s walk alone decides.
+Both misses were in it. The hair's brown (0.06% of the image) and the mouth's
+dark red (0.08%) are under `minShare` and lie on the line from their fill to
+the navy outline, so they were dropped as anti-aliased edges. At 2× the
+blend of the white rain and the light-blue water (0.6%, 5.1% flat, just past
+the 5% that marks an edge) came before the skin in the walk, and then shut
+it out, 0.06 away.
+
+What tells a fill from an edge here is a test that grain doesn't break: a
+pixel is *solid* when its four neighbors are within 0.04 of it in OKLab. An
+edge between two colors steps a tenth or more, so its blends measured 0 to
+0.03 solid; the hair's band (1–3 px wide) 0.31 and the mouth 0.69. A color
+whose weight is at least 15% solid is no longer an edge, at any share, and
+a blend under half solid is picked after the rest of the walk, so a fill
+near it comes first. On the poster the hair's shading and the mouth come
+back at 1×, and at 2× the face as well, with its eyebrows and nose. `score`
+was unchanged but for the painted figure, where Illustration keeps 7 of its
+14 regions, from 5 (2.16% → 2.12% wrong). Illustration and Logo on the three
+photos: one more color on the rocket (3% bigger), the others the same. The
+solid pass costs about 10% of a trace's time.
+
+In an image enlarged for tracing, the four neighbors are that many pixels
+away: one pixel of the image at its own size. A small image is enlarged with
+a blur, which gives a faint 1 px line a smooth, flat crest, solid by the
+pixel beside it: a dark-red ring left on a 160 × 320 black-and-white image
+could trace as a third color. What the browser check for Clean up's
+threshold did catch was plainer: a smudge of #0b0000 left on black, flat and
+solid, which OKLab puts 0.07 from black though nobody can see it. So a solid
+color must also be 24 levels (all channels together) from every color picked.
+The app passes how far it enlarged the image whenever it traces Logo,
+Illustration or Outline art, so the test is the same one with or without the
+other options that use `scale`.
+
+A blurred image passes the test by its neighbors too: across a soft edge
+every step is small, so each band of the slope looked solid, and a disc
+blurred 6 px picked up eight colors where it had four. A pixel is not solid
+when the color keeps changing the same way over five samples in a row (two
+each side, along whichever of x and y changes more). Grain steps both ways:
+five samples run one way 1 time in 60. A blend that waits for the end of the
+walk keeps its place under the color limit, so a full palette can't push out
+a fill it would have had.
+
+At 2× the fish's big eye on the right then traced as a black disc. Its
+dark rim was painted after the white inside it (the rim was voted in front),
+with a thin shaded ring between the two painted after both. A stacked flat
+shape keeps a hole only if a shape painted before it is across the hole's
+edge, and only the shaded ring was, so the rim was drawn whole over the
+white. A hole now stays if a shape painted earlier is anywhere inside it
+(found by walking the regions that touch, from its edge inwards, without
+crossing the shape itself). `score` was unchanged.
+
+The poster's line work was the last of it. Its face is drawn in 1 px
+near-black lines, which the palette never sees as a color (0.03% of the
+image, all anti-aliasing), so they traced in navy or the hair's brown. Keep
+painted outlines is the step that darkens thin lines until they label as
+ink, but on this poster it made things worse: the print's stipple is dark
+specks too, close enough together to pass as lines that run a while, so 12%
+of the image was marked, the skin came out freckled, the hair's shading lost
+its solid inside (and its place in the palette), and the SVG doubled
+(1.3 → 2.5 MB at 2×). Grain differs from a line in being light specks as
+well as dark: so a line must now also be 1.25 times deeper than the light
+specks within the radius are high (the image minus its opening, at half the
+radius: at the whole radius the paint between two lines drawn close
+together counted as a speck, and hatching lost its lines). On the
+poster 2.7% is marked, the brows, eye rims, nose and the outline of the face
+and hair trace near-black with the shading intact, and the SVG is 1.45 MB.
+At 2 times, the painted trouser-leg test lost its faint outline (10 levels
+deep in ±3 of brush texture), which set the factor. On the score's painted
+figure, Illustration with outlines went 2.47% → 2.19% wrong in 209 nodes
+(from 358), with the same 5 of 14 regions as before; it
+does not gain the two regions the palette change gave the other rows.
+
+Tried and dropped for the same lines, without the option: reading thin,
+never-solid pixels of a blend color as the mix they are (brows turned
+orange and white where another pair fitted better; with one ink only, the
+darkest color, it helped only once a near-black was in the palette, and
+enlarged 2× there is none: its 1–2 px outlines are 0.025% of the image, a
+dark tail on the navy); picking an enlarged image's palette from a shrunk
+copy (the blur stays); and a palette pass for colors no blend reaches (the
+tail is under `minDetail`).
