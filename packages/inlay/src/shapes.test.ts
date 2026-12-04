@@ -123,7 +123,8 @@ describe('exact shapes', () => {
     const t = performance.now()
     const d = trace(big, 600, 600, { ...options, shapes: true } as InlayOptions).paths.find((p) => p.fill === '#1e3c8c')!.d
     expect(parsePath(d)[0].nodes).toHaveLength(4)
-    expect(performance.now() - t).toBeLessThan(1500)
+    // About 0.3 s here and 1.0 to 1.6 s on CI's runners (it failed there at 1.6 s with no change to this code); the search it guards against took 3.6 s here.
+    expect(performance.now() - t).toBeLessThan(3000)
   })
 
   it('measure how far apart two outlines are by the area only one covers', () => {
