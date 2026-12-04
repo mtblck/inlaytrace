@@ -162,7 +162,7 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   const colors = o.colors ?? 8
   const own = o.palette?.length ? o.palette : null
   // Peaks are told the width, so they can find pale tints by their flatness.
-  let palette = own ?? (picker === 'exact' ? exactPalette(px, colors) : picker === 'quantize' ? quantizePalette(px, colors) : peakPalette(px, colors, { width }))
+  let palette = own ?? (picker === 'exact' ? exactPalette(px, colors) : picker === 'quantize' ? quantizePalette(px, colors) : peakPalette(px, colors, { width, scale }))
   // Pixel art is its exact colours, which cover all of it. When they cover
   // little (a photo, or art saved as JPEG), the most common exact colours are
   // near-copies of the commonest one: a photo's 32 were all black and grey.

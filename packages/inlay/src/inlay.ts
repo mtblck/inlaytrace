@@ -485,12 +485,40 @@ function layerShapes(loopsOf: Map<number, Loop[]>, comp: Int32Array, w: number, 
     }
   }
 
+  // Which regions touch which, to find everything inside a hole.
+  const touching = new Map<number, Set<number>>()
+  for (const c of chains.values()) {
+    if (c.left === VOID || c.right === VOID) continue
+    for (const [a, b] of [[c.left, c.right], [c.right, c.left]]) {
+      const set = touching.get(a)
+      if (set) set.add(b)
+      else touching.set(a, new Set([b]))
+    }
+  }
+  // Whether a shape painted before `id` is anywhere inside its hole `l`, not
+  // only along its edge: an eye's dark rim, painted after the white inside it,
+  // has a pale sliver between them, and dropping the hole because the sliver
+  // comes later painted the white over (a fish's eye traced as a black disc).
+  const earlierInside = (l: Loop, id: number) => {
+    const seen = new Set<number>([id])
+    const queue = [...l.across].filter((r) => r !== VOID)
+    for (const r of queue) seen.add(r)
+    for (let k = 0; k < queue.length; k++) {
+      const r = queue[k]
+      if (rank.has(r) && rank.get(r)! < rank.get(id)!) return true
+      for (const n of touching.get(r) ?? []) {
+        if (seen.has(n)) continue
+        seen.add(n)
+        queue.push(n)
+      }
+    }
+    return false
+  }
+
   return order.map((id) => {
     const loops = loopsOf.get(id)!
     const outer = loops.reduce((a, b) => (Math.abs(b.area) > Math.abs(a.area) ? b : a))
-    const kept = loops.filter(
-      (l) => l === outer || l.touchesVoid || [...l.across].some((r) => r !== VOID && rank.get(r)! < rank.get(id)!) || voids.some((p) => encloses(l.pts, p)),
-    )
+    const kept = loops.filter((l) => l === outer || l.touchesVoid || earlierInside(l, id) || voids.some((p) => encloses(l.pts, p)))
     return { id, subs: kept.map((l) => (l === outer ? completeLoop(l, id, inFront, under) : l.sub)) }
   })
 }

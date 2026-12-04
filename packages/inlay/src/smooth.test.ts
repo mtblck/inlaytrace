@@ -96,4 +96,24 @@ describe('boostLines', () => {
     expect(r).toBeGreaterThan(90)
     expect(r).toBeLessThan(140)
   })
+
+  it('still finds two lines drawn close together: the paint between them is no speck', () => {
+    // Hatching: two 2 px lines 12 levels darker than the paint, 3 px apart.
+    const hatch = image(w, h, (x) => (x === 26 || x === 27 || x === 31 || x === 32 ? [88, 88, 88] : [100, 100, 100]))
+    const lines = new Uint8Array(w * h)
+    boostLines(hatch, w, h, 2, lines)
+    expect([lines[20 * w + 26], lines[20 * w + 27], lines[20 * w + 31], lines[20 * w + 32], lines[20 * w + 29]]).toEqual([1, 1, 1, 1, 0])
+  })
+
+  it("leaves a print's stipple alone, dark specks among light ones, and still finds the line through it", () => {
+    // Skin stippled with specks 12 darker and 12 lighter, dense enough to touch, and a 2 px ink line down the middle.
+    const speck = (x: number, y: number) => (((x * 7 + y * 13) % 5 === 0 ? -12 : 0) + ((x * 11 + y * 3) % 5 === 0 ? 12 : 0))
+    const skin = image(w, h, (x, y) => (x === 29 || x === 30 ? [60, 45, 40] : [210 + speck(x, y), 185 + speck(x, y), 165 + speck(x, y)]))
+    const lines = new Uint8Array(w * h)
+    boostLines(skin, w, h, 2, lines)
+    let marked = 0
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x < 26 || x > 33) marked += lines[y * w + x]
+    expect(marked).toBe(0)
+    expect([lines[20 * w + 29], lines[20 * w + 30]]).toEqual([1, 1])
+  })
 })
