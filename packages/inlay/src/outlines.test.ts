@@ -306,6 +306,45 @@ describe('the edges of those fixes', () => {
     expect(peakPalette(img, 8)).toContain('#808080')
     expect(peakPalette(img, 8, { width: 100 })).not.toContain('#808080')
   })
+
+  describe('a screen-printed poster: grainy, so few of its pixels are flat', () => {
+    // Each channel off by up to `grain`, as a print's grain or a lossy save leaves it.
+    const grainy = (w: number, h: number, grain: number, paint: (x: number, y: number) => Rgb) =>
+      flat(w, h, (x, y) => paint(x, y).map((c, k) => Math.max(0, Math.min(255, Math.round(c + (hash(x * 3 + k, y) * 2 - 1) * grain)))) as Rgb)
+    const mix = (a: Rgb, b: Rgb, t: number) => a.map((c, k) => Math.round(c + t * (b[k] - c))) as Rgb
+    const ORANGE: Rgb = [232, 134, 79]
+    const NAVY: Rgb = [1, 26, 62]
+    const BROWN = mix(ORANGE, NAVY, 0.45)
+
+    it('keeps a thin band of shading in the hair, though it sits between the hair and the outline', () => {
+      // Orange hair on navy, with a 3 × 25 px brown shading band: 0.2% of the image, and on the line from orange to navy.
+      const img = grainy(200, 200, 10, (x, y) => (x >= 50 && x < 150 && y >= 50 && y < 150 ? (y >= 90 && y < 93 && x >= 70 && x < 95 ? BROWN : ORANGE) : NAVY))
+      expect(peakPalette(img, 8, { width: 200 }).some((c) => near(c, BROWN, 0.03))).toBe(true)
+    })
+
+    it('still leaves out the anti-aliased edge between the hair and the outline', () => {
+      // The same hair as a disc, its 1 px rim blended orange to navy.
+      const img = grainy(200, 200, 10, (x, y) => {
+        const r = Math.hypot(x - 100, y - 100)
+        return r < 50 ? ORANGE : r < 51 ? BROWN : NAVY
+      })
+      expect(peakPalette(img, 8, { width: 200 })).toHaveLength(2)
+    })
+
+    it("doesn't let a blend shut out a fill near it by being picked first", () => {
+      // Light-blue water with a white crest, a 3 px blend band under it, and a small warm-gray face 0.068 from that blend.
+      const BLUE: Rgb = [125, 161, 195]
+      const FACE: Rgb = [200, 190, 185]
+      const img = grainy(200, 200, 6, (x, y) => {
+        if (x >= 20 && x < 35 && y >= 20 && y < 35) return FACE
+        if (x >= 120 && x < 190 && y >= 10 && y < 80) return WHITE
+        if (y < 100) return [28, 53, 92]
+        if (y < 103) return WHITE
+        return y < 106 ? mix(BLUE, WHITE, 0.55) : BLUE
+      })
+      expect(peakPalette(img, 8, { width: 200 }).some((c) => near(c, FACE, 0.03))).toBe(true)
+    })
+  })
 })
 
 describe('small text on an illustration', () => {

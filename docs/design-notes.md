@@ -878,3 +878,38 @@ Every other fixture scored as before. Ends come from the pruned skeleton (its
 degree-1 pixels) rather than GIMP's curvature on the ink's border, since the
 skeleton is already there for Centerline and Outline art, and its direction is
 taken a few widths back, past the end's round cap.
+
+**A grainy poster lost its small shading and a face.** A screen-printed
+poster (767 × 1024, saved lossily; a girl running over stylized fish) traced
+in Illustration without the darker band in her hair or the inside of her
+mouth, and at 2× her face came out pale gray. Its grain unflattens fills:
+only half its pixels pass the flat test (four neighbors within 8 a channel),
+under the 80% that close fills need, so `peakPalette`'s walk alone decides.
+Both misses were in it. The hair's brown (0.06% of the image) and the mouth's
+dark red (0.08%) are under `minShare` and lie on the line from their fill to
+the navy outline, so they were dropped as anti-aliased edges. At 2× the
+blend of the white rain and the light-blue water (0.6%, 5.1% flat, just past
+the 5% that marks an edge) came before the skin in the walk, and then shut
+it out, 0.06 away.
+
+What tells a fill from an edge here is a test that grain doesn't break: a
+pixel is *solid* when its four neighbors are within 0.04 of it in OKLab. An
+edge between two colors steps a tenth or more, so its blends measured 0 to
+0.03 solid; the hair's band (1–3 px wide) 0.31 and the mouth 0.69. A color
+whose weight is at least 15% solid is no longer an edge, at any share, and
+a blend under half solid is picked after the rest of the walk, so a fill
+near it comes first. On the poster the hair's shading and the mouth come
+back at 1×, and at 2× the face as well, with its eyebrows and nose. `score`
+was unchanged but for the painted figure, where Illustration keeps 7 of its
+14 regions, from 5 (2.16% → 2.12% wrong). Illustration and Logo on the three
+photos: one more color on the rocket (3% bigger), the others the same. The
+solid pass costs about 10% of a trace's time.
+
+At 2× the fish's big eye on the right then traced as a black disc. Its
+dark rim was painted after the white inside it (the rim was voted in front),
+with a thin shaded ring between the two painted after both. A stacked flat
+shape keeps a hole only if a shape painted before it is across the hole's
+edge, and only the shaded ring was, so the rim was drawn whole over the
+white. A hole now stays if a shape painted earlier is anywhere inside it
+(found by walking the regions that touch, from its edge inwards, without
+crossing the shape itself). `score` was unchanged.
