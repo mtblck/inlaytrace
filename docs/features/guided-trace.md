@@ -20,11 +20,15 @@ An SVG opened to edit, or several images at once, close it.
 ## The four steps
 
 1. **Image**: drop, paste or choose an image, or try the sample.
-2. **Look**: the image traced five ways from a 512 px copy (Pixel art from 256 px), one after another,
-   each card a real trace and named with the full app's preset it uses
-   (*Logo preset*). The *Best guess* (Photo bands for a photo, Black
-   lines for ink on paper, otherwise Flat colors) is chosen until you pick
-   another. *More looks* adds Single-line strokes and Pixel art.
+2. **Look**: the image traced each way, each card a real trace and named
+   with the full app's preset it uses (*Logo preset*). Every card first shows
+   a quick trace of a 512 px copy (Pixel art from 256 px), then *Sharpening…*
+   until the full-size trace with Tidy up's starting settings (below) takes its
+   place, the best guess first. The *Best guess* (Photo bands for a photo,
+   Black lines for ink on paper, otherwise Flat colors) is chosen until you
+   pick another. Ink on paper means almost no color, and dark pixels either
+   few or nearly all black, so a dark gray drawing on gray isn't taken for ink.
+   *More looks* adds Single-line strokes and Pixel art.
 
    | Look | Preset |
    | --- | --- |
@@ -52,12 +56,15 @@ An SVG opened to edit, or several images at once, close it.
    takes away one you can see.
    *Edges* is Sharp (±0.5 px), the preset's own, or Smooth (±1.75 px); *Tiny
    bits* is Keep (0), the preset's own, or Tidier (2.5 times it, at least 8).
-   Above them, for an image opened in the guide, the clean-up steps start on:
-   **Upscale 4× with AI** for an image under 512 px (every look but Pixel art)
-   and **Remove blur** for Flat colors, Smooth colors and Colors with outlines, which leaves a
-   sharp image as it is. Either can be turned off.
-   *Set text in a font* is the full app's Recognize text: lettering is read and
-   redrawn in the closest matching font, and the guide says which it used.
+   An image opened in the guide starts on whatever makes the best artwork,
+   and each can be turned off: **Upscale 4× with AI** for an image under
+   512 px (every look but Pixel art), **Trace at 2× for fine detail** for one
+   from 512 px up to 2048 px, and **Remove blur** and **Keep painted outlines**
+   for Flat colors, Smooth colors and Colors with outlines (Remove blur leaves a
+   sharp image as it is). **Set text in a font** comes on as you reach Tidy up:
+   it's the full app's Recognize text, so lettering is read and redrawn in the
+   closest matching font, and the guide says which it used. An image opened
+   before the guide keeps the settings it had.
 
 4. **Finish**: *Just the SVG*, or a [sticker](export.md#sticker) with a shape,
    a Thin, Medium or Thick border (2%, 4% or 7% of the art's longer side), a
