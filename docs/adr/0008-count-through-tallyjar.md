@@ -16,7 +16,10 @@ had to stay identical, plus `lib/track.ts`. Two of its four events (`guided`,
 the SVG, batches, opening an SVG, editing, the AI clean-up and the sample went
 uncounted, and the sample inflated "traced". Visits included headless browsers,
 speed tools and Matt's own testing. The dashboard now ships one package,
-tallyjar, that handles all of this for every app (mtblck/dashboard ADR 0033).
+tallyjar, that handles all of this for every app (mtblck/dashboard ADR 0033). It lives in
+its own public repo, mtblck/tallyjar; Inlay passes Matt's counter (`/_mb/events`) and
+opt-out name (`mb-ignore`) instead of the package's defaults. The counter also counts
+each visit's country from Vercel's header (nothing finer, no IP lookup).
 
 ## Decision
 

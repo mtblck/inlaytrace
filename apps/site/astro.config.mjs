@@ -26,7 +26,7 @@ export default defineConfig({
       // (copied by scripts/sync-tallyjar.mjs; data-routes as apps/app/src/lib/track.ts ROUTES; ADR 0008).
       head: [
         { tag: 'script', attrs: { src: '/analytics.js', defer: true } },
-        { tag: 'script', attrs: { src: '/tallyjar.js', defer: true, 'data-project': 'inlay', 'data-host': 'inlaytrace.com', 'data-routes': '/ /app/* /docs/* /svg-editor/* /privacy/* /terms/*' } },
+        { tag: 'script', attrs: { src: '/tallyjar.js', defer: true, 'data-project': 'inlay', 'data-host': 'inlaytrace.com', 'data-routes': '/ /app/* /docs/* /svg-editor/* /privacy/* /terms/*', 'data-endpoint': '/_mb/events', 'data-ignore-param': 'mb-ignore' } },
       ],
       customCss: ['./src/styles/fonts.css', './src/styles/docs.css'],
       sidebar: [

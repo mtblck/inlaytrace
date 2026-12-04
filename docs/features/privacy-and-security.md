@@ -10,7 +10,8 @@ The image is decoded, traced, edited and exported in your browser. There is no
 upload, no server step and no third-party script. Tracing runs in
 a Web Worker; SVGO and paper.js are loaded from the same site, on first use.
 The site counts page views with Vercel Web Analytics (no cookies, nothing about
-your images), and sends page views (with only the part of the site), visits,
+your images), and sends page views (with only the part of the site), visits (with the kind of
+site and country they came from),
 engaged visits and a count of finished actions (trace, download, copy, edit and
 so on) to mattblack.space's shared counter as daily totals, through the tallyjar
 package (ADRs 0002, 0008). Automated browsers aren't counted, and `?mb-ignore`
