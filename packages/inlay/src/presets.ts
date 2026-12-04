@@ -163,6 +163,9 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   const own = o.palette?.length ? o.palette : null
   // Peaks are told the width, so they can find pale tints by their flatness.
   let palette = own ?? (picker === 'exact' ? exactPalette(px, colors) : picker === 'quantize' ? quantizePalette(px, colors) : peakPalette(px, colors, { width, scale }))
+  // The outlines' ink is a line, not a fill: it comes on top of the cap. On a busy poster at 2×,
+  // Keep painted outlines' near-black took Logo's eighth color and cut the red dress.
+  if (!own && lines && picker === 'peak' && palette.length >= colors && hasInkOf(px, lines, palette)) palette = peakPalette(px, colors + 1, { width, scale })
   // Pixel art is its exact colours, which cover all of it. When they cover
   // little (a photo, or art saved as JPEG), the most common exact colours are
   // near-copies of the commonest one: a photo's 32 were all black and grey.
@@ -319,4 +322,35 @@ export async function traceAsync(image: ImageLike, options: TraceAsyncOptions = 
     }
     if (signal) stop(signal)
   }
+}
+
+/**
+ * Whether a colour of `palette` is the painted outlines' ink: most of the
+ * pixels nearest it (by RGB) are ones boostLines marked as lines.
+ */
+function hasInkOf(px: ArrayLike<number>, lines: Uint8Array, palette: string[]): boolean {
+  const rgb = palette.map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)] as const)
+  const all = new Uint32Array(rgb.length)
+  const inLines = new Uint32Array(rgb.length)
+  let any = false
+  for (let p = 0; p < lines.length; p++) {
+    const i = p * 4
+    if (px[i + 3]! < 128) continue
+    let best = 0
+    let bestD = Infinity
+    for (let k = 0; k < rgb.length; k++) {
+      const c = rgb[k]!
+      const d = (px[i]! - c[0]) ** 2 + (px[i + 1]! - c[1]) ** 2 + (px[i + 2]! - c[2]) ** 2
+      if (d < bestD) {
+        bestD = d
+        best = k
+      }
+    }
+    all[best]++
+    if (lines[p]) {
+      inLines[best]++
+      any = true
+    }
+  }
+  return any && rgb.some((_, k) => all[k]! > 0 && inLines[k]! * 2 >= all[k]!)
 }
