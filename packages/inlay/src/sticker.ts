@@ -12,7 +12,9 @@
  *
  * A cut line is the backing's edge without the bleed: the backing reaches
  * `bleed` past it, so a cut that lands a little off the line never shows a
- * sliver of the background.
+ * sliver of the background. Or, with `cutAlong: 'art'`, it goes round the art
+ * itself, `cutOffset` out (a kiss cut inside a larger backing): each piece of
+ * the art apart from the others gets a loop of its own.
  */
 import { attr, toSvg, traceRaw, type InlayPath, type InlayResult } from './inlay'
 import { mapPoints, parsePath, serializePath, type Pt, type Subpath } from './path'
@@ -34,6 +36,10 @@ export type StickerOptions = {
   cutLine?: boolean
   /** Px the backing reaches past the cut line. Default 0. */
   bleed?: number
+  /** Where the cut line goes: the backing's edge ('edge', the default) or around the art itself ('art'), `cutOffset` out. */
+  cutAlong?: 'edge' | 'art'
+  /** With `cutAlong: 'art'`: px from the art to the cut. Default 1% of the drawing's longer side. */
+  cutOffset?: number
   /** Leave out a background (a filled shape at least 95% of the drawing's width and height), as it isn't part of the art. Default true. */
   background?: boolean
 }
@@ -75,8 +81,12 @@ export function sticker(r: InlayResult, o: StickerOptions = {}): StickerResult {
   const bleed = Math.max(0, o.bleed ?? 0)
   const roundOff = Math.max(0, o.roundOff ?? margin / 2)
 
-  // The mask: the art plus room round it for the margin, the bleed and the round-off's overshoot.
-  const pad = margin + bleed + roundOff + 2
+  const alongArt = o.cutLine && o.cutAlong === 'art'
+  // Never past the margin, so the cut stays inside the backing (a kiss cut).
+  const cutOffset = Math.min(margin, Math.max(0, o.cutOffset ?? 0.01 * side))
+
+  // The mask: the art plus room round it for the margin, the bleed and the round-off's overshoot (and the cut's, round the art).
+  const pad = Math.max(margin + bleed + roundOff, alongArt ? 1.5 * cutOffset : 0) + 2
   const scale = Math.min(MAX_SCALE, GRID / (side + 2 * pad))
   const ox = box.x0 - pad
   const oy = box.y0 - pad
@@ -95,23 +105,25 @@ export function sticker(r: InlayResult, o: StickerOptions = {}): StickerResult {
   let backingD: string
   let cutD: string | undefined
   let out: Box
+  /** The art grown by `by`, its inside corners rounded to `round`, its holes filled. */
+  const grownBy = (by: number, round: number) => {
+    const m = grow(art0, w, h, (by + round) * scale)
+    if (round > 0) shrink(m, w, h, round * scale)
+    fillHoles(m, w, h)
+    return m
+  }
+  const trace = (m: Uint8Array) => {
+    const rgba = new Uint8ClampedArray(w * h * 4)
+    for (let i = 0; i < w * h; i++) {
+      const v = m[i] ? 0 : 255
+      rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = v
+      rgba[i * 4 + 3] = 255
+    }
+    const t = traceRaw(rgba, w, h, { mode: 'binary', threshold: 128, speckle: 0, tolerance: 0.75, cornerAngle: 60 })
+    return serializePath(t.paths.flatMap((p) => mapPoints(parsePath(p.d), fromGrid)))
+  }
   if (shape === 'contour') {
-    const grown = (by: number) => {
-      const m = grow(art0, w, h, (by + roundOff) * scale)
-      if (roundOff > 0) shrink(m, w, h, roundOff * scale)
-      fillHoles(m, w, h)
-      return m
-    }
-    const trace = (m: Uint8Array) => {
-      const rgba = new Uint8ClampedArray(w * h * 4)
-      for (let i = 0; i < w * h; i++) {
-        const v = m[i] ? 0 : 255
-        rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = v
-        rgba[i * 4 + 3] = 255
-      }
-      const t = traceRaw(rgba, w, h, { mode: 'binary', threshold: 128, speckle: 0, tolerance: 0.75, cornerAngle: 60 })
-      return serializePath(t.paths.flatMap((p) => mapPoints(parsePath(p.d), fromGrid)))
-    }
+    const grown = (by: number) => grownBy(by, roundOff)
     const back = grown(margin + bleed)
     backingD = trace(back)
     if (o.cutLine) cutD = bleed > 0 ? trace(grown(margin)) : backingD
@@ -124,6 +136,8 @@ export function sticker(r: InlayResult, o: StickerOptions = {}): StickerResult {
     if (o.cutLine) cutD = bleed > 0 ? make(margin).d : back.d
     out = back.box
   }
+  // Round the art: its outline `cutOffset` out, the inside corners rounded off by half that, so a blade can follow them.
+  if (alongArt) cutD = trace(grownBy(cutOffset, cutOffset / 2))
   return {
     backing: { d: backingD, fill: color },
     ...(o.cutLine ? { cutLine: cutD ?? '' } : {}),

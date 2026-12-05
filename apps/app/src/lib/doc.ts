@@ -182,9 +182,15 @@ function svgOf(paths: ShownPath[], view: { x: number; y: number; w: number; h: n
     ...(sticker?.backing ? [`<path id="sticker-backing" d="${sticker.backing}" fill="${normalizeHex(sticker.fill) ?? '#ffffff'}"/>`] : []),
     ...(bg ? [`<rect width="${drawing.w}" height="${drawing.h}" fill="${bg}"/>`] : []),
     ...grouped(paths),
-    ...(sticker?.cut ? [`<path id="cut-line" d="${sticker.cut}" fill="none" stroke="${CUT_COLOR}" stroke-width="1" vector-effect="non-scaling-stroke"/>`] : []),
+    ...(sticker?.cut ? [cutLineMarkup(sticker)] : []),
   ].join('\n')
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${view.x} ${view.y} ${w} ${h}">\n${body}\n</svg>\n`
+}
+
+/** The cut line, an unfilled hairline in its colour; named CutContour (a layer of that name) for print shops when asked. */
+function cutLineMarkup(sticker: StickerShapes): string {
+  const line = `<path id="cut-line" d="${sticker.cut}" fill="none" stroke="${normalizeHex(sticker.cutColor ?? '') ?? CUT_COLOR}" stroke-width="1" vector-effect="non-scaling-stroke"/>`
+  return sticker.cutContour ? `<g id="CutContour">\n${line}\n</g>` : line
 }
 
 /** The id of a path's gradient in the exported SVG. */

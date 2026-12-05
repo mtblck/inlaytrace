@@ -5,7 +5,7 @@
  */
 import { useId } from 'react'
 import { Slider } from './Controls'
-import { BLEED_MAX, MARGIN_RANGE, STICKER_DEFAULTS, STICKER_SHAPES, type StickerSettings, type StickerShape } from '../lib/sticker'
+import { BLEED_MAX, CUT_ALONG, CUT_COLORS, CUT_OFFSET_MAX, MARGIN_RANGE, STICKER_DEFAULTS, STICKER_SHAPES, type StickerSettings, type StickerShape } from '../lib/sticker'
 import { normalizeHex } from '../lib/svg'
 
 type Props = {
@@ -139,22 +139,81 @@ export function StickerPanel({ sticker, onChange, inks, marginLabel, busy, error
             <label className="flex items-start justify-between gap-3">
               <span>
                 <span className="block text-[13px] font-medium text-ink">Cut line</span>
-                <span className="field-hint block">For Cricut, Silhouette or a print shop: a magenta hairline on its own layer, not printed in a PNG.</span>
+                <span className="field-hint block">For Cricut, Silhouette or a print shop: a hairline on its own layer, not printed in a PNG.</span>
               </span>
               <input type="checkbox" role="switch" className="switch" aria-label="Add a cut line" checked={s.cutLine} onChange={(e) => set('cutLine', e.target.checked)} />
             </label>
           </div>
           {s.cutLine && (
-            <Slider
-              label="Bleed"
-              value={s.bleedMm}
-              min={0}
-              max={BLEED_MAX}
-              step={0.25}
-              format={(v) => `${v} mm`}
-              hint="The backing reaches this far past the cut, so a cut a little off never shows a gap."
-              onChange={(v) => set('bleedMm', v, 'sticker-bleed')}
-            />
+            <div className="space-y-3" data-cut-options="">
+              <div className="space-y-1.5">
+                <span className="field-label">Cut along</span>
+                <div role="radiogroup" aria-label="Cut along" className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-rule bg-rule">
+                  {CUT_ALONG.map((a) => (
+                    <button
+                      key={a.id}
+                      role="radio"
+                      aria-checked={s.cutAlong === a.id}
+                      onClick={() => set('cutAlong', a.id)}
+                      className={`py-1.5 text-[13px] ${s.cutAlong === a.id ? 'bg-paper font-medium text-accent' : 'bg-paper-sunk text-ink hover:bg-paper'}`}
+                    >
+                      {a.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="field-hint">
+                  {s.cutAlong === 'edge'
+                    ? 'The cut follows the sticker’s edge: one die-cut piece.'
+                    : 'The cut goes around the art itself, inside the backing: a kiss cut, each piece of the art on its own.'}
+                </p>
+              </div>
+              {s.cutAlong === 'edge' ? (
+                <Slider
+                  label="Bleed"
+                  value={s.bleedMm}
+                  min={0}
+                  max={BLEED_MAX}
+                  step={0.25}
+                  format={(v) => `${v} mm`}
+                  hint="The backing reaches this far past the cut, so a cut a little off never shows a gap."
+                  onChange={(v) => set('bleedMm', v, 'sticker-bleed')}
+                />
+              ) : (
+                <Slider
+                  label="Offset"
+                  value={s.cutOffsetMm}
+                  min={0}
+                  max={CUT_OFFSET_MAX}
+                  step={0.25}
+                  format={(v) => `${v} mm`}
+                  hint="How far out from the art the cut goes, up to the margin."
+                  onChange={(v) => set('cutOffsetMm', v, 'sticker-cut-offset')}
+                />
+              )}
+              <div className="space-y-1.5">
+                <span className="field-label">Line color</span>
+                <div className="flex items-center gap-1.5" role="group" aria-label="Cut line color">
+                  {CUT_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      aria-label={c === '#ec008c' ? 'Magenta' : c === '#00aeef' ? 'Cyan' : 'Black'}
+                      aria-pressed={s.cutColor === c}
+                      onClick={() => set('cutColor', c)}
+                      className={`size-6 rounded-full border border-black/20 ${s.cutColor === c ? 'ring-2 ring-ink ring-offset-2 ring-offset-paper' : ''}`}
+                      style={{ background: c }}
+                    />
+                  ))}
+                  <span className="num ml-1">{s.cutColor}</span>
+                </div>
+              </div>
+              <label className="flex items-start gap-2 text-[13px]">
+                <input type="checkbox" className="mt-0.5" checked={s.cutContour} onChange={(e) => set('cutContour', e.target.checked)} />
+                <span>
+                  Name it CutContour
+                  <span className="field-hint block">The spot color (PDF, EPS) and layer (SVG, DXF) name that print shops and their RIP software look for.</span>
+                </span>
+              </label>
+            </div>
           )}
           {busy && <p className="num" aria-live="polite">Making the backing…</p>}
           {error && (

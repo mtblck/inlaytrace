@@ -826,7 +826,11 @@ export default function App() {
     }
   }, [client, doc, traced, shown, stickerOpts])
   // The last backing worked out for this trace, while a newer one is on its way; none for another image's.
-  const sticker = stickerOpts && stickerShapes?.for === traced && stickerShapes.shapes?.backing ? stickerShapes.shapes : null
+  const stickerMade = stickerOpts && stickerShapes?.for === traced && stickerShapes.shapes?.backing ? stickerShapes.shapes : null
+  // The cut line's colour and name aren't the worker's business: they go on here, so changing one draws at once.
+  const cutColor = stickerSettings?.cutColor
+  const cutContour = stickerSettings?.cutContour
+  const sticker = useMemo(() => (stickerMade ? { ...stickerMade, cutColor, cutContour } : null), [stickerMade, cutColor, cutContour])
   /** A newer backing is on its way: exports wait for it, so they never save the one before a change. */
   const stickerBusy = !!stickerOpts && !(stickerShapes?.for === traced && stickerShapes.shown === shown && stickerShapes.opts === stickerOpts)
   const stickerError = stickerOpts && !stickerBusy ? (stickerShapes?.error ?? null) : null

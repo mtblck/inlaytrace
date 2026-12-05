@@ -1408,6 +1408,13 @@ if (process.env.FIXTURE) {
   check((await open()) === 'sticker', 'opening a row folds the one that was open')
   check(await rp.evaluate(() => document.documentElement.scrollHeight <= innerHeight), 'with Sticker on, the page stays the window’s height: the rail scrolls on its own')
   check(await rp.getByRole('button', { name: 'Download SVG' }).isVisible(), 'and Download stays in view, pinned below the rows')
+  // Cut line options: round the art (a kiss cut), in cyan, named CutContour for print shops.
+  await rp.getByRole('switch', { name: 'Add a cut line' }).check()
+  await rp.getByRole('radiogroup', { name: 'Cut along' }).getByRole('radio', { name: 'Around the art' }).click()
+  await rp.getByRole('button', { name: 'Cyan' }).click()
+  await rp.waitForTimeout(800)
+  const cutSvg = await exportSvg(rp)
+  check(/<g id="CutContour">\s*<path id="cut-line"[^>]*stroke="#00aeef"/.test(cutSvg), 'a cut round the art exports in its color, on a CutContour layer')
   await rp.getByRole('tab', { name: /Edit/ }).click()
   await openRow(rp, 'colors')
   await rp.locator('[data-rail]').getByRole('radio', { name: 'Pen' }).click()

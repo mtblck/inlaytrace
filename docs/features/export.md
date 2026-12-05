@@ -73,11 +73,19 @@ the art.
 - **Round off** (Follow): fills tight inside corners, so a blade can follow
   the line. **Corners** (Square, Rectangle): sharp to fully round.
 - **Color**: white, black, the drawing's colors or any color.
-- **Cut line**: a magenta (`#ec008c`) hairline around the sticker for
-  Cricut, Silhouette or a print shop, with **Bleed** (0–3 mm) of backing past
-  it. In the SVG it's `<path id="cut-line">`, last; in the PDF and EPS a
-  0.25 pt stroke; in the DXF its own `CUT` layer (the backing has a `BACKING`
-  layer). A PNG leaves it out.
+- **Cut line**: a hairline for Cricut, Silhouette or a print shop. A PNG
+  leaves it out.
+  - **Cut along**: the **Sticker edge** (one die-cut piece, with **Bleed**,
+    0–3 mm, of backing past the cut), or **Around the art** (a kiss cut inside
+    the backing, **Offset** 0–5 mm out from the art, a loop for each separate
+    piece).
+  - **Line color**: magenta (`#ec008c`, the usual), cyan or black.
+  - **Name it CutContour** (on by default): the name print shops and their
+    RIP software look for. In the PDF and EPS the cut is a 0.25 pt stroke in a
+    `CutContour` spot color (a Separation, CMYK alternate); in the SVG
+    `<path id="cut-line">` goes last, inside `<g id="CutContour">`; in the DXF
+    it's a `CutContour` layer. Off, it's a plain stroke and a `CUT` layer.
+    The backing has a `BACKING` layer.
 
 The backing is worked out by `sticker()` in the npm package (see
 [the API](../package/api.md#stickers)), in the tracing worker.

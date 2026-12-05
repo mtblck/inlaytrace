@@ -87,6 +87,34 @@ describe('sticker', () => {
     expect(back.x1 - cut.x1).toBeCloseTo(4, 0)
   })
 
+  it('cuts round the art instead, its offset out, inside a larger backing', () => {
+    const s = sticker(square, { shape: 'rectangle', margin: 20, cutLine: true, cutAlong: 'art', cutOffset: 5 })
+    const cut = bounds(s.cutLine!)
+    expect(cut.x0).toBeCloseTo(45, 0)
+    expect(cut.x1).toBeCloseTo(155, 0)
+    // The backing stays the rectangle, its margin out.
+    expect(bounds(s.backing.d).x0).toBeCloseTo(30, 0)
+  })
+
+  it('keeps a cut around the art inside the backing', () => {
+    const s = sticker(square, { shape: 'rectangle', margin: 8, cutLine: true, cutAlong: 'art', cutOffset: 30 })
+    expect(bounds(s.cutLine!).x0).toBeCloseTo(42, 0)
+  })
+
+  it('gives each piece of the art its own cut loop', () => {
+    const two: InlayResult = {
+      width: 300,
+      height: 100,
+      paths: [
+        { d: rect(20, 20, 80, 80), fill: '#000000' },
+        { d: rect(160, 20, 220, 80), fill: '#000000' },
+      ],
+    }
+    const s = sticker(two, { shape: 'rectangle', margin: 10, cutLine: true, cutAlong: 'art', cutOffset: 4 })
+    expect(parsePath(s.cutLine!)).toHaveLength(2)
+    expect(parsePath(s.backing.d)).toHaveLength(1)
+  })
+
   it('makes a circle around the art', () => {
     const s = sticker(square, { shape: 'circle', margin: 10 })
     const b = bounds(s.backing.d)

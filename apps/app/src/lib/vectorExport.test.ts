@@ -165,4 +165,21 @@ describe('a sticker', () => {
     expect(dxf).toContain('\nCUT\n')
     expect(dxf).toContain('\nBACKING\n')
   })
+  const named: Drawable = { ...sticker, sticker: { ...sticker.sticker!, cutContour: true, cutColor: '#00aeef' } }
+  it('names the cut line CutContour, a spot color in PDF', () => {
+    const pdf = buildPdf(named, { width: 120, height: 70, unit: 'pt' })
+    expect(strFromU8(pdf, true)).toContain('/ColorSpace << /CutContour [/Separation /CutContour /DeviceCMYK')
+    // Cyan's CMYK at full tint.
+    expect(strFromU8(pdf, true)).toContain('/C1 [1 0.272 0 0.063]')
+    expect(content(pdf)).toMatch(/^\/CutContour CS 1 SCN 0\.25 w/m)
+  })
+  it('and in EPS, with its tint transform', () => {
+    const eps = buildEps(named, { width: 120, height: 70, unit: 'pt' })
+    expect(eps).toContain('[/Separation (CutContour) /DeviceCMYK {dup 1 mul exch dup 0.272 mul exch dup 0 mul exch 0.063 mul}] setcolorspace 1 setcolor')
+  })
+  it('and as the DXF layer', () => {
+    const dxf = buildDxf(named, { width: 120, height: 70, unit: 'mm' })
+    expect(dxf).toContain('\nCutContour\n')
+    expect(dxf).not.toContain('\nCUT\n')
+  })
 })
