@@ -5,7 +5,7 @@
  */
 import UsePage from '../layouts/UsePage.astro'
 import Layers from '../components/Layers.astro'
-import { robot } from '../data/layers'
+import { isLight, robot } from '../data/layers'
 import { USE_PAGES } from '../data/uses'
 const faq = [
   { q: 'How many colors should I use?', a: 'As few as look right: each color is a screen. The Colors stepper adds or takes away one color at a time, and on Flat colors you can merge two colors into one.' },
@@ -32,13 +32,13 @@ const faq = [
       {
         robot.layers.map((l) => (
           <figure>
-            <Layers set={robot} only={[l.name]} ink="#111" class="film" label={`The ${l.name} separation`} />
+            <Layers set={robot} only={[l.name]} class={isLight(l.fill) ? 'light' : undefined} label={`The ${l.name} separation`} />
             <code>{l.fill}</code>
           </figure>
         ))
       }
     </div>
-    <figcaption>A {robot.layers.length}-color design's layers zip from Inlay, each layer printed black as a film.</figcaption>
+    <figcaption>A {robot.layers.length}-color design's layers zip from Inlay, one SVG per ink, each burned to its own screen.</figcaption>
   </figure>
 
   <section class="steps" aria-labelledby="steps-title">

@@ -57,8 +57,8 @@ const { skip, heading = 'Pick your machine.' } = Astro.props
       skip !== 'screen' && (
         <a class="machine" href={USE_PAGES.screen.href}>
           <h3>Screen printing</h3>
-          <p>A zip with one SVG per color, to print as films.</p>
-          <div class="out films">{robot.layers.map((l) => <Layers set={robot} only={[l.name]} ink="#111" />)}</div>
+          <p>A zip with one SVG per color, one for each screen.</p>
+          <div class="out films">{robot.layers.map((l) => <Layers set={robot} only={[l.name]} class={isLight(l.fill) ? 'light' : undefined} />)}</div>
           <div class="files"><span>layers zip</span><span>PDF</span><span>EPS</span></div>
           <span class="more">Color separations</span>
         </a>

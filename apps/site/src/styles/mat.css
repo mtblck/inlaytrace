@@ -269,6 +269,7 @@
 }
 /* A white or pale layer, on a dark backing sheet so it shows. */
 .out.vinyl svg.light,
+.out.films svg.light,
 .use-figure .row svg.light {
   background: #2c3a34;
 }
@@ -600,11 +601,6 @@
   aspect-ratio: 1;
   background: #cfd8d2;
   border-radius: 2px;
-}
-.use-figure .row svg.film {
-  background: #e9efe9;
-  outline: 1px dashed #9fb0a6;
-  outline-offset: -1px;
 }
 .use-figure figcaption {
   margin-top: 10px;
