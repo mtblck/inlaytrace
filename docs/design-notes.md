@@ -964,3 +964,38 @@ enlarged 2× there is none: its 1–2 px outlines are 0.025% of the image, a
 dark tail on the navy); picking an enlarged image's palette from a shrunk
 copy (the blur stays); and a palette pass for colors no blend reaches (the
 tail is under `minDetail`).
+
+**A blue jay on cream (Dec 2026).** A flat illustration of a jay, 2752 px,
+on a cream page, showed four things.
+
+- *Removing the background was two different steps.* The guide's Flat colors
+  dropped every shape in the background's ink, so the belly and face (the
+  page's color, as traced) went with it; Photo bands used U²-Net's mask, which
+  is soft and 320 px across, so a pale patch on the head became a hole and
+  the gap between a foot and the branch stayed half filled. Now one step for
+  every look (`apps/app/src/engine/cutout.ts`): when the image's edge is one
+  flat color (90% of it within twice its own noise, 6 to 16 levels), that
+  color joined to the edge is cut, a subject's blended rim with it (a pixel
+  less than half as far from the page as the subject 2 px inside it), and the
+  mask only decides the doubtful areas. An enclosed area of the page's color
+  is a gap unless most of it is 6 px inside the mask at 320 px (the jay's
+  white wing bars are 3 levels from the page; the patch on its head is 20, so
+  it was never in doubt). *Ignore holes* fills every gap, and on a photo fills
+  the mask's holes.
+- *Poster dropped the glint in the eye* at 1024 px and under. Quantized to 24
+  clusters, a 7 × 9 px glint is a core inside a ring of blend, each a speck:
+  the core joined the ring and the ring joined the eye. A speck-sized group of
+  touching specks now takes its core's color when that is 0.2 from every
+  larger region beside it (`keepGlints`), and such a spot is kept. Not when
+  the color lies between two of its neighbors (within a tenth of the way):
+  the blends along edges, kept, took the JPEG badge as a poster from 43 paths
+  to 98. On `score:photos`: error 9.20 to 9.16, 1.7% more bytes.
+- *More colors made Flat colors worse.* The off-white belly, 2.7% of the
+  image and its third color, is 0.05 from the page, so it waited with the
+  tints for room under the cap: at 8 colors it traced as the page, and at 10
+  as the pale blue just added. A pale fill with 0.3% of the image flat now
+  takes its place in the peak walk by weight (`MAJOR_TINT`). The score is
+  unchanged.
+- *The tail's faint stripes* (dark teal on teal) are the image's 10th to 15th
+  colors, so Flat colors at its 8 shows two of five; 12 shows three, cleanly,
+  and Smooth colors all of them.

@@ -1468,6 +1468,16 @@ if (process.env.FIXTURE) {
     const on = async (name) => dialog.getByRole('switch', { name }).isChecked()
     check((await on(/Remove blur/)) && (await on(/Keep painted outlines/)) && (await on(/Set text in a font/)), 'the guide starts with Remove blur, Keep painted outlines and Set text in a font on')
   }
+  {
+    // 2× is always offered, and says why when it can't apply; the background toggle is the same one in every look.
+    const finer = dialog.getByRole('switch', { name: /Trace at 2×/ })
+    const why = await finer.evaluate((el) => document.getElementById(el.getAttribute('aria-describedby'))?.textContent ?? '')
+    check((await finer.count()) === 1 && ((await finer.isDisabled()) ? /Not for this image/.test(why) : !/Not for this image/.test(why)), `Tidy up offers Trace at 2×, with a note when it doesn’t apply (${(await finer.isDisabled()) ? 'off: ' + why : 'on offer'})`)
+    const cut = dialog.getByRole('switch', { name: /Remove the background/ })
+    check((await cut.count()) === 1 && !(await cut.isChecked()) && (await dialog.getByRole('switch', { name: /Ignore holes/ }).count()) === 0, 'Tidy up offers Remove the background, with Ignore holes only once it’s on')
+    const beside = await dialog.locator('[data-guide-working]').evaluate((el) => el.parentElement?.querySelector('h3')?.textContent ?? '')
+    check(beside === 'Tidy it up', 'what’s running shows beside the Tidy it up heading, not over the image')
+  }
   await retrace(gd, () => dialog.getByRole('switch', { name: /Keep painted outlines/ }).uncheck())
   await dialog.getByRole('button', { name: 'Next: finish' }).click()
   await dialog.getByRole('radio', { name: 'Sticker' }).click()
@@ -1618,6 +1628,7 @@ if (process.env.FIXTURE) {
   })
   check((await ai.getByRole('alert').count()) === 0, 'background removal runs (U²-Net, in the browser)')
   check((await alphaAt(ai, await exportSvg(ai), 2, 2)) === 0, 'and the background is gone from the trace (the corner is transparent)')
+  check((await ai.getByLabel('Ignore holes').count()) === 1, 'Ignore holes is offered once the background is removed')
   const prep = requests.find((u) => /\/assets\/prep-.*\.js$/.test(u.pathname))
   const prepCsp = prep ? (await ai.request.get(prep.href)).headers()['content-security-policy'] ?? '' : ''
   check(prep && /script-src 'self' 'wasm-unsafe-eval';/.test(prepCsp), "the AI worker's own CSP allows WebAssembly")

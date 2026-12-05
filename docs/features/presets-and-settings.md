@@ -31,9 +31,20 @@ it doesn't come back.
 Optional steps run before tracing, in your browser:
 
 - **Remove the background**: U²-Net finds the subject and everything else
-  becomes transparent, so it isn't traced. Best on photos and product shots;
-  logos on a plain background usually don't need it (removing that color in
-  Edit → Colors is exact).
+  becomes transparent, so it isn't traced. It works the same in every preset,
+  in one of two ways, picked from the image:
+  - *A drawing on a flat background* (its edge is one color) is cut along
+    that color, so the cut follows the drawing's own edge exactly. The model
+    only settles what color can't: an area of the background's color that the
+    subject encloses is a gap and goes (between a bird's foot and its branch),
+    unless the model is sure it is part of the subject (the white bars on its
+    wing).
+  - *A photo* is cut along the model's outline, which is soft and 320 px
+    across, so expect a rougher edge.
+
+  **Ignore holes**, under it, keeps the subject solid: nothing inside its
+  outline is cut away. Use it when a gap that should stay filled goes
+  see-through.
 - **Upscale 4× with AI** (images under 512 px): Real-ESRGAN rebuilds a small,
   blurry image at four times the size, with sharper edges, before tracing.
 - **Trace at 2× for fine detail** (images 512 px and up, below 2048 px): the

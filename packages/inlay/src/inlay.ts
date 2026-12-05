@@ -249,6 +249,7 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   const photo = o.mode === 'palette' && !!o.photo
   const allLabs = o.mode === 'palette' ? colors.map((c) => (c ? oklab(hexToRgb(c)) : null)) : undefined
   const labs = photo ? undefined : allLabs
+  if (photo && allLabs) keepGlints(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2, allLabs)
   mergeSpecks(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2, allLabs, photo)
   // Joins can close off a pocket of paper too small to keep: specks again after.
   if (o.mode === 'binary' && o.closeGaps && closeInkGaps(labels, w, h, o.scale)) mergeSpecks(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2)
@@ -1481,6 +1482,97 @@ const SPECK_MIN = 6
  * 10% closer to the photo for 4% more bytes (`score:photos`).
  */
 const SPECK_NEAR = 0.1
+/**
+ * Photos: a small spot that stands out from what's around it, kept whole.
+ *
+ * Quantized to a couple of dozen clusters, a small spot is a core in its own
+ * colour inside a ring of blends with its surroundings, each a speck. Speck
+ * by speck the core joined the ring (the nearest colour) and the ring joined
+ * what's around, so a bird's eye lost its glint (7 × 9 px in a 1024 px
+ * trace) and looked dead. Here a group of touching specks that is itself
+ * speck-sized takes the colour of its core, the piece furthest from every
+ * larger region beside the group, when that is past GLINT_CONTRAST: one
+ * region, which mergeSpecks then keeps as it keeps a letter on paper.
+ */
+/**
+ * Whether a colour is a blend of two of the colours `around` it: on the way
+ * from one to the other, give or take a tenth. A photo's clusters include the
+ * blends along its edges, in strips far from the colour on either side; kept
+ * as spots, they more than doubled the shapes in a JPEG badge traced as a poster.
+ */
+function between(mine: Rgb, around: number[], labs: (Rgb | null)[]) {
+  const d = (p: Rgb, q: Rgb) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
+  for (let i = 0; i < around.length; i++)
+    for (let j = i + 1; j < around.length; j++) {
+      const p = labs[around[i]]
+      const q = labs[around[j]]
+      if (p && q && d(mine, p) + d(mine, q) < 1.1 * d(p, q)) return true
+    }
+  return false
+}
+/** A photo's spot stands out from this (OKLab): a jay's eye glint, grey on slate, is 0.25 from the eye. */
+const GLINT_CONTRAST = 0.2
+function keepGlints(labels: Int32Array, w: number, h: number, minArea: number, labs: (Rgb | null)[]) {
+  if (minArea <= 1) return
+  const { comp, compLabel, compArea } = components(labels, w, h, () => true)
+  const m = compArea.length
+  const small = (c: number) => c !== VOID && compArea[c] < minArea
+  const group = Array.from({ length: m }, (_, c) => c)
+  const find = (c: number): number => (group[c] === c ? c : (group[c] = find(group[c])))
+  // Each group's larger neighbours, by label.
+  const beside = new Map<number, Set<number>>()
+  const open = new Set<number>()
+  const pairs: [number, number][] = []
+  for (let i = 0, x = 0; i < w * h; i++, x = x === w - 1 ? 0 : x + 1) {
+    const a = comp[i]
+    for (const j of [x < w - 1 ? i + 1 : -1, i + w < w * h ? i + w : -1]) {
+      if (j < 0) continue
+      const b = comp[j]
+      if (a === b) continue
+      // On a cut-out's silhouette a spot is a spur, and goes as before.
+      if (a === VOID || b === VOID) {
+        open.add(a === VOID ? b : a)
+        continue
+      }
+      if (small(a) && small(b)) group[find(a)] = find(b)
+      else if (small(a) !== small(b)) pairs.push(small(a) ? [a, b] : [b, a])
+    }
+  }
+  for (const [c, big] of pairs) {
+    const g = find(c)
+    if (!beside.has(g)) beside.set(g, new Set())
+    beside.get(g)!.add(compLabel[big])
+  }
+  const area = new Int32Array(m)
+  const members = new Map<number, number[]>()
+  for (let c = 0; c < m; c++) {
+    if (compArea[c] >= minArea) continue
+    const g = find(c)
+    area[g] += compArea[c]
+    if (!members.has(g)) members.set(g, [])
+    members.get(g)!.push(c)
+  }
+  const to = new Int32Array(m).fill(-1)
+  for (const [g, parts] of members) {
+    const around = beside.get(g)
+    if (parts.length < 2 || !around || parts.some((c) => open.has(c)) || area[g] >= minArea || area[g] < Math.max(SPECK_MIN, minArea * SPECK_SHAPE)) continue
+    let core = -1
+    let most = GLINT_CONTRAST
+    for (const c of parts) {
+      const mine = labs[compLabel[c]]
+      if (!mine || compArea[c] < SPECK_MIN) continue
+      let near = Infinity
+      for (const l of around) {
+        const lab = labs[l]
+        if (lab) near = Math.min(near, Math.hypot(lab[0] - mine[0], lab[1] - mine[1], lab[2] - mine[2]))
+      }
+      if (near < Infinity && near > most && !between(mine, [...around], labs)) (most = near), (core = c)
+    }
+    if (core >= 0) for (const c of parts) to[c] = compLabel[core]
+  }
+  for (let i = 0; i < w * h; i++) if (comp[i] !== VOID && to[comp[i]] >= 0) labels[i] = to[comp[i]]
+}
+
 /** One pass of mergeSpecks; false when there was nothing left to merge. */
 function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: number, labs?: (Rgb | null)[], photo = false) {
   const { comp, compArea } = components(labels, w, h, () => true)
@@ -1534,6 +1626,11 @@ function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: numb
         const d = far(l)
         if (d < near || (d === near && v > most)) (near = d), (most = v), (best = l)
       }
+      // Nothing around it is anywhere near its colour: a letter, not noise.
+      // (Not one with only transparency around it: that's dust on nothing.)
+      // On photos too: the glint in an eye is a dozen pixels of pale on dark, and without it the eye is dead.
+      // (There, not a spur on a cut-out's silhouette, nor a blend along an edge: see `between`.)
+      if (near > (photo ? GLINT_CONTRAST : SPECK_CONTRAST) && near < Infinity && end - begin >= Math.max(SPECK_MIN, minArea * SPECK_SHAPE) && !(photo && ([...votes.keys()].some((l) => !labs![l]) || between(mine, [...votes.keys()], labs!)))) continue
       if (photo) {
         // Photos: the most edge, among the colours about as near as the nearest. A speck whose
         // neighbour took its colour earlier in the pass has that as its near colour, so with nothing
@@ -1546,10 +1643,6 @@ function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: numb
         let bestFar = Infinity
         // Equal edge: the nearer colour, not whichever was met first.
         for (const [l, v] of votes) if (inRange(l) && (v > most || (v === most && far(l) < bestFar))) (most = v), (best = l), (bestFar = far(l))
-      } else if (near > SPECK_CONTRAST && near < Infinity && end - begin >= Math.max(SPECK_MIN, minArea * SPECK_SHAPE)) {
-        // Nothing around it is anywhere near its colour: a letter, not noise.
-        // (Not one with only transparency around it: that's dust on nothing.)
-        continue
       }
     } else for (const [l, v] of votes) if (v > most) (most = v), (best = l)
     if (best !== own) {

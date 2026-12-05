@@ -66,11 +66,19 @@ The look it starts on is marked for the job (*Best for a plotter*) instead of
 
    | Look | Choices | Sets |
    | --- | --- | --- |
-   | Flat colors | Colors, Edges, Tiny bits, Keep painted outlines, Set text in a font, Remove the background | Colors, Smoothing, Ignore specks, Keep painted outlines, Recognize text, removing the background color |
-   | Smooth colors, Colors with outlines | Colors, Tiny bits, Keep outlines as lines (switches between the two), Even out shading, Keep painted outlines, Set text in a font, Remove the background | Colors, Ignore specks, the Outline art preset, Even out shading, Keep painted outlines, Recognize text |
+   | Flat colors | Colors, Edges, Tiny bits, Keep painted outlines, Set text in a font, Remove the background | Colors, Smoothing, Ignore specks, Keep painted outlines, Recognize text, Remove the background |
+   | Smooth colors, Colors with outlines | Colors, Tiny bits, Keep outlines as lines (switches between the two), Even out shading, Keep painted outlines, Set text in a font, Remove the background | Colors, Ignore specks, the Outline art preset, Even out shading, Keep painted outlines, Recognize text, Remove the background |
    | Black lines | Ink (Darkest only, Auto, Faint lines too), Tiny bits, Close small gaps, Lines only, White lines on a dark background | Ink threshold (90, Auto, 170), Ignore specks, Close gaps, Lines only, Light on dark |
-   | Photo bands | Bands, Black and white, Cut out the subject, Set text in a font | Colors, Grayscale, Remove background (AI), Recognize text |
+   | Photo bands | Bands, Black and white, Remove the background, Set text in a font | Colors, Grayscale, Remove the background, Recognize text |
    | Single-line strokes | Line thickness, Tiny bits, Close small gaps, Lines only, White lines | Stroke width, Ignore specks, Close gaps, Lines only, Light on dark |
+
+   *Remove the background* is the same step in every look that has it, with
+   *Ignore holes* under it once it's on (see
+   [Presets and settings](presets-and-settings.md#prepare)). Every look but
+   Pixel art also shows *Trace at 2× for fine detail*; it is switched off,
+   with a note saying why, for an image of 2048 px or more (tracing tops out
+   there) or under 512 px (enlarged anyway). While a change re-traces, what's
+   running shows beside the *Tidy it up* heading.
 
    *Lines only* starts on for an image in color, so Black lines and
    Single-line strokes draw its outlines, not its shadows and dark fills.

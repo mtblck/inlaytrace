@@ -540,3 +540,42 @@ describe('stacked shapes: a hole with an earlier shape deep inside it', () => {
     expect(parsePath(paths[at(RIM)].d)).toHaveLength(2)
   })
 })
+
+describe('a photo’s glint: a small spot that stands out stays (the jay’s eye)', () => {
+  // A slate eye on white with a grey glint, 7 px across, in a core and a ring of blend: each a speck, 45 px together.
+  const N = 80
+  const WHITE = '#ececea'
+  const SLATE = '#353f5c'
+  const GLINT = '#8a8b93'
+  const BLEND = '#5f6577'
+  const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+  const eye = (glint: boolean) => {
+    const px = new Uint8ClampedArray(N * N * 4)
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        const r = Math.hypot(x - 40, y - 40)
+        const g = Math.hypot(x - 44, y - 37)
+        px.set([...hex(glint && g < 2.6 ? GLINT : glint && g < 3.8 ? BLEND : r < 22 ? SLATE : WHITE), 255], (y * N + x) * 4)
+      }
+    return px
+  }
+  const options = { mode: 'palette', palette: [WHITE, SLATE, GLINT, BLEND], photo: true, stacked: true, speckle: 8, tolerance: 0.75, cornerAngle: 90 } as const
+
+  it('keeps the glint as one shape in its core’s colour', () => {
+    const traced = trace(eye(true), N, N, options)
+    expect(traced.paths.filter((p) => p.fill === GLINT)).toHaveLength(1)
+    expect(traced.paths.some((p) => p.fill === BLEND)).toBe(false)
+    expect(render(traced)[37 * N + 44]).toBe(GLINT)
+  })
+
+  it('still clears a strip of blend along an edge: between its two sides, it is no spot', () => {
+    // The eye's rim in the blend, 1 px wide and in pieces: far from both sides, but on the way from one to the other.
+    const px = eye(false)
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        const r = Math.hypot(x - 40, y - 40)
+        if (r >= 21.5 && r < 22.5 && (x + y) % 9 < 7) px.set([...hex(BLEND), 255], (y * N + x) * 4)
+      }
+    expect(trace(px, N, N, options).paths.some((p) => p.fill === BLEND)).toBe(false)
+  })
+})

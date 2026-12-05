@@ -36,6 +36,8 @@ type Props = {
   onGuideStart: (id: PresetId) => void
   /** Small enough for AI upscaling (under 512 px). */
   smallImage: boolean
+  /** Whether tracing at 2× applies: not to an image under 512 px (enlarged anyway) or at the trace's size cap. */
+  finer: 'yes' | 'small' | 'large'
   onPreset: (id: PresetId) => void
   onSettings: (next: Settings) => void
   /** The drawing as traced, without a sticker (for comparing), and as it will download. */
@@ -51,8 +53,6 @@ type Props = {
   /** How many colors the trace on screen found, and the settings it was made with. */
   found: { settings: Settings; colors: number } | null
   /** The drawing's background colour (a shape filling it), and whether it is removed. */
-  background: { hex: string; removed: boolean } | null
-  onBackground: (remove: boolean) => void
   inks: string[]
   sticker: StickerSettings | null
   onSticker: (s: StickerSettings | null, key?: string) => void
@@ -436,7 +436,7 @@ function LookCard({ look, svg, full, on, best, onPick }: { look: (typeof LOOKS)[
 // ---- 3 · Tidy up ------------------------------------------------------------
 
 /** The original on the left and the trace on the right, parted by a handle. */
-function Compare({ imageUrl, svg, working }: { imageUrl: string; svg: string; working: string | null }) {
+function Compare({ imageUrl, svg }: { imageUrl: string; svg: string }) {
   const url = useSvgUrl(svg)
   const [at, setAt] = useState(50)
   const box = useRef<HTMLDivElement>(null)
@@ -458,7 +458,6 @@ function Compare({ imageUrl, svg, working }: { imageUrl: string; svg: string; wo
         {url && <img src={url} alt="The trace" className="checker absolute inset-0 h-full w-full object-contain" style={{ clipPath: `inset(0 0 0 ${at}%)` }} />}
         <span className="pointer-events-none absolute top-2 left-2 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">Your image</span>
         <span className="pointer-events-none absolute top-2 right-2 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">SVG</span>
-        {working && <span className="pointer-events-none absolute right-2 bottom-2 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">{working}…</span>}
         {/* The split handle, as in the main view (Canvas.tsx): a line down the image with a round grip at its middle. */}
         <div
           role="slider"
@@ -508,13 +507,14 @@ function Segmented<T>({ label, options, value, onPick, hint }: { label: string; 
   )
 }
 
-function Toggle({ label, hint, checked, onChange }: { label: string; hint: ReactNode; checked: boolean; onChange: (on: boolean) => void }) {
+function Toggle({ label, hint, checked, onChange, disabled = false }: { label: string; hint: ReactNode; checked: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
   const id = useId()
   return (
     <div className="flex items-start gap-3">
-      <input id={id} type="checkbox" role="switch" className="switch mt-0.5 shrink-0" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-describedby={`${id}-hint`} />
+      <input id={id} type="checkbox" role="switch" className="switch mt-0.5 shrink-0" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} aria-describedby={`${id}-hint`} />
       <label htmlFor={id} className="text-[13.5px]">
-        <span className="block font-semibold">{label}</span>
+        {/* Only the name dims: the hint says why it's off, and has to stay readable. */}
+        <span className={`block font-semibold ${disabled ? 'text-ink-muted' : ''}`}>{label}</span>
         <span id={`${id}-hint`} className="field-hint block">
           {hint}
         </span>
@@ -581,14 +581,37 @@ function TidyStep(props: Props & { startedOn: { current: string | null } }) {
       )}
     </div>
   )
-  const background = props.background && (
-    <Toggle label="Remove the background" hint="The color behind the drawing goes, so it’s see-through." checked={props.background.removed} onChange={props.onBackground} />
+  // The same in every look: a flat background goes by its color, a photo's by what the model takes for the subject (engine/cutout.ts).
+  const background = (
+    <>
+      <Toggle label="Remove the background" hint="Finds the subject and drops what’s behind it, so it’s see-through. Downloads a 4.4 MB model once." checked={s.removeBackground} onChange={(on) => set('removeBackground', on)} />
+      {s.removeBackground && (
+        <Toggle label="Ignore holes" hint="Keeps the subject solid: gaps inside its outline stay filled instead of see-through." checked={s.ignoreHoles} onChange={(on) => set('ignoreHoles', on)} />
+      )}
+    </>
   )
   // Clean-up before tracing, as the full app's Prepare offers them: on by default for an image opened here.
   const blurOk = look.id === 'logo' || look.id === 'illustration' || look.id === 'outline'
+  // 2× is always shown, so it's clear why a large image doesn't get it.
+  const finer = (
+    <Toggle
+      label="Trace at 2× for fine detail"
+      hint={
+        props.finer === 'large'
+          ? 'Not for this image: tracing tops out at 2048 px, and it’s that size or larger already.'
+          : props.finer === 'small'
+            ? 'Not for this image: one under 512 px is enlarged before tracing as it is.'
+            : 'Keeps thin lines and small features that would trace as specks. Slower, and a larger file.'
+      }
+      checked={props.finer === 'yes' && s.fineDetail}
+      disabled={props.finer !== 'yes'}
+      onChange={(on) => set('fineDetail', on)}
+    />
+  )
   const sharpen =
-    look.id === 'pixel' || (!props.smallImage && !blurOk) ? null : (
+    look.id === 'pixel' ? null : (
       <div className="space-y-4 border-b border-rule pb-4">
+        {finer}
         {props.smallImage && (
           <Toggle label="Upscale 4× with AI" hint="A small image is sharpened and enlarged before tracing, so edges come out clean. Downloads a 4.9 MB model once." checked={s.aiUpscale} onChange={(on) => set('aiUpscale', on)} />
         )}
@@ -640,7 +663,7 @@ function TidyStep(props: Props & { startedOn: { current: string | null } }) {
       <>
         <Stepper label="Bands" value={s.colors} min={COLOUR_RANGE.min} max={COLOUR_RANGE.max} onChange={(v) => set('colors', v)} hint="Fewer bands for a bolder print, more for a closer likeness." />
         <Toggle label="Black and white" hint="Bands of gray instead of color." checked={s.grayscale} onChange={(on) => set('grayscale', on)} />
-        <Toggle label="Cut out the subject" hint="AI finds the subject and drops what’s behind it. Downloads a 4.4 MB model once." checked={s.removeBackground} onChange={(on) => set('removeBackground', on)} />
+        {background}
         {text}
       </>
     )
@@ -668,12 +691,18 @@ function TidyStep(props: Props & { startedOn: { current: string | null } }) {
   return (
     <div className="grid min-h-full lg:grid-cols-[1fr_380px]" data-guide-found={props.found?.settings === s ? props.found.colors : undefined}>
       <div className="mat grid place-items-center p-4 sm:p-6">
-        <Compare imageUrl={props.source?.url ?? ''} svg={props.plainSvg} working={props.working} />
+        <Compare imageUrl={props.source?.url ?? ''} svg={props.plainSvg} />
       </div>
       <div className="space-y-5 border-rule p-4 sm:p-6 lg:border-l">
         <div>
           <p className="text-[12px] font-semibold tracking-widest text-ink-muted uppercase">{look.title}</p>
-          <h3 className="mt-1 text-[21px] font-semibold">Tidy it up</h3>
+          {/* What's running, beside the heading: over a large image it was easy to miss. */}
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h3 className="text-[21px] font-semibold">Tidy it up</h3>
+            <span role="status" data-guide-working="">
+              {props.working && <span className="rounded bg-ink/80 px-2 py-0.5 text-[12px] text-paper">{props.working}…</span>}
+            </span>
+          </div>
           <p className="mt-1 text-[13.5px] text-ink-muted">Drag the handle to compare. Each change re-traces in a moment.</p>
         </div>
         {sharpen}

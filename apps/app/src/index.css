@@ -297,6 +297,10 @@
   input[type='checkbox'].switch:checked::after {
     transform: translateX(1rem);
   }
+  input[type='checkbox'].switch:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
   input[type='checkbox'].switch:focus-visible {
     outline: 2px solid var(--c-accent);
     outline-offset: 2px;

@@ -75,7 +75,14 @@ export function peakPalette(
     if (full && (it.solidWeight < LATER_SOLID * it.weight || it.weight < BUMP_WEIGHT * later[later.length - 1]!.weight)) continue
     const share = it.weight / opaque
     if (share < minDetail && picked.length > 0) break
-    if (!picked.every((p) => distance(p.lab, it.lab) >= minDistance)) continue
+    if (!picked.every((p) => distance(p.lab, it.lab) >= minDistance)) {
+      // A pale fill this large is a colour of the drawing, whatever it sits beside: see MAJOR_TINT.
+      if (flat && it.lab[0] >= TINT_LIGHTNESS && it.flatWeight >= MAJOR_TINT * opaque && picked.every((p) => distance(p.lab, it.lab) >= minTint)) {
+        if (full) later.pop()
+        picked.push({ lab: it.lab, rgb: it.rgb })
+      }
+      continue
+    }
     // Below minShare a colour is a detail (a small decal, thin lettering): kept
     // only if it isn't a blend of two colours already picked, which is what
     // anti-aliased edges and JPEG ringing between them are made of. Given the
@@ -292,6 +299,14 @@ function weigh<T extends { n: number; flat: number; lab: Rgb; weight: number; fl
  * doubled the SVG. The fills tints exist for are light washes behind ink.
  */
 const TINT_LIGHTNESS = 0.85
+/**
+ * A tint with this share of the image flat takes its place in the walk, by
+ * weight, instead of waiting for room left under the cap. A blue jay's
+ * off-white belly (2.7% of the image, 0.05 from its cream page) waited behind
+ * every detail: at 8 colours it traced as the page, and at 10 as the pale
+ * blue that had just been added, which was by then the nearest.
+ */
+const MAJOR_TINT = 0.003
 
 function flatTints(flat: Histogram, opaque: number, picked: { lab: Rgb }[], room: number, minTint: number, minFlat: number) {
   // As in the main walk, but over flat pixels only, and closer together.
