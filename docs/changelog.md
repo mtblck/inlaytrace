@@ -12,6 +12,12 @@ the next release are in [`.changeset/`](../.changeset/); the
 
 <!-- Written by scripts/changelog.mjs from packages/inlay/CHANGELOG.md: edit that (or the changesets), not this. -->
 
+## 0.9.0
+
+### Minor Changes
+
+- `illustration` and `outline` now cut their shapes out by default (`layers: false`), as `logo` already did, so each edge is traced once and shared by the shapes either side; pass `layers: true` for the old output. `poster` still stacks. Gradients no longer need `layers`: `illustration` and `outline` draw soft shading as gradients cut out too (pass `gradients: false` for flat color, as a cutter wants).
+
 ## 0.8.0
 
 ### Minor Changes
