@@ -625,10 +625,25 @@ keeping its length; ⌥ breaks the pair. Whether a node is smooth is decided at
 the press, so a drag that bends a handle past the threshold doesn't suddenly
 let go of its partner.
 
-**Marquees take shapes wholly inside.** Touching is the other common rule,
-but a trace usually has one large shape behind everything, and touching would
-add it to every selection. A marquee can start in the margin around the image,
-for when that background shape covers all of it.
+**Marquees take shapes they touch** (Dec 2026; they used to take only shapes
+wholly inside). Matt found having to cover a whole shape awkward, and touching
+is what Illustrator and Figma do. A shape counts as touched when the box covers
+one of its nodes or an edge runs through it; ⌘/Ctrl at release gives the old
+whole-shape rule. Traced shapes tile, so every outline is also the rim of a hole
+in the shape around it, and plain touching would sweep the background into every
+selection. So a shape touched only on the rims of holes the box covers whole is
+left out: sweeping up a speck doesn't take the sand, while reaching across the
+sand's own edge, or part way into a hole, does. A marquee can start in the
+margin around the image, for when a background shape covers all of it.
+
+**The Knife slits loops.** A cut is kept only if it parts something, but a
+strand of a loop (one side of a ring, or the traced outlines that wrap around
+many shapes, which are one shape with dozens of holes) still joins up the other
+way round. Such a cut used to fail. Now it leaves a 0.02 px slit, kept through
+later booleans and the 3-decimal path data yet invisible, so a second cut along
+the same strand frees the piece between. The slit is tested first, as one
+boolean, before the costlier left-and-right split: on the roller-skater trace's
+1,920-node outline a slit takes about 0.6 s instead of 3 s for a failed split.
 
 **PDF and EPS are written by hand.** Both are a few path operators per
 shape (moveto, lineto, curveto, closepath, fill), so a library would add more

@@ -3,7 +3,7 @@ import { CUT_COLOR, type ShownPath } from '../lib/doc'
 import type { StickerShapes } from '../lib/sticker'
 import { turnRadius, turnSlice, type Axis } from '../lib/mirror'
 import { isSmooth, parsePath, type NodePart, type NodeRef, type Pt, type Subpath } from '../lib/pathdata'
-import { angleAt, HANDLE_SET, handlePoint, hasRef, normRect, pathBounds, rotateAbout, scaleFromHandle, translate, union, type Affine, type Box, type Handle } from '../lib/transform'
+import { angleAt, HANDLE_SET, handlePoint, hasRef, normRect, pathBounds, rotateAbout, scaleFromHandle, translate, union, type Affine, type Box, type Handle, type MarqueeHow } from '../lib/transform'
 import type { Gradient } from '../lib/svg'
 import { DrawLayer, type DrawLayerProps } from './DrawLayer'
 import { anchorScroll, effective, snap, step, wheelFactor, type Zoom } from '../lib/zoom'
@@ -45,8 +45,8 @@ type Props = {
   axis: Axis | null
   onSelect: (id: string | null, mode?: SelectMode) => void
   onSelectNodes: (refs: NodeRef[], mode: SelectMode) => void
-  /** A finished marquee, in SVG units. */
-  onMarquee: (rect: Box, mode: SelectMode) => void
+  /** A finished marquee, in SVG units: picking shapes it touches, or with ⌘/Ctrl held only those wholly inside. */
+  onMarquee: (rect: Box, mode: SelectMode, how: MarqueeHow) => void
   /** Double-click on a shape with the Select tool: edit its nodes. */
   onEnterNodes: (id: string) => void
   /**
@@ -132,7 +132,7 @@ export function Canvas(props: Props) {
     | { kind: 'rotate'; centre: Pt; start: number; from: { x: number; y: number }; moved: boolean; last: Affine | null }
     | { kind: 'marquee'; start: Pt; from: { x: number; y: number }; moved: boolean; mode: SelectMode; clickId: string | null }
   >(null)
-  const [marquee, setMarquee] = useState<Box | null>(null)
+  const [marquee, setMarquee] = useState<(Box & { contain: boolean }) | null>(null)
   /** The node a drag has snapped to, ringed while it holds. */
   const [snapAt, setSnapAt] = useState<Pt | null>(null)
 
@@ -563,7 +563,7 @@ export function Canvas(props: Props) {
     } else if (d.kind === 'marquee') {
       if (!d.moved && !far(d, e)) return
       d.moved = true
-      setMarquee(normRect(d.start, p))
+      setMarquee({ ...normRect(d.start, p), contain: containOf(e) })
     } else props.onAxis(moveAxis(props.axis!, p, width, height))
   }
   const onUp = (e: RPointerEvent) => {
@@ -586,7 +586,7 @@ export function Canvas(props: Props) {
       if (d.moved) props.onTransform(e.type === 'pointerup' && p ? rotateBy(d, p, e.shiftKey) : d.last!, 'end')
     } else if (d.kind === 'marquee') {
       setMarquee(null)
-      if (d.moved && p) props.onMarquee(normRect(d.start, p), d.mode)
+      if (d.moved && p) props.onMarquee(normRect(d.start, p), d.mode, containOf(e) ? 'contain' : 'touch')
       // A plain click on empty canvas clears the selection, and on a shape
       // (Nodes tool) selects it. A ⇧/⌥-click that misses keeps the selection.
       else if (!d.moved && d.mode === 'set') props.onSelect(d.clickId, 'set')
@@ -616,6 +616,8 @@ export function Canvas(props: Props) {
       // A tap's press reaches the canvas as the finger lifts (see the touch handling): nothing left to hold.
     }
   }
+  /** ⌘/Ctrl held as a marquee ends: only shapes wholly inside it. */
+  const containOf = (e: { metaKey: boolean; ctrlKey: boolean }) => e.metaKey || e.ctrlKey
   const modeOf = (e: { shiftKey: boolean; altKey: boolean }): SelectMode => (e.altKey ? 'subtract' : e.shiftKey ? 'add' : 'set')
   const startMarquee = (e: RPointerEvent, clickId: string | null) => {
     const p = toSvg(e)
@@ -921,7 +923,7 @@ export function Canvas(props: Props) {
 
             {snapAt && <circle cx={snapAt.x} cy={snapAt.y} r={6 * unit} fill="none" stroke="var(--c-accent)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" pointerEvents="none" data-snap-at="" />}
             {marquee && (
-              <rect x={marquee.x} y={marquee.y} width={marquee.w} height={marquee.h} fill="var(--c-accent-dim)" stroke="var(--c-accent)" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" pointerEvents="none" data-marquee="" />
+              <rect x={marquee.x} y={marquee.y} width={marquee.w} height={marquee.h} fill="var(--c-accent-dim)" stroke="var(--c-accent)" strokeWidth={1} strokeDasharray={marquee.contain ? undefined : '3 3'} vectorEffect="non-scaling-stroke" pointerEvents="none" data-marquee={marquee.contain ? 'contain' : 'touch'} />
             )}
 
             {tool === 'mirror' && props.axis && <AxisOverlay axis={props.axis} width={width} height={height} unit={unit} onGrab={(e) => startDrag(e, { kind: 'axis' })} />}

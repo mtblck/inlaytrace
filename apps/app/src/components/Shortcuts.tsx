@@ -69,7 +69,8 @@ export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row
     rows: [
       { keys: [`${MOD} A`], does: 'Select all shapes, or all nodes with Nodes' },
       { keys: [`${SHIFT} click`], does: 'Add to or remove from the selection' },
-      { keys: ['Drag on empty canvas'], does: 'Select shapes wholly inside (or nodes, with Nodes)' },
+      { keys: ['Drag on empty canvas'], does: 'Select shapes the box touches (or nodes, with Nodes)' },
+      { keys: [`${MOD} drag`], does: 'Select only shapes wholly inside the box' },
       { keys: [`${SHIFT} drag`, `${ALT} drag`], does: 'Add to / remove from the selection' },
       { keys: ['Esc'], does: 'Put the eyedropper away; deselect nodes, then shapes; back to Select' },
     ],

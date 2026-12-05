@@ -4,7 +4,7 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest'
 import type PaperNS from 'paper/dist/paper-core'
-import { eraseDoc, knifeDoc, SLIVER_PX } from './cut'
+import { eraseDoc, knifeDoc, SLIT_PX, SLIVER_PX } from './cut'
 import { scopeFor } from './mirror'
 import { parsePath } from './pathdata'
 import type { Doc } from './doc'
@@ -104,6 +104,22 @@ describe('the Knife', () => {
     expect(r.doc.paths[0].id).toBe('two')
     expect(area(r.doc.paths[0].d)).toBeCloseTo(400, 0)
     expect(areas).toEqual([expect.closeTo(200, 0), expect.closeTo(200, 0), expect.closeTo(400, 0)])
+  })
+
+  it('slits one side of a ring, which still joins up the other way, and a second cut frees the piece between', () => {
+    // Across the ring's left side only (x 10 to 20), stopping in the hole.
+    const once = ok(knifeDoc(paper, doc, ['ring'], { x: 5, y: 30 }, { x: 30, y: 30 }))
+    expect(once.note).toMatch(/still joins up/)
+    expect(once.doc.paths.filter((p) => p.fill === '#0000ff')).toHaveLength(1)
+    const slit = once.doc.paths.find((p) => p.id === 'ring')!
+    // A hairline less: the area barely moves, but the outline now runs round the slit as one contour.
+    expect(area(slit.d)).toBeCloseTo(1200 - 10 * SLIT_PX, 2)
+    expect(parsePath(slit.d)).toHaveLength(1)
+    // Across the same side 5 lower: the 10 × 5 piece between the two cuts comes free.
+    const twice = ok(knifeDoc(paper, once.doc, ['ring'], { x: 5, y: 35 }, { x: 30, y: 35 }))
+    expect(twice.note).toBeUndefined()
+    const pieces = twice.doc.paths.filter((p) => p.fill === '#0000ff').map((p) => area(p.d)).sort((x, y) => x - y)
+    expect(pieces).toEqual([expect.closeTo(50, 0), expect.closeTo(1150, 0)])
   })
 
   it('leaves a shape whole when the cut stops inside it', () => {

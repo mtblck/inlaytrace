@@ -201,18 +201,102 @@ export const normRect = (a: Pt, b: Pt): Box => ({ x: Math.min(a.x, b.x), y: Math
 
 const inside = (r: Box, p: Pt) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h
 
+/** How a marquee picks shapes: any it touches (the default), or only those wholly inside (⌘/Ctrl). */
+export type MarqueeHow = 'touch' | 'contain'
+
 /**
- * Shapes wholly inside the rectangle. "Touching" would be the other common
- * rule, but a trace usually has one large shape behind everything (the
- * background region), and touching would sweep it into every selection.
+ * The shapes a marquee picks. `contain` takes shapes wholly inside the
+ * rectangle. `touch`, the default as in Illustrator and Figma, takes any whose
+ * outline the rectangle reaches (a node inside it, or an edge through it), with
+ * one exception for traces, where shapes tile: a shape isn't picked only
+ * because the rectangle swept up what sits in one of its holes (a speck on the
+ * sand doesn't bring the sand). Reaching into the hole's rim, or its outer edge,
+ * still picks it.
  */
-export function pathsInRect(paths: { id: string; d: string }[], r: Box): string[] {
+export function pathsInRect(paths: { id: string; d: string; stroke?: number | null }[], r: Box, how: MarqueeHow = 'touch'): string[] {
   const out: string[] = []
   for (const p of paths) {
     const b = pathBounds(p.d)
-    if (b && b.x >= r.x && b.y >= r.y && b.x + b.w <= r.x + r.w && b.y + b.h <= r.y + r.h) out.push(p.id)
+    if (!b) continue
+    if (how === 'contain') {
+      if (within(b, r)) out.push(p.id)
+      continue
+    }
+    if (b.x > r.x + r.w || b.y > r.y + r.h || b.x + b.w < r.x || b.y + b.h < r.y) continue
+    if (touched(parsePath(p.d), r, !!p.stroke)) out.push(p.id)
   }
   return out
+}
+
+const within = (b: Box, r: Box) => b.x >= r.x && b.y >= r.y && b.x + b.w <= r.x + r.w && b.y + b.h <= r.y + r.h
+
+/** Each subpath as a polyline, its curves cut in eight. */
+function flatten(s: Subpath): Pt[] {
+  const n = s.nodes
+  const pts: Pt[] = n.length ? [{ x: n[0].x, y: n[0].y }] : []
+  const seg = (a: PathNode, b: PathNode) => {
+    if (a.out || b.in) {
+      const c1 = a.out ?? a
+      const c2 = b.in ?? b
+      for (let k = 1; k < 8; k++) {
+        const t = k / 8
+        pts.push({ x: cubic(a.x, c1.x, c2.x, b.x, t), y: cubic(a.y, c1.y, c2.y, b.y, t) })
+      }
+    }
+    pts.push({ x: b.x, y: b.y })
+  }
+  for (let i = 1; i < n.length; i++) seg(n[i - 1], n[i])
+  if (s.closed && n.length > 1) seg(n[n.length - 1], n[0])
+  return pts
+}
+
+/** Whether the segment from p to q reaches into r (Liang–Barsky). */
+function segmentHits(p: Pt, q: Pt, r: Box): boolean {
+  if (inside(r, p) || inside(r, q)) return true
+  const dx = q.x - p.x
+  const dy = q.y - p.y
+  let t0 = 0
+  let t1 = 1
+  for (const [pk, qk] of [[-dx, p.x - r.x], [dx, r.x + r.w - p.x], [-dy, p.y - r.y], [dy, r.y + r.h - p.y]]) {
+    if (pk === 0) {
+      if (qk < 0) return false
+    } else {
+      const t = qk / pk
+      if (pk < 0) t0 = Math.max(t0, t)
+      else t1 = Math.min(t1, t)
+      if (t0 > t1) return false
+    }
+  }
+  return true
+}
+
+/** Even-odd: is p inside the closed polyline? */
+function inPolygon(p: Pt, poly: Pt[]): boolean {
+  let on = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i]
+    const b = poly[j]
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) on = !on
+  }
+  return on
+}
+
+function touched(subs: Subpath[], r: Box, line: boolean): boolean {
+  const polys = subs.map(flatten)
+  const hit = polys.map((poly) => poly.some((q, i) => (i ? segmentHits(poly[i - 1], q, r) : inside(r, q))))
+  if (!hit.some(Boolean)) return false
+  if (line) return true
+  for (let k = 0; k < subs.length; k++) {
+    if (!hit[k]) continue
+    // A hole is a subpath inside an odd number of the others (a ring's inner edge).
+    const at = polys[k][0]
+    const depth = polys.reduce((n, poly, j) => n + (j !== k && subs[j].closed && inPolygon(at, poly) ? 1 : 0), 0)
+    if (depth % 2 === 0) return true
+    // A hole swept up whole doesn't pick the shape round it; one the rectangle reaches into does.
+    const hb = subsBounds([subs[k]])
+    if (hb && !within(hb, r)) return true
+  }
+  return false
 }
 
 export function nodesInRect(subs: Subpath[], r: Box): NodeRef[] {

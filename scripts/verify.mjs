@@ -1276,6 +1276,24 @@ if (process.env.FIXTURE) {
   const sheet = await al.locator('svg[aria-label="Traced SVG"]').boundingBox()
   const at = (x, y) => [sheet.x + (sheet.width * x) / 200, sheet.y + (sheet.height * y) / 120]
   await al.mouse.click(...at(35, 35))
+  // A marquee from the margin to (90, 55) holds the red square whole and the green one's corner.
+  const sweep = async (mod) => {
+    await al.keyboard.press('Escape')
+    await al.mouse.move(sheet.x - 12, sheet.y - 12)
+    await al.mouse.down()
+    await al.mouse.move(...at(60, 40), { steps: 3 })
+    if (mod) await al.keyboard.down(mod)
+    await al.mouse.move(...at(90, 55), { steps: 3 })
+    const how = await al.locator('[data-marquee]').getAttribute('data-marquee')
+    await al.mouse.up()
+    if (mod) await al.keyboard.up(mod)
+    return [Number((await al.locator('[data-selection-box]').getAttribute('data-selection-box').catch(() => 0)) ?? 0), how]
+  }
+  const touch = await sweep(null)
+  check(touch[0] === 2 && touch[1] === 'touch', `a marquee selects the shapes it touches: the red square and the green one it reaches into (${touch})`)
+  const contain = await sweep(MOD)
+  check(contain[0] === 1 && contain[1] === 'contain', `with ${MOD} held, only the red square wholly inside it (${contain})`)
+  await al.mouse.click(...at(35, 35))
   await al.keyboard.press(`${MOD}+a`)
   await al.locator('[data-align="top"]').click()
   const tops = await Promise.all(['#aa1111', '#11aa11', '#1111aa'].map(async (f) => (await shape(f).getAttribute('d')).match(/^M[\d.]+ ([\d.]+)/)[1]))
