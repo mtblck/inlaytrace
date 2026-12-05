@@ -109,9 +109,121 @@ header.top {
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line);
 }
-/* The header's tip button is for phones; wider screens have the floating one. */
-.top .top-tip {
+/* ---- Menu (tablets and phones) ----------------------------------------------- */
+/* Under 1041 px the header's links, app button and tip fold into a menu behind one square button. */
+.menu-button {
   display: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--mark);
+  color: var(--ink);
+  cursor: pointer;
+}
+.menu-button svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.menu-button .menu-close,
+.menu-button:has(+ .site-menu:popover-open) .menu-open {
+  display: none;
+}
+.menu-button:has(+ .site-menu:popover-open) .menu-close {
+  display: block;
+}
+.top .menu-button:focus-visible {
+  outline: 3px solid var(--ink);
+}
+/* The menu drops from under the header, full width, on paper in either theme like the ruler. */
+.site-menu {
+  position: fixed;
+  inset: var(--menu-top, 84.2px) 0 auto;
+  width: auto;
+  max-height: calc(100dvh - var(--menu-top, 84.2px));
+  margin: 0;
+  padding: 8px max(24px, (100% - 1072px) / 2) 28px;
+  overflow-y: auto;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 24px 40px -12px rgb(0 0 0 / 0.45);
+  --focus: var(--ink);
+  --tipjar-bg: var(--ink);
+  --tipjar-label: var(--paper);
+  --tipjar-ring: var(--paper);
+  --tipjar-focus: var(--ink);
+}
+/* The page dims under the menu; the header above it stays as it is, with its close button. */
+.site-menu::backdrop {
+  background: linear-gradient(transparent 84.2px, rgb(10 20 16 / 0.45) 84.2px);
+}
+.top .site-menu nav {
+  display: block;
+}
+.site-menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.site-menu li a {
+  display: block;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink);
+  font-size: 1.2rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.site-menu li a[aria-current='page'] {
+  color: #23614c;
+}
+.site-menu .button {
+  display: block;
+  margin-top: 20px;
+  padding: 14px 20px;
+  border-radius: 4px;
+  text-align: center;
+  font-size: 1.05rem;
+  font-weight: 750;
+}
+.site-menu .menu-tip {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin-top: 12px;
+}
+@media (max-width: 1040px) {
+  header.top > nav {
+    display: none;
+  }
+  .menu-button {
+    display: grid;
+  }
+  /* As tall as the full header (and the docs', components/DocsHeader.astro), so nothing moves. */
+  header.top {
+    min-height: 84.2px;
+  }
+  .tipjar:not(.menu-tip) {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  header.top {
+    min-height: 82.8px;
+  }
+  .site-menu {
+    --menu-top: 82.8px;
+  }
+  .site-menu::backdrop {
+    background: linear-gradient(transparent 82.8px, rgb(10 20 16 / 0.45) 82.8px);
+  }
 }
 .wordmark {
   color: var(--text);
@@ -571,25 +683,7 @@ pre {
     padding-block: 10px;
     padding-inline: 16px;
   }
-  .top nav {
-    gap: 16px;
-    /* As tall as the app button, so the header keeps one height on pages that float it instead (the
-       landing page) and in the docs (components/DocsHeader.astro). */
-    min-height: 50.8px;
-  }
-  /* Tip and app buttons move off the page's content: the tip into the header, the app button to the
-     bottom edge (on the landing page; other pages keep it in the header). */
-  .top .top-tip {
-    display: inline-flex;
-    --tipjar-size: 38px;
-    --tipjar-shadow: none;
-  }
-  .tipjar:not(.top-tip) {
-    display: none;
-  }
-  .top .top-app {
-    display: none;
-  }
+  /* The landing page's app button floats at the bottom edge once the hero's has scrolled away. */
   .float-app {
     display: block;
     position: fixed;

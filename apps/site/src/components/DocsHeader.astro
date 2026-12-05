@@ -36,7 +36,7 @@ const current = SECTIONS.find((s) => s.match.some((m) => path.startsWith(m)))
   {/* The docs' links and search: where the site's links are, and swapped with them (styles/docs.css). */}
   <div class="docs-swap print:hidden">
     <nav class="docs-links" aria-label="Docs sections">
-      {SECTIONS.map((s) => <a href={s.href} aria-current={s === current ? 'true' : undefined}>{s.label}</a>)}
+      {SECTIONS.map((s) => <a href={s.href} data-astro-prefetch aria-current={s === current ? 'true' : undefined}>{s.label}</a>)}
     </nav>
     <Search />
   </div>
@@ -163,8 +163,8 @@ const current = SECTIONS.find((s) => s.match.some((m) => path.startsWith(m)))
       font-size: 14.72px;
     }
   }
-  /* The narrowest phones: the menu button needs the room, and the sidebar's menu has the docs anyway. */
-  @media (max-width: 22.5rem) {
+  /* Phones: the app button moves into the menu (components/DocsMenuFooter.astro), as in the site's header. */
+  @media (max-width: 49.99rem) {
     .docs-app {
       display: none;
     }

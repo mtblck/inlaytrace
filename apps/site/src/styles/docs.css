@@ -57,6 +57,36 @@ header.header {
   background-position: 0 100%, 0 100%;
   border-bottom: 0;
 }
+/* The phone menu's button: the site header's square yellow one (styles/landing.css), centered in
+   the same 12 px / 20 px padding, with the search icon beside it. */
+:root {
+  --sl-menu-button-size: 44px;
+}
+.sl-menu-button.sl-menu-button {
+  top: calc(12px + (var(--sl-nav-height) - 32px - 44px) / 2);
+  place-items: center;
+  border-radius: 4px;
+  padding: 0;
+  background-color: #f2c230;
+  color: #16201c;
+  box-shadow: none;
+}
+@media (max-width: 49.99rem) {
+  .sl-menu-button.sl-menu-button {
+    display: grid;
+  }
+}
+.sl-menu-button.sl-menu-button svg {
+  width: 24px;
+  height: 24px;
+}
+.sl-menu-button.sl-menu-button:has(~ :popover-open) {
+  background-color: #f2c230;
+}
+.sl-menu-button.sl-menu-button:focus-visible {
+  outline: 3px solid #16201c;
+  outline-offset: 2px;
+}
 /* On wide screens, in the site header's 1072 px column too. */
 @media (min-width: 50rem) {
   :root header.header {

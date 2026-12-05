@@ -2404,9 +2404,14 @@ if (siteOrigin) {
     check(over <= 0, `no horizontal scroll on a phone at /${path} (${over}px)`)
     if (!path) {
       await shot(phone, '13-landing-mobile')
-      // The landing page on a phone: a sticky header with the tip button, and the app button floating once the hero's has gone.
-      const tip = phone.locator('header.top .tipjar')
-      check((await tip.isVisible()) && (await phone.locator('.tipjar:not(.top-tip)').isHidden()), 'on a phone the tip button sits in the header, not over the page')
+      // The landing page on a phone: a sticky header whose links, app button and tip sit behind a menu button, and the app
+      // button floating once the hero's has gone.
+      check((await phone.locator('header.top > nav').isHidden()) && (await phone.locator('.tipjar:not(.menu-tip)').isHidden()), 'on a phone the header folds its links and the tip into its menu')
+      await phone.locator('.menu-button').click()
+      const menu = phone.locator('#site-menu')
+      check((await menu.getByRole('link', { name: 'Open the app' }).isVisible()) && (await menu.locator('.menu-tip').isVisible()) && (await menu.getByRole('link', { name: 'Docs' }).isVisible()), 'and the menu opens with the links, the app button and the tip')
+      await phone.keyboard.press('Escape')
+      check(await menu.isHidden(), 'and Esc closes it')
       const float = phone.locator('.float-app')
       check(!(await float.evaluate((el) => el.hasAttribute('data-show'))), 'the floating app button waits while the hero’s is on screen')
       await phone.locator('#machines-title').scrollIntoViewIfNeeded()

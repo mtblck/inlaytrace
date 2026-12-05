@@ -11,6 +11,9 @@ export default defineConfig({
   site: 'https://inlaytrace.com',
   outDir: '../../dist',
   build: { format: 'directory', inlineStylesheets: 'never' },
+  // Links marked data-astro-prefetch (the headers' Docs and docs-section links) load on hover, so
+  // the docs open at once. Bundled into the pages' own script, so no CSP hash.
+  prefetch: { prefetchAll: false, defaultStrategy: 'hover' },
   // No inline scripts of ours: the CSP allows Starlight's few by hash only.
   vite: {
     build: { assetsInlineLimit: 0 },
@@ -30,7 +33,7 @@ export default defineConfig({
       ],
       customCss: ['./src/styles/fonts.css', './src/styles/docs.css'],
       // The site's header (the cutting mat's paper ruler) with the docs' sections, not Starlight's own.
-      components: { Header: './src/components/DocsHeader.astro' },
+      components: { Header: './src/components/DocsHeader.astro', MobileMenuFooter: './src/components/DocsMenuFooter.astro' },
       sidebar: [
         {
           // Getting started already leads "The package"; listing it here too
