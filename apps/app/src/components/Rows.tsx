@@ -52,22 +52,24 @@ export function Row({ id, title, summary, action, tool, phone, section, children
     <section className="border-b border-rule" data-phone={phone} data-section={section} data-row={id} data-open={open ? '' : undefined}>
       {rows ? (
         <div className={`flex items-center gap-2 px-5 ${open ? 'pt-4 pb-1' : ''}`}>
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={bodyId}
-            onClick={() => rows.onOpen(open ? null : id)}
-            className={`group -mx-2 flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 text-left ${open ? 'py-1' : 'py-3'} hover:bg-paper-sunk`}
-          >
-            <h2 className="flex shrink-0 items-center gap-2 text-[13px] font-semibold text-ink">
-              {tool && <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />}
-              {title}
-            </h2>
-            <span className="min-w-0 flex-1 truncate text-right text-[12.5px] text-ink-faint" data-row-summary="">
-              {!open && summary}
-            </span>
-            {CHEVRON}
-          </button>
+          <h2 className="min-w-0 flex-1 text-[13px] font-semibold text-ink">
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={bodyId}
+              onClick={() => rows.onOpen(open ? null : id)}
+              className={`group -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-md px-2 text-left ${open ? 'py-1' : 'py-3'} hover:bg-paper-sunk`}
+            >
+              <span className="flex shrink-0 items-center gap-2">
+                {tool && <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />}
+                {title}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-right text-[12.5px] font-normal text-ink-faint" data-row-summary="">
+                {!open && summary}
+              </span>
+              {CHEVRON}
+            </button>
+          </h2>
           {open && action}
         </div>
       ) : (

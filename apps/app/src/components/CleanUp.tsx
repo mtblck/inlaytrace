@@ -39,7 +39,7 @@ import {
   type PaintTool,
 } from '../lib/cleanup'
 import { backgroundOf, composite, dabAt, maskOver, regionOf, stampSegment, strokeColour, type Dab, type Mask } from '../lib/cleanupPixels'
-import { cleanedPixels, originalPixels, withMaskStrokes } from '../lib/cleanupRun'
+import { cleanedPixels, originalPixels, pngOf, withMaskStrokes } from '../lib/cleanupRun'
 import type { Ink, ShownPath } from '../lib/doc'
 import type { Source } from '../lib/image'
 import { STEP as ZOOM_STEP, wheelFactor } from '../lib/zoom'
@@ -890,11 +890,14 @@ export function CleanPanel(p: {
             {size.width} × {size.height} px.{' '}
             {p.pending ? 'Leaving Clean up traces the cleaned image.' : p.ops.length ? 'This is what’s traced.' : 'No changes yet: the original is traced.'}
           </p>
-          <div className="grid grid-cols-1 gap-2">
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
             <button className="btn" aria-pressed={p.showOriginal} onClick={() => p.onShowOriginal(!p.showOriginal)} title="Compare with the image as you opened it">
               {p.showOriginal ? 'Show cleaned' : 'Show original'}
             </button>
-
+            {/* On a desktop Download PNG is pinned at the foot of the panel. */}
+            <button className="btn lg:hidden" onClick={async () => p.onSave(await pngOf(cleanedPixels(p.source, p.ops)), `${p.source.name}-cleaned.png`)}>
+              Download PNG
+            </button>
           </div>
           {p.ops.length > 0 && (
             <button className="btn w-full" onClick={() => p.onOps([])}>

@@ -222,21 +222,7 @@ export default function App() {
   /** The workspace's mode (components/Workspace.tsx): Trace sets up the trace, Edit fixes its shapes. */
   const [workMode, setWorkMode] = useState<WorkMode>('trace')
   /** The rail's open row in each mode (components/Rows.tsx), kept in this browser. */
-  const [openRows, setOpenRows] = useState<Record<WorkMode, string | null>>(() => {
-    const fallback: Record<WorkMode, string | null> = { trace: 'type', clean: 'tool', edit: 'tool' }
-    try {
-      return { ...fallback, ...JSON.parse(localStorage.getItem(ROWS_KEY) ?? '{}') }
-    } catch {
-      return fallback
-    }
-  })
-  useEffect(() => {
-    try {
-      localStorage.setItem(ROWS_KEY, JSON.stringify(openRows))
-    } catch {
-      /* private mode: the rows just aren't remembered */
-    }
-  }, [openRows])
+  const [openRows, setOpenRows] = usePersisted<Record<WorkMode, string | null>>(ROWS_KEY, { trace: 'type', clean: 'tool', edit: 'tool' })
   const openRow = (mode: WorkMode, id: string | null) => setOpenRows((r) => (r[mode] === id ? r : { ...r, [mode]: id }))
   /** Which part of Trace's panel a phone shows, picked in the dock. */
   const [phoneView, setPhoneView] = useState<PhoneView>('type')

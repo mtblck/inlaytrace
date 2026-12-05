@@ -131,7 +131,7 @@ Both preview live, and each slider drag is one undo step.
 ## Before and after, and the cleaned PNG
 
 *Show original* swaps in the image as you opened it, to compare.
-*Download PNG* saves the cleaned image. *Undo all clean-up* goes back to the
+*Download PNG*, pinned at the foot of the panel (in the *Cleaned image* row on a phone), saves the cleaned image. *Undo all clean-up* goes back to the
 original, as one undoable step.
 
 ## How it works
