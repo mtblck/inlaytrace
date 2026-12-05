@@ -10,7 +10,7 @@ import { parsePath } from 'inlaytrace'
 export type Layer = { name: string; fill: string; paths: { d: string; fill: string }[] }
 export type LayerSet = { viewBox: string; layers: Layer[] }
 
-const files = import.meta.glob('../art/**/*.svg', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+const files = import.meta.glob(['../art/layers/**/*.svg', '../art/seasons-greetings.svg'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 
 const PATH = /<path\b[^>]*>/g
 const attr = (tag: string, name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1] ?? ''
@@ -37,25 +37,22 @@ function viewBoxOf(layers: Layer[]): string {
   return `${r(x0 - pad)} ${r(y0 - pad)} ${r(x1 - x0 + pad * 2)} ${r(y1 - y0 + pad * 2)}`
 }
 
-/** A set's layers, in the order given (most-used first, as the zip numbers them). */
-function set(dir: string, names: string[]): LayerSet {
-  const layers = names.map((name) => {
-    const paths = read(`../art/layers/${dir}/${name}.svg`)
+/** A set's layers, by name and file, in the order given (most-used first, as the zip numbers them). */
+function set(files: Record<string, string>): LayerSet {
+  const layers = Object.entries(files).map(([name, file]) => {
+    const paths = read(`../art/${file}.svg`)
     return { name, fill: paths[0]?.fill ?? '#000', paths }
   })
   return { viewBox: viewBoxOf(layers), layers }
 }
+const zip = (dir: string, names: string[]) => set(Object.fromEntries(names.map((n) => [n, `layers/${dir}/${n}`])))
 
 /** The Idaho Potatoes logo, cut as four vinyl colors (Cricut and Silhouette). */
-export const potatoes = set('potatoes', ['navy', 'white', 'yellow', 'brown'])
+export const potatoes = zip('potatoes', ['navy', 'white', 'yellow', 'brown'])
 /** A robot printed as four screens (screen printing). */
-export const robot = set('robot', ['navy', 'cyan', 'magenta', 'white'])
+export const robot = zip('robot', ['navy', 'cyan', 'magenta', 'white'])
 /** A one-color card design, engraved on wood (laser). */
-const seasonsPaths = read('../art/seasons-greetings.svg')
-export const seasons: LayerSet = (() => {
-  const layers = [{ name: 'engrave', fill: seasonsPaths[0]?.fill ?? '#000', paths: seasonsPaths }]
-  return { viewBox: viewBoxOf(layers), layers }
-})()
+export const seasons = set({ engrave: 'seasons-greetings' })
 
 /** Whether a color is light enough to need a dark card behind it. */
 export function isLight(hex: string): boolean {

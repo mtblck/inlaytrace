@@ -7,7 +7,7 @@
 import art from '../data/art.json'
 
 type Trace = { width: number; height: number; paths: { d: string; fill: string; stroke?: number }[] }
-export type ArtName = 'fox' | 'softPlain' | 'softDeblurred' | 'wave' | 'fernCenterline' | 'fernLineart'
+export type ArtName = 'softPlain' | 'softDeblurred' | 'fernCenterline' | 'fernLineart'
 interface Props {
   name: ArtName
   /** What the picture shows, for screen readers; empty when the text beside it says it. */
