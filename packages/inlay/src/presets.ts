@@ -37,11 +37,11 @@ export type TraceOptions = {
   smoothing?: number
   /** Draw circles, ellipses, (rounded) rectangles and regular polygons exactly. */
   shapes?: boolean
-  /** Shapes drawn whole, in layers, instead of cut out to tile (cut out is what cutters want). */
+  /** Shapes drawn whole, in layers, instead of cut out to tile. Off in every preset: cut out, each edge is traced once and shared by the shapes either side. */
   layers?: boolean
   /** Thin drawn lines as stroked paths (Outline art). */
   strokes?: boolean
-  /** Soft shading as gradient fills. Off with your own `palette`, whose colours a gradient would leave. */
+  /** Soft shading as gradient fills (on in Illustration and Outline art). Off with your own `palette`, whose colours a gradient would leave. */
   gradients?: boolean
   /** Join lines' ends across small breaks before tracing. */
   closeGaps?: boolean
@@ -76,7 +76,7 @@ export type PresetDefaults = Readonly<
 /** How a colour preset picks its palette. Internal: the preset name says it. */
 type Picker = 'peak' | 'quantize' | 'exact'
 
-const ILLUSTRATION = { kind: 'colour', colors: 24, speckle: 4, tolerance: 0.75, cornerAngle: 60, shapes: true, layers: true, gradients: true } as const
+const ILLUSTRATION = { kind: 'colour', colors: 24, speckle: 4, tolerance: 0.75, cornerAngle: 60, shapes: true, layers: false, gradients: true } as const
 
 /** Every preset's defaults, as the app shows them. */
 export const presets: Readonly<Record<PresetName, PresetDefaults>> = {
@@ -85,7 +85,7 @@ export const presets: Readonly<Record<PresetName, PresetDefaults>> = {
   outline: { ...ILLUSTRATION, strokes: true, closeGaps: true },
   lineart: { kind: 'ink', threshold: 'auto', speckle: 6, tolerance: 1, cornerAngle: 45, shapes: true, closeGaps: true },
   centerline: { kind: 'centerline', threshold: 'auto', speckle: 4, tolerance: 1, cornerAngle: 45, closeGaps: true },
-  poster: { kind: 'colour', colors: 24, speckle: 8, tolerance: 0.75, cornerAngle: 90, layers: true },
+  poster: { kind: 'colour', colors: 24, speckle: 8, tolerance: 0.75, cornerAngle: 90, layers: false },
   pixel: { kind: 'colour', colors: 32, speckle: 0, tolerance: 0.25, cornerAngle: 0 },
 }
 
@@ -187,7 +187,7 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   const pixels = name === 'pixel'
   const merge = o.merge && Object.keys(o.merge).length ? { merge: o.merge } : {}
   // Gradients' stops are sampled from the image, so they'd bring back colours your own palette doesn't have.
-  const gradients = options.gradients ?? (!!p.gradients && !own && !!o.layers)
+  const gradients = options.gradients ?? (!!p.gradients && !own)
   const raw: InlayOptions = {
     ...fit,
     mode: 'palette',

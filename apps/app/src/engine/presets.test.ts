@@ -125,8 +125,22 @@ describe('Outline art', () => {
     for (const p of PRESETS) expect(!!toTraceOptions(settingsFor(p.id)).strokes).toBe(p.id === 'outline')
   })
 
-  it('stacks Illustration and Outline art by default, but not Logo', () => {
-    for (const id of ['logo', 'illustration', 'outline'] as const) expect(toTraceOptions(settingsFor(id)).layers).toBe(id !== 'logo')
+  it('cuts every look out by default, so each edge is traced once and shared', () => {
+    for (const p of PRESETS) {
+      expect(settingsFor(p.id).shapes).toBe('cutout')
+      expect(toTraceOptions(settingsFor(p.id)).layers).toBeFalsy()
+    }
+    expect(toTraceOptions({ ...settingsFor('photo'), shapes: 'stacked' }).layers).toBe(true)
+  })
+
+  it('draws gradients in Illustration and Outline art, cut out or stacked, until turned off', () => {
+    for (const id of ['illustration', 'outline'] as const) {
+      expect(toTraceOptions(settingsFor(id)).gradients).toBe(true)
+      expect(toTraceOptions({ ...settingsFor(id), shapes: 'stacked' }).gradients).toBe(true)
+      expect(toTraceOptions({ ...settingsFor(id), gradients: false }).gradients).toBe(false)
+      expect(toTraceOptions({ ...settingsFor(id), useOwnColors: true, ownColors: ['#000000', '#ffffff'] }).gradients).toBe(false)
+    }
+    for (const id of ['logo', 'photo'] as const) expect(toTraceOptions(settingsFor(id)).gradients).toBeUndefined()
   })
 
   it('smooths painted shading only when asked, and only for the peak-palette presets', () => {
@@ -202,8 +216,8 @@ describe('your own colors', () => {
   })
 
   it('turn off gradients, whose stops would bring back the image’s colors', () => {
-    // The package turns them off for a given palette; the app mustn't turn them back on.
-    expect(toTraceOptions({ ...settingsFor('illustration'), ownColors: mine, useOwnColors: true }).gradients).toBeUndefined()
+    // The package turns them off for a given palette; the app passes Gradients explicitly, so it must pass it off.
+    expect(toTraceOptions({ ...settingsFor('illustration'), ownColors: mine, useOwnColors: true }).gradients).toBe(false)
     const t = trace(px, w, h, toTraceOptions({ ...settingsFor('illustration'), ownColors: mine, useOwnColors: true }))
     expect(t.paths.some((p) => p.gradient)).toBe(false)
   })

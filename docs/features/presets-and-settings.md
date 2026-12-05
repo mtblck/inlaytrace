@@ -17,7 +17,7 @@ re-traces within about 120 ms of the last change.
 | **Outline art** | Drawn outlines kept as editable lines | Inlay, with lines as strokes | 24 colors, specks 4 px, smoothing 1, corners 60° |
 | **Line art** | Ink drawings and scans, one color | Inlay | Threshold Auto, specks 6 px, smoothing 1.5, corners 45° |
 | **Centerline** | Single strokes for plotters and engraving | Inlay (skeleton) | Threshold Auto, specks 4 px, smoothing 1.5, corners 45°, stroke width measured |
-| **Poster** | Photos flattened into color bands | Inlay (quantized palette) | 24 colors, specks 8 px, smoothing 1, corners 90°, stacked |
+| **Poster** | Photos flattened into color bands | Inlay (quantized palette) | 24 colors, specks 8 px, smoothing 1, corners 90° |
 | **Pixel art** | Hard edges, nothing smoothed | Inlay (pixel staircase) | Its exact colors (up to 32); on an image that isn't pixel art (its top colors cover under 90% of it), clustered colors as Poster picks them. No speck filter, up to 4096 px |
 
 **A photo gets a suggestion.** When an image opens on another preset and looks
@@ -223,21 +223,24 @@ illustration it is as accurate as Illustration (2.06% of pixels wrong against
 2.01%) with a quarter fewer nodes and a 30% smaller file. The lines can be recolored, moved and node-edited like
 Centerline's strokes, and as with Centerline, *Mirror* is off.
 
-**Shapes** (Poster only): *Stacked* draws each shape whole, larger shapes
-first, so smaller ones sit on top, and each shape also reaches under the
-neighbors drawn after it, so no hairline seam shows where two shapes meet
-(on photos, 12% closer to the photo, for about a third more path data). *Cut out* gives every shape holes where others sit,
-so none overlaps (for vinyl and screen print layers). Both look the same, and
-both share every edge exactly.
+**Shapes** (Logo, Illustration, Outline art and Poster): *Cut out*, the
+default in every look, traces each edge once and shares it with the shapes
+either side, so neighbors fit exactly and none overlaps (what vinyl and screen
+print layers want). *Stacked* draws each shape whole, one on another: in flat
+art a shape partly hidden behind another is completed (a disc behind a bar
+stays a disc); in Poster larger shapes come first, and each shape reaches
+under the neighbors drawn after it, so no hairline seam shows. Both look the
+same.
 
-**Gradients** (Illustration and Outline art, stacked): soft shading, which a
+**Gradients** (Illustration and Outline art, on by default): soft shading, which a
 palette would split into bands of flat tints, is traced as one shape filled
 with a linear or radial gradient, when the gradient fits it far better than
 a flat color. On a test drawing of a shaded sky, hill and ball that took the
 error from 32.5% of pixels wrong to 0.19%, with 6 shapes instead of 20.
 A shaded shape's color in the palette is its average: replacing that color
-fills the shape flat in the new one. *Cut out* turns gradients off, as
-cutters can only cut flat color.
+fills the shape flat in the new one. Gradients work cut out or stacked;
+turn them off for a cutter, which can only cut flat color (the guide's
+Cricut, laser and screen printing setups do). Your own colors turn them off.
 
 ## Target size
 

@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
 import type { PrepStage } from '../engine/prep'
-import { MAX_OWN_COLORS, PRESETS, canGrayscale, canOwnColors, closesGaps, ownPaletteOf, hasExactShapes, isInk, presetById, toleranceFor, type PresetId, type Settings } from '../engine/presets'
+import { MAX_OWN_COLORS, PRESETS, canGrayscale, canOwnColors, closesGaps, ownPaletteOf, hasExactShapes, hasGradients, isInk, presetById, toleranceFor, type PresetId, type Settings } from '../engine/presets'
 import { addColors, parseColorList } from '../lib/colors'
 import { PipetteIcon } from './IconButton'
 import { Row, useRowOpen } from './Rows'
@@ -270,12 +270,12 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, measured
             </div>
           )}
 
-          {/* Stacked draws shapes whole, one on another (Poster: smaller files; flat art: shapes behind others completed). Cut out is what vinyl and screen print want. */}
+          {/* Cut out (the default) traces each edge once, shared by the shapes either side, which is what vinyl and screen print want. Stacked draws shapes whole, one on another. */}
           {(p === 'photo' || p === 'logo' || p === 'illustration' || p === 'outline') && (
             <div className="space-y-1.5">
               <span className="field-label">Shapes</span>
               <div role="radiogroup" aria-label="Shapes" className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-rule bg-rule">
-                {(['stacked', 'cutout'] as const).map((v) => (
+                {(['cutout', 'stacked'] as const).map((v) => (
                   <button
                     key={v}
                     role="radio"
@@ -289,14 +289,35 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, measured
               </div>
               <p className="field-hint">
                 {settings.shapes === 'stacked'
-                  ? p === 'photo'
-                    ? 'Shapes sit on top of each other. Smallest files.'
-                    : p === 'logo'
-                      ? 'Shapes sit on top of each other, each drawn whole, even where another hides it.'
-                      : 'Shapes sit on top of each other, each drawn whole, and soft shading is one shape with a gradient.'
-                  : p === 'logo' || p === 'photo'
-                    ? 'No shape overlaps another. Use for vinyl cutting and screen print layers.'
-                    : 'No shape overlaps another, and every fill is flat. Use for vinyl cutting and screen print layers.'}
+                  ? 'Shapes sit on top of each other, each drawn whole, even where another hides it.'
+                  : 'Neighbors share one edge, traced once, and no shape overlaps another. Use for vinyl cutting and screen print layers.'}
+              </p>
+            </div>
+          )}
+
+          {hasGradients(p) && (
+            <div className="space-y-1.5">
+              <span className="field-label">Gradients</span>
+              <div role="radiogroup" aria-label="Gradients" className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-rule bg-rule">
+                {([true, false] as const).map((v) => (
+                  <button
+                    key={String(v)}
+                    role="radio"
+                    aria-checked={settings.gradients === v}
+                    disabled={!!ownPaletteOf(settings)}
+                    onClick={() => set('gradients', v)}
+                    className={`py-1.5 text-[13px] disabled:opacity-50 ${settings.gradients === v ? 'bg-paper font-medium text-accent' : 'bg-paper-sunk text-ink hover:bg-paper'}`}
+                  >
+                    {v ? 'On' : 'Off'}
+                  </button>
+                ))}
+              </div>
+              <p className="field-hint">
+                {ownPaletteOf(settings)
+                  ? 'Off with your own colors: a gradient would bring back colors you don’t have.'
+                  : settings.gradients
+                    ? 'Soft shading is one shape with a gradient. Turn off for a cutter, which can only cut flat color.'
+                    : 'Soft shading is split into bands of flat color.'}
               </p>
             </div>
           )}

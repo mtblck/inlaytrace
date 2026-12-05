@@ -96,6 +96,8 @@ export function cleanSettings(raw: unknown): Settings | null {
     smoothing: num(s.smoothing, 0, 3, 1),
     corners: num(s.corners, 0, 180, 45),
     shapes: s.shapes === 'stacked' ? 'stacked' : 'cutout',
+    // Missing (an older client): on with Stacked, as it was then.
+    gradients: typeof s.gradients === 'boolean' ? s.gradients : s.shapes === 'stacked',
     exact: s.exact === true,
     strokeWidth: num(s.strokeWidth, 0, 64, 0),
     merge,

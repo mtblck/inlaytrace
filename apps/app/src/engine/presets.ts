@@ -43,7 +43,10 @@ export type Settings = {
   speckle: number
   smoothing: number
   corners: number
+  /** Cut out (every preset's default) traces each edge once, shared by the shapes either side; stacked draws each shape whole. */
   shapes: 'stacked' | 'cutout'
+  /** Illustration and Outline art: soft shading as one shape with a gradient, in either shapes mode. Off with your own colors. */
+  gradients: boolean
   /** Flat-art presets: draw circles, ellipses, (rounded) rectangles and regular polygons exactly. */
   exact: boolean
   /** Centerline only: the stroke width in px, or 0 to use the width measured from the ink. */
@@ -104,7 +107,8 @@ function defaultsOf(id: PresetId): Preset['defaults'] {
     speckle: p.speckle ?? 0,
     smoothing: smoothingFor(p.tolerance ?? 1),
     corners: p.cornerAngle ?? 45,
-    shapes: p.layers === false ? 'cutout' : 'stacked',
+    shapes: p.layers ? 'stacked' : 'cutout',
+    gradients: !!p.gradients,
     exact: !!p.shapes,
     strokeWidth: 0,
   }
@@ -150,6 +154,9 @@ export const canGrayscale = (id: PresetId) => id === 'photo' || id === 'illustra
 export const canMerge = (id: PresetId) => id === 'logo' || id === 'illustration' || id === 'outline' || id === 'pixel'
 
 /** Tracing to your own colours: the colour presets, whose palettes are picked (Pixel art keeps its exact colours). */
+/** Presets that can draw soft shading as gradients. */
+export const hasGradients = (id: PresetId) => id === 'illustration' || id === 'outline'
+
 export const canOwnColors = (id: PresetId) => id === 'logo' || id === 'illustration' || id === 'outline' || id === 'photo'
 
 /** At most this many of your own colours, as many as the Colours slider allows. */
@@ -197,8 +204,9 @@ export function toTraceOptions(s: Settings, scale = 1): TraceOptions {
   if (s.preset === 'pixel') return colour
   const grey = s.grayscale && canGrayscale(s.preset) && !own ? { grayscale: true } : {}
   if (s.preset === 'photo') return { ...colour, layers: s.shapes === 'stacked', ...grey }
-  // Logo, Illustration and Outline art. Gradients come with layers in Illustration and Outline art; cut out is for cutters, which can't draw them.
-  return { ...colour, layers: s.shapes === 'stacked', ...gaps, ...(s.preset === 'outline' ? { strokes: true } : {}), ...(s.deblur ? { deblur: true } : {}), ...(s.smoothShading ? { smoothShading: true } : {}), ...(s.keepOutlines ? { keepOutlines: true } : {}), ...grey }
+  // Logo, Illustration and Outline art. Gradients are given whenever the preset draws them, so turning them off holds.
+  const shading = hasGradients(s.preset) ? { gradients: s.gradients && !own } : {}
+  return { ...colour, layers: s.shapes === 'stacked', ...shading, ...gaps, ...(s.preset === 'outline' ? { strokes: true } : {}), ...(s.deblur ? { deblur: true } : {}), ...(s.smoothShading ? { smoothShading: true } : {}), ...(s.keepOutlines ? { keepOutlines: true } : {}), ...grey }
 }
 
 /** Pixel art keeps every source pixel; everything else is traced at this size at most. */
