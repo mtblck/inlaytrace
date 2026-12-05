@@ -1483,18 +1483,6 @@ const SPECK_MIN = 6
  */
 const SPECK_NEAR = 0.1
 /**
- * Photos: a small spot that stands out from what's around it, kept whole.
- *
- * Quantized to a couple of dozen clusters, a small spot is a core in its own
- * colour inside a ring of blends with its surroundings, each a speck. Speck
- * by speck the core joined the ring (the nearest colour) and the ring joined
- * what's around, so a bird's eye lost its glint (7 × 9 px in a 1024 px
- * trace) and looked dead. Here a group of touching specks that is itself
- * speck-sized takes the colour of its core, the piece furthest from every
- * larger region beside the group, when that is past GLINT_CONTRAST: one
- * region, which mergeSpecks then keeps as it keeps a letter on paper.
- */
-/**
  * Whether a colour is a blend of two of the colours `around` it: on the way
  * from one to the other, give or take a tenth. A photo's clusters include the
  * blends along its edges, in strips far from the colour on either side; kept
@@ -1512,6 +1500,18 @@ function between(mine: Rgb, around: number[], labs: (Rgb | null)[]) {
 }
 /** A photo's spot stands out from this (OKLab): a jay's eye glint, grey on slate, is 0.25 from the eye. */
 const GLINT_CONTRAST = 0.2
+/**
+ * Photos: a small spot that stands out from what's around it, kept whole.
+ *
+ * Quantized to a couple of dozen clusters, a small spot is a core in its own
+ * colour inside a ring of blends with its surroundings, each a speck. Speck
+ * by speck the core joined the ring (the nearest colour) and the ring joined
+ * what's around, so a bird's eye lost its glint (7 × 9 px in a 1024 px
+ * trace) and looked dead. Here a group of touching specks that is itself
+ * speck-sized takes the colour of its core, the piece furthest from every
+ * larger region beside the group, when that is past GLINT_CONTRAST: one
+ * region, which mergeSpecks then keeps as it keeps a letter on paper.
+ */
 function keepGlints(labels: Int32Array, w: number, h: number, minArea: number, labs: (Rgb | null)[]) {
   if (minArea <= 1) return
   const { comp, compLabel, compArea } = components(labels, w, h, () => true)
