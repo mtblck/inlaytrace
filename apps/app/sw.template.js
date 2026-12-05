@@ -9,6 +9,7 @@
  *   the next visit, and fall back to the cached page offline.
  * - The AI models, runtimes and text fonts (about 24 MB) are cached the first
  *   time they're used, not on install, so nobody downloads them who doesn't use them.
+ *   So are the full-size sample images (about 0.7 MB); their thumbnails are in the shell.
  * - An old version's caches are deleted once the new one takes over.
  */
 const VERSION = '__VERSION__'
@@ -47,7 +48,7 @@ self.addEventListener('fetch', (event) => {
     )
     return
   }
-  const onUse = /\.(onnx|wasm)$/.test(url.pathname) || url.pathname.startsWith(`${BASE}models/`)
+  const onUse = /\.(onnx|wasm)$/.test(url.pathname) || url.pathname.startsWith(`${BASE}models/`) || (url.pathname.startsWith(`${BASE}samples/`) && !url.pathname.endsWith('-thumb.webp'))
   event.respondWith(
     caches.match(req).then(
       (hit) =>

@@ -12,7 +12,7 @@ The built-in sample badge is drawn in code (`apps/app/src/lib/sample.ts`), so it
 shapes are known. `scripts/score.mjs`:
 
 1. Renders the badge at 640 px and saves it as a JPEG at quality 72, exactly as
-   the app's *Try a sample* does.
+   the app's *Try a sample → Simple badge* does.
 2. Traces it with each preset through the app's own code (loaded via Vite).
 3. Renders each SVG back at **4×** and counts the pixels that differ noticeably
    from the clean art, also rendered at 4×. At 1× a wobbly edge or a rounded

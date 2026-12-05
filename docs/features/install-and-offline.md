@@ -19,6 +19,10 @@ What's cached, and when:
 - **The AI models, their runtimes and the text fonts** (*Prepare*, about 13 MB,
   and 11 MB more for *Recognize text*) only the first time you use them, then
   offline from then on. Nobody who doesn't use them downloads them.
+- **The sample images** (*Try a sample*): their thumbnails come with the app;
+  each full-size image (about 0.7 MB for all four) the first time you open it.
+  Offline, one you haven't opened yet says it needs a connection; *Simple
+  badge* is drawn by the app and always works.
 
 Nothing about your images is in this cache: it's the app's files only. Your
 session (the image and edits) is kept separately, as before; see
