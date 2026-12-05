@@ -38,7 +38,7 @@ mode switches to Edit mode.
 | Keys | Does |
 | --- | --- |
 | V | Select: pick, move and scale shapes |
-| A | Nodes: edit one shape's nodes and curves |
+| A | Node select: edit one shape's nodes and curves |
 | M | Mirror |
 | F | Fix in image: open Clean up zoomed on the selected shapes |
 | K | Fill: fill a shape, or the area between shapes, with a color |
@@ -51,15 +51,15 @@ mode switches to Edit mode.
 | E | Eraser: rub out part of the shapes (the selected ones, if any) |
 | C | Knife: drag a line through shapes to cut them in pieces (⇧ for 45°) |
 | Double-click a shape | Edit its nodes (from Select) |
-| Double-click the outline | Add a node there (Nodes) |
+| Double-click the outline | Add a node there (Node select) |
 
 ## Selection (Edit mode)
 
 | Keys | Does |
 | --- | --- |
-| ⌘A | Select all shapes, or all nodes of the shape with Nodes |
+| ⌘A | Select all shapes, or all nodes of the shape with Node select |
 | ⇧ click | Add to or remove from the selection |
-| Drag on empty canvas | Select shapes wholly inside (nodes inside, with Nodes) |
+| Drag on empty canvas | Select shapes wholly inside (nodes inside, with Node select) |
 | ⇧ drag, ⌥ drag | Add to / remove from the selection |
 | Esc | Put the eyedropper away; deselect nodes, then shapes; then go back to Select |
 

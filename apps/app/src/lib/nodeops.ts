@@ -275,3 +275,142 @@ export function simplifySubpaths(subs: Subpath[], tolerance: number): Subpath[] 
     return worst <= 2 * tolerance + 0.25 ? next : s
   })
 }
+
+// ---- Delete a node, keeping the outline ------------------------------------------------
+//
+// Like Illustrator's Delete Anchor Point: the node goes, and the curve between
+// its neighbors is re-fitted to run where the old one ran, instead of the
+// neighbors' handles being left as they were (which pulls the outline away).
+// The neighbors keep their handles' directions, so a smooth neighbor stays
+// smooth and a corner stays a corner; only the handles' lengths are fitted.
+
+/** The direction a cubic leaves its start: its first handle, or the next point that isn't on top of the start. */
+const startTangent = (c: Cubic): Pt => {
+  for (const q of [c[1], c[2], c[3]]) if (dist(q, c[0]) > 1e-9) return norm(sub(q, c[0]))
+  return { x: 0, y: 0 }
+}
+
+/**
+ * One cubic from `a` to `b` through `pts` (in order, ends excluded), leaving
+ * `a` along `ta` and arriving at `b` along `tb` (pointing back out of `b`).
+ * Least squares for the two handle lengths (Schneider's method), with a few
+ * rounds of re-parameterizing each point to its nearest place on the curve.
+ */
+export function fitBetween(a: Pt, ta: Pt, b: Pt, tb: Pt, pts: Pt[]): Cubic {
+  const chord = dist(a, b)
+  const fallback = (): Cubic => [a, add(a, mul(ta, chord / 3)), add(b, mul(tb, chord / 3)), b]
+  if (!pts.length || chord < 1e-9) return fallback()
+  // Chord-length parameters, ends included.
+  const all = [a, ...pts, b]
+  const acc = [0]
+  for (let i = 1; i < all.length; i++) acc.push(acc[i - 1] + dist(all[i - 1], all[i]))
+  const total = acc[acc.length - 1] || 1
+  let u = acc.map((l) => l / total)
+  let best: Cubic = fallback()
+  for (let round = 0; round < 4; round++) {
+    let c00 = 0
+    let c01 = 0
+    let c11 = 0
+    let x0 = 0
+    let x1 = 0
+    for (let i = 0; i < all.length; i++) {
+      const t = u[i]
+      const s = 1 - t
+      const b0 = s * s * s
+      const b1 = 3 * s * s * t
+      const b2 = 3 * s * t * t
+      const b3 = t * t * t
+      const A1 = mul(ta, b1)
+      const A2 = mul(tb, b2)
+      c00 += A1.x * A1.x + A1.y * A1.y
+      c01 += A1.x * A2.x + A1.y * A2.y
+      c11 += A2.x * A2.x + A2.y * A2.y
+      const rest = sub(all[i], add(mul(a, b0 + b1), mul(b, b2 + b3)))
+      x0 += A1.x * rest.x + A1.y * rest.y
+      x1 += A2.x * rest.x + A2.y * rest.y
+    }
+    const det = c00 * c11 - c01 * c01
+    let la = Math.abs(det) > 1e-12 ? (x0 * c11 - x1 * c01) / det : 0
+    let lb = Math.abs(det) > 1e-12 ? (c00 * x1 - c01 * x0) / det : 0
+    // A handle that comes out backwards or vanishingly short isn't a fit; nor is one far longer than the curve.
+    const eps = chord * 1e-3
+    if (!(la > eps && lb > eps) || la > total * 2 || lb > total * 2) la = lb = chord / 3
+    best = [a, add(a, mul(ta, la)), add(b, mul(tb, lb)), b]
+    // Newton step per point toward its nearest place on the new curve.
+    u = u.map((t, i) => {
+      if (i === 0 || i === all.length - 1) return t
+      const [p0, p1, p2, p3] = best
+      const s = 1 - t
+      const q = pointAt(best, t)
+      const d1 = add(add(mul(sub(p1, p0), 3 * s * s), mul(sub(p2, p1), 6 * s * t)), mul(sub(p3, p2), 3 * t * t))
+      const d2 = add(mul(add(sub(p2, mul(p1, 2)), p0), 6 * s), mul(add(sub(p3, mul(p2, 2)), p1), 6 * t))
+      const diff = sub(q, all[i])
+      const num = diff.x * d1.x + diff.y * d1.y
+      const den = d1.x * d1.x + d1.y * d1.y + diff.x * d2.x + diff.y * d2.y
+      const next = Math.abs(den) > 1e-12 ? t - num / den : t
+      return Math.min(1, Math.max(0, next))
+    })
+  }
+  return best
+}
+
+/** A re-fitted stretch: the new handles leaving its first node and arriving at its last. */
+export type Joined = { out: Pt | null; in: Pt | null }
+/** Fits the stretch of outline from `chain[0]` to its last node, the nodes between going away. */
+export type JoinFit = (chain: PathNode[]) => Joined
+
+/** The default join: one cubic fitted to where the old segments ran; no handles if that's a straight line. */
+export const fitJoin: JoinFit = (chain) => {
+  const segs: Cubic[] = []
+  for (let i = 0; i + 1 < chain.length; i++) segs.push(cubicOf(chain[i], chain[i + 1]))
+  const a = chain[0]
+  const b = chain[chain.length - 1]
+  const pts: Pt[] = []
+  segs.forEach((c, k) => {
+    const n = Math.max(4, Math.ceil(cubicLength(c)))
+    for (let j = k ? 0 : 1; j < n; j++) pts.push(pointAt(c, j / n))
+  })
+  const last = segs[segs.length - 1]
+  const ta = startTangent(segs[0])
+  const tb = startTangent([last[3], last[2], last[1], last[0]])
+  const c = fitBetween(a, ta, b, tb, pts)
+  if (isFlat(c) && !a.out && !b.in) return { out: null, in: null }
+  return { out: r3(c[1]), in: r3(c[2]) }
+}
+
+/**
+ * Remove nodes `refs` and re-fit the outline across each gap they leave (see
+ * above). An open path's end node just goes, with the segment to it. A
+ * subpath left with fewer than two nodes is dropped. `join` fits each stretch
+ * (shared edges pass one that reuses a neighbor's fit).
+ */
+export function dissolveNodes(subs: Subpath[], refs: NodeRef[], join: JoinFit = fitJoin): Subpath[] {
+  return subs
+    .map((s, si) => {
+      const gone = new Set(refs.filter((r) => r.sub === si).map((r) => r.index))
+      if (!gone.size) return s
+      const n = s.nodes.length
+      const kept = s.nodes.map((_, i) => i).filter((i) => !gone.has(i))
+      if (kept.length < 2) return { closed: s.closed, nodes: [] }
+      const nodes = new Map(kept.map((i) => [i, { ...s.nodes[i] } as PathNode]))
+      // Each kept node and the next kept one along; a gap between them is re-fitted.
+      const pairs = s.closed ? kept.map((i, k) => [i, kept[(k + 1) % kept.length]] as const) : kept.slice(0, -1).map((i, k) => [i, kept[k + 1]] as const)
+      for (const [i, j] of pairs) {
+        const span = (j - i + n) % n || n
+        if (span === 1) continue
+        const chain: PathNode[] = []
+        for (let k = 0; k <= span; k++) chain.push(s.nodes[(i + k) % n])
+        const f = join(chain)
+        nodes.get(i)!.out = f.out
+        nodes.get(j)!.in = f.in
+      }
+      const out = kept.map((i) => nodes.get(i)!)
+      // An open path's new ends have nothing beyond them.
+      if (!s.closed) {
+        out[0] = { ...out[0], in: null }
+        out[out.length - 1] = { ...out[out.length - 1], out: null }
+      }
+      return { closed: s.closed, nodes: out }
+    })
+    .filter((s) => s.nodes.length >= 2)
+}

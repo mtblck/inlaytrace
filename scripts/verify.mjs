@@ -152,6 +152,8 @@ const near = (a, b, tol = 1.5) => Math.abs(a - b) <= tol
 
 /** Smooth handles: dragging one swings its partner round; Alt bends one alone. */
 async function smoothChecks(page, label) {
+  // Handles show only for selected nodes (and the neighbors' facing handles); select them all to see every one.
+  await page.keyboard.press(`${MOD}+a`)
   // A smooth node whose out-handle has clear space round it on screen.
   const pick = await page.evaluate(() => {
     const at = (el) => {
@@ -203,6 +205,7 @@ async function smoothChecks(page, label) {
   const kept = Math.abs(Math.hypot(a.x, a.y) - Math.hypot(n.x - before.x, n.y - before.y))
   check(Math.hypot(swung.x - before.x, swung.y - before.y) > 2 && cos > 0.999 && kept < 1, `${label}: dragging a smooth handle swings the other round, same length (cos ${cos.toFixed(4)})`)
   await page.keyboard.press(`${MOD}+z`)
+  await page.keyboard.press(`${MOD}+a`)
   await dragOut(true)
   const alone = await inHandle()
   check(Math.hypot(alone.x - before.x, alone.y - before.y) < 0.5, `${label}: with Alt, only the dragged handle moves`)
@@ -243,7 +246,8 @@ async function nodeOpChecks(page, label) {
   check(Math.abs(len1 - len0) / len0 < 0.002, `${label}: adding a node leaves the outline where it was (length ${len0.toFixed(1)} → ${len1.toFixed(1)})`)
   await page.keyboard.press(`${MOD}+z`)
 
-  // A corner (a node with no handles) and a curved node (one with both).
+  // A corner (a node with no handles) and a curved node (one with both), read with every node selected so every handle shows.
+  await page.keyboard.press(`${MOD}+a`)
   const keys = await page.locator('[data-node]').evaluateAll((els) => els.map((e) => e.dataset.node))
   const isClear = async (key) => {
     const b = await page.locator(`[data-node="${key}"]`).boundingBox()
@@ -304,6 +308,19 @@ async function nodeOpChecks(page, label) {
     await page.keyboard.press(`${MOD}+z`)
   } else if (label === 'sample') check(false, 'sample: a clear curved node for Sharpen')
   else console.log(`         ${label}: no clear curved node; skipping Sharpen`)
+  if (curved) {
+    // One node selected: its own two handles and at most one facing handle from each neighbor.
+    await press(curved)
+    const shown = await page.locator('[data-handle]').count()
+    check((await handlesOf(curved)) === 2 && shown <= 4, `${label}: selecting a node shows its handles and its neighbors' facing ones (${shown})`)
+    // Delete re-fits the curve across the node: one node fewer, the outline about where it was.
+    const before = await nodes()
+    await page.keyboard.press('Delete')
+    const len2 = await outlineLength()
+    if ((await page.locator('[data-node-note]').innerText()).includes('where shapes meet')) console.log(`         ${label}: that node is where shapes meet, so Delete kept it`)
+    else check((await nodes()) === before - 1 && Math.abs(len2 - len0) / len0 < 0.03, `${label}: deleting a smooth node re-fits the curve (outline ${len0.toFixed(1)} → ${len2.toFixed(1)})`)
+    await page.keyboard.press(`${MOD}+z`)
+  }
   check((await page.locator('[data-outline-hit]').getAttribute('d')) === d0, `${label}: undo puts the shape back exactly after the node operations`)
 }
 
@@ -499,7 +516,7 @@ async function selectChecks(page, label, id, n) {
 
   // Double-click goes into the shape's nodes.
   await page.mouse.dblclick(at.x, at.y)
-  check((await page.getByRole('radio', { name: 'Nodes' }).getAttribute('aria-checked')) === 'true' && (await page.locator('[data-node]').count()) > 0, `${label}: double-clicking a shape edits its nodes`)
+  check((await page.getByRole('radio', { name: 'Node select' }).getAttribute('aria-checked')) === 'true' && (await page.locator('[data-node]').count()) > 0, `${label}: double-clicking a shape edits its nodes`)
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await page.keyboard.press('v')
@@ -522,7 +539,7 @@ async function editorChecks(page, label, n) {
 
   // Select the largest shape with the Nodes tool by clicking its hit target, then drag a node.
   await page.keyboard.press('a')
-  check((await page.getByRole('radio', { name: 'Nodes' }).getAttribute('aria-checked')) === 'true', `${label}: A picks the Nodes tool`)
+  check((await page.getByRole('radio', { name: 'Node select' }).getAttribute('aria-checked')) === 'true', `${label}: A picks Node select`)
   const hits = page.locator('path[data-path-id]')
   let best = 0
   let bestArea = -1
@@ -654,12 +671,12 @@ check((await page.locator('[data-rail]').count()) === 0, 'Trace mode has no tool
 await page.getByRole('tab', { name: /Edit/ }).click()
 check(await viewIs('Vector'), 'starting to edit switches to Vector, hiding the original')
 const rail = page.locator('[data-rail]')
-check((await rail.getByRole('radio').count()) === 8 && (await rail.getByRole('button', { name: 'Undo' }).count()) === 0, 'Edit mode shows the tool rail: Select, Nodes, Mirror, Fill, Pen, Shape, Eraser and Knife')
+check((await rail.getByRole('radio').count()) === 8 && (await rail.getByRole('button', { name: 'Undo' }).count()) === 0, 'Edit mode shows the tool rail: Select, Node select, Mirror, Fill, Pen, Shape, Eraser and Knife')
 // The mode bar: the modes, then Split/Difference/Vector, then Undo and Redo.
 const modeBar = page.locator('[data-workspace]')
 check((await modeBar.getByRole('radiogroup', { name: 'Compare' }).count()) === 1 && (await modeBar.getByRole('group', { name: 'History' }).getByRole('button', { name: 'Undo' }).count()) === 1, 'the mode bar holds the compare views and Undo and Redo')
-await rail.getByRole('radio', { name: 'Nodes' }).click()
-check((await page.locator('#panel-edit h2').first().innerText()) === 'Nodes', 'the panel follows the rail’s tool')
+await rail.getByRole('radio', { name: 'Node select' }).click()
+check((await page.locator('#panel-edit h2').first().innerText()) === 'Node select', 'the panel follows the rail’s tool')
 // Leaving Edit puts its tools away: back on Select, nothing selected, so Delete can't act unseen.
 await page.keyboard.press(`${MOD}+a`)
 const shapesBefore = await page.locator('path[data-path-id]').count()
@@ -669,7 +686,7 @@ check((await page.locator('[data-rail]').count()) === 0 && (await page.locator('
 await page.keyboard.press('Delete')
 check((await page.locator('path[data-path-id]').count()) === shapesBefore, 'Delete in Trace mode removes nothing')
 await page.getByRole('tab', { name: /Edit/ }).click()
-check((await rail.getByRole('radio', { name: 'Select' }).getAttribute('aria-checked')) === 'true', 'coming back to Edit starts on Select')
+check((await rail.getByRole('radio', { name: 'Select', exact: true }).getAttribute('aria-checked')) === 'true', 'coming back to Edit starts on Select')
 await page.getByRole('radio', { name: 'Split' }).click()
 await page.getByRole('tab', { name: /Trace/ }).click()
 await page.getByRole('tab', { name: /Edit/ }).click()

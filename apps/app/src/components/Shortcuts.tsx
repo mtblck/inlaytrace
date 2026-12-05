@@ -49,7 +49,7 @@ export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row
     title: 'Tools',
     rows: [
       { keys: ['V'], does: 'Select: pick, move and scale shapes' },
-      { keys: ['A'], does: 'Nodes: edit one shape’s nodes and curves' },
+      { keys: ['A'], does: 'Node select: edit one shape’s nodes and curves' },
       { keys: ['M'], does: 'Mirror' },
       { keys: ['F'], does: 'Fix in image: open Clean up zoomed on the selected shapes' },
       { keys: ['K'], does: 'Fill: fill a shape, or the area between shapes, with a color' },
@@ -60,16 +60,16 @@ export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row
       { keys: [`${SHIFT} drag`, `${ALT} drag`], does: 'Shape: square, circle or 45° line / draw from the center' },
       { keys: ['E'], does: 'Eraser: rub out part of the shapes (the selected ones, if any)' },
       { keys: ['C'], does: 'Knife: drag a line through shapes to cut them in pieces' },
-      { keys: ['Double-click'], does: 'Edit a shape’s nodes (Select); add a node on the outline (Nodes)' },
+      { keys: ['Double-click'], does: 'Edit a shape’s nodes (Select); add a node on the outline (Node select)' },
     ],
   },
   {
     mode: 'Edit mode',
     title: 'Selection',
     rows: [
-      { keys: [`${MOD} A`], does: 'Select all shapes, or all nodes with Nodes' },
+      { keys: [`${MOD} A`], does: 'Select all shapes, or all nodes with Node select' },
       { keys: [`${SHIFT} click`], does: 'Add to or remove from the selection' },
-      { keys: ['Drag on empty canvas'], does: 'Select shapes the box touches (or nodes, with Nodes)' },
+      { keys: ['Drag on empty canvas'], does: 'Select shapes the box touches (or nodes, with Node select)' },
       { keys: [`${MOD} drag`], does: 'Select only shapes wholly inside the box' },
       { keys: [`${SHIFT} drag`, `${ALT} drag`], does: 'Add to / remove from the selection' },
       { keys: ['Esc'], does: 'Put the eyedropper away; deselect nodes, then shapes; back to Select' },

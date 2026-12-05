@@ -28,10 +28,12 @@ export type ToolBarProps = {
   mirroring: boolean
   onMirror: () => void
   onMore: () => void
+  /** Node select: how many nodes are picked on the shape being edited (null: no shape), and what to do with them. */
+  nodes?: { shape: boolean; selected: number; onDelete: () => void; onOp: (op: 'smooth' | 'sharpen') => void }
 }
 
-/** The tools that have a bar. Knife has nothing to set, and Select and Nodes work on what's selected. */
-export const hasToolBar = (tool: Tool) => tool === 'pen' || tool === 'shape' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
+/** The tools that have a bar. Knife has nothing to set, and Select works on what's selected; Node select's bar acts on the picked nodes. */
+export const hasToolBar = (tool: Tool) => tool === 'nodes' || tool === 'pen' || tool === 'shape' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
 
 /** A small number box that keeps what you type while it has focus and applies each valid number. */
 function Num(p: { label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; id: string }) {
@@ -99,7 +101,24 @@ export function ToolBar(p: ToolBarProps) {
           <span className="num min-w-0 truncate">{p.colour}</span>
         </>
       )}
-      {p.tool === 'erase' && <Num id="bar-eraser" label="Eraser width" value={p.eraserWidth} min={1} max={500} step={1} onChange={p.onEraserWidth} />}
+      {p.tool === 'nodes' &&
+        p.nodes &&
+        (p.nodes.selected ? (
+          <>
+            <button className="btn h-8 shrink-0 px-2.5" onClick={p.nodes.onDelete} title="Take the node out and re-fit the curve across it" data-bar-delete-node="">
+              {p.nodes.selected === 1 ? 'Delete node' : `Delete ${p.nodes.selected}`}
+            </button>
+            <button className="btn h-8 shrink-0 px-2.5" onClick={() => p.nodes!.onOp('smooth')}>
+              Smooth
+            </button>
+            <button className="btn h-8 shrink-0 px-2.5" onClick={() => p.nodes!.onOp('sharpen')}>
+              Sharpen
+            </button>
+          </>
+        ) : (
+          <span className="min-w-0 truncate text-ink-muted">{p.nodes.shape ? 'Tap a node to show its handles' : 'Tap a shape to show its nodes'}</span>
+        ))}
+            {p.tool === 'erase' && <Num id="bar-eraser" label="Eraser width" value={p.eraserWidth} min={1} max={500} step={1} onChange={p.onEraserWidth} />}
       {p.tool === 'mirror' && p.axis && (
         <button className="btn btn-primary h-8 min-w-0 truncate px-3" onClick={p.onMirror} disabled={p.mirroring}>
           {p.mirroring ? 'Mirroring…' : actionLabel(p.axis)}

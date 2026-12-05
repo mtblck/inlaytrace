@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { CUT_COLOR, type ShownPath } from '../lib/doc'
 import type { StickerShapes } from '../lib/sticker'
 import { turnRadius, turnSlice, type Axis } from '../lib/mirror'
-import { isSmooth, parsePath, type NodePart, type NodeRef, type Pt, type Subpath } from '../lib/pathdata'
+import { isSmooth, parsePath, type NodePart, type NodeRef, type PathNode, type Pt, type Subpath } from '../lib/pathdata'
 import { angleAt, HANDLE_SET, handlePoint, hasRef, normRect, pathBounds, rotateAbout, scaleFromHandle, translate, union, type Affine, type Box, type Handle, type MarqueeHow } from '../lib/transform'
 import type { Gradient } from '../lib/svg'
 import { DrawLayer, type DrawLayerProps } from './DrawLayer'
@@ -76,6 +76,10 @@ type Props = {
 const NODE_PX = 7
 const HANDLE_PX = 3
 const HIT_PX = 10
+/** A fingertip's reach around a node or handle: about 40 px across, near the 44 px touch-target guideline. */
+const TOUCH_HIT_PX = 20
+/** Whether the main pointer is a finger, so nodes and handles take a bigger reach. */
+const coarsePointer = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
 /** Bounding-box handles: a square this size on screen. */
 const BOX_PX = 8
 /** How far above the box the rotate handle sits, on screen. */
@@ -87,7 +91,6 @@ const DRAG_PX = 3
 const TAP_PX = 10
 /** Holding a finger still this long, in ms, hands the press to the tool, as a mouse press would (a marquee, a move). */
 const HOLD_MS = 450
-const HANDLES = ['in', 'out'] as const
 /** Beyond this many nodes the overlay is skipped: drawing them costs seconds and shows nothing legible. */
 export const MAX_OVERLAY_NODES = 20_000
 
@@ -461,7 +464,34 @@ export function Canvas(props: Props) {
   const selected = tool === 'nodes' ? (selectedPaths.find((p) => p.id === props.selectedIds[0]) ?? null) : null
   const box = useMemo(() => (tool === 'select' && selectedPaths.length ? union(selectedPaths.map((p) => pathBounds(p.d))) : null), [tool, selectedPaths])
   const selectedSubs = useMemo<Subpath[]>(() => (selected ? parsePath(selected.d) : []), [selected])
+  const hit = useMemo(() => (coarsePointer() ? TOUCH_HIT_PX : HIT_PX), [])
   const nodeList = useMemo(() => selectedSubs.flatMap((s, sub) => s.nodes.map((n, index) => ({ ref: { sub, index }, n }))), [selectedSubs])
+  // Handles show for the selected nodes, and the neighbors' handles on the
+  // segments either side of them (as in Illustrator): those are what bend the
+  // curves through a selected node. Every handle of a traced outline at once
+  // would bury the nodes.
+  const handleList = useMemo(() => {
+    const out: { ref: NodeRef; n: PathNode; part: 'in' | 'out'; at: Pt }[] = []
+    const seen = new Set<string>()
+    const push = (sub: number, index: number, part: 'in' | 'out') => {
+      const n = selectedSubs[sub]?.nodes[index]
+      const at = n?.[part]
+      const k = `${sub}:${index}:${part}`
+      if (!n || !at || seen.has(k)) return
+      seen.add(k)
+      out.push({ ref: { sub, index }, n, part, at })
+    }
+    for (const r of props.selectedNodes) {
+      const s = selectedSubs[r.sub]
+      if (!s?.nodes[r.index]) continue
+      const len = s.nodes.length
+      push(r.sub, r.index, 'in')
+      push(r.sub, r.index, 'out')
+      if (r.index > 0 || s.closed) push(r.sub, (r.index - 1 + len) % len, 'out')
+      if (r.index < len - 1 || s.closed) push(r.sub, (r.index + 1) % len, 'in')
+    }
+    return out
+  }, [selectedSubs, props.selectedNodes])
   // Nodes per path, cached by path data: during a drag only one path changes,
   // so only that one is parsed again.
   const nodeCache = useRef(new Map<string, Pt[]>())
@@ -602,7 +632,9 @@ export function Canvas(props: Props) {
       // Pressing one of several selected nodes keeps them all, so they drag
       // together; a plain click (no drag) then narrows to this one.
       else reselect = props.selectedNodes.length > 1
-    } else if (!already) props.onSelectNodes([ref], 'set')
+    }
+    // A handle bends its curve and leaves the node selection alone: the handles
+    // on show are the selected nodes', so picking the neighbor would swap them.
     const p = toSvg(e) ?? at
     startDrag(e, { kind: 'node', ref, part, grab: { x: at.x - p.x, y: at.y - p.y }, origin: at, from: { x: e.clientX, y: e.clientY }, moved: false, smooth: part !== 'anchor' && isSmooth(node), reselect })
   }
@@ -809,38 +841,29 @@ export function Canvas(props: Props) {
                     if (p) props.onAddNode(p)
                   }}
                 />
-                {nodeList.map(({ ref, n }) =>
-                  HANDLES.map((part) => {
-                    const hnd = n[part]
-                    return hnd && <circle key={`h${ref.sub}:${ref.index}:${part}`} cx={hnd.x} cy={hnd.y} r={HIT_PX * unit} fill="transparent" onPointerDown={(e) => grabNode(e, ref, part, hnd, n)} style={{ cursor: 'grab' }} />
-                  }),
-                )}
-                {nodeList.map(({ ref, n }) => (
-                  <circle key={`a${ref.sub}:${ref.index}`} cx={n.x} cy={n.y} r={HIT_PX * unit} fill="transparent" onPointerDown={(e) => grabNode(e, ref, 'anchor', n, n)} style={{ cursor: 'move' }} />
+                {handleList.map(({ ref, n, part, at: hnd }) => (
+                  <circle key={`h${ref.sub}:${ref.index}:${part}`} cx={hnd.x} cy={hnd.y} r={hit * unit} fill="transparent" onPointerDown={(e) => grabNode(e, ref, part, hnd, n)} style={{ cursor: 'grab' }} />
                 ))}
-                {nodeList.map(({ ref, n }) =>
-                  HANDLES.map((part) => {
-                    const hnd = n[part]
-                    if (!hnd) return null
-                    return (
-                      <g key={`v${ref.sub}:${ref.index}:${part}`}>
-                        <line x1={n.x} y1={n.y} x2={hnd.x} y2={hnd.y} stroke="var(--c-accent)" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />
-                        <circle
-                          cx={hnd.x}
-                          cy={hnd.y}
-                          r={HANDLE_PX * unit}
-                          fill="var(--c-paper)"
-                          stroke="var(--c-accent)"
-                          strokeWidth={1}
-                          vectorEffect="non-scaling-stroke"
-                          data-handle={`${ref.sub}:${ref.index}:${part}`}
-                          style={{ cursor: 'grab' }}
-                          onPointerDown={(e) => grabNode(e, ref, part, hnd, n)}
-                        />
-                      </g>
-                    )
-                  }),
-                )}
+                {nodeList.map(({ ref, n }) => (
+                  <circle key={`a${ref.sub}:${ref.index}`} cx={n.x} cy={n.y} r={hit * unit} fill="transparent" onPointerDown={(e) => grabNode(e, ref, 'anchor', n, n)} style={{ cursor: 'move' }} />
+                ))}
+                {handleList.map(({ ref, n, part, at: hnd }) => (
+                  <g key={`v${ref.sub}:${ref.index}:${part}`}>
+                    <line x1={n.x} y1={n.y} x2={hnd.x} y2={hnd.y} stroke="var(--c-accent)" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                    <circle
+                      cx={hnd.x}
+                      cy={hnd.y}
+                      r={HANDLE_PX * unit}
+                      fill="var(--c-paper)"
+                      stroke="var(--c-accent)"
+                      strokeWidth={1}
+                      vectorEffect="non-scaling-stroke"
+                      data-handle={`${ref.sub}:${ref.index}:${part}`}
+                      style={{ cursor: 'grab' }}
+                      onPointerDown={(e) => grabNode(e, ref, part, hnd, n)}
+                    />
+                  </g>
+                ))}
                 {nodeList.map(({ ref, n }) => {
                   const isSel = hasRef(props.selectedNodes, ref)
                   return (

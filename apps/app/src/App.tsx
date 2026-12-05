@@ -51,7 +51,7 @@ import { BucketFields, ShapesList, StyleFields, type ShapeFlag, type StylePatch 
 import { bucketFill } from './lib/bucket'
 import { addShape, SHAPE_DEFAULT, type ShapeKind, type ShapeSettings } from './lib/draw'
 import { eraseDoc, knifeDoc } from './lib/cut'
-import { followShared, simplifyShared } from './lib/shared'
+import { dissolveShared, followShared, simplifyShared } from './lib/shared'
 import { groupByObject, objectFiles } from './lib/objects'
 import { alignMoves, distributeMoves, type AlignHow, type DistributeHow } from './lib/align'
 import { SNAP_DEFAULT, type SnapSettings } from './lib/snap'
@@ -63,8 +63,8 @@ const DRAW_COLOUR = 'draw-colour'
 /** Clean up's tool keys. */
 const CLEAN_KEYS = { c: 'crop', l: 'straighten', b: 'brush', e: 'eraser', d: 'despeckle', j: 'heal', g: 'fill', w: 'wand', k: 'keep', r: 'remove' } as const satisfies Record<string, CleanTool>
 import { loadPaper } from './lib/paper'
-import { deleteNodes, moveHandle, moveNode, moveNodes, parsePath, serializePath, nodeCount, type NodePart, type NodeRef, type Pt } from './lib/pathdata'
-import { addNode, nearestOnPath, roundNode, sharpenNode, simplifySubpaths, smoothNode } from './lib/nodeops'
+import { moveHandle, moveNode, moveNodes, parsePath, serializePath, nodeCount, type NodePart, type NodeRef, type Pt } from './lib/pathdata'
+import { addNode, dissolveNodes, nearestOnPath, roundNode, sharpenNode, simplifySubpaths, smoothNode } from './lib/nodeops'
 import { allRefs, boxToBox, rotateAbout, hasRef, nodesInRect, pathBounds, pathsInRect, transformShape, translate, union, type Affine, type Box, type MarqueeHow } from './lib/transform'
 import { usePersisted } from './lib/persisted'
 import { bounds, effective, fromSlider, snap, step, toSlider, type Zoom } from './lib/zoom'
@@ -241,6 +241,8 @@ export default function App() {
   useEffect(() => setDockNote(null), [selectedIds, workMode])
   /** Nodes selected in the shape the Nodes tool is editing (the first selected shape). */
   const [selectedNodes, setSelectedNodes] = useState<NodeRef[]>([])
+  /** Why Delete kept some nodes (where shapes meet); cleared when you pick nodes again. */
+  const [nodeNote, setNodeNote] = useState<string | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   /** The eyedropper is armed for an ink (its traced hex) or the background. */
   const [picking, setPicking] = useState<{ target: string } | null>(null)
@@ -870,6 +872,7 @@ export default function App() {
     [startEditing],
   )
   const selectNodes = useCallback((refs: NodeRef[], how: SelectMode) => {
+    setNodeNote(null)
     setSelectedNodes((cur) => {
       if (how === 'set') return refs
       if (how === 'subtract') return cur.filter((r) => !hasRef(refs, r))
@@ -1272,22 +1275,37 @@ export default function App() {
   const deleteSelection = useCallback(() => {
     if (!selectedPaths.length) return
     if (tool === 'nodes' && selectedNodes.length && editing) {
+      // Like Illustrator's Delete Anchor Point: the curve between the neighbors is
+      // re-fitted, so the outline stays closed and close to where it ran. On a shared
+      // edge the neighbor loses the same node; one where shapes meet stays.
       const id = editing.id
       const refs = selectedNodes
+      let kept: NodeRef[] = []
       editDoc((d) => {
         const p = d.paths.find((x) => x.id === id)
         if (!p) return d
-        const subs = deleteNodes(parsePath(p.d), refs)
+        if (shareEdges) {
+          const r = dissolveShared(d, id, refs, lockedSet)
+          kept = r.kept
+          return r.doc
+        }
+        const subs = dissolveNodes(parsePath(p.d), refs)
         return subs.length ? replacePath(d, id, serializePath(subs)) : deletePath(d, id)
       })
-      setSelectedNodes([])
+      setSelectedNodes(kept)
+      const them = kept.length === 1 ? 'it' : 'them'
+      setNodeNote(
+        kept.length
+          ? `${kept.length === 1 ? 'That node is' : `${kept.length} nodes are`} where shapes meet, so deleting ${them} would open a gap. Turn off “Move shared edges with neighbors” to delete ${them} anyway.`
+          : null,
+      )
     } else {
       const ids = new Set(selectedPaths.map((p) => p.id))
       editDoc((d) => ({ ...d, paths: d.paths.filter((p) => !ids.has(p.id)) }))
       setSelectedIds([])
       setSelectedNodes([])
     }
-  }, [editDoc, selectedPaths, selectedNodes, tool, editing])
+  }, [editDoc, selectedPaths, selectedNodes, tool, editing, shareEdges, lockedSet])
 
   const moveAxis = (a: Axis) => {
     axisTouched.current = true
@@ -2176,6 +2194,7 @@ export default function App() {
                       mirroring={mirroring}
                       onMirror={mirror}
                       onMore={() => reveal('#panel-edit')}
+                      nodes={{ shape: !!editing, selected: selectedNodes.length, onDelete: deleteSelection, onOp: (op) => nodeOp(op) }}
                     />
                   )}
                 </div>
@@ -2356,6 +2375,7 @@ export default function App() {
                 onNodeOp={nodeOp}
                 shareEdges={shareEdges}
                 onShareEdges={setShareEdges}
+                nodeNote={nodeNote}
                 selectionNodes={nodesOfSelection}
                 simplifyPreview={simplifyPreview}
                 onSimplify={simplifySelection}

@@ -28,7 +28,7 @@ for a traced image, not an opened SVG). The two buttons on each side of it follo
 | Mode | Left | Right |
 | --- | --- | --- |
 | Trace | *Image* (the file, Replace, Start over, Prepare), *Type* (the presets) | *Tune* (Adjust, Target size), *Export* (every format) |
-| Edit | *Select* (and Mirror), *Nodes* | *Combine* (jumps to the Combine buttons for the selected shapes), *Draw* (Pen, Shape, Fill, Eraser, Knife) |
+| Edit | *Select* (and Mirror), *Nodes* (Node select; its bar has Delete node, Smooth and Sharpen) | *Combine* (jumps to the Combine buttons for the selected shapes), *Draw* (Pen, Shape, Fill, Eraser, Knife) |
 | Clean up | *Crop* (and Straighten), *Brush* (and Fill, Heal, Despeckle) | *Erase* (Eraser, Magic wand, Keep, Remove), *Levels* (jumps to Levels and Threshold) |
 
 A button with a small arrow holds more than one tool. Tap it to pick its

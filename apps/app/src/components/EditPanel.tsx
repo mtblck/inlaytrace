@@ -67,6 +67,8 @@ type Props = {
   onNodeOp: (op: 'smooth' | 'sharpen' | 'round', radius?: number) => void
   /** Shared edges (#212): whether a node moved on an edge two shapes share moves in both. */
   shareEdges?: boolean
+  /** Why Delete left some selected nodes (shapes meet there). */
+  nodeNote?: string | null
   onShareEdges?: (on: boolean) => void
   /** Nodes in the selected shapes now, and after simplifying at a tolerance; null when too many shapes to count instantly. */
   selectionNodes: number | null
@@ -152,8 +154,9 @@ export function EditPanel(p: Props) {
           {p.selection ? (
             <>
               <p className="field-hint">
-                Drag a square to move a node, a dot to bend its curve; the other handle follows on smooth nodes (hold ⌥ to bend one on its own). Drag round nodes to
-                select several; double-click the outline to add one. {p.selection.nodes} nodes{p.selection.selectedNodes > 1 ? `, ${p.selection.selectedNodes} selected` : ''}.
+                Click a node to select it and show its handles. Drag a square to move a node, a dot to bend its curve; the other handle follows on smooth nodes (hold ⌥
+                to bend one on its own). Drag around nodes to select several; double-click the outline to add one. Deleting a node re-fits the curve across it.{' '}
+                {p.selection.nodes} nodes{p.selection.selectedNodes > 1 ? `, ${p.selection.selectedNodes} selected` : ''}.
               </p>
               {p.selection.selectedNodes > 0 && <NodeActions count={p.selection.selectedNodes} onOp={p.onNodeOp} />}
               {p.onShareEdges && (
@@ -166,9 +169,12 @@ export function EditPanel(p: Props) {
               <button className="btn w-full" onClick={p.onDeleteSelection}>
                 {p.selection.selectedNodes === 0 ? 'Delete shape' : p.selection.selectedNodes === 1 ? 'Delete node' : `Delete ${p.selection.selectedNodes} nodes`}
               </button>
+              <p className="field-hint text-ink" role="status" data-node-note="">
+                {p.nodeNote ?? ''}
+              </p>
             </>
           ) : (
-            <p className="field-hint">Click a shape to show its nodes. Esc to deselect.</p>
+            <p className="field-hint">Click a shape to show its nodes, then a node to show its handles. Esc to deselect.</p>
           )}
         </div>
       )}

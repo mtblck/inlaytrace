@@ -7,7 +7,7 @@ order: 4
 Edit mode, from the *Trace · Edit* switch above the canvas (on a phone, *Modes*
 in the dock). Its tools are in the rail beside the canvas
 (in the dock, on a phone: see [On a phone](on-a-phone.md)): *Select* (V) for whole
-shapes, *Nodes* (A) for one shape's outline, *Mirror* (M), *Fill* (K), *Pen* (P), *Shape* (U), *Eraser* (E) and *Knife* (C), then *Undo* and
+shapes, *Node select* (A, grouped with Select) for one shape's nodes and curves, *Mirror* (M), *Fill* (K), *Pen* (P), *Shape* (U), *Eraser* (E) and *Knife* (C), then *Undo* and
 *Redo*. The panel (on the right; below the canvas on a phone) shows the chosen tool's settings, then the
 colors. Selecting a shape from the canvas switches to Edit mode; going back
 to Trace mode deselects and puts the tool back to Select.
@@ -249,15 +249,20 @@ Hidden and locked are editing state only: both still export, as usual. They
 undo like any edit and are saved with the session. They're kept by shape, so,
 like a shape edit, the first one detaches the drawing from the trace.
 
-## Nodes: move nodes and bend curves
+## Node select: move nodes and bend curves
 
-Click a shape to show its nodes and handles.
+The hollow arrow under Select, like Illustrator's Direct Selection. Click a
+shape to show its nodes, then a node to show its handles: the node's own two,
+and the facing handle of each neighbor, which together shape the curves through
+it. Handles of nodes you haven't selected stay hidden, so a traced outline's
+hundreds of handles don't bury its nodes.
 
 - **Squares are nodes.** Drag one to move it; its handles move with it. ⇧-click
   adds nodes to the selection, and dragging any selected node moves them all.
 - **Drag on the shape or empty canvas** to draw a marquee round nodes. ⇧ adds,
   ⌥ removes, ⌘/Ctrl + A selects every node of the shape.
-- **Dots are handles.** Drag one to bend the curve on that side. On a *smooth*
+- **Dots are handles.** Drag one to bend the curve on that side; the node
+  selection stays as it is. On a *smooth*
   node (its two handles in line, within 10°) the other handle swings round to
   stay opposite, keeping its own length, so the curve stays smooth through the
   node. Hold ⌥ to bend one handle on its own. A corner's handles always move
@@ -279,10 +284,10 @@ Inlay traces each boundary between two colors once, so neighboring shapes
 share the very same edge, and they tile with no gap. Editing keeps it that
 way: moving a node or bending a handle on a shared edge moves the neighbor's
 copy too, and a node where three shapes meet moves in all three. Smooth,
-Sharpen and the arrow keys follow the same rule. Locked shapes keep their edge.
+Sharpen, Delete and the arrow keys follow the same rule. Locked shapes keep their edge.
 
 To reshape one side only (pulling a shape away from its neighbor on
-purpose), untick *Move shared edges with neighbors* in the Nodes panel. It
+purpose), untick *Move shared edges with neighbors* in the Node select panel. It
 also turns off edge-by-edge Simplify.
 
 A press only becomes a drag after 3 px of movement, so clicking a node selects
@@ -292,7 +297,10 @@ jumping to it. A whole drag is one undo step.
 Nodes, handles and their invisible hit targets are drawn in layers: hit targets
 underneath, visible handles above them, visible nodes on top. A neighbor's
 larger target can never take the press from the node under your pointer.
-Everything stays the same size on screen at any zoom.
+Everything stays the same size on screen at any zoom. On a touchscreen each
+node and handle answers to a fingertip about 40 px across, and the tool bar at
+the foot of the canvas has *Delete node*, *Smooth* and *Sharpen* for the nodes
+you've tapped.
 
 ## Fix in image (F)
 
@@ -306,9 +314,18 @@ See [Clean up](clean-up.md).
 
 Delete or Backspace (or the button in the panel) removes what's selected:
 
-- With the Nodes tool and nodes selected, those nodes. The curve closes up using
-  the neighbors' handles. A subpath left with one node disappears, and a shape
-  left with none is deleted.
+- With Node select and nodes selected, those nodes, without breaking the
+  outline (like Illustrator's Delete Anchor Point). The curve between the
+  nodes either side is re-fitted to run where the old curves ran: those nodes
+  keep their handles' directions, so a smooth one stays smooth and a corner
+  stays a corner, and only the handles' lengths change. A run of selected
+  nodes is replaced by one curve. An open line's end node just goes. A subpath
+  left with one node disappears, and a shape left with none is deleted.
+- On an edge shared with a neighbor, the neighbor loses the same node and gets
+  the same curve, so they still meet. A node where the neighbor changes (three
+  shapes meet there, or the shared edge ends) stays, with a note in the panel:
+  deleting it would open a gap. Untick *Move shared edges with neighbors* to
+  delete it anyway.
 - Otherwise, the selected shapes.
 
 ## How it works
