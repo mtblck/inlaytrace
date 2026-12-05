@@ -81,7 +81,11 @@ describe('lineInk (linesOnly)', () => {
   }
 
   it('keeps a line along the edge of the image', () => {
-    const data = stripes(200, 200, [0, 40, 80, 120, 160].map((x) => [x, 4, 0] as [number, number, number]))
+    const data = stripes(
+      200,
+      200,
+      [0, 40, 80, 120, 160].map((x) => [x, 4, 0] as [number, number, number]),
+    )
     const found = lineInk(data, 200, 200)!
     expect(inkIn(found.rgba, 200, 0, 0, 4, 200)).toBe(4 * 200)
     expect(inkIn(found.rgba, 200, 40, 0, 44, 200)).toBe(4 * 200)
@@ -93,5 +97,26 @@ describe('lineInk (linesOnly)', () => {
     const found = lineInk(stripes(200, 200, lines), 200, 200)!
     expect(inkIn(found.rgba, 200, 16, 0, 19, 200)).toBe(3 * 200)
     expect(inkIn(found.rgba, 200, 14, 0, 16, 200)).toBe(0)
+  })
+
+  it('finds the same lines on an image past the search size (searched on a shrunk copy)', () => {
+    // 2051 px wide (shrunk by 3, a partial block at the right edge): 8 px lines every 120 px, and a dark fill 300 px wide.
+    const width = 2051
+    const height = 300
+    const lines: [number, number, number][] = []
+    for (let x = 40; x < 1500; x += 120) lines.push([x, 8, 0])
+    lines.push([1600, 300, 60])
+    const data = stripes(width, height, lines)
+    const found = lineInk(data, width, height)!
+    expect(found).not.toBeNull()
+    // Every line whole and no wider; the fill left out.
+    for (let x = 40; x < 1500; x += 120) {
+      expect(inkIn(found.rgba, width, x, 0, x + 8, height)).toBe(8 * height)
+      expect(inkIn(found.rgba, width, x + 9, 0, x + 12, height)).toBe(0)
+    }
+    expect(inkIn(found.rgba, width, 1620, 0, 1880, height)).toBe(0)
+    // The radius, scaled back from the copy, covers half the line.
+    expect(found.radius).toBeGreaterThanOrEqual(4)
+    expect(found.radius % 3).toBe(0)
   })
 })
