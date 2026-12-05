@@ -1265,6 +1265,38 @@ if (process.env.FIXTURE) {
   await ep.close()
 }
 
+// ---- Separate areas: an SVG's compound path opens as a shape per area; Break apart splits one ----
+{
+  const bp = await newPage({ width: 1440, height: 900 })
+  await bp.goto(url)
+  // One path, two squares far apart (as SVGO's mergePaths used to write a trace's same-colored neighbors).
+  const file = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><path d="M20 20H50V50H20ZM150 60H180V90H150Z" fill="#aa1111"/></svg>'
+  await bp.locator('input[type=file]').setInputFiles({ name: 'merged.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
+  await bp.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  const shapes = bp.locator('path[data-path-id]')
+  check((await shapes.count()) === 2, `a path of two separate squares opens as two shapes (${await shapes.count()})`)
+  const sheet = await bp.locator('svg[aria-label="Traced SVG"]').boundingBox()
+  const at = (x, y) => [sheet.x + (sheet.width * x) / 200, sheet.y + (sheet.height * y) / 120]
+  await bp.mouse.click(...at(35, 35))
+  check((await bp.locator('[data-selection-box]').getAttribute('data-selection-box')) === '1', 'clicking one square selects only it')
+  check(await bp.locator('[data-break-apart]').isDisabled(), 'Break apart is off for a shape with one area')
+  // Unite the two (they don't overlap, so one shape of two areas), then Break apart.
+  await bp.keyboard.down('Shift')
+  await bp.mouse.click(...at(165, 75))
+  await bp.keyboard.up('Shift')
+  await bp.getByRole('group', { name: 'Combine' }).getByRole('button', { name: 'Unite' }).click()
+  await bp.waitForFunction(() => document.querySelectorAll('path[data-path-id]').length === 1, null, { timeout: 10000 }).catch(() => {})
+  check((await shapes.count()) === 1 && (await bp.locator('[data-break-apart]').isEnabled()), 'after Unite, one shape of two areas, and Break apart is on')
+  await bp.locator('[data-break-apart]').click()
+  check((await shapes.count()) === 2 && (await bp.locator('[data-selection-box]').getAttribute('data-selection-box')) === '2', 'Break apart makes it two shapes, both selected')
+  await bp.mouse.click(...at(100, 110))
+  await bp.mouse.click(...at(165, 75))
+  check((await bp.locator('[data-selection-box]').getAttribute('data-selection-box')) === '1', 'and each selects on its own')
+  await bp.keyboard.press(`${MOD}+z`)
+  check((await shapes.count()) === 1, 'one Undo joins them again')
+  await bp.close()
+}
+
 // ---- Align, distribute and snap (#213) ------------------------------------------------
 {
   const al = await newPage({ width: 1440, height: 900 })

@@ -46,6 +46,7 @@ import {
 import { push, redo, startHistory, undo, type History } from './lib/history'
 import { centreAxis, likelyAxis, mirrorDoc, type Axis } from './lib/mirror'
 import { booleanOp, type BooleanOp } from './lib/boolean'
+import { breakApart, breaksApart } from './lib/apart'
 import { BucketFields, ShapesList, StyleFields, type ShapeFlag, type StylePatch } from './components/Shapes'
 import { bucketFill } from './lib/bucket'
 import { addShape, SHAPE_DEFAULT, type ShapeKind, type ShapeSettings } from './lib/draw'
@@ -1116,6 +1117,16 @@ export default function App() {
   /** Group, ungroup and paint order: shape edits on the selection, each one undo step. */
   const groupSelection = () => selectedIds.length > 1 && editDoc((d) => groupPaths(d, selectedIds))
   const ungroupSelection = () => selectedIds.length && editDoc((d) => ungroupPaths(d, selectedIds))
+  /** Whether a selected shape draws separate areas that Break apart would make shapes of their own. */
+  const breakable = useMemo(() => selectedPaths.some(breaksApart), [selectedPaths])
+  const breakApartSelection = () => {
+    if (!docRef.current || !breakable) return
+    const { doc: next, selected } = breakApart(docRef.current, selectedIds)
+    if (next === docRef.current) return
+    editDoc(() => next)
+    setSelectedIds(selected)
+    setSelectedNodes([])
+  }
   const arrangeSelection = (how: Arrange) => selectedIds.length && editDoc((d) => arrange(d, selectedIds, how))
   /** Align and distribute (#213): each shape or whole group is one item, moved as one undo step. */
   const moveItems = (moves: (boxes: Box[]) => { dx: number; dy: number }[]) => {
@@ -2326,6 +2337,7 @@ export default function App() {
                 onDeleteSelection={deleteSelection}
                 onGroup={groupSelection}
                 onUngroup={ungroupSelection}
+                onBreakApart={breakable ? breakApartSelection : undefined}
                 onGroupObjects={groupObjects}
                 onAlign={alignSelection}
                 onDistribute={distributeSelection}

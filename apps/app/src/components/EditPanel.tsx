@@ -46,6 +46,8 @@ type Props = {
   /** Group the selection, ungroup it, or change its paint order. `grouped`: the selection includes a group. */
   onGroup: () => void
   onUngroup: () => void
+  /** Split the selected shapes that draw separate areas into a shape per area; missing when none does. */
+  onBreakApart?: () => void
   /** Group by object (#195), for the whole drawing, and what it last found. */
   onGroupObjects?: () => void
   /** Align and distribute the selection (#213), and snapping for drags. */
@@ -111,7 +113,7 @@ export function EditPanel(p: Props) {
               {/* Keyed to the selection, so a half-typed value never carries over to other shapes. */}
               {p.selection.box && <BoxFields key={p.selection.key} box={p.selection.box} onBox={p.onBox} onDone={p.onBoxDone} />}
               <RotateFields onRotate={p.onRotate} />
-              <ArrangeFields shapes={p.selection.shapes} grouped={p.grouped} onGroup={p.onGroup} onUngroup={p.onUngroup} onArrange={p.onArrange} />
+              <ArrangeFields shapes={p.selection.shapes} grouped={p.grouped} onGroup={p.onGroup} onUngroup={p.onUngroup} onBreakApart={p.onBreakApart} onArrange={p.onArrange} />
               {p.onAlign && p.onDistribute && <AlignFields onAlign={p.onAlign} onDistribute={p.onDistribute} />}
               {p.snapping && p.onSnapping && <SnapFields value={p.snapping} onChange={p.onSnapping} />}
               <CombineFields key={`combine-${p.selection.key}`} shapes={p.selection.shapes} onCombine={p.onCombine} />
@@ -707,19 +709,32 @@ function SnapFields(p: { value: SnapSettings; onChange: (s: SnapSettings) => voi
   )
 }
 
-/** Group and paint order. A group selects as one and exports as a <g>. */
-function ArrangeFields(p: { shapes: number; grouped: boolean; onGroup: () => void; onUngroup: () => void; onArrange: (how: Arrange) => void }) {
+/**
+ * Group and paint order. A group selects as one and exports as a <g>. Break
+ * apart splits a shape that draws separate areas (a compound path) into a
+ * shape per area; it's off unless the selection has one.
+ */
+function ArrangeFields(p: { shapes: number; grouped: boolean; onGroup: () => void; onUngroup: () => void; onBreakApart?: () => void; onArrange: (how: Arrange) => void }) {
   const k = mod === '⌘' ? '⌘' : 'Ctrl+'
   const sk = mod === '⌘' ? '⇧⌘' : 'Ctrl+Shift+'
   return (
     <div className="space-y-1.5">
       <span className="field-label">Arrange</span>
-      <div className="grid grid-cols-2 gap-1">
-        <button className="btn h-7 text-[12.5px]" disabled={p.shapes < 2} onClick={p.onGroup} title={`Group (${k}G)`}>
+      <div className="grid grid-cols-3 gap-1">
+        <button className="btn h-7 px-1 text-[12.5px]" disabled={p.shapes < 2} onClick={p.onGroup} title={`Group (${k}G)`}>
           Group
         </button>
-        <button className="btn h-7 text-[12.5px]" disabled={!p.grouped} onClick={p.onUngroup} title={`Ungroup (${sk}G)`}>
+        <button className="btn h-7 px-1 text-[12.5px]" disabled={!p.grouped} onClick={p.onUngroup} title={`Ungroup (${sk}G)`}>
           Ungroup
+        </button>
+        <button
+          className="btn h-7 px-1 text-[12.5px]"
+          disabled={!p.onBreakApart}
+          onClick={p.onBreakApart}
+          title="Break apart: make each separate area of the selected shapes a shape of its own"
+          data-break-apart=""
+        >
+          Break apart
         </button>
       </div>
       <div className="grid grid-cols-4 gap-1" role="group" aria-label="Paint order">
