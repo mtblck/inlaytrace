@@ -289,6 +289,23 @@ export default function App() {
   const [fitScale, setFitScale] = useState(1)
   const [dragOver, setDragOver] = useState(false)
   const [copied, setCopied] = useState(false)
+  // The drop outline goes on Escape, a click or a plain mouse move (the drag ended somewhere we never heard about,
+  // such as a file dragged in and back out of the window, or dropped on another app).
+  useEffect(() => {
+    if (!dragOver) return
+    const clear = () => setDragOver(false)
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && clear()
+    window.addEventListener('keydown', key)
+    window.addEventListener('pointerdown', clear)
+    window.addEventListener('pointermove', clear)
+    window.addEventListener('blur', clear)
+    return () => {
+      window.removeEventListener('keydown', key)
+      window.removeEventListener('pointerdown', clear)
+      window.removeEventListener('pointermove', clear)
+      window.removeEventListener('blur', clear)
+    }
+  }, [dragOver])
   /**
    * The export width and unit, or null for the drawing's own size. The height
    * always follows the drawing's current proportions, so a re-trace at a
@@ -1926,7 +1943,11 @@ export default function App() {
           setDragOver(true)
         }
       }}
-      onDragLeave={(e) => e.currentTarget === e.target && setDragOver(false)}
+      // Off the page (no relatedTarget, or one outside it): a drag out of a child never reaches the root itself.
+      onDragLeave={(e) => {
+        const to = e.relatedTarget as Node | null
+        if (!to || !e.currentTarget.contains(to)) setDragOver(false)
+      }}
       onDrop={(e) => {
         e.preventDefault()
         setDragOver(false)
