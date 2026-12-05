@@ -34,7 +34,7 @@ const faq = [
       {
         potatoes.layers.map((l) => (
           <figure>
-            <Layers set={potatoes} only={[l.name]} class={isLight(l.fill) ? 'light' : undefined} label={`The ${l.name} layer`} />
+            <Layers set={potatoes} layer={l.name} class={isLight(l.fill) ? 'light' : undefined} label={`The ${l.name} layer`} />
             <code>{l.fill}</code>
           </figure>
         ))

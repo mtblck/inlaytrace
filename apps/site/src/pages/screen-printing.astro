@@ -32,7 +32,7 @@ const faq = [
       {
         robot.layers.map((l) => (
           <figure>
-            <Layers set={robot} only={[l.name]} class={isLight(l.fill) ? 'light' : undefined} label={`The ${l.name} separation`} />
+            <Layers set={robot} layer={l.name} class={isLight(l.fill) ? 'light' : undefined} label={`The ${l.name} separation`} />
             <code>{l.fill}</code>
           </figure>
         ))

@@ -25,7 +25,7 @@ const { skip, heading = 'Pick your machine.' } = Astro.props
         <a class="machine" href={USE_PAGES.cricut.href}>
           <h3>Material cutters</h3>
           <p>For machines such as Cricut and Silhouette. One layer per color, cut and weeded separately.</p>
-          <div class="out vinyl">{potatoes.layers.map((l) => <Layers set={potatoes} only={[l.name]} class={isLight(l.fill) ? 'light' : undefined} />)}</div>
+          <div class="out vinyl">{potatoes.layers.map((l) => <Layers set={potatoes} layer={l.name} class={isLight(l.fill) ? 'light' : undefined} />)}</div>
           <div class="files"><span>SVG</span><span>Layers</span><span>Sticker</span></div>
           <span class="more">Image to SVG for Cricut</span>
         </a>
@@ -36,7 +36,7 @@ const { skip, heading = 'Pick your machine.' } = Astro.props
         <a class="machine" href={USE_PAGES.laser.href}>
           <h3>Laser cutters</h3>
           <p>Closed outlines to cut or fill to engrave, as SVG or DXF.</p>
-          <div class="out wood"><Layers set={seasons} ink="#4a2a12" class="burn" /></div>
+          <div class="out wood"><Layers set={seasons} class="burn" /></div>
           <div class="files"><span>SVG</span><span>DXF</span><span>PDF</span></div>
           <span class="more">Image to SVG for laser</span>
         </a>
@@ -58,7 +58,7 @@ const { skip, heading = 'Pick your machine.' } = Astro.props
         <a class="machine" href={USE_PAGES.screen.href}>
           <h3>Screen printing</h3>
           <p>A zip with one SVG per color, one for each screen.</p>
-          <div class="out films">{robot.layers.map((l) => <Layers set={robot} only={[l.name]} class={isLight(l.fill) ? 'light' : undefined} />)}</div>
+          <div class="out films">{robot.layers.map((l) => <Layers set={robot} layer={l.name} class={isLight(l.fill) ? 'light' : undefined} />)}</div>
           <div class="files"><span>PDF</span><span>EPS</span><span>Layers</span></div>
           <span class="more">Color separations</span>
         </a>

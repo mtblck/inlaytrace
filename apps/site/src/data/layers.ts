@@ -3,12 +3,14 @@
  * from the app (src/art/layers/<set>/<color>.svg, one file per color as the
  * layers zip has them, and src/art/seasons-greetings.svg), read at build time.
  * Each set is cropped to the box round all its layers, so the layers line up
- * and the art fills its card.
+ * and the art fills its card. Pages show them as image files
+ * (pages/art/[set]/[layer].svg.ts), not inline, so they don't weigh down the
+ * HTML that has to arrive before the first paint.
  */
 import { parsePath } from 'inlaytrace'
 
 export type Layer = { name: string; fill: string; paths: { d: string; fill: string }[] }
-export type LayerSet = { viewBox: string; layers: Layer[] }
+export type LayerSet = { key: string; viewBox: string; layers: Layer[]; ink?: string }
 
 const files = import.meta.glob(['../art/layers/**/*.svg', '../art/seasons-greetings.svg'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 
@@ -38,21 +40,36 @@ function viewBoxOf(layers: Layer[]): string {
 }
 
 /** A set's layers, by name and file, in the order given (most-used first, as the zip numbers them). */
-function set(files: Record<string, string>): LayerSet {
+function set(key: string, files: Record<string, string>, ink?: string): LayerSet {
   const layers = Object.entries(files).map(([name, file]) => {
     const paths = read(`../art/${file}.svg`)
     return { name, fill: paths[0]?.fill ?? '#000', paths }
   })
-  return { viewBox: viewBoxOf(layers), layers }
+  return { key, viewBox: viewBoxOf(layers), layers, ...(ink ? { ink } : {}) }
 }
-const zip = (dir: string, names: string[]) => set(Object.fromEntries(names.map((n) => [n, `layers/${dir}/${n}`])))
+const zip = (dir: string, names: string[]) => set(dir, Object.fromEntries(names.map((n) => [n, `layers/${dir}/${n}`])))
 
 /** The Idaho Potatoes logo, cut as four vinyl colors (Cricut and Silhouette). */
 export const potatoes = zip('potatoes', ['navy', 'white', 'yellow', 'brown'])
 /** A robot printed as four screens (screen printing). */
 export const robot = zip('robot', ['navy', 'cyan', 'magenta', 'white'])
-/** A one-color card design, engraved on wood (laser). */
-export const seasons = set({ engrave: 'seasons-greetings' })
+/** A one-color card design, burned brown as an engraving on wood (laser). */
+export const seasons = set('seasons', { engrave: 'seasons-greetings' }, '#4a2a12')
+
+export const SETS: Record<string, LayerSet> = { potatoes, robot, seasons }
+
+/** A set's box as width and height, for an image's intrinsic size. */
+export function sizeOf(set: LayerSet): { width: number; height: number } {
+  const [, , w, h] = set.viewBox.split(' ').map(Number)
+  return { width: Math.round(w), height: Math.round(h) }
+}
+
+/** One layer (or `all` of them, stacked) as a standalone SVG file. */
+export function layerSvg(set: LayerSet, layer: string): string {
+  const layers = layer === 'all' ? set.layers : set.layers.filter((l) => l.name === layer)
+  const paths = layers.flatMap((l) => l.paths.map((p) => `<path fill="${set.ink ?? p.fill}" d="${p.d}"/>`))
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${set.viewBox}">${paths.join('')}</svg>`
+}
 
 /** Whether a color is light enough to need a dark card behind it. */
 export function isLight(hex: string): boolean {

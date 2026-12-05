@@ -256,11 +256,12 @@
   margin: 18px 0 16px;
   border-radius: 2px;
 }
-.out svg {
+.out :is(svg, img) {
   display: block;
   width: 100%;
   height: 100%;
   min-height: 0;
+  object-fit: contain;
 }
 .out.vinyl,
 .out.films {
@@ -271,17 +272,17 @@
   padding: 8px;
   background: var(--paper);
 }
-.out.vinyl svg {
+.out.vinyl img {
   background: #dfe5e0;
   border-radius: 2px;
 }
 /* A white or pale layer, on a dark backing sheet so it shows. */
-.out.vinyl svg.light,
-.out.films svg.light,
-.use-figure .row svg.light {
+.out.vinyl img.light,
+.out.films img.light,
+.use-figure .row img.light {
   background: #2c3a34;
 }
-.out.films svg {
+.out.films img {
   background: #e9efe9;
   border: 1px dashed #9fb0a6;
   border-radius: 2px;
@@ -298,12 +299,12 @@
   box-shadow: inset 0 0 0 1px rgb(90 50 20 / 0.25);
 }
 /* An engraving: the burn sits in the wood, darker at its edges. */
-.out.wood svg.burn {
+.out.wood img.burn {
   mix-blend-mode: multiply;
   opacity: 0.88;
   filter: drop-shadow(0 0 0.6px rgb(60 30 10 / 0.6));
 }
-.out.wood svg,
+.out.wood :is(svg, img),
 .out.plot svg {
   width: 86%;
   height: 86%;
@@ -599,7 +600,7 @@
   box-shadow: 0 30px 50px rgb(0 0 0 / 0.35);
 }
 .use-figure > svg,
-.use-figure .row svg {
+.use-figure .row img {
   display: block;
   width: 100%;
   height: auto;
@@ -614,8 +615,9 @@
   font-size: 0.75rem;
   text-align: center;
 }
-.use-figure .row svg {
+.use-figure .row img {
   aspect-ratio: 1;
+  object-fit: contain;
   background: #cfd8d2;
   border-radius: 2px;
 }
