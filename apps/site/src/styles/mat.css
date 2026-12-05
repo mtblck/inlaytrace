@@ -222,9 +222,13 @@
   gap: 20px;
   margin-top: 32px;
 }
+/* Each card spans five rows of the grid and shares them (subgrid), so titles,
+   descriptions, pictures, badges and links line up across a row of cards. */
 .machine {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+  row-gap: 0;
   padding: 20px;
   border: 2px solid var(--line);
   border-radius: 4px;
@@ -236,11 +240,13 @@
   border-color: var(--mark);
 }
 .machine h3 {
+  grid-row: 1;
   margin: 0;
   font-size: 1.3rem;
   line-height: 1.05;
 }
 .machine p {
+  grid-row: 2;
   margin: 8px 0 0;
   color: var(--text-soft);
   font-size: 0.92rem;
@@ -250,34 +256,55 @@
   margin: 18px 0 16px;
   border-radius: 2px;
 }
-.out svg {
+.out :is(svg, img) {
   display: block;
   width: 100%;
   height: 100%;
+  min-height: 0;
+  object-fit: contain;
 }
 .out.vinyl,
 .out.films {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
   gap: 8px;
   padding: 8px;
   background: var(--paper);
 }
-.out.vinyl svg {
+.out.vinyl img {
   background: #dfe5e0;
   border-radius: 2px;
 }
-.out.films svg {
+/* A white or pale layer, on a dark backing sheet so it shows. */
+.out.vinyl img.light,
+.out.films img.light,
+.use-figure .row img.light {
+  background: #2c3a34;
+}
+.out.films img {
   background: #e9efe9;
   border: 1px dashed #9fb0a6;
   border-radius: 2px;
 }
+/* Plywood: long, slightly wavy grain over a warm base, lighter toward the middle. */
 .out.wood {
   display: grid;
   place-items: center;
-  background: #c9a274 repeating-linear-gradient(95deg, rgb(0 0 0 / 0.05) 0 3px, transparent 3px 11px);
+  background:
+    radial-gradient(ellipse 70% 55% at 45% 50%, rgb(255 236 200 / 0.35), transparent 70%),
+    repeating-linear-gradient(92deg, rgb(110 62 22 / 0.09) 0 2px, transparent 2px 9px, rgb(110 62 22 / 0.05) 9px 10px, transparent 10px 23px),
+    repeating-linear-gradient(88deg, transparent 0 37px, rgb(255 240 210 / 0.12) 37px 41px, transparent 41px 71px),
+    linear-gradient(180deg, #d4ae7c, #c69a66);
+  box-shadow: inset 0 0 0 1px rgb(90 50 20 / 0.25);
 }
-.out.wood svg,
+/* An engraving: the burn sits in the wood, darker at its edges. */
+.out.wood img.burn {
+  mix-blend-mode: multiply;
+  opacity: 0.88;
+  filter: drop-shadow(0 0 0.6px rgb(60 30 10 / 0.6));
+}
+.out.wood :is(svg, img),
 .out.plot svg {
   width: 86%;
   height: 86%;
@@ -300,7 +327,16 @@
   font-family: 'JetBrains Mono Variable', ui-monospace, monospace;
   font-size: 0.74rem;
 }
+.machine .out {
+  grid-row: 3;
+  align-self: center;
+}
+.machine .files {
+  grid-row: 4;
+  align-self: end;
+}
 .machine .more {
+  grid-row: 5;
   margin-top: 14px;
   color: var(--mark);
   font-weight: 700;
@@ -564,7 +600,7 @@
   box-shadow: 0 30px 50px rgb(0 0 0 / 0.35);
 }
 .use-figure > svg,
-.use-figure .row svg {
+.use-figure .row img {
   display: block;
   width: 100%;
   height: auto;
@@ -579,8 +615,9 @@
   font-size: 0.75rem;
   text-align: center;
 }
-.use-figure .row svg {
+.use-figure .row img {
   aspect-ratio: 1;
+  object-fit: contain;
   background: #cfd8d2;
   border-radius: 2px;
 }

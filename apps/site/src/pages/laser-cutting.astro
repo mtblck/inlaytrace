@@ -1,11 +1,11 @@
 ---
 /**
  * Image to SVG and DXF for laser cutting and engraving. The DXF details are
- * docs/features/export.md's; pictures are real traces (components/Art.astro).
+ * docs/features/export.md's; pictures are real traces (components/Layers.astro).
  */
 import UsePage from '../layouts/UsePage.astro'
-import Art from '../components/Art.astro'
-import art from '../data/art.json'
+import Layers from '../components/Layers.astro'
+import { seasons } from '../data/layers'
 import { USE_PAGES } from '../data/uses'
 
 const faq = [
@@ -28,8 +28,8 @@ const faq = [
   faq={faq}
 >
   <figure slot="figure" class="use-figure">
-    <div class="out wood"><Art name="fernLineart" ink="#5a3418" noBackground label="A fern drawing traced as closed outlines, on wood" /></div>
-    <figcaption>A pen drawing traced with Black lines: {art.fernLineart.paths.length} closed shapes, {(art.fernLineart.bytes / 1024).toFixed(1)} KB. A real trace of a 480 px JPEG.</figcaption>
+    <div class="out wood"><Layers set={seasons} class="burn" label="A Season's Greetings wreath engraved on wood" /></div>
+    <figcaption>A one-color card design from Inlay, engraved on wood: {seasons.layers[0].paths.length} closed shapes, each filled to engrave.</figcaption>
   </figure>
 
   <section class="steps" aria-labelledby="steps-title">

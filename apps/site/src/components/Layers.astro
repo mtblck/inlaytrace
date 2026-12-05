@@ -1,0 +1,21 @@
+---
+/**
+ * A layered example (src/data/layers.ts) as an image: every layer stacked, or
+ * one layer on its own. The files are pages/art/[set]/[layer].svg.ts; they load
+ * lazily, so the page's HTML stays small.
+ */
+import { sizeOf, type LayerSet } from '../data/layers'
+
+interface Props {
+  set: LayerSet
+  /** One layer, by name; every layer stacked when left out. */
+  layer?: string
+  /** What the picture shows, for screen readers; empty when the text beside it says it. */
+  label?: string
+  class?: string
+}
+const { set, layer = 'all', label = '', class: className } = Astro.props
+const { width, height } = sizeOf(set)
+---
+
+<img class={className} src={`/art/${set.key}/${layer}.svg`} alt={label} width={width} height={height} loading="lazy" decoding="async" />
