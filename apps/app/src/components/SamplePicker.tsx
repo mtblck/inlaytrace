@@ -16,6 +16,9 @@ export function SamplePicker(props: { onPick: (sample: Sample) => void | Promise
   const mat = props.tone === 'mat'
   const muted = mat ? 'text-on-mat' : 'text-ink-muted'
   const strong = mat ? 'text-on-mat-strong' : 'text-ink'
+  // The cards' labels are light on the mat in either theme: light text on the green grid was hard to read.
+  const cardStrong = mat ? 'text-[#1b1b1b]' : 'text-ink'
+  const cardMuted = mat ? 'text-[#4a5a53]' : 'text-ink-muted'
   const pick = async (s: Sample) => {
     if (opening) return
     setOpening(s.name)
@@ -36,7 +39,7 @@ export function SamplePicker(props: { onPick: (sample: Sample) => void | Promise
         {SAMPLES.map((s) => (
           <li key={s.name}>
             <button
-              className={`group block w-full overflow-hidden rounded-xl border text-left transition-colors disabled:opacity-60 ${mat ? 'border-on-mat/30 bg-black/10 hover:border-on-mat-strong' : 'border-rule bg-paper-sunk hover:border-ink'}`}
+              className={`group block w-full overflow-hidden rounded-xl border text-left transition-colors disabled:opacity-60 ${mat ? 'border-white/40 bg-[#f4f6f4] hover:border-white' : 'border-rule bg-paper-sunk hover:border-ink'}`}
               onClick={() => void pick(s)}
               disabled={!!opening}
               aria-busy={opening === s.name}
@@ -47,9 +50,9 @@ export function SamplePicker(props: { onPick: (sample: Sample) => void | Promise
                 {opening === s.name && <span className="absolute inset-0 grid place-items-center bg-black/45 text-[13px] font-medium text-white">Opening…</span>}
               </span>
               <span className="block px-3 pt-2 pb-2.5">
-                <span className={`block text-[14px] leading-snug font-semibold ${strong}`}>{s.title}</span>
-                <span className={`block text-[12.5px] leading-snug ${muted}`}>{s.shows}</span>
-                <span className={`mt-1 block text-[11.5px] tracking-wide uppercase ${muted}`}>{lookOf(s.look).title}</span>
+                <span className={`block text-[14px] leading-snug font-semibold ${cardStrong}`}>{s.title}</span>
+                <span className={`block text-[12.5px] leading-snug ${cardMuted}`}>{s.shows}</span>
+                <span className={`mt-1 block text-[11.5px] tracking-wide uppercase ${cardMuted}`}>{lookOf(s.look).title}</span>
               </span>
             </button>
           </li>
