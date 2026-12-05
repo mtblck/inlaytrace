@@ -1,13 +1,11 @@
-<p align="center">
+<h1 align="center">
   <a href="https://inlaytrace.com">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="brand/logo-horizontal-dark.svg">
       <img alt="Inlay" src="brand/logo-horizontal.svg" height="64">
     </picture>
   </a>
-</p>
-
-<h1 align="center">Inlay</h1>
+</h1>
 
 <p align="center">
   Trace images into SVG shapes that fit together exactly. A browser app and a TypeScript package.
