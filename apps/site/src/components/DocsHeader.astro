@@ -78,8 +78,9 @@ const current = SECTIONS.find((s) => s.match.some((m) => path.startsWith(m)))
     flex: none;
     color: #16201c;
     font-weight: 800;
-    /* The site's sizes, in px: its root is 17 px, Starlight's 16. */
+    /* The site's sizes, in px: its root is 17 px (16 px on phones), Starlight's 16. */
     font-size: 22.95px;
+    line-height: 1.55;
     letter-spacing: -0.02em;
     text-decoration: none;
   }
@@ -154,9 +155,12 @@ const current = SECTIONS.find((s) => s.match.some((m) => path.startsWith(m)))
     outline: 3px solid #16201c;
     outline-offset: 2px;
   }
-  @media (max-width: 49.99rem) {
+  @media (max-width: 480px) {
+    .wordmark {
+      font-size: 21.6px;
+    }
     .docs-app {
-      padding: 8px 14px;
+      font-size: 14.72px;
     }
   }
   /* The narrowest phones: the menu button needs the room, and the sidebar's menu has the docs anyway. */

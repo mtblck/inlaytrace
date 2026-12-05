@@ -35,30 +35,33 @@
 
 /*
  * The header: the site's paper ruler (styles/mat.css) in either theme, its
- * content in components/DocsHeader.astro. Taller than Starlight's, for the
- * ruler's ticks along the bottom edge.
+ * content in components/DocsHeader.astro. The same height and padding as the
+ * site's header, so the wordmark and app button don't move going to and from
+ * the docs: 12 px above, 20 px below for the ruler's ticks, around the 52 px
+ * app button (50.8 px on phones, where the site's root size is 16 px, not 17).
  */
 :root {
-  --sl-nav-height: 4.25rem;
+  --sl-nav-height: 82.8px;
 }
-/* On wide screens, as tall as the site's header (84 px) and in its 1072 px column, so the wordmark and
-   the app button stay put going to and from the docs, and only the links change. */
-@media (min-width: 50rem) {
+@media (min-width: 481px) {
   :root {
-    --sl-nav-height: 5.25rem;
-  }
-  :root header.header {
-    padding-inline: max(24px, (100% - 1072px) / 2);
+    --sl-nav-height: 84.2px;
   }
 }
 header.header {
-  padding-block: 0 12px;
+  padding-block: 12px 20px;
   background-color: #f5f6f2;
   background-image: repeating-linear-gradient(90deg, #16201c 0 1px, transparent 1px 24px), repeating-linear-gradient(90deg, #16201c 0 1px, transparent 1px 120px);
   background-size: 100% 6px, 100% 12px;
   background-repeat: no-repeat;
   background-position: 0 100%, 0 100%;
   border-bottom: 0;
+}
+/* On wide screens, in the site header's 1072 px column too. */
+@media (min-width: 50rem) {
+  :root header.header {
+    padding-inline: max(24px, (100% - 1072px) / 2);
+  }
 }
 
 /*

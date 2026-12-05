@@ -573,6 +573,9 @@ pre {
   }
   .top nav {
     gap: 16px;
+    /* As tall as the app button, so the header keeps one height on pages that float it instead (the
+       landing page) and in the docs (components/DocsHeader.astro). */
+    min-height: 50.8px;
   }
   /* Tip and app buttons move off the page's content: the tip into the header, the app button to the
      bottom edge (on the landing page; other pages keep it in the header). */
