@@ -80,8 +80,9 @@ import { PanelHandle } from './components/PanelHandle'
 import { ToolBar } from './components/ToolBar'
 import { clearSession, loadSession, newSessionId, saveImage, saveState } from './lib/session'
 import { buildDxf, buildEps, buildPdf, pngPixels, withSize, type ExportSize } from './lib/vectorExport'
-import { artSide, isBackgroundPath, marginLabel, pageSize, stickerOptions, withoutCutLine, type StickerShapes } from './lib/sticker'
+import { artSide, isBackgroundPath, marginLabel, STICKER_SHAPES, pageSize, stickerOptions, withoutCutLine, type StickerShapes } from './lib/sticker'
 import { StickerPanel } from './components/Sticker'
+import { Row, RowsProvider } from './components/Rows'
 import { Guide } from './components/Guide'
 import { bestSettings, guideSkipped, setGuideSkipped } from './lib/guide'
 import { findUse } from './lib/uses'
@@ -220,6 +221,9 @@ export default function App() {
   }
   /** The workspace's mode (components/Workspace.tsx): Trace sets up the trace, Edit fixes its shapes. */
   const [workMode, setWorkMode] = useState<WorkMode>('trace')
+  /** The rail's open row in each mode (components/Rows.tsx), kept in this browser. */
+  const [openRows, setOpenRows] = usePersisted<Record<WorkMode, string | null>>(ROWS_KEY, { trace: 'type', clean: 'tool', edit: 'tool' })
+  const openRow = (mode: WorkMode, id: string | null) => setOpenRows((r) => (r[mode] === id ? r : { ...r, [mode]: id }))
   /** Which part of Trace's panel a phone shows, picked in the dock. */
   const [phoneView, setPhoneView] = useState<PhoneView>('type')
   /** A line under the canvas on a phone, after a dock button that needs something first. */
@@ -289,6 +293,23 @@ export default function App() {
   const [fitScale, setFitScale] = useState(1)
   const [dragOver, setDragOver] = useState(false)
   const [copied, setCopied] = useState(false)
+  // The drop outline goes on Escape, a click or a plain mouse move (the drag ended somewhere we never heard about,
+  // such as a file dragged in and back out of the window, or dropped on another app).
+  useEffect(() => {
+    if (!dragOver) return
+    const clear = () => setDragOver(false)
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && clear()
+    window.addEventListener('keydown', key)
+    window.addEventListener('pointerdown', clear)
+    window.addEventListener('pointermove', clear)
+    window.addEventListener('blur', clear)
+    return () => {
+      window.removeEventListener('keydown', key)
+      window.removeEventListener('pointerdown', clear)
+      window.removeEventListener('pointermove', clear)
+      window.removeEventListener('blur', clear)
+    }
+  }, [dragOver])
   /**
    * The export width and unit, or null for the drawing's own size. The height
    * always follows the drawing's current proportions, so a re-trace at a
@@ -580,6 +601,7 @@ export default function App() {
   const [cleanFocus, setCleanFocus] = useState<CleanFocus | null>(null)
   const chooseCleanTool = (t: CleanTool) => {
     setCleanTool(t)
+    openRow('clean', 'tool')
     setCropDraft(null)
     setCleanPick(false)
     setWand(null)
@@ -1372,6 +1394,7 @@ export default function App() {
   }
   const chooseTool = useCallback((t: Tool) => {
     setTool(t)
+    setOpenRows((r) => (r.edit === 'tool' ? r : { ...r, edit: 'tool' }))
     setPicking(null)
     setSelectedNodes([])
     // Nodes edits one shape and Mirror shows none, so neither keeps a
@@ -1545,6 +1568,12 @@ export default function App() {
   const savePage = (blob: Blob, name: string) => {
     if (sticker) track('sticker')
     save(blob, name)
+  }
+  /** Clean up's own download: the cleaned image as a PNG (cleanupRun loads with Clean up). */
+  const downloadCleanPng = async () => {
+    if (!source) return
+    const { cleanedPixels, pngOf } = await import('./lib/cleanupRun')
+    save(await pngOf(cleanedPixels(source, cleanup)), `${source.name}-cleaned.png`)
   }
   const download = async () => savePage(new Blob([await finalSvg()], { type: 'image/svg+xml' }), `${source!.name}.svg`)
 
@@ -1785,12 +1814,16 @@ export default function App() {
   const docked = !!(source && trace)
   const showPhone = (v: PhoneView) => {
     setPhoneView(v)
+    openRow('trace', PHONE_ROW[v])
     setPanelDown(false)
     aside.current?.scrollTo({ top: 0 })
   }
   /** Scroll the panel on a phone to a part of it, for the dock's Combine and Levels. */
   const reveal = (selector: string) => {
     setPanelDown(false)
+    // Open the row that holds it first, so there is something to scroll to.
+    const row = aside.current?.querySelector(selector)?.closest<HTMLElement>('[data-row]')?.dataset.row
+    if (row) openRow(workMode, row)
     requestAnimationFrame(() => aside.current?.querySelector(selector)?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
   }
   const editTools = EDIT_TOOLS(strokes, lineTrace)
@@ -1926,7 +1959,11 @@ export default function App() {
           setDragOver(true)
         }
       }}
-      onDragLeave={(e) => e.currentTarget === e.target && setDragOver(false)}
+      // Off the page (no relatedTarget, or one outside it): a drag out of a child never reaches the root itself.
+      onDragLeave={(e) => {
+        const to = e.relatedTarget as Node | null
+        if (!to || !e.currentTarget.contains(to)) setDragOver(false)
+      }}
       onDrop={(e) => {
         e.preventDefault()
         setDragOver(false)
@@ -2252,6 +2289,7 @@ export default function App() {
           )}
           {/* On a phone the whole aside scrolls (docked), so this must not shrink inside it. */}
           <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+            <RowsProvider open={openRows[workMode]} onOpen={(id) => openRow(workMode, id)}>
             {source && (
               <div className="flex items-center justify-between gap-3 border-b border-rule px-5 py-3" data-phone="image">
                 <div className="min-w-0">
@@ -2395,6 +2433,9 @@ export default function App() {
             {doc && tool === 'select' && selectedShown.length > 0 && (
               <StyleFields key={selectedIds.join(' ')} paths={selectedShown} defaultStroke={Math.max(1, Math.round(Math.max(doc.width, doc.height) / 200))} onStyle={styleSelection} />
             )}
+            {doc && workMode === 'edit' && (
+              <ShapesList paths={shown} hidden={hiddenSet} locked={lockedSet} selected={selectedSet} onSelect={select} onFlag={flagShapes} />
+            )}
             {doc && (
               <Inks
                 inks={inks}
@@ -2424,9 +2465,6 @@ export default function App() {
                 onUnmerge={unmergeInk}
               />
             )}
-            {doc && workMode === 'edit' && (
-              <ShapesList paths={shown} hidden={hiddenSet} locked={lockedSet} selected={selectedSet} onSelect={select} onFlag={flagShapes} />
-            )}
             </div>
             <div role="tabpanel" id="panel-trace" aria-labelledby="tab-trace" hidden={!!doc && workMode !== 'trace'}>
               {source?.svg ? (
@@ -2450,13 +2488,14 @@ export default function App() {
               />
               )}
             </div>
-          </div>
-
-          {/* On desktop this pins to the foot of the column; on a phone it is the dock's Export view, and the bar at
-              the top of the panel keeps Download in reach. Nothing to export before an image is open. */}
-          {source && (
-            <div id="export" className="scroll-mt-4 border-t border-rule bg-paper px-5 py-4" data-phone="export">
-              {doc && (
+            {/* The finish and the other ways out, rows like the mode's own; on a phone, the dock's Export view. */}
+            {source && doc && (
+              <Row
+                id="sticker"
+                title="Sticker & cut lines"
+                phone="export"
+                summary={stickerSettings ? `${STICKER_SHAPES.find((t) => t.id === stickerSettings.shape)?.label ?? ''}, ${marginLabel(stickerSettings, side, doc.width, size)}${stickerSettings.cutLine ? ' · cut line' : ''}` : 'Off'}
+              >
                 <StickerPanel
                   sticker={stickerSettings}
                   onChange={(next, key) => commit((e) => ({ ...e, sticker: next }), key ?? null)}
@@ -2465,60 +2504,87 @@ export default function App() {
                   busy={stickerBusy}
                   error={stickerError}
                 />
-              )}
-              <dl className="mb-3 grid grid-cols-3 gap-2">
-                <Stat label="Paths" value={stats ? stats.paths.toLocaleString() : '—'} />
-                <Stat label="Nodes" value={stats ? stats.nodes.toLocaleString() : '—'} />
-                <Stat label="Size" value={stats ? formatBytes(stats.bytes) : '—'} />
-              </dl>
-              <p className="num mb-3 min-h-[1.25em]" aria-live="polite">
+              </Row>
+            )}
+            {source && (
+              <Row id="export" title="Export" phone="export" summary={`SVG · ${size.width.toLocaleString()} × ${size.height.toLocaleString()} ${size.unit}`}>
+                <div className="grid grid-cols-2 gap-2" id="export">
+                  <button className="btn" disabled={!trace || stickerBusy} onClick={copy}>
+                    {copied ? 'Copied' : 'Copy SVG'}
+                  </button>
+                  <button className="btn" disabled={!trace} onClick={downloadLayers} title="One SVG per ink, in a .zip">
+                    Layers (.zip)
+                  </button>
+                  <button className="btn col-span-2" disabled={!trace} onClick={downloadObjects} title="One SVG per object (each icon or sticker), cropped to it, in a .zip" data-objects-zip="">
+                    Objects (.zip)
+                  </button>
+                  {objectsError && (
+                    <p role="alert" className="col-span-2 text-[12.5px] text-accent">
+                      {objectsError}
+                    </p>
+                  )}
+                </div>
+                {doc && (
+                  <ExportOptions
+                    size={size}
+                    aspect={doc.width / doc.height}
+                    onSize={(s) => setExportSize({ width: s.width, unit: s.unit })}
+                    maxPixels={MAX_PNG_PIXELS}
+                    pngError={pngError}
+                    onReset={() => setExportSize(null)}
+                    isDefault={exportSize === null}
+                    disabled={!trace || stickerBusy}
+                    onPng={downloadPng}
+                    onPdf={downloadPdf}
+                    onEps={downloadEps}
+                    onDxf={downloadDxf}
+                    onSwatches={downloadSwatches}
+                    hasSwatches={shown.length > 0 || !!edits.background}
+                  />
+                )}
+              </Row>
+            )}
+            </RowsProvider>
+          </div>
+
+          {/* Pinned to the foot of the column on desktop, never folded: what was made, and the way out. On a phone the
+              stats show in the Export view, and Download is in the bar above the panel. */}
+          {source && (
+            <div className="border-t border-rule bg-paper px-5 py-3" data-phone="export" data-rail-foot="">
+              <div className="num flex min-h-[1.25em] items-baseline justify-between gap-3" aria-live="polite">
+                <span data-stat="paths">{stats ? `${stats.paths.toLocaleString()} paths` : '—'}</span>
+                <span data-stat="nodes">{stats ? `${stats.nodes.toLocaleString()} nodes` : '—'}</span>
+                <span data-stat="size">{stats ? formatBytes(stats.bytes) : '—'}</span>
+              </div>
+              <p className="num mt-1 min-h-[1.25em] text-ink-faint" aria-live="polite">
                 {status.kind === 'tracing' && 'Tracing…'}
                 {status.kind === 'done' && `Traced in ${status.ms.toLocaleString()} ms${fresh ? '' : ', optimizing…'}`}
                 {status.kind === 'opened' && `Opened the SVG${fresh ? '' : ', optimizing…'}`}
                 {status.kind === 'error' && <span className="text-accent">{status.message}</span>}
               </p>
-              <div className="grid grid-cols-2 gap-2">
-                <button className={`btn btn-primary hidden lg:inline-flex ${workMode === 'edit' ? 'col-span-2' : ''}`} disabled={!trace || stickerBusy} onClick={download}>
-                  Download SVG
-                </button>
-                {workMode !== 'edit' && (
-                  <button className="btn hidden lg:inline-flex" disabled={!trace} onClick={() => chooseMode('edit')} title="Fix the shapes before you download: recolor, move, reshape, mirror">
-                    Edit SVG
-                  </button>
-                )}
-                <button className="btn" disabled={!trace || stickerBusy} onClick={copy}>
-                  {copied ? 'Copied' : 'Copy SVG'}
-                </button>
-                <button className="btn" disabled={!trace} onClick={downloadLayers} title="One SVG per ink, in a .zip">
-                  Layers (.zip)
-                </button>
-                <button className="btn col-span-2" disabled={!trace} onClick={downloadObjects} title="One SVG per object (each icon or sticker), cropped to it, in a .zip" data-objects-zip="">
-                  Objects (.zip)
-                </button>
-                {objectsError && (
-                  <p role="alert" className="col-span-2 text-[12.5px] text-accent">
-                    {objectsError}
-                  </p>
+              <div className="mt-2 hidden grid-cols-2 gap-2 lg:grid">
+                {workMode === 'clean' ? (
+                  <>
+                    <button className="btn btn-primary" onClick={downloadCleanPng} data-download-png="">
+                      Download PNG
+                    </button>
+                    <button className="btn" onClick={() => chooseMode('trace')} title="Trace the cleaned image">
+                      Trace it
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button className={`btn btn-primary ${workMode === 'edit' ? 'col-span-2' : ''}`} disabled={!trace || stickerBusy} onClick={download}>
+                      Download SVG
+                    </button>
+                    {workMode !== 'edit' && (
+                      <button className="btn" disabled={!trace} onClick={() => chooseMode('edit')} title="Fix the shapes before you download: recolor, move, reshape, mirror">
+                        Edit SVG
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
-              {doc && (
-                <ExportOptions
-                  size={size}
-                  aspect={doc.width / doc.height}
-                  onSize={(s) => setExportSize({ width: s.width, unit: s.unit })}
-                  maxPixels={MAX_PNG_PIXELS}
-                  pngError={pngError}
-                  onReset={() => setExportSize(null)}
-                  isDefault={exportSize === null}
-                  disabled={!trace || stickerBusy}
-                  onPng={downloadPng}
-                  onPdf={downloadPdf}
-                  onEps={downloadEps}
-                  onDxf={downloadDxf}
-                  onSwatches={downloadSwatches}
-                  hasSwatches={shown.length > 0 || !!edits.background}
-                />
-              )}
             </div>
           )}
 
@@ -2682,14 +2748,9 @@ function OverlayToggle(props: { label: string; on: boolean; color: string; onTog
   )
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-[12px] text-ink-faint">{label}</dt>
-      <dd className="font-mono text-[14px] tabular-nums">{value}</dd>
-    </div>
-  )
-}
+const ROWS_KEY = 'inlay:rail-rows'
+/** The row each of Trace's dock views opens on a phone. */
+const PHONE_ROW: Record<PhoneView, string> = { image: 'prepare', type: 'type', tune: 'adjust', export: 'export' }
 
 /** Safari's canvas limit, the smallest of the browsers': anything larger fails to draw. */
 const MAX_PNG_PIXELS = 16_777_216

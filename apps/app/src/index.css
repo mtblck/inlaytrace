@@ -424,10 +424,10 @@
   [data-phone-show] [data-phone] {
     display: none;
   }
-  [data-phone-show='image'] [data-phone~='image'],
-  [data-phone-show='type'] [data-phone~='type'],
-  [data-phone-show='tune'] [data-phone~='tune'],
-  [data-phone-show='export'] [data-phone~='export'] {
+  [data-phone-show='image'] [data-phone~='image']:not([hidden]),
+  [data-phone-show='type'] [data-phone~='type']:not([hidden]),
+  [data-phone-show='tune'] [data-phone~='tune']:not([hidden]),
+  [data-phone-show='export'] [data-phone~='export']:not([hidden]) {
     display: block;
   }
   /* Tucked away by its grip (components/PanelHandle.tsx), the panel goes, leaving the row above it (the views and

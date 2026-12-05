@@ -4,7 +4,12 @@ order: 7
 
 # Export
 
-The bottom of the panel, with live **Paths**, **Nodes** and **Size**.
+**Download SVG** is pinned to the foot of the panel, under live **Paths**,
+**Nodes** and **Size**, in every mode (Clean up's is **Download PNG**, the
+cleaned image). The other ways out are in the panel's **Export** row.
+
+The panel's sections are rows that fold to one line with a summary, and only
+one is open at a time: click a row's title to open it.
 
 | Button | Gives you |
 | --- | --- |
@@ -54,7 +59,7 @@ and offers PNG, PDF, EPS, DXF and swatches.
 
 ## Sticker
 
-The **Sticker** switch, at the top of the export column, puts a solid backing
+The **Sticker backing** switch, in the panel's **Sticker & cut lines** row, puts a solid backing
 behind the whole drawing, and every download (SVG, PNG, PDF, EPS, DXF) becomes
 the sticker: its page is the backing's bounds at the export size's scale.
 The drawing's own background shape is left out, so the backing shows round
@@ -68,7 +73,7 @@ the art.
 - **Round off** (Follow): fills tight inside corners, so a blade can follow
   the line. **Corners** (Square, Rectangle): sharp to fully round.
 - **Color**: white, black, the drawing's colors or any color.
-- **Add a cut line**: a magenta (`#ec008c`) hairline around the sticker for
+- **Cut line**: a magenta (`#ec008c`) hairline around the sticker for
   Cricut, Silhouette or a print shop, with **Bleed** (0–3 mm) of backing past
   it. In the SVG it's `<path id="cut-line">`, last; in the PDF and EPS a
   0.25 pt stroke; in the DXF its own `CUT` layer (the backing has a `BACKING`

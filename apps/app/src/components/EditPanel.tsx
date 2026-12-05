@@ -104,7 +104,7 @@ export function EditPanel(p: Props) {
   const axis = p.axis
 
   return (
-    <Section title={TOOL_LABEL[p.tool]}>
+    <Section title={TOOL_LABEL[p.tool]} row="tool" tool>
       {p.tool === 'select' && (
         <div className="space-y-2">
           {p.selection ? (

@@ -44,7 +44,7 @@ export function ModeSwitch({ modes, mode, onMode, edited }: { modes: WorkMode[];
 export type RailTool<T extends string> = { id: T; label: string; key: string; icon: ReactNode; disabled?: string; groupEnd?: boolean }
 
 const icon = (d: string) => (
-  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
+  <svg aria-hidden="true" className="shrink-0" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
     <path d={d} />
   </svg>
 )
@@ -130,9 +130,9 @@ export const CLEAN_TOOLS = (removeBackground: boolean): RailTool<keyof typeof CL
  * screen. Undo and Redo sit in the mode bar above it.
  */
 export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; onTool: (t: T) => void }) {
-  const btn = 'grid size-8 place-items-center lg:size-9 rounded-md disabled:cursor-not-allowed disabled:text-ink-faint'
+  const btn = 'flex size-8 items-center justify-center rounded-md disabled:cursor-not-allowed disabled:text-ink-faint lg:h-9 lg:w-full lg:justify-start lg:gap-2.5 lg:px-2.5'
   return (
-    <div className="flex shrink-0 items-center gap-1 lg:h-full lg:flex-col lg:border-r lg:border-rule lg:px-1.5 lg:py-2" data-rail="">
+    <div className="flex shrink-0 items-center gap-1 lg:h-full lg:w-[148px] lg:flex-col lg:items-stretch lg:overflow-y-auto lg:border-r lg:border-rule lg:px-1.5 lg:py-2" data-rail="">
       <div role="radiogroup" aria-label="Tool" className="flex gap-1 lg:flex-col">
         {p.tools.map((t) => (
           <Fragment key={t.id}>
@@ -146,8 +146,11 @@ export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; o
             className={`${btn} ${p.tool === t.id ? 'bg-accent-dim text-accent' : 'text-ink-muted hover:bg-paper-sunk hover:text-ink'}`}
           >
             {t.icon}
-            {/* Named by text, not aria-label, so it stays apart from the canvas's "Nodes" overlay checkbox for label lookups. */}
-            <span className="sr-only">{t.label}</span>
+            {/* Named by text, not aria-label, so it stays apart from the canvas's "Nodes" overlay checkbox for label lookups.
+                On a wide screen the name shows beside the icon, with the tool's key at the right. */}
+            <span className="sr-only lg:not-sr-only lg:flex-1 lg:truncate lg:text-left lg:text-[13px] lg:font-medium">{t.label}</span>
+            {/* The key as generated content, so it stays out of the button's name and text. */}
+            <span aria-hidden="true" data-key={t.key} className="hidden font-mono text-[11px] text-ink-faint after:content-[attr(data-key)] lg:inline" />
             </button>
             {t.groupEnd && <span aria-hidden="true" className="w-px self-stretch bg-rule lg:my-0.5 lg:h-px lg:w-auto" data-rail-divider="" />}
           </Fragment>
