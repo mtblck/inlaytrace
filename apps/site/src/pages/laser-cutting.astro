@@ -1,0 +1,54 @@
+---
+/**
+ * Image to SVG and DXF for laser cutting and engraving. The DXF details are
+ * docs/features/export.md's; pictures are real traces (components/Art.astro).
+ */
+import UsePage from '../layouts/UsePage.astro'
+import Art from '../components/Art.astro'
+import art from '../data/art.json'
+import { USE_PAGES } from '../data/uses'
+
+const faq = [
+  { q: 'SVG or DXF?', a: 'Either. LightBurn and most laser software open both. DXF is the one CAD and CNC programs expect, and it opens at the size you set, in millimeters or inches.' },
+  { q: 'Are the outlines closed?', a: 'Yes. Every filled shape is a closed outline, in the SVG and as a closed polyline in the DXF, so it cuts out cleanly.' },
+  { q: 'Can I give each color its own power or speed?', a: 'Yes. The DXF has one layer per color, named for it (INK_1E3C8C), with the nearest CAD color, so each can get its own settings.' },
+  { q: 'Is it free, and is my image uploaded?', a: 'It is free, with no account or watermark, and the image never leaves your device: tracing runs in your browser.' },
+  { q: 'Can I engrave a single line instead of an outline?', a: 'Yes: Single-line strokes traces down the middle of each line, for scoring and engraving in one pass. See single-line SVG.' },
+]
+---
+
+<UsePage
+  title="Image to SVG and DXF for laser cutting, free · Inlay"
+  description="Convert a PNG or JPG into SVG or DXF for laser cutting and engraving: closed outlines, one layer per color, at the size you set. Free, and your image is never uploaded."
+  heading="Image to SVG and DXF for laser cutting."
+  lede="Inlay traces your picture into clean, closed outlines, and exports SVG or DXF that LightBurn, xTool Creative Space and CAD programs open at the size you set."
+  use={USE_PAGES.laser}
+  cta="Trace for a laser"
+  machine="laser"
+  faq={faq}
+>
+  <figure slot="figure" class="use-figure">
+    <div class="out wood"><Art name="fernLineart" ink="#5a3418" noBackground label="A fern drawing traced as closed outlines, on wood" /></div>
+    <figcaption>A pen drawing traced with Black lines: {art.fernLineart.paths.length} closed shapes, {(art.fernLineart.bytes / 1024).toFixed(1)} KB. A real trace of a 480 px JPEG.</figcaption>
+  </figure>
+
+  <section class="steps" aria-labelledby="steps-title">
+    <h2 id="steps-title">From picture to cut file</h2>
+    <ol>
+      <li><strong>Open your image</strong><a href={USE_PAGES.laser.app}>Trace for a laser</a> starts on flat colors, with tiny specks tidied away: a speck is a wasted pass.</li>
+      <li><strong>Pick a look</strong>Black lines for drawings and scans, Flat colors for logos, Single-line strokes to engrave one line down the middle.</li>
+      <li><strong>Set the size</strong>Under Size and other formats, in millimeters or inches. The SVG and the DXF both open at that size.</li>
+      <li><strong>Download DXF or SVG</strong>Open it in LightBurn, xTool Creative Space or your CAD program, and assign each layer its cut or engrave settings.</li>
+    </ol>
+  </section>
+
+  <section class="notes" aria-labelledby="dxf-title">
+    <h2 id="dxf-title">What's in the DXF</h2>
+    <div class="cols">
+      <div><h3>One layer per color</h3><p>Named for the color, with the nearest CAD color, so you can set power and speed by layer.</p></div>
+      <div><h3>Closed polylines</h3><p>Every outline is closed, and single-line strokes are open polylines. Curves are flattened to within 0.05 px of the drawing.</p></div>
+      <div><h3>Real units</h3><p>DXF R12, which every CAD and cutting program reads, at the export size, with millimeters or inches named in the header.</p></div>
+      <div><h3>Stickers too</h3><p>A sticker's backing and its cut line get their own BACKING and CUT layers.</p></div>
+    </div>
+  </section>
+</UsePage>

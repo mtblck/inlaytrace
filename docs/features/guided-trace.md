@@ -17,6 +17,27 @@ app's own settings, so **Skip to the full app**, **Open in the full app**,
 **×** or Esc leave the image, the look and the tidying exactly as chosen.
 An SVG opened to edit, or several images at once, close it.
 
+## Set up for a job
+
+Each of the site's use-case pages (Cricut, laser cutting, pen plotters, screen
+printing, blurry logos, stickers) opens the guide set up for that job, with a
+link like `/app/?guide=cricut` (`apps/app/src/lib/uses.ts`). A line at the top
+of the guide says what was set up. Those links open it even after **Don't
+guide me next time**, and start on a new image rather than bringing back the
+last session.
+
+| Link | Starts on | Settings | Finish |
+| --- | --- | --- | --- |
+| `?guide=cricut` | Flat colors (a photo or ink drawing keeps its guess) | Tiny bits: Tidier | Adds **Layers (.zip)** |
+| `?guide=sticker` | The best guess | | Sticker, Medium border, cut line on |
+| `?guide=laser` | Flat colors (as Cricut) | Tiny bits: Tidier | Adds **DXF** |
+| `?guide=plotter` | Single-line strokes | | Adds **DXF** |
+| `?guide=screen-print` | Flat colors (as Cricut) | Tiny bits: Tidier | Adds **Layers (.zip)** |
+| `?guide=blurry-logo` | Flat colors (an ink drawing keeps Black lines) | Remove blur | |
+
+The look it starts on is marked for the job (*Best for a plotter*) instead of
+*Best guess*. Every choice is still yours to change.
+
 ## The four steps
 
 1. **Image**: drop, paste or choose an image, or try the sample.

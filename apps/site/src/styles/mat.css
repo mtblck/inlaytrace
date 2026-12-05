@@ -1,0 +1,708 @@
+/*
+ * The cutting mat: the landing page and the use-case pages. The page is the
+ * green mat in either theme, with its grid; the header is a ruler along its
+ * top edge. Paper-white cards sit on it like work in progress. Archivo at its
+ * widest for headlines; yellow stays the one action color. Real traces only
+ * (components/Art.astro).
+ */
+:root.mat-page.mat-page {
+  --page: #23443a;
+  --text: #f5f6f2;
+  --text-soft: #c9d5ce;
+  --line: #3a6455;
+  --sunk: #1b352d;
+  --link: #f2c230;
+  --focus: #f2c230;
+  --mark-square: #f5f6f2;
+  --grid: #2c5145;
+  --grid-major: #3a6455;
+  color-scheme: dark;
+}
+.mat-page body {
+  background-color: var(--page);
+  background-image:
+    linear-gradient(var(--grid-major) 1px, transparent 1px), linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  background-position: -1px -1px;
+}
+.mat-page main section + section {
+  border-top: 0;
+}
+
+/* ---- The ruler ------------------------------------------------------------ */
+.mat-page header.top {
+  --text: #16201c;
+  --text-soft: #3a4842;
+  --mark-square: #23443a;
+  background-color: var(--paper);
+  background-image: repeating-linear-gradient(90deg, #16201c 0 1px, transparent 1px 24px), repeating-linear-gradient(90deg, #16201c 0 1px, transparent 1px 120px);
+  background-size: 100% 6px, 100% 12px;
+  background-repeat: no-repeat;
+  background-position: 0 100%, 0 100%;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom: 0;
+  padding-block: 12px 20px;
+}
+.mat-page header.top a:not(.button):focus-visible {
+  outline-color: var(--ink);
+}
+.top-uses {
+  display: none;
+}
+.mat-page .top-uses {
+  display: flex;
+  gap: 18px;
+}
+.mat-page .top-uses a[aria-current='page'] {
+  color: var(--text);
+  font-weight: 650;
+}
+@media (max-width: 1040px) {
+  .mat-page .top-uses {
+    display: none;
+  }
+}
+
+/* ---- Type ------------------------------------------------------------------- */
+.mat-page h1,
+.mat-page h2 {
+  font-stretch: 118%;
+  letter-spacing: -0.03em;
+  line-height: 0.98;
+}
+.mat-page h1 {
+  font-size: clamp(2.6rem, 6.2vw, 4.6rem);
+  font-weight: 800;
+}
+.mat-page main h2 {
+  font-size: clamp(1.9rem, 3.6vw, 2.8rem);
+  font-weight: 800;
+  margin: 0;
+}
+.mat-page main h3 {
+  font-stretch: 112%;
+  letter-spacing: -0.01em;
+}
+.mat-page .sub {
+  color: var(--text-soft);
+  font-size: 1.1rem;
+  margin: 12px 0 0;
+  max-width: 38em;
+}
+.mat-page .button {
+  border-radius: 4px;
+  font-weight: 750;
+  padding: 14px 22px;
+}
+.mat-page .button.secondary {
+  box-shadow: inset 0 0 0 1.5px var(--text);
+}
+
+/* ---- Hero ------------------------------------------------------------------- */
+.m-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+  gap: 56px;
+  align-items: center;
+  padding-block: 64px 96px;
+}
+.m-hero h1 {
+  margin: 0;
+}
+.m-hero .lede {
+  font-size: 1.18rem;
+  max-width: 31em;
+}
+.m-hero .alt {
+  color: var(--text);
+}
+/* A print-then-cut sheet on the mat: registration marks in three corners, the sticker on it. */
+.sheet {
+  position: relative;
+  margin: 0;
+  padding: 11% 11% 7%;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 2px;
+  box-shadow: 0 30px 50px rgb(0 0 0 / 0.35);
+  transform: rotate(2.5deg);
+}
+.sheet > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 6px 10px rgb(22 32 28 / 0.18));
+}
+.reg {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  border: 0 solid var(--ink);
+}
+.reg.tl {
+  left: 18px;
+  top: 18px;
+  width: 24px;
+  height: 24px;
+  background: var(--ink);
+}
+.reg.tr {
+  right: 18px;
+  top: 18px;
+  border-top-width: 4px;
+  border-right-width: 4px;
+}
+.reg.bl {
+  left: 18px;
+  bottom: 18px;
+  border-bottom-width: 4px;
+  border-left-width: 4px;
+}
+.sheet figcaption {
+  margin-top: 10px;
+  font-size: 0.82rem;
+  color: #3a4842;
+  text-align: right;
+}
+.sheet figcaption b {
+  color: #ec008c;
+}
+
+/* ---- Seam ------------------------------------------------------------------- */
+.seam {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1fr;
+  gap: 28px;
+  align-items: start;
+  padding: 32px;
+  margin-block: 0 96px;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 4px;
+}
+.seam h2 {
+  color: var(--ink);
+}
+.seam p {
+  color: #3a4842;
+}
+.seam figure {
+  margin: 0;
+}
+.seam svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #d2d9d4;
+  border-radius: 3px;
+}
+.seam figcaption {
+  margin-top: 10px;
+  font-size: 0.9rem;
+  color: #3a4842;
+}
+.seam figcaption strong {
+  display: block;
+  color: var(--ink);
+}
+
+/* ---- Machines ----------------------------------------------------------------- */
+.machines-section {
+  padding-block: 0 96px;
+}
+.machines {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 20px;
+  margin-top: 32px;
+}
+.machine {
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  border: 2px solid var(--line);
+  border-radius: 4px;
+  background: var(--sunk);
+  color: var(--text);
+  text-decoration: none;
+}
+.machine:hover {
+  border-color: var(--mark);
+}
+.machine h3 {
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 1.05;
+}
+.machine p {
+  margin: 8px 0 0;
+  color: var(--text-soft);
+  font-size: 0.92rem;
+}
+.out {
+  aspect-ratio: 1;
+  margin: 18px 0 16px;
+  border-radius: 2px;
+}
+.out svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.out.vinyl,
+.out.films {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 8px;
+  background: var(--paper);
+}
+.out.vinyl svg {
+  background: #dfe5e0;
+  border-radius: 2px;
+}
+.out.films svg {
+  background: #e9efe9;
+  border: 1px dashed #9fb0a6;
+  border-radius: 2px;
+}
+.out.wood {
+  display: grid;
+  place-items: center;
+  background: #c9a274 repeating-linear-gradient(95deg, rgb(0 0 0 / 0.05) 0 3px, transparent 3px 11px);
+}
+.out.wood svg,
+.out.plot svg {
+  width: 86%;
+  height: 86%;
+}
+.out.plot {
+  display: grid;
+  place-items: center;
+  background: #fff;
+}
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+}
+.files span {
+  padding: 2px 7px;
+  border: 1.5px solid var(--line);
+  border-radius: 2px;
+  font-family: 'JetBrains Mono Variable', ui-monospace, monospace;
+  font-size: 0.74rem;
+}
+.machine .more {
+  margin-top: 14px;
+  color: var(--mark);
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+/* ---- Two-column bands (fix it first, the numbers, the package) ---------------- */
+.band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 56px;
+  align-items: center;
+  padding-block: 0 96px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0;
+  padding: 14px;
+  background: var(--paper);
+  border-radius: 2px;
+  box-shadow: 0 24px 40px rgb(0 0 0 / 0.3);
+  transform: rotate(-1.5deg);
+}
+.pair > div {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+.pair img,
+.pair svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pair .tag {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.8rem;
+}
+.pair figcaption {
+  grid-column: 1 / -1;
+  padding-top: 10px;
+  color: #3a4842;
+  font-size: 0.85rem;
+}
+.checks {
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.checks li {
+  padding: 14px 0;
+  border-top: 1.5px solid var(--line);
+  color: var(--text-soft);
+}
+.checks li strong {
+  display: block;
+  color: var(--text);
+  font-size: 1.08rem;
+}
+
+/* ---- File chips --------------------------------------------------------------- */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.chips li {
+  min-width: 150px;
+  padding: 16px 22px 14px;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 2px;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+}
+.chips strong {
+  display: block;
+  font-size: 1.8rem;
+  font-weight: 800;
+  font-stretch: 120%;
+  line-height: 1;
+}
+.chips span {
+  font-size: 0.85rem;
+  color: #4a5a53;
+}
+.files-section {
+  padding-block: 0 96px;
+}
+
+/* ---- Numbers ------------------------------------------------------------------- */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin: 28px 0 0;
+}
+.stats div {
+  padding-top: 14px;
+  border-top: 4px solid var(--mark);
+}
+.stats dt {
+  color: var(--text-soft);
+  font-size: 0.92rem;
+}
+.stats dd {
+  margin: 0;
+  font-size: 2.6rem;
+  font-weight: 800;
+  font-stretch: 110%;
+  line-height: 1.1;
+}
+.stats dd span {
+  display: block;
+  color: var(--text-soft);
+  font-size: 0.9rem;
+  font-weight: 400;
+  font-stretch: 100%;
+}
+.mat-page pre {
+  margin: 0;
+  padding: 24px 26px;
+  border-radius: 4px;
+  background: var(--sunk);
+  border: 1.5px solid var(--line);
+  color: #e6ece8;
+  overflow-x: auto;
+}
+.mat-page .install {
+  background: var(--sunk);
+  border: 1.5px solid var(--line);
+}
+
+/* ---- Promise ------------------------------------------------------------------- */
+.promise {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  padding-block: 0 96px;
+}
+.promise div {
+  padding-top: 16px;
+  border-top: 4px solid var(--mark);
+}
+.promise strong {
+  display: block;
+  font-size: 1.3rem;
+  font-stretch: 115%;
+}
+.promise p {
+  margin: 4px 0 0;
+  color: var(--text-soft);
+}
+
+/* ---- Use-case pages ------------------------------------------------------------- */
+.steps,
+.faq,
+.notes {
+  padding-block: 0 88px;
+}
+.steps ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 20px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.steps li {
+  padding: 18px 20px 20px;
+  background: var(--paper);
+  color: #3a4842;
+  border-radius: 2px;
+  counter-increment: step;
+}
+.steps li::before {
+  content: counter(step);
+  display: block;
+  margin-bottom: 8px;
+  color: var(--ink);
+  font-size: 2.2rem;
+  font-weight: 800;
+  font-stretch: 120%;
+  line-height: 1;
+}
+.steps li strong {
+  display: block;
+  color: var(--ink);
+  font-size: 1.05rem;
+}
+.steps li a {
+  color: #23614c;
+}
+.notes .cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 28px;
+  margin-top: 24px;
+}
+.notes h3 {
+  margin: 0 0 6px;
+  font-size: 1.2rem;
+}
+.notes p {
+  margin: 0;
+  color: var(--text-soft);
+}
+.faq dl {
+  margin: 24px 0 0;
+  max-width: 50em;
+}
+.faq dt {
+  padding-top: 18px;
+  border-top: 1.5px solid var(--line);
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+.faq dd {
+  margin: 6px 0 18px;
+  color: var(--text-soft);
+}
+.related {
+  padding-block: 0 96px;
+}
+.related ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.related a {
+  display: inline-block;
+  padding: 10px 16px;
+  border: 1.5px solid var(--line);
+  border-radius: 4px;
+  color: var(--text);
+  text-decoration: none;
+}
+.related a:hover {
+  border-color: var(--mark);
+}
+.use-figure {
+  margin: 0;
+  padding: 18px;
+  background: var(--paper);
+  color: #3a4842;
+  border-radius: 2px;
+  box-shadow: 0 30px 50px rgb(0 0 0 / 0.35);
+}
+.use-figure > svg,
+.use-figure .row svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.use-figure .row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.use-figure .row figure {
+  margin: 0;
+  font-size: 0.75rem;
+  text-align: center;
+}
+.use-figure .row svg {
+  aspect-ratio: 1;
+  background: #cfd8d2;
+  border-radius: 2px;
+}
+.use-figure figcaption {
+  margin-top: 10px;
+  font-size: 0.85rem;
+}
+.mat-page table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 24px;
+  font-size: 0.95rem;
+}
+.mat-page th,
+.mat-page td {
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.mat-page thead th {
+  border-bottom: 1.5px solid var(--text);
+}
+.mat-page td {
+  color: var(--text-soft);
+}
+.mat-page tbody tr:first-child td,
+.mat-page tbody tr:first-child th {
+  color: var(--text);
+}
+.table-wrap {
+  overflow-x: auto;
+}
+
+/* ---- Phones ------------------------------------------------------------------- */
+@media (max-width: 860px) {
+  .m-hero,
+  .band {
+    grid-template-columns: 1fr;
+    gap: 40px;
+    padding-block: 36px 64px;
+  }
+  .band {
+    padding-top: 0;
+  }
+  .sheet {
+    width: 88%;
+    margin-inline: auto;
+  }
+  .seam {
+    grid-template-columns: 1fr 1fr;
+    padding: 20px;
+    margin-bottom: 64px;
+  }
+  .seam-text {
+    grid-column: 1 / -1;
+  }
+  .machines {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .machine {
+    padding: 14px;
+  }
+  .machine p {
+    display: none;
+  }
+  .machine h3 {
+    font-size: 1.05rem;
+  }
+  .stats,
+  .promise {
+    grid-template-columns: 1fr;
+  }
+  .chips li {
+    flex: 1 1 40%;
+    min-width: 0;
+  }
+  .machines-section,
+  .files-section,
+  .promise,
+  .steps,
+  .faq,
+  .notes,
+  .related {
+    padding-bottom: 64px;
+  }
+}
+
+/* ---- Privacy -------------------------------------------------------------------- */
+.private {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 24px 56px;
+  margin-block: 0 96px;
+  padding: 36px;
+  border: 2px solid var(--mark);
+  border-radius: 4px;
+  background: var(--sunk);
+}
+.private-points {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-soft);
+  font-size: 0.95rem;
+}
+.private-points strong {
+  display: block;
+  color: var(--text);
+  font-size: 1.05rem;
+}
+.private .fine {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+@media (max-width: 860px) {
+  .private {
+    grid-template-columns: 1fr;
+    padding: 22px;
+    margin-bottom: 64px;
+  }
+  .private-points {
+    grid-template-columns: 1fr;
+  }
+}

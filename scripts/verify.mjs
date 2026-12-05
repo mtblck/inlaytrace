@@ -1488,6 +1488,23 @@ if (process.env.FIXTURE) {
   await gd.goto(guideUrl.href)
   await traced(gd)
   check((await dialog.count()) === 0, 'Don’t guide me next time keeps the landing page’s link from opening it again')
+  // A use-case page's link (lib/uses.ts) opens the guide set up for its job, even so: it's what the link is for.
+  const plotterUrl = new URL(url)
+  plotterUrl.searchParams.set('guide', 'plotter')
+  await gd.goto(plotterUrl.href)
+  await dialog.waitFor()
+  check((await dialog.locator('[data-guide-use="plotter"]').count()) === 1, '?guide=plotter opens the guide set up for a pen plotter, after Don’t guide me next time too')
+  check((await dialog.getByRole('heading', { name: 'Start with an image' }).count()) === 1, 'and starts on a new image, not the last session')
+  await dialog.getByRole('button', { name: 'Try a sample' }).click()
+  const single = dialog.locator('[data-look="centerline"]')
+  await gd.waitForFunction(() => document.querySelector('[data-look="centerline"]')?.getAttribute('aria-checked') === 'true', null, { timeout: 30_000 }).catch(() => {})
+  check((await single.getAttribute('aria-checked')) === 'true' && (await single.innerText()).includes('Best for a plotter'), 'the image starts on Single-line strokes, marked best for a plotter')
+  await dialog.getByRole('button', { name: 'Next: tidy it up' }).click()
+  await traced(gd)
+  await dialog.getByRole('button', { name: 'Next: finish' }).click()
+  await gd.waitForFunction(() => !document.querySelector('dialog[data-guide] button:disabled'), null, { timeout: 30_000 })
+  const [dxf] = await Promise.all([gd.waitForEvent('download'), dialog.locator('[data-guide-download="dxf"]').click()])
+  check(readFileSync(await dxf.path(), 'utf8').includes('ENTITIES'), 'and its Finish offers a DXF download')
   await gd.close()
 }
 
@@ -2068,20 +2085,6 @@ if (siteOrigin) {
   check(res?.ok(), `landing page loads (${res?.status()})`)
   const siteCsp = res?.headers()['content-security-policy'] ?? ''
   check(siteCsp.includes("'sha256-") && !siteCsp.includes('worker-src'), "the landing page gets the site's CSP, not the app's")
-  // The hero: the badge as pixels and as shapes, split by a line the range input and a drag both move.
-  const pos = () => landing.locator('#compare').evaluate((el) => parseFloat(el.style.getPropertyValue('--pos')))
-  await landing.waitForFunction(() => parseFloat(document.getElementById('compare')?.style.getPropertyValue('--pos')) === 50, null, { timeout: 5000 }).catch(() => {})
-  check((await pos()) === 50 && (await landing.locator('#compare circle.node').count()) > 50, `the hero sweeps to the middle and marks Inlay's nodes (${await landing.locator('#compare circle.node').count()})`)
-  const range = landing.getByRole('slider', { name: 'Pixels or shapes' })
-  await range.focus()
-  for (let i = 0; i < 10; i++) await landing.keyboard.press('ArrowRight')
-  check((await pos()) === 60, `the arrow keys move the line (${await pos()}%)`)
-  const box = await landing.locator('#compare').boundingBox()
-  await landing.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2)
-  await landing.mouse.down()
-  await landing.mouse.move(box.x + box.width * 0.25, box.y + box.height / 2)
-  await landing.mouse.up()
-  check(Math.abs((await pos()) - 25) < 1.5 && Math.abs(Number(await range.inputValue()) - 25) <= 1, `dragging the picture moves the line and the slider with it (${(await pos()).toFixed(1)}%)`)
   const trace = await landing.getByRole('link', { name: 'Trace an image' }).getAttribute('href')
   check((await landing.request.get(new URL(trace, siteOrigin).href)).ok(), `"Trace an image" leads to the app (${trace})`)
   // Every same-site link on the page resolves.
@@ -2089,11 +2092,47 @@ if (siteOrigin) {
   const broken = []
   for (const h of hrefs) if (!(await landing.request.get(new URL(h, siteOrigin).href)).ok()) broken.push(h)
   check(!broken.length, `the landing page's ${hrefs.length} links resolve${broken.length ? ` (broken: ${broken.join(', ')})` : ''}`)
+  const meta = await landing.evaluate(() => ({
+    canonical: document.querySelector('link[rel=canonical]')?.getAttribute('href'),
+    og: document.querySelector('meta[property="og:image"]')?.getAttribute('content'),
+    data: [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent)['@type']),
+  }))
+  check(meta.canonical === 'https://inlaytrace.com/' && meta.og === 'https://inlaytrace.com/og.png' && meta.data.includes('SoftwareApplication'), `the landing page has a canonical, a share image and SoftwareApplication data (${JSON.stringify(meta)})`)
+  check((await landing.request.get(new URL('og.png', siteOrigin).href)).ok(), 'the share image loads')
   await shot(landing, '11-landing')
+
+  // The use-case pages: each in the sitemap, its button opening the guide set up for its job.
+  const useSitemap = await (await landing.request.get(new URL('sitemap-0.xml', siteOrigin).href)).text()
+  for (const [path, use] of [['cricut/', 'cricut'], ['laser-cutting/', 'laser'], ['single-line-svg/', 'plotter'], ['screen-printing/', 'screen-print'], ['blurry-logo-to-vector/', 'blurry-logo']]) {
+    const page = await newPage({ width: 1280, height: 900 })
+    const r = await page.goto(new URL(path, siteOrigin).href)
+    const cta = await page.locator('.m-hero .button').getAttribute('href')
+    const faq = await page.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent)['@type']))
+    check(r?.ok() && useSitemap.includes(`/${path}`) && cta === `/app/?guide=${use}` && faq.includes('FAQPage'), `/${path} loads, is in the sitemap, has FAQ data, and its button opens the guide for ${use} (${cta})`)
+    await page.close()
+  }
+
+  // The comparison page keeps the old hero: the badge as pixels and as shapes, split by a line the range input and a drag both move.
+  const cmp = await newPage({ width: 1440, height: 900 })
+  check((await cmp.goto(new URL('compare/', siteOrigin).href))?.ok(), 'the comparison page loads')
+  const pos = () => cmp.locator('#compare').evaluate((el) => parseFloat(el.style.getPropertyValue('--pos')))
+  await cmp.waitForFunction(() => parseFloat(document.getElementById('compare')?.style.getPropertyValue('--pos')) === 50, null, { timeout: 5000 }).catch(() => {})
+  check((await pos()) === 50 && (await cmp.locator('#compare circle.node').count()) > 50, `the comparison hero sweeps to the middle and marks Inlay's nodes (${await cmp.locator('#compare circle.node').count()})`)
+  const range = cmp.getByRole('slider', { name: 'Pixels or shapes' })
+  await range.focus()
+  for (let i = 0; i < 10; i++) await cmp.keyboard.press('ArrowRight')
+  check((await pos()) === 60, `the arrow keys move the line (${await pos()}%)`)
+  const box = await cmp.locator('#compare').boundingBox()
+  await cmp.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2)
+  await cmp.mouse.down()
+  await cmp.mouse.move(box.x + box.width * 0.25, box.y + box.height / 2)
+  await cmp.mouse.up()
+  check(Math.abs((await pos()) - 25) < 1.5 && Math.abs(Number(await range.inputValue()) - 25) <= 1, `dragging the picture moves the line and the slider with it (${(await pos()).toFixed(1)}%)`)
+  await cmp.close()
 
   const still = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
   const quiet = await still.newPage()
-  await quiet.goto(siteOrigin)
+  await quiet.goto(new URL('compare/', siteOrigin).href)
   await quiet.waitForTimeout(300)
   check((await quiet.locator('#compare').evaluate((el) => el.style.getPropertyValue('--pos'))) === '50%', 'with reduced motion the hero starts still, at the middle')
   await still.close()
@@ -2164,9 +2203,9 @@ if (siteOrigin) {
   const landingDark = await newPage({ width: 1440, height: 900 }, 'dark')
   await landingDark.goto(siteOrigin)
   const bg = await landingDark.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)
-  check(bg !== 'rgb(245, 246, 242)', `the landing page follows a dark preference (${bg})`)
+  check(bg === 'rgb(35, 68, 58)', `the landing page is the cutting mat in a dark theme too (${bg})`)
 
-  for (const path of ['', 'docs/package/getting-started/']) {
+  for (const path of ['', 'cricut/', 'compare/', 'docs/package/getting-started/']) {
     const phone = await newPage({ width: 390, height: 844 })
     await phone.goto(new URL(path, siteOrigin).href)
     const over = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
@@ -2178,17 +2217,19 @@ if (siteOrigin) {
       check((await tip.isVisible()) && (await phone.locator('.tipjar:not(.top-tip)').isHidden()), 'on a phone the tip button sits in the header, not over the page')
       const float = phone.locator('.float-app')
       check(!(await float.evaluate((el) => el.hasAttribute('data-show'))), 'the floating app button waits while the hero’s is on screen')
-      await phone.locator('#evidence-title').scrollIntoViewIfNeeded()
+      await phone.locator('#machines-title').scrollIntoViewIfNeeded()
       await phone.waitForTimeout(400)
       check(await float.evaluate((el) => el.hasAttribute('data-show')), 'and floats in once it has scrolled away')
       check((await phone.locator('header.top').boundingBox()).y === 0, 'the header stays at the top')
+      await phone.locator('footer.foot').scrollIntoViewIfNeeded()
+      await phone.waitForTimeout(400)
+      check(!(await float.evaluate((el) => el.hasAttribute('data-show'))), 'and it steps aside for the footer')
+    }
+    if (path === 'compare/') {
       await phone.locator('.trio-tabs').getByRole('button', { name: 'VTracer' }).click()
       await phone.waitForTimeout(800)
       const vt = await phone.locator('#trio-vtracer').boundingBox()
       check(vt.x >= 0 && vt.x + vt.width <= 390, 'the VTracer button swipes its close-up into view')
-      await phone.locator('footer.foot').scrollIntoViewIfNeeded()
-      await phone.waitForTimeout(400)
-      check(!(await float.evaluate((el) => el.hasAttribute('data-show'))), 'and it steps aside for the footer')
     }
   }
 }

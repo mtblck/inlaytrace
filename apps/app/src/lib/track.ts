@@ -17,7 +17,7 @@ import { start, track as send } from 'peepless'
 export type UsedIt = 'traced' | 'downloaded' | 'copied' | 'sampled' | 'svg_opened' | 'edited' | 'ai_cleanup' | 'batch' | 'guided' | 'sticker'
 
 /** Page types, the same as projects.json's for "inlay" and the site's data-routes. Only the matching pattern is sent. */
-export const ROUTES = ['/', '/app/*', '/docs/*', '/svg-editor/*', '/privacy/*', '/terms/*']
+export const ROUTES = ['/', '/app/*', '/docs/*', '/svg-editor/*', '/privacy/*', '/terms/*', '/cricut/*', '/laser-cutting/*', '/single-line-svg/*', '/screen-printing/*', '/blurry-logo-to-vector/*', '/compare/*']
 
 /** Page views and engaged visits for the app. Call once. */
 export const startCounting = () =>
