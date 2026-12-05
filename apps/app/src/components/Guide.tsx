@@ -11,7 +11,7 @@ import { bestSettings, chosenEdge, chosenInk, chosenSpeck, COLOUR_RANGE, edgeCho
 import { hasColor, hasDarkBackground, looksLikePhoto, pixelsOf, type Source } from '../lib/image'
 import { MARGINS, STICKER_DEFAULTS, type StickerSettings } from '../lib/sticker'
 import { formatBytes } from '../lib/svg'
-import { type Sample } from '../lib/sample'
+import { guessWith, type Sample } from '../lib/sample'
 import { type Use } from '../lib/uses'
 import { SamplePicker } from './SamplePicker'
 import { ColourPicker, ShapePicker } from './Sticker'
@@ -244,11 +244,25 @@ export function Guide(props: Props) {
 function ImageStep(props: Props & { onNext: () => void }) {
   const { source } = props
   const [samples, setSamples] = useState(false)
+  // Back from the samples puts focus back on the button that opened them.
+  const tryButton = useRef<HTMLButtonElement>(null)
+  const back = useRef(false)
+  useEffect(() => {
+    if (!samples && back.current) tryButton.current?.focus()
+    back.current = false
+  }, [samples])
   if (samples && !props.loading)
     return (
       <div className="grid min-h-full place-items-center p-4 sm:p-8">
         <div className="w-full max-w-xl rounded-2xl border border-rule px-5 py-8 text-center sm:px-8">
-          <SamplePicker tone="paper" onPick={props.onSample} onBack={() => setSamples(false)} />
+          <SamplePicker
+            tone="paper"
+            onPick={props.onSample}
+            onBack={() => {
+              back.current = true
+              setSamples(false)
+            }}
+          />
           {props.error && (
             <p role="alert" className="mt-4 text-[13.5px] text-mark">
               {props.error}
@@ -285,7 +299,7 @@ function ImageStep(props: Props & { onNext: () => void }) {
               <button className={`btn h-11 px-5 text-[15px] ${source ? '' : 'btn-primary'}`} onClick={props.onChoose}>
                 {source ? 'Choose another' : 'Choose an image'}
               </button>
-              <button className="btn h-11 px-5 text-[15px]" onClick={() => setSamples(true)}>
+              <button className="btn h-11 px-5 text-[15px]" ref={tryButton} onClick={() => setSamples(true)}>
                 Try a sample
               </button>
             </div>
@@ -376,7 +390,7 @@ function LookStep(props: Props & { source: Source; guessable: boolean }) {
   const long = Math.max(props.source.bitmap.width, props.source.bitmap.height)
   // A sample's own look is the guess (a job still has its say over it).
   const { sampleLook, useCase } = props
-  const pick = sampleLook ? () => (useCase ? useCase.look(sampleLook) : sampleLook) : useCase?.look
+  const pick = guessWith(sampleLook, useCase?.look)
   const previews = usePreviews(props.source, props.guessable && !props.presetPicked ? bestSettings(long) : props.settings, pick)
   const chosen = lookOf(props.settings.preset).id
   const [more, setMore] = useState(MORE_LOOKS.some((l) => l.id === chosen))

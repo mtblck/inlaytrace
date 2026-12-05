@@ -47,18 +47,30 @@ export const SAMPLES: Sample[] = [
   { name: 'sample-pumpkin-patch', title: 'Pumpkin patch poster', shows: 'Fine detail, text set in fonts', look: 'outline', settings: { recogniseText: true }, ...photo('pumpkin-patch') },
 ]
 
-/** The sample's name as opened, which keeps it out of the "traced" count. */
+/** The badge's name as opened. */
 export const SAMPLE_NAME = 'sample-badge'
 
 export const BADGE: Sample = { name: SAMPLE_NAME, title: 'Simple badge', shows: 'Five flat colors, fast', look: 'logo' }
 
-/** Whether an image opened under this name is one of the samples. */
+/**
+ * The guided trace's guess for an image: a sample's own look, which a job
+ * from a use-case page still has its say over; otherwise the job's pick, if any.
+ */
+export function guessWith(sampleLook: PresetId | null, job?: (guess: PresetId) => PresetId): ((guess: PresetId) => PresetId) | undefined {
+  if (!sampleLook) return job
+  return () => (job ? job(sampleLook) : sampleLook)
+}
+
+/** Whether an image opened under this name is one of the samples: it isn't counted as "traced". */
 export const isSample = (name: string) => name === SAMPLE_NAME || SAMPLES.some((s) => s.name === name)
 
 /** The sample's image, as the app opens a file. */
 export async function sampleFile(sample: Sample): Promise<Blob> {
   if (!sample.src) return sampleImage()
-  const res = await fetch(sample.src)
+  // Offline, a sample never opened before isn't cached yet (the service worker keeps it after its first use).
+  const res = await fetch(sample.src).catch(() => {
+    throw new Error('This sample needs a connection the first time you open it.')
+  })
   if (!res.ok) throw new Error(`The sample could not be loaded (${res.status}).`)
   const blob = await res.blob()
   // Typed by its name, whatever the server said: the app opens only image types.
@@ -66,7 +78,7 @@ export async function sampleFile(sample: Sample): Promise<Blob> {
 }
 
 /** The badge, rasterized at `size` px. */
-export async function sampleImage(size = 640): Promise<Blob> {
+async function sampleImage(size = 640): Promise<Blob> {
   const img = new Image()
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(ART)}`
   await img.decode()

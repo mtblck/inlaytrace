@@ -102,6 +102,9 @@ const CleanCanvas = lazy(() => import('./components/CleanUp').then((m) => ({ def
 const CleanPanel = lazy(() => import('./components/CleanUp').then((m) => ({ default: m.CleanPanel })))
 const NO_CLEANUP: CleanupOp[] = []
 
+/** Just these keys of `o`. */
+const keysOf = <T extends object, K extends keyof T>(o: T, keys: K[]) => Object.fromEntries(keys.map((k) => [k, o[k]])) as Pick<T, K>
+
 /** Logo's defaults, keeping your own colours: they're about what you can print, not this image. */
 const keepOwnColors = (s: Settings): Settings => ({ ...settingsFor('logo'), ownColors: s.ownColors, useOwnColors: s.useOwnColors })
 
@@ -302,8 +305,11 @@ export default function App() {
   const openSeq = useRef(0)
   /** The saved session's id for the image on screen: a new one per image, the saved one when restoring. */
   const sessionId = useRef<string | null>(null)
-  /** `picked`: the settings already hold a look chosen for this image (a sample's). */
-  const openNow = useCallback(async (file: Blob, name?: string, restore?: { settings: Settings; edits: Edits; id: string }, picked = false) => {
+  /**
+   * `start`: a sample's settings, set once it has loaded (not before, so a failed
+   * load leaves the image on screen as it was); `picked` when they name its look.
+   */
+  const openNow = useCallback(async (file: Blob, name?: string, restore?: { settings: Settings; edits: Edits; id: string }, start?: { settings: (s: Settings) => Settings; picked: boolean }) => {
     const seq = ++openSeq.current
     setLoadError(null)
     try {
@@ -313,6 +319,8 @@ export default function App() {
         return
       }
       fileRef.current = file
+      // A sample's own settings (the pumpkin poster's Recognize text) don't follow it to the next image.
+      const after = SAMPLES.find((s) => s.name === sourceName.current)?.settings
       sourceName.current = next.name
       countTrace.current = !restore && !next.svg && !isSample(next.name)
       if (!restore && next.svg) track('svg_opened', next.name)
@@ -325,14 +333,19 @@ export default function App() {
         return next
       })
       setTrace(null)
-      setPresetPicked(!!restore || picked)
+      setPresetPicked(!!restore || !!start?.picked)
       if (restore) {
         reserveIds(restore.edits.doc)
         reserveGroups(restore.edits.doc)
         setSettings({ ...restore.settings, merge: restore.settings.merge ?? {} })
+      } else if (start) {
+        setSettings(start.settings)
       } else {
         // Merges name this image's colours; another image starts without them.
-        setSettings((s) => (Object.keys(s.merge).length ? { ...s, merge: {} } : s))
+        setSettings((s) => {
+          const plain = after ? { ...s, ...keysOf(settingsFor(s.preset), Object.keys(after) as (keyof Settings)[]) } : s
+          return Object.keys(plain.merge).length ? { ...plain, merge: {} } : plain
+        })
       }
       setHistory(startHistory(restore ? restore.edits : NO_EDITS))
       setExportSize(null)
@@ -464,20 +477,23 @@ export default function App() {
 
   /**
    * A sample opens on its own look, with your own colors kept. In the guide
-   * the look is its best guess instead (guideLook), so it gets the guide's
+   * the look is its best guess instead (Guide's sampleLook), so it gets the guide's
    * settings as any image opened there does.
    */
   const openSample = async (sample: Sample) => {
+    // Anything opened while it downloads (a drop, a paste) wins.
+    const seq = ++openSeq.current
     let file: Blob
     try {
       file = await sampleFile(sample)
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : 'The sample could not be loaded.')
+      if (seq === openSeq.current) setLoadError(e instanceof Error ? e.message : 'The sample could not be loaded.')
       return
     }
+    if (seq !== openSeq.current) return
+    const settings = (s: Settings): Settings => ({ ...settingsFor(sample.look), ...(guideOpen ? {} : sample.settings), ownColors: s.ownColors, useOwnColors: s.useOwnColors })
     guard('Opening another image discards your edits. This can’t be undone.', 'Discard and open', () => {
-      setSettings((s) => ({ ...settingsFor(sample.look), ...(guideOpen ? {} : sample.settings), ownColors: s.ownColors, useOwnColors: s.useOwnColors }))
-      void openNow(file, sample.name, undefined, !guideOpen)
+      void openNow(file, sample.name, undefined, { settings, picked: !guideOpen })
     })
   }
   /** The sample on screen, if it is one: the guide starts it on its own look. */
@@ -2502,6 +2518,13 @@ const COMPARE_HINT = {
 
 function Empty(props: { editFirst: boolean; loading: boolean; error: string | null; onChoose: () => void; onSample: (sample: Sample) => Promise<void>; onGuide: () => void }) {
   const [samples, setSamples] = useState(false)
+  // Back from the samples puts focus back on the button that opened them.
+  const tryButton = useRef<HTMLButtonElement>(null)
+  const back = useRef(false)
+  useEffect(() => {
+    if (!samples && back.current) tryButton.current?.focus()
+    back.current = false
+  }, [samples])
   return (
     <div className="mat grid flex-1 place-items-center p-4 sm:p-6">
       <div className={`w-full rounded-2xl border-2 border-dashed border-on-mat/45 bg-mat-panel text-center ${samples ? 'max-w-xl px-4 py-6 sm:px-8 sm:py-8' : 'max-w-lg px-6 py-10 sm:px-10 sm:py-14'}`}>
@@ -2511,7 +2534,14 @@ function Empty(props: { editFirst: boolean; loading: boolean; error: string | nu
           </p>
         ) : samples ? (
           <>
-            <SamplePicker tone="mat" onPick={props.onSample} onBack={() => setSamples(false)} />
+            <SamplePicker
+              tone="mat"
+              onPick={props.onSample}
+              onBack={() => {
+                back.current = true
+                setSamples(false)
+              }}
+            />
             {props.error && (
               <p role="alert" className="mt-4 text-[13.5px] text-mark">
                 {props.error}
@@ -2530,7 +2560,7 @@ function Empty(props: { editFirst: boolean; loading: boolean; error: string | nu
               <button className="btn btn-primary h-11 px-5 text-[15px]" onClick={props.onChoose}>
                 {props.editFirst ? 'Choose a file' : 'Choose an image'}
               </button>
-              <button className="btn h-11 border-on-mat/50 bg-transparent px-5 text-[15px] text-on-mat-strong hover:bg-white/5" onClick={() => setSamples(true)}>
+              <button className="btn h-11 border-on-mat/50 bg-transparent px-5 text-[15px] text-on-mat-strong hover:bg-white/5" ref={tryButton} onClick={() => setSamples(true)}>
                 Try a sample
               </button>
             </div>
