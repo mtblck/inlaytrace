@@ -9,10 +9,13 @@
  * text, images, filters, clip paths and masks, <use>, opacity, style sheets.
  * Gradients and patterns are drawn in one colour (a gradient's first stop),
  * and said so. Even-odd fills are rewritten as nonzero by turning each
- * subpath the right way round for how deep it's nested.
+ * subpath the right way round for how deep it's nested. A path drawing
+ * several separate areas (or a stroke of several lines) is split into a
+ * shape for each, so each selects on its own (lib/apart.ts).
  */
 import { mapPoints, parsePath, serializePath, type Pt, type Subpath } from './pathdata'
 import { multiply, parseTransform, type Matrix } from './doc'
+import { areasOf } from './apart'
 import { normalizeHex, type Trace, type TracedPath } from './svg'
 
 export type SvgImport = { trace: Trace; notes: string[] }
@@ -91,12 +94,15 @@ export function importSvg(text: string): SvgImport {
     if (fill && name !== 'line') {
       const closed = subs.map((s) => ({ ...s, closed: true }))
       const nonzero = paint.fillRule === 'evenodd' ? toNonzero(closed) : closed
-      paths.push({ d: serializePath(nonzero), fill })
+      // Each separate area its own shape: a compound path (or an older Inlay
+      // export, merged by its optimizer) would otherwise select as one.
+      for (const area of areasOf(nonzero)) paths.push({ d: serializePath(area), fill })
     }
     const sw = Number.parseFloat(paint.strokeWidth)
     if (stroke && sw > 0) {
       const scale = Math.sqrt(Math.abs(mat[0] * mat[3] - mat[1] * mat[2]))
-      paths.push({ d: serializePath(subs), fill: stroke, stroke: Math.round(sw * scale * 100) / 100 })
+      const width = Math.round(sw * scale * 100) / 100
+      for (const sub of subs) paths.push({ d: serializePath([sub]), fill: stroke, stroke: width })
     }
   }
   walk(root, origin, inherit)

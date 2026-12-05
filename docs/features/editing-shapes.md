@@ -57,6 +57,12 @@ With shapes selected, *Arrange* in the Edit panel:
   members move together to where the topmost of them was painted, so the
   picture only changes where one sat between two others. **Ungroup** (⇧⌘G)
   undoes it. A group exports as a `<g>` around its paths.
+- **Break apart** makes each separate area of the selected shapes a shape of
+  its own (its holes stay with it), in the same color and place in the paint
+  order. It's on when a selected shape has more than one area, as Unite or
+  the eraser can leave. Exports keep each shape its own `<path>`: the
+  optimizer no longer merges neighbors of one color, which made a shape and
+  another far away select together when the file was opened again.
 - **Forward** and **Back** (⌘] and ⌘[) move the selection one step up or down
   the paint order, past one shape or one whole group; **To front** and **To
   back** (⇧⌘] and ⇧⌘[) move it to the top or bottom. In cut-out traces shapes

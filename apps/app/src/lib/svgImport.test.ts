@@ -41,6 +41,13 @@ describe('importing an SVG', () => {
     expect(Math.sign(area(subs[0]))).toBe(-Math.sign(area(subs[1])))
   })
 
+  it('opens a path of separate areas (a compound path, or an old merged export) as a shape for each', () => {
+    const { trace } = importSvg(svg('<path fill="#529c91" d="M0 0H10V10H0ZM2 2V8H8V2ZM50 50H60V60H50Z"/>'))
+    expect(trace.paths).toHaveLength(2)
+    expect(parsePath(trace.paths[0].d)).toHaveLength(2)
+    expect(trace.paths.every((p) => p.fill === '#529c91')).toBe(true)
+  })
+
   it('keeps strokes as strokes, their width scaled by the transform', () => {
     const { trace } = importSvg(svg('<g transform="scale(2)"><line x1="0" y1="0" x2="10" y2="0" stroke="#123456" stroke-width="3"/></g>'))
     expect(trace.paths).toEqual([{ d: 'M0 0L20 0', fill: '#123456', stroke: 6 }])

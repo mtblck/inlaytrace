@@ -18,6 +18,9 @@ scale, reshape nodes, group, mirror, then export it like any trace.
   with its transform.
 - Arcs, converted to curves. Even-odd fills, rewritten as nonzero by turning
   each hole the other way, so they look the same.
+- One path that draws several separate areas (a compound path) opens as a
+  shape for each area, its holes kept with it, so each selects on its own.
+  A path of several stroked lines opens as a line each.
 - The viewBox becomes the drawing's size, its corner moved to 0, 0.
 
 ## What doesn't, and is said so
