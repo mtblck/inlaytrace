@@ -5,7 +5,7 @@
  * moving to the full app.
  */
 import { maxTraceEdge, presetById, settingsFor, smoothingFor, type PresetId, type Settings } from '../engine/presets'
-import { UPSCALE_BELOW } from './image'
+import { inColor, UPSCALE_BELOW } from './image'
 
 export type Look = { id: PresetId; title: string; hint: string }
 
@@ -39,7 +39,6 @@ export const presetNameOf = (look: Look) => presetById(look.id).label
  */
 export function looksInky(rgba: ArrayLike<number>): boolean {
   let opaque = 0
-  let coloured = 0
   let dark = 0
   let black = 0
   for (let i = 0; i < rgba.length; i += 4) {
@@ -48,13 +47,12 @@ export function looksInky(rgba: ArrayLike<number>): boolean {
     const r = rgba[i]
     const g = rgba[i + 1]
     const b = rgba[i + 2]
-    if (Math.max(r, g, b) - Math.min(r, g, b) > 40) coloured++
     const luma = 0.299 * r + 0.587 * g + 0.114 * b
     if (luma < 96) dark++
     if (luma < 32) black++
   }
   // Mostly dark is still ink when the dark is black (a silhouette, a stencil).
-  return opaque > 0 && coloured / opaque < 0.03 && dark / opaque > 0.01 && (dark / opaque < 0.35 || black / dark > 0.8)
+  return opaque > 0 && !inColor(rgba) && dark / opaque > 0.01 && (dark / opaque < 0.35 || black / dark > 0.8)
 }
 
 /** The look to start on: Photo bands for a photo, Black lines for ink on paper, otherwise Flat colours. */

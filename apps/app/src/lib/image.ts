@@ -145,27 +145,37 @@ export function hasDarkBackground(source: Source): boolean {
   return n > 0 && sum / n < 96
 }
 
+/** A pixel has color when its channels are more than this apart: gray ink, even scanned, stays under it. */
+const COLOR_SPREAD = 40
+/** An image is in color when at least this share of its opaque pixels have color. */
+const COLOR_SHARE = 0.03
+
+/** Whether a pixel (r, g, b) has color, by `COLOR_SPREAD`. */
+export const isColored = (r: number, g: number, b: number) => Math.max(r, g, b) - Math.min(r, g, b) > COLOR_SPREAD
+
+/** Whether RGBA pixels are in color: `COLOR_SHARE` of the opaque ones or more have color. Transparent only: no. */
+export function inColor(rgba: ArrayLike<number>): boolean {
+  let opaque = 0
+  let colored = 0
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (rgba[i + 3] < 128) continue
+    opaque++
+    if (isColored(rgba[i], rgba[i + 1], rgba[i + 2])) colored++
+  }
+  return opaque > 0 && colored / opaque >= COLOR_SHARE
+}
+
 /**
- * Whether the image is in color: at least 3% of a 64 px copy's opaque pixels
- * have color (channels more than 40 apart). Ink on paper, scanned or
- * photographed, stays under it (the guide's look guess has a test like it,
- * on its own sample).
- * Line art and Centerline start on Lines only for an image in color, so its
- * dark areas (shadows, a dark mug) don't come out as solid ink.
+ * Whether the image is in color (`inColor` on a 64 px copy). Line art and
+ * Centerline start on Lines only for an image in color, so its dark areas
+ * (shadows, a dark mug) don't come out as solid ink. The guide's look guess
+ * (`looksInky`) uses the same test on its own copy.
  */
 export function hasColor(source: Source): boolean {
   const size = 64
   const ctx = new OffscreenCanvas(size, size).getContext('2d', { willReadFrequently: true })!
   ctx.drawImage(source.bitmap, 0, 0, size, size)
-  const { data } = ctx.getImageData(0, 0, size, size)
-  let opaque = 0
-  let colored = 0
-  for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] < 128) continue
-    opaque++
-    if (Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]) > 40) colored++
-  }
-  return opaque > 0 && colored / opaque >= 0.03
+  return inColor(ctx.getImageData(0, 0, size, size).data)
 }
 
 /**
