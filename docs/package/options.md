@@ -18,6 +18,7 @@ override it. Left out, each comes from the preset (`presets` lists them).
 | `layers` | boolean | Shapes in layers, each whole, instead of cut out to tile. See `stacked` below, which is what it sets. On for Illustration, Outline and Poster; off for Logo, since cutters and screen printers want cut-out shapes. |
 | `threshold` | number, `'auto'` or `null` | `lineart` and `centerline`: see [binary mode](#mode-binary-line-art). Default `'auto'`. |
 | `invert` | boolean | `lineart` and `centerline`: light ink on a dark background. A copy of the pixels is flipped; yours are left alone. |
+| `linesOnly` | boolean | `lineart` and `centerline`: only the lines, for a drawing in color. A line is darker than both of its sides; a shadow or a dark fill is darker than only one, so it's left out. The line width is measured from the image. `threshold` then sets how much darker a line must be (`'auto'` or `null`: 40 levels; a darker threshold asks for more). Falls back to the plain split when no lines are found. |
 | `strokeWidth` | number, px | `centerline`: the stroke width; measured from the ink when left out. |
 | `deblur` | boolean | Color presets but `pixel`: [`deblur`](api.md) first, so a blurry image's soft edges don't trace as a band of an in-between color around every shape. For flat-color art; does nothing to an image whose edges measure crisp. |
 | `smoothShading` | boolean | Color presets: [`smoothShading`](api.md) first, so painted shading doesn't break into flecks. |

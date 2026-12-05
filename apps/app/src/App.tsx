@@ -12,7 +12,7 @@ import type { SizeRun } from './components/Controls'
 import { canMerge, canSetText, canSmooth, isInk, maxTraceEdge, ownPaletteOf, settingsFor, toTraceOptions, type PresetId, type Settings } from './engine/presets'
 import { addColors, nearestColor, OWN_COLORS } from './lib/colors'
 import { swatchColors, swatchFile, type SwatchFormat } from './lib/swatches'
-import { ACCEPTED, BLURRY, blurPixels, canTraceFiner, colourAt, hasDarkBackground, loadSource, looksLikePhoto, pixelsOf, UPSCALE_BELOW, type Pixels, type Source } from './lib/image'
+import { ACCEPTED, BLURRY, blurPixels, canTraceFiner, colourAt, hasColor, hasDarkBackground, loadSource, looksLikePhoto, pixelsOf, UPSCALE_BELOW, type Pixels, type Source } from './lib/image'
 import { formatBytes, normalizeHex, parseTrace, statsOf, withText, type Trace } from './lib/svg'
 import {
   buildSvg,
@@ -1700,6 +1700,7 @@ export default function App() {
     next.ownColors = settings.ownColors
     next.useOwnColors = settings.useOwnColors
     if (isInk(id) && source && hasDarkBackground(source)) next.lightInk = true
+    if (isInk(id) && source && hasColor(source)) next.linesOnly = true
     changeSettings({ ...next, ...extra })
   }
 

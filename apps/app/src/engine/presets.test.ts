@@ -147,6 +147,9 @@ describe('Outline art', () => {
 
   it('keeps painted outlines only when asked, telling the package how far the image was enlarged', () => {
     expect(toTraceOptions(settingsFor('illustration')).keepOutlines).toBeUndefined()
+    expect(toTraceOptions(settingsFor('lineart')).linesOnly).toBeUndefined()
+    expect(toTraceOptions({ ...settingsFor('lineart'), linesOnly: true }).linesOnly).toBe(true)
+    expect(toTraceOptions({ ...settingsFor('centerline'), linesOnly: true }).linesOnly).toBe(true)
     expect(toTraceOptions({ ...settingsFor('illustration'), keepOutlines: true }).keepOutlines).toBe(true)
     expect(toTraceOptions({ ...settingsFor('illustration'), keepOutlines: true }, 2).scale).toBe(2)
     expect(toTraceOptions({ ...settingsFor('photo'), keepOutlines: true }).keepOutlines).toBeUndefined()

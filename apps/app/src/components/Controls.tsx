@@ -167,6 +167,13 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, measured
                 </div>
                 <p className="field-hint">Which part of the image to keep. The rest becomes transparent.</p>
               </div>
+              <label className="flex items-start gap-2 text-[13px]">
+                <input type="checkbox" className="mt-0.5 accent-[var(--c-accent)]" checked={settings.linesOnly} onChange={(e) => set('linesOnly', e.target.checked)} />
+                <span>
+                  Lines only
+                  <span className="field-hint block">Keeps the drawn lines of a drawing in color and leaves out its dark areas, like shadows or a dark mug. Turn it off to keep solid blacks.</span>
+                </span>
+              </label>
               <div className="space-y-1.5">
                 <span className="field-label">Ink threshold</span>
                 <div role="radiogroup" aria-label="Ink threshold" className="grid grid-cols-3 gap-px overflow-hidden rounded-md border border-rule bg-rule">
@@ -187,7 +194,9 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, measured
                   })}
                 </div>
                 <p id={thresholdHintId} className="field-hint">
-                  {settings.threshold === 'auto'
+                  {settings.linesOnly
+                    ? 'With Lines only, how much darker than both its sides a line must be. Auto and Uneven light are the same here; Manual: lower asks for darker lines.'
+                    : settings.threshold === 'auto'
                     ? 'Splits ink from paper by their own shades, so colored ink works too.'
                     : settings.threshold === null
                       ? 'Compares each spot with its surroundings, for photos of paper under uneven light.'

@@ -121,6 +121,7 @@ type TraceOptions = {
   scale?: number
   threshold?: number | 'auto' | null // lineart, centerline
   invert?: boolean // lineart, centerline
+  linesOnly?: boolean // lineart, centerline
   strokeWidth?: number // centerline
   deblur?: boolean
   smoothShading?: boolean

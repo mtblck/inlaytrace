@@ -8,7 +8,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboard
 import { TraceClient } from '../engine/client'
 import { maxTraceEdge, toTraceOptions, type PresetId, type Settings } from '../engine/presets'
 import { bestSettings, chosenEdge, chosenInk, chosenSpeck, COLOUR_RANGE, edgeChoices, guessLook, INK_CHOICES, lookOf, LOOKS, MORE_LOOKS, presetNameOf, previewSettings, speckChoices, type Choice, type PreviewExtras } from '../lib/guide'
-import { hasDarkBackground, looksLikePhoto, pixelsOf, type Source } from '../lib/image'
+import { hasColor, hasDarkBackground, looksLikePhoto, pixelsOf, type Source } from '../lib/image'
 import { MARGINS, STICKER_DEFAULTS, type StickerSettings } from '../lib/sticker'
 import { formatBytes } from '../lib/svg'
 import { ColourPicker, ShapePicker } from './Sticker'
@@ -298,6 +298,7 @@ function usePreviews(source: Source, extras: PreviewExtras) {
     const guess = guessLook(small.rgba, looksLikePhoto(source))
     const card = pixelsOf(source, PREVIEW_EDGE, false)
     const dark = hasDarkBackground(source)
+    const color = hasColor(source)
     const extras = extrasNow.current
     setPreviews({ source, guess, svgs: {}, full: {} })
     const order = [guess, ...[...LOOKS, ...MORE_LOOKS].map((l) => l.id).filter((id) => id !== guess)]
@@ -309,7 +310,7 @@ function usePreviews(source: Source, extras: PreviewExtras) {
         // Pixel art stays small: its card shows the squares, and a photo as pixel art at 512 px is a lot of them.
         const px = id === 'pixel' ? small : card
         // Bare settings: Remove blur alone took a blurry truck's first card from 0.3 to 3.6 s.
-        const res = await client.trace(px.rgba, px.width, px.height, toTraceOptions(previewSettings(id, dark)))
+        const res = await client.trace(px.rgba, px.width, px.height, toTraceOptions(previewSettings(id, dark, undefined, color)))
         if (stopped) return
         show(id, res?.type === 'traced' ? res.svg : null, id === 'pixel')
       }
@@ -319,7 +320,7 @@ function usePreviews(source: Source, extras: PreviewExtras) {
       let full: ReturnType<typeof pixelsOf> | null = null
       for (const id of order) {
         if (id === 'pixel') continue
-        const s = previewSettings(id, dark, extras)
+        const s = previewSettings(id, dark, extras, color)
         full ??= pixelsOf(source, maxTraceEdge(id), true, s.fineDetail)
         const res = await client.trace(full.rgba, full.width, full.height, toTraceOptions(s, full.upscale))
         if (stopped) return
@@ -613,6 +614,7 @@ function TidyStep(props: Props & { startedOn: { current: string | null } }) {
         <Segmented label="Ink" options={INK_CHOICES} value={chosenInk(s)} onPick={(v) => set('threshold', v)} hint="Which lines count as ink: only the darkest, or faint pencil too." />
         {specks}
         <Toggle label="Close small gaps" hint="Joins a line’s ends across small breaks, so shapes close." checked={s.closeGaps} onChange={(on) => set('closeGaps', on)} />
+        <Toggle label="Lines only" hint="Keeps the drawn lines and leaves out dark areas, like shadows or a dark mug. On for images in color." checked={s.linesOnly} onChange={(on) => set('linesOnly', on)} />
         <Toggle label="White lines on a dark background" hint="Traces the light lines instead of the dark." checked={s.lightInk} onChange={(on) => set('lightInk', on)} />
       </>
     )
@@ -641,6 +643,7 @@ function TidyStep(props: Props & { startedOn: { current: string | null } }) {
         />
         {specks}
         <Toggle label="Close small gaps" hint="Joins a line’s ends across small breaks." checked={s.closeGaps} onChange={(on) => set('closeGaps', on)} />
+        <Toggle label="Lines only" hint="Keeps the drawn lines and leaves out dark areas, like shadows or a dark mug. On for images in color." checked={s.linesOnly} onChange={(on) => set('linesOnly', on)} />
         <Toggle label="White lines on a dark background" hint="Traces the light lines instead of the dark." checked={s.lightInk} onChange={(on) => set('lightInk', on)} />
       </>
     )

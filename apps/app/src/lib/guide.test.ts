@@ -65,5 +65,9 @@ describe('guide', () => {
   it('previews ink looks as light ink on a dark background', () => {
     expect(previewSettings('lineart', true).lightInk).toBe(true)
     expect(previewSettings('logo', true).lightInk).toBe(false)
+    expect(previewSettings('lineart', false, undefined, true).linesOnly).toBe(true)
+    expect(previewSettings('centerline', false, undefined, true).linesOnly).toBe(true)
+    expect(previewSettings('lineart', false).linesOnly).toBe(false)
+    expect(previewSettings('logo', false, undefined, true).linesOnly).toBe(false)
   })
 })

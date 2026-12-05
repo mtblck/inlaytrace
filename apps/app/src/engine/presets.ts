@@ -38,6 +38,8 @@ export type Settings = {
   threshold: number | 'auto' | null
   /** Line art only: trace light ink on a dark background (inverts before tracing). */
   lightInk: boolean
+  /** Line art and Centerline: only lines (darker than both their sides), not dark areas. On when an ink preset is picked for an image in color. */
+  linesOnly: boolean
   speckle: number
   smoothing: number
   corners: number
@@ -95,6 +97,7 @@ function defaultsOf(id: PresetId): Preset['defaults'] {
     colors: p.colors ?? 2,
     threshold: p.threshold === undefined ? null : p.threshold,
     lightInk: false,
+    linesOnly: false,
     closeGaps: !!p.closeGaps,
     speckle: p.speckle ?? 0,
     smoothing: smoothingFor(p.tolerance ?? 1),
@@ -184,7 +187,7 @@ export function toTraceOptions(s: Settings, scale = 1): TraceOptions {
   const fit = { preset: PACKAGE_NAME[s.preset], speckle: s.speckle, tolerance: toleranceFor(s.smoothing), cornerAngle: s.corners, shapes: s.exact && hasExactShapes(s.preset), ...(scaled ? { scale } : {}) }
   // Like `shapes`, `closeGaps` is given whenever the preset closes gaps by default, so unticking it holds.
   const gaps = closesGaps(s.preset) ? { closeGaps: s.closeGaps } : {}
-  if (isInk(s.preset)) return { ...fit, threshold: s.threshold, ...gaps, ...(s.lightInk ? { invert: true } : {}), ...(s.preset === 'centerline' && s.strokeWidth > 0 ? { strokeWidth: s.strokeWidth } : {}) }
+  if (isInk(s.preset)) return { ...fit, threshold: s.threshold, ...gaps, ...(s.lightInk ? { invert: true } : {}), ...(s.linesOnly ? { linesOnly: true } : {}), ...(s.preset === 'centerline' && s.strokeWidth > 0 ? { strokeWidth: s.strokeWidth } : {}) }
   const merge = canMerge(s.preset) && Object.keys(s.merge ?? {}).length ? { merge: s.merge } : {}
   // Your own colours replace the picked palette (and gradients go off with them: the package sees to that).
   const own = ownPaletteOf(s)
