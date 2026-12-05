@@ -267,15 +267,32 @@
   background: #dfe5e0;
   border-radius: 2px;
 }
+/* A white or pale layer, on a dark backing sheet so it shows. */
+.out.vinyl svg.light,
+.use-figure .row svg.light {
+  background: #2c3a34;
+}
 .out.films svg {
   background: #e9efe9;
   border: 1px dashed #9fb0a6;
   border-radius: 2px;
 }
+/* Plywood: long, slightly wavy grain over a warm base, lighter toward the middle. */
 .out.wood {
   display: grid;
   place-items: center;
-  background: #c9a274 repeating-linear-gradient(95deg, rgb(0 0 0 / 0.05) 0 3px, transparent 3px 11px);
+  background:
+    radial-gradient(ellipse 70% 55% at 45% 50%, rgb(255 236 200 / 0.35), transparent 70%),
+    repeating-linear-gradient(92deg, rgb(110 62 22 / 0.09) 0 2px, transparent 2px 9px, rgb(110 62 22 / 0.05) 9px 10px, transparent 10px 23px),
+    repeating-linear-gradient(88deg, transparent 0 37px, rgb(255 240 210 / 0.12) 37px 41px, transparent 41px 71px),
+    linear-gradient(180deg, #d4ae7c, #c69a66);
+  box-shadow: inset 0 0 0 1px rgb(90 50 20 / 0.25);
+}
+/* An engraving: the burn sits in the wood, darker at its edges. */
+.out.wood svg.burn {
+  mix-blend-mode: multiply;
+  opacity: 0.88;
+  filter: drop-shadow(0 0 0.6px rgb(60 30 10 / 0.6));
 }
 .out.wood svg,
 .out.plot svg {
@@ -583,6 +600,11 @@
   aspect-ratio: 1;
   background: #cfd8d2;
   border-radius: 2px;
+}
+.use-figure .row svg.film {
+  background: #e9efe9;
+  outline: 1px dashed #9fb0a6;
+  outline-offset: -1px;
 }
 .use-figure figcaption {
   margin-top: 10px;

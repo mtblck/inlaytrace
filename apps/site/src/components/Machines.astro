@@ -5,7 +5,8 @@
  * `skip` leaves out the card for the page it's on.
  */
 import Art from './Art.astro'
-import art from '../data/art.json'
+import Layers from './Layers.astro'
+import { isLight, potatoes, robot, seasons } from '../data/layers'
 import { USE_PAGES } from '../data/uses'
 
 interface Props {
@@ -13,9 +14,6 @@ interface Props {
   heading?: string
 }
 const { skip, heading = 'Pick your machine.' } = Astro.props
-/** The fox's colors, most-used first, as the layers zip numbers them (the paper left out). */
-const foxInks = [...new Set(art.fox.paths.slice(1).map((p) => p.fill))].slice(0, 4)
-const waveInks = [...new Set(art.wave.paths.map((p) => p.fill))]
 ---
 
 <section class="machines-section" aria-labelledby="machines-title">
@@ -27,7 +25,7 @@ const waveInks = [...new Set(art.wave.paths.map((p) => p.fill))]
         <a class="machine" href={USE_PAGES.cricut.href}>
           <h3>Cricut and Silhouette</h3>
           <p>One layer per color, cut and weeded separately, then stacked with no gaps.</p>
-          <div class="out vinyl">{foxInks.map((ink) => <Art name="fox" only={ink} />)}</div>
+          <div class="out vinyl">{potatoes.layers.map((l) => <Layers set={potatoes} only={[l.name]} class={isLight(l.fill) ? 'light' : undefined} />)}</div>
           <div class="files"><span>SVG</span><span>layers zip</span><span>sticker</span></div>
           <span class="more">Image to SVG for Cricut</span>
         </a>
@@ -38,7 +36,7 @@ const waveInks = [...new Set(art.wave.paths.map((p) => p.fill))]
         <a class="machine" href={USE_PAGES.laser.href}>
           <h3>Laser cutters</h3>
           <p>Closed outlines to cut or fill to engrave, as SVG or DXF.</p>
-          <div class="out wood"><Art name="fernLineart" ink="#5a3418" noBackground /></div>
+          <div class="out wood"><Layers set={seasons} ink="#4a2a12" class="burn" /></div>
           <div class="files"><span>SVG</span><span>DXF</span><span>PDF</span></div>
           <span class="more">Image to SVG for laser cutting</span>
         </a>
@@ -60,7 +58,7 @@ const waveInks = [...new Set(art.wave.paths.map((p) => p.fill))]
         <a class="machine" href={USE_PAGES.screen.href}>
           <h3>Screen printing</h3>
           <p>A zip with one SVG per color, to print as films.</p>
-          <div class="out films">{waveInks.map((ink) => <Art name="wave" only={ink} ink="#111" />)}</div>
+          <div class="out films">{robot.layers.map((l) => <Layers set={robot} only={[l.name]} ink="#111" />)}</div>
           <div class="files"><span>layers zip</span><span>PDF</span><span>EPS</span></div>
           <span class="more">Color separations</span>
         </a>

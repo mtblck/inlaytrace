@@ -1,0 +1,24 @@
+---
+/**
+ * A layered example (src/data/layers.ts) drawn inline: every layer stacked, as
+ * the whole design, or only the named ones, in `ink` if given (a film prints
+ * every layer black; an engraving burns one color).
+ */
+import type { LayerSet } from '../data/layers'
+
+interface Props {
+  set: LayerSet
+  /** Only these layers, by name. */
+  only?: string[]
+  ink?: string
+  /** What the picture shows, for screen readers; empty when the text beside it says it. */
+  label?: string
+  class?: string
+}
+const { set, only, ink, label = '', class: className } = Astro.props
+const layers = only ? set.layers.filter((l) => only.includes(l.name)) : set.layers
+---
+
+<svg class={className} viewBox={set.viewBox} role={label ? 'img' : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : 'true'}>
+  {layers.map((l) => l.paths.map((p) => <path d={p.d} fill={ink ?? p.fill} />))}
+</svg>
