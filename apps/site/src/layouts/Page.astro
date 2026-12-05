@@ -46,8 +46,8 @@ const site = {
 const structured = Astro.url.pathname === '/' ? [site, ...schema] : schema
 /** Inlay is free; this floating button asks for a tip. It tucks away when the footer, with its own support link, is on screen. */
 const tip = tipjar({ href: SUPPORT, label: 'Support Inlay', description: 'on Ko-fi', icon: 'heart', newTab: true })
-/** On a phone the floating button would cover the page, so the tip sits in the sticky header instead. */
-const headerTip = tipjar({ href: SUPPORT, label: 'Support Inlay', description: 'on Ko-fi', icon: 'heart', newTab: true, position: 'inline', compact: 'always', className: 'top-tip' })
+/** Under 1041 px the header's links fold into its menu, and the tip goes with them. */
+const menuTip = tipjar({ href: SUPPORT, label: 'Support Inlay', description: 'on Ko-fi', icon: 'heart', newTab: true, position: 'inline', compact: 'never', className: 'menu-tip' })
 /** The app (apps/app), served beside this site. */
 const APP = '/app/'
 /** The app with its guided trace open (it stays shut for anyone who chose "Don't guide me next time"). */
@@ -95,6 +95,8 @@ const FOOTER = [
 <html lang="en" class:list={{ 'mat-page': mat }}>
   <head>
     <meta charset="UTF-8" />
+    <!-- The header links' fade to and from the docs (styles/landing.css), opted in before any stylesheet loads, or a first visit skips it. Keep in step with astro.config.mjs's head. -->
+    <style is:inline>@media (min-width: 1041px) and (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
@@ -133,13 +135,31 @@ const FOOTER = [
         <svg class="logo-mark" viewBox="0 0 128 128" aria-hidden="true"><path class="logo-mark-square" d="M0 0H128V56A72 72 0 0 0 56 128H0Z" /><path d="M128 56V128H56A72 72 0 0 1 128 56Z" fill="#f2c230" /></svg>Inlay
       </a>
       <nav aria-label="Site">
-        <span class="top-uses">
-          {USE_MENU.filter((u) => !u.href.includes('#')).map((u) => <a href={u.href} aria-current={Astro.url.pathname === u.href ? 'page' : undefined}>{u.label}</a>)}
+        {/* The links the docs' own replace as they open (a view transition; components/DocsHeader.astro). */}
+        <span class="site-links">
+          <span class="top-uses">
+            {USE_MENU.filter((u) => !u.href.includes('#')).map((u) => <a href={u.href} aria-current={Astro.url.pathname === u.href ? 'page' : undefined}>{u.label}</a>)}
+          </span>
+          <a href="/docs/overview/" data-astro-prefetch>Docs</a>
         </span>
-        <a href="/docs/package/getting-started/">Docs</a>
-        <a class:list={['button small', { 'top-app': floatingApp }]} href={app ?? GUIDED}>Open the app</a>
-        <Fragment set:html={headerTip} />
+        <a class="button small" href={app ?? GUIDED}>Open the app</a>
       </nav>
+      {/* Tablets and phones: the links above, the app button and the tip, behind one square button. A
+          popover, so it opens and closes (Esc, or a tap outside) without any script of ours. */}
+      <button class="menu-button" type="button" popovertarget="site-menu" aria-label="Menu">
+        <svg class="menu-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        <svg class="menu-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+      <div id="site-menu" class="site-menu" popover>
+        <nav aria-label="Menu">
+          <ul>
+            {USE_MENU.filter((u) => !u.href.includes('#')).map((u) => <li><a href={u.href} aria-current={Astro.url.pathname === u.href ? 'page' : undefined}>{u.label}</a></li>)}
+            <li><a href="/docs/overview/" data-astro-prefetch="tap">Docs</a></li>
+          </ul>
+          <a class="button" href={app ?? GUIDED}>Open the app</a>
+          <Fragment set:html={menuTip} />
+        </nav>
+      </div>
     </header>
 
     <main>
@@ -180,8 +200,9 @@ const FOOTER = [
     }
     <script>
       import { tuck } from 'tipjar'
+      import '../scripts/header-transition'
 
-      const button = document.querySelector<HTMLElement>('.tipjar:not(.top-tip)')
+      const button = document.querySelector<HTMLElement>('.tipjar:not(.menu-tip)')
       if (button) tuck(button, 'footer.foot')
 
       // Phones: the floating app button shows once the hero's own button has scrolled away, until the footer.

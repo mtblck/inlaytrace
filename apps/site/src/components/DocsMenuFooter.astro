@@ -1,0 +1,41 @@
+---
+/**
+ * The foot of the docs' phone menu (Starlight's MobileMenuFooter, overridden in
+ * astro.config): the app button, which the header drops on phones as the
+ * site's header does, then Starlight's theme picker.
+ */
+import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro'
+---
+
+<div class="menu-foot">
+  <a class="menu-app" href="/app/?guide">Open the app</a>
+  <div class="menu-prefs"><ThemeSelect /></div>
+</div>
+
+<style>
+  .menu-foot {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-block: 16px 8px;
+    border-top: 1px solid var(--sl-color-gray-6);
+  }
+  .menu-app {
+    display: block;
+    padding: 14px 20px;
+    border-radius: 4px;
+    background: #f2c230;
+    color: #16201c;
+    font-weight: 750;
+    text-align: center;
+    text-decoration: none;
+  }
+  .menu-app:focus-visible {
+    outline: 3px solid var(--sl-color-white);
+    outline-offset: 2px;
+  }
+  .menu-prefs {
+    display: flex;
+    justify-content: flex-end;
+  }
+</style>

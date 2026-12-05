@@ -32,3 +32,104 @@
   --sl-color-gray-7: #f1f4f1;
   --sl-color-black: #f8f9f6;
 }
+
+/*
+ * The header: the site's paper ruler (styles/mat.css) in either theme, its
+ * content in components/DocsHeader.astro. The same height and padding as the
+ * site's header, so the wordmark and app button don't move going to and from
+ * the docs: 12 px above, 20 px below for the ruler's ticks, around the 52 px
+ * app button (50.8 px on phones, where the site's root size is 16 px, not 17).
+ */
+:root {
+  --sl-nav-height: 82.8px;
+}
+@media (min-width: 481px) {
+  :root {
+    --sl-nav-height: 84.2px;
+  }
+}
+header.header {
+  padding-block: 12px 20px;
+  background-color: #f5f6f2;
+  background-image: repeating-linear-gradient(90deg, #16201c 0 1px, transparent 1px 24px), repeating-linear-gradient(90deg, #16201c 0 1px, transparent 1px 120px);
+  background-size: 100% 6px, 100% 12px;
+  background-repeat: no-repeat;
+  background-position: 0 100%, 0 100%;
+  border-bottom: 0;
+}
+/* The phone menu's button: the site header's square yellow one (styles/landing.css), centered in
+   the same 12 px / 20 px padding, with the search icon beside it. */
+:root {
+  --sl-menu-button-size: 44px;
+}
+.sl-menu-button.sl-menu-button {
+  top: calc(12px + (var(--sl-nav-height) - 32px - 44px) / 2);
+  place-items: center;
+  border-radius: 4px;
+  padding: 0;
+  background-color: #f2c230;
+  color: #16201c;
+  box-shadow: none;
+}
+@media (max-width: 49.99rem) {
+  .sl-menu-button.sl-menu-button {
+    display: grid;
+  }
+}
+.sl-menu-button.sl-menu-button svg {
+  width: 24px;
+  height: 24px;
+}
+.sl-menu-button.sl-menu-button:has(~ :popover-open) {
+  background-color: #f2c230;
+}
+.sl-menu-button.sl-menu-button:focus-visible {
+  outline: 3px solid #16201c;
+  outline-offset: 2px;
+}
+/* On wide screens, in the site header's 1072 px column too. */
+@media (min-width: 50rem) {
+  :root header.header {
+    padding-inline: max(24px, (100% - 1072px) / 2);
+  }
+}
+
+/*
+ * Arriving from the site, its header links fade down and away and the docs'
+ * sections fade up in their place; leaving, the reverse. Wide screens only
+ * (phones show neither set), and not with reduced motion. The same rules are
+ * in styles/landing.css, for the site's side of the navigation.
+ */
+/* The opt-in itself (@view-transition, wide screens, no reduced motion) is an inline style at the top of the
+   head, in astro.config.mjs (head): on a first visit this file isn't loaded yet when the browser decides, and it skips the fade. */
+/* The page itself swaps at once, as without the transition. */
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-new(root),
+::view-transition-group(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(*):only-child {
+  animation: header-links-out 0.22s ease-in both;
+}
+::view-transition-new(*):only-child {
+  animation: header-links-in 0.3s 0.12s ease-out both;
+}
+::view-transition-old(*):not(:only-child),
+::view-transition-new(*):not(:only-child) {
+  animation: none;
+}
+@keyframes header-links-out {
+  to {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes header-links-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}

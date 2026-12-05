@@ -9,123 +9,124 @@
  * last section keeps room for paid features returning.
  * Update the date (data/legal.ts) when anything here changes.
  */
-import Page from '../layouts/Page.astro'
+import LegalPage from '../layouts/LegalPage.astro'
 import { ADDRESS, CONTACT, SELLER, SELLER_KIND, UPDATED } from '../data/legal'
 ---
 
-<Page
+<LegalPage
   title="Privacy · Inlay"
   description="Inlay never receives your images: they're traced in your browser. No accounts, no cookies, no tracking."
+  heading="Privacy"
+  lede="Your images never leave your device. Beyond an anonymous page-view count, we don't learn anything about you."
+  points={[
+    { title: 'Nothing uploaded', text: 'Your image is traced, edited and exported in your browser. We never receive it.' },
+    { title: 'No cookies', text: 'No accounts, no advertising, no third-party scripts or fonts.' },
+    { title: 'Counts, not people', text: 'We count page views and finished traces, with no cookies and nothing from your image.' },
+  ]}
+  updated={UPDATED}
 >
-  <article class="prose" aria-labelledby="privacy-title">
-    <h1 id="privacy-title">Privacy</h1>
-    <p class="lede">Your images never leave your device. Beyond an anonymous page-view count, we don't learn anything about you.</p>
+  <h2>Who's responsible</h2>
+  <p>
+    Inlay is operated by {SELLER}, {SELLER_KIND}, who is responsible for the personal data described here.
+    Postal address: {ADDRESS}.
+    Questions or requests about your data: <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.
+  </p>
 
-    <h2>Who's responsible</h2>
-    <p>
-      Inlay is operated by {SELLER}, {SELLER_KIND}, who is responsible for the personal data described here.
-      Postal address: {ADDRESS}.
-      Questions or requests about your data: <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.
-    </p>
+  <h2>The app: your images stay with you</h2>
+  <p>
+    When you open an image in the <a href="/app/">app</a>, your browser decodes it, traces it, lets you edit it and exports the result,
+    all on your device. Nothing is uploaded, and we never receive, see or store your files. Apart from loading its own code, the app
+    makes small requests to this site that count the page view and actions such as a finished trace, download or copy. None carries an image. Its security policy stops its code from sending data
+    anywhere else.
+  </p>
+  <p>
+    The optional in-browser AI steps (removing the background, upscaling small images) work the same way: the models are downloaded from
+    this site the first time you use them and run in your browser, on your image, on your device.
+  </p>
+  <p>
+    So a reload or a closed tab doesn't lose your work, the app keeps your current image, its settings and your edits in your browser's own
+    storage, along with display preferences (your theme, overlay colors, which panel rows are open, and whether the tool box shows names). That copy is on your device only: we can't see it. <strong>Start over</strong> in
+    the app deletes it, and so does clearing this site's data in your browser.
+  </p>
 
-    <h2>The app: your images stay with you</h2>
-    <p>
-      When you open an image in the <a href="/app/">app</a>, your browser decodes it, traces it, lets you edit it and exports the result,
-      all on your device. Nothing is uploaded, and we never receive, see or store your files. Apart from loading its own code, the app
-      makes small requests to this site that count the page view and actions such as a finished trace, download or copy. None carries an image. Its security policy stops its code from sending data
-      anywhere else.
-    </p>
-    <p>
-      The optional in-browser AI steps (removing the background, upscaling small images) work the same way: the models are downloaded from
-      this site the first time you use them and run in your browser, on your image, on your device.
-    </p>
-    <p>
-      So a reload or a closed tab doesn't lose your work, the app keeps your current image, its settings and your edits in your browser's own
-      storage, along with display preferences (your theme, overlay colors, which panel rows are open, and whether the tool box shows names). That copy is on your device only: we can't see it. <strong>Start over</strong> in
-      the app deletes it, and so does clearing this site's data in your browser.
-    </p>
+  <h2>Tips</h2>
+  <p>
+    Inlay is free. If you choose to tip through the <strong>Support</strong> button, you leave this site for Ko-fi, which takes the
+    payment under its own <a href="https://more.ko-fi.com/privacy">privacy policy</a>. Ko-fi may tell us your name, email and
+    message if you share them with the tip. A tip doesn't change anything in the app, and we don't link it to how you use Inlay.
+    Ko-fi decides how it handles that data, not us. What it passes on to us we keep only to thank you and keep a record of tips, and
+    we'll delete it if you ask.
+  </p>
 
-    <h2>Tips</h2>
-    <p>
-      Inlay is free. If you choose to tip through the <strong>Support</strong> button, you leave this site for Ko-fi, which takes the
-      payment under its own <a href="https://more.ko-fi.com/privacy">privacy policy</a>. Ko-fi may tell us your name, email and
-      message if you share them with the tip. A tip doesn't change anything in the app, and we don't link it to how you use Inlay.
-      Ko-fi decides how it handles that data, not us. What it passes on to us we keep only to thank you and keep a record of tips, and
-      we'll delete it if you ask.
-    </p>
+  <h2>If you joined the HD beta</h2>
+  <p>
+    For a short while, HD mode was a paid beta with accounts. If you made one, we still hold your email address, your credit balance and
+    its history (purchases, refunds and HD runs, never the image) and sign-in records (when, and the IP address and browser used), in
+    <strong>Supabase</strong>. <strong>Paddle</strong>, our reseller then, keeps its records of any purchase as tax law requires. Nobody
+    can sign in or buy any more. We keep it until you ask us to delete it: email <a href={`mailto:${CONTACT}`}>{CONTACT}</a> to have your
+    account deleted or unused credits refunded.
+  </p>
 
-    <h2>If you joined the HD beta</h2>
-    <p>
-      For a short while, HD mode was a paid beta with accounts. If you made one, we still hold your email address, your credit balance and
-      its history (purchases, refunds and HD runs, never the image) and sign-in records (when, and the IP address and browser used), in
-      <strong>Supabase</strong>. <strong>Paddle</strong>, our reseller then, keeps its records of any purchase as tax law requires. Nobody
-      can sign in or buy any more. We keep it until you ask us to delete it: email <a href={`mailto:${CONTACT}`}>{CONTACT}</a> to have your
-      account deleted or unused credits refunded.
-    </p>
+  <h2>Who else handles data</h2>
+  <ul>
+    <li><strong>Vercel</strong>: hosts the site and runs its server code. Like any host, it records basic details of each request (such as IP address, browser and page) to deliver the site and keep it secure. It also counts page views (Web Analytics; see below). See <a href="https://vercel.com/legal/privacy-policy">Vercel's privacy policy</a>.</li>
+    <li><strong>Supabase</strong> and <strong>Paddle</strong>: only for accounts and purchases left from the HD beta (above).</li>
+  </ul>
+  <p>
+    These providers process the data on our behalf, in the United States, and only to run Inlay. We'd also share data if the law required
+    it. We never sell it.
+  </p>
 
-    <h2>Who else handles data</h2>
-    <ul>
-      <li><strong>Vercel</strong>: hosts the site and runs its server code. Like any host, it records basic details of each request (such as IP address, browser and page) to deliver the site and keep it secure. It also counts page views (Web Analytics; see below). See <a href="https://vercel.com/legal/privacy-policy">Vercel's privacy policy</a>.</li>
-      <li><strong>Supabase</strong> and <strong>Paddle</strong>: only for accounts and purchases left from the HD beta (above).</li>
-    </ul>
-    <p>
-      These providers process the data on our behalf, in the United States, and only to run Inlay. We'd also share data if the law required
-      it. We never sell it.
-    </p>
+  <h2>What we don't do</h2>
+  <ul>
+    <li>
+      No tracking or advertising. We count page views with Vercel Web Analytics, which sets no cookies and records only the time,
+      the page, the referring site, any utm_ campaign tags in the link, and your country, browser, operating system and device type.
+      It recognizes a repeat visit within a day by a hash it then discards, and never sees your images. Its script is written by
+      Vercel and served from this site.
+    </li>
+    <li>
+      We also keep daily totals on mattblack.space, the site of Inlay's maker: page views and which part of the site they were in
+      (home, app, docs, SVG editor, the pages for each job such as Cricut or laser cutting, the comparison page, or these legal pages), visits (with only the kind of place you came from, such as a search engine,
+      LinkedIn or another site, and the country you visited from), how many visits went on to tap, type or stay 10 seconds (to tell people from bots), and how many times
+      people trace, download, copy, edit, batch, open an SVG, try a sample, use the AI clean-up, finish a guided trace, make a
+      sticker or open the app from one of the job pages. Each just adds one to that day's count. No cookie, IP address or identifier is kept, nor the page's address or anything
+      about your image. Automated browsers aren't counted, and opening any page with <code>?mb-ignore</code> stops this browser being
+      counted at all (<code>?mb-ignore=off</code> undoes it); that choice stays in your browser.
+    </li>
+    <li>No third-party scripts or fonts.</li>
+    <li>No accounts, and no cookies.</li>
+  </ul>
 
-    <h2>What we don't do</h2>
-    <ul>
-      <li>
-        No tracking or advertising. We count page views with Vercel Web Analytics, which sets no cookies and records only the time,
-        the page, the referring site, any utm_ campaign tags in the link, and your country, browser, operating system and device type.
-        It recognizes a repeat visit within a day by a hash it then discards, and never sees your images. Its script is written by
-        Vercel and served from this site.
-      </li>
-      <li>
-        We also keep daily totals on mattblack.space, the site of Inlay's maker: page views and which part of the site they were in
-        (home, app, docs, SVG editor, the pages for each job such as Cricut or laser cutting, the comparison page, or these legal pages), visits (with only the kind of place you came from, such as a search engine,
-        LinkedIn or another site, and the country you visited from), how many visits went on to tap, type or stay 10 seconds (to tell people from bots), and how many times
-        people trace, download, copy, edit, batch, open an SVG, try a sample, use the AI clean-up, finish a guided trace, make a
-        sticker or open the app from one of the job pages. Each just adds one to that day's count. No cookie, IP address or identifier is kept, nor the page's address or anything
-        about your image. Automated browsers aren't counted, and opening any page with <code>?mb-ignore</code> stops this browser being
-        counted at all (<code>?mb-ignore=off</code> undoes it); that choice stays in your browser.
-      </li>
-      <li>No third-party scripts or fonts.</li>
-      <li>No accounts, and no cookies.</li>
-    </ul>
+  <h2>How long we keep it</h2>
+  <p>
+    We hold no personal data about people who use the app: the daily totals above aren't about anyone. Accounts left from the HD beta
+    are kept as described above. If you email us, we keep the
+    conversation for as long as it's needed to answer you.
+  </p>
 
-    <h2>How long we keep it</h2>
-    <p>
-      We hold no personal data about people who use the app: the daily totals above aren't about anyone. Accounts left from the HD beta
-      are kept as described above. If you email us, we keep the
-      conversation for as long as it's needed to answer you.
-    </p>
+  <h2>Your rights</h2>
+  <p>
+    You can ask to see, correct, export or delete the personal data we hold about you, or object to how it's used, by emailing <a
+      href={`mailto:${CONTACT}`}>{CONTACT}</a>. Depending on where you live, you can also complain to your data protection authority.
+  </p>
 
-    <h2>Your rights</h2>
-    <p>
-      You can ask to see, correct, export or delete the personal data we hold about you, or object to how it's used, by emailing <a
-        href={`mailto:${CONTACT}`}>{CONTACT}</a>. Depending on where you live, you can also complain to your data protection authority.
-    </p>
+  <h2>The npm package</h2>
+  <p>
+    <code>inlaytrace</code> runs inside your own code and makes no network requests. What happens to the images you trace with it is up to
+    your application.
+  </p>
 
-    <h2>The npm package</h2>
-    <p>
-      <code>inlaytrace</code> runs inside your own code and makes no network requests. What happens to the images you trace with it is up to
-      your application.
-    </p>
+  <h2>If we add paid features</h2>
+  <p>
+    We may offer optional paid features in the future, such as processing an image on our servers for results a browser can't manage.
+    If we do, they'll be opt-in for each image, and this page will say what they collect, who handles payment and how long anything is
+    kept, before they launch. The free app will keep working on your device as it does now.
+  </p>
 
-    <h2>If we add paid features</h2>
-    <p>
-      We may offer optional paid features in the future, such as processing an image on our servers for results a browser can't manage.
-      If we do, they'll be opt-in for each image, and this page will say what they collect, who handles payment and how long anything is
-      kept, before they launch. The free app will keep working on your device as it does now.
-    </p>
-
-    <h2>Questions</h2>
-    <p>
-      Email <a href={`mailto:${CONTACT}`}>{CONTACT}</a>. Inlay is open source, so you can also <a href="https://github.com/mtblck/inlaytrace"
-        >read the code</a> to check any of this.
-    </p>
-
-    <p class="fine">Last updated {UPDATED}.</p>
-  </article>
-</Page>
+  <h2>Questions</h2>
+  <p>
+    Email <a href={`mailto:${CONTACT}`}>{CONTACT}</a>. Inlay is open source, so you can also <a href="https://github.com/mtblck/inlaytrace"
+      >read the code</a> to check any of this.
+  </p>
+</LegalPage>

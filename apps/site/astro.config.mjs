@@ -11,6 +11,9 @@ export default defineConfig({
   site: 'https://inlaytrace.com',
   outDir: '../../dist',
   build: { format: 'directory', inlineStylesheets: 'never' },
+  // Links marked data-astro-prefetch (the headers' Docs and docs-section links) load on hover, so
+  // the docs open at once. Bundled into the pages' own script, so no CSP hash.
+  prefetch: { prefetchAll: false, defaultStrategy: 'hover' },
   // No inline scripts of ours: the CSP allows Starlight's few by hash only.
   vite: {
     build: { assetsInlineLimit: 0 },
@@ -25,10 +28,15 @@ export default defineConfig({
       // Vercel Web Analytics (public/analytics.js), and counts for mattblack.space through peepless
       // (copied by scripts/sync-peepless.mjs; data-routes as apps/app/src/lib/track.ts ROUTES; ADR 0008).
       head: [
+        // The header links' fade between the site and the docs (styles/docs.css): opted in inline, before any
+        // stylesheet loads, or a first visit skips it. Keep in step with layouts/Page.astro.
+        { tag: 'style', content: '@media (min-width: 1041px) and (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }' },
         { tag: 'script', attrs: { src: '/analytics.js', defer: true } },
         { tag: 'script', attrs: { src: '/peepless.js', defer: true, 'data-project': 'inlay', 'data-host': 'inlaytrace.com', 'data-routes': '/ /app/* /docs/* /svg-editor/* /privacy/* /terms/* /cricut/* /laser-cutting/* /single-line-svg/* /screen-printing/* /blurry-logo-to-vector/* /compare/*', 'data-endpoint': '/_mb/events', 'data-ignore-param': 'mb-ignore' } },
       ],
       customCss: ['./src/styles/fonts.css', './src/styles/docs.css'],
+      // The site's header (the cutting mat's paper ruler) with the docs' sections, not Starlight's own.
+      components: { Header: './src/components/DocsHeader.astro', MobileMenuFooter: './src/components/DocsMenuFooter.astro' },
       sidebar: [
         {
           // Getting started already leads "The package"; listing it here too
@@ -40,7 +48,7 @@ export default defineConfig({
         { label: 'How it works', items: [{ autogenerate: { directory: 'docs/how-it-works' } }] },
         { label: 'The app', items: [{ autogenerate: { directory: 'docs/features' } }] },
         {
-          label: 'Project',
+          label: 'About',
           items: [
             { label: 'Compared with other tools', link: '/docs/how-it-differs/' },
             { label: 'Roadmap', link: '/docs/roadmap/' },

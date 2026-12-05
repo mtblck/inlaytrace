@@ -1,0 +1,75 @@
+---
+/**
+ * Privacy and Terms on the cutting mat, like the rest of the site: the title on
+ * the mat, then the text on a paper sheet with registration marks, and a list
+ * of its sections beside it on wide screens. The sections are the page's h2s;
+ * each gets an id from its words, for the list and for links.
+ */
+import Page from './Page.astro'
+
+interface Props {
+  title: string
+  description: string
+  heading: string
+  lede: string
+  /** Short promises under the title (the mat pages' yellow-ruled trio). */
+  points?: { title: string; text: string }[]
+  updated: string
+}
+const { title, description, heading, lede, points = [], updated } = Astro.props
+
+const slug = (s: string) =>
+  s
+    .replace(/<[^>]+>/g, '')
+    .replace(/'|&#39;|’/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+const sections: { id: string; label: string }[] = []
+const body = (await Astro.slots.render('default')).replace(/<h2>([\s\S]*?)<\/h2>/g, (_, inner: string) => {
+  const id = slug(inner)
+  sections.push({ id, label: inner.replace(/<[^>]+>/g, '') })
+  return `<h2 id="${id}">${inner}</h2>`
+})
+---
+
+<Page title={title} description={description} mat>
+  <section class="legal-hero" aria-labelledby="legal-title">
+    <h1 id="legal-title">{heading}</h1>
+    <p class="sub">{lede}</p>
+    {
+      points.length > 0 && (
+        <div class="promise legal-points">
+          {points.map((p) => (
+            <div>
+              <strong>{p.title}</strong>
+              <p>{p.text}</p>
+            </div>
+          ))}
+        </div>
+      )
+    }
+  </section>
+
+  <div class="legal-body">
+    <nav class="legal-toc" aria-label="On this page">
+      <h2>On this page</h2>
+      <ol>
+        {
+          sections.map((s) => (
+            <li>
+              <a href={`#${s.id}`} set:html={s.label} />
+            </li>
+          ))
+        }
+      </ol>
+    </nav>
+    <article class="legal-sheet" aria-labelledby="legal-title">
+      <span class="reg tl" aria-hidden="true"></span>
+      <span class="reg tr" aria-hidden="true"></span>
+      <span class="reg bl" aria-hidden="true"></span>
+      <Fragment set:html={body} />
+      <p class="legal-updated">Last updated {updated}.</p>
+    </article>
+  </div>
+</Page>
