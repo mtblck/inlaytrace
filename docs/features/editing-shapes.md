@@ -70,7 +70,7 @@ With shapes selected, *Arrange* in the Edit panel:
   the paint order, past one shape or one whole group; **To front** and **To
   back** (⇧⌘] and ⇧⌘[) move it to the top or bottom. In cut-out traces shapes
   don't overlap, so order only shows once shapes are moved onto each other;
-  in stacked ones (Poster, Illustration) it decides what's on top.
+  in stacked ones (Shapes set to *Stacked*) it decides what's on top.
 
 Both are shape edits: one undo step each, and they detach the drawing from
 the trace like any other.

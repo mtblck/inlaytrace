@@ -223,21 +223,25 @@ illustration it is as accurate as Illustration (2.06% of pixels wrong against
 2.01%) with a quarter fewer nodes and a 30% smaller file. The lines can be recolored, moved and node-edited like
 Centerline's strokes, and as with Centerline, *Mirror* is off.
 
-**Shapes** (Poster only): *Stacked* draws each shape whole, larger shapes
-first, so smaller ones sit on top, and each shape also reaches under the
-neighbors drawn after it, so no hairline seam shows where two shapes meet
-(on photos, 12% closer to the photo, for about a third more path data). *Cut out* gives every shape holes where others sit,
-so none overlaps (for vinyl and screen print layers). Both look the same, and
-both share every edge exactly.
+**Shapes** (Logo, Illustration, Outline art and Poster): *Cut out*, the
+default in every look but Poster, traces each edge once and shares it with the shapes
+either side, so neighbors fit exactly and none overlaps (what vinyl and screen
+print layers want). *Stacked* draws each shape whole, one on another: in flat
+art a shape partly hidden behind another is completed (a disc behind a bar
+stays a disc); in Poster larger shapes come first, and each shape reaches
+under the neighbors drawn after it, so no hairline seam shows. Poster stacks
+by default: cut out, its photos come out about 15% less accurate (for files a
+quarter smaller).
 
-**Gradients** (Illustration and Outline art, stacked): soft shading, which a
+**Gradients** (Illustration and Outline art, on by default): soft shading, which a
 palette would split into bands of flat tints, is traced as one shape filled
 with a linear or radial gradient, when the gradient fits it far better than
 a flat color. On a test drawing of a shaded sky, hill and ball that took the
 error from 32.5% of pixels wrong to 0.19%, with 6 shapes instead of 20.
 A shaded shape's color in the palette is its average: replacing that color
-fills the shape flat in the new one. *Cut out* turns gradients off, as
-cutters can only cut flat color.
+fills the shape flat in the new one. Gradients work cut out or stacked;
+turn them off for a cutter, which can only cut flat color (the guide's
+Cricut, laser and screen printing setups do). Your own colors turn them off.
 
 ## Target size
 

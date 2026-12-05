@@ -128,6 +128,12 @@ describe('trace settings', () => {
     expect(cleanSettings({ ...SETTINGS, ownColors: 'nope', useOwnColors: 'yes' })).toMatchObject({ ownColors: [], useOwnColors: false })
   })
 
+  it('keep Gradients, or from an older client, take them on with Stacked and off cut out', () => {
+    expect(cleanSettings({ ...SETTINGS, shapes: 'stacked' })!.gradients).toBe(true)
+    expect(cleanSettings({ ...SETTINGS, shapes: 'cutout' })!.gradients).toBe(false)
+    expect(cleanSettings({ ...SETTINGS, shapes: 'cutout', gradients: true })!.gradients).toBe(true)
+  })
+
   it("keep Line art's Auto threshold, so HD splits ink from paper as the preview did", () => {
     expect(cleanSettings({ ...SETTINGS, preset: 'lineart', threshold: 'auto' })!.threshold).toBe('auto')
     expect(cleanSettings({ ...SETTINGS, preset: 'lineart', threshold: 'bogus' })!.threshold).toBe(128)

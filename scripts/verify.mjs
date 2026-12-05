@@ -741,7 +741,7 @@ await retrace(page, () => page.getByRole('radio', { name: /Pixel art/ }).click()
 }
 await retrace(page, () => page.getByRole('radio', { name: /^Poster/ }).click())
 {
-  // Poster is Inlay too (#53): a quantized palette, stacked by default; Cut out re-traces with holes cut.
+  // Poster is Inlay too (#53): a quantized palette, stacked by default (cut out loses accuracy on photos); Cut out re-traces with holes cut.
   const stacked = await page.locator(VECTOR).count()
   check(stacked > 3, `Poster traces with Inlay, no WebAssembly (${stacked} paths)`)
   await openRow(page, 'adjust')
@@ -1544,8 +1544,11 @@ if (process.env.FIXTURE) {
   const exported = await exportSvg(gr)
   check((exported.match(/<(linear|radial)Gradient/g) ?? []).length === 3 && /fill="url\(#[\w-]+\) #[0-9a-f]{3,6}"/.test(exported), 'the export keeps them, each with its color as the fallback')
   await openRow(gr, 'adjust')
-  await retrace(gr, () => gr.getByRole('radiogroup', { name: 'Shapes' }).getByRole('radio', { name: 'Cut out' }).click())
-  check((await shaded()) === 0, 'cut out, every fill is flat')
+  check((await gr.getByRole('radiogroup', { name: 'Shapes' }).getByRole('radio', { name: 'Cut out' }).getAttribute('aria-checked')) === 'true', 'cut out, as Illustration is by default')
+  await retrace(gr, () => gr.getByRole('radiogroup', { name: 'Shapes' }).getByRole('radio', { name: 'Stacked' }).click())
+  check((await shaded()) === 3, `stacked, still drawn with gradients (${await shaded()})`)
+  await retrace(gr, () => gr.getByRole('radiogroup', { name: 'Gradients' }).getByRole('radio', { name: 'Off' }).click())
+  check((await shaded()) === 0, 'Gradients off, every fill is flat')
   await gr.close()
 }
 

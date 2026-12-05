@@ -313,8 +313,27 @@ All 8 overlap shapes now come out whole, the badge scores the same, and with
 holes that later shapes fill dropped (the paper is one rectangle) Illustration
 uses about half the nodes on the junction fixtures. Photos keep their own
 stacking, which reaches under every later neighbor so no seam shows; flat art
-keeps cut-out seams, as before. Illustration and Outline art stack by default;
-Logo stays cut out, for vinyl.
+keeps cut-out seams, as before. Illustration and Outline art stacked by default
+until December 2026; every preset but Poster is now cut out by default (see "Every look
+is cut out by default").
+
+**Every look is cut out by default.** The landing page says each edge is
+traced once and shared by the shapes either side, which only holds cut out:
+stacked, a shape runs on under its neighbor. So every preset but Poster now
+defaults to cut out (December 2026). Gradients had been tied to stacking, and cut out
+without them took the soft shading fixture from 0.15% wrong to 31.9%; but the
+tracer never needed stacking for them (a cut-out shape takes a gradient fill
+like a whole one), and cut out with gradients scores 0.16%, 2.3 KB. So
+gradients became their own setting, on in Illustration and Outline art. On
+the other fixtures cut out costs a little size, not accuracy: overlapping
+shapes 2.2 KB against 1.5 KB (3 of 8 shapes whole, not 8), the painted figure
+5.4 KB against 4.4 KB at the same 2.12%; Poster went from 0.82% to 1.00% on
+the shading fixture but 49 KB to 36 KB, and 1.32% to 1.44% on the painted
+figure. On the three photos (`score:photos`) Poster cut out is 10.56 mean
+error against 9.16 stacked, with files a quarter smaller (150 KB against
+195 KB): stacking hides the seams photos are full of. So Poster, where cut out
+costs accuracy, stays stacked by default (Matt's call); elsewhere Stacked is
+one click away.
 
 **Edges sit between pixels when the image is clean.** Chains run along pixel
 cracks, so every edge was on the pixel grid, up to half a pixel off, and a small
@@ -423,8 +442,9 @@ test drawing Illustration then draws 6 shapes with 0.19% wrong and 61 nodes
 (from 397), and Poster 7 shapes for 1,540 nodes down to 93; every other
 fixture traces the same with it on. On the three photos Poster's error is
 unchanged (10.41 to 10.43), with 3% fewer shapes and 70% more time, so
-Poster leaves it off; so do Logo and anything cut out, since a cutter can
-only cut flat color. In the package it is an option, off by default.
+Poster and Logo leave it off. It came only with stacked shapes until December
+2026; now Illustration and Outline art draw it cut out too, and it has its own
+setting. In `trace()` it is an option, off by default.
 
 **A faint background is one shape.** AI-made logos often sit on a near-white
 background with a vignette too slight to see, about 25 levels from corner to
@@ -669,8 +689,8 @@ mirrored or turned with it. A shaded ink can't be merged: its color is an
 average no pixel is labeled with. PDF clips a shading
 (`sh`, axial or radial, its color a stitching of linear pieces, extended
 past both ends as SVG pads) to the path; EPS does the same with
-PostScript 3's `shfill`; DXF has no fills. Stacked Illustration and Outline
-art turn it on; Logo, Poster and anything cut out don't.
+PostScript 3's `shfill`; DXF has no fills. Illustration and Outline art turn
+it on; Logo and Poster don't.
 
 **Merging colors happens before regions exist.** Making two colors the same
 leaves two shapes and the seam between them. Merging relabels one color's

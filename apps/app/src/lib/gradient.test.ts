@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { strFromU8, unzlibSync } from 'fflate'
 import { runTrace } from '../engine/run'
-import { settingsFor, toTraceOptions } from '../engine/presets'
+import { settingsFor, toTraceOptions, type Settings } from '../engine/presets'
 import { buildSvg, docFromTrace, inksOf, NO_INKS, recolorInk, ungroupPaths, groupPaths, visiblePaths } from './doc'
 import { checkEdits } from './session'
 import { parseTrace } from './svg'
@@ -25,16 +25,17 @@ function shaded() {
     }
   return { px, w, h }
 }
-const traced = (preset: 'illustration' | 'logo', shapes?: 'cutout') => {
+const traced = (preset: 'illustration' | 'logo', more: Partial<Settings> = {}) => {
   const { px, w, h } = shaded()
-  return runTrace(px, w, h, toTraceOptions({ ...settingsFor(preset), ...(shapes ? { shapes } : {}) }))
+  return runTrace(px, w, h, toTraceOptions({ ...settingsFor(preset), ...more }))
 }
 
 describe('the trace', () => {
-  it('Illustration draws the shade with a gradient; Logo and cut out draw it flat', () => {
+  it('Illustration draws the shade with a gradient, cut out or stacked; Logo and Gradients off draw it flat', () => {
     expect(traced('illustration')).toMatch(/<linearGradient /)
+    expect(traced('illustration', { shapes: 'stacked' })).toMatch(/<linearGradient /)
     expect(traced('logo')).not.toMatch(/Gradient/)
-    expect(traced('illustration', 'cutout')).not.toMatch(/Gradient/)
+    expect(traced('illustration', { gradients: false })).not.toMatch(/Gradient/)
   })
 
   it('is read with its gradient, its ink the average color', () => {
