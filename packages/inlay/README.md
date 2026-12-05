@@ -66,7 +66,7 @@ PNGs need nothing else. For JPEG, WebP, GIF or TIFF, install
 | `outline` | Illustration, with thin drawn outlines (2.5–8 px; give `scale` if the image was enlarged) traced down their middle as round-capped strokes, and the shapes either side meeting beneath them. |
 | `lineart` | Ink drawings and scans: ink darker than the image's own ink/paper split (Otsu; colored ink works too), small breaks in lines closed. Only the ink is drawn. |
 | `centerline` | Single strokes down the middle of the ink, at the width measured from it, for pen plotters and engraving. |
-| `poster` | Photos as flat color bands: colors clustered (k-means in OKLab, deterministic), shapes cut out to tile. |
+| `poster` | Photos as flat color bands: colors clustered (k-means in OKLab, deterministic), each shape whole, larger first. |
 | `pixel` | Pixel art: exact colors, no clean-up of lone pixels, no curve fitting; every boundary is its pixel staircase. |
 
 Any option overrides the preset: `colors`, `palette` (your own colors, as

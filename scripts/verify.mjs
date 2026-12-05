@@ -741,17 +741,15 @@ await retrace(page, () => page.getByRole('radio', { name: /Pixel art/ }).click()
 }
 await retrace(page, () => page.getByRole('radio', { name: /^Poster/ }).click())
 {
-  // Poster is Inlay too (#53): a quantized palette, cut out by default like every look; Stacked re-traces each shape whole.
-  const paths = await page.locator(VECTOR).count()
-  check(paths > 3, `Poster traces with Inlay, no WebAssembly (${paths} paths)`)
-  const subpathsOf = () => page.locator(VECTOR).evaluateAll((els) => els.reduce((n, e) => n + (e.getAttribute('d').match(/M/g) ?? []).length, 0))
-  const cut = await subpathsOf()
+  // Poster is Inlay too (#53): a quantized palette, stacked by default (cut out loses accuracy on photos); Cut out re-traces with holes cut.
+  const stacked = await page.locator(VECTOR).count()
+  check(stacked > 3, `Poster traces with Inlay, no WebAssembly (${stacked} paths)`)
   await openRow(page, 'adjust')
   const shapes = page.getByRole('radiogroup', { name: 'Shapes' })
-  check((await shapes.getByRole('radio', { name: 'Cut out' }).getAttribute('aria-checked')) === 'true', 'Poster cuts shapes out by default')
-  await retrace(page, () => shapes.getByRole('radio', { name: 'Stacked' }).click())
-  const whole = await subpathsOf()
-  check(cut > whole, `Stacked draws shapes whole, without the holes cut out (${whole} subpaths, from ${cut})`)
+  check((await shapes.getByRole('radio', { name: 'Stacked' }).getAttribute('aria-checked')) === 'true', 'Poster stacks shapes by default')
+  await retrace(page, () => shapes.getByRole('radio', { name: 'Cut out' }).click())
+  const subpaths = await page.locator(VECTOR).evaluateAll((els) => els.reduce((n, e) => n + (e.getAttribute('d').match(/M/g) ?? []).length, 0))
+  check(subpaths > stacked, `Cut out gives shapes with holes (${subpaths} subpaths in ${await page.locator(VECTOR).count()} paths)`)
   await openRow(page, 'type')
 }
 await retrace(page, () => page.getByRole('radio', { name: /^Logo/ }).click())
@@ -1546,7 +1544,7 @@ if (process.env.FIXTURE) {
   const exported = await exportSvg(gr)
   check((exported.match(/<(linear|radial)Gradient/g) ?? []).length === 3 && /fill="url\(#[\w-]+\) #[0-9a-f]{3,6}"/.test(exported), 'the export keeps them, each with its color as the fallback')
   await openRow(gr, 'adjust')
-  check((await gr.getByRole('radiogroup', { name: 'Shapes' }).getByRole('radio', { name: 'Cut out' }).getAttribute('aria-checked')) === 'true', 'cut out, as every look is by default')
+  check((await gr.getByRole('radiogroup', { name: 'Shapes' }).getByRole('radio', { name: 'Cut out' }).getAttribute('aria-checked')) === 'true', 'cut out, as Illustration is by default')
   await retrace(gr, () => gr.getByRole('radiogroup', { name: 'Shapes' }).getByRole('radio', { name: 'Stacked' }).click())
   check((await shaded()) === 3, `stacked, still drawn with gradients (${await shaded()})`)
   await retrace(gr, () => gr.getByRole('radiogroup', { name: 'Gradients' }).getByRole('radio', { name: 'Off' }).click())

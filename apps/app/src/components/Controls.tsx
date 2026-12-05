@@ -270,7 +270,7 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, measured
             </div>
           )}
 
-          {/* Cut out (the default) traces each edge once, shared by the shapes either side, which is what vinyl and screen print want. Stacked draws shapes whole, one on another. */}
+          {/* Cut out (the default but in Poster) traces each edge once, shared by the shapes either side, which is what vinyl and screen print want. Stacked draws shapes whole, one on another. */}
           {(p === 'photo' || p === 'logo' || p === 'illustration' || p === 'outline') && (
             <div className="space-y-1.5">
               <span className="field-label">Shapes</span>
@@ -289,7 +289,9 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, measured
               </div>
               <p className="field-hint">
                 {settings.shapes === 'stacked'
-                  ? 'Shapes sit on top of each other, each drawn whole, even where another hides it.'
+                  ? p === 'photo'
+                    ? 'Shapes sit on top of each other, which hides the seams between a photo’s bands.'
+                    : 'Shapes sit on top of each other, each drawn whole, even where another hides it.'
                   : 'Neighbors share one edge, traced once, and no shape overlaps another. Use for vinyl cutting and screen print layers.'}
               </p>
             </div>

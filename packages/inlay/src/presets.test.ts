@@ -93,7 +93,8 @@ describe('trace(image, { preset }) (#162, #163)', () => {
   it('lists every preset with its defaults', () => {
     expect(Object.keys(presets).sort()).toEqual(['centerline', 'illustration', 'lineart', 'logo', 'outline', 'pixel', 'poster'])
     expect(presets.outline.strokes).toBe(true)
-    for (const name of ['logo', 'illustration', 'outline', 'poster'] as const) expect(presets[name].layers).toBe(false)
+    for (const name of ['logo', 'illustration', 'outline'] as const) expect(presets[name].layers).toBe(false)
+    expect(presets.poster.layers).toBe(true)
   })
 })
 

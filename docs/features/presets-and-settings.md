@@ -17,7 +17,7 @@ re-traces within about 120 ms of the last change.
 | **Outline art** | Drawn outlines kept as editable lines | Inlay, with lines as strokes | 24 colors, specks 4 px, smoothing 1, corners 60° |
 | **Line art** | Ink drawings and scans, one color | Inlay | Threshold Auto, specks 6 px, smoothing 1.5, corners 45° |
 | **Centerline** | Single strokes for plotters and engraving | Inlay (skeleton) | Threshold Auto, specks 4 px, smoothing 1.5, corners 45°, stroke width measured |
-| **Poster** | Photos flattened into color bands | Inlay (quantized palette) | 24 colors, specks 8 px, smoothing 1, corners 90° |
+| **Poster** | Photos flattened into color bands | Inlay (quantized palette) | 24 colors, specks 8 px, smoothing 1, corners 90°, stacked |
 | **Pixel art** | Hard edges, nothing smoothed | Inlay (pixel staircase) | Its exact colors (up to 32); on an image that isn't pixel art (its top colors cover under 90% of it), clustered colors as Poster picks them. No speck filter, up to 4096 px |
 
 **A photo gets a suggestion.** When an image opens on another preset and looks
@@ -224,13 +224,14 @@ illustration it is as accurate as Illustration (2.06% of pixels wrong against
 Centerline's strokes, and as with Centerline, *Mirror* is off.
 
 **Shapes** (Logo, Illustration, Outline art and Poster): *Cut out*, the
-default in every look, traces each edge once and shares it with the shapes
+default in every look but Poster, traces each edge once and shares it with the shapes
 either side, so neighbors fit exactly and none overlaps (what vinyl and screen
 print layers want). *Stacked* draws each shape whole, one on another: in flat
 art a shape partly hidden behind another is completed (a disc behind a bar
 stays a disc); in Poster larger shapes come first, and each shape reaches
-under the neighbors drawn after it, so no hairline seam shows. Both look the
-same.
+under the neighbors drawn after it, so no hairline seam shows. Poster stacks
+by default: cut out, its photos come out about 15% less accurate (for files a
+quarter smaller).
 
 **Gradients** (Illustration and Outline art, on by default): soft shading, which a
 palette would split into bands of flat tints, is traced as one shape filled

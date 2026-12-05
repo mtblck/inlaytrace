@@ -125,12 +125,11 @@ describe('Outline art', () => {
     for (const p of PRESETS) expect(!!toTraceOptions(settingsFor(p.id)).strokes).toBe(p.id === 'outline')
   })
 
-  it('cuts every look out by default, so each edge is traced once and shared', () => {
+  it('cuts every look but Poster out by default, so each edge is traced once and shared', () => {
     for (const p of PRESETS) {
-      expect(settingsFor(p.id).shapes).toBe('cutout')
-      expect(toTraceOptions(settingsFor(p.id)).layers).toBeFalsy()
+      expect(settingsFor(p.id).shapes).toBe(p.id === 'photo' ? 'stacked' : 'cutout')
+      expect(!!toTraceOptions(settingsFor(p.id)).layers).toBe(p.id === 'photo')
     }
-    expect(toTraceOptions({ ...settingsFor('photo'), shapes: 'stacked' }).layers).toBe(true)
   })
 
   it('draws gradients in Illustration and Outline art, cut out or stacked, until turned off', () => {

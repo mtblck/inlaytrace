@@ -37,7 +37,7 @@ export type TraceOptions = {
   smoothing?: number
   /** Draw circles, ellipses, (rounded) rectangles and regular polygons exactly. */
   shapes?: boolean
-  /** Shapes drawn whole, in layers, instead of cut out to tile. Off in every preset: cut out, each edge is traced once and shared by the shapes either side. */
+  /** Shapes drawn whole, in layers, instead of cut out to tile. Off in every preset but Poster: cut out, each edge is traced once and shared by the shapes either side; stacking hides a photo's seams. */
   layers?: boolean
   /** Thin drawn lines as stroked paths (Outline art). */
   strokes?: boolean
@@ -85,7 +85,7 @@ export const presets: Readonly<Record<PresetName, PresetDefaults>> = {
   outline: { ...ILLUSTRATION, strokes: true, closeGaps: true },
   lineart: { kind: 'ink', threshold: 'auto', speckle: 6, tolerance: 1, cornerAngle: 45, shapes: true, closeGaps: true },
   centerline: { kind: 'centerline', threshold: 'auto', speckle: 4, tolerance: 1, cornerAngle: 45, closeGaps: true },
-  poster: { kind: 'colour', colors: 24, speckle: 8, tolerance: 0.75, cornerAngle: 90, layers: false },
+  poster: { kind: 'colour', colors: 24, speckle: 8, tolerance: 0.75, cornerAngle: 90, layers: true },
   pixel: { kind: 'colour', colors: 32, speckle: 0, tolerance: 0.25, cornerAngle: 0 },
 }
 
