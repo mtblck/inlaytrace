@@ -153,10 +153,10 @@ export const canGrayscale = (id: PresetId) => id === 'photo' || id === 'illustra
 /** Merging colours: the flat-art presets, whose palettes are real colours (Poster's are cluster averages). */
 export const canMerge = (id: PresetId) => id === 'logo' || id === 'illustration' || id === 'outline' || id === 'pixel'
 
-/** Tracing to your own colours: the colour presets, whose palettes are picked (Pixel art keeps its exact colours). */
 /** Presets that can draw soft shading as gradients. */
 export const hasGradients = (id: PresetId) => id === 'illustration' || id === 'outline'
 
+/** Tracing to your own colours: the colour presets, whose palettes are picked (Pixel art keeps its exact colours). */
 export const canOwnColors = (id: PresetId) => id === 'logo' || id === 'illustration' || id === 'outline' || id === 'photo'
 
 /** At most this many of your own colours, as many as the Colours slider allows. */

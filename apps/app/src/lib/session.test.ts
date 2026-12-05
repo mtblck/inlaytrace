@@ -16,6 +16,12 @@ describe('restoring a saved session', () => {
     expect(checkSettings({ preset: 'logo', recogniseText: true }).recogniseText).toBe(true)
     expect(checkSettings({ preset: 'logo', recogniseText: 'yes' }).recogniseText).toBe(false)
   })
+  it('keeps Gradients, and turns them off for a cut-out session saved before they were a setting', () => {
+    expect(checkSettings({ preset: 'illustration', shapes: 'cutout' }).gradients).toBe(false)
+    expect(checkSettings({ preset: 'illustration', shapes: 'cutout', gradients: true }).gradients).toBe(true)
+    expect(checkSettings({ preset: 'illustration', shapes: 'stacked' }).gradients).toBe(settingsFor('illustration').gradients)
+    expect(checkSettings({ preset: 'illustration', shapes: 'stacked', gradients: false }).gradients).toBe(false)
+  })
   it("keeps Line art's threshold mode: Auto, a level, or Uneven light", () => {
     expect(checkSettings({ preset: 'lineart', threshold: 'auto' }).threshold).toBe('auto')
     expect(checkSettings({ preset: 'lineart', threshold: 90 }).threshold).toBe(90)
