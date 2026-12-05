@@ -2,15 +2,31 @@
 /**
  * A blurry logo to a vector: Remove blur, Recognize text, Upscale 4×, Clean up
  * (docs/features/presets-and-settings.md, clean-up.md). The top example is
- * Matt's blurry dump-truck logo traced with Remove blur; the halo
- * section's is the same blurred fox JPEG traced with and without it
- * (scripts/site-art.mjs).
+ * Matt's blurry dump-truck logo (art/truck.jpg, cropped square) and the SVG
+ * he made of it in Inlay with Remove blur (art/truck.svg), drawn on a square
+ * of paper to match. The halo section's is the blurred fox JPEG traced with
+ * and without Remove blur (scripts/site-art.mjs).
  */
 import UsePage from '../layouts/UsePage.astro'
 import Art from '../components/Art.astro'
 import art from '../data/art.json'
 import { USE_PAGES } from '../data/uses'
 import truck from '../art/truck.jpg'
+import truckSvg from '../art/truck.svg?raw'
+import { parsePath } from 'inlaytrace'
+
+/** Matt's SVG of the truck, as shapes. */
+const truckPaths = [...truckSvg.matchAll(/<path\b[^>]*>/g)].map(([tag]) => ({
+  d: tag.match(/\sd="([^"]*)"/)?.[1] ?? '',
+  fill: tag.match(/\sfill="([^"]*)"/)?.[1] ?? '#000',
+}))
+// The box round its shapes, centered on a square where the truck is as wide as in the photo's crop (70%).
+const pts = truckPaths.flatMap((p) => parsePath(p.d).flatMap((sp) => sp.nodes))
+const [x0, x1] = [Math.min(...pts.map((q) => q.x)), Math.max(...pts.map((q) => q.x))]
+const [y0, y1] = [Math.min(...pts.map((q) => q.y)), Math.max(...pts.map((q) => q.y))]
+const side = Math.round(Math.max(x1 - x0, y1 - y0) / 0.7)
+const truckView = `${Math.round((x0 + x1 - side) / 2)} ${Math.round((y0 + y1 - side) / 2)} ${side} ${side}`
+const truckBytes = Buffer.byteLength(truckSvg)
 
 const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
 const faq = [
@@ -33,8 +49,13 @@ const faq = [
 >
   <figure slot="figure" class="pair">
     <div><img src={truck.src} alt="A blurry picture of a dump-truck logo" width={truck.width} height={truck.height} /><span class="tag">Your photo</span></div>
-    <div><Art name="truckDeblurred" label="Inlay's trace of it with Remove blur: flat, sharp shapes" /><span class="tag">The SVG</span></div>
-    <figcaption>A blurry picture of a logo, traced with Remove blur: {art.truckDeblurred.paths.length} shapes, {kb(art.truckDeblurred.bytes)}.</figcaption>
+    <div>
+      <svg viewBox={truckView} role="img" aria-label="Inlay's trace of it with Remove blur: flat, sharp shapes">
+        {truckPaths.map((p) => <path d={p.d} fill={p.fill} />)}
+      </svg>
+      <span class="tag">The SVG</span>
+    </div>
+    <figcaption>A blurry picture of a logo, traced in Inlay with Remove blur: {truckPaths.length} shapes, {kb(truckBytes)}.</figcaption>
   </figure>
 
   <section class="band" aria-labelledby="halo-title">

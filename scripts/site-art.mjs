@@ -17,10 +17,6 @@
  * picture and would otherwise be dropped as a background; a 4 px margin, as
  * the border is already there.
  *
- * The blurry logos page's truck is Matt's blurry picture of a dump-truck logo
- * (art/truck.jpg, cropped square to 1200 px), traced with Logo and Remove blur,
- * as the page's "Fix a blurry logo" guide does.
- *
  * The layered examples (art/layers/, art/seasons-greetings.svg) are SVGs
  * downloaded from the app, read as they are by src/data/layers.ts.
  *
@@ -35,7 +31,6 @@ import { chromium } from 'playwright'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SIZE = 480
 const SKATER_HEIGHT = 800
-const TRUCK_SIZE = 1200
 const BLUR = 5
 
 const vite = await createServer({ root: join(root, 'apps/app'), logLevel: 'error', server: { middlewareMode: true }, appType: 'custom' })
@@ -75,9 +70,9 @@ async function raster(name, blur = 0) {
   return { image: { data: new Uint8Array(Buffer.from(b64, 'base64')), width: SIZE, height: SIZE }, jpeg }
 }
 
-/** A PNG or JPEG from art/ as RGBA pixels, scaled to `height` px tall, transparency kept. */
-async function png(name, height, type = 'png') {
-  const src = `data:image/${type};base64,` + readFileSync(join(root, `apps/site/src/art/${name}.${type === 'jpeg' ? 'jpg' : type}`)).toString('base64')
+/** A PNG as RGBA pixels, scaled to `height` px tall, transparency kept. */
+async function png(name, height) {
+  const src = 'data:image/png;base64,' + readFileSync(join(root, `apps/site/src/art/${name}.png`)).toString('base64')
   const { b64, width } = await page.evaluate(
     async ({ src, height }) => {
       const img = new Image()
@@ -103,7 +98,6 @@ const keep = (result) => ({ width: result.width, height: result.height, paths: r
 const soft = await raster('fox', BLUR)
 const fern = await raster('fern')
 const skater = await png('skater', SKATER_HEIGHT)
-const truck = await png('truck', TRUCK_SIZE, 'jpeg')
 await browser.close()
 
 const stick = sticker(trace(skater, { preset: 'logo' }), { cutLine: true, background: false, margin: 4 })
@@ -116,7 +110,6 @@ const out = {
   softDeblurred: keep(trace(soft.image, { preset: 'logo', deblur: true })),
   fernCenterline: keep(trace(fern.image, { preset: 'centerline' })),
   fernLineart: keep(trace(fern.image, { preset: 'lineart' })),
-  truckDeblurred: keep(trace(truck, { preset: 'logo', deblur: true })),
 }
 writeFileSync(join(root, 'apps/site/src/data/art.json'), JSON.stringify(out) + '\n')
 await vite.close()
