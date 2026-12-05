@@ -1,0 +1,48 @@
+---
+/**
+ * Single-line SVG for pen plotters (the Centerline preset). Claims are
+ * docs/features/presets-and-settings.md's and export.md's; pictures are real
+ * traces (components/Art.astro).
+ */
+import UsePage from '../layouts/UsePage.astro'
+import Art from '../components/Art.astro'
+import art from '../data/art.json'
+import { USE_PAGES } from '../data/uses'
+
+const faq = [
+  { q: 'What is a centerline trace?', a: 'A tracer usually draws the outline of each line, so a pen would go around it twice. A centerline trace draws one stroke down the middle of each line instead, at the line’s measured width.' },
+  { q: 'Which programs open it?', a: 'Any that read SVG paths: Inkscape and its AxiDraw extension, vpype, and most plotter software. The DXF has each stroke as an open polyline, for CAD and CNC.' },
+  { q: 'Does it work on lettering?', a: 'Not well: a centerline can’t follow letters the way an outline does. Trace text with Black lines instead.' },
+  { q: 'Can I change the line thickness?', a: 'Yes. Line thickness is measured from your drawing, and you can set it yourself, from half a pixel to 24. The strokes stay round-capped in the SVG and PDF.' },
+  { q: 'Is it free, and is my image uploaded?', a: 'It is free, with no account or watermark, and the image never leaves your device.' },
+]
+---
+
+<UsePage
+  title="Single-line SVG for pen plotters, free centerline trace · Inlay"
+  description="Turn a drawing into single-line SVG strokes for pen plotters, AxiDraw and engraving: Inlay traces down the middle of each line. Free, in your browser."
+  heading="Single-line SVG for pen plotters."
+  lede="Inlay's Single-line strokes trace down the middle of each line, so a drawing becomes strokes the pen draws once, instead of outlines it draws around twice."
+  use={USE_PAGES.plotter}
+  cta="Trace for a plotter"
+  machine="plotter"
+  faq={faq}
+>
+  <figure slot="figure" class="use-figure">
+    <div class="row">
+      <figure><Art name="fernLineart" ink="#1d4ed8" noBackground label="The fern as outlines" />Outlines: {art.fernLineart.paths.length} shapes, drawn around</figure>
+      <figure><Art name="fernCenterline" ink="#1d4ed8" weight={0.4} label="The fern as single strokes" />Single line: {art.fernCenterline.paths.length} path, drawn once</figure>
+    </div>
+    <figcaption>The same 480 px JPEG of a pen drawing, traced both ways.</figcaption>
+  </figure>
+
+  <section class="steps" aria-labelledby="steps-title">
+    <h2 id="steps-title">From drawing to plot</h2>
+    <ol>
+      <li><strong>Open your drawing</strong><a href={USE_PAGES.plotter.app}>Trace for a plotter</a> starts on Single-line strokes.</li>
+      <li><strong>Tidy it</strong>Set the line thickness, drop tiny bits, close small gaps, or pick White lines for a light drawing on dark.</li>
+      <li><strong>Download</strong>SVG with round-capped strokes, or DXF with each stroke an open polyline, at the size you set.</li>
+      <li><strong>Plot it</strong>Open it in Inkscape with the AxiDraw extension, in vpype, or in your plotter's own software.</li>
+    </ol>
+  </section>
+</UsePage>

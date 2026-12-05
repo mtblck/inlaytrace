@@ -1,0 +1,22 @@
+---
+/**
+ * The privacy promise, with what backs each part of it: nothing uploaded, no
+ * AI in the tracer, the optional AI steps local, the app locked to its own
+ * site. Every line is docs/features/privacy-and-security.md's; keep the two
+ * in step.
+ */
+---
+
+<section class="private" aria-labelledby="private-title">
+  <div class="private-head">
+    <h2 id="private-title">Your image never leaves your device.</h2>
+    <p class="sub">Not for tracing, not for AI, not for storage. The hosted tracers upload your picture to their servers. Inlay never sends it anywhere.</p>
+  </div>
+  <ul class="private-points">
+    <li><strong>Traced in your browser</strong>No upload and no server step. After your first visit it even works offline: try it with Wi-Fi off.</li>
+    <li><strong>No AI in the tracer</strong>Tracing, Remove blur and the curve fitting are plain geometry, and the code is open for anyone to read.</li>
+    <li><strong>Optional AI stays on your device</strong>Background removal, 4× upscaling and reading text use open models (U²-Net, Real-ESRGAN, Tesseract), downloaded once from this site and run on your device. Nothing you trace trains anything.</li>
+    <li><strong>Locked to its own site</strong>The app's security policy lets it talk only to inlaytrace.com, and our browser tests check the AI steps contact no other site.</li>
+  </ul>
+  <p class="fine">We count visits and finished actions (traces, downloads and so on) as daily totals, with no cookies and nothing about your images. <a href="/privacy/">Privacy policy</a></p>
+</section>

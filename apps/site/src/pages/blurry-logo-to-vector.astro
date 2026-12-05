@@ -1,0 +1,69 @@
+---
+/**
+ * A blurry logo to a vector: Remove blur, Recognize text, Upscale 4×, Clean up
+ * (docs/features/presets-and-settings.md, clean-up.md). The before and after
+ * are the same blurred JPEG traced with and without Remove blur
+ * (scripts/site-art.mjs).
+ */
+import UsePage from '../layouts/UsePage.astro'
+import Art from '../components/Art.astro'
+import art from '../data/art.json'
+import { USE_PAGES } from '../data/uses'
+
+const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
+const faq = [
+  { q: 'Is it AI?', a: 'Remove blur isn’t: it measures the blur and solves for the flat shapes behind it. Upscaling a small image and reading text use AI models, which run on your device and download from this site the first time.' },
+  { q: 'How blurry is too blurry?', a: 'Where the blur is wider than the details themselves, small details come back rounded or not at all. Shading and gradients come out as flat areas.' },
+  { q: 'What about the lettering?', a: 'Text is read and redrawn in the closest of 108 Google Fonts families. On a test of 60 images it picked the right family 56 times. Custom or script lettering that matches no font stays traced.' },
+  { q: 'How long does it take?', a: 'Remove blur takes about 4 seconds for a megapixel image. Images whose edges are already crisp are left as they are.' },
+  { q: 'Is it free, and is my logo uploaded?', a: 'It is free, with no account or watermark, and the logo never leaves your device.' },
+]
+---
+
+<UsePage
+  title="Blurry logo to vector, free and in your browser · Inlay"
+  description="Turn a blurry, low-resolution logo or a phone photo of one into a clean SVG: Remove blur finds the flat shapes, and text is redrawn in a matching font. Free, nothing uploaded."
+  heading="Turn a blurry logo into a sharp vector."
+  lede="Only have a logo as a phone photo, a screenshot or a tiny JPEG? Inlay works out the flat shapes behind the blur and redraws the lettering in a matching font, so you get a clean SVG without paying someone to redraw it."
+  use={USE_PAGES.blurry}
+  cta="Fix a blurry logo"
+  faq={faq}
+>
+  <figure slot="figure" class="pair">
+    <div><img src={art.softJpeg} alt="A blurry JPEG of a fox logo" width="480" height="480" /><span class="tag">Your photo</span></div>
+    <div><Art name="softDeblurred" label="Inlay's trace of it with Remove blur" /><span class="tag">The SVG</span></div>
+    <figcaption>{art.softDeblurred.paths.length} shapes and {kb(art.softDeblurred.bytes)} with Remove blur.</figcaption>
+  </figure>
+
+  <section class="band" aria-labelledby="halo-title">
+    <figure class="pair">
+      <div><Art name="softPlain" label="The blurry JPEG traced as it is, with pale halos around the shapes" /><span class="tag">Traced as it is</span></div>
+      <div><Art name="softDeblurred" label="The same JPEG traced with Remove blur" /><span class="tag">With Remove blur</span></div>
+      <figcaption>
+        The same JPEG: {art.softPlain.paths.length} shapes and {kb(art.softPlain.bytes)} traced as it is, {art.softDeblurred.paths.length} shapes and {kb(art.softDeblurred.bytes)} with Remove blur.
+      </figcaption>
+    </figure>
+    <div>
+      <h2 id="halo-title">Why blurry logos trace badly</h2>
+      <p class="sub">
+        Blurred, every edge is a ramp, and the middle of the ramp traces as a band of an in-between color: a pale halo around each shape. Thin lines fade into
+        their ramps and drop out.
+      </p>
+      <ul class="checks">
+        <li><strong>Remove blur</strong>Measures how blurred the image is, place by place, finds the few flat colors it's made of, and works out the flat shapes that, blurred the same way, would look like your image. Those get traced.</li>
+        <li><strong>Color fringes go too</strong>The colored fringe around edges in phone photos is taken out on the way.</li>
+        <li><strong>Small images get bigger</strong>Under 512 px, Upscale 4× with AI rebuilds the image at four times the size before tracing.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="steps" aria-labelledby="steps-title">
+    <h2 id="steps-title">From photo to clean logo</h2>
+    <ol>
+      <li><strong>Open the photo</strong><a href={USE_PAGES.blurry.app}>Fix a blurry logo</a> starts on flat colors with Remove blur on.</li>
+      <li><strong>Clean it up first, if you need to</strong>Crop, straighten and erase stray marks in Clean up, or remove the background.</li>
+      <li><strong>Check the text</strong>The guide says which font it used for the lettering. Anything it can't match stays traced.</li>
+      <li><strong>Download</strong>SVG, PDF, EPS or PNG, or open it in the editor to recolor or fix a node.</li>
+    </ol>
+  </section>
+</UsePage>

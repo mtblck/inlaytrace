@@ -1,0 +1,35 @@
+---
+/**
+ * Why shared edges matter, drawn small: the same corner of two shapes traced
+ * twice (two outlines that need not agree; the gap is exaggerated so it shows)
+ * and traced once (one edge, both shapes use it). Schematic, not a trace.
+ */
+---
+
+<div class="seam">
+  <div class="seam-text">
+    <h2>Most tracers draw every edge twice.</h2>
+    <p>
+      They trace each color on its own, so the edge between two colors gets traced once for each side, and how well the copies agree depends on the
+      tracer. Inlay traces each edge once and gives it to both shapes, so vinyl layers and screens line up exactly.
+    </p>
+  </div>
+  <figure>
+    <svg viewBox="0 0 300 180" role="img" aria-label="Two shapes, each with its own outline, a sliver of white between them">
+      <rect width="300" height="180" fill="#fff" />
+      <path d="M20 160 L120 30 L150 70 Z" fill="#c4532a" />
+      <path d="M158 74 L124 28 L210 20 L280 160 L28 162 Z" fill="#23443a" />
+    </svg>
+    <figcaption><strong>Traced twice</strong>Two copies of the edge, with room to disagree (exaggerated here).</figcaption>
+  </figure>
+  <figure>
+    <svg viewBox="0 0 300 180" role="img" aria-label="Two shapes sharing one edge, marked in yellow, with no gap">
+      <rect width="300" height="180" fill="#fff" />
+      <path d="M20 160 L120 30 L154 72 Z" fill="#c4532a" />
+      <path d="M154 72 L120 30 L210 20 L280 160 L20 160 Z" fill="#23443a" />
+      <path d="M154 72 L120 30" stroke="#f2c230" stroke-width="4" fill="none" />
+      <circle cx="154" cy="72" r="6" fill="#f2c230" /><circle cx="120" cy="30" r="6" fill="#f2c230" />
+    </svg>
+    <figcaption><strong>Traced once, by Inlay</strong>One edge, shared by both shapes.</figcaption>
+  </figure>
+</div>

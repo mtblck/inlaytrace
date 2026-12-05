@@ -11,6 +11,7 @@ import { bestSettings, chosenEdge, chosenInk, chosenSpeck, COLOUR_RANGE, edgeCho
 import { hasColor, hasDarkBackground, looksLikePhoto, pixelsOf, type Source } from '../lib/image'
 import { MARGINS, STICKER_DEFAULTS, type StickerSettings } from '../lib/sticker'
 import { formatBytes } from '../lib/svg'
+import { type Use } from '../lib/uses'
 import { ColourPicker, ShapePicker } from './Sticker'
 
 export type GuideStep = 'image' | 'look' | 'tidy' | 'finish'
@@ -58,7 +59,9 @@ type Props = {
   marginLabel: string
   stickerBusy: boolean
   stickerError: string | null
-  onDownload: (kind: 'svg' | 'png' | 'pdf') => void
+  onDownload: (kind: 'svg' | 'png' | 'pdf' | 'dxf' | 'layers') => void
+  /** The job a use-case page sent you for (lib/uses.ts): its look, finish and downloads. */
+  useCase: Use | null
   /** The app asking before a change that discards shape edits, shown here since the guide covers the app. */
   confirm: { message: string; confirm: string } | null
   onConfirm: (yes: boolean) => void
@@ -104,10 +107,16 @@ export function Guide(props: Props) {
   // Set text in a font comes on as an image opened here reaches Tidy up, once: on the Look
   // step its model download and reading would hold up the cards.
   const textOn = useRef<Source | null>(null)
+  // A job's finish (a sticker with a cut line) is set as an image reaches Finish, once, so it can be changed there.
+  const finishSet = useRef<Source | null>(null)
   const go = (s: GuideStep) => {
     if (s === 'tidy' && source && opened === source && textOn.current !== source) {
       textOn.current = source
       if (!props.settings.recogniseText) props.onSettings({ ...props.settings, recogniseText: true })
+    }
+    if (s === 'finish' && source && props.useCase?.sticker && finishSet.current !== source) {
+      finishSet.current = source
+      if (!props.sticker) props.onSticker(props.useCase.sticker)
     }
     setStep(s)
     ref.current?.querySelector('[data-guide-body]')?.scrollTo({ top: 0 })
@@ -155,6 +164,11 @@ export function Guide(props: Props) {
         </button>
       </header>
 
+      {props.useCase && (
+        <p className="shrink-0 border-b border-rule bg-paper-sunk px-4 py-2 text-[13.5px] sm:px-6" data-guide-use={props.useCase.id}>
+          <strong className="font-semibold">{props.useCase.title}.</strong> <span className="text-ink-muted">{props.useCase.note}</span>
+        </p>
+      )}
       {props.confirm && (
         <div role="alertdialog" aria-labelledby="guide-confirm" className="shrink-0 border-b border-rule bg-accent-dim px-4 py-3 sm:px-6">
           <p id="guide-confirm" className="text-[13.5px]">
@@ -284,7 +298,9 @@ type Previews = { source: Source; guess: PresetId; svgs: Partial<Record<PresetId
  * At 512 px a poster's faces and fine lines were specks, so the cards
  * undersold every look.
  */
-function usePreviews(source: Source, extras: PreviewExtras) {
+function usePreviews(source: Source, extras: PreviewExtras, pick?: (guess: PresetId) => PresetId) {
+  const pickNow = useRef(pick)
+  pickNow.current = pick
   // Read when an image arrives: later changes are Tidy up's, and don't re-trace the cards.
   const extrasNow = useRef(extras)
   extrasNow.current = extras
@@ -295,7 +311,8 @@ function usePreviews(source: Source, extras: PreviewExtras) {
     // The guess reads a small copy; the cards are traced from a 512 px one. At 256 px a drawing's
     // outlines were a pixel or two wide, so Poster dropped them and the other looks came out rough.
     const small = pixelsOf(source, 256, false)
-    const guess = guessLook(small.rgba, looksLikePhoto(source))
+    const guessed = guessLook(small.rgba, looksLikePhoto(source))
+    const guess = pickNow.current ? pickNow.current(guessed) : guessed
     const card = pixelsOf(source, PREVIEW_EDGE, false)
     const dark = hasDarkBackground(source)
     const color = hasColor(source)
@@ -339,7 +356,7 @@ function usePreviews(source: Source, extras: PreviewExtras) {
 function LookStep(props: Props & { source: Source; guessable: boolean }) {
   // An image opened here gets the guide's defaults; one opened before keeps the settings it has.
   const long = Math.max(props.source.bitmap.width, props.source.bitmap.height)
-  const previews = usePreviews(props.source, props.guessable && !props.presetPicked ? bestSettings(long) : props.settings)
+  const previews = usePreviews(props.source, props.guessable && !props.presetPicked ? bestSettings(long) : props.settings, props.useCase?.look)
   const chosen = lookOf(props.settings.preset).id
   const [more, setMore] = useState(MORE_LOOKS.some((l) => l.id === chosen))
   // An image opened here starts on the best guess, until a look is chosen for it.
@@ -349,7 +366,7 @@ function LookStep(props: Props & { source: Source; guessable: boolean }) {
     if (guessable && guess && !presetPicked) onGuideStart(guess)
   }, [guessable, guess, presetPicked, onGuideStart])
   const card = (l: (typeof LOOKS)[number]) => (
-    <LookCard key={l.id} look={l} svg={previews?.svgs[l.id]} full={!!previews?.full[l.id]} on={chosen === l.id} best={guess === l.id} onPick={() => chosen !== l.id && props.onPreset(l.id)} />
+    <LookCard key={l.id} look={l} svg={previews?.svgs[l.id]} full={!!previews?.full[l.id]} on={chosen === l.id} best={guess === l.id ? (props.useCase?.badge ?? 'Best guess') : null} onPick={() => chosen !== l.id && props.onPreset(l.id)} />
   )
   return (
     <div className="space-y-5 p-4 sm:p-6">
@@ -362,9 +379,9 @@ function LookStep(props: Props & { source: Source; guessable: boolean }) {
       </div>
       <div role="radiogroup" aria-label="Look" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {LOOKS.map(card)}
-        {more && MORE_LOOKS.map(card)}
+        {(more || MORE_LOOKS.some((l) => l.id === chosen)) && MORE_LOOKS.map(card)}
       </div>
-      {!more && (
+      {!more && !MORE_LOOKS.some((l) => l.id === chosen) && (
         <p className="text-[13.5px] text-ink-muted">
           More looks:{' '}
           {MORE_LOOKS.map((l, i) => (
@@ -388,7 +405,7 @@ function LookStep(props: Props & { source: Source; guessable: boolean }) {
   )
 }
 
-function LookCard({ look, svg, full, on, best, onPick }: { look: (typeof LOOKS)[number]; svg: string | null | undefined; full: boolean; on: boolean; best: boolean; onPick: () => void }) {
+function LookCard({ look, svg, full, on, best, onPick }: { look: (typeof LOOKS)[number]; svg: string | null | undefined; full: boolean; on: boolean; best: string | null; onPick: () => void }) {
   const url = useSvgUrl(svg ?? '')
   return (
     <button
@@ -402,7 +419,7 @@ function LookCard({ look, svg, full, on, best, onPick }: { look: (typeof LOOKS)[
       <span className="checker relative grid aspect-[4/3] place-items-center border-b border-rule p-3">
         {url ? <img src={url} alt="" className="max-h-full max-w-full object-contain" /> : <span className="num">{svg === null ? 'No preview' : 'Tracing…'}</span>}
         {url && !full && <span className="absolute right-2 bottom-2 rounded bg-ink/70 px-2 py-0.5 text-[11.5px] text-paper">Sharpening…</span>}
-        {best && <span className="absolute top-2 left-2 rounded-full bg-[#f2c230] px-2 py-0.5 text-[11.5px] font-semibold text-[#1b1b1b]">Best guess</span>}
+        {best && <span className="absolute top-2 left-2 max-w-[calc(100%-2.75rem)] truncate rounded-full bg-[#f2c230] px-2 py-0.5 text-[11.5px] font-semibold text-[#1b1b1b]">{best}</span>}
         <span className={`absolute top-2 right-2 size-4 rounded-full border-2 ${on ? 'border-ink bg-paper shadow-[inset_0_0_0_3px_var(--c-paper),inset_0_0_0_8px_var(--c-ink)]' : 'border-rule bg-paper'}`} aria-hidden="true" />
       </span>
       <span className="p-3">
@@ -744,6 +761,11 @@ function FinishStep(props: Props) {
             <button className="btn h-10 justify-center" disabled={!props.svg || props.stickerBusy} onClick={() => props.onDownload('pdf')}>
               PDF
             </button>
+            {props.useCase?.downloads.map((kind) => (
+              <button key={kind} className="btn h-10 justify-center" disabled={!props.svg || props.stickerBusy} onClick={() => props.onDownload(kind)} data-guide-download={kind}>
+                {kind === 'dxf' ? 'DXF' : 'Layers (.zip)'}
+              </button>
+            ))}
           </div>
         </div>
       </div>

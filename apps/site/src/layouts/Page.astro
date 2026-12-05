@@ -8,15 +8,42 @@ import { tipjar } from 'tipjar'
 import 'tipjar/style.css'
 import '../styles/fonts.css'
 import '../styles/landing.css'
+import '../styles/mat.css'
 import { CONTACT, SUPPORT } from '../data/legal'
+import { USE_MENU } from '../data/uses'
 
 interface Props {
   title: string
   description: string
   /** On phones, swap the header's app button for a floating one (the landing page, whose hero has its own). */
   floatingApp?: boolean
+  /** The cutting mat: the landing and use-case pages, green in either theme (styles/mat.css). */
+  mat?: boolean
+  /** Structured data for the page (schema.org), beside the site's own. */
+  schema?: Record<string, unknown>[]
+  /** Where the header's app button goes: a use-case page's opens the guide set up for its job. */
+  app?: string
 }
-const { title, description, floatingApp = false } = Astro.props
+const { title, description, floatingApp = false, mat = false, schema = [], app } = Astro.props
+const canonical = new URL(Astro.url.pathname, Astro.site).href
+/** The share card: the cutting-mat hero (public/og.png, 1200 × 630). */
+const image = new URL('/og.png', Astro.site).href
+/** Who makes Inlay and what it is, on every page, so search and AI answers name it the same way. */
+const site = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'Inlay',
+  url: new URL('/', Astro.site).href,
+  applicationCategory: 'DesignApplication',
+  operatingSystem: 'Any (runs in a web browser)',
+  description: 'Free image to SVG converter that runs in your browser: shapes that fit together exactly, for cutting, printing and editing.',
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  isAccessibleForFree: true,
+  license: 'https://opensource.org/licenses/MIT',
+  sameAs: ['https://github.com/mtblck/inlaytrace', 'https://www.npmjs.com/package/inlaytrace'],
+  author: { '@type': 'Person', name: 'Matt Black', url: 'https://mattblack.space' },
+}
+const structured = Astro.url.pathname === '/' ? [site, ...schema] : schema
 /** Inlay is free; this floating button asks for a tip. It tucks away when the footer, with its own support link, is on screen. */
 const tip = tipjar({ href: SUPPORT, label: 'Support Inlay', description: 'on Ko-fi', icon: 'heart', newTab: true })
 /** On a phone the floating button would cover the page, so the tip sits in the sticky header instead. */
@@ -27,6 +54,7 @@ const APP = '/app/'
 const GUIDED = `${APP}?guide`
 /** The footer's columns. */
 const FOOTER = [
+  { title: 'Uses', links: USE_MENU.map((u) => ({ label: u.label, href: u.href })) },
   {
     title: 'Inlay',
     links: [
@@ -40,7 +68,8 @@ const FOOTER = [
     links: [
       { label: 'Docs', href: '/docs/overview/' },
       { label: 'Use the package', href: '/docs/package/getting-started/' },
-      { label: 'Compared with other tools', href: '/docs/how-it-differs/' },
+      { label: 'Compared with other tools', href: '/compare/' },
+      { label: 'How we test', href: '/docs/how-it-works/measuring-quality/' },
     ],
   },
   {
@@ -63,12 +92,25 @@ const FOOTER = [
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" class:list={{ 'mat-page': mat }}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Inlay" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A fox traced by Inlay as a sticker with a cut line, on a green cutting mat" />
+    <meta name="twitter:card" content="summary_large_image" />
+    {/* Data, not script: CSP's script-src doesn't apply to it, and check-hosting skips it. */}
+    {structured.map((s) => <script type="application/ld+json" is:inline set:html={JSON.stringify(s)} />)}
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -82,7 +124,7 @@ const FOOTER = [
     <!-- Vercel Web Analytics page views; skipped on localhost. A file, so no CSP hash. -->
     <script is:inline src="/analytics.js" defer></script>
     <!-- Counts for mattblack.space (peepless, copied into public/ by scripts/sync-peepless.mjs; ADR 0008). Keep data-routes as apps/app/src/lib/track.ts ROUTES. -->
-    <script is:inline src="/peepless.js" data-project="inlay" data-host="inlaytrace.com" data-routes="/ /app/* /docs/* /svg-editor/* /privacy/* /terms/*" data-endpoint="/_mb/events" data-ignore-param="mb-ignore" defer></script>
+    <script is:inline src="/peepless.js" data-project="inlay" data-host="inlaytrace.com" data-routes="/ /app/* /docs/* /svg-editor/* /privacy/* /terms/* /cricut/* /laser-cutting/* /single-line-svg/* /screen-printing/* /blurry-logo-to-vector/* /compare/*" data-endpoint="/_mb/events" data-ignore-param="mb-ignore" defer></script>
   </head>
   <body>
     <header class="top">
@@ -91,8 +133,11 @@ const FOOTER = [
         <svg class="logo-mark" viewBox="0 0 128 128" aria-hidden="true"><path class="logo-mark-square" d="M0 0H128V56A72 72 0 0 0 56 128H0Z" /><path d="M128 56V128H56A72 72 0 0 1 128 56Z" fill="#f2c230" /></svg>Inlay
       </a>
       <nav aria-label="Site">
+        <span class="top-uses">
+          {USE_MENU.filter((u) => !u.href.includes('#')).map((u) => <a href={u.href} aria-current={Astro.url.pathname === u.href ? 'page' : undefined}>{u.label}</a>)}
+        </span>
         <a href="/docs/package/getting-started/">Docs</a>
-        <a class:list={['button small', { 'top-app': floatingApp }]} href={GUIDED}>Open the app</a>
+        <a class:list={['button small', { 'top-app': floatingApp }]} href={app ?? GUIDED}>Open the app</a>
         <Fragment set:html={headerTip} />
       </nav>
     </header>
@@ -128,7 +173,7 @@ const FOOTER = [
     <Fragment set:html={tip} />
     {
       floatingApp && (
-        <a class="button float-app" href={GUIDED} hidden>
+        <a class="button float-app" href={app ?? GUIDED} hidden>
           Trace an image, free
         </a>
       )
@@ -141,7 +186,7 @@ const FOOTER = [
 
       // Phones: the floating app button shows once the hero's own button has scrolled away, until the footer.
       const float = document.querySelector<HTMLElement>('.float-app')
-      const hero = document.querySelector('.hero .actions')
+      const hero = document.querySelector('.hero .actions, .m-hero .actions')
       const foot = document.querySelector('footer.foot')
       if (float && hero && foot) {
         let pastHero = false

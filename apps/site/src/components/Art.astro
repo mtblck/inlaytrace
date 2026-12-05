@@ -1,0 +1,40 @@
+---
+/**
+ * One of the site's traces (src/data/art.json, made by scripts/site-art.mjs
+ * from the original drawings in src/art/), drawn inline as the SVG Inlay
+ * downloads: filled shapes, and Centerline's strokes as round-capped lines.
+ */
+import art from '../data/art.json'
+
+type Trace = { width: number; height: number; paths: { d: string; fill: string; stroke?: number }[] }
+export type ArtName = 'fox' | 'softPlain' | 'softDeblurred' | 'wave' | 'fernCenterline' | 'fernLineart'
+interface Props {
+  name: ArtName
+  /** What the picture shows, for screen readers; empty when the text beside it says it. */
+  label?: string
+  class?: string
+  /** Leave out the shape that fills the whole drawing (the paper behind the art). */
+  noBackground?: boolean
+  /** Only these colors (a layer of the layers zip), drawn in `ink` if given. */
+  only?: string
+  ink?: string
+  /** Strokes' width, times. A small card needs a heavier line to show. */
+  weight?: number
+}
+const { name, label = '', class: className, noBackground = false, only, ink, weight = 1 } = Astro.props
+const t = (art as unknown as Record<ArtName, Trace>)[name]
+const full = (d: string) => d.startsWith(`M${t.width} 0L0 0L0 ${t.height}L${t.width} ${t.height}Z`)
+const paths = t.paths.filter((p) => !(noBackground && full(p.d))).filter((p) => !only || p.fill === only)
+---
+
+<svg class={className} viewBox={`0 0 ${t.width} ${t.height}`} role={label ? 'img' : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : 'true'}>
+  {
+    paths.map((p) =>
+      p.stroke ? (
+        <path d={p.d} fill="none" stroke={ink ?? p.fill} stroke-width={p.stroke * weight} stroke-linecap="round" stroke-linejoin="round" />
+      ) : (
+        <path d={p.d} fill={ink ?? p.fill} />
+      ),
+    )
+  }
+</svg>

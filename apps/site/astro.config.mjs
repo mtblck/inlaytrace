@@ -26,7 +26,7 @@ export default defineConfig({
       // (copied by scripts/sync-peepless.mjs; data-routes as apps/app/src/lib/track.ts ROUTES; ADR 0008).
       head: [
         { tag: 'script', attrs: { src: '/analytics.js', defer: true } },
-        { tag: 'script', attrs: { src: '/peepless.js', defer: true, 'data-project': 'inlay', 'data-host': 'inlaytrace.com', 'data-routes': '/ /app/* /docs/* /svg-editor/* /privacy/* /terms/*', 'data-endpoint': '/_mb/events', 'data-ignore-param': 'mb-ignore' } },
+        { tag: 'script', attrs: { src: '/peepless.js', defer: true, 'data-project': 'inlay', 'data-host': 'inlaytrace.com', 'data-routes': '/ /app/* /docs/* /svg-editor/* /privacy/* /terms/* /cricut/* /laser-cutting/* /single-line-svg/* /screen-printing/* /blurry-logo-to-vector/* /compare/*', 'data-endpoint': '/_mb/events', 'data-ignore-param': 'mb-ignore' } },
       ],
       customCss: ['./src/styles/fonts.css', './src/styles/docs.css'],
       sidebar: [

@@ -82,6 +82,7 @@ import { artSide, isBackgroundPath, marginLabel, pageSize, stickerOptions, witho
 import { StickerPanel } from './components/Sticker'
 import { Guide } from './components/Guide'
 import { bestSettings, guideSkipped, setGuideSkipped } from './lib/guide'
+import { findUse } from './lib/uses'
 import { IconButton, KeyboardIcon, MoonIcon, RedoIcon, SunIcon, UndoIcon } from './components/IconButton'
 import { AXIS_CHOICES, axisFor, EditPanel, SHAPE_KINDS } from './components/EditPanel'
 import { Support, SUPPORT_URL } from './components/Support'
@@ -186,7 +187,12 @@ export default function App() {
    * (/app/?guide) unless you asked not to be guided, or by Guide me. Never for
    * the SVG editor link.
    */
-  const [guideOpen, setGuideOpen] = useState(() => typeof location !== 'undefined' && new URLSearchParams(location.search).has('guide') && !editEntry && !guideSkipped())
+  /**
+   * The job a use-case page sent you for (/app/?guide=cricut, lib/uses.ts): the guide starts set up
+   * for it. Those links open the guide even if you asked not to be guided: it's what they're for.
+   */
+  const [useCase, setUseCase] = useState(() => (typeof location !== 'undefined' && !editEntry ? findUse(new URLSearchParams(location.search).get('guide')) : null))
+  const [guideOpen, setGuideOpen] = useState(() => typeof location !== 'undefined' && new URLSearchParams(location.search).has('guide') && !editEntry && (!!useCase || !guideSkipped()))
   const [skipGuide, setSkipGuide] = useState(guideSkipped)
   // ?guide has done its job once read: a reload brings back the work, not the guide.
   useEffect(() => {
@@ -355,15 +361,16 @@ export default function App() {
     // StrictMode runs effects twice in development; restore once.
     if (restoredOnce.current) return
     restoredOnce.current = true
-    // The SVG editor link starts empty, waiting for a file, rather than bringing back the last image.
-    if (editEntry) return
+    // The SVG editor link starts empty, waiting for a file, rather than bringing back the last image;
+    // so does a use-case page's link, which came to set up a new image for its job.
+    if (editEntry || useCase) return
     const seqAtStart = openSeq.current
     void loadSession().then((saved) => {
       // Anything opened meanwhile (a drop, a paste, the sample) wins.
       if (!saved || openSeq.current !== seqAtStart) return
       void openNow(saved.image.file, saved.image.name, { settings: saved.settings, edits: saved.edits, id: saved.image.id })
     })
-  }, [openNow, editEntry])
+  }, [openNow, editEntry, useCase])
   // A batch isn't the first file: whatever opens after it opens as usual.
   useEffect(() => {
     if (batch && editFirst.current) consumeEditEntry()
@@ -1915,9 +1922,11 @@ export default function App() {
           presetPicked={presetPicked}
           // An image opened in the guide starts on its best guess with the clean-up steps on:
           // AI upscaling for a small image, and Remove blur (which leaves a sharp image alone).
-          onGuideStart={(id) => source && !source.svg && choosePreset(id, { ...bestSettings(Math.max(source.bitmap.width, source.bitmap.height)), recogniseText: false })}
+          onGuideStart={(id) => source && !source.svg && choosePreset(id, { ...bestSettings(Math.max(source.bitmap.width, source.bitmap.height)), recogniseText: false, ...useCase?.settings(id) })}
+          useCase={useCase}
           smallImage={!!source && Math.max(source.bitmap.width, source.bitmap.height) < UPSCALE_BELOW}
-          onPreset={choosePreset}
+          // A job's setup follows the look: picking another card keeps its Tidier specks and so on.
+          onPreset={(id) => choosePreset(id, useCase?.settings(id))}
           onSettings={changeSettings}
           plainSvg={plainSvg}
           svg={svg}
@@ -1937,7 +1946,7 @@ export default function App() {
           onDownload={(kind) => {
             // A finished guided trace: once per image.
             if (source) track('guided', source.name)
-            void (kind === 'svg' ? download() : kind === 'png' ? downloadPng(2, 300) : downloadPdf())
+            void (kind === 'svg' ? download() : kind === 'png' ? downloadPng(2, 300) : kind === 'pdf' ? downloadPdf() : kind === 'dxf' ? downloadDxf() : downloadLayers())
           }}
           confirm={pending}
           onConfirm={(yes) => {
@@ -1952,6 +1961,8 @@ export default function App() {
           }}
           onClose={() => {
             setGuideOpen(false)
+            // Guide me, later, starts plain: the job was for the image you came with.
+            setUseCase(null)
             // The drawing as chosen, not half hidden behind the original.
             if (trace) {
               viewChosen.current = true

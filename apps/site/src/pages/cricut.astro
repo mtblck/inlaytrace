@@ -1,0 +1,67 @@
+---
+/**
+ * Image to SVG for Cricut and Silhouette, and stickers (#stickers). Claims are
+ * the app's documented behavior (docs/features/export.md, guided-trace.md);
+ * pictures are real traces (components/Art.astro, Sticker.astro).
+ */
+import UsePage from '../layouts/UsePage.astro'
+import Art from '../components/Art.astro'
+import Sticker from '../components/Sticker.astro'
+import art from '../data/art.json'
+import { USE_PAGES } from '../data/uses'
+
+const inks = [...new Set(art.fox.paths.slice(1).map((p) => p.fill))]
+const faq = [
+  { q: 'Is it free?', a: 'Yes. There is no account, no watermark and nothing to pay for. Inlay is open source, and there is a tip jar if it saves you time.' },
+  { q: 'Is my image uploaded?', a: 'No. Tracing runs in your browser, so the image never leaves your device, and the app works offline after your first visit.' },
+  { q: 'Will the layers line up when I stack them?', a: 'Yes. With every look but Photo bands, neighboring colors share one edge, traced once, so each layer meets the next exactly with no gap or sliver.' },
+  { q: 'Does it work with Silhouette Studio?', a: 'Silhouette Studio opens SVG in Designer Edition and up. Basic Edition opens DXF, which Inlay exports too, with one layer per color.' },
+  { q: 'Which pictures cut best?', a: 'Logos, clip art and drawings with a few flat colors. A photo can be flattened into bands of color, but it makes many small pieces to weed.' },
+]
+---
+
+<UsePage
+  title="Image to SVG for Cricut and Silhouette, free · Inlay"
+  description="Turn a PNG or JPG into a Cricut-ready SVG: one layer per color that stacks with no gaps, tiny specks tidied away, and stickers with a cut line. Free, in your browser."
+  heading="Image to SVG for Cricut, with layers that line up."
+  lede="Inlay traces your picture into flat colors that share their edges, so each vinyl layer cuts, weeds and stacks with no gaps or slivers. Or make it a sticker, with a white backing and a cut line."
+  use={USE_PAGES.cricut}
+  cta="Trace for Cricut"
+  machine="cricut"
+  faq={faq}
+>
+  <figure slot="figure" class="use-figure">
+    <div class="row">
+      {inks.map((ink) => <figure><Art name="fox" only={ink} label={`The ${ink} layer`} /><code>{ink}</code></figure>)}
+    </div>
+    <figcaption>The fox's layers zip: one SVG per color, cut separately and stacked. A real trace of a 480 px JPEG.</figcaption>
+  </figure>
+
+  <section class="steps" aria-labelledby="steps-title">
+    <h2 id="steps-title">From picture to vinyl</h2>
+    <ol>
+      <li><strong>Open your image</strong><a href={USE_PAGES.cricut.app}>Trace for Cricut</a> starts on flat colors, with tiny specks tidied away so every piece is big enough to weed.</li>
+      <li><strong>Pick a look and tidy it</strong>Fewer colors means fewer layers to cut. Remove the background color so it isn't cut at all.</li>
+      <li><strong>Download</strong>The SVG, or the layers zip with one file per color. Set the size in inches or millimeters, and the SVG opens at that size.</li>
+      <li><strong>Upload to Design Space</strong>Upload the SVG and each color comes in as its own layer, ready to cut.</li>
+    </ol>
+  </section>
+
+  <section class="band" id="stickers" aria-labelledby="stickers-title">
+    <figure class="sheet">
+      <span class="reg tl" aria-hidden="true"></span><span class="reg tr" aria-hidden="true"></span><span class="reg bl" aria-hidden="true"></span>
+      <Sticker />
+      <figcaption>A real Inlay sticker, with its <b>cut line</b>.</figcaption>
+    </figure>
+    <div>
+      <h2 id="stickers-title">Stickers with a cut line</h2>
+      <p class="sub">Turn on Sticker and Inlay puts a solid backing behind your art: following its outline, or a circle, oval, square or rectangle.</p>
+      <ul class="checks">
+        <li><strong>A cut line on its own layer</strong>A magenta hairline around the sticker, for Cricut, Silhouette or a print shop, with up to 3 mm of bleed so a slightly-off cut never shows a gap.</li>
+        <li><strong>Smooth for the blade</strong>Round off fills tight inside corners, so the blade can follow the line.</li>
+        <li><strong>Every format</strong>SVG, PDF, EPS and DXF keep the cut line. A PNG leaves it out, for printing.</li>
+      </ul>
+      <div class="actions"><a class="button" href={USE_PAGES.sticker.app}>Make a sticker</a></div>
+    </div>
+  </section>
+</UsePage>
