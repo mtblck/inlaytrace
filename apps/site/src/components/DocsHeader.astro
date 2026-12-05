@@ -6,10 +6,11 @@
  * docs' sections; arriving from the site, the site's links fade down and away
  * and these fade up (a cross-document view transition, styles/docs.css and
  * styles/landing.css). Each link opens its section's first page, which the
- * sidebar scrolls into view.
+ * sidebar scrolls into view. Search is an icon beside them; like the site's
+ * header, there's no theme menu (the theme follows the system, or the phone
+ * menu's picker).
  */
 import Search from '@astrojs/starlight/components/Search.astro'
-import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro'
 
 /** The sidebar's sections, in its order (astro.config.mjs). `match` is every path in the section. */
 const SECTIONS = [
@@ -32,14 +33,14 @@ const current = SECTIONS.find((s) => s.match.some((m) => path.startsWith(m)))
     <!-- The mark from brand/mark.svg: the green square, on the paper ruler in either theme. -->
     <svg class="logo-mark" viewBox="0 0 128 128" aria-hidden="true"><path d="M0 0H128V56A72 72 0 0 0 56 128H0Z" fill="#23443a" /><path d="M128 56V128H56A72 72 0 0 1 128 56Z" fill="#f2c230" /></svg>Inlay
   </a>
-  <nav class="docs-links" aria-label="Docs sections">
-    {SECTIONS.map((s) => <a href={s.href} aria-current={s === current ? 'true' : undefined}>{s.label}</a>)}
-  </nav>
-  <div class="docs-tools print:hidden">
+  {/* The docs' links and search: where the site's links are, and swapped with them (styles/docs.css). */}
+  <div class="docs-swap print:hidden">
+    <nav class="docs-links" aria-label="Docs sections">
+      {SECTIONS.map((s) => <a href={s.href} aria-current={s === current ? 'true' : undefined}>{s.label}</a>)}
+    </nav>
     <Search />
-    <span class="docs-theme"><ThemeSelect /></span>
-    <a class="docs-app" href="/app/?guide">Open the app</a>
   </div>
+  <a class="docs-app print:hidden" href="/app/?guide">Open the app</a>
 </div>
 
 <script>
@@ -48,8 +49,9 @@ const current = SECTIONS.find((s) => s.match.some((m) => path.startsWith(m)))
 
 <style>
   /* Paper and ink in either theme, like the ruler on the mat pages: Starlight's own colors are set to
-     its light theme's in here, so the search box and theme menu sit on paper too. */
+     its light theme's in here, so the search dialog sits on paper too. */
   .docs-top {
+    /* The site header's gap between its links and the app button. */
     --sl-color-white: #16201c;
     --sl-color-gray-1: #24302b;
     --sl-color-gray-2: #3a4842;
@@ -59,7 +61,7 @@ const current = SECTIONS.find((s) => s.match.some((m) => path.startsWith(m)))
     --sl-color-gray-6: #e8ece9;
     --sl-color-black: #fbfcfa;
     --sl-color-text-accent: #23614c;
-    /* And the colors Starlight derives from those at the root, for the search dialog and theme menu inside. */
+    /* And the colors Starlight derives from those at the root, for the search dialog inside. */
     --sl-color-text: #3a4842;
     --sl-color-bg-nav: #f1f4f1;
     --sl-color-accent: #23614c;
@@ -68,7 +70,7 @@ const current = SECTIONS.find((s) => s.match.some((m) => path.startsWith(m)))
     --sl-color-text-invert: #d8e6dd;
     display: flex;
     align-items: center;
-    gap: 28px;
+    gap: 24px;
     height: 100%;
     color: #16201c;
   }
@@ -90,6 +92,12 @@ const current = SECTIONS.find((s) => s.match.some((m) => path.startsWith(m)))
     margin-right: 0.3em;
     vertical-align: baseline;
   }
+  .docs-swap {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-left: auto;
+  }
   .docs-links {
     display: none;
     gap: 18px;
@@ -107,18 +115,25 @@ const current = SECTIONS.find((s) => s.match.some((m) => path.startsWith(m)))
     color: #16201c;
     font-weight: 650;
   }
-  .docs-tools {
+  /* Search as an icon button at every width, like Starlight's on phones. */
+  .docs-swap :global(button[data-open-modal]) {
     display: flex;
-    align-items: center;
-    gap: 14px;
-    margin-left: auto;
-    min-width: 0;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: #3a4842;
+    font-size: 1.25rem;
   }
-  .docs-tools :global(site-search) {
-    min-width: 0;
+  .docs-swap :global(button[data-open-modal]:hover) {
+    background: #e8ece9;
+    color: #16201c;
   }
-  .docs-theme {
-    display: none;
+  .docs-swap :global(button[data-open-modal] > :not(svg)) {
+    display: none !important;
   }
   .docs-app {
     flex: none;
@@ -127,14 +142,15 @@ const current = SECTIONS.find((s) => s.match.some((m) => path.startsWith(m)))
     background: #f2c230;
     color: #16201c;
     font-size: 15.64px;
-    line-height: 1.55;
     font-weight: 750;
+    line-height: 1.55;
     text-decoration: none;
   }
   .docs-app:hover {
     background: #f7d257;
   }
-  .docs-top :focus-visible {
+  .docs-top :focus-visible,
+  .docs-swap :global(button[data-open-modal]:focus-visible) {
     outline: 3px solid #16201c;
     outline-offset: 2px;
   }
@@ -149,27 +165,14 @@ const current = SECTIONS.find((s) => s.match.some((m) => path.startsWith(m)))
       display: none;
     }
   }
-  @media (min-width: 50rem) {
-    .docs-theme {
-      display: flex;
-    }
-    .docs-tools :global(button[data-open-modal]) {
-      width: 13rem;
-    }
-  }
   /* The section links take the room the site's own links had (styles/mat.css hides those under 1040 px). */
   @media (min-width: 1041px) {
     .docs-links {
       display: flex;
+    }
+    .docs-swap {
+      gap: 24px;
       view-transition-name: docs-links;
-    }
-  }
-  @media (max-width: 1240px) {
-    .docs-tools :global(button[data-open-modal]) {
-      width: auto;
-    }
-    .docs-tools :global(button[data-open-modal] > :not(svg)) {
-      display: none !important;
     }
   }
 </style>

@@ -62,7 +62,7 @@ See [Editing shapes](features/editing-shapes.md), [Colors and background](featur
 | Item | Why | Ticket |
 | --- | --- | --- |
 | **HD mode** (shelved) | A paid, opt-in server-side trace, clearly marked as leaving the device. Built as a beta, then taken out of the app in November 2026 so Inlay stays free ([ADR 0004](adr/0004-free-with-tips.md)); the server code is dormant. [Plan](hd-mode.md). | [#46](https://github.com/mtblck/inlaytrace/issues/46) |
-| **More editing tools** | Edits exist to fix traces, and Edit mode covers that. The next step could be more of an editor's tools: a layers panel, masks and clip paths, text, artboards. Starting it means a new ADR superseding [ADR 0005](adr/0005-editor-scope.md)'s scope. | None yet |
+| **More editing tools** (under consideration) | Edits exist to fix traces, and Edit mode covers that. A possible next step is more of an editor's tools: a layers panel, masks and clip paths, text, artboards. Starting it means a new ADR superseding [ADR 0005](adr/0005-editor-scope.md)'s scope. | None yet |
 
 ## Not planned
 
