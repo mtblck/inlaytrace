@@ -157,9 +157,9 @@ export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; o
               {t.icon}
               {/* Named by text, not aria-label, so it stays apart from the canvas's "Nodes" overlay checkbox for label lookups.
                   On a wide screen the name shows beside the icon, with the tool's key at the right, unless the box is folded. */}
-              <span className={slim ? 'sr-only' : 'sr-only lg:not-sr-only lg:flex-1 lg:truncate lg:text-left lg:text-[13px] lg:font-medium'}>{t.label}</span>
+              <span className={slim ? 'sr-only' : 'sr-only lg:not-sr-only lg:flex-1 lg:translate-y-[1.5px] lg:truncate lg:text-left lg:text-[13px] lg:font-medium'}>{t.label}</span>
               {/* The key as generated content, so it stays out of the button's name and text. */}
-              {!slim && <span aria-hidden="true" data-key={t.key} className="hidden font-mono text-[11px] text-ink-faint after:content-[attr(data-key)] lg:inline" />}
+              {!slim && <span aria-hidden="true" data-key={t.key} className="hidden translate-y-px font-mono text-[11px] text-ink-faint after:content-[attr(data-key)] lg:inline" />}
             </button>
             {t.groupEnd && <span aria-hidden="true" className="w-px self-stretch bg-rule lg:my-0.5 lg:h-px lg:w-auto" data-rail-divider="" />}
           </Fragment>
@@ -177,7 +177,7 @@ export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; o
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${slim ? 'rotate-180' : ''}`}>
           <path d="M8 4L4 8l4 4M12 4L8 8l4 4" />
         </svg>
-        <span className={slim ? 'sr-only' : 'flex-1 text-left text-[13px]'}>{slim ? 'Show tool names' : 'Icons only'}</span>
+        <span className={slim ? 'sr-only' : 'flex-1 translate-y-[1.5px] text-left text-[13px]'}>{slim ? 'Show tool names' : 'Icons only'}</span>
       </button>
     </div>
   )
