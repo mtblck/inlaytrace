@@ -772,11 +772,8 @@ pre {
  * screens only, and not with reduced motion. Keep in step with the same rules
  * in styles/docs.css, the docs' side of the navigation.
  */
-@media (min-width: 1041px) and (prefers-reduced-motion: no-preference) {
-  @view-transition {
-    navigation: auto;
-  }
-}
+/* The opt-in itself (@view-transition, wide screens, no reduced motion) is an inline style at the top of the
+   head, in layouts/Page.astro: on a first visit this file isn't loaded yet when the browser decides, and it skips the fade. */
 .site-links {
   display: contents;
 }

@@ -100,11 +100,8 @@ header.header {
  * (phones show neither set), and not with reduced motion. The same rules are
  * in styles/landing.css, for the site's side of the navigation.
  */
-@media (min-width: 1041px) and (prefers-reduced-motion: no-preference) {
-  @view-transition {
-    navigation: auto;
-  }
-}
+/* The opt-in itself (@view-transition, wide screens, no reduced motion) is an inline style at the top of the
+   head, in astro.config.mjs (head): on a first visit this file isn't loaded yet when the browser decides, and it skips the fade. */
 /* The page itself swaps at once, as without the transition. */
 ::view-transition-old(root) {
   display: none;

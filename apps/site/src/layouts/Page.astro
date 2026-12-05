@@ -95,6 +95,8 @@ const FOOTER = [
 <html lang="en" class:list={{ 'mat-page': mat }}>
   <head>
     <meta charset="UTF-8" />
+    <!-- The header links' fade to and from the docs (styles/landing.css), opted in before any stylesheet loads, or a first visit skips it. Keep in step with astro.config.mjs's head. -->
+    <style is:inline>@media (min-width: 1041px) and (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
