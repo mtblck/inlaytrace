@@ -23,10 +23,10 @@ const { skip, heading = 'Pick your machine.' } = Astro.props
     {
       skip !== 'cricut' && (
         <a class="machine" href={USE_PAGES.cricut.href}>
-          <h3>Cricut and Silhouette</h3>
-          <p>One layer per color, cut and weeded separately, then stacked with no gaps.</p>
+          <h3>Material cutters</h3>
+          <p>For machines such as Cricut and Silhouette. One layer per color, cut and weeded separately.</p>
           <div class="out vinyl">{potatoes.layers.map((l) => <Layers set={potatoes} only={[l.name]} class={isLight(l.fill) ? 'light' : undefined} />)}</div>
-          <div class="files"><span>SVG</span><span>layers zip</span><span>sticker</span></div>
+          <div class="files"><span>SVG</span><span>Layers</span><span>Sticker</span></div>
           <span class="more">Image to SVG for Cricut</span>
         </a>
       )
@@ -38,7 +38,7 @@ const { skip, heading = 'Pick your machine.' } = Astro.props
           <p>Closed outlines to cut or fill to engrave, as SVG or DXF.</p>
           <div class="out wood"><Layers set={seasons} ink="#4a2a12" class="burn" /></div>
           <div class="files"><span>SVG</span><span>DXF</span><span>PDF</span></div>
-          <span class="more">Image to SVG for laser cutting</span>
+          <span class="more">Image to SVG for laser</span>
         </a>
       )
     }
@@ -48,7 +48,7 @@ const { skip, heading = 'Pick your machine.' } = Astro.props
           <h3>Pen plotters</h3>
           <p>Centerline traces a drawing as single strokes, so the pen draws each line once.</p>
           <div class="out plot"><Art name="fernCenterline" ink="#1d4ed8" weight={0.45} /></div>
-          <div class="files"><span>SVG</span><span>DXF</span><span>single line</span></div>
+          <div class="files"><span>SVG</span><span>DXF</span><span>Single line</span></div>
           <span class="more">Single-line SVG</span>
         </a>
       )
@@ -59,7 +59,7 @@ const { skip, heading = 'Pick your machine.' } = Astro.props
           <h3>Screen printing</h3>
           <p>A zip with one SVG per color, one for each screen.</p>
           <div class="out films">{robot.layers.map((l) => <Layers set={robot} only={[l.name]} class={isLight(l.fill) ? 'light' : undefined} />)}</div>
-          <div class="files"><span>layers zip</span><span>PDF</span><span>EPS</span></div>
+          <div class="files"><span>PDF</span><span>EPS</span><span>Layers</span></div>
           <span class="more">Color separations</span>
         </a>
       )
