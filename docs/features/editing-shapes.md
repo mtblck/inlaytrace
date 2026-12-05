@@ -5,7 +5,7 @@ order: 4
 # Editing shapes
 
 Edit mode, from the *Trace · Edit* switch above the canvas (on a phone, *Modes*
-in the dock). Its tools are in the rail beside the canvas
+in the dock). Its tools are in a box floating at the canvas's top left (*Icons only* at its foot folds it to icons)
 (in the dock, on a phone: see [On a phone](on-a-phone.md)): *Select* (V) for whole
 shapes, *Node select* (A, grouped with Select) for one shape's nodes and curves, *Mirror* (M), *Fill* (K), *Pen* (P), *Shape* (U), *Eraser* (E) and *Knife* (C), then *Undo* and
 *Redo*. The panel (on the right; below the canvas on a phone) shows the chosen tool's settings, then the
