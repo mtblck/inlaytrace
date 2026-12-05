@@ -186,7 +186,7 @@ export function StickerPanel({ sticker, onChange, inks, marginLabel, busy, error
                   max={CUT_OFFSET_MAX}
                   step={0.25}
                   format={(v) => `${v} mm`}
-                  hint="How far out from the art the cut goes."
+                  hint="How far out from the art the cut goes, up to the margin."
                   onChange={(v) => set('cutOffsetMm', v, 'sticker-cut-offset')}
                 />
               )}

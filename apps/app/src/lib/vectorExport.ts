@@ -40,8 +40,11 @@ const CUT_PT = 0.25
 const CUT_LAYER = 'CUT'
 /** The name print shops' RIP software looks for: a spot colour in PDF and EPS, a layer in DXF and SVG. */
 export const CUT_CONTOUR = 'CutContour'
-/** A spot colour's CMYK at full tint, from its RGB (the plain conversion, no black). */
-const cmykOf = (c: number[]) => [1 - c[0], 1 - c[1], 1 - c[2], 0]
+/** A spot colour's CMYK at full tint, from its RGB, with its black in K (so black is K only, not rich black). */
+const cmykOf = (c: number[]) => {
+  const k = 1 - Math.max(c[0], c[1], c[2])
+  return k >= 1 ? [0, 0, 0, 1] : [...c.map((v) => (1 - v - k) / (1 - k)), k]
+}
 /** The DXF layer of a sticker's backing, apart from the art's colours so a cutter can pick its outline alone. */
 const BACKING_LAYER = 'BACKING'
 

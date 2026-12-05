@@ -363,7 +363,7 @@ type StickerOptions = {
   cutLine?: boolean      // also return the cut line
   bleed?: number         // px the backing reaches past the cut line; default 0
   cutAlong?: 'edge' | 'art' // the cut on the backing's edge (default) or round the art itself
-  cutOffset?: number     // with cutAlong 'art': px from the art to the cut; default 1% of its longer side
+  cutOffset?: number     // with cutAlong 'art': px from the art to the cut, at most `margin`; default 1% of its longer side
   background?: boolean   // leave out a background shape; default true
 }
 type StickerResult = {
@@ -384,8 +384,8 @@ to `roundOff`, and the result traced, so the backing is one smooth path, one
 per object (objects closer than twice the margin share one). The other shapes
 are the smallest circle around the art, the smallest upright ellipse with its
 proportions, or its square or bounding rectangle, each `margin` out.
-With `cutAlong: 'art'` the cut line goes round the art itself, `cutOffset`
-out and its inside corners rounded by half that: a kiss cut inside the
+With `cutAlong: 'art'` the cut line goes around the art itself, `cutOffset`
+out (never past the margin) and its inside corners rounded by half that: a kiss cut inside the
 backing, a loop for each separate piece of the art.
 
 A background (a filled shape at least 95% of the drawing's width and height)

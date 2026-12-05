@@ -96,6 +96,11 @@ describe('sticker', () => {
     expect(bounds(s.backing.d).x0).toBeCloseTo(30, 0)
   })
 
+  it('keeps a cut around the art inside the backing', () => {
+    const s = sticker(square, { shape: 'rectangle', margin: 8, cutLine: true, cutAlong: 'art', cutOffset: 30 })
+    expect(bounds(s.cutLine!).x0).toBeCloseTo(42, 0)
+  })
+
   it('gives each piece of the art its own cut loop', () => {
     const two: InlayResult = {
       width: 300,

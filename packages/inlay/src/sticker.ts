@@ -36,7 +36,7 @@ export type StickerOptions = {
   cutLine?: boolean
   /** Px the backing reaches past the cut line. Default 0. */
   bleed?: number
-  /** Where the cut line goes: the backing's edge ('edge', the default) or round the art itself ('art'), `cutOffset` out. */
+  /** Where the cut line goes: the backing's edge ('edge', the default) or around the art itself ('art'), `cutOffset` out. */
   cutAlong?: 'edge' | 'art'
   /** With `cutAlong: 'art'`: px from the art to the cut. Default 1% of the drawing's longer side. */
   cutOffset?: number
@@ -82,7 +82,8 @@ export function sticker(r: InlayResult, o: StickerOptions = {}): StickerResult {
   const roundOff = Math.max(0, o.roundOff ?? margin / 2)
 
   const alongArt = o.cutLine && o.cutAlong === 'art'
-  const cutOffset = Math.max(0, o.cutOffset ?? 0.01 * side)
+  // Never past the margin, so the cut stays inside the backing (a kiss cut).
+  const cutOffset = Math.min(margin, Math.max(0, o.cutOffset ?? 0.01 * side))
 
   // The mask: the art plus room round it for the margin, the bleed and the round-off's overshoot (and the cut's, round the art).
   const pad = Math.max(margin + bleed + roundOff, alongArt ? 1.5 * cutOffset : 0) + 2
