@@ -21,7 +21,7 @@ const { title, description, heading, lede, points = [], updated } = Astro.props
 const slug = (s: string) =>
   s
     .replace(/<[^>]+>/g, '')
-    .replace(/&#39;|&apos;|’/g, '')
+    .replace(/'|&#39;|’/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')

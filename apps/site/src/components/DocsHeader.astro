@@ -59,6 +59,13 @@ const current = SECTIONS.find((s) => s.match.some((m) => path.startsWith(m)))
     --sl-color-gray-6: #e8ece9;
     --sl-color-black: #fbfcfa;
     --sl-color-text-accent: #23614c;
+    /* And the colors Starlight derives from those at the root, for the search dialog and theme menu inside. */
+    --sl-color-text: #3a4842;
+    --sl-color-bg-nav: #f1f4f1;
+    --sl-color-accent: #23614c;
+    --sl-color-accent-low: #d8e6dd;
+    --sl-color-accent-high: #163d30;
+    --sl-color-text-invert: #d8e6dd;
     display: flex;
     align-items: center;
     gap: 28px;
@@ -134,6 +141,12 @@ const current = SECTIONS.find((s) => s.match.some((m) => path.startsWith(m)))
   @media (max-width: 49.99rem) {
     .docs-app {
       padding: 8px 14px;
+    }
+  }
+  /* The narrowest phones: the menu button needs the room, and the sidebar's menu has the docs anyway. */
+  @media (max-width: 22.5rem) {
+    .docs-app {
+      display: none;
     }
   }
   @media (min-width: 50rem) {

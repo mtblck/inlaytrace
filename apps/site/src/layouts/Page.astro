@@ -138,7 +138,7 @@ const FOOTER = [
           <span class="top-uses">
             {USE_MENU.filter((u) => !u.href.includes('#')).map((u) => <a href={u.href} aria-current={Astro.url.pathname === u.href ? 'page' : undefined}>{u.label}</a>)}
           </span>
-          <a href="/docs/package/getting-started/">Docs</a>
+          <a href="/docs/overview/">Docs</a>
         </span>
         <a class:list={['button small', { 'top-app': floatingApp }]} href={app ?? GUIDED}>Open the app</a>
         <Fragment set:html={headerTip} />

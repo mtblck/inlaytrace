@@ -6,7 +6,7 @@ order: 40
 
 Suggested improvements, drawn from the [comparison with other tools](how-it-differs.md),
 the [research](research.md) and testing. Ordered by how much each would help
-against how much it costs. Every item has a ticket on the board.
+against how much it costs. Every item has a ticket on the board once work on it starts.
 
 ## Done: make the editor feel like an editor
 
