@@ -196,6 +196,8 @@ export default function App() {
   const [skipGuide, setSkipGuide] = useState(guideSkipped)
   // ?guide has done its job once read: a reload brings back the work, not the guide.
   useEffect(() => {
+    // Arrived from a use-case page (or its link): counted once per page load, by name only, not the job.
+    if (useCase) track('use_guide', 'arrival')
     const url = new URL(location.href)
     if (!url.searchParams.has('guide')) return
     url.searchParams.delete('guide')

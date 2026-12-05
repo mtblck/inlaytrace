@@ -12,9 +12,10 @@ import { start, track as send } from 'peepless'
  * The actions Inlay counts; each must be listed for "inlay" in the dashboard's projects.json.
  * `guided`: a download from the guided trace. `sticker`: an export with a sticker on.
  * `edited`: the first change to an image's colors or shapes. `ai_cleanup`: background removal,
- * upscaling or text recognition finished.
+ * upscaling or text recognition finished. `use_guide`: the app opened from a use-case page's link
+ * (/app/?guide=cricut and so on, lib/uses.ts); which job isn't sent.
  */
-export type UsedIt = 'traced' | 'downloaded' | 'copied' | 'sampled' | 'svg_opened' | 'edited' | 'ai_cleanup' | 'batch' | 'guided' | 'sticker'
+export type UsedIt = 'traced' | 'downloaded' | 'copied' | 'sampled' | 'svg_opened' | 'edited' | 'ai_cleanup' | 'batch' | 'guided' | 'sticker' | 'use_guide'
 
 /** Page types, the same as projects.json's for "inlay" and the site's data-routes. Only the matching pattern is sent. */
 export const ROUTES = ['/', '/app/*', '/docs/*', '/svg-editor/*', '/privacy/*', '/terms/*', '/cricut/*', '/laser-cutting/*', '/single-line-svg/*', '/screen-printing/*', '/blurry-logo-to-vector/*', '/compare/*']
