@@ -580,4 +580,12 @@ describe('a photo’s glint: a small spot that stands out stays (the jay’s eye
     for (let y = 37; y < 43; y++) for (let x = 30; x < 33; x++) inside.set([...hex(GLINT), 255], (y * N + x) * 4)
     expect(trace(inside, N, N, options).paths.some((p) => p.fill === GLINT)).toBe(true)
   })
+
+  it('leaves a spot on a cut-out’s silhouette to go as a spur', () => {
+    // The same glint with the picture cut away beside it: its ring of blend touches transparency.
+    const px = eye(true)
+    for (let y = 0; y < N; y++) for (let x = 48; x < N; x++) px[(y * N + x) * 4 + 3] = 0
+    const traced = trace(px, N, N, options)
+    expect(traced.paths.some((p) => p.fill === GLINT || p.fill === BLEND)).toBe(false)
+  })
 })
