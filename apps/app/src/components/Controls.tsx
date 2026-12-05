@@ -3,6 +3,7 @@ import type { PrepStage } from '../engine/prep'
 import { MAX_OWN_COLORS, PRESETS, canGrayscale, canOwnColors, closesGaps, ownPaletteOf, hasExactShapes, isInk, presetById, toleranceFor, type PresetId, type Settings } from '../engine/presets'
 import { addColors, parseColorList } from '../lib/colors'
 import { PipetteIcon } from './IconButton'
+import { Row, useRowOpen } from './Rows'
 import type { Candidate, SizeSearch } from '../engine/targetSize'
 import { formatBytes } from '../lib/svg'
 
@@ -64,6 +65,8 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, measured
       <Section
         title="What is it?"
         phone="type"
+        row="type"
+        summary={presetById(p).label}
         action={
           onGuide && (
             <button className="text-[12.5px] font-medium text-accent hover:underline" onClick={onGuide} title="Pick by the look instead: see each one traced, tidy it up and download" data-guide-me="">
@@ -114,6 +117,8 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, measured
       <Section
         title="Adjust"
         phone="tune"
+        row="adjust"
+        summary={adjustSummary(settings)}
         action={
           changed && (
             <button className="text-[12.5px] text-ink-muted underline-offset-2 hover:text-ink hover:underline" onClick={() => onPreset(p)}>
@@ -420,7 +425,7 @@ function TargetSize(p: Omit<Props, 'settings' | 'onChange' | 'onPreset' | 'measu
   const valid = Number.isFinite(n) && n > 0
   const r = run?.result
   return (
-    <Section title="Target size" phone="tune">
+    <Section title="Target size" phone="tune" sub="adjust">
       <div className="space-y-3">
         <form
           className="flex items-end gap-2"
@@ -495,10 +500,22 @@ function TargetSize(p: Omit<Props, 'settings' | 'onChange' | 'onPreset' | 'measu
   )
 }
 
-/** `phone` names the dock views (Trace on a phone) that show this section: see index.css's [data-phone-show]. */
-export function Section({ title, action, phone, children }: { title: string; action?: ReactNode; phone?: string; children: ReactNode }) {
+/**
+ * `phone` names the dock views (Trace on a phone) that show this section: see index.css's [data-phone-show].
+ * With `row`, it is one of the rail's rows (components/Rows.tsx): folded to its title and `summary` unless open.
+ * With `sub`, it belongs to that row, shown only while the row is open.
+ */
+export function Section({ title, action, phone, row, summary, tool, sub, children }: { title: string; action?: ReactNode; phone?: string; row?: string; summary?: ReactNode; tool?: boolean; sub?: string; children: ReactNode }) {
+  const slug = title.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '')
+  const subOpen = useRowOpen(sub)
+  if (row)
+    return (
+      <Row id={row} title={title} summary={summary} action={action} tool={tool} phone={phone} section={slug}>
+        {children}
+      </Row>
+    )
   return (
-    <section className="border-b border-rule px-5 py-5" data-phone={phone} data-section={title.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '')}>
+    <section className="border-b border-rule px-5 py-5" hidden={!subOpen} data-phone={phone} data-section={slug}>
       <div className="mb-3 flex items-baseline justify-between">
         <h2 className="text-[13px] font-semibold text-ink">{title}</h2>
         {action}
@@ -547,6 +564,28 @@ export function Slider(props: {
   )
 }
 
+/** Adjust, folded: the colors (or the ink) and the specks it drops. */
+export function adjustSummary(s: Settings): string {
+  const own = ownPaletteOf(s)
+  const colors = isInk(s.preset) ? null : own ? `${own.length} own colors` : `${s.colors} ${s.grayscale && canGrayscale(s.preset) ? 'grays' : 'colors'}`
+  return [colors, s.speckle ? `specks ${s.speckle} px` : 'no speck filter', s.preset !== 'pixel' && smoothingLabel(s.smoothing)].filter(Boolean).join(' · ')
+}
+
+/** Prepare, folded: the steps that are on, or Off. */
+export function prepareSummary(s: Settings): string {
+  const on = [
+    s.removeBackground && 'Background removed',
+    s.aiUpscale && 'Upscale 4×',
+    s.fineDetail && '2× detail',
+    s.deblur && 'Remove blur',
+    s.smoothShading && 'Smooth shading',
+    s.keepOutlines && 'Keep outlines',
+    s.recogniseText && 'Text',
+  ].filter(Boolean) as string[]
+  if (!on.length) return 'Off'
+  return [on[0], ...on.slice(1).map((t) => t.toLowerCase())].join(', ')
+}
+
 /** Smoothing shows the fitting tolerance it sets: Inlay always fits within one (±0.25 px at the bottom of the scale). */
 export const smoothingLabel = (v: number) => `±${toleranceFor(v).toFixed(2)} px`
 
@@ -573,7 +612,7 @@ function Prepare({ settings, set, prep }: { settings: Settings; set: <K extends 
   const s = prep.status
   const busy = s && (s.total ? `${STAGE[s.stage]}… ${s.stage === 'upscale' && s.done < s.total && s.total < 1000 ? `${Math.round((s.done / s.total) * 100)}%` : `${(s.done / 1048576).toFixed(1)} of ${(s.total / 1048576).toFixed(1)} MB`}` : `${STAGE[s.stage]}…`)
   return (
-    <Section title="Prepare" phone="image">
+    <Section title="Prepare" phone="image" row="prepare" summary={prepareSummary(settings)}>
       <div className="space-y-3">
         <label className="flex items-start gap-2 text-[13px]">
           <input type="checkbox" className="mt-0.5 accent-[var(--c-accent)]" checked={settings.removeBackground} onChange={(e) => set('removeBackground', e.target.checked)} />

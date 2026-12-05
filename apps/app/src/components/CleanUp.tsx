@@ -39,7 +39,7 @@ import {
   type PaintTool,
 } from '../lib/cleanup'
 import { backgroundOf, composite, dabAt, maskOver, regionOf, stampSegment, strokeColour, type Dab, type Mask } from '../lib/cleanupPixels'
-import { cleanedPixels, originalPixels, pngOf, withMaskStrokes } from '../lib/cleanupRun'
+import { cleanedPixels, originalPixels, withMaskStrokes } from '../lib/cleanupRun'
 import type { Ink, ShownPath } from '../lib/doc'
 import type { Source } from '../lib/image'
 import { STEP as ZOOM_STEP, wheelFactor } from '../lib/zoom'
@@ -714,7 +714,7 @@ export function CleanPanel(p: {
 
   return (
     <>
-      <Section title={{ crop: 'Crop', straighten: 'Straighten', brush: 'Brush', eraser: 'Eraser', despeckle: 'Despeckle', heal: 'Heal', fill: 'Fill', wand: 'Magic wand', keep: 'Keep', remove: 'Remove' }[p.tool]}>
+      <Section row="tool" tool title={{ crop: 'Crop', straighten: 'Straighten', brush: 'Brush', eraser: 'Eraser', despeckle: 'Despeckle', heal: 'Heal', fill: 'Fill', wand: 'Magic wand', keep: 'Keep', remove: 'Remove' }[p.tool]}>
         {isPaintTool(p.tool) ? (
           <BrushFields {...p} tool={p.tool} background={backgroundOf(size)} />
         ) : p.tool === 'fill' || p.tool === 'wand' ? (
@@ -771,7 +771,7 @@ export function CleanPanel(p: {
         )}
       </Section>
 
-      <Section title="Rotate and flip">
+      <Section title="Rotate and flip" row="rotate" summary={turnsSummary(p.ops)}>
         <div className="space-y-2">
           <div className="grid grid-cols-4 gap-1" role="group" aria-label="Rotate and flip">
             <button className="btn h-8 px-1 text-[12px]" onClick={() => p.onOps(addOp(p.ops, { kind: 'rotate', degrees: -90 }))} title="Rotate a quarter turn counterclockwise">
@@ -814,6 +814,8 @@ export function CleanPanel(p: {
 
       <Section
         title="Levels"
+        row="levels"
+        summary={[levels ? `${levels.black} / ${levels.gamma.toFixed(2)} / ${levels.white}` : 'Off', threshold && 'black and white'].filter(Boolean).join(' · ')}
         action={
           levels && (
             <button className="text-[12.5px] text-ink-muted hover:text-ink" onClick={() => p.onOps(setAdjustment(p.ops, 'levels', null))}>
@@ -861,7 +863,7 @@ export function CleanPanel(p: {
         </div>
       </Section>
 
-      <Section title="Threshold">
+      <Section title="Threshold" sub="levels">
         <div className="space-y-3" onPointerUp={endSlide} onKeyUp={endSlide}>
           <label className="flex items-center gap-2 text-[13px]">
             <input type="checkbox" checked={!!threshold} onChange={(e) => p.onOps(setAdjustment(p.ops, 'threshold', e.target.checked ? THRESHOLD_DEFAULT : null))} />
@@ -882,22 +884,17 @@ export function CleanPanel(p: {
         </div>
       </Section>
 
-      <Section title="Cleaned image">
+      <Section title="Cleaned image" row="cleaned" summary={`${size.width} × ${size.height} px${p.ops.length ? '' : ', no changes'}`}>
         <div className="space-y-2">
           <p className="field-hint" data-clean-size="">
             {size.width} × {size.height} px.{' '}
             {p.pending ? 'Leaving Clean up traces the cleaned image.' : p.ops.length ? 'This is what’s traced.' : 'No changes yet: the original is traced.'}
           </p>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2">
             <button className="btn" aria-pressed={p.showOriginal} onClick={() => p.onShowOriginal(!p.showOriginal)} title="Compare with the image as you opened it">
               {p.showOriginal ? 'Show cleaned' : 'Show original'}
             </button>
-            <button
-              className="btn"
-              onClick={async () => p.onSave(await pngOf(cleanedPixels(p.source, p.ops)), `${p.source.name}-cleaned.png`)}
-            >
-              Download PNG
-            </button>
+
           </div>
           {p.ops.length > 0 && (
             <button className="btn w-full" onClick={() => p.onOps([])}>
@@ -908,6 +905,12 @@ export function CleanPanel(p: {
       </Section>
     </>
   )
+}
+
+/** Rotate and flip, folded: how many turns and flips, or None. */
+function turnsSummary(ops: CleanupOp[]): string {
+  const n = ops.filter((o) => o.kind === 'rotate' || o.kind === 'flip').length
+  return n ? `${n} ${n === 1 ? 'change' : 'changes'}` : 'None'
 }
 
 function BrushFields(p: {

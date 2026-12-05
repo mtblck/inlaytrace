@@ -78,6 +78,14 @@ export function Inks({ inks, edits, selectedInk, onReplace, onReplaceDone, onRem
   return (
     <Section
       title={`Colors (${inks.length})`}
+      row="colors"
+      summary={
+        <span className="inline-flex gap-1 align-middle" aria-hidden="true">
+          {inks.filter((i) => !removed.has(i.hex)).slice(0, 12).map((i) => (
+            <span key={i.hex} className="size-2.5 rounded-full border border-black/15" style={{ background: edits.recolor[i.hex] ?? i.hex }} />
+          ))}
+        </span>
+      }
       action={
         edited && (
           <button className="text-[12.5px] text-ink-muted underline-offset-2 hover:text-ink hover:underline" onClick={onRestoreAll}>

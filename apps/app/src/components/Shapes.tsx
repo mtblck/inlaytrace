@@ -78,7 +78,7 @@ export function ShapesList(p: {
   const anyHidden = p.hidden.size > 0
   const anyLocked = p.locked.size > 0
   return (
-    <Section title={`Shapes (${p.paths.length})`}>
+    <Section title="Shapes & groups" row="shapes" summary={`${p.paths.length.toLocaleString()} shapes${p.selected.size ? `, ${p.selected.size} selected` : ''}`}>
       <div className="space-y-3" data-shapes="">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[12.5px]">
           <Toggle label="List by" value={by} options={[['colour', 'Color'], ['group', 'Group']]} onChange={setBy} />
@@ -236,7 +236,7 @@ export function StyleFields(p: { paths: ShownPath[]; defaultStroke: number; onSt
   const opacity = same((s) => s.opacity ?? 1)
   const n = p.paths.length
   return (
-    <Section title="Fill and stroke">
+    <Section title="Fill and stroke" sub="tool">
       <div className="space-y-3" data-style-fields="" onPointerUp={done} onKeyUp={done} onBlur={done}>
         <div className="flex items-center gap-2">
           <input type="color" className="size-8 shrink-0 cursor-pointer rounded border border-rule" value={fill ?? '#000000'} onChange={(e) => p.onStyle({ fill: e.target.value }, key('fill'))} aria-label="Fill color" />

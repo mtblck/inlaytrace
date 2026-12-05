@@ -86,10 +86,10 @@ export function StickerPanel({ sticker, onChange, inks, marginLabel, busy, error
   const contour = s.shape === 'contour'
   const cornered = s.shape === 'square' || s.shape === 'rectangle'
   return (
-    <div className="mb-4 border-b border-rule pb-4" data-sticker-panel="">
+    <div data-sticker-panel="">
       <label className="flex items-center justify-between gap-3">
         <span>
-          <span className="block text-[13px] font-semibold text-ink">Sticker</span>
+          <span className="block text-[13px] font-medium text-ink">Sticker backing</span>
           <span className="field-hint block">A solid backing behind the whole drawing, with a cut line if you want one.</span>
         </span>
         <input type="checkbox" role="switch" className="switch" checked={on} onChange={(e) => onChange(e.target.checked ? (sticker ?? STICKER_DEFAULTS) : null)} />
@@ -135,13 +135,15 @@ export function StickerPanel({ sticker, onChange, inks, marginLabel, busy, error
             <span className="field-label mb-1.5 block">Color</span>
             <ColourPicker color={s.color} inks={inks} onColor={(c) => set('color', c, 'sticker-colour')} />
           </div>
-          <label className="flex items-start gap-2 text-[13px]">
-            <input type="checkbox" className="mt-0.5" checked={s.cutLine} onChange={(e) => set('cutLine', e.target.checked)} />
-            <span>
-              Add a cut line
-              <span className="field-hint block">For Cricut, Silhouette or a print shop: a magenta hairline on its own layer, not printed in a PNG.</span>
-            </span>
-          </label>
+          <div className="mt-1 border-t border-dashed border-rule pt-4" data-cut-line-options="">
+            <label className="flex items-start justify-between gap-3">
+              <span>
+                <span className="block text-[13px] font-medium text-ink">Cut line</span>
+                <span className="field-hint block">For Cricut, Silhouette or a print shop: a magenta hairline on its own layer, not printed in a PNG.</span>
+              </span>
+              <input type="checkbox" role="switch" className="switch" aria-label="Add a cut line" checked={s.cutLine} onChange={(e) => set('cutLine', e.target.checked)} />
+            </label>
+          </div>
           {s.cutLine && (
             <Slider
               label="Bleed"
