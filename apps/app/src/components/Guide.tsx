@@ -418,7 +418,7 @@ function LookCard({ look, svg, full, on, best, onPick }: { look: (typeof LOOKS)[
       <span className="checker relative grid aspect-[4/3] place-items-center border-b border-rule p-3">
         {url ? <img src={url} alt="" className="max-h-full max-w-full object-contain" /> : <span className="num">{svg === null ? 'No preview' : 'Tracing…'}</span>}
         {url && !full && <span className="absolute right-2 bottom-2 rounded bg-ink/70 px-2 py-0.5 text-[11.5px] text-paper">Sharpening…</span>}
-        {best && <span className="absolute top-2 left-2 rounded-full bg-[#f2c230] px-2 py-0.5 text-[11.5px] font-semibold text-[#1b1b1b]">{best}</span>}
+        {best && <span className="absolute top-2 left-2 max-w-[calc(100%-2.75rem)] truncate rounded-full bg-[#f2c230] px-2 py-0.5 text-[11.5px] font-semibold text-[#1b1b1b]">{best}</span>}
         <span className={`absolute top-2 right-2 size-4 rounded-full border-2 ${on ? 'border-ink bg-paper shadow-[inset_0_0_0_3px_var(--c-paper),inset_0_0_0_8px_var(--c-ink)]' : 'border-rule bg-paper'}`} aria-hidden="true" />
       </span>
       <span className="p-3">

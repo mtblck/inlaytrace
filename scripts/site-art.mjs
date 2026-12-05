@@ -7,7 +7,7 @@
  * The sources are original drawings in apps/site/src/art/ (a fox, a wave, a
  * fern). Each is drawn at 480 px and saved as a JPEG (q80), the kind of file
  * people upload, then traced with the package's presets, as `trace(image,
- * { preset })` does. The fox is also blurred (6 px) to show Remove blur: the
+ * { preset })` does. The fox is also blurred (5 px) to show Remove blur: the
  * same JPEG traced with and without `deblur`. Its sticker is the package's
  * `sticker()` with a cut line, as the app's Sticker switch makes it.
  *

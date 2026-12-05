@@ -93,6 +93,7 @@ export const USES: Use[] = [
     title: 'Set up for a blurry logo',
     note: 'Flat colors with Remove blur, so soft edges come back sharp, and lettering set in the closest font.',
     look: (guess) => (guess === 'lineart' ? guess : 'logo'),
+    // The guide already turns Remove blur on for every image; kept so this job says it outright.
     settings: () => ({ deblur: true }),
     sticker: null,
     downloads: [],

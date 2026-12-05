@@ -558,7 +558,7 @@ app builds into `dist/app` after it.
 first heading, `order` to sidebar order, `.md` links to site URLs). Planning
 notes such as the launch plan are left out.
 
-**The landing page's evidence is measured.** `npm run site:assets` traces the
+**The comparison page's evidence (/compare/) is measured.** `npm run site:assets` traces the
 app's sample as the app receives it (640 px JPEG) with Inlay and with VTracer as
 the old Logo preset ran it, scores both against the clean art at 4×, and writes
 the shapes and numbers the page draws. The close-up is pinned to the left peak:

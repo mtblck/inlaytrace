@@ -1924,7 +1924,8 @@ export default function App() {
           onGuideStart={(id) => source && !source.svg && choosePreset(id, { ...bestSettings(Math.max(source.bitmap.width, source.bitmap.height)), recogniseText: false, ...useCase?.settings(id) })}
           useCase={useCase}
           smallImage={!!source && Math.max(source.bitmap.width, source.bitmap.height) < UPSCALE_BELOW}
-          onPreset={choosePreset}
+          // A job's setup follows the look: picking another card keeps its Tidier specks and so on.
+          onPreset={(id) => choosePreset(id, useCase?.settings(id))}
           onSettings={changeSettings}
           plainSvg={plainSvg}
           svg={svg}

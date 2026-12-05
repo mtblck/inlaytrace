@@ -45,8 +45,12 @@
   border-bottom: 0;
   padding-block: 12px 20px;
 }
-.mat-page header.top a:not(.button):focus-visible {
+.mat-page header.top :focus-visible {
   outline-color: var(--ink);
+}
+/* Yellow is too faint a ring on paper: cards get an ink one. */
+.mat-page :is(.steps li, .seam, .sheet, .use-figure, .chips li) {
+  --focus: var(--ink);
 }
 .top-uses {
   display: none;
@@ -167,7 +171,7 @@
   text-align: right;
 }
 .sheet figcaption b {
-  color: #ec008c;
+  color: #b8006d;
 }
 
 /* ---- Seam ------------------------------------------------------------------- */
