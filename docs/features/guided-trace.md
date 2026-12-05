@@ -40,7 +40,8 @@ The look it starts on is marked for the job (*Best for a plotter*) instead of
 
 ## The four steps
 
-1. **Image**: drop, paste or choose an image, or try the sample.
+1. **Image**: drop, paste or choose an image, or try a sample (four to pick
+   from; the guide starts each on the look that suits it).
 2. **Look**: the image traced each way, each card a real trace and named
    with the full app's preset it uses (*Logo preset*). Every card first shows
    a quick trace of a 512 px copy (Pixel art from 256 px), then *Sharpening…*

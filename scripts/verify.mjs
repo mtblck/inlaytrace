@@ -45,6 +45,11 @@ async function newPage(viewport, colorScheme = 'light', options = {}) {
 }
 
 const shot = async (page, name) => shots && (await page.screenshot({ path: join(shots, `${name}.png`) }))
+/** "Try a sample", then the small badge, which these checks are written for (lib/sample.ts). `scope`: a page or a dialog. */
+const trySample = async (scope) => {
+  await scope.getByRole('button', { name: 'Try a sample' }).click()
+  await scope.getByRole('button', { name: 'Simple badge' }).click()
+}
 
 async function traced(page) {
   // Attached, not visible: a phone's dock shows the export panel, where this line is, only in its Export view.
@@ -629,7 +634,7 @@ check((await privacyLink.getAttribute('href')) === '/privacy/' && (await privacy
 check((await page.getByRole('navigation', { name: 'About Inlay' }).getByRole('link', { name: /Support/ }).count()) === 0, 'the sidebar footer leaves Support to the header')
 await shot(page, '01-empty')
 
-await page.getByRole('button', { name: 'Try a sample' }).click()
+await trySample(page)
 await traced(page)
 const VECTOR = 'svg[aria-label="Traced SVG"] path'
 const INKS = 'aside li[data-ink]'
@@ -985,7 +990,7 @@ if (process.env.FIXTURE) {
 {
   const ex = await newPage({ width: 1440, height: 900 })
   await ex.goto(url)
-  await ex.getByRole('button', { name: 'Try a sample' }).click()
+  await trySample(ex)
   await traced(ex)
   const circle = async () => (await ex.locator(`${VECTOR}`).evaluateAll((ps) => ps.map((p) => p.getAttribute('d')))).some((d) => /^M[\d. ]+(C[\d. ]+){4}Z/.test(d) || /Z\s*M[\d. ]+(C[\d. ]+){4}Z/.test(d))
   check((await ex.getByRole('radiogroup', { name: 'Exact shapes' }).getByRole('radio', { name: 'On' }).getAttribute('aria-checked')) === 'true', 'Exact shapes is on for Logo')
@@ -995,11 +1000,37 @@ if (process.env.FIXTURE) {
   await ex.close()
 }
 
+// ---- Sample picker: four images, each opening on the look that suits it --------
+{
+  const sp = await newPage({ width: 1440, height: 900 })
+  await sp.goto(url)
+  await sp.getByRole('button', { name: 'Try a sample' }).click()
+  const loaded = await sp.locator('[data-samples] [data-sample] img').evaluateAll((imgs) => Promise.all(imgs.map((i) => i.decode().then(() => i.naturalWidth > 0, () => false))))
+  check(loaded.length === 4 && loaded.every(Boolean), 'Try a sample offers four samples, their pictures loaded')
+  await sp.locator('[data-sample="sample-cardinal"]').click()
+  await traced(sp)
+  check((await sp.getByRole('radio', { name: /^Poster/ }).getAttribute('aria-checked')) === 'true' && (await sp.locator('aside .truncate').first().innerText()) === 'sample-cardinal', 'the cardinal photo opens on Poster')
+  await sp.close()
+
+  // In the guide, a sample's own look is the best guess.
+  const sg = await newPage({ width: 1440, height: 900 })
+  const guideUrl = new URL(url)
+  guideUrl.searchParams.set('guide', '')
+  await sg.goto(guideUrl.href)
+  const dialog = sg.locator('dialog[data-guide]')
+  await dialog.getByRole('button', { name: 'Try a sample' }).click()
+  await dialog.locator('[data-sample="sample-night-window"]').click()
+  await sg.locator('dialog[data-guide="look"]').waitFor()
+  await sg.waitForFunction(() => document.querySelector('[data-look="illustration"] img'), null, { timeout: 30_000 })
+  check((await dialog.locator('[data-look="illustration"]').getAttribute('aria-checked')) === 'true', 'in the guide, the night window sample starts on Smooth colors')
+  await sg.close()
+}
+
 // ---- Groups and paint order ------------------------------------------------
 {
   const gp = await newPage({ width: 1440, height: 900 })
   await gp.goto(url)
-  await gp.getByRole('button', { name: 'Try a sample' }).click()
+  await trySample(gp)
   await traced(gp)
   await gp.getByRole('tab', { name: /Edit/ }).click()
   const ids = await gp.locator('path[data-path-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-path-id')))
@@ -1431,7 +1462,7 @@ if (process.env.FIXTURE) {
   const dialog = gd.locator('dialog[data-guide]')
   await dialog.waitFor()
   check(!new URL(gd.url()).searchParams.has('guide'), '?guide opens the guided trace, and leaves the URL')
-  await dialog.getByRole('button', { name: 'Try a sample' }).click()
+  await trySample(dialog)
   await gd.locator('dialog[data-guide="look"]').waitFor()
   await gd.waitForFunction(() => document.querySelectorAll('[data-look] img').length >= 4, null, { timeout: 30_000 })
   check((await dialog.getByRole('radio', { name: /Flat colors/ }).getAttribute('aria-checked')) === 'true', 'each look is traced to pick from, and the sample starts on Flat colors (its best guess)')
@@ -1495,7 +1526,7 @@ if (process.env.FIXTURE) {
   await dialog.waitFor()
   check((await dialog.locator('[data-guide-use="plotter"]').count()) === 1, '?guide=plotter opens the guide set up for a pen plotter, after Don’t guide me next time too')
   check((await dialog.getByRole('heading', { name: 'Start with an image' }).count()) === 1, 'and starts on a new image, not the last session')
-  await dialog.getByRole('button', { name: 'Try a sample' }).click()
+  await trySample(dialog)
   const single = dialog.locator('[data-look="centerline"]')
   await gd.waitForFunction(() => document.querySelector('[data-look="centerline"]')?.getAttribute('aria-checked') === 'true', null, { timeout: 30_000 }).catch(() => {})
   check((await single.getAttribute('aria-checked')) === 'true' && (await single.innerText()).includes('Best for a plotter'), 'the image starts on Single-line strokes, marked best for a plotter')
@@ -1512,7 +1543,7 @@ if (process.env.FIXTURE) {
 {
   const ts = await newPage({ width: 1440, height: 900 })
   await ts.goto(url)
-  await ts.getByRole('button', { name: 'Try a sample' }).click()
+  await trySample(ts)
   await traced(ts)
   const sizeNow = async () => {
     await ts.getByText(/Traced in [\d,]+ ms$/).waitFor()
@@ -1710,7 +1741,7 @@ if (process.env.FIXTURE) {
   await off.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15_000 }).catch(() => {})
   await off.context().setOffline(true)
   await off.reload()
-  await off.getByRole('button', { name: 'Try a sample' }).click()
+  await trySample(off)
   await traced(off)
   check(true, 'offline after one visit, the app loads from its cache and traces')
   await off.context().setOffline(false)
@@ -1721,7 +1752,7 @@ if (process.env.FIXTURE) {
 const dark = await newPage({ width: 1440, height: 900 }, 'dark')
 await dark.goto(url)
 check((await dark.evaluate(() => document.documentElement.dataset.theme)) === 'dark', 'dark preference applied before paint')
-await dark.getByRole('button', { name: 'Try a sample' }).click()
+await trySample(dark)
 await traced(dark)
 await shot(dark, '08-dark')
 // Start over forgets the session: empty now, and still empty after a reload.
@@ -1738,7 +1769,7 @@ await dark.reload()
 await dark.waitForTimeout(2500)
 check((await dark.getByRole('button', { name: 'Try a sample' }).count()) === 1, 'Start over clears the saved session: a reload stays empty')
 // A file opened while a restore is still loading wins over the restore.
-await dark.getByRole('button', { name: 'Try a sample' }).click()
+await trySample(dark)
 await traced(dark)
 await dark.waitForTimeout(800)
 await dark.reload()
@@ -1749,7 +1780,7 @@ check((await dark.locator('aside .truncate').first().innerText()) === 'dropped',
 
 const mobile = await newPage({ width: 390, height: 844 })
 await mobile.goto(url)
-await mobile.getByRole('button', { name: 'Try a sample' }).click()
+await trySample(mobile)
 await traced(mobile)
 const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 check(overflow <= 0, `no horizontal scroll on a phone (${overflow}px)`)
@@ -1821,7 +1852,7 @@ await shot(mobile, '10-mobile-edit')
 {
   const tp = await newPage({ width: 390, height: 844 }, 'light', { hasTouch: true, isMobile: true })
   await tp.goto(url)
-  await tp.getByRole('button', { name: 'Try a sample' }).click()
+  await trySample(tp)
   await traced(tp)
   await tp.locator('[data-mode-button]').click()
   await tp.getByRole('menuitemradio', { name: /Edit/ }).click()
@@ -1887,7 +1918,7 @@ const siteOrigin = process.env.SITE ?? (new URL(url).hostname.endsWith('mattblac
 {
   const cp = await newPage({ width: 1280, height: 860 })
   await cp.goto(url)
-  await cp.getByRole('button', { name: 'Try a sample' }).click()
+  await trySample(cp)
   await traced(cp)
   const viewBox = () => cp.evaluate(() => document.querySelector('svg[aria-label="Traced SVG"]')?.getAttribute('viewBox'))
   const size = () => cp.locator('[data-clean-canvas]').getAttribute('data-clean-canvas')
@@ -2051,7 +2082,7 @@ const siteOrigin = process.env.SITE ?? (new URL(url).hostname.endsWith('mattblac
   // On a phone: the brush's settings ride along under the image, and two fingers pinch to zoom.
   const pp = await newPage({ width: 390, height: 844 })
   await pp.goto(url)
-  await pp.getByRole('button', { name: 'Try a sample' }).click()
+  await trySample(pp)
   await traced(pp)
   await pp.locator('[data-mode-button]').click()
   await pp.getByRole('menuitemradio', { name: /Clean up/ }).click()
@@ -2163,7 +2194,7 @@ if (siteOrigin) {
   await editorPage.getByRole('link', { name: 'Open the SVG editor' }).click()
   await editorPage.waitForURL(/\/app\/\?mode=edit/)
   check(await editorPage.getByRole('heading', { name: 'Drop an SVG to edit' }).isVisible(), 'it opens the app ready for an SVG')
-  await editorPage.getByRole('button', { name: 'Try a sample' }).click()
+  await trySample(editorPage)
   await editorPage.getByRole('tab', { name: /Edit/ }).waitFor()
   check((await editorPage.getByRole('tab', { name: /Edit/ }).getAttribute('aria-selected')) === 'true', 'and the first file opens in Edit mode')
   // Having opened a file, the link is used up: a reload brings the work back rather than an empty editor.

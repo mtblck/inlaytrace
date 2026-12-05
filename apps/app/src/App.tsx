@@ -67,7 +67,8 @@ import { addNode, nearestOnPath, roundNode, sharpenNode, simplifySubpaths, smoot
 import { allRefs, boxToBox, rotateAbout, hasRef, nodesInRect, pathBounds, pathsInRect, transformShape, translate, union, type Affine, type Box } from './lib/transform'
 import { usePersisted } from './lib/persisted'
 import { bounds, effective, fromSlider, snap, step, toSlider, type Zoom } from './lib/zoom'
-import { SAMPLE_NAME, sampleImage } from './lib/sample'
+import { isSample, SAMPLES, type Sample, sampleFile } from './lib/sample'
+import { SamplePicker } from './components/SamplePicker'
 import { track } from './lib/track'
 import { Canvas, type Overlays, type SelectMode, type Tool, type ViewMode } from './components/Canvas'
 import { REDO_KEYS, ShortcutsDialog, UNDO_KEYS } from './components/Shortcuts'
@@ -301,7 +302,8 @@ export default function App() {
   const openSeq = useRef(0)
   /** The saved session's id for the image on screen: a new one per image, the saved one when restoring. */
   const sessionId = useRef<string | null>(null)
-  const openNow = useCallback(async (file: Blob, name?: string, restore?: { settings: Settings; edits: Edits; id: string }) => {
+  /** `picked`: the settings already hold a look chosen for this image (a sample's). */
+  const openNow = useCallback(async (file: Blob, name?: string, restore?: { settings: Settings; edits: Edits; id: string }, picked = false) => {
     const seq = ++openSeq.current
     setLoadError(null)
     try {
@@ -312,9 +314,9 @@ export default function App() {
       }
       fileRef.current = file
       sourceName.current = next.name
-      countTrace.current = !restore && !next.svg && next.name !== SAMPLE_NAME
+      countTrace.current = !restore && !next.svg && !isSample(next.name)
       if (!restore && next.svg) track('svg_opened', next.name)
-      if (!restore && next.name === SAMPLE_NAME) track('sampled')
+      if (!restore && isSample(next.name)) track('sampled')
       sessionId.current = restore?.id ?? newSessionId()
       imageSaved.current = !!restore
       setSessionNote(restore ? 'restored' : null)
@@ -323,7 +325,7 @@ export default function App() {
         return next
       })
       setTrace(null)
-      setPresetPicked(!!restore)
+      setPresetPicked(!!restore || picked)
       if (restore) {
         reserveIds(restore.edits.doc)
         reserveGroups(restore.edits.doc)
@@ -460,10 +462,26 @@ export default function App() {
     [guard, openNow],
   )
 
-  const openSample = async () => {
-    setSettings(keepOwnColors)
-    await open(await sampleImage(), SAMPLE_NAME)
+  /**
+   * A sample opens on its own look, with your own colors kept. In the guide
+   * the look is its best guess instead (guideLook), so it gets the guide's
+   * settings as any image opened there does.
+   */
+  const openSample = async (sample: Sample) => {
+    let file: Blob
+    try {
+      file = await sampleFile(sample)
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : 'The sample could not be loaded.')
+      return
+    }
+    guard('Opening another image discards your edits. This can’t be undone.', 'Discard and open', () => {
+      setSettings((s) => ({ ...settingsFor(sample.look), ...(guideOpen ? {} : sample.settings), ownColors: s.ownColors, useOwnColors: s.useOwnColors }))
+      void openNow(file, sample.name, undefined, !guideOpen)
+    })
   }
+  /** The sample on screen, if it is one: the guide starts it on its own look. */
+  const sampleOpen = source ? SAMPLES.find((s) => s.name === source.name) : undefined
 
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
@@ -1920,6 +1938,7 @@ export default function App() {
           error={loadError ?? (status.kind === 'error' ? status.message : null)}
           onChoose={() => fileInput.current?.click()}
           onSample={openSample}
+          sampleLook={sampleOpen?.look ?? null}
           settings={settings}
           presetPicked={presetPicked}
           // An image opened in the guide starts on its best guess with the clean-up steps on:
@@ -2481,14 +2500,24 @@ const COMPARE_HINT = {
   vector: 'The SVG on its own, over a check pattern where it is transparent.',
 } as const
 
-function Empty(props: { editFirst: boolean; loading: boolean; error: string | null; onChoose: () => void; onSample: () => void; onGuide: () => void }) {
+function Empty(props: { editFirst: boolean; loading: boolean; error: string | null; onChoose: () => void; onSample: (sample: Sample) => Promise<void>; onGuide: () => void }) {
+  const [samples, setSamples] = useState(false)
   return (
     <div className="mat grid flex-1 place-items-center p-4 sm:p-6">
-      <div className="w-full max-w-lg rounded-2xl border-2 border-dashed border-on-mat/45 bg-mat-panel px-6 py-10 text-center sm:px-10 sm:py-14">
+      <div className={`w-full rounded-2xl border-2 border-dashed border-on-mat/45 bg-mat-panel text-center ${samples ? 'max-w-xl px-4 py-6 sm:px-8 sm:py-8' : 'max-w-lg px-6 py-10 sm:px-10 sm:py-14'}`}>
         {props.loading ? (
           <p className="text-[15px] text-on-mat" aria-live="polite">
             Tracing…
           </p>
+        ) : samples ? (
+          <>
+            <SamplePicker tone="mat" onPick={props.onSample} onBack={() => setSamples(false)} />
+            {props.error && (
+              <p role="alert" className="mt-4 text-[13.5px] text-mark">
+                {props.error}
+              </p>
+            )}
+          </>
         ) : (
           <>
             <h2 className="font-display text-[32px] leading-tight text-on-mat-strong sm:text-[42px]">{props.editFirst ? 'Drop an SVG to edit' : 'Drop an image here'}</h2>
@@ -2501,7 +2530,7 @@ function Empty(props: { editFirst: boolean; loading: boolean; error: string | nu
               <button className="btn btn-primary h-11 px-5 text-[15px]" onClick={props.onChoose}>
                 {props.editFirst ? 'Choose a file' : 'Choose an image'}
               </button>
-              <button className="btn h-11 border-on-mat/50 bg-transparent px-5 text-[15px] text-on-mat-strong hover:bg-white/5" onClick={props.onSample}>
+              <button className="btn h-11 border-on-mat/50 bg-transparent px-5 text-[15px] text-on-mat-strong hover:bg-white/5" onClick={() => setSamples(true)}>
                 Try a sample
               </button>
             </div>

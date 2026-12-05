@@ -28,8 +28,8 @@ const here = fileURLToPath(new URL('.', import.meta.url))
 
 /**
  * Writes sw.js (from sw.template.js) after the build, listing every built
- * file as the app shell except the AI models and runtime, which the worker
- * caches on first use instead. The version is a hash of the list's contents,
+ * file as the app shell except the AI models and runtime and the full-size
+ * sample images, which the worker caches on first use instead. The version is a hash of the list's contents,
  * so any change to the app makes a new cache and the old one is cleared.
  */
 function serviceWorker(): Plugin {
@@ -50,7 +50,7 @@ function serviceWorker(): Plugin {
         }
       }
       walk(outDir)
-      const onUse = (f: string) => /\.(onnx|wasm)$/.test(f) || f.startsWith('models/')
+      const onUse = (f: string) => /\.(onnx|wasm)$/.test(f) || f.startsWith('models/') || (f.startsWith('samples/') && !f.endsWith('-thumb.webp'))
       const shell = files.filter((f) => f !== 'sw.js' && !onUse(f)).sort()
       const hash = createHash('sha256')
       for (const f of shell) hash.update(f).update(readFileSync(join(outDir, f)))
