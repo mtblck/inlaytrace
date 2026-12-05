@@ -29,6 +29,8 @@ export default defineConfig({
         { tag: 'script', attrs: { src: '/peepless.js', defer: true, 'data-project': 'inlay', 'data-host': 'inlaytrace.com', 'data-routes': '/ /app/* /docs/* /svg-editor/* /privacy/* /terms/* /cricut/* /laser-cutting/* /single-line-svg/* /screen-printing/* /blurry-logo-to-vector/* /compare/*', 'data-endpoint': '/_mb/events', 'data-ignore-param': 'mb-ignore' } },
       ],
       customCss: ['./src/styles/fonts.css', './src/styles/docs.css'],
+      // The site's header (the cutting mat's paper ruler) with the docs' sections, not Starlight's own.
+      components: { Header: './src/components/DocsHeader.astro' },
       sidebar: [
         {
           // Getting started already leads "The package"; listing it here too
@@ -40,7 +42,7 @@ export default defineConfig({
         { label: 'How it works', items: [{ autogenerate: { directory: 'docs/how-it-works' } }] },
         { label: 'The app', items: [{ autogenerate: { directory: 'docs/features' } }] },
         {
-          label: 'Project',
+          label: 'About',
           items: [
             { label: 'Compared with other tools', link: '/docs/how-it-differs/' },
             { label: 'Roadmap', link: '/docs/roadmap/' },

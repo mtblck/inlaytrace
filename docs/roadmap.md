@@ -54,22 +54,17 @@ See [Editing shapes](features/editing-shapes.md), [Colors and background](featur
 | **DXF export** | *DXF* in Size and other formats: R12, one layer per color, outlines as closed polylines and strokes as open ones, curves within 0.05 px, at the export size and unit. See [Export](features/export.md#size-and-other-formats). | [#42](https://github.com/mtblck/inlaytrace/issues/42) |
 | **Trace to your own colors** | *Use my colors* (Logo, Illustration, Outline art, Poster): paste hex codes or pick them from the image, and every shape is traced in one of them. Kept across presets and images. See [Presets and settings](features/presets-and-settings.md#settings). | [#191](https://github.com/mtblck/inlaytrace/issues/191) |
 | **Swatch export** | *Swatches* in Size and other formats: the colors as drawn as `.ase`, `.gpl` or CSS custom properties. See [Export](features/export.md#size-and-other-formats). | [#192](https://github.com/mtblck/inlaytrace/issues/192) |
+| **Edit mode** | A mode for fixing a trace, beside Trace and Clean up: a tool rail with select, nodes, pen and shapes, eraser and knife, boolean ops (Unite, Subtract, Intersect, Divide) and a shapes panel. Scoped by [ADR 0005](adr/0005-editor-scope.md). See [Editing shapes](features/editing-shapes.md). | [#197](https://github.com/mtblck/inlaytrace/issues/197) |
+| **Clean up mode** | Fix the image before tracing: crop, straighten, rotate, flip, brush, eraser, levels and threshold, as an op list replayed on the original, and the cleaned PNG. Phase 2 (#204, #205, #206, #208) waits in the backlog until Phase 1 has been used. See [Clean up](features/clean-up.md). | [#214](https://github.com/mtblck/inlaytrace/issues/214) |
 
 ## Next: bigger bets
 
 | Item | Why | Ticket |
 | --- | --- | --- |
 | **HD mode** (shelved) | A paid, opt-in server-side trace, clearly marked as leaving the device. Built as a beta, then taken out of the app in November 2026 so Inlay stays free ([ADR 0004](adr/0004-free-with-tips.md)); the server code is dormant. [Plan](hd-mode.md). | [#46](https://github.com/mtblck/inlaytrace/issues/46) |
-| **Edit mode** | Grow the editor into a mode with the tools a trace needs: boolean ops, a shapes panel, then pen and shapes, eraser and knife. The workspace shell (modes above the canvas, a tool rail beside it) and boolean ops (Unite, Subtract, Intersect, Divide) are in. [ADR 0005](adr/0005-editor-scope.md). | [#197](https://github.com/mtblck/inlaytrace/issues/197) |
-| **Clean up mode** | Fix the image before tracing: crop, rotate, brushes, levels, as an op list replayed on the original. The mode, crop, straighten, rotate, flip, brush, eraser, levels, threshold and the cleaned PNG are in ([Clean up](features/clean-up.md)); Phase 2 (#204, #205, #206, #208) waits in the backlog until Phase 1 has been used. | [#214](https://github.com/mtblck/inlaytrace/issues/214) |
+| **More editing tools** | Edits exist to fix traces, and Edit mode covers that. The next step could be more of an editor's tools: a layers panel, masks and clip paths, text, artboards. Starting it means a new ADR superseding [ADR 0005](adr/0005-editor-scope.md)'s scope. | None yet |
 
 ## Not planned
 
 - **Uploading images by default.** Local is the point; HD mode would be opt-in.
 - **GPL/AGPL code** (Potrace, AutoTrace, `@imgly/*`). The repo is MIT.
-- **A general vector editor.** Edits exist to fix traces. Drawing and cutting
-  shapes (pen, shapes, boolean ops, eraser, knife) and cleaning up the image
-  before tracing are in, for that ([ADR 0005](adr/0005-editor-scope.md));
-  artboards, symbols, masks, clip paths, filters, text layout, layers and
-  plugins are not. Figma and Illustrator are better there, and Copy SVG gets
-  you there.

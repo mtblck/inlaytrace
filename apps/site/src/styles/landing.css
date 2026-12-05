@@ -621,7 +621,7 @@ pre {
   }
 }
 
-/* ---- Text pages (Privacy) -------------------------------------------------- */
+/* ---- Text pages (the SVG editor page) -------------------------------------------------- */
 .prose {
   max-width: 40em;
   padding-block: 48px 72px;
@@ -667,4 +667,58 @@ pre {
   --tipjar-ring: var(--page);
   --tipjar-focus: var(--focus);
   --tipjar-font: inherit;
+}
+
+/*
+ * Going to the docs, the header's links (.site-links) fade down and away and
+ * the docs' sections fade up in their place; coming back, the reverse. Wide
+ * screens only, and not with reduced motion. Keep in step with the same rules
+ * in styles/docs.css, the docs' side of the navigation.
+ */
+@media (min-width: 1041px) and (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+.site-links {
+  display: contents;
+}
+@media (min-width: 1041px) {
+  .site-links {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    view-transition-name: site-links;
+  }
+}
+/* The page itself swaps at once, as without the transition. */
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-new(root),
+::view-transition-group(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(*):only-child {
+  animation: header-links-out 0.22s ease-in both;
+}
+::view-transition-new(*):only-child {
+  animation: header-links-in 0.3s 0.12s ease-out both;
+}
+::view-transition-old(*):not(:only-child),
+::view-transition-new(*):not(:only-child) {
+  animation: none;
+}
+@keyframes header-links-out {
+  to {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes header-links-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }

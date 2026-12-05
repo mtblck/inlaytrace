@@ -1,0 +1,162 @@
+---
+/**
+ * The docs' header (Starlight's Header, overridden in astro.config): the site's
+ * own header, the paper ruler of the cutting-mat pages, so the docs read as
+ * part of the site rather than the app. On wide screens its links are the
+ * docs' sections; arriving from the site, the site's links fade down and away
+ * and these fade up (a cross-document view transition, styles/docs.css and
+ * styles/landing.css). Each link opens its section's first page, which the
+ * sidebar scrolls into view.
+ */
+import Search from '@astrojs/starlight/components/Search.astro'
+import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro'
+
+/** The sidebar's sections, in its order (astro.config.mjs). `match` is every path in the section. */
+const SECTIONS = [
+  { label: 'Docs', href: '/docs/overview/', match: ['/docs/overview/'] },
+  { label: 'The package', href: '/docs/package/', match: ['/docs/package/'] },
+  { label: 'How it works', href: '/docs/how-it-works/', match: ['/docs/how-it-works/'] },
+  { label: 'The app', href: '/docs/features/', match: ['/docs/features/'] },
+  {
+    label: 'About',
+    href: '/docs/how-it-differs/',
+    match: ['/docs/how-it-differs/', '/docs/roadmap/', '/docs/changelog/', '/docs/design-notes/', '/docs/research/'],
+  },
+]
+const path = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.url.pathname}/`
+const current = SECTIONS.find((s) => s.match.some((m) => path.startsWith(m)))
+---
+
+<div class="docs-top">
+  <a class="wordmark" href="/" aria-label="Inlay, home">
+    <!-- The mark from brand/mark.svg: the green square, on the paper ruler in either theme. -->
+    <svg class="logo-mark" viewBox="0 0 128 128" aria-hidden="true"><path d="M0 0H128V56A72 72 0 0 0 56 128H0Z" fill="#23443a" /><path d="M128 56V128H56A72 72 0 0 1 128 56Z" fill="#f2c230" /></svg>Inlay
+  </a>
+  <nav class="docs-links" aria-label="Docs sections">
+    {SECTIONS.map((s) => <a href={s.href} aria-current={s === current ? 'true' : undefined}>{s.label}</a>)}
+  </nav>
+  <div class="docs-tools print:hidden">
+    <Search />
+    <span class="docs-theme"><ThemeSelect /></span>
+    <a class="docs-app" href="/app/?guide">Open the app</a>
+  </div>
+</div>
+
+<script>
+  import '../scripts/header-transition'
+</script>
+
+<style>
+  /* Paper and ink in either theme, like the ruler on the mat pages: Starlight's own colors are set to
+     its light theme's in here, so the search box and theme menu sit on paper too. */
+  .docs-top {
+    --sl-color-white: #16201c;
+    --sl-color-gray-1: #24302b;
+    --sl-color-gray-2: #3a4842;
+    --sl-color-gray-3: #5b6a63;
+    --sl-color-gray-4: #8d9a93;
+    --sl-color-gray-5: #c9d1cc;
+    --sl-color-gray-6: #e8ece9;
+    --sl-color-black: #fbfcfa;
+    --sl-color-text-accent: #23614c;
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    height: 100%;
+    color: #16201c;
+  }
+  .wordmark {
+    flex: none;
+    color: #16201c;
+    font-weight: 800;
+    /* The site's sizes, in px: its root is 17 px, Starlight's 16. */
+    font-size: 22.95px;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+  }
+  .logo-mark {
+    display: inline-block;
+    width: 0.7em;
+    height: 0.7em;
+    width: 1cap;
+    height: 1cap;
+    margin-right: 0.3em;
+    vertical-align: baseline;
+  }
+  .docs-links {
+    display: none;
+    gap: 18px;
+    white-space: nowrap;
+  }
+  .docs-links a {
+    color: #3a4842;
+    font-size: 17px;
+    text-decoration: none;
+  }
+  .docs-links a:hover {
+    color: #16201c;
+  }
+  .docs-links a[aria-current] {
+    color: #16201c;
+    font-weight: 650;
+  }
+  .docs-tools {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-left: auto;
+    min-width: 0;
+  }
+  .docs-tools :global(site-search) {
+    min-width: 0;
+  }
+  .docs-theme {
+    display: none;
+  }
+  .docs-app {
+    flex: none;
+    padding: 14px 22px;
+    border-radius: 4px;
+    background: #f2c230;
+    color: #16201c;
+    font-size: 15.64px;
+    line-height: 1.55;
+    font-weight: 750;
+    text-decoration: none;
+  }
+  .docs-app:hover {
+    background: #f7d257;
+  }
+  .docs-top :focus-visible {
+    outline: 3px solid #16201c;
+    outline-offset: 2px;
+  }
+  @media (max-width: 49.99rem) {
+    .docs-app {
+      padding: 8px 14px;
+    }
+  }
+  @media (min-width: 50rem) {
+    .docs-theme {
+      display: flex;
+    }
+    .docs-tools :global(button[data-open-modal]) {
+      width: 13rem;
+    }
+  }
+  /* The section links take the room the site's own links had (styles/mat.css hides those under 1040 px). */
+  @media (min-width: 1041px) {
+    .docs-links {
+      display: flex;
+      view-transition-name: docs-links;
+    }
+  }
+  @media (max-width: 1240px) {
+    .docs-tools :global(button[data-open-modal]) {
+      width: auto;
+    }
+    .docs-tools :global(button[data-open-modal] > :not(svg)) {
+      display: none !important;
+    }
+  }
+</style>
