@@ -1,14 +1,16 @@
 ---
 /**
  * A blurry logo to a vector: Remove blur, Recognize text, Upscale 4×, Clean up
- * (docs/features/presets-and-settings.md, clean-up.md). The before and after
- * are the same blurred JPEG traced with and without Remove blur
+ * (docs/features/presets-and-settings.md, clean-up.md). The top example is
+ * Matt's blurry dump-truck logo traced with Remove blur; the halo
+ * section's is the same blurred fox JPEG traced with and without it
  * (scripts/site-art.mjs).
  */
 import UsePage from '../layouts/UsePage.astro'
 import Art from '../components/Art.astro'
 import art from '../data/art.json'
 import { USE_PAGES } from '../data/uses'
+import truck from '../art/truck.jpg'
 
 const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
 const faq = [
@@ -30,9 +32,9 @@ const faq = [
   faq={faq}
 >
   <figure slot="figure" class="pair">
-    <div><img src={art.softJpeg} alt="A blurry JPEG of a fox logo" width="480" height="480" /><span class="tag">Your photo</span></div>
-    <div><Art name="softDeblurred" label="Inlay's trace of it with Remove blur" /><span class="tag">The SVG</span></div>
-    <figcaption>{art.softDeblurred.paths.length} shapes and {kb(art.softDeblurred.bytes)} with Remove blur.</figcaption>
+    <div><img src={truck.src} alt="A blurry picture of a dump-truck logo" width={truck.width} height={truck.height} /><span class="tag">Your photo</span></div>
+    <div><Art name="truckDeblurred" label="Inlay's trace of it with Remove blur: flat, sharp shapes" /><span class="tag">The SVG</span></div>
+    <figcaption>A blurry picture of a logo, traced with Remove blur: {art.truckDeblurred.paths.length} shapes, {kb(art.truckDeblurred.bytes)}.</figcaption>
   </figure>
 
   <section class="band" aria-labelledby="halo-title">
