@@ -65,7 +65,7 @@ const CLEAN_KEYS = { c: 'crop', l: 'straighten', b: 'brush', e: 'eraser', d: 'de
 import { loadPaper } from './lib/paper'
 import { deleteNodes, moveHandle, moveNode, moveNodes, parsePath, serializePath, nodeCount, type NodePart, type NodeRef, type Pt } from './lib/pathdata'
 import { addNode, nearestOnPath, roundNode, sharpenNode, simplifySubpaths, smoothNode } from './lib/nodeops'
-import { allRefs, boxToBox, rotateAbout, hasRef, nodesInRect, pathBounds, pathsInRect, transformShape, translate, union, type Affine, type Box } from './lib/transform'
+import { allRefs, boxToBox, rotateAbout, hasRef, nodesInRect, pathBounds, pathsInRect, transformShape, translate, union, type Affine, type Box, type MarqueeHow } from './lib/transform'
 import { usePersisted } from './lib/persisted'
 import { bounds, effective, fromSlider, snap, step, toSlider, type Zoom } from './lib/zoom'
 import { isSample, SAMPLES, type Sample, sampleFile } from './lib/sample'
@@ -1001,12 +1001,13 @@ export default function App() {
     boxSeq.current++
   }
 
-  const onMarquee = (rect: Box, how: SelectMode) => {
+  const onMarquee = (rect: Box, how: SelectMode, pick: MarqueeHow) => {
     if (tool === 'nodes') {
       if (editingSubs) selectNodes(nodesInRect(editingSubs, rect), how)
       return
     }
-    const hits = (doc ? withGroups(doc, pathsInRect(selectable, rect)) : pathsInRect(selectable, rect)).filter((id) => selectableIds.has(id))
+    const inRect = pathsInRect(selectable, rect, pick)
+    const hits = (doc ? withGroups(doc, inRect) : inRect).filter((id) => selectableIds.has(id))
     setSelectedIds((cur) => {
       if (how === 'set') return hits
       if (how === 'subtract') return cur.filter((id) => !hits.includes(id))
@@ -1200,6 +1201,7 @@ export default function App() {
   // ---- Eraser and Knife (#211): on the selection, or every visible unlocked shape ----------
   const [eraserWidth, setEraserWidth] = useState(12)
   const [cutError, setCutError] = useState<string | null>(null)
+  const [cutNote, setCutNote] = useState<string | null>(null)
   const [cutting, setCutting] = useState(false)
   const cuttingRef = useRef(false)
   const cutInputs = useRef({ selectedIds, selectableIds })
@@ -1210,6 +1212,7 @@ export default function App() {
     cuttingRef.current = true
     setCutting(true)
     setCutError(null)
+    setCutNote(null)
     try {
       const paper = await loadPaper()
       const current = docRef.current
@@ -1219,6 +1222,7 @@ export default function App() {
       const r = run(paper, current, sel.length ? sel : [...selectableIds])
       if ('error' in r) return setCutError(r.error)
       editDoc(() => r.doc)
+      if ('note' in r && r.note) setCutNote(r.note)
       // A selection follows its shapes: the Knife's new pieces join it, what the Eraser took leaves it.
       if (sel.length) setSelectedIds(keep === 'add' ? [...new Set([...sel, ...r.selected])] : sel.filter((id) => r.doc.paths.some((p) => p.id === id)))
     } catch (error) {
@@ -2327,7 +2331,7 @@ export default function App() {
                   penNodes,
                   onPenCommand: (kind) => setPenCommand((c) => ({ kind, seq: (c?.seq ?? 0) + 1 })),
                 }}
-                cut={{ eraserWidth, onEraserWidth: setEraserWidth, error: cutError, selected: selectedIds.length, busy: cutting }}
+                cut={{ eraserWidth, onEraserWidth: setEraserWidth, error: cutError, note: cutNote, selected: selectedIds.length, busy: cutting }}
                 detached={detached}
                 selection={
                   selectedPaths.length

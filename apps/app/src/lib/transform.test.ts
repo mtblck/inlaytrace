@@ -65,10 +65,35 @@ describe('rectangle selection', () => {
     { id: 'dot', d: 'M10 10L20 10L20 20L10 20Z' },
     { id: 'edge', d: 'M25 10L45 10L45 20Z' },
   ]
-  it('takes shapes wholly inside, never the background behind them', () => {
-    expect(pathsInRect(paths, normRect({ x: 40, y: 30 }, { x: 5, y: 5 }))).toEqual(['dot'])
-    expect(pathsInRect(paths, { x: 0, y: 0, w: 50, h: 50 })).toEqual(['dot', 'edge'])
+  it('with ⌘/Ctrl, takes only shapes wholly inside', () => {
+    expect(pathsInRect(paths, normRect({ x: 40, y: 30 }, { x: 5, y: 5 }), 'contain')).toEqual(['dot'])
+    expect(pathsInRect(paths, { x: 0, y: 0, w: 50, h: 50 }, 'contain')).toEqual(['dot', 'edge'])
   })
+
+  it('takes any shape whose outline it reaches: a node inside, or an edge through it', () => {
+    // Covers two of the dot's nodes and none of the triangle's.
+    expect(pathsInRect(paths, { x: 15, y: 5, w: 8, h: 20 })).toEqual(['dot'])
+    // No node inside, but the triangle's top edge runs through.
+    expect(pathsInRect(paths, { x: 30, y: 8, w: 4, h: 4 })).toEqual(['edge'])
+    // Reaching over the big square's edge picks it too.
+    expect(pathsInRect(paths, { x: -5, y: 40, w: 10, h: 10 })).toEqual(['big'])
+    // Inside a shape, touching no outline: nothing.
+    expect(pathsInRect(paths, { x: 60, y: 60, w: 10, h: 10 })).toEqual([])
+  })
+
+  it('doesn’t pick a shape only because what sits in its hole was swept up', () => {
+    // Sand with a hole where a speck sits, as a trace's shapes tile.
+    const tiled = [
+      { id: 'sand', d: 'M0 0L100 0L100 100L0 100ZM40 40L40 50L50 50L50 40Z' },
+      { id: 'speck', d: 'M40 40L50 40L50 50L40 50Z' },
+      { id: 'line', d: 'M45 0L45 100', stroke: 2 },
+    ]
+    expect(pathsInRect(tiled, { x: 35, y: 35, w: 20, h: 3 })).toEqual(['line'])
+    expect(pathsInRect(tiled.slice(0, 2), { x: 35, y: 35, w: 20, h: 20 })).toEqual(['speck'])
+    // Reaching into the hole's rim, part way, takes the sand round it as well.
+    expect(pathsInRect(tiled.slice(0, 2), { x: 35, y: 35, w: 10, h: 10 })).toEqual(['sand', 'speck'])
+  })
+
   it('finds nodes inside, across subpaths', () => {
     const subs = parsePath('M0 0L10 0L10 10ZM20 20L30 20L30 30Z')
     expect(nodesInRect(subs, { x: 5, y: -1, w: 30, h: 22 })).toEqual([

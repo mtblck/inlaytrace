@@ -30,7 +30,7 @@ export type DrawProps = {
 }
 
 /** The Eraser's and the Knife's settings (#211): the Eraser's width, and why the last drag changed nothing. */
-export type CutProps = { eraserWidth: number; onEraserWidth: (w: number) => void; error: string | null; selected: number; busy: boolean }
+export type CutProps = { eraserWidth: number; onEraserWidth: (w: number) => void; error: string | null; note?: string | null; selected: number; busy: boolean }
 
 type Props = {
   /** The Fill tool's colour and messages (components/Shapes.tsx), shown while it's the tool. */
@@ -244,11 +244,11 @@ function CutFields(p: CutProps & { tool: 'erase' | 'knife' }) {
       <p className="field-hint">
         {p.tool === 'erase'
           ? `Drag to rub out part of ${on}. A shape you rub out entirely is deleted. Lines are left alone.`
-          : `Drag a line right through ${on} to cut it into pieces that keep its color. ${SHIFT} keeps the line to 45°. A cut that stops inside a shape leaves it whole.`}
+          : `Drag a line right through ${on} to cut it into pieces that keep its color. ${SHIFT} keeps the line to 45°. A cut that stops inside a shape leaves it whole; one across a loop slits it, and a second cut frees the piece between.`}
       </p>
       {p.tool === 'erase' && <AxisNumber id="eraser-width" label="Eraser width" value={p.eraserWidth} min={1} max={500} step={1} onChange={p.onEraserWidth} />}
       <p className="text-[12.5px] text-ink-muted" role="status">
-        {p.busy ? (p.tool === 'erase' ? 'Erasing…' : 'Cutting…') : ''}
+        {p.busy ? (p.tool === 'erase' ? 'Erasing…' : 'Cutting…') : p.tool === 'knife' && p.note ? <span data-cut-note="">{p.note}</span> : ''}
       </p>
       {p.error && (
         <p role="alert" className="text-[12.5px] text-accent" data-cut-error="">

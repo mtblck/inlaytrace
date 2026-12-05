@@ -18,10 +18,13 @@ to Trace mode deselects and puts the tool back to Select.
   handles.
 - **⇧-click** adds a shape to the selection, or takes it out.
 - **Drag on empty canvas** (or start in the margin around the image) to draw a
-  marquee: it selects every shape wholly inside it. ⇧ adds to the selection,
-  ⌥ removes from it. Shapes have to be *wholly* inside because a trace usually
-  has one large shape behind everything, and "touching" would sweep it into
-  every selection. ⌘/Ctrl + A selects every shape.
+  marquee: it selects every shape it touches, any of whose nodes or edges it
+  covers, as in Illustrator and Figma. Hold ⌘/Ctrl as you let go to take only
+  shapes wholly inside it (the box draws solid instead of dashed). ⇧ adds to
+  the selection, ⌥ removes from it. Traced shapes tile, so the shape around a
+  hole shares its edge with what's in the hole: a marquee that sweeps up a whole
+  speck on the sand takes the speck but not the sand. Reach into the sand's own
+  edge and it comes too. ⌘/Ctrl + A selects every shape.
 - **Drag a selected shape** to move the selection. ⇧ keeps the move to one
   axis. Pressing one shape of several and letting go without dragging selects
   just that one.
@@ -214,6 +217,13 @@ goes right through comes apart into pieces that keep its color, group and place
 in the paint order, and meet exactly along the cut. It cuts through holes (a
 ring cut across makes two halves), and a compound shape loses only the parts the
 line crosses. A cut that stops inside a shape leaves it whole.
+
+A cut across just one strand of a loop, such as one side of a ring or one of
+the dark outlines in a trace that wrap around many shapes, can't part it: the
+strand still joins up the other way round. The Knife leaves a hairline slit
+there instead (0.02 px, too thin to see), and says so. Cut the same strand
+again further along and the piece between the two cuts comes free as its own
+shape.
 
 Both work on the selected shapes if there are any, and otherwise on every
 visible, unlocked shape. Lines (strokes) are left alone, since they have no
