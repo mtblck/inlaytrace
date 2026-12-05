@@ -676,9 +676,17 @@ check(await viewIs('Split'), 'a new image opens on Split')
 const modes = await page.getByRole('tablist', { name: 'Mode' }).getByRole('tab').allInnerTexts()
 check(modes.join() === 'Clean up,Trace,Edit', `the mode switcher shows Clean up, Trace and Edit (${modes.join(', ')})`)
 check((await page.locator('[data-rail]').count()) === 0, 'Trace mode has no tool rail')
+const stageBox = async () => JSON.stringify(await page.locator('[data-stage]').boundingBox())
+const traceStage = await stageBox()
 await page.getByRole('tab', { name: /Edit/ }).click()
+check((await stageBox()) === traceStage, `the canvas keeps its place and size in Edit: the tool rail floats over it (${traceStage} vs ${await stageBox()})`)
 check(await viewIs('Vector'), 'starting to edit switches to Vector, hiding the original')
 const rail = page.locator('[data-rail]')
+{
+  const r = await rail.boundingBox()
+  const sheet = await page.locator('svg[aria-label="Traced SVG"]').boundingBox()
+  check(r && sheet && sheet.x >= r.x + r.width, `the fitted image clears the floating tool box (box ends at ${r && r.x + r.width}, image starts at ${sheet && sheet.x})`)
+}
 check((await rail.getByRole('radio').count()) === 8 && (await rail.getByRole('button', { name: 'Undo' }).count()) === 0, 'Edit mode shows the tool rail: Select, Node select, Mirror, Fill, Pen, Shape, Eraser and Knife')
 // The mode bar: the modes, then Split/Difference/Vector, then Undo and Redo.
 const modeBar = page.locator('[data-workspace]')

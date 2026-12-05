@@ -126,13 +126,14 @@ export const CLEAN_TOOLS = (removeBackground: boolean): RailTool<keyof typeof CL
 ]
 
 /**
- * The tool rail: the mode's tools, in a column beside the canvas on a wide
- * screen. Undo and Redo sit in the mode bar above it.
+ * The tool rail: the mode's tools, on a wide screen a box floating over the
+ * canvas's top left corner, so the canvas keeps its size when the mode changes.
+ * Undo and Redo sit in the mode bar above it.
  */
 export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; onTool: (t: T) => void }) {
   const btn = 'flex size-8 items-center justify-center rounded-md disabled:cursor-not-allowed disabled:text-ink-faint lg:h-9 lg:w-full lg:justify-start lg:gap-2.5 lg:px-2.5'
   return (
-    <div className="flex shrink-0 items-center gap-1 lg:h-full lg:w-[148px] lg:flex-col lg:items-stretch lg:overflow-y-auto lg:border-r lg:border-rule lg:px-1.5 lg:py-2" data-rail="">
+    <div className="flex shrink-0 items-center gap-1 lg:absolute lg:top-3 lg:left-3 lg:z-20 lg:max-h-[calc(100%-1.5rem)] lg:w-[168px] lg:flex-col lg:items-stretch lg:overflow-y-auto lg:rounded-lg lg:border lg:border-rule lg:bg-paper lg:p-1.5 lg:shadow-md" data-rail="">
       <div role="radiogroup" aria-label="Tool" className="flex gap-1 lg:flex-col">
         {p.tools.map((t) => (
           <Fragment key={t.id}>
@@ -159,6 +160,14 @@ export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; o
     </div>
   )
 }
+
+/**
+ * The room the canvas leaves at each side on a wide screen when it fits the
+ * image: past the floating tool box (12 px in, 168 wide) and a gap, on both
+ * sides so the image stays centered. Every mode leaves it, with a box or not,
+ * so the image doesn't move or resize when the mode changes.
+ */
+export const RAIL_ROOM = 196
 
 const WIDE = '(min-width: 1024px)'
 let wideQuery: MediaQueryList | null = null
