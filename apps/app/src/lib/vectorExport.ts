@@ -27,17 +27,21 @@ export type Drawable = {
   background: string | null
   paths: { d: string; fill: string; stroke?: number; gradient?: Gradient }[]
   /** A sticker: its backing (behind the background and every shape), its cut line (on top), and the page, its box, which can reach past the drawing. */
-  sticker?: { backing: string; fill: string; cut: string | null; box: { x: number; y: number; width: number; height: number } } | null
+  sticker?: { backing: string; fill: string; cut: string | null; cutColor?: string; cutContour?: boolean; box: { x: number; y: number; width: number; height: number } } | null
 }
 
 /** The page a drawing is placed on: the sticker's box, or the drawing itself. */
 const pageOf = (d: Drawable) => d.sticker?.box ?? { x: 0, y: 0, width: d.width, height: d.height }
 
-/** The cut line in PDF and EPS: magenta, a hairline. */
-const CUT_RGB = [236 / 255, 0, 140 / 255]
+/** The cut line in PDF and EPS: magenta unless set, a hairline. */
+const CUT_HEX = '#ec008c'
 const CUT_PT = 0.25
-/** The cut line's DXF layer (colour 6, magenta). */
+/** The cut line's DXF layer (colour 6, magenta, unless set); CutContour when named so. */
 const CUT_LAYER = 'CUT'
+/** The name print shops' RIP software looks for: a spot colour in PDF and EPS, a layer in DXF and SVG. */
+export const CUT_CONTOUR = 'CutContour'
+/** A spot colour's CMYK at full tint, from its RGB (the plain conversion, no black). */
+const cmykOf = (c: number[]) => [1 - c[0], 1 - c[1], 1 - c[2], 0]
 /** The DXF layer of a sticker's backing, apart from the art's colours so a cutter can pick its outline alone. */
 const BACKING_LAYER = 'BACKING'
 
@@ -104,6 +108,8 @@ type Ops = {
   color: (c: number[]) => string
   fill: string
   strokeStyle: (c: number[], width: number) => string
+  /** A stroke in a named spot colour (a Separation) at full tint, its alternate the CMYK of `c`. */
+  spotStrokeStyle: (name: string, c: number[], width: number) => string
   stroke: string
   /** Paint a shading dictionary inside the current path, its coordinates mapped by `matrix` (a b c d e f). */
   shade: (geometry: string, matrix: number[], shading: string) => string
@@ -161,7 +167,8 @@ function body(drawing: Drawable, wPt: number, hPt: number, ops: Ops) {
   }
   if (sticker?.cut) {
     const geometry = pathOps(sticker.cut, map, ops)
-    if (geometry) parts.push(`${ops.strokeStyle(CUT_RGB, CUT_PT)}\n${geometry}\n${ops.stroke}`)
+    const c = rgb(sticker.cutColor ?? CUT_HEX)
+    if (geometry) parts.push(`${sticker.cutContour ? ops.spotStrokeStyle(CUT_CONTOUR, c, CUT_PT) : ops.strokeStyle(c, CUT_PT)}\n${geometry}\n${ops.stroke}`)
   }
   return parts.join('\n')
 }
@@ -171,6 +178,7 @@ export function buildPdf(drawing: Drawable, size: ExportSize, title = 'Inlay'): 
   const w = toPt(size.width, size.unit)
   const h = toPt(size.height, size.unit)
   const shadings: string[] = []
+  const spots: string[] = []
   const content = body(drawing, w, h, {
     m: 'm',
     l: 'l',
@@ -180,6 +188,10 @@ export function buildPdf(drawing: Drawable, size: ExportSize, title = 'Inlay'): 
     fill: 'f',
     // Round caps and joins (1 J, 1 j), as in the SVG.
     strokeStyle: (c, width) => `${c.map(fmt).join(' ')} RG ${fmt(width)} w 1 J 1 j`,
+    spotStrokeStyle: (name, c, width) => {
+      if (!spots.length) spots.push(`/${name} [/Separation /${name} /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [${cmykOf(c).map(fmt).join(' ')}] /N 1 >>]`)
+      return `/${name} CS 1 SCN ${fmt(width)} w 1 J 1 j`
+    },
     stroke: 'S',
     // Shadings are named in the page's resources; the clip is nonzero (W), as the fill is.
     shade: (geometry, matrix, shading) => {
@@ -193,7 +205,7 @@ export function buildPdf(drawing: Drawable, size: ExportSize, title = 'Inlay'): 
   const objects: (string | Uint8Array)[][] = [
     ['<< /Type /Catalog /Pages 2 0 R >>'],
     ['<< /Type /Pages /Kids [3 0 R] /Count 1 >>'],
-    [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${fmt(w)} ${fmt(h)}] /Contents 4 0 R /Resources << ${shadings.length ? `/Shading << ${shadings.join(' ')} >> ` : ''}>> >>`],
+    [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${fmt(w)} ${fmt(h)}] /Contents 4 0 R /Resources << ${shadings.length ? `/Shading << ${shadings.join(' ')} >> ` : ''}${spots.length ? `/ColorSpace << ${spots.join(' ')} >> ` : ''}>> >>`],
     [`<< /Length ${stream.length} /Filter /FlateDecode >>\nstream\n`, stream, '\nendstream'],
     [`<< /Title (${esc(title)}) /Producer (Inlay, an image-to-SVG tracer) >>`],
   ]
@@ -238,6 +250,9 @@ export function buildEps(drawing: Drawable, size: ExportSize, title = 'Inlay'): 
     color: (c) => `${c.map(fmt).join(' ')} setrgbcolor`,
     fill: 'fill',
     strokeStyle: (c, width) => `${c.map(fmt).join(' ')} setrgbcolor ${fmt(width)} setlinewidth 1 setlinecap 1 setlinejoin`,
+    // The tint transform takes t to t × each of the CMYK values.
+    spotStrokeStyle: (name, c, width) =>
+      `[/Separation (${name}) /DeviceCMYK {${cmykOf(c).map((v, i) => `${i < 3 ? 'dup ' : ''}${fmt(v)} mul${i < 3 ? ' exch' : ''}`).join(' ')}}] setcolorspace 1 setcolor ${fmt(width)} setlinewidth 1 setlinecap 1 setlinejoin`,
     stroke: 'stroke',
     shade: (geometry, matrix, shading) => `gsave\n${geometry}\nclip newpath\n[${matrix.map(fmt).join(' ')}] concat\n${shading} shfill\ngrestore`,
   })
@@ -325,10 +340,11 @@ export function buildDxf(drawing: Drawable, size: ExportSize): string {
   const sx = size.width / page.width
   const sy = size.height / page.height
   const map = (p: { x: number; y: number }) => [(p.x - page.x) * sx, size.height - (p.y - page.y) * sy]
-  const layerName = (hex: string) => (hex === CUT_LAYER || hex === BACKING_LAYER ? hex : `INK_${hex.slice(1).toUpperCase()}`)
-  // A sticker's backing on a BACKING layer, first; its cut line on a CUT layer, last.
+  // A sticker's backing on a BACKING layer, first; its cut line on a CUT (or CutContour) layer, last.
   const sticker = drawing.sticker
-  const paths = [...(sticker?.backing ? [{ d: sticker.backing, fill: BACKING_LAYER }] : []), ...drawing.paths, ...(sticker?.cut ? [{ d: sticker.cut, fill: CUT_LAYER }] : [])]
+  const cutLayer = sticker?.cutContour ? CUT_CONTOUR : CUT_LAYER
+  const layerName = (hex: string) => (hex === cutLayer || hex === BACKING_LAYER ? hex : `INK_${hex.slice(1).toUpperCase()}`)
+  const paths = [...(sticker?.backing ? [{ d: sticker.backing, fill: BACKING_LAYER }] : []), ...drawing.paths, ...(sticker?.cut ? [{ d: sticker.cut, fill: cutLayer }] : [])]
   const layers = [...new Set(paths.map((p) => p.fill))]
   const out: (string | number)[] = []
   const g = (code: number, value: string | number) => out.push(code, value)
@@ -355,7 +371,7 @@ export function buildDxf(drawing: Drawable, size: ExportSize): string {
     g(0, 'LAYER')
     g(2, layerName(hex))
     g(70, 0)
-    g(62, hex === CUT_LAYER ? 6 : nearestAci(hex === BACKING_LAYER ? sticker!.fill : hex))
+    g(62, hex === cutLayer ? (!sticker?.cutColor || sticker.cutColor === CUT_HEX ? 6 : nearestAci(sticker.cutColor)) : nearestAci(hex === BACKING_LAYER ? sticker!.fill : hex))
     g(6, 'CONTINUOUS')
   }
   g(0, 'ENDTAB')

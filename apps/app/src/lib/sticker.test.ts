@@ -18,6 +18,13 @@ describe('sticker settings', () => {
     expect(o.bleed).toBeCloseTo(3)
     expect(stickerOptions({ ...STICKER_DEFAULTS, bleedMm: 2 }, 400, 200, { width: 100, height: 50, unit: 'mm' }).bleed).toBe(0)
   })
+  it('cuts round the art at the offset, with no bleed', () => {
+    const o = stickerOptions({ ...STICKER_DEFAULTS, cutLine: true, cutAlong: 'art', cutOffsetMm: 1.5, bleedMm: 2 }, 400, 200, { width: 100, height: 50, unit: 'mm' })
+    expect(o.cutAlong).toBe('art')
+    expect(o.cutOffset).toBeCloseTo(3)
+    expect(o.bleed).toBe(0)
+    expect(stickerOptions({ ...STICKER_DEFAULTS, cutLine: true }, 400, 200, { width: 100, height: 50, unit: 'mm' }).cutAlong).toBeUndefined()
+  })
   it('labels the margin as it will print', () => {
     expect(marginLabel({ ...STICKER_DEFAULTS, margin: 0.04 }, 300, 200, { width: 100, height: 50, unit: 'mm' })).toBe('6 mm')
     expect(marginLabel({ ...STICKER_DEFAULTS, margin: 0.04 }, 300, 200, { width: 400, height: 200, unit: 'px' })).toBe('24 px')
@@ -43,5 +50,11 @@ describe('a sticker in the SVG', () => {
     expect(at('id="cut-line"')).toBeGreaterThan(at('fill="#ff0000"'))
     expect(withoutCutLine(svg)).not.toContain('cut-line')
     expect(withoutCutLine(svg)).toContain('sticker-backing')
+  })
+  it('draws the cut line in its color, named CutContour when asked, and still leaves it out of a PNG', () => {
+    const svg = buildSvg(doc, undefined, undefined, null, { ...sticker, cutColor: '#00aeef', cutContour: true })
+    expect(svg).toMatch(/<g id="CutContour">\n<path id="cut-line" [^>]*stroke="#00aeef"/)
+    expect(withoutCutLine(svg)).not.toContain('CutContour')
+    expect(withoutCutLine(svg)).not.toContain('cut-line')
   })
 })

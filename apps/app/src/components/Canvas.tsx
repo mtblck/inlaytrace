@@ -782,7 +782,7 @@ export function Canvas(props: Props) {
             {props.paths.map((p) => (
               <VectorPath key={p.id} id={p.id} d={p.d} fill={p.fill} stroke={p.stroke} gradient={p.gradient} opacity={p.opacity} />
             ))}
-            {props.sticker?.cut && <path d={props.sticker.cut} fill="none" stroke={CUT_COLOR} strokeWidth={1.5} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" data-cut-line="" />}
+            {props.sticker?.cut && <path d={props.sticker.cut} fill="none" stroke={props.sticker.cutColor ?? CUT_COLOR} strokeWidth={1.5} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" data-cut-line="" />}
           </svg>
 
           {/* Everything interactive or editorial. Never exported. */}

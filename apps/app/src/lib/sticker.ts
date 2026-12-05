@@ -23,7 +23,24 @@ export type StickerSettings = {
   cutLine: boolean
   /** How far the backing reaches past the cut line, in mm at the export size. */
   bleedMm: number
+  /** Where the cut goes: the sticker's edge, or round the art itself (a kiss cut inside the backing). */
+  cutAlong: CutAlong
+  /** Round the art: how far out from it the cut goes, in mm at the export size. */
+  cutOffsetMm: number
+  /** The cut line's colour. Magenta is what cutters and print shops read as "cut here". */
+  cutColor: string
+  /** Name the cut line CutContour: the spot colour in PDF and EPS, the layer in DXF and SVG, which RIP software and print shops look for. */
+  cutContour: boolean
 }
+
+export type CutAlong = 'edge' | 'art'
+export const CUT_ALONG: { id: CutAlong; label: string }[] = [
+  { id: 'edge', label: 'Sticker edge' },
+  { id: 'art', label: 'Around the art' },
+]
+/** The cut line's colours on offer: magenta (the usual), cyan and black. */
+export const CUT_COLORS = ['#ec008c', '#00aeef', '#000000'] as const
+export const CUT_OFFSET_MAX = 5
 
 export const STICKER_SHAPES: { id: StickerShape; label: string }[] = [
   { id: 'contour', label: 'Follow' },
@@ -39,10 +56,10 @@ export const MARGIN_RANGE = { min: 0.005, max: 0.15 }
 /** The most bleed the panel offers, in mm. */
 export const BLEED_MAX = 3
 
-export const STICKER_DEFAULTS: StickerSettings = { shape: 'contour', margin: MARGINS.medium, color: '#ffffff', corners: 0.25, roundOff: 0.5, cutLine: false, bleedMm: 1 }
+export const STICKER_DEFAULTS: StickerSettings = { shape: 'contour', margin: MARGINS.medium, color: '#ffffff', corners: 0.25, roundOff: 0.5, cutLine: false, bleedMm: 1, cutAlong: 'edge', cutOffsetMm: 1, cutColor: CUT_COLORS[0], cutContour: true }
 
 /** The backing as worked out, in the drawing's px. `box` is the sticker's page: the backing's bounds. */
-export type StickerShapes = { backing: string; fill: string; cut: string | null; box: { x: number; y: number; width: number; height: number } }
+export type StickerShapes = { backing: string; fill: string; cut: string | null; cutColor?: string; cutContour?: boolean; box: { x: number; y: number; width: number; height: number } }
 
 /** A shape at least this share of the drawing's width and height is its background (as inlaytrace's sticker). */
 const BACKGROUND = 0.95
@@ -103,7 +120,9 @@ export function stickerOptions(s: StickerSettings, side: number, drawingWidth: n
     corners: s.corners,
     color: normalizeHex(s.color) ?? '#ffffff',
     cutLine: s.cutLine,
-    bleed: s.cutLine ? Math.max(0, s.bleedMm) * pxPerMm(drawingWidth, size) : 0,
+    // Bleed is past the sticker's edge: a cut round the art, inside the backing, needs none.
+    bleed: s.cutLine && s.cutAlong !== 'art' ? Math.max(0, s.bleedMm) * pxPerMm(drawingWidth, size) : 0,
+    ...(s.cutLine && s.cutAlong === 'art' ? { cutAlong: 'art' as const, cutOffset: Math.max(0, s.cutOffsetMm) * pxPerMm(drawingWidth, size) } : {}),
   }
 }
 
@@ -135,8 +154,12 @@ export function checkSticker(x: unknown): StickerSettings | null {
     roundOff: num(o.roundOff, 0, 1, STICKER_DEFAULTS.roundOff),
     cutLine: typeof o.cutLine === 'boolean' ? o.cutLine : false,
     bleedMm: num(o.bleedMm, 0, BLEED_MAX, STICKER_DEFAULTS.bleedMm),
+    cutAlong: o.cutAlong === 'art' ? 'art' : 'edge',
+    cutOffsetMm: num(o.cutOffsetMm, 0, CUT_OFFSET_MAX, STICKER_DEFAULTS.cutOffsetMm),
+    cutColor: (typeof o.cutColor === 'string' && normalizeHex(o.cutColor)) || STICKER_DEFAULTS.cutColor,
+    cutContour: typeof o.cutContour === 'boolean' ? o.cutContour : STICKER_DEFAULTS.cutContour,
   }
 }
 
 /** The SVG without its cut line, for a PNG: a cut line is for the cutter, not to be printed. */
-export const withoutCutLine = (svg: string) => svg.replace(/<path\b[^>]*\bid="cut-line"[^>]*\/>\s*/g, '')
+export const withoutCutLine = (svg: string) => svg.replace(/<g id="CutContour"[^>]*>\s*<path\b[^>]*\bid="cut-line"[^>]*\/>\s*<\/g>\s*/g, '').replace(/<path\b[^>]*\bid="cut-line"[^>]*\/>\s*/g, '')
