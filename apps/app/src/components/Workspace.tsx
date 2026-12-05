@@ -7,7 +7,7 @@
  * The modes are tabs: each controls its panel in the sidebar
  * (`panel-<mode>`), so the panel is announced with the mode it belongs to.
  */
-import { useSyncExternalStore, type ReactNode } from 'react'
+import { Fragment, useSyncExternalStore, type ReactNode } from 'react'
 import type { Tool } from './Canvas'
 
 export type WorkMode = 'clean' | 'trace' | 'edit'
@@ -40,7 +40,8 @@ export function ModeSwitch({ modes, mode, onMode, edited }: { modes: WorkMode[];
   )
 }
 
-export type RailTool<T extends string> = { id: T; label: string; key: string; icon: ReactNode; disabled?: string }
+/** `groupEnd` draws a divider after the tool, closing a group (Select and Node select). */
+export type RailTool<T extends string> = { id: T; label: string; key: string; icon: ReactNode; disabled?: string; groupEnd?: boolean }
 
 const icon = (d: string) => (
   <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
@@ -48,13 +49,22 @@ const icon = (d: string) => (
   </svg>
 )
 
+/** Select's solid arrow, or Node select's hollow one with a node at its tip. */
+const arrow = (solid: boolean) => (
+  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill={solid ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+    <path d="M5 3.5l10 6-4.5 1.2L8.2 15z" />
+    {!solid && <path d="M2 1.5h3v3H2z" fill="currentColor" strokeWidth="1" />}
+  </svg>
+)
+
 /** Edit mode's tools by name: the rail's buttons and the panel's heading. */
-export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Nodes', mirror: 'Mirror', fill: 'Fill', pen: 'Pen', shape: 'Shape', erase: 'Eraser', knife: 'Knife' }
+export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Node select', mirror: 'Mirror', fill: 'Fill', pen: 'Pen', shape: 'Shape', erase: 'Eraser', knife: 'Knife' }
 
 /** Edit mode's tools, as the rail shows them. */
 export const EDIT_TOOLS = (strokes: boolean, lineTrace = strokes): RailTool<Tool>[] => [
-  { id: 'select', label: TOOL_LABEL.select, key: 'V', icon: icon('M4 2.5l10 6-4.5 1.2L7.2 14z') },
-  { id: 'nodes', label: TOOL_LABEL.nodes, key: 'A', icon: icon('M3 13C5 5 13 13 15 5M2 12h2v2H2zM14 4h2v2h-2z') },
+  // Select and Node select are a pair, as in Illustrator: the solid arrow moves whole shapes, the hollow one their nodes.
+  { id: 'select', label: TOOL_LABEL.select, key: 'V', icon: arrow(true) },
+  { id: 'nodes', label: TOOL_LABEL.nodes, key: 'A', icon: arrow(false), groupEnd: true },
   {
     id: 'mirror',
     label: TOOL_LABEL.mirror,
@@ -125,8 +135,8 @@ export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; o
     <div className="flex shrink-0 items-center gap-1 lg:h-full lg:flex-col lg:border-r lg:border-rule lg:px-1.5 lg:py-2" data-rail="">
       <div role="radiogroup" aria-label="Tool" className="flex gap-1 lg:flex-col">
         {p.tools.map((t) => (
-          <button
-            key={t.id}
+          <Fragment key={t.id}>
+            <button
             role="radio"
             aria-checked={p.tool === t.id}
             aria-keyshortcuts={t.key}
@@ -138,7 +148,9 @@ export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; o
             {t.icon}
             {/* Named by text, not aria-label, so it stays apart from the canvas's "Nodes" overlay checkbox for label lookups. */}
             <span className="sr-only">{t.label}</span>
-          </button>
+            </button>
+            {t.groupEnd && <span aria-hidden="true" className="w-px self-stretch bg-rule lg:my-0.5 lg:h-px lg:w-auto" data-rail-divider="" />}
+          </Fragment>
         ))}
       </div>
     </div>

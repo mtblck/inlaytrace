@@ -11,8 +11,8 @@
  */
 import { fitChain } from 'inlaytrace'
 import type { Doc } from './doc'
-import { fromCubics, nearestOnPath, sample, simplifySubpaths } from './nodeops'
-import { parsePath, serializePath, type PathNode, type Pt, type Subpath } from './pathdata'
+import { dissolveNodes, fitJoin, fromCubics, nearestOnPath, sample, simplifySubpaths, type Joined } from './nodeops'
+import { parsePath, serializePath, type NodeRef, type PathNode, type Pt, type Subpath } from './pathdata'
 
 const key = (p: Pt) => `${Math.round(p.x * 1000)},${Math.round(p.y * 1000)}`
 const same = (a: Pt | null, b: Pt | null) => (!a || !b ? a === b : a.x === b.x && a.y === b.y)
@@ -279,4 +279,109 @@ export function simplifyShared(doc: Doc, ids: string[], tolerance: number, froze
     return { ...p, d }
   })
   return changed ? { ...doc, paths } : doc
+}
+
+// ---- Delete nodes on a shared edge ---------------------------------------------------
+//
+// A node in the middle of an edge two shapes share is in both of them. Deleting
+// it re-fits the curve between its neighbors (nodeops' dissolveNodes); the
+// neighbor gets the same curve, running the other way, so they still meet.
+// A node where the neighbor changes (three shapes meet, or the edge stops
+// being shared) can't go without opening a gap, so it stays.
+
+/** What deleting nodes did: the new document, and the selected nodes kept because shapes meet there. */
+export type Dissolved = { doc: Doc; kept: NodeRef[] }
+
+const chainKey = (chain: Pt[]) => chain.map(key).join(';')
+
+/**
+ * Delete nodes `refs` of shape `id`, keeping its outline continuous, and the
+ * same nodes in the shapes that share those edges. Lines (strokes) don't share
+ * edges; `frozen` (locked) neighbors keep theirs, so a node on an edge shared
+ * with one stays.
+ */
+export function dissolveShared(doc: Doc, id: string, refs: NodeRef[], frozen: ReadonlySet<string> = new Set()): Dissolved {
+  const me = doc.paths.find((p) => p.id === id)
+  if (!me) return { doc, kept: [] }
+  const subs = parse(me.d)
+  // Who else runs each segment back the other way.
+  const index = new Map<string, string[]>()
+  if (!me.stroke)
+    for (const p of doc.paths) {
+      if (p.id === id || p.stroke) continue
+      for (const s of parse(p.d))
+        for (let i = 0; i < segCount(s); i++) {
+          const k = segKey(...ends(s, i))
+          index.set(k, [...(index.get(k) ?? []), p.id])
+        }
+    }
+  const back = (a: PathNode, b: PathNode) => `${key(b)}|${key(b.in ?? b)}|${key(a.out ?? a)}|${key(a)}`
+  const owners = (a: PathNode, b: PathNode) => [...new Set(index.get(back(a, b)) ?? [])].sort().join(' ')
+  const go: NodeRef[] = []
+  const kept: NodeRef[] = []
+  const partners = new Set<string>()
+  for (const r of refs) {
+    const s = subs[r.sub]
+    if (!s?.nodes[r.index]) continue
+    const n = s.nodes.length
+    const prev = r.index > 0 || s.closed ? s.nodes[(r.index - 1 + n) % n] : null
+    const next = r.index < n - 1 || s.closed ? s.nodes[(r.index + 1) % n] : null
+    const node = s.nodes[r.index]
+    const before = prev ? owners(prev, node) : null
+    const after = next ? owners(node, next) : null
+    // An open path's end: fine if nothing shares its one segment.
+    const sides = [before, after].filter((x): x is string => x !== null)
+    const same = sides.every((x) => x === sides[0])
+    const shared = sides[0] ? sides[0].split(' ') : []
+    if (!same || (sides.length === 1 && shared.length) || shared.some((o) => frozen.has(o))) {
+      kept.push(r)
+      continue
+    }
+    go.push(r)
+    for (const o of shared) partners.add(o)
+  }
+  if (!go.length) return { doc, kept }
+
+  // Fit each stretch once, and hand the neighbors the same curve the other way round.
+  const fits = new Map<string, Joined>()
+  const join = (chain: PathNode[]): Joined => {
+    const f = fitJoin(chain)
+    fits.set(chainKey(chain), f)
+    return f
+  }
+  const mine = dissolveNodes(subs, go, join)
+  const goneKeys = new Set(go.map((r) => key(subs[r.sub].nodes[r.index])))
+  const goneSegs = new Set<string>()
+  for (const r of go) {
+    const s = subs[r.sub]
+    const n = s.nodes.length
+    const node = s.nodes[r.index]
+    if (r.index > 0 || s.closed) goneSegs.add(back(s.nodes[(r.index - 1 + n) % n], node))
+    if (r.index < n - 1 || s.closed) goneSegs.add(back(node, s.nodes[(r.index + 1) % n]))
+  }
+  const theirs = (chain: PathNode[]): Joined => {
+    const f = fits.get(chainKey([...chain].reverse()))
+    return f ? { out: f.in, in: f.out } : fitJoin(chain)
+  }
+
+  const paths = doc.paths.map((p) => {
+    if (p.id === id) return { ...p, d: serializePath(mine) }
+    if (!partners.has(p.id)) return p
+    const theirSubs = parse(p.d)
+    const drop: NodeRef[] = []
+    theirSubs.forEach((s, si) => {
+      const n = s.nodes.length
+      s.nodes.forEach((node, i) => {
+        if (!goneKeys.has(key(node))) return
+        const prev = i > 0 || s.closed ? s.nodes[(i - 1 + n) % n] : null
+        const next = i < n - 1 || s.closed ? s.nodes[(i + 1) % n] : null
+        // Their copy runs the other way, so their segments are ours written back to front.
+        if (prev && next && goneSegs.has(segKey(prev, node)) && goneSegs.has(segKey(node, next))) drop.push({ sub: si, index: i })
+      })
+    })
+    if (!drop.length) return p
+    return { ...p, d: serializePath(dissolveNodes(theirSubs, drop, theirs)) }
+  })
+  const out = mine.length ? { ...doc, paths } : { ...doc, paths: paths.filter((p) => p.id !== id) }
+  return { doc: out, kept }
 }
