@@ -1,48 +1,85 @@
-# Inlay
+<p align="center">
+  <a href="https://inlaytrace.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="brand/logo-horizontal-dark.svg">
+      <img alt="Inlay" src="brand/logo-horizontal.svg" height="64">
+    </picture>
+  </a>
+</p>
 
-<img src=".github/assets/badge.svg" width="200" align="right" alt="A badge traced by Inlay: twelve shapes that share every edge">
+<h1 align="center">Inlay</h1>
 
-Trace images into vector shapes that fit together.
+<p align="center">
+  Trace images into SVG shapes that fit together exactly. A browser app and a TypeScript package.
+</p>
 
-Inlay turns logos, illustrations, line art and pixel art into SVG. Every edge
-between two colors is traced once and shared by both shapes, so they fit
+<p align="center">
+  <a href="https://www.npmjs.com/package/inlaytrace"><img src="https://img.shields.io/npm/v/inlaytrace" alt="npm version"></a>
+  <a href="https://github.com/mtblck/inlaytrace/actions/workflows/ci.yml"><img src="https://github.com/mtblck/inlaytrace/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/mtblck/inlaytrace" alt="License: MIT"></a>
+  <a href="https://www.npmjs.com/package/inlaytrace"><img src="https://img.shields.io/node/v/inlaytrace" alt="Node version support"></a>
+</p>
+
+<p align="center">
+  <a href="https://inlaytrace.com/app/"><strong>Open the app</strong></a> ·
+  <a href="https://inlaytrace.com/docs/">Docs</a> ·
+  <a href="docs/changelog.md">Changelog</a> ·
+  <a href="docs/roadmap.md">Roadmap</a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/app-dark.png">
+    <img alt="The Inlay app with a blue jay illustration split down the middle: the original image on the left, the traced SVG on the right, and the Logo preset selected in the side panel" src=".github/assets/app-light.png" width="800">
+  </picture>
+</p>
+<p align="center"><sub>The app's Blue jay sample on the Logo preset: original on the left, SVG on the right (83 paths, 572 nodes, 22 KB).</sub></p>
+
+Inlay turns logos, illustrations, line art, pixel art and photos into SVG. Every
+edge between two colors is traced once and shared by both shapes, so they fit
 together exactly, like inlaid wood: no gaps, no overlaps, no slivers when you
 recolor, cut or print one color at a time.
 
-It comes two ways:
+- **Shared edges.** Each color boundary is fitted once and used by both
+  neighbors ([how it works](docs/how-it-works/inlay.md)).
+- **Seven presets**: Logo, Illustration, Outline art, Line art, Centerline,
+  Poster and Pixel art ([presets](packages/inlay/README.md#presets)).
+- **Exports** SVG, PDF, EPS, DXF and PNG from the app, plus stickers with a cut line.
+- **Private by design.** The app traces in your browser; images are never
+  uploaded ([privacy](https://inlaytrace.com/privacy)).
+- **No dependencies, no WebAssembly** in the package: browsers, Web Workers and Node 20+.
 
-- **The app** traces an image in your browser, lets you check the result against
-  the original, fix colors and shapes, and download SVG, PDF, EPS, DXF or PNG,
-  or a sticker with a cut line. A guided trace walks beginners through it.
-  Nothing is uploaded. **[Open the app](https://inlaytrace.com/app/)**
-- **The package**, [`inlaytrace`](https://www.npmjs.com/package/inlaytrace), is
-  the tracer on its own (plus stickers, centerline strokes and symmetry
-  detection): no dependencies and no WebAssembly, for browsers, Web Workers and
-  Node 20+.
+## Quick start
 
-## Use the package
+**In the browser:** [open the app](https://inlaytrace.com/app/), drop in an
+image or pick a sample, and download the SVG. A guided trace walks you through
+the settings if you're not sure which to use.
+
+**From the command line** (Node 20+; PNG out of the box, other formats with
+[`sharp`](https://sharp.pixelplumbing.com/) installed beside it):
+
+```bash
+npx inlaytrace logo.png -o logo.svg
+```
+
+**In code:**
 
 ```bash
 npm install inlaytrace
 ```
 
 ```ts
-import { trace, toSvg, peakPalette } from 'inlaytrace'
+import { trace, toSvg } from 'inlaytrace'
 
-// rgba: the image's pixels (a canvas's ImageData.data, or any RGBA bytes)
-const result = trace(rgba, width, height, {
-  mode: 'palette',
-  palette: peakPalette(rgba, 8), // the image's main colours
-  speckle: 8,
-  tolerance: 1,
-  cornerAngle: 45,
-})
+// Anything shaped like ImageData: { data: RGBA bytes, width, height }
+const image = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
+const result = trace(image, { preset: 'logo' })
 
-result.paths // [{ d, fill }, …], one per shape
-toSvg(result) // '<svg …>'
+result.paths // [{ d: 'M…Z', fill: '#rrggbb' }, …], one per shape
+toSvg(result) // '<svg …>…</svg>'
 ```
 
-[Getting started](docs/package/getting-started.md) ·
+Next: [Getting started](docs/package/getting-started.md) ·
 [Options](docs/package/options.md) · [API reference](docs/package/api.md)
 
 ## How it compares
@@ -56,16 +93,23 @@ against the clean art ([how this is measured](docs/how-it-works/measuring-qualit
 | Nodes | **175** | 271 |
 | Time for a 2048 px image¹ | **1.3 s** | 17.5 s |
 
-¹ Timed by hand, one run each, when Inlay replaced VTracer
-for the Logo preset ([design notes](docs/design-notes.md)); the other rows are
-re-measured by `npm run site:assets`.
+¹ Timed by hand, one run each, when Inlay replaced VTracer for the Logo preset
+([design notes](docs/design-notes.md)); the other rows are re-measured by
+`npm run site:assets`.
 
 [VTracer](https://github.com/visioncortex/vtracer) is an excellent general
 tracer, and the app used it until Inlay overtook it, for photos last (on three
 photos: 17% closer to the photo, 57% fewer shapes, a 30% smaller file).
-Straight edges stay single lines and corners stay sharp.
 [Compared with other tools](docs/how-it-differs.md) covers Vectorizer.ai,
 Vector Magic, Illustrator, Inkscape and SVGcode.
+
+## Status
+
+The app is free and live at [inlaytrace.com/app](https://inlaytrace.com/app/).
+The package is 0.x while its API settles: a minor version may change the API,
+and the [package changelog](packages/inlay/CHANGELOG.md) says how. Releases are
+published from this repo's release workflow with npm provenance. The
+[versioning policy](docs/package.md#versions) covers what changes after 1.0.
 
 ## Docs
 
@@ -75,7 +119,7 @@ Vector Magic, Illustrator, Inkscape and SVGcode.
 - [The app](docs/features.md): every feature and how it works
 - [Design notes](docs/design-notes.md): why things are the way they are, with
   the measurements
-- [Roadmap](docs/roadmap.md) · [Changelog](docs/changelog.md) · [Research](docs/research.md)
+- [Research](docs/research.md)
 
 ## This repo
 
@@ -87,14 +131,21 @@ Vector Magic, Illustrator, Inkscape and SVGcode.
 | `docs` | The docs, as Markdown |
 | `scripts` | Browser checks, quality scoring, hosting checks |
 
+## Contributing
+
+Bug reports with the image that traced badly help most.
+
 ```bash
+git clone https://github.com/mtblck/inlaytrace
+cd inlaytrace
 npm install
 npm run dev     # the app: http://localhost:5173/app/
 npm test
 ```
 
 [CONTRIBUTING](CONTRIBUTING.md) has the rest: every command, how changes are
-checked, and what to include in a bug report.
+checked, and what to include in a bug report. Report security issues privately:
+see [SECURITY](SECURITY.md).
 
 ## Support
 
