@@ -164,7 +164,7 @@ export function StickerPanel({ sticker, onChange, inks, marginLabel, busy, error
                 <p className="field-hint">
                   {s.cutAlong === 'edge'
                     ? 'The cut follows the sticker’s edge: one die-cut piece.'
-                    : 'The cut goes round the art itself, inside the backing: a kiss cut, each piece of the art on its own.'}
+                    : 'The cut goes around the art itself, inside the backing: a kiss cut, each piece of the art on its own.'}
                 </p>
               </div>
               {s.cutAlong === 'edge' ? (
