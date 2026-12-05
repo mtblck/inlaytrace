@@ -15,6 +15,7 @@
  * threshold, before and after, and the cleaned PNG.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
+import { RAIL_ROOM, useWide } from './Workspace'
 import {
   addOp,
   adjustmentOf,
@@ -132,15 +133,17 @@ export function CleanCanvas(p: {
   const [room, setRoom] = useState({ w: 0, h: 0 })
   const img: Img = useMemo(() => (p.showOriginal ? originalPixels(p.source) : cleanedPixels(p.source, p.ops)), [p.source, p.ops, p.showOriginal])
 
+  const wide = useWide()
   useLayoutEffect(() => {
     const box = boxRef.current
     if (!box) return
-    const measure = () => setRoom({ w: Math.max(0, box.clientWidth - 48), h: Math.max(0, box.clientHeight - 48) })
+    // On a wide screen the sides leave room for the floating tool box (Workspace's RAIL_ROOM).
+    const measure = () => setRoom({ w: Math.max(0, box.clientWidth - (wide ? 2 * RAIL_ROOM : 48)), h: Math.max(0, box.clientHeight - 48) })
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(box)
     return () => ro.disconnect()
-  }, [])
+  }, [wide])
 
   const stroke = useRef<Stroke | null>(null)
   const draw = (from: Img) => {

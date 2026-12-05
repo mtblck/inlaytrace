@@ -676,10 +676,28 @@ check(await viewIs('Split'), 'a new image opens on Split')
 const modes = await page.getByRole('tablist', { name: 'Mode' }).getByRole('tab').allInnerTexts()
 check(modes.join() === 'Clean up,Trace,Edit', `the mode switcher shows Clean up, Trace and Edit (${modes.join(', ')})`)
 check((await page.locator('[data-rail]').count()) === 0, 'Trace mode has no tool rail')
+const stageBox = async () => JSON.stringify(await page.locator('[data-stage]').boundingBox())
+const traceStage = await stageBox()
 await page.getByRole('tab', { name: /Edit/ }).click()
+check((await stageBox()) === traceStage, `the canvas keeps its place and size in Edit: the tool rail floats over it (${traceStage} vs ${await stageBox()})`)
 check(await viewIs('Vector'), 'starting to edit switches to Vector, hiding the original')
 const rail = page.locator('[data-rail]')
+{
+  const r = await rail.boundingBox()
+  const sheet = await page.locator('svg[aria-label="Traced SVG"]').boundingBox()
+  check(r && sheet && sheet.x >= r.x + r.width, `the fitted image clears the floating tool box (box ends at ${r && r.x + r.width}, image starts at ${sheet && sheet.x})`)
+}
 check((await rail.getByRole('radio').count()) === 8 && (await rail.getByRole('button', { name: 'Undo' }).count()) === 0, 'Edit mode shows the tool rail: Select, Node select, Mirror, Fill, Pen, Shape, Eraser and Knife')
+{
+  // The box folds to icons only and back, and the canvas doesn't move.
+  const wide = (await rail.boundingBox()).width
+  const stage = await stageBox()
+  await rail.getByRole('button', { name: 'Icons only' }).click()
+  const slim = (await rail.boundingBox()).width
+  check(slim < 60 && (await rail.getByRole('radio', { name: 'Select', exact: true }).count()) === 1 && (await stageBox()) === stage, `Icons only folds the tool box (${wide} -> ${slim} px), tools still named, canvas unmoved`)
+  await rail.getByRole('button', { name: 'Show tool names' }).click()
+  check((await rail.boundingBox()).width === wide, 'Show tool names opens it again')
+}
 // The mode bar: the modes, then Split/Difference/Vector, then Undo and Redo.
 const modeBar = page.locator('[data-workspace]')
 check((await modeBar.getByRole('radiogroup', { name: 'Compare' }).count()) === 1 && (await modeBar.getByRole('group', { name: 'History' }).getByRole('button', { name: 'Undo' }).count()) === 1, 'the mode bar holds the compare views and Undo and Redo')

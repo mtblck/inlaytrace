@@ -1410,7 +1410,7 @@ export default function App() {
     setCutError(null)
   }, [])
 
-  /** Edit mode's tool rail: beside the canvas on a wide screen, in the mode bar on a phone (one or the other, never both). */
+  /** Edit mode's tool rail: floating over the canvas on a wide screen, in the mode bar on a phone (one or the other, never both). */
   const wide = useWide()
   const rail = (
     <ToolRail
@@ -2109,8 +2109,9 @@ export default function App() {
         >
           {source && trace ? (
             <>
-              {/* The mode switcher, above the canvas; a phone switches modes and tools in the dock instead. */}
-              <div className="hidden flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-rule px-4 py-2 lg:flex" data-workspace={workMode}>
+              {/* The mode switcher, above the canvas; a phone switches modes and tools in the dock instead.
+                  At least as tall as Undo and Redo make it, so the canvas below doesn't move when they come and go. */}
+              <div className="hidden flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-rule px-4 py-2 lg:flex lg:min-h-[53px]" data-workspace={workMode}>
                 <ModeSwitch modes={cleanable ? ['clean', 'trace', 'edit'] : ['trace', 'edit']} mode={workMode} onMode={chooseMode} edited={detached} />
                 {workMode !== 'clean' && (
                   <>
@@ -2133,8 +2134,9 @@ export default function App() {
                 )}
               </div>
               <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-                {modeRail && wide && modeRail}
-                <div className="relative min-h-0 flex-1">
+                <div className="relative min-h-0 flex-1" data-stage="">
+                  {/* Floats over the canvas, so the canvas doesn't move or resize when the mode changes. */}
+                  {modeRail && wide && modeRail}
                   {picking && (
                     <div role="status" className="absolute top-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-md border border-rule bg-paper px-3 py-2 text-[13px] shadow-md" data-picking={picking.target}>
                       <span>Click the image to pick a color from the original.</span>

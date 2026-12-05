@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react'
+import { RAIL_ROOM, useWide } from './Workspace'
 import { CUT_COLOR, type ShownPath } from '../lib/doc'
 import type { StickerShapes } from '../lib/sticker'
 import { turnRadius, turnSlice, type Axis } from '../lib/mirror'
@@ -139,12 +140,13 @@ export function Canvas(props: Props) {
   /** The node a drag has snapped to, ringed while it holds. */
   const [snapAt, setSnapAt] = useState<Pt | null>(null)
 
+  const wide = useWide()
   useLayoutEffect(() => {
     const mat = matRef.current
     if (!mat) return
     const measure = () => {
       const pad = 32
-      const availW = Math.max(0, mat.clientWidth - pad * 2)
+      const availW = Math.max(0, mat.clientWidth - (wide ? RAIL_ROOM : pad) * 2)
       const availH = Math.max(0, mat.clientHeight - pad * 2)
       // A sticker's backing reaches past the drawing: fit both, the drawing centred.
       const scale = Math.min(availW / (width + 2 * reach.x), availH / (height + 2 * reach.y))
@@ -155,7 +157,7 @@ export function Canvas(props: Props) {
     const ro = new ResizeObserver(measure)
     ro.observe(mat)
     return () => ro.disconnect()
-  }, [width, height, reach.x, reach.y])
+  }, [width, height, reach.x, reach.y, wide])
 
   const fitScale = fit.w > 0 && props.naturalWidth > 0 ? fit.w / props.naturalWidth : 1
   const scale = effective(zoom, fitScale)
@@ -986,7 +988,7 @@ export function Canvas(props: Props) {
           </svg>
 
           {allNodes && allNodes.length > MAX_OVERLAY_NODES && (
-            <p className="absolute top-2 left-2 rounded bg-paper/90 px-2 py-1 text-[12px] text-ink-muted shadow-sm" role="status">
+            <p className="absolute bottom-2 left-2 rounded bg-paper/90 px-2 py-1 text-[12px] text-ink-muted shadow-sm" role="status">
               {allNodes.length.toLocaleString()} nodes is too many to draw. Select a shape to see its own.
             </p>
           )}
