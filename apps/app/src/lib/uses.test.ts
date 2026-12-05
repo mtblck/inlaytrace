@@ -44,6 +44,8 @@ describe('uses (the guide set up for a job)', () => {
   it('a sticker starts with a cut line; the blurry logo with Remove blur', () => {
     expect(findUse('sticker')!.sticker?.cutLine).toBe(true)
     expect(findUse('blurry-logo')!.settings('logo').deblur).toBe(true)
+    expect(findUse('blurry-logo')!.look('photo')).toBe('logo')
+    expect(findUse('blurry-logo')!.look('lineart')).toBe('lineart')
     expect(USES.filter((u) => u.sticker).map((u) => u.id)).toEqual(['sticker'])
   })
 })

@@ -568,14 +568,16 @@ describe('a photo’s glint: a small spot that stands out stays (the jay’s eye
     expect(render(traced)[37 * N + 44]).toBe(GLINT)
   })
 
-  it('still clears a strip of blend along an edge: between its two sides, it is no spot', () => {
-    // The eye's rim in the blend, 1 px wide and in pieces: far from both sides, but on the way from one to the other.
+  it('still clears a patch of blend on an edge: between its two sides, it is no spot', () => {
+    // A 3 × 6 patch of the mix of the eye and the white, straddling the eye's rim: big enough to stand as a spot (18 px) and 0.28 from both sides, but on the way from one to the other.
+    const MIX = '#9196a3'
+    const mixed = { ...options, palette: [...options.palette, MIX] }
     const px = eye(false)
-    for (let y = 0; y < N; y++)
-      for (let x = 0; x < N; x++) {
-        const r = Math.hypot(x - 40, y - 40)
-        if (r >= 21.5 && r < 22.5 && (x + y) % 9 < 7) px.set([...hex(BLEND), 255], (y * N + x) * 4)
-      }
-    expect(trace(px, N, N, options).paths.some((p) => p.fill === BLEND)).toBe(false)
+    for (let y = 37; y < 43; y++) for (let x = 60; x < 63; x++) px.set([...hex(MIX), 255], (y * N + x) * 4)
+    expect(trace(px, N, N, mixed).paths.some((p) => p.fill === MIX)).toBe(false)
+    // The same patch well inside the eye has one neighbour, and stays.
+    const inside = eye(false)
+    for (let y = 37; y < 43; y++) for (let x = 30; x < 33; x++) inside.set([...hex(GLINT), 255], (y * N + x) * 4)
+    expect(trace(inside, N, N, options).paths.some((p) => p.fill === GLINT)).toBe(true)
   })
 })

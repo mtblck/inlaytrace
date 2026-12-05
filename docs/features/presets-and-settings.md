@@ -186,6 +186,8 @@ into their surroundings. Raise it for noisy scans or JPEG speckle. In Logo,
 Illustration and Outline art, small shapes that stand out from everything around them (letters,
 dots) are kept from an eighth of that size up, so small text survives the
 default; raise it further to clear them too, or for dark dust on a scan.
+Poster keeps such spots too (the glint in an eye), unless they are a blend of
+the colors on either side.
 
 **Smoothing** (0–3): how loosely the outline is followed. It sets the fitting
 tolerance: 0.25 + 0.5 × smoothing px, so the Logo default of 1.5 is 1 px, and

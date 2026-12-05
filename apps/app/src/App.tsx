@@ -1924,7 +1924,7 @@ export default function App() {
           onGuideStart={(id) => source && !source.svg && choosePreset(id, { ...bestSettings(Math.max(source.bitmap.width, source.bitmap.height)), recogniseText: false, ...useCase?.settings(id) })}
           useCase={useCase}
           smallImage={!!source && Math.max(source.bitmap.width, source.bitmap.height) < UPSCALE_BELOW}
-          finer={!source || canTraceFiner(source, maxTraceEdge(settings.preset)) ? 'yes' : Math.max(source.bitmap.width, source.bitmap.height) < UPSCALE_BELOW ? 'small' : 'large'}
+          finer={!base || canTraceFiner(base, maxTraceEdge(settings.preset)) ? 'yes' : Math.max(base.bitmap.width, base.bitmap.height) < UPSCALE_BELOW ? 'small' : 'large'}
           // A job's setup follows the look: picking another card keeps its Tidier specks and so on.
           onPreset={(id) => choosePreset(id, useCase?.settings(id))}
           onSettings={changeSettings}

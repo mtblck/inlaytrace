@@ -17,7 +17,7 @@ import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 import { maskFrom, u2Input, upscaleTiles } from './prepCore'
 import { loadFonts } from './text/fonts'
 import { matchText, rebackground, type TextRun } from './text/match'
-import { cutFlat, deepInside, fillHoles, flatBackground } from './cutout'
+import { cutoutAlpha, fillHoles } from './cutout'
 import { initOcr, readText } from './text/ocr'
 
 export type PrepRequest = { type: 'prep'; id: number; rgba: ArrayBuffer; width: number; height: number; background: boolean; ignoreHoles: boolean; upscale: boolean; text: boolean }
@@ -121,27 +121,16 @@ async function removeBackground(rgba: Uint8ClampedArray, width: number, height: 
   return { data: maskFrom(out[s.outputNames[0]].data as Float32Array), width: U2, height: U2 }
 }
 
-/** How far inside the mask, in its 320 px, the subject is certain: about 2% of the image. */
-const DEEP = 6
-
 /**
  * The alpha that removes the background (cutout.ts). On a flat background its
- * colour draws the edge and the mask settles the doubtful areas; on a photo
+ * colour draws the edge and the mask settles the doubtful areas; otherwise
  * the mask is the alpha, with its holes filled when asked.
  */
 async function cutout(rgba: Uint8ClampedArray, width: number, height: number, mask: { data: Uint8ClampedArray; width: number; height: number }, ignoreHoles: boolean) {
-  const flat = flatBackground(rgba, width, height)
-  if (!flat) {
-    const alpha = await resizeGray(mask.data, mask.width, mask.height, width, height)
-    return ignoreHoles ? fillHoles(alpha, width, height) : alpha
-  }
-  const small = deepInside(mask.data, mask.width, mask.height, DEEP)
-  const deep = new Uint8Array(width * height)
-  for (let y = 0; y < height; y++) {
-    const row = Math.floor((y * mask.height) / height) * mask.width
-    for (let x = 0; x < width; x++) deep[y * width + x] = small[row + Math.floor((x * mask.width) / width)]
-  }
-  return cutFlat(rgba, width, height, flat, deep, ignoreHoles)
+  const flat = cutoutAlpha(rgba, width, height, mask, ignoreHoles)
+  if (flat) return flat
+  const alpha = await resizeGray(mask.data, mask.width, mask.height, width, height)
+  return ignoreHoles ? fillHoles(alpha, width, height) : alpha
 }
 
 // ---- Upscaling --------------------------------------------------------------------

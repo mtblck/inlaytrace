@@ -1525,8 +1525,9 @@ function keepGlints(labels: Int32Array, w: number, h: number, minArea: number, l
   const pairs: [number, number][] = []
   for (let i = 0, x = 0; i < w * h; i++, x = x === w - 1 ? 0 : x + 1) {
     const a = comp[i]
-    for (const j of [x < w - 1 ? i + 1 : -1, i + w < w * h ? i + w : -1]) {
-      if (j < 0) continue
+    for (let side = 0; side < 2; side++) {
+      const j = side ? i + w : i + 1
+      if (side ? j >= w * h : x === w - 1) continue
       const b = comp[j]
       if (a === b) continue
       // On a cut-out's silhouette a spot is a spur, and goes as before.

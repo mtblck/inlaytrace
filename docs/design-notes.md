@@ -981,7 +981,9 @@ on a cream page, showed four things.
   is a gap unless most of it is 6 px inside the mask at 320 px (the jay's
   white wing bars are 3 levels from the page; the patch on its head is 20, so
   it was never in doubt). *Ignore holes* fills every gap, and on a photo fills
-  the mask's holes.
+  the mask's holes. The flat way is taken only when the page's color is 90%
+  of what the mask calls background: a product shot's soft shadow or a photo
+  in a white border has a flat edge too, and is left to the mask.
 - *Poster dropped the glint in the eye* at 1024 px and under. Quantized to 24
   clusters, a 7 × 9 px glint is a core inside a ring of blend, each a speck:
   the core joined the ring and the ring joined the eye. A speck-sized group of
@@ -989,7 +991,7 @@ on a cream page, showed four things.
   larger region beside it (`keepGlints`), and such a spot is kept. Not when
   the color lies between two of its neighbors (within a tenth of the way):
   the blends along edges, kept, took the JPEG badge as a poster from 43 paths
-  to 98. On `score:photos`: error 9.20 to 9.16, 1.7% more bytes.
+  to 98. On `score:photos`: error 9.20 to 9.16, 8% more paths, 1.7% more bytes.
 - *More colors made Flat colors worse.* The off-white belly, 2.7% of the
   image and its third color, is 0.05 from the page, so it waited with the
   tints for room under the cap: at 8 colors it traced as the page, and at 10

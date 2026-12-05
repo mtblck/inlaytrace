@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cutFlat, deepInside, fillHoles, flatBackground } from './cutout'
+import { cutFlat, cutoutAlpha, deepInside, fillHoles, flatBackground } from './cutout'
 
 const W = 120
 const H = 90
@@ -92,6 +92,31 @@ describe('cutFlat', () => {
     expect(at(alpha, 40, 45)).toBe(255)
   })
 
+  it('keeps a pale outline two pixels wide beside a dark fill: off the line from the page to the fill, it is no blend', () => {
+    const outlined = new Uint8ClampedArray(W * H * 4)
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const inside = x >= 40 && x < 80 && y >= 30 && y < 60
+        const line = !inside && x >= 38 && x < 82 && y >= 28 && y < 62
+        outlined.set([...(inside ? NAVY : line ? [200, 220, 255] : [255, 255, 255]), 255], (y * W + x) * 4)
+      }
+    const alpha = cutFlat(outlined, W, H, flatBackground(outlined, W, H)!, null, false)
+    expect(at(alpha, 38, 45)).toBe(255)
+    expect(at(alpha, 39, 45)).toBe(255)
+    expect(at(alpha, 36, 45)).toBe(0)
+  })
+
+  it('sizes a gap as the trace sees it: a small counter in a large scan still goes', () => {
+    // 3000 px wide: by its own size a gap would need 144 px²; this one is 100.
+    const w = 3000
+    const h = 40
+    const big = new Uint8ClampedArray(w * h * 4).fill(255)
+    for (let y = 10; y < 30; y++) for (let x = 100; x < 120; x++) if (!(x >= 105 && x < 115 && y >= 15 && y < 25)) big.set([0, 0, 0, 255], (y * w + x) * 4)
+    const alpha = cutFlat(big, w, h, flatBackground(big, w, h)!, null, false)
+    expect(alpha[20 * w + 110]).toBe(0)
+    expect(alpha[12 * w + 110]).toBe(255)
+  })
+
   it('doesn’t pit a pale area with specks of the page’s colour', () => {
     const pitted = drawing()
     pitted.set([...PAGE, 255], (45 * W + 90) * 4) // one page-coloured pixel in the disc
@@ -116,5 +141,57 @@ describe('the model’s mask', () => {
     expect(at(deep, 22, 30)).toBe(0) // 2 px from the edge
     expect(at(deep, 47, 45)).toBe(0) // 3 px from the hole
     expect(at(deep, 5, 5)).toBe(0)
+  })
+})
+
+describe('cutoutAlpha: from the model’s mask at its own size', () => {
+  // A mask 32 × 16 for the 120 × 90 drawing: the ring and the disc, roughly, as the model would give them.
+  const MW = 32
+  const MH = 16
+  const maskOf = (subject: (x: number, y: number) => boolean) => {
+    const data = new Uint8ClampedArray(MW * MH)
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) data[y * MW + x] = subject(((x + 0.5) * W) / MW, ((y + 0.5) * H) / MH) ? 255 : 0
+    return { data, width: MW, height: MH }
+  }
+  const rough = maskOf((x, y) => Math.hypot(x - 40, y - 45) < 26 || Math.hypot(x - 90, y - 45) < 18)
+
+  it('cuts a drawing by its page, mapping the mask’s columns and rows to the image’s', () => {
+    const alpha = cutoutAlpha(drawing(2), W, H, rough, false)!
+    expect(at(alpha, 2, 2)).toBe(0)
+    expect(at(alpha, 40, 26)).toBe(255)
+    expect(at(alpha, 90, 45)).toBe(255)
+    expect(at(alpha, 40, 45)).toBe(0) // the gap in the ring: the mask isn't deep there at this size
+  })
+
+  it('passes Ignore holes on', () => {
+    expect(at(cutoutAlpha(drawing(2), W, H, rough, true)!, 40, 45)).toBe(255)
+  })
+
+  it('protects what is deep in the mask, by the mask’s own geometry', () => {
+    // A mask sure of the left half only: a page-coloured area there stays, the same area on the right goes.
+    const blank = new Uint8ClampedArray(W * H * 4)
+    for (let i = 0; i < W * H; i++) blank.set([...PAGE, 255], i * 4)
+    for (let y = 0; y < H; y++) for (const x of [0, W - 1]) blank.set([...PAGE, 255], (y * W + x) * 4)
+    const big = { data: new Uint8ClampedArray(320 * 320), width: 320, height: 320 }
+    for (let y = 60; y < 260; y++) for (let x = 20; x < 30; x++) big.data[y * 320 + x] = 255
+    // Too little of the image for the page test to matter; the strip is 10 px wide, so nothing is 6 px deep.
+    expect(at(cutoutAlpha(blank, W, H, big, false)!, 9, 45)).toBe(0)
+    for (let y = 60; y < 260; y++) for (let x = 20; x < 150; x++) big.data[y * 320 + x] = 255
+    const alpha = cutoutAlpha(blank, W, H, big, false)!
+    expect(at(alpha, 30, 45)).toBe(255)
+    expect(at(alpha, 100, 45)).toBe(0)
+  })
+
+  it('leaves a photo to the mask: no flat edge, or a flat edge the model’s background isn’t made of', () => {
+    const photo = new Uint8ClampedArray(W * H * 4)
+    for (let i = 0; i < W * H; i++) photo.set([(i * 37) % 256, (i * 91) % 256, (i * 53) % 256, 255], i * 4)
+    expect(cutoutAlpha(photo, W, H, rough, false)).toBeNull()
+    // The same photo in a white border: the edge is flat, but most of what the model calls background is photo.
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (x < 6 || y < 6 || x >= W - 6 || y >= H - 6) photo.set([255, 255, 255, 255], (y * W + x) * 4)
+    expect(cutoutAlpha(photo, W, H, rough, false)).toBeNull()
+    // A product on white with a soft shadow: a seventh of the background is shadow, not page.
+    const shot = drawing()
+    for (let y = 70; y < 88; y++) for (let x = 10; x < 110; x++) shot.set([190, 190, 190, 255], (y * W + x) * 4)
+    expect(cutoutAlpha(shot, W, H, rough, false)).toBeNull()
   })
 })

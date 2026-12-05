@@ -43,11 +43,14 @@ export function flatBackground(rgba: ArrayLike<number>, width: number, height: n
   return { ...bg, tol: Math.min(MAX_TOL, Math.max(MIN_TOL, noise * 2)) }
 }
 
-/** 4-connected areas of the pixels where `in(i)`: a label per pixel (0 outside) and each area's size, labels from 1. */
-function areas(inside: Uint8Array, width: number, height: number) {
-  const label = new Int32Array(width * height)
+/** Scratch for `areas`, so a 12-megapixel image doesn't allocate it per call: 8 bytes a pixel. */
+type Scratch = { label: Int32Array; stack: Int32Array }
+const scratch = (n: number): Scratch => ({ label: new Int32Array(n), stack: new Int32Array(n) })
+
+/** 4-connected areas of the pixels where `inside`: a label per pixel (0 outside) and each area's size, labels from 1. As sticker.ts's and inlay.ts's own in the package, which aren't exported. */
+function areas(inside: Uint8Array, width: number, height: number, { label, stack }: Scratch = scratch(width * height)) {
+  label.fill(0)
   const size = [0]
-  const stack = new Int32Array(width * height)
   for (let s = 0; s < inside.length; s++) {
     if (!inside[s] || label[s]) continue
     const id = size.length
@@ -120,10 +123,30 @@ export function deepInside(mask: Uint8ClampedArray, width: number, height: numbe
 
 /** A gap in the subject must be at least this wide (a share of the long edge) to be cut: smaller is noise in a pale area. */
 const MIN_GAP = 0.004
+/** The long edge the trace works at, at most: a gap is sized against this, not a scan's full size. */
+const GAP_EDGE = 2048
 /** And never fewer pixels than this, on a small image. */
 const MIN_GAP_AREA = 16
 /** How far into the subject its edge pixels are blends with the background, in pixels. */
 const FRINGE = 2
+/** A blend's colour is this near the line from the background to the subject (levels, or a share of that line's length). */
+const BLEND_OFF = 12
+const BLEND_SHARE = 0.06
+
+/**
+ * Whether the pixel at `o` is a mix of the background and the pixel at `from`:
+ * on the line between their colours. A pale outline beside a dark fill is as
+ * near the page as a blend would be, but off that line, and 2 px of it went.
+ */
+function blendOf(rgba: ArrayLike<number>, o: number, from: number, bg: Flat) {
+  const v = [rgba[from] - bg.r, rgba[from + 1] - bg.g, rgba[from + 2] - bg.b]
+  const p = [rgba[o] - bg.r, rgba[o + 1] - bg.g, rgba[o + 2] - bg.b]
+  const length = Math.hypot(v[0], v[1], v[2])
+  if (!length) return false
+  const t = (p[0] * v[0] + p[1] * v[1] + p[2] * v[2]) / (length * length)
+  const off = Math.hypot(p[0] - t * v[0], p[1] - t * v[1], p[2] - t * v[2])
+  return off <= Math.max(BLEND_OFF, BLEND_SHARE * length)
+}
 
 /**
  * What's left of a drawing on a flat background, as alpha (0 or 255).
@@ -133,35 +156,36 @@ const FRINGE = 2
  *   this size) says so: a white belly on a white page stays.
  * - An area of that colour the subject encloses is a gap, and goes too,
  *   unless most of it is `deep` or `ignoreHoles` is set.
- * - The subject's rim, where its pixels are blends with the background
- *   (anti-aliasing), loses the pixels that are more background than not, so
- *   no pale fringe is left to trace.
+ * - The subject's rim, where its pixels are blends of the background and
+ *   the subject (anti-aliasing), loses the pixels that are more background
+ *   than not, so no pale fringe is left to trace.
  */
 export function cutFlat(rgba: ArrayLike<number>, width: number, height: number, bg: Flat, deep: ArrayLike<number> | null, ignoreHoles: boolean): Uint8ClampedArray {
   const n = width * height
   const near = new Uint8Array(n)
   for (let i = 0; i < n; i++) near[i] = diff(rgba, i * 4, bg) <= bg.tol ? 1 : 0
+  const buffers = scratch(n)
   // The background proper: its colour, from the edge inwards, stopping where the subject is certain.
-  const open = new Uint8Array(n)
-  for (let i = 0; i < n; i++) open[i] = near[i] && !deep?.[i] ? 1 : 0
-  const outer = areas(open, width, height)
+  const part = new Uint8Array(n)
+  for (let i = 0; i < n; i++) part[i] = near[i] && !deep?.[i] ? 1 : 0
+  const outer = areas(part, width, height, buffers)
   const outerEdge = atEdge(outer.label, outer.size.length, width, height)
   const cut = new Uint8Array(n)
   for (let i = 0; i < n; i++) if (outerEdge[outer.label[i]]) cut[i] = 1
   if (!ignoreHoles) {
     // Gaps: the colour enclosed by the subject, where the model doesn't say it is subject.
-    const rest = new Uint8Array(n)
-    for (let i = 0; i < n; i++) rest[i] = near[i] && !cut[i] ? 1 : 0
-    const inner = areas(rest, width, height)
+    for (let i = 0; i < n; i++) part[i] = near[i] && !cut[i] ? 1 : 0
+    const inner = areas(part, width, height, buffers)
     const sure = new Float64Array(inner.size.length)
     if (deep) for (let i = 0; i < n; i++) if (deep[i]) sure[inner.label[i]]++
-    const least = Math.max(MIN_GAP_AREA, (MIN_GAP * Math.max(width, height)) ** 2)
+    // Sized as the trace will see it: a letter's counter in a 4000 px scan is a gap, not noise.
+    const least = Math.max(MIN_GAP_AREA, (MIN_GAP * Math.min(GAP_EDGE, Math.max(width, height))) ** 2)
     for (let i = 0; i < n; i++) {
       const id = inner.label[i]
       if (id && inner.size[id] >= least && sure[id] < inner.size[id] / 2) cut[i] = 1
     }
   }
-  // The rim: a pixel beside the cut that is less than half as far from the background as the subject just inside it.
+  // The rim: a pixel beside the cut that is a blend of the background and the subject just inside it, and more background than not.
   for (let pass = 0; pass < FRINGE; pass++) {
     const more: number[] = []
     for (let y = 0; y < height; y++)
@@ -171,16 +195,51 @@ export function cutFlat(rgba: ArrayLike<number>, width: number, height: number, 
         if (!((x > 0 && cut[i - 1]) || (x < width - 1 && cut[i + 1]) || (y > 0 && cut[i - width]) || (y < height - 1 && cut[i + width]))) continue
         if (deep?.[i]) continue
         let inside = 0
+        let from = i
         for (let yy = Math.max(0, y - FRINGE); yy <= Math.min(height - 1, y + FRINGE); yy++)
           for (let xx = Math.max(0, x - FRINGE); xx <= Math.min(width - 1, x + FRINGE); xx++) {
             const j = yy * width + xx
-            if (!cut[j]) inside = Math.max(inside, diff(rgba, j * 4, bg))
+            if (cut[j]) continue
+            const d = diff(rgba, j * 4, bg)
+            if (d > inside) (inside = d), (from = j)
           }
-        if (diff(rgba, i * 4, bg) * 2 < inside) more.push(i)
+        if (diff(rgba, i * 4, bg) * 2 < inside && blendOf(rgba, i * 4, from * 4, bg)) more.push(i)
       }
     for (const i of more) cut[i] = 1
   }
   const alpha = new Uint8ClampedArray(n)
   for (let i = 0; i < n; i++) alpha[i] = cut[i] ? 0 : 255
   return alpha
+}
+
+/** How far inside the mask, in its own pixels, the subject is certain: about 2% of a 320 px mask. */
+const DEEP = 6
+/** The flat way needs the background's colour to cover this share of what the model calls background. */
+const PAGE_SHARE = 0.9
+
+/**
+ * The alpha that removes a flat background, from the model's mask at its own
+ * size, or null when the mask should be used as it is: the image's edge isn't
+ * one colour (a photo), or it is but that colour is less than PAGE_SHARE of
+ * what the model calls background. A product shot on white with a soft
+ * shadow, or a photo in a white border, has a flat edge too, and colour
+ * alone left the shadow and the whole photo.
+ */
+export function cutoutAlpha(rgba: ArrayLike<number>, width: number, height: number, mask: { data: Uint8ClampedArray; width: number; height: number }, ignoreHoles: boolean): Uint8ClampedArray | null {
+  const flat = flatBackground(rgba, width, height)
+  if (!flat) return null
+  const at = (x: number, y: number) => Math.min(mask.height - 1, Math.floor((y * mask.height) / height)) * mask.width + Math.min(mask.width - 1, Math.floor((x * mask.width) / width))
+  let behind = 0
+  let page = 0
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++)
+      if (mask.data[at(x, y)] < 128) {
+        behind++
+        if (diff(rgba, (y * width + x) * 4, flat) <= flat.tol) page++
+      }
+  if (page < PAGE_SHARE * behind) return null
+  const small = deepInside(mask.data, mask.width, mask.height, DEEP)
+  const deep = new Uint8Array(width * height)
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) deep[y * width + x] = small[at(x, y)]
+  return cutFlat(rgba, width, height, flat, deep, ignoreHoles)
 }

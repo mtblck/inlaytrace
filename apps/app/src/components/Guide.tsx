@@ -52,7 +52,6 @@ type Props = {
   stats: { paths: number; bytes: number } | null
   /** How many colors the trace on screen found, and the settings it was made with. */
   found: { settings: Settings; colors: number } | null
-  /** The drawing's background colour (a shape filling it), and whether it is removed. */
   inks: string[]
   sticker: StickerSettings | null
   onSticker: (s: StickerSettings | null, key?: string) => void
@@ -513,8 +512,7 @@ function Toggle({ label, hint, checked, onChange, disabled = false }: { label: s
     <div className="flex items-start gap-3">
       <input id={id} type="checkbox" role="switch" className="switch mt-0.5 shrink-0" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} aria-describedby={`${id}-hint`} />
       <label htmlFor={id} className="text-[13.5px]">
-        {/* Only the name dims: the hint says why it's off, and has to stay readable. */}
-        <span className={`block font-semibold ${disabled ? 'text-ink-muted' : ''}`}>{label}</span>
+        <span className="block font-semibold">{label}</span>
         <span id={`${id}-hint`} className="field-hint block">
           {hint}
         </span>
@@ -656,6 +654,7 @@ function TidyStep(props: Props & { startedOn: { current: string | null } }) {
         <Toggle label="Close small gaps" hint="Joins a line’s ends across small breaks, so shapes close." checked={s.closeGaps} onChange={(on) => set('closeGaps', on)} />
         <Toggle label="Lines only" hint="Keeps the drawn lines and leaves out dark areas, like shadows or a dark mug. On for images in color." checked={s.linesOnly} onChange={(on) => set('linesOnly', on)} />
         <Toggle label="White lines on a dark background" hint="Traces the light lines instead of the dark." checked={s.lightInk} onChange={(on) => set('lightInk', on)} />
+        {background}
       </>
     )
   else if (look.id === 'photo')
@@ -685,6 +684,7 @@ function TidyStep(props: Props & { startedOn: { current: string | null } }) {
         <Toggle label="Close small gaps" hint="Joins a line’s ends across small breaks." checked={s.closeGaps} onChange={(on) => set('closeGaps', on)} />
         <Toggle label="Lines only" hint="Keeps the drawn lines and leaves out dark areas, like shadows or a dark mug. On for images in color." checked={s.linesOnly} onChange={(on) => set('linesOnly', on)} />
         <Toggle label="White lines on a dark background" hint="Traces the light lines instead of the dark." checked={s.lightInk} onChange={(on) => set('lightInk', on)} />
+        {background}
       </>
     )
   else controls = <p className="text-[13.5px] text-ink-muted">Pixel art keeps every pixel as it is: nothing to tidy. On to the finish.</p>
