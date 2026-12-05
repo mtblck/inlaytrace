@@ -2453,10 +2453,13 @@ export default function App() {
           </div>
 
           {/* On desktop this pins to the foot of the column; on a phone it is the dock's Export view, and the bar at
-              the top of the panel keeps Download in reach. Nothing to export before an image is open. */}
+              the top of the panel keeps Download in reach. Nothing to export before an image is open. On desktop it
+              takes at most 65% of the column, so the settings above keep room and the column never outgrows the
+              window: the Sticker finish, which makes it tall, scrolls inside it and Download stays in view. */}
           {source && (
-            <div id="export" className="scroll-mt-4 border-t border-rule bg-paper px-5 py-4" data-phone="export">
+            <div id="export" className="scroll-mt-4 border-t border-rule bg-paper px-5 py-4 lg:flex lg:max-h-[65%] lg:min-h-0 lg:flex-col lg:[&>*]:shrink-0" data-phone="export">
               {doc && (
+                <div className="lg:-mx-5 lg:mb-4 lg:min-h-0 lg:shrink! lg:overflow-y-auto lg:border-b lg:border-rule lg:px-5 lg:[&>*]:mb-0 lg:[&>*]:border-b-0">
                 <StickerPanel
                   sticker={stickerSettings}
                   onChange={(next, key) => commit((e) => ({ ...e, sticker: next }), key ?? null)}
@@ -2465,6 +2468,7 @@ export default function App() {
                   busy={stickerBusy}
                   error={stickerError}
                 />
+                </div>
               )}
               <dl className="mb-3 grid grid-cols-3 gap-2">
                 <Stat label="Paths" value={stats ? stats.paths.toLocaleString() : '—'} />
