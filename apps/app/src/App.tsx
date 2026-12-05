@@ -587,7 +587,7 @@ export default function App() {
   // with them painted out.
   const wantUpscale = settings.aiUpscale && !!base && Math.max(base.bitmap.width, base.bitmap.height) < UPSCALE_BELOW
   const wantText = settings.recogniseText && canSetText(settings.preset) && !!base && !base.svg
-  const prepKey = base && (settings.removeBackground || wantUpscale || wantText) ? `${base.url}|${settings.removeBackground}|${wantUpscale}|${wantText}` : null
+  const prepKey = base && (settings.removeBackground || wantUpscale || wantText) ? `${base.url}|${settings.removeBackground}|${settings.removeBackground && settings.ignoreHoles}|${wantUpscale}|${wantText}` : null
   useEffect(() => {
     const source = base
     if (!source || !prepKey) {
@@ -608,7 +608,7 @@ export default function App() {
     setPrepStatus({ stage: settings.removeBackground ? 'background' : wantUpscale ? 'upscale' : 'textData', done: 0, total: 0 })
     const native = pixelsOf(source, Infinity, false)
     void prepClient
-      .prepare(native.rgba, native.width, native.height, { background: settings.removeBackground, upscale: wantUpscale, text: wantText }, (stage, done, total) => live && setPrepStatus({ stage, done, total }))
+      .prepare(native.rgba, native.width, native.height, { background: settings.removeBackground, ignoreHoles: settings.ignoreHoles, upscale: wantUpscale, text: wantText }, (stage, done, total) => live && setPrepStatus({ stage, done, total }))
       .then(async (r) => {
         if (!live || !r) return
         if (r instanceof Error) {
@@ -1465,8 +1465,6 @@ export default function App() {
   useEffect(() => {
     if (source?.svg || batch) setGuideOpen(false)
   }, [source, batch])
-  /** The drawing's background shape's colour (as traced), for the guide's Remove the background. */
-  const backgroundInk = useMemo(() => (doc ? (doc.paths.find((p) => !p.stroke && isBackgroundPath(p, doc.width, doc.height))?.fill ?? null) : null), [doc])
   /** The drawing without a sticker, for the guide's compare. */
   const plainSvg = useMemo(() => (guideOpen && doc ? buildSvg(doc, edits.inks, undefined, edits.background) : ''), [guideOpen, doc, edits.inks, edits.background])
 
@@ -1698,6 +1696,7 @@ export default function App() {
     // they're decisions about this image's colours, not settings to tune.
     if (id === settings.preset) next.merge = settings.merge
     next.removeBackground = settings.removeBackground
+    next.ignoreHoles = settings.ignoreHoles
     next.aiUpscale = settings.aiUpscale
     next.fineDetail = settings.fineDetail
     next.deblur = settings.deblur
@@ -1927,6 +1926,7 @@ export default function App() {
           onGuideStart={(id) => source && !source.svg && choosePreset(id, { ...bestSettings(Math.max(source.bitmap.width, source.bitmap.height)), recogniseText: false, ...useCase?.settings(id) })}
           useCase={useCase}
           smallImage={!!source && Math.max(source.bitmap.width, source.bitmap.height) < UPSCALE_BELOW}
+          finer={!base || canTraceFiner(base, maxTraceEdge(settings.preset)) ? 'yes' : Math.max(base.bitmap.width, base.bitmap.height) < UPSCALE_BELOW ? 'small' : 'large'}
           // A job's setup follows the look: picking another card keeps its Tidier specks and so on.
           onPreset={(id) => choosePreset(id, useCase?.settings(id))}
           onSettings={changeSettings}
@@ -1937,8 +1937,6 @@ export default function App() {
           prepError={prepError}
           stats={stats}
           found={traced && tracedWith ? { settings: tracedWith, colors: inksOf(traced).length } : null}
-          background={backgroundInk ? { hex: backgroundInk, removed: edits.inks.removed.includes(backgroundInk) } : null}
-          onBackground={(remove) => backgroundInk && editInks((i) => (remove ? removeInk(i, backgroundInk) : restoreInk(i, backgroundInk)))}
           inks={stickerInks}
           sticker={stickerSettings}
           onSticker={(next, key) => commit((e) => ({ ...e, sticker: next }), key ?? null)}

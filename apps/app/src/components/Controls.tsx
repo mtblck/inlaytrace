@@ -579,9 +579,18 @@ function Prepare({ settings, set, prep }: { settings: Settings; set: <K extends 
           <input type="checkbox" className="mt-0.5 accent-[var(--c-accent)]" checked={settings.removeBackground} onChange={(e) => set('removeBackground', e.target.checked)} />
           <span>
             Remove the background
-            <span className="field-hint block">An AI model (U²-Net, 4.4 MB) finds the subject. Best on photos and product shots.</span>
+            <span className="field-hint block">An AI model (U²-Net, 4.4 MB) finds the subject. A flat background is cut along its own color; a photo’s along the model’s outline.</span>
           </span>
         </label>
+        {settings.removeBackground && (
+          <label className="flex items-start gap-2 pl-6 text-[13px]">
+            <input type="checkbox" className="mt-0.5 accent-[var(--c-accent)]" checked={settings.ignoreHoles} onChange={(e) => set('ignoreHoles', e.target.checked)} />
+            <span>
+              Ignore holes
+              <span className="field-hint block">Keeps the subject solid: gaps inside its outline stay filled.</span>
+            </span>
+          </label>
+        )}
         <label className={`flex items-start gap-2 text-[13px] ${prep.smallImage ? '' : 'opacity-60'}`}>
           <input type="checkbox" className="mt-0.5 accent-[var(--c-accent)]" checked={settings.aiUpscale} disabled={!prep.smallImage} onChange={(e) => set('aiUpscale', e.target.checked)} />
           <span>

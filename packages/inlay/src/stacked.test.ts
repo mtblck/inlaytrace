@@ -540,3 +540,44 @@ describe('stacked shapes: a hole with an earlier shape deep inside it', () => {
     expect(parsePath(paths[at(RIM)].d)).toHaveLength(2)
   })
 })
+
+describe('a photo’s glint: a small spot that stands out stays (the jay’s eye)', () => {
+  // A slate eye on white with a grey glint, 7 px across, in a core and a ring of blend: each a speck, 45 px together.
+  const N = 80
+  const WHITE = '#ececea'
+  const SLATE = '#353f5c'
+  const GLINT = '#8a8b93'
+  const BLEND = '#5f6577'
+  const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+  const eye = (glint: boolean) => {
+    const px = new Uint8ClampedArray(N * N * 4)
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        const r = Math.hypot(x - 40, y - 40)
+        const g = Math.hypot(x - 44, y - 37)
+        px.set([...hex(glint && g < 2.6 ? GLINT : glint && g < 3.8 ? BLEND : r < 22 ? SLATE : WHITE), 255], (y * N + x) * 4)
+      }
+    return px
+  }
+  const options = { mode: 'palette', palette: [WHITE, SLATE, GLINT, BLEND], photo: true, stacked: true, speckle: 8, tolerance: 0.75, cornerAngle: 90 } as const
+
+  it('keeps the glint as one shape in its core’s colour', () => {
+    const traced = trace(eye(true), N, N, options)
+    expect(traced.paths.filter((p) => p.fill === GLINT)).toHaveLength(1)
+    expect(traced.paths.some((p) => p.fill === BLEND)).toBe(false)
+    expect(render(traced)[37 * N + 44]).toBe(GLINT)
+  })
+
+  it('still clears a patch of blend on an edge: between its two sides, it is no spot', () => {
+    // A 3 × 6 patch of the mix of the eye and the white, straddling the eye's rim: big enough to stand as a spot (18 px) and 0.28 from both sides, but on the way from one to the other.
+    const MIX = '#9196a3'
+    const mixed = { ...options, palette: [...options.palette, MIX] }
+    const px = eye(false)
+    for (let y = 37; y < 43; y++) for (let x = 60; x < 63; x++) px.set([...hex(MIX), 255], (y * N + x) * 4)
+    expect(trace(px, N, N, mixed).paths.some((p) => p.fill === MIX)).toBe(false)
+    // The same patch well inside the eye has one neighbour, and stays.
+    const inside = eye(false)
+    for (let y = 37; y < 43; y++) for (let x = 30; x < 33; x++) inside.set([...hex(GLINT), 255], (y * N + x) * 4)
+    expect(trace(inside, N, N, options).paths.some((p) => p.fill === GLINT)).toBe(true)
+  })
+})

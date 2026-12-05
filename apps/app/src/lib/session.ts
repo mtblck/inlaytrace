@@ -110,6 +110,7 @@ export function checkSettings(x: unknown): Settings {
   if (typeof x.closeGaps === 'boolean') out.closeGaps = x.closeGaps
   if (typeof x.exact === 'boolean') out.exact = x.exact
   if (typeof x.removeBackground === 'boolean') out.removeBackground = x.removeBackground
+  if (typeof x.ignoreHoles === 'boolean') out.ignoreHoles = x.ignoreHoles
   if (typeof x.aiUpscale === 'boolean') out.aiUpscale = x.aiUpscale
   if (typeof x.fineDetail === 'boolean') out.fineDetail = x.fineDetail
   if (typeof x.deblur === 'boolean') out.deblur = x.deblur

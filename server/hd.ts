@@ -100,6 +100,7 @@ export function cleanSettings(raw: unknown): Settings | null {
     strokeWidth: num(s.strokeWidth, 0, 64, 0),
     merge,
     removeBackground: false,
+    ignoreHoles: false,
     aiUpscale: false,
     fineDetail: false,
     // Remove blur holds many full-size planes at once: too much at HD's sizes.

@@ -36,7 +36,7 @@ export class PrepClient {
     return worker
   }
 
-  prepare(rgba: Uint8ClampedArray, width: number, height: number, steps: { background: boolean; upscale: boolean; text: boolean }, progress: (stage: PrepStage, done: number, total: number) => void) {
+  prepare(rgba: Uint8ClampedArray, width: number, height: number, steps: { background: boolean; ignoreHoles: boolean; upscale: boolean; text: boolean }, progress: (stage: PrepStage, done: number, total: number) => void) {
     // Anything still running is for an older request: stop it rather than wait.
     if (this.pending) this.stop()
     return new Promise<Prepared | Error | null>((resolve) => {

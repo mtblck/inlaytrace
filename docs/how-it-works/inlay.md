@@ -56,7 +56,10 @@ color rather than taking the paper's.
   paper it mostly touches, so the stroke dissolved. In flat art a speck at
   least 0.25 from every color around it (a letter, a dot) is a shape and
   stays, from an eighth of the speck size up (at least 6 px), so raising the
-  setting still clears it.
+  setting still clears it. On photos the same holds from 0.2, for a spot that
+  touches no transparency and isn't a blend of two of its neighbors, and a
+  speck-sized group of specks is first gathered into its core's color: the
+  glint in an eye is a core in a ring of blend, and went speck by speck.
 - **Shades of one color:** two palette colors that are nearly the same and
   blotched into each other, region by region, become whichever is nearer the
   region's mean (noise splits one shade between them). On photos (Poster)

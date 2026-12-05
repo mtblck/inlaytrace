@@ -135,3 +135,37 @@ describe('Keep painted outlines', () => {
     expect(kept.has('#dc2832')).toBe(true)
   })
 })
+
+describe('a large pale fill beside the page (the jay’s belly)', () => {
+  // A cream page, an off-white belly 0.05 from it, and more small colours than the cap holds.
+  const width = 200
+  const height = 120
+  const SMALL: [number, number, number][] = [
+    [9, 20, 44],
+    [81, 126, 187],
+    [41, 74, 158],
+    [130, 132, 139],
+    [149, 195, 229],
+    [129, 84, 59],
+    [196, 197, 197],
+    [14, 46, 93],
+    [200, 60, 60],
+  ]
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const belly = x >= 20 && x < 60 && y >= 20 && y < 60
+      const k = y >= 80 && y < 100 && x >= 10 && x < 190 ? Math.floor((x - 10) / 20) : -1
+      data.set([...(belly ? [233, 230, 225] : k >= 0 ? SMALL[k] : [252, 249, 242]), 255], (y * width + x) * 4)
+    }
+
+  it('is a colour of its own at any cap, ahead of smaller details', () => {
+    for (const colors of [4, 8, 10]) expect(peakPalette(data, colors, { width })).toContain('#e9e6e1')
+  })
+
+  it('so the belly never traces as a tint added later', () => {
+    const fills = (colors: number) => trace({ data, width, height }, { preset: 'logo', colors }).paths.map((p) => p.fill)
+    expect(fills(8)).toContain('#e9e6e1')
+    expect(fills(10)).toContain('#e9e6e1')
+  })
+})

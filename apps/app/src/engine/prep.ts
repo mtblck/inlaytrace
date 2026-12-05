@@ -17,9 +17,10 @@ import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 import { maskFrom, u2Input, upscaleTiles } from './prepCore'
 import { loadFonts } from './text/fonts'
 import { matchText, rebackground, type TextRun } from './text/match'
+import { cutoutAlpha, fillHoles } from './cutout'
 import { initOcr, readText } from './text/ocr'
 
-export type PrepRequest = { type: 'prep'; id: number; rgba: ArrayBuffer; width: number; height: number; background: boolean; upscale: boolean; text: boolean }
+export type PrepRequest = { type: 'prep'; id: number; rgba: ArrayBuffer; width: number; height: number; background: boolean; ignoreHoles: boolean; upscale: boolean; text: boolean }
 export type PrepStage = 'runtime' | 'background' | 'upscale' | 'textData' | 'text'
 export type PrepResponse =
   | { type: 'progress'; id: number; stage: PrepStage; done: number; total: number }
@@ -87,7 +88,7 @@ self.onmessage = async (event: MessageEvent<PrepRequest>) => {
     // Before the mask, which can take text for background.
     const text = req.text ? await recogniseText(rgba, width, height, req.id) : []
     if (mask) {
-      const alpha = await resizeGray(mask.data, mask.width, mask.height, width, height)
+      const alpha = await cutout(rgba, width, height, mask, req.ignoreHoles)
       for (let i = 0; i < width * height; i++) rgba[i * 4 + 3] = Math.min(rgba[i * 4 + 3], alpha[i])
       // Painting text out then uses the background as masked, often transparent.
       rebackground(rgba, width, height, text)
@@ -118,6 +119,18 @@ async function removeBackground(rgba: Uint8ClampedArray, width: number, height: 
   const small = await resize(opaque, width, height, U2, U2)
   const out = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', u2Input(small, U2), [1, 3, U2, U2]) })
   return { data: maskFrom(out[s.outputNames[0]].data as Float32Array), width: U2, height: U2 }
+}
+
+/**
+ * The alpha that removes the background (cutout.ts). On a flat background its
+ * colour draws the edge and the mask settles the doubtful areas; otherwise
+ * the mask is the alpha, with its holes filled when asked.
+ */
+async function cutout(rgba: Uint8ClampedArray, width: number, height: number, mask: { data: Uint8ClampedArray; width: number; height: number }, ignoreHoles: boolean) {
+  const flat = cutoutAlpha(rgba, width, height, mask, ignoreHoles)
+  if (flat) return flat
+  const alpha = await resizeGray(mask.data, mask.width, mask.height, width, height)
+  return ignoreHoles ? fillHoles(alpha, width, height) : alpha
 }
 
 // ---- Upscaling --------------------------------------------------------------------

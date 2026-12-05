@@ -71,6 +71,11 @@ Given the image's width, `peakPalette` counts flat pixels per bin, then:
 - a blend of two picked colors that is almost never flat (under 5% of its
   pixels) is an edge and is left out, at any share under 2% (above that,
   1 px rules and dithered fills, never flat either, are colors of their own);
+- a pale color (lightness 0.85 or more) flat over 0.3% of the image is picked
+  in its turn even under 0.07 from a picked one, if 0.02 from all of them: a
+  jay's off-white belly, the image's third color and 0.05 from its cream page,
+  otherwise waited for a spare slot with the tints below, and traced as the
+  page or as whichever pale color had been added;
 - spare slots go first to close fills: flat colors left out for being under
   0.07 from a picked one. A truck logo's neutral-gray grille bars and tire
   treads were 0.057 from its blue-gray cab, so they traced as the cab, smeared
