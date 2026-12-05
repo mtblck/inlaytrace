@@ -9,6 +9,7 @@
  */
 import { Fragment, useSyncExternalStore, type ReactNode } from 'react'
 import type { Tool } from './Canvas'
+import { usePersisted } from '../lib/persisted'
 
 export type WorkMode = 'clean' | 'trace' | 'edit'
 
@@ -128,35 +129,56 @@ export const CLEAN_TOOLS = (removeBackground: boolean): RailTool<keyof typeof CL
 /**
  * The tool rail: the mode's tools, on a wide screen a box floating over the
  * canvas's top left corner, so the canvas keeps its size when the mode changes.
- * Undo and Redo sit in the mode bar above it.
+ * Its last button folds it to icons only (remembered in this browser, for every
+ * mode). Undo and Redo sit in the mode bar above it.
  */
 export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; onTool: (t: T) => void }) {
-  const btn = 'flex size-8 items-center justify-center rounded-md disabled:cursor-not-allowed disabled:text-ink-faint lg:h-9 lg:w-full lg:justify-start lg:gap-2.5 lg:px-2.5'
+  const [box, setBox] = usePersisted('inlay:tool-box', { slim: false })
+  const slim = box.slim
+  const btn = `flex size-8 items-center justify-center rounded-md disabled:cursor-not-allowed disabled:text-ink-faint lg:h-9 ${slim ? 'lg:w-9' : 'lg:w-full lg:justify-start lg:gap-2.5 lg:px-2.5'}`
   return (
-    <div className="flex shrink-0 items-center gap-1 lg:absolute lg:top-3 lg:left-3 lg:z-20 lg:max-h-[calc(100%-1.5rem)] lg:w-[168px] lg:flex-col lg:items-stretch lg:overflow-y-auto lg:rounded-lg lg:border lg:border-rule lg:bg-paper lg:p-1.5 lg:shadow-md" data-rail="">
+    <div
+      className={`flex shrink-0 items-center gap-1 lg:absolute lg:top-3 lg:left-3 lg:z-20 lg:max-h-[calc(100%-1.5rem)] ${slim ? '' : 'lg:w-[168px]'} lg:flex-col lg:items-stretch lg:overflow-y-auto lg:rounded-lg lg:border lg:border-rule lg:bg-paper lg:p-1.5 lg:shadow-md`}
+      data-rail=""
+      data-slim={slim ? '' : undefined}
+    >
       <div role="radiogroup" aria-label="Tool" className="flex gap-1 lg:flex-col">
         {p.tools.map((t) => (
           <Fragment key={t.id}>
             <button
-            role="radio"
-            aria-checked={p.tool === t.id}
-            aria-keyshortcuts={t.key}
-            title={t.disabled ?? `${t.label} (${t.key})`}
-            disabled={!!t.disabled}
-            onClick={() => p.onTool(t.id)}
-            className={`${btn} ${p.tool === t.id ? 'bg-accent-dim text-accent' : 'text-ink-muted hover:bg-paper-sunk hover:text-ink'}`}
-          >
-            {t.icon}
-            {/* Named by text, not aria-label, so it stays apart from the canvas's "Nodes" overlay checkbox for label lookups.
-                On a wide screen the name shows beside the icon, with the tool's key at the right. */}
-            <span className="sr-only lg:not-sr-only lg:flex-1 lg:truncate lg:text-left lg:text-[13px] lg:font-medium">{t.label}</span>
-            {/* The key as generated content, so it stays out of the button's name and text. */}
-            <span aria-hidden="true" data-key={t.key} className="hidden font-mono text-[11px] text-ink-faint after:content-[attr(data-key)] lg:inline" />
+              role="radio"
+              aria-checked={p.tool === t.id}
+              aria-keyshortcuts={t.key}
+              title={t.disabled ?? `${t.label} (${t.key})`}
+              disabled={!!t.disabled}
+              onClick={() => p.onTool(t.id)}
+              className={`${btn} ${p.tool === t.id ? 'bg-accent-dim text-accent' : 'text-ink-muted hover:bg-paper-sunk hover:text-ink'}`}
+            >
+              {t.icon}
+              {/* Named by text, not aria-label, so it stays apart from the canvas's "Nodes" overlay checkbox for label lookups.
+                  On a wide screen the name shows beside the icon, with the tool's key at the right, unless the box is folded. */}
+              <span className={slim ? 'sr-only' : 'sr-only lg:not-sr-only lg:flex-1 lg:truncate lg:text-left lg:text-[13px] lg:font-medium'}>{t.label}</span>
+              {/* The key as generated content, so it stays out of the button's name and text. */}
+              {!slim && <span aria-hidden="true" data-key={t.key} className="hidden font-mono text-[11px] text-ink-faint after:content-[attr(data-key)] lg:inline" />}
             </button>
             {t.groupEnd && <span aria-hidden="true" className="w-px self-stretch bg-rule lg:my-0.5 lg:h-px lg:w-auto" data-rail-divider="" />}
           </Fragment>
         ))}
       </div>
+      <span aria-hidden="true" className="hidden bg-rule lg:my-0.5 lg:block lg:h-px" />
+      <button
+        type="button"
+        aria-expanded={!slim}
+        title={slim ? 'Show tool names' : 'Icons only'}
+        onClick={() => setBox({ slim: !slim })}
+        className={`${btn} hidden text-ink-faint hover:bg-paper-sunk hover:text-ink lg:flex`}
+        data-rail-fold=""
+      >
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${slim ? 'rotate-180' : ''}`}>
+          <path d="M8 4L4 8l4 4M12 4L8 8l4 4" />
+        </svg>
+        <span className={slim ? 'sr-only' : 'flex-1 text-left text-[13px]'}>{slim ? 'Show tool names' : 'Icons only'}</span>
+      </button>
     </div>
   )
 }

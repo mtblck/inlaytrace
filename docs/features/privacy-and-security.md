@@ -41,7 +41,7 @@ under the file name appears once it's saved. *Start over* (beside *Replace*)
 asks, then deletes it; so does clearing this site's data in your browser. A
 private window keeps nothing after it closes. Saved data is checked on the
 way back in, like everything else that becomes markup.
-Your light/dark theme, overlay colors and which panel rows are open are kept in localStorage. The app's
+Your light/dark theme, overlay colors, which panel rows are open and whether the tool box shows names are kept in localStorage. The app's
 own files (not your images) are cached by its service worker, so it works
 offline; see [Install and offline](install-and-offline.md).
 
