@@ -1,8 +1,8 @@
 ---
 /**
- * The fox as the app's Sticker switch makes it: the package's sticker() backing
- * (white, following the art), the art, and the magenta cut line on top, as
- * the downloaded SVG draws them (src/data/art.json, scripts/site-art.mjs).
+ * The skater as the app's Sticker switch makes it: the package's sticker()
+ * backing (white, following the art), the art, and the magenta cut line on
+ * top, as the downloaded SVG draws them (src/data/art.json, scripts/site-art.mjs).
  */
 import art from '../data/art.json'
 
@@ -15,7 +15,7 @@ const pad = 6
 const view = `${s.box.x - pad} ${s.box.y - pad} ${s.box.width + pad * 2} ${s.box.height + pad * 2}`
 ---
 
-<svg class={className} viewBox={view} role="img" aria-label="A fox traced by Inlay as a sticker: a white backing around the art, with a magenta cut line">
+<svg class={className} viewBox={view} role="img" aria-label="A roller skater traced by Inlay as a sticker: a white backing around the art, with a magenta cut line">
   <path d={s.backing.d} fill={s.backing.fill} />
   {s.art.map((p) => <path d={p.d} fill={p.fill} />)}
   {s.cutLine && <path d={s.cutLine} fill="none" stroke="#ec008c" stroke-width="2" vector-effect="non-scaling-stroke" />}
