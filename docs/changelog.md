@@ -12,6 +12,13 @@ the next release are in [`.changeset/`](../.changeset/); the
 
 <!-- Written by scripts/changelog.mjs from packages/inlay/CHANGELOG.md: edit that (or the changesets), not this. -->
 
+## 0.7.0
+
+### Minor Changes
+
+- Two fixes found on a flat illustration of a blue jay. `poster` keeps a small spot that stands out from what's around it, such as the glint in an eye: at 1024 px and under, a 7 × 9 px glint dissolved speck by speck into the eye. And `logo`, `illustration` and `outline` give a large pale fill beside the page its own color at any `colors`: an off-white belly, the image's third color, traced as the page at 8 colors and as a pale blue at 10.
+- New `linesOnly` option for `lineart` and `centerline`: only the lines of a drawing in color, not its dark areas. Line art splits by lightness, so a painted drawing's shadows and dark fills came out as solid ink. With `linesOnly`, ink is what's darker than both of its sides (a black-hat filter), at a radius measured from the image's own line width, and each line is cut at half its depth so it keeps its drawn width. On a painted pot and two mugs, Line art went from three black silhouettes to the outlines alone. The width is one for the whole image, so a line much bolder than the rest can drop out. Off by default; it adds about 0.4 s at 1024 px and 0.8 s at 2048.
+
 ## 0.6.2
 
 ### Patch Changes
