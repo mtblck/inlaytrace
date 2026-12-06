@@ -38,6 +38,10 @@ edge between two colors is traced once and shared by both shapes, so they fit
 together exactly, like inlaid wood: no gaps, no overlaps, no slivers when you
 recolor, cut or print one color at a time.
 
+<p align="center">
+  <img src=".github/readme/shared-edges.gif" alt="Recoloring the traced Blue jay's navy and two blues to yellow, green and orange: every shape keeps meeting its neighbors exactly, with no gaps or slivers, and the path outlines show each edge drawn once" width="720">
+</p>
+
 - **Shared edges.** Each color boundary is fitted once and used by both
   neighbors ([how it works](docs/how-it-works/inlay.md)).
 - **Seven presets**: Logo, Illustration, Outline art, Line art, Centerline,
@@ -52,6 +56,10 @@ recolor, cut or print one color at a time.
 **In the browser:** [open the app](https://inlaytrace.com/app/), drop in an
 image or pick a sample, and download the SVG. A guided trace walks you through
 the settings if you're not sure which to use.
+
+<p align="center">
+  <img src=".github/readme/compare.gif" alt="Dragging the split handle across the traced Blue jay sample: the original image on the left side of the handle and the SVG on the right line up" width="640">
+</p>
 
 **From the command line** (Node 20+; PNG out of the box, other formats with
 [`sharp`](https://sharp.pixelplumbing.com/) installed beside it):
