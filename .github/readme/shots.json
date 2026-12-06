@@ -1,0 +1,144 @@
+{
+  "url": "http://localhost:5173",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "scale": 2,
+  "theme": "light",
+  "shots": [
+    {
+      "name": "compare",
+      "alt": "Dragging the split handle across the traced Blue jay sample: the original image on the left side of the handle and the SVG on the right line up",
+      "setup": [
+        {
+          "goto": "/app/"
+        },
+        {
+          "click": "button:has-text('Try a sample')",
+          "wait": 600
+        },
+        {
+          "click": "button:has-text('Blue jay')"
+        },
+        {
+          "waitFor": "text=/Traced in [0-9,]+ ms/"
+        },
+        {
+          "wait": 800
+        }
+      ],
+      "crop": {
+        "x": 150,
+        "y": 230,
+        "width": 640,
+        "height": 400
+      },
+      "pad": 0,
+      "width": 1280,
+      "steps": [
+        {
+          "drag": "[role=slider]",
+          "dx": -200,
+          "steps": 40,
+          "wait": 500
+        },
+        {
+          "drag": "[role=slider]",
+          "dx": 400,
+          "steps": 60,
+          "wait": 500
+        },
+        {
+          "drag": "[role=slider]",
+          "dx": -200,
+          "steps": 40
+        }
+      ],
+      "hold": 900
+    },
+    {
+      "name": "shared-edges",
+      "alt": "Recoloring the traced Blue jay's navy and two blues to yellow, green and orange: every shape keeps meeting its neighbors exactly, with no gaps or slivers, and the path outlines show each edge drawn once",
+      "setup": [
+        {
+          "goto": "/app/"
+        },
+        {
+          "click": "button:has-text('Try a sample')",
+          "wait": 600
+        },
+        {
+          "click": "button:has-text('Blue jay')"
+        },
+        {
+          "waitFor": "text=/Traced in [0-9,]+ ms/"
+        },
+        {
+          "click": "text=\"Edit\"",
+          "wait": 800
+        },
+        {
+          "click": "button:has-text('Icons only')"
+        },
+        {
+          "click": "button:has-text('Colors (8)')",
+          "wait": 400
+        },
+        {
+          "click": "[aria-label='Zoom in']"
+        },
+        {
+          "click": "[aria-label='Zoom in']",
+          "wait": 800
+        }
+      ],
+      "crop": {
+        "x": 0,
+        "y": 108,
+        "width": 940,
+        "height": 640
+      },
+      "pad": 0,
+      "width": 1280,
+      "steps": [
+        {
+          "fill": "[data-ink='#09152d'] input[type=color]",
+          "value": "#f2c230",
+          "wait": 700
+        },
+        {
+          "fill": "[data-ink='#294a9e'] input[type=color]",
+          "value": "#23614c",
+          "wait": 700
+        },
+        {
+          "fill": "[data-ink='#517fbb'] input[type=color]",
+          "value": "#d9532d",
+          "wait": 900
+        },
+        {
+          "click": "label:has-text('Paths')",
+          "wait": 1400
+        },
+        {
+          "click": "label:has-text('Paths')",
+          "wait": 300
+        },
+        {
+          "fill": "[data-ink='#09152d'] input[type=color]",
+          "value": "#09152d"
+        },
+        {
+          "fill": "[data-ink='#294a9e'] input[type=color]",
+          "value": "#294a9e"
+        },
+        {
+          "fill": "[data-ink='#517fbb'] input[type=color]",
+          "value": "#517fbb"
+        }
+      ],
+      "hold": 700
+    }
+  ]
+}
