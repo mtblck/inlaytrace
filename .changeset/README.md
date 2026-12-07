@@ -19,7 +19,6 @@ release as written (`changelog.mjs` here formats it).
 
 To release: `npm run version-packages` on a branch (it runs `changeset
 version`, which bumps `packages/inlay/package.json` and writes
-`packages/inlay/CHANGELOG.md`, copies it to `docs/changelog.md` and the root
-`CHANGELOG.md`, then updates
+`packages/inlay/CHANGELOG.md`, copies it to the root `CHANGELOG.md`, then updates
 the lockfile to match), and merge that PR. Merging it publishes: the release workflow publishes any version
 that isn't on npm yet, tags it and makes the GitHub release (see CONTRIBUTING).

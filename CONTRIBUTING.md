@@ -79,8 +79,8 @@ The package versions with [Changesets](.changeset/README.md):
    breaking change, plus a line for the changelog.
 2. To release, a PR runs `npm run version-packages`, which bumps the version,
    writes `packages/inlay/CHANGELOG.md` from the changesets, copies it to
-   [`docs/changelog.md`](docs/changelog.md) and [`CHANGELOG.md`](CHANGELOG.md)
-   and updates the lockfile.
+   the root [`CHANGELOG.md`](CHANGELOG.md) (the docs site's Changelog page is
+   made from that) and updates the lockfile.
 3. Merging it is the release: `.github/workflows/release.yml` builds, tests
    and checks the package, publishes any version npm doesn't have yet through
    npm trusted publishing with provenance, tags it `inlaytrace@x.y.z` and makes
