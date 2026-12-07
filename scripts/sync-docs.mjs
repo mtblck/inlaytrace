@@ -16,6 +16,9 @@
  *    docs/adr/ are left out, and so is anything between <!-- site:hide --> and
  *    <!-- /site:hide --> (notes for the board that don't belong on the public site).
  *
+ * The root CHANGELOG.md (written by scripts/changelog.mjs) becomes the
+ * Changelog page, /docs/changelog/, as if it were docs/changelog.md.
+ *
  * Boards' `public:` frontmatter isn't consulted: that decides what anonymous
  * visitors see on the board. Everything synced here is published on the site.
  */
@@ -34,6 +37,13 @@ const walk = (dir) => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).is
 const files = walk(src)
   .map((f) => relative(src, f).split('\\').join('/'))
   .filter((f) => !INTERNAL.has(f) && !f.startsWith('adr/'))
+// The root changelog, read as if it sat in docs/: its links rewritten to match.
+const CHANGELOG = 'changelog.md'
+files.push(CHANGELOG)
+const read = (rel) =>
+  rel === CHANGELOG
+    ? '---\norder: 41\n---\n\n' + readFileSync(join(root, 'CHANGELOG.md'), 'utf8').replace(/\]\((?!https?:|mailto:|#|\/)(docs\/)?([^)\s]+)\)/g, (all, inDocs, target) => `](${inDocs ? '' : '../'}${target})`)
+    : readFileSync(join(src, rel), 'utf8')
 const isParent = (rel) => existsSync(join(src, rel.replace(/\.md$/, ''))) && statSync(join(src, rel.replace(/\.md$/, ''))).isDirectory()
 /** docs-relative path → site URL. */
 const urlOf = (rel) => `/docs/${rel.replace(/\.md$/, '').replace(/(^|\/)index$/, '')}/`
@@ -42,7 +52,7 @@ const outOf = (rel) => join(out, isParent(rel) ? rel.replace(/\.md$/, '/index.md
 
 rmSync(out, { recursive: true, force: true })
 for (const rel of files) {
-  let text = readFileSync(join(src, rel), 'utf8')
+  let text = read(rel)
   // Frontmatter.
   let fm = {}
   const m = text.match(/^---\n([\s\S]*?)\n---\n/)
@@ -61,7 +71,8 @@ for (const rel of files) {
   // Links.
   const here = posix.dirname(rel)
   text = text.replace(/\]\((?!https?:|mailto:|#|\/)([^)\s]+?)(#[^)\s]*)?\)/g, (all, target, hash = '') => {
-    const resolved = posix.normalize(posix.join(here, target))
+    let resolved = posix.normalize(posix.join(here, target))
+    if (resolved === '../CHANGELOG.md') resolved = CHANGELOG
     if (resolved.endsWith('.md') && !resolved.startsWith('..') && files.includes(resolved)) return `](${urlOf(resolved)}${hash})`
     if (resolved.endsWith('.md') && INTERNAL.has(resolved)) return `](${REPO}/docs/${resolved}${hash})`
     // Elsewhere in the repo (README, packages, scripts): on GitHub.

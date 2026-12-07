@@ -21,7 +21,7 @@
 <p align="center">
   <a href="https://inlaytrace.com/app/"><strong>Open the app</strong></a> ·
   <a href="https://inlaytrace.com/docs/">Docs</a> ·
-  <a href="docs/changelog.md">Changelog</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
   <a href="docs/roadmap.md">Roadmap</a>
 </p>
 
@@ -113,7 +113,7 @@ Vector Magic, Illustrator, Inkscape and SVGcode.
 
 The app is free and live at [inlaytrace.com/app](https://inlaytrace.com/app/).
 The package is 0.x while its API settles: a minor version may change the API,
-and the [package changelog](packages/inlay/CHANGELOG.md) says how. Releases are
+and the [changelog](CHANGELOG.md) says how. Releases are
 published from this repo's release workflow with npm provenance. The
 [versioning policy](docs/package.md#versions) covers what changes after 1.0.
 
