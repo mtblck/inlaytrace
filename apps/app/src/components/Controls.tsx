@@ -292,7 +292,9 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, measured
                   ? p === 'photo'
                     ? 'Shapes sit on top of each other, which hides the seams between a photo’s bands.'
                     : 'Shapes sit on top of each other, each drawn whole, even where another hides it.'
-                  : 'Neighbors share one edge, traced once, and no shape overlaps another. Use for vinyl cutting and screen print layers.'}
+                  : p === 'photo'
+                    ? 'Neighbors share one edge, traced once, and no shape overlaps another. Use for vinyl cutting and screen print layers.'
+                    : 'Neighbors share one edge, traced once, and no shape overlaps another. The background is one whole shape underneath. Use for vinyl cutting and screen print layers.'}
               </p>
             </div>
           )}

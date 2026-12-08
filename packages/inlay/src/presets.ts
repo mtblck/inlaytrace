@@ -40,6 +40,8 @@ export type TraceOptions = {
   shapes?: boolean
   /** Shapes drawn whole, in layers, instead of cut out to tile. Off in every preset but Poster: cut out, each edge is traced once and shared by the shapes either side; stacking hides a photo's seams. */
   layers?: boolean
+  /** Logo, Illustration and Outline art, cut out (not `layers`): the background, the one shape that holds all the others, is written whole and painted first, without the holes the others sit in. On unless false; holes onto transparency always stay. */
+  wholeBackground?: boolean
   /** Thin drawn lines as stroked paths (Outline art). */
   strokes?: boolean
   /** Soft shading as gradient fills (on in Illustration and Outline art). Off with your own `palette`, whose colours a gradient would leave. */
@@ -217,6 +219,7 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
     shapes: !!o.shapes && !pixels,
     pixels,
     stacked: !pixels && !!o.layers,
+    wholeBackground: !pixels && picker === 'peak' && !o.layers && o.wholeBackground !== false,
     // Poster's clusters get a photo's clean-up; flat art's real colours get flat art's.
     photo: picker === 'quantize',
     strokes: !!o.strokes && !pixels && picker !== 'quantize',

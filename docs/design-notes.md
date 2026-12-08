@@ -1131,6 +1131,21 @@ hundreds off), and the search gave up 0.1 KB over. It now counts fewer colors
 from the number the trace drew, not the look's cap, and when no move saves it
 goes on from the smallest.
 
+**The background is written whole (Dec 2026).** Cut out, every edge is in the
+file twice, once for the shape on each side, and the background is the worst
+of it: a path with a hole for every shape on it. Now, in Logo, Illustration and
+Outline art, the one shape whose outline holds all the others is written
+without those holes and painted first; the others are cut out as before and
+still tile, so nothing shows through and nothing else overlaps. A hole with
+transparency in it stays. `wholeBackground: false` cuts the background out
+too, for a base layer that must have the holes.
+
+On the benchmark that is 10,432 to 9,785 anchor points at the same 98.04%.
+Stacked would reach 9,384: the rest is shapes nested inside other shapes (a
+badge's letters in its disc), which stay cut out because a cutter weeds them.
+Our own fixtures draw the same pixels with 30 to 45% fewer nodes where the
+art sits on a plain background (the outline illustration 313 to 213).
+
 `--set` passes trace options to every image and `--look` forces one look, for
 trying a change; `--out` keeps the SVGs. Like `score`, it is a referee for
 tracer and fitter changes, not a test: it needs the network once, so CI
