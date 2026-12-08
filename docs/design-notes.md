@@ -1173,6 +1173,32 @@ What did not pay: letting a joined curve turn further than a quarter turn
 edge passes straight through, which are nearly all in the still life (about
 360 nodes) and need the three edges refitted together.
 
+**True arcs on round stretches (Dec 2026).** The plan was an arc stage that would save a fifth of the points. Measured
+inside the fitter on the benchmark, it doesn't: when each arc must leave and
+arrive along its neighbors' directions (so no kink shows), one arc replaces
+two or more cubics for only 2 to 6% of curve pieces. A cubic bends more freely
+than an arc, so one cubic often covers what takes several arcs. The earlier
+19 to 28% estimate refitted finished outlines with kinks allowed and extra
+tolerance on top.
+
+What arcs are good for is exactness. About a fifth of the cubics the fit
+draws are round within tolerance, each a little off round in its own way.
+After the join pass, wherever a circle's arc from one node to a later one
+stays within tolerance of the outline and within 2° of the directions the
+curves either side were fitted with (a run's own ends, at corners and
+junctions, are free), those pieces become that arc: one cubic per quarter
+turn with the standard arc handles, off a true circle by under 0.03% of its
+radius. The export's SVGO pass saves such cubics as `A` commands. Bends under
+15° stay as they were, and an arc never takes more pieces than the cubics it
+replaces.
+
+On the benchmark: 9,115 to 9,033 anchor points at the same 98.00%, and 777
+`A` commands in the exported files where there were 159. On our own clean
+fixtures it does more, because round things there are round: the sample badge
+goes from 160 to 146 nodes in Logo and from 0.55% to 0.49% wrong pixels, the
+overlap fixture from 0.17% to 0.12%, and no fixture is worse by more than 0.01
+points.
+
 `--set` passes trace options to every image and `--look` forces one look, for
 trying a change; `--out` keeps the SVGs. Like `score`, it is a referee for
 tracer and fitter changes, not a test: it needs the network once, so CI
