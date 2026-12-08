@@ -432,8 +432,9 @@ alone make bands of close tints in a photo palette look hard. Each shade is
 then fitted in closed form, in sRGB as SVG draws it: each channel as a plane
 for a linear gradient (the planes' main direction is its axis), and the
 color's main component as a + bx + cy + d(x² + y²) for a radial one, whose
-vertex is the center, refined by Gauss–Newton; then up to five evenly
-spaced stops along the axis or the radius, as few as come within a level of
+vertex is the center, refined by Gauss–Newton; then up to five
+stops along the axis or the radius (evenly spaced at first; see "Stops where
+the color turns" below), as few as come within a level of
 the best. It is kept when it at least halves a flat color's error and is no
 more than 10% worse than the bands; a neighboring region the gradient draws
 at least as well as its own color then joins (a band whose edge was too
@@ -1358,3 +1359,22 @@ with nothing new skips its pass over the pixels; a group of 1,200 sampled
 pixels or more is first fitted on a quarter of them and dropped if that is
 30% past the limits (most groups in a photo are no gradient at all); and the
 oval is searched for on at most 800 pixels, its stops then fitted on all.
+
+**Stops where the color turns.** A gradient's stops were evenly spaced, two
+to five of them. A brand gradient's are not (our four-stop tile has them at
+0, 35, 70 and 100%), so each turn fell between two stops and was drawn about
+ten levels wrong on both sides of it. Logo's wide bands hid that; Poster's 25
+narrow ones did not: some band was always drawn worse than its own flat
+color, and the tile stayed in bands (1,351 nodes). Now each inner stop moves,
+by a step that halves down to 1%, to where the pixels are drawn best, and
+stays there only if that cuts the squared error by a fifth. Stops never come
+closer than 20% of the gradient's length: closer, and two stops draw a hard
+edge as a steep fade, which is how a face was smeared into the shadow beside
+it in a test. How many stops, and where, is settled on the pixels binned in
+64 steps along the gradient, and the pixels themselves are fitted once
+rather than once for each count, so the search is a little faster than it
+was (`score:photos`, gradients row: 1,371 ms before and 1,223 after, same
+session). On the four-stop fixture Poster goes from 1,351 nodes and 29 paths
+to 46 and 5, and the shade is 0.5 to 0.6 levels off in every look, from 2.6
+to 3.2. Nothing else in `npm run score` moves but the glossy icon's shade
+(1.7 to 1.2 in Logo); photos go from 9.09 to 9.07.

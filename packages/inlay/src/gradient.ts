@@ -16,7 +16,7 @@
  *  - radial: the colour's main component as a + bx + cy + d(x² + y²), whose
  *    vertex is the centre, refined as a + k·r by Gauss–Newton.
  * Along the axis (or the radius), each channel is then piecewise linear
- * between a few evenly spaced stops, as few as fit.
+ * between a few stops, as few as fit, placed where the colour turns.
  */
 import { hexToRgb, oklab, toHex, type Rgb } from './palette'
 
@@ -85,6 +85,13 @@ const OVAL_SAMPLE = 800
 const SAMPLE = 4000
 /** Weight of the tie between neighbouring stops: next to nothing beside a pixel's weight of 1. */
 const TIE = 1e-3
+/** The search for a stop's place: pixels binned this finely along the gradient… */
+const BINS = 64
+/** …stops moved by steps down to this, never closer together than `STOP_GAP`… */
+const STOP_STEP = 0.01
+const STOP_GAP = 0.2
+/** …and kept only if the binned error (sum of squares) falls below this share of the even stops'. */
+const STOP_GAIN = 0.8
 /** Most stops along a gradient. */
 const MAX_STOPS = 5
 
@@ -679,8 +686,11 @@ function fitOval(xs: number[], ys: number[], cs: Rgb[]) {
 }
 
 /**
- * Colour as a function of t: piecewise linear between evenly spaced stops
- * from the least t to the greatest, as few as come within a level of the most.
+ * Colour as a function of t: piecewise linear between stops from the least t
+ * to the greatest, as few as come within a level of the most. The stops start
+ * evenly spaced, and those between the ends then move to where the colour
+ * turns (a brand gradient's stops are rarely even, and a turn between two
+ * stops is drawn a little wrong on both sides of it).
  * Offsets run 0–1 over [t0, t1]. With `from`, t0 is at least that.
  */
 function fitRamp(t: number[], cs: Rgb[], from = -Infinity) {
@@ -692,19 +702,33 @@ function fitRamp(t: number[], cs: Rgb[], from = -Infinity) {
   }
   t0 = Math.max(from, t0)
   if (!(t1 > t0)) return null
-  const fits: { stops: GradientStop[]; rms: number }[] = []
-  for (let m = 2; m <= MAX_STOPS; m++) {
-    const at = (tj: number) => Math.min(m - 1, Math.max(0, ((tj - t0) / (t1 - t0)) * (m - 1)))
+  const us = t.map((tj) => Math.min(1, Math.max(0, (tj - t0) / (t1 - t0))))
+  // The same pixels in bins along t: how many stops, and where, is settled on those, and the pixels are fitted once.
+  const bins = Array.from({ length: BINS }, () => [0, 0, 0, 0, 0])
+  us.forEach((u, j) => {
+    const bin = bins[Math.min(BINS - 1, Math.floor(u * BINS))]
+    bin[0]++
+    bin[1] += u
+    for (let k = 0; k < 3; k++) bin[2 + k] += cs[j][k]
+  })
+  const filled = bins.filter((bin) => bin[0] > 0)
+  const binU = filled.map((bin) => bin[1] / bin[0])
+  const binC = filled.map((bin) => [bin[2] / bin[0], bin[3] / bin[0], bin[4] / bin[0]] as Rgb)
+  const binW = filled.map((bin) => Math.sqrt(bin[0]))
+  /** The stops' colours at these offsets, by least squares, and how far off the pixels they leave it (sum of squares). */
+  const solve = (offsets: number[], u: number[], c: Rgb[], weight?: number[]) => {
+    const m = offsets.length
     // Hat functions: each pixel is a mix of the two stops around it.
-    const rows = t.map((tj) => {
-      const p = at(tj)
-      const i = Math.min(m - 2, Math.floor(p))
-      const f = p - i
+    const hats = u.map((uj) => {
+      let i = 0
+      while (i < m - 2 && uj > offsets[i + 1]) i++
+      const f = Math.min(1, Math.max(0, (uj - offsets[i]) / (offsets[i + 1] - offsets[i])))
       const row = new Array<number>(m).fill(0)
       row[i] = 1 - f
       row[i + 1] = f
       return row
     })
+    const wt = (j: number) => (weight ? weight[j] : 1)
     // A light tie between neighbouring stops, so a stop no pixel reaches takes its neighbours' colour.
     const ties = Array.from({ length: m - 1 }, (_, i) => {
       const row = new Array<number>(m).fill(0)
@@ -712,21 +736,48 @@ function fitRamp(t: number[], cs: Rgb[], from = -Infinity) {
       row[i + 1] = -TIE
       return row
     })
-    const chans = [0, 1, 2].map((k) =>
-      leastSquares(
-        [...rows, ...ties],
-        [...cs.map((c) => c[k]), ...ties.map(() => 0)],
-      ),
-    )
-    if (chans.some((c) => !c)) continue
-    const colorAt = (row: number[]): Rgb => [0, 1, 2].map((k) => clamp(row.reduce((s, v, i) => s + v * chans[k]![i], 0))) as Rgb
-    const stopColors = Array.from({ length: m }, (_, i) => [0, 1, 2].map((k) => clamp(chans[k]![i])) as Rgb)
-    const rms = Math.sqrt(rows.reduce((s, row, j) => s + dist2(colorAt(row), cs[j]), 0) / t.length)
-    fits.push({ stops: stopColors.map((c, i) => ({ offset: round(i / (m - 1), 3), color: toHex(c) })), rms })
+    const rows = weight ? hats.map((row, j) => row.map((v) => v * weight[j])) : hats
+    const chans = [0, 1, 2].map((k) => leastSquares([...rows, ...ties], [...c.map((cj, j) => cj[k] * wt(j)), ...ties.map(() => 0)]))
+    if (chans.some((ch) => !ch)) return null
+    let sum = 0
+    hats.forEach((row, j) => {
+      for (let k = 0; k < 3; k++) sum += (wt(j) * (clamp(row.reduce((t, v, i) => t + v * chans[k]![i], 0)) - c[j][k])) ** 2
+    })
+    return { colors: Array.from({ length: m }, (_, i) => [0, 1, 2].map((k) => clamp(chans[k]![i])) as Rgb), sum }
+  }
+  // What the bins leave out: how far each pixel is from its own bin's colour.
+  let within = 0
+  for (const c of cs) within += c[0] ** 2 + c[1] ** 2 + c[2] ** 2
+  for (const bin of filled) within -= (bin[2] ** 2 + bin[3] ** 2 + bin[4] ** 2) / bin[0]
+  const fits: { offsets: number[]; rms: number }[] = []
+  for (let m = 2; m <= MAX_STOPS; m++) {
+    let offsets = Array.from({ length: m }, (_, i) => i / (m - 1))
+    const even = solve(offsets, binU, binC, binW)?.sum
+    if (even === undefined) continue
+    let least = even
+    // Each inner stop in turn, moved by a step that halves, kept where the pixels are drawn better.
+    let at = offsets
+    for (let step = 0.5 / (m - 1); m > 2 && step >= STOP_STEP; step /= 2)
+      for (let i = 1; i < m - 1; i++)
+        for (const to of [at[i] - step, at[i] + step]) {
+          if (to < at[i - 1] + STOP_GAP || to > at[i + 1] - STOP_GAP) continue
+          const moved = at.map((o, k) => (k === i ? to : o))
+          const sum = solve(moved, binU, binC, binW)?.sum ?? Infinity
+          if (sum < least) {
+            least = sum
+            at = moved
+          }
+        }
+    if (least < STOP_GAIN * even) offsets = at
+    else least = even
+    fits.push({ offsets, rms: Math.sqrt(Math.max(0, least + within) / t.length) })
   }
   if (!fits.length) return null
   const least = Math.min(...fits.map((f) => f.rms))
-  return { t0, t1, ...fits.find((f) => f.rms <= least + 1)! }
+  const { offsets } = fits.find((f) => f.rms <= least + 1)!
+  const fit = solve(offsets, us, cs)
+  if (!fit) return null
+  return { t0, t1, stops: fit.colors.map((c, i) => ({ offset: round(offsets[i], 3), color: toHex(c) })), rms: Math.sqrt(fit.sum / t.length) }
 }
 
 /** The main axis of a set of colours (power iteration on their covariance). */
