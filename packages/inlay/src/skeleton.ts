@@ -19,6 +19,7 @@
  */
 import { fitChain, isFlat, type Cubic } from './fit'
 import type { PathNode, Pt, Subpath } from './path'
+import { hypot2 } from './hypot'
 
 /** The ink's skeleton as fitted subpaths (open, or closed for a loop), and the stroke width measured from the ink. `thinned` is the skeleton, if already thinned; it is pruned in place. */
 export function skeletonStrokes(ink: Uint8Array, w: number, h: number, o: { tolerance: number; cornerAngle: number }, thinned?: Uint8Array): { subs: Subpath[]; measured: number } {
@@ -389,12 +390,12 @@ function refitJunctions(chains: Chain[], width: number): Chain[] {
       const pts = e.atStart ? e.chain.pts : [...e.chain.pts].reverse()
       // An arm too short to measure, or one that comes back to this junction, keeps its shape.
       if (e.chain.pts[0] === e.chain.pts[e.chain.pts.length - 1] || key(e.chain.pts[0]) === key(e.chain.pts[e.chain.pts.length - 1])) continue
-      const from = pts.findIndex((p) => Math.hypot(p.x - at.x, p.y - at.y) >= cut)
-      const to = pts.findIndex((p) => Math.hypot(p.x - at.x, p.y - at.y) >= cut + reach)
+      const from = pts.findIndex((p) => hypot2(p.x - at.x, p.y - at.y) >= cut)
+      const to = pts.findIndex((p) => hypot2(p.x - at.x, p.y - at.y) >= cut + reach)
       if (from < 0 || to < 0 || to >= pts.length - 1) continue
       const a = pts[from]
       const b = pts[to]
-      const l = Math.hypot(b.x - a.x, b.y - a.y) || 1
+      const l = hypot2(b.x - a.x, b.y - a.y) || 1
       arms.push({ end: e, from, a, d: { x: (b.x - a.x) / l, y: (b.y - a.y) / l } })
     }
     if (arms.length < 2) continue
@@ -412,7 +413,7 @@ function refitJunctions(chains: Chain[], width: number): Chain[] {
     let meet = at
     if (det > 0.05 * arms.length * arms.length) {
       const p = { x: (m11 * v0 - m01 * v1) / det, y: (m00 * v1 - m01 * v0) / det }
-      if (Math.hypot(p.x - at.x, p.y - at.y) <= cut) meet = p
+      if (hypot2(p.x - at.x, p.y - at.y) <= cut) meet = p
     }
     for (const { end, from } of arms) {
       const c = cuts.get(end.chain) ?? {}
@@ -476,7 +477,7 @@ function refitCorners(c: Chain, width: number, ink: Uint8Array, w: number, h: nu
   const reach = Math.max(6, width)
   if (n < 4) return c
   const s = [0]
-  for (let i = 1; i < n; i++) s.push(s[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y))
+  for (let i = 1; i < n; i++) s.push(s[i - 1] + hypot2(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y))
   // The point t along the chain: the first j with s[j] ≥ t, by bisection, so long chains stay linear.
   const at = (t: number): Pt => {
     let lo = 1
@@ -491,7 +492,7 @@ function refitCorners(c: Chain, width: number, ink: Uint8Array, w: number, h: nu
     return { x: pts[j - 1].x + f * (pts[j].x - pts[j - 1].x), y: pts[j - 1].y + f * (pts[j].y - pts[j - 1].y) }
   }
   const unit = (a: Pt, b: Pt): Pt => {
-    const l = Math.hypot(b.x - a.x, b.y - a.y) || 1
+    const l = hypot2(b.x - a.x, b.y - a.y) || 1
     return { x: (b.x - a.x) / l, y: (b.y - a.y) / l }
   }
   const isInk = (p: Pt) => {
@@ -515,7 +516,7 @@ function refitCorners(c: Chain, width: number, ink: Uint8Array, w: number, h: nu
     const u = ((qa.x - pa.x) * -d2.y - (qa.y - pa.y) * -d2.x) / det
     if (u < 0) continue
     const apex = { x: pa.x + u * d1.x, y: pa.y + u * d1.y }
-    const off = Math.hypot(apex.x - pts[i].x, apex.y - pts[i].y)
+    const off = hypot2(apex.x - pts[i].x, apex.y - pts[i].y)
     if (off < 0.5 || off > 3 * width || !isInk(apex)) continue
     // The ink runs on past the stroke's edge toward the point: a rounded
     // corner (or a small ring) ends half a width out, a cut-off point doesn't.
@@ -548,7 +549,7 @@ function refitCorners(c: Chain, width: number, ink: Uint8Array, w: number, h: nu
 function leaving(pts: Pt[]): Pt {
   const a = pts[0]
   const b = pts[Math.min(pts.length - 1, 6)]
-  const l = Math.hypot(b.x - a.x, b.y - a.y) || 1
+  const l = hypot2(b.x - a.x, b.y - a.y) || 1
   return { x: (b.x - a.x) / l, y: (b.y - a.y) / l }
 }
 

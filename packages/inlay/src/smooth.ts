@@ -13,6 +13,7 @@
  * the file from 3.3 MB to 2.1 MB; the filter took 4 s of the trace. Stronger
  * (radius 6, three passes at sigma 25) began to wash out lines in the hair.
  */
+import { hypot2 } from './hypot'
 
 /** Neighbourhood radius, px. */
 const RADIUS = 4
@@ -203,7 +204,7 @@ export function boostLines(rgba: ArrayLike<number>, width: number, height: numbe
           }
         }
     }
-    if (Math.hypot(x1 - x0, y1 - y0) < span) continue
+    if (hypot2(x1 - x0, y1 - y0) < span) continue
     for (const i of piece) {
       const target = Math.max(0, lum[i] - Math.min(LINE_MAX, LINE_GAIN * depth[i]))
       const f = lum[i] > 0 ? target / lum[i] : 0

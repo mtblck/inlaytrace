@@ -20,6 +20,7 @@
  */
 import { isFlat, line, pointAt, type Cubic } from './fit'
 import type { Pt } from './path'
+import { hypot2 } from './hypot'
 
 /** Under this turn (degrees) an outline carries straight on through a junction... */
 export const SMOOTH = 20
@@ -27,9 +28,9 @@ export const SMOOTH = 20
 export const SHARP = 40
 
 const sub = (a: Pt, b: Pt): Pt => ({ x: a.x - b.x, y: a.y - b.y })
-const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y)
+const dist = (a: Pt, b: Pt) => hypot2(a.x - b.x, a.y - b.y)
 const unit = (a: Pt): Pt | null => {
-  const l = Math.hypot(a.x, a.y)
+  const l = hypot2(a.x, a.y)
   return l > 1e-9 ? { x: a.x / l, y: a.y / l } : null
 }
 
@@ -138,7 +139,7 @@ function circleError(c: Circle, pts: Pt[]) {
   let sq = 0
   let worst = 0
   for (const p of pts) {
-    const e = Math.abs(Math.hypot(p.x - c.cx, p.y - c.cy) - c.r)
+    const e = Math.abs(hypot2(p.x - c.cx, p.y - c.cy) - c.r)
     sq += e * e
     worst = Math.max(worst, e)
   }

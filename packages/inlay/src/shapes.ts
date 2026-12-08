@@ -18,6 +18,7 @@
  */
 import type { Cubic } from './fit'
 import type { Pt } from './path'
+import { hypot2 } from './hypot'
 
 export type ShapeKind = 'circle' | 'ellipse' | 'rectangle' | 'rounded-rectangle' | 'polygon'
 
@@ -76,7 +77,7 @@ function moments(pts: Pt[]): Frame | null {
 
 /** The principal axes: the larger and smaller variance and the angle of the larger. */
 function principal(f: Frame) {
-  const d = Math.hypot((f.m20 - f.m02) / 2, f.m11)
+  const d = hypot2((f.m20 - f.m02) / 2, f.m11)
   const mid = (f.m20 + f.m02) / 2
   return { big: mid + d, small: mid - d, angle: 0.5 * Math.atan2(2 * f.m11, f.m20 - f.m02) }
 }
@@ -87,7 +88,7 @@ function midpoints(pts: Pt[]): Pt[] {
   for (let i = 0; i < pts.length; i++) {
     const a = pts[i]
     const b = pts[(i + 1) % pts.length]
-    const n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.y - a.y)))
+    const n = Math.max(1, Math.round(hypot2(b.x - a.x, b.y - a.y)))
     for (let s = 0; s < n; s++) out.push({ x: a.x + ((b.x - a.x) * (s + 0.5)) / n, y: a.y + ((b.y - a.y) * (s + 0.5)) / n })
   }
   return out
@@ -221,7 +222,7 @@ function roundShape(f: Frame, p: ReturnType<typeof principal>, mids: Pt[], g: Ga
     const off = (q: Pt) => {
       const { u, v } = local(q, f.cx, f.cy, cos, sin)
       const F = (u * u) / (a * a) + (v * v) / (b * b) - 1
-      const g = 2 * Math.hypot(u / (a * a), v / (b * b))
+      const g = 2 * hypot2(u / (a * a), v / (b * b))
       return g > 1e-12 ? F / g : Infinity
     }
     if (fits(mids, off, g)) {
@@ -247,7 +248,7 @@ function roundShape(f: Frame, p: ReturnType<typeof principal>, mids: Pt[], g: Ga
     const { u, v } = local(q, f.cx, f.cy, cos, sin)
     const qx = Math.abs(u) - (hw - r)
     const qy = Math.abs(v) - (hh - r)
-    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r
+    return hypot2(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r
   }
   if (!fits(mids, off, g)) return null
   const at = (u: number, v: number) => world(u, v, f.cx, f.cy, cos, sin)
@@ -302,7 +303,7 @@ function withCorners(f: Frame, corners: Pt[], mids: Pt[], g: Gate): { kind: Shap
       const { u, v } = local(q, f.cx, f.cy, cos, sin)
       const qx = Math.abs(u) - hw
       const qy = Math.abs(v) - hh
-      return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0)
+      return hypot2(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0)
     }
     if (!fits(mids, off, g)) return null
     const c = [world(hw, -hh, f.cx, f.cy, cos, sin), world(hw, hh, f.cx, f.cy, cos, sin), world(-hw, hh, f.cx, f.cy, cos, sin), world(-hw, -hh, f.cx, f.cy, cos, sin)]
@@ -314,7 +315,7 @@ function withCorners(f: Frame, corners: Pt[], mids: Pt[], g: Gate): { kind: Shap
   const step = (2 * Math.PI) / k
   const R = Math.sqrt((2 * f.area) / (k * Math.sin(step)))
   if (R < 4) return null
-  for (const c of corners) if (Math.abs(Math.hypot(c.x - f.cx, c.y - f.cy) - R) > Math.max(1, 0.04 * R)) return null
+  for (const c of corners) if (Math.abs(hypot2(c.x - f.cx, c.y - f.cy) - R) > Math.max(1, 0.04 * R)) return null
   let sx = 0
   let sy = 0
   for (const a of angles) {
@@ -332,7 +333,7 @@ function withCorners(f: Frame, corners: Pt[], mids: Pt[], g: Gate): { kind: Shap
       const dx = b.x - a.x
       const dy = b.y - a.y
       const t = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / (dx * dx + dy * dy)))
-      best = Math.min(best, Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy))
+      best = Math.min(best, hypot2(q.x - a.x - t * dx, q.y - a.y - t * dy))
     }
     return best
   }

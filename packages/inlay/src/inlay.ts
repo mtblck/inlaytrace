@@ -29,12 +29,13 @@
  * another is also completed where it is hidden (layers.ts).
  */
 import { fitChain, isFlat, line, pointAt, type Cubic, type FitOptions } from './fit'
-import { hexToRgb, oklab, type Rgb } from './palette'
+import { hexToRgb, oklab, oklabInto, type Rgb } from './palette'
 import { serializePath, type PathNode, type Pt, type Subpath } from './path'
 import { complete, endDir, sample, SHARP, SMOOTH, startDir, straightEnd, turn } from './layers'
 import { regionWidths, skeletonStrokes } from './skeleton'
 import { faintShades, shadings, type Gradient } from './gradient'
 import { closeGaps } from './gaps'
+import { hypot2, hypot3 } from './hypot'
 
 export type InlayOptions = FitOptions & {
   /** Regions smaller than speckle × speckle pixels are merged into their surroundings. */
@@ -619,8 +620,8 @@ function collinear(a: Cubic, b: Cubic) {
   if (!isFlat(a) || !isFlat(b)) return false
   const u = { x: a[3].x - a[0].x, y: a[3].y - a[0].y }
   const v = { x: b[3].x - b[0].x, y: b[3].y - b[0].y }
-  const lu = Math.hypot(u.x, u.y)
-  const lv = Math.hypot(v.x, v.y)
+  const lu = hypot2(u.x, u.y)
+  const lv = hypot2(v.x, v.y)
   return lu > 0 && lv > 0 && (u.x * v.x + u.y * v.y) / (lu * lv) > Math.cos(Math.PI / 180)
 }
 
@@ -681,7 +682,7 @@ function edgePoints(c: Chain, comp: Int32Array, w: number, rgba: ArrayLike<numbe
     if (comp[i] !== id) return null
     const p = [rgba[i * 4] - A[0], rgba[i * 4 + 1] - A[1], rgba[i * 4 + 2] - A[2]]
     let t = (p[0] * d[0] + p[1] * d[1] + p[2] * d[2]) / len2
-    const off = Math.hypot(p[0] - t * d[0], p[1] - t * d[1], p[2] - t * d[2])
+    const off = hypot3(p[0] - t * d[0], p[1] - t * d[1], p[2] - t * d[2])
     if (off > Math.sqrt(len2) / 4) return null
     // JPEG keeps colour at half resolution and brightness at full: where the
     // two differ in brightness, read the blend from that alone.
@@ -836,11 +837,14 @@ function pairsOf(pal: Rgb[], labs: Rgb[]): Pair[] {
       const a = pal[i]
       const d: Rgb = [pal[j][0] - a[0], pal[j][1] - a[1], pal[j][2] - a[2]]
       const len = d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
-      const span = Math.hypot(labs[i][0] - labs[j][0], labs[i][1] - labs[j][1], labs[i][2] - labs[j][2])
+      const span = hypot3(labs[i][0] - labs[j][0], labs[i][1] - labs[j][1], labs[i][2] - labs[j][2])
       if (len) pairs.push({ i, j, a, d, len, span })
     }
   return pairs
 }
+
+/** Scratch for the mix mixOf is weighing, in OKLab. */
+const mixLab: Rgb = [0, 0, 0]
 
 function mixOf(rgb: Rgb, lab: Rgb, pairs: Pair[], labs: Rgb[], solid: number): number | undefined {
   let best: number | undefined
@@ -848,16 +852,16 @@ function mixOf(rgb: Rgb, lab: Rgb, pairs: Pair[], labs: Rgb[], solid: number): n
   let bspan = Infinity
   for (const { i, j, a, d, len, span } of pairs) {
     const t = Math.min(1, Math.max(0, ((rgb[0] - a[0]) * d[0] + (rgb[1] - a[1]) * d[1] + (rgb[2] - a[2]) * d[2]) / len))
-    const m = oklab([a[0] + t * d[0], a[1] + t * d[1], a[2] + t * d[2]])
-    const e = Math.hypot(m[0] - lab[0], m[1] - lab[1], m[2] - lab[2])
+    oklabInto(a[0] + t * d[0], a[1] + t * d[1], a[2] + t * d[2], mixLab, 0)
+    const e = hypot3(mixLab[0] - lab[0], mixLab[1] - lab[1], mixLab[2] - lab[2])
     // Equally good fits: the closer pair. A grey is a mix of black and white,
     // and of red and cyan too, but only the first is likely in an image.
     if (e < bd - 1e-3 || (best !== undefined && e < bd + 1e-3 && span < bspan)) {
       bd = Math.min(bd, e)
       bspan = span
       // Exactly halfway: the endpoint nearer in OKLab, not the later one.
-      const di = Math.hypot(lab[0] - labs[i][0], lab[1] - labs[i][1], lab[2] - labs[i][2])
-      const dj = Math.hypot(lab[0] - labs[j][0], lab[1] - labs[j][1], lab[2] - labs[j][2])
+      const di = hypot3(lab[0] - labs[i][0], lab[1] - labs[i][1], lab[2] - labs[i][2])
+      const dj = hypot3(lab[0] - labs[j][0], lab[1] - labs[j][1], lab[2] - labs[j][2])
       best = t < 0.5 ? i : t > 0.5 ? j : di <= dj ? i : j
     }
   }
@@ -875,6 +879,10 @@ function labelPalette(rgba: ArrayLike<number>, w: number, h: number, palette: st
   const unsure = new Uint8Array(n)
   const cache = new Map<number, number>()
   const transparent = pal.length
+  const pixelLab: Rgb = [0, 0, 0]
+  // Neighbouring pixels are often the same colour: the last answer, before the cache.
+  let lastKey = -1
+  let lastHit = 0
   for (let i = 0; i < n; i++) {
     const r = rgba[i * 4]
     const g = rgba[i * 4 + 1]
@@ -884,26 +892,29 @@ function labelPalette(rgba: ArrayLike<number>, w: number, h: number, palette: st
       continue
     }
     const key = (r << 16) | (g << 8) | b
-    let hit = cache.get(key)
+    let hit = key === lastKey ? lastHit : cache.get(key)
     if (hit === undefined) {
-      const lab = oklab([r, g, b])
+      oklabInto(r, g, b, pixelLab, 0)
       let best = 0
       let d1 = Infinity
       let d2 = Infinity
-      labs.forEach((p, k) => {
-        const d = Math.hypot(lab[0] - p[0], lab[1] - p[1], lab[2] - p[2])
+      for (let k = 0; k < labs.length; k++) {
+        const p = labs[k]
+        const d = hypot3(pixelLab[0] - p[0], pixelLab[1] - p[1], pixelLab[2] - p[2])
         if (d < d1) {
           d2 = d1
           d1 = d
           best = k
         } else if (d < d2) d2 = d
-      })
+      }
       // Clearly nearer one colour than any other: sure. Otherwise between two.
       const between = d2 < Infinity && d1 > 0.4 * d2
-      if (between && pairs && d1 > MIX_FAR) best = mixOf([r, g, b], lab, pairs, labs, d1) ?? best
+      if (between && pairs && d1 > MIX_FAR) best = mixOf([r, g, b], pixelLab, pairs, labs, d1) ?? best
       hit = best | (between ? 0x100 : 0)
       cache.set(key, hit)
     }
+    lastKey = key
+    lastHit = hit
     labels[i] = hit & 0xff
     unsure[i] = hit >> 8
   }
@@ -930,7 +941,7 @@ function labelPalette(rgba: ArrayLike<number>, w: number, h: number, palette: st
           if (l !== seen) (seen = l), kinds++
           if (l === best) continue
           const p = labs[l]
-          const d = Math.hypot(lab[0] - p[0], lab[1] - p[1], lab[2] - p[2])
+          const d = hypot3(lab[0] - p[0], lab[1] - p[1], lab[2] - p[2])
           if (d < bd) {
             bd = d
             best = l
@@ -1076,21 +1087,26 @@ export function otsu(lum: Uint8Array, alpha: Uint8Array) {
  * to two pixels at each end (an end pixel looks exactly like a spur). Two passes.
  */
 function despur(labels: Int32Array, w: number, h: number) {
+  const offsets = NEIGHBOURS.map(([dx, dy]) => dy * w + dx)
   for (let pass = 0; pass < 2; pass++) {
     const src = labels.slice()
     for (let y = 1; y < h - 1; y++)
       for (let x = 1; x < w - 1; x++) {
         const i = y * w + x
         const own = src[i]
+        // Two neighbours of its own colour leave at most six of any other: most pixels stop here.
+        let mine = 0
+        for (let k = 0; k < 8 && mine < 2; k++) if (src[i + offsets[k]] === own) mine++
+        if (mine >= 2) continue
         // The most common other label among the eight neighbours.
         let best = -1
         let bestCount = 0
         for (let k = 0; k < 8; k++) {
-          const j = i + NEIGHBOURS[k][1] * w + NEIGHBOURS[k][0]
+          const j = i + offsets[k]
           const l = src[j]
           if (l === own || l === best) continue
           let c = 0
-          for (let q = 0; q < 8; q++) if (src[i + NEIGHBOURS[q][1] * w + NEIGHBOURS[q][0]] === l) c++
+          for (let q = 0; q < 8; q++) if (src[i + offsets[q]] === l) c++
           if (c > bestCount) {
             bestCount = c
             best = l
@@ -1191,7 +1207,7 @@ const PHOTO_INTERLEAVED = 0.2
  */
 function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], lines?: ArrayLike<number>, close = CLOSE_PAIR, interleaved = INTERLEAVED) {
   const labs = colors.map((c) => (c ? oklab(hexToRgb(c)) : null))
-  const dist = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  const dist = (a: Rgb, b: Rgb) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
   // Each colour's pixels, so a pair costs only as much as the two of them cover (a photo's 24 clusters make dozens of close pairs).
   const count = new Int32Array(colors.length)
   for (let i = 0; i < labels.length; i++) count[labels[i]]++
@@ -1289,7 +1305,7 @@ const SHADE_STRAYS = 0.2
  */
 function settleLines(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], lines?: ArrayLike<number>) {
   const labs = colors.map((c) => (c ? oklab(hexToRgb(c)) : null))
-  const dist = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  const dist = (a: Rgb, b: Rgb) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
   const count = new Int32Array(colors.length)
   for (let i = 0; i < labels.length; i++) count[labels[i]]++
   const of = Array.from(count, (n) => new Int32Array(n))
@@ -1431,12 +1447,14 @@ function components(labels: Int32Array, w: number, h: number, keep: (label: numb
   for (let i = 0; i < n; i++) if (labels[i] > maxLabel) maxLabel = labels[i]
   const keepLabel = new Uint8Array(maxLabel + 1)
   for (let l = 0; l <= maxLabel; l++) keepLabel[l] = keep(l) ? 1 : 0
+  // The pixel before's root, as its step left it: nothing is joined in between, so it's still a root.
+  let leftRoot = -1
   for (let i = 0, x = 0; i < n; i++, x = x === w - 1 ? 0 : x + 1) {
     const l = labels[i]
     if (!keepLabel[l]) continue
     kept[i] = 1
     parent[i] = i
-    const left = x > 0 && kept[i - 1] && labels[i - 1] === l ? find(i - 1) : -1
+    const left = x > 0 && kept[i - 1] && labels[i - 1] === l ? leftRoot : -1
     const up = i >= w && kept[i - w] && labels[i - w] === l ? find(i - w) : -1
     if (left >= 0 && up >= 0) {
       const r = Math.min(left, up)
@@ -1445,9 +1463,12 @@ function components(labels: Int32Array, w: number, h: number, keep: (label: numb
       parent[i] = r
     } else if (left >= 0) parent[i] = left
     else if (up >= 0) parent[i] = up
+    leftRoot = parent[i]
   }
+  // Every parent is at or before its child (unions keep the smaller root), so a
+  // root is its component's first pixel, and in scan order a pixel's parent
+  // already has its id: no second round of finds.
   const comp = new Int32Array(n)
-  const idOf = new Int32Array(n).fill(-1)
   const compLabel: number[] = []
   const compArea: number[] = []
   for (let i = 0; i < n; i++) {
@@ -1455,13 +1476,13 @@ function components(labels: Int32Array, w: number, h: number, keep: (label: numb
       comp[i] = VOID
       continue
     }
-    const r = find(i)
-    let id = idOf[r]
-    if (id < 0) {
-      id = idOf[r] = compLabel.length
+    const r = parent[i]
+    let id: number
+    if (r === i) {
+      id = compLabel.length
       compLabel.push(labels[i])
       compArea.push(0)
-    }
+    } else id = comp[r]
     comp[i] = id
     compArea[id]++
   }
@@ -1515,7 +1536,7 @@ const SPECK_NEAR = 0.1
  * as spots, they more than doubled the shapes in a JPEG badge traced as a poster.
  */
 function between(mine: Rgb, around: number[], labs: (Rgb | null)[]) {
-  const d = (p: Rgb, q: Rgb) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
+  const d = (p: Rgb, q: Rgb) => hypot3(p[0] - q[0], p[1] - q[1], p[2] - q[2])
   for (let i = 0; i < around.length; i++)
     for (let j = i + 1; j < around.length; j++) {
       const p = labs[around[i]]
@@ -1591,7 +1612,7 @@ function keepGlints(labels: Int32Array, w: number, h: number, minArea: number, l
       let near = Infinity
       for (const l of around) {
         const lab = labs[l]
-        if (lab) near = Math.min(near, Math.hypot(lab[0] - mine[0], lab[1] - mine[1], lab[2] - mine[2]))
+        if (lab) near = Math.min(near, hypot3(lab[0] - mine[0], lab[1] - mine[1], lab[2] - mine[2]))
       }
       if (near < Infinity && near > most && !between(mine, [...around], labs)) (most = near), (core = c)
     }
@@ -1646,7 +1667,7 @@ function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: numb
       // its ink rejoins the ink, rather than the paper it mostly touches.
       const far = (l: number) => {
         const lab = labs![l]
-        return lab ? Math.hypot(lab[0] - mine[0], lab[1] - mine[1], lab[2] - mine[2]) : Infinity
+        return lab ? hypot3(lab[0] - mine[0], lab[1] - mine[1], lab[2] - mine[2]) : Infinity
       }
       let near = Infinity
       for (const [l, v] of votes) {
@@ -1756,7 +1777,7 @@ function mergeSlivers(labels: Int32Array, w: number, h: number, labs: (Rgb | nul
         let bd = SLIVER_DISTANCE
         for (const n of near) {
           const lab = labs[label[n]]
-          const d = lab && ok(n) ? Math.hypot(lab[0] - mine[0], lab[1] - mine[1], lab[2] - mine[2]) : Infinity
+          const d = lab && ok(n) ? hypot3(lab[0] - mine[0], lab[1] - mine[1], lab[2] - mine[2]) : Infinity
           if (d < bd) (bd = d), (best = label[n])
         }
         return best
@@ -1765,7 +1786,7 @@ function mergeSlivers(labels: Int32Array, w: number, h: number, labs: (Rgb | nul
       // of a shape it touches: that would join the shapes it parts.
       const sides = new Set([...near].filter((n) => !onALine(n)).map((n) => label[n]))
       let best = nearest(line ? (n) => onALine(n) && !sides.has(label[n]) : () => true)
-      if (best < 0 && line && sliver && Math.hypot(x1[id] - x0[id], y1[id] - y0[id]) < LINE_PIECE_SPAN) best = nearest(() => true)
+      if (best < 0 && line && sliver && hypot2(x1[id] - x0[id], y1[id] - y0[id]) < LINE_PIECE_SPAN) best = nearest(() => true)
       if (best < 0) continue
       to[id] = best
       changed = true
@@ -2034,7 +2055,7 @@ function beyondStroke(ink: Uint8Array, w: number, h: number, subs: Subpath[], wi
       const a = sp.nodes[i]
       const b = sp.nodes[(i + 1) % m]
       const c: Cubic = [a, a.out ?? a, b.in ?? b, b]
-      const steps = Math.max(2, Math.ceil(2 * (Math.hypot(c[1].x - c[0].x, c[1].y - c[0].y) + Math.hypot(c[2].x - c[1].x, c[2].y - c[1].y) + Math.hypot(c[3].x - c[2].x, c[3].y - c[2].y))))
+      const steps = Math.max(2, Math.ceil(2 * (hypot2(c[1].x - c[0].x, c[1].y - c[0].y) + hypot2(c[2].x - c[1].x, c[2].y - c[1].y) + hypot2(c[3].x - c[2].x, c[3].y - c[2].y))))
       for (let k = 0; k <= steps; k++) stamp(pointAt(c, k / steps))
     }
   }
@@ -2091,7 +2112,7 @@ function weightedMedian(values: ArrayLike<number>, weights: ArrayLike<number>, o
   return 0
 }
 
-const dist = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+const dist = (a: Rgb, b: Rgb) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 
 /** OKLab of each pixel, cached by its colour (a drawing has few). */
 function labCache(rgba: ArrayLike<number>): (i: number) => Rgb {

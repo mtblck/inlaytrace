@@ -28,6 +28,7 @@
  * This is for logos and illustrations. Photos have no peaks (on a photo the
  * peaks raised mean error from 9.9 to 15.3), so they use `quantizePalette`.
  */
+import { hypot3 } from './hypot'
 export type Rgb = [number, number, number]
 
 export function peakPalette(
@@ -91,7 +92,7 @@ export function peakPalette(
     // But a colour with a solid inside is a fill however small or noisy: a
     // poster's hair shading and a mouth, both on the line between their
     // neighbours, were dropped as edges and traced as the colours around them.
-    const edge = (share < minShare || (flat !== null && share < EDGE_SHARE && it.flatWeight < EDGE_FLAT * it.weight)) && !(solid && it.solidWeight >= EDGE_SOLID * it.weight && picked.every((p) => Math.hypot(p.rgb[0] - it.rgb[0], p.rgb[1] - it.rgb[1], p.rgb[2] - it.rgb[2]) >= SOLID_APART))
+    const edge = (share < minShare || (flat !== null && share < EDGE_SHARE && it.flatWeight < EDGE_FLAT * it.weight)) && !(solid && it.solidWeight >= EDGE_SOLID * it.weight && picked.every((p) => hypot3(p.rgb[0] - it.rgb[0], p.rgb[1] - it.rgb[1], p.rgb[2] - it.rgb[2]) >= SOLID_APART))
     const blend = isBlend(it.rgb, it.lab, picked, minDistance)
     if (edge && blend) continue
     // A blend with little solid inside waits until the walk is done, so it
@@ -218,12 +219,7 @@ function flatBins(rgba: ArrayLike<number>, w: number) {
 function solidBins(rgba: ArrayLike<number>, w: number, reach: number) {
   const h = Math.floor(rgba.length / 4 / w)
   const lab = new Float32Array(w * h * 3)
-  for (let p = 0; p < w * h; p++) {
-    const [l, a, b] = oklab([rgba[p * 4], rgba[p * 4 + 1], rgba[p * 4 + 2]])
-    lab[p * 3] = l
-    lab[p * 3 + 1] = a
-    lab[p * 3 + 2] = b
-  }
+  for (let p = 0; p < w * h; p++) oklabInto(rgba[p * 4], rgba[p * 4 + 1], rgba[p * 4 + 2], lab, p * 3)
   const step2 = SOLID_STEP * SOLID_STEP
   const near = (p: number, q: number) =>
     rgba[q * 4 + 3] >= 128 && (lab[p * 3] - lab[q * 3]) ** 2 + (lab[p * 3 + 1] - lab[q * 3 + 1]) ** 2 + (lab[p * 3 + 2] - lab[q * 3 + 2]) ** 2 <= step2
@@ -248,7 +244,7 @@ function solidBins(rgba: ArrayLike<number>, w: number, reach: number) {
     if (alongX ? x < 2 * reach || x >= w - 2 * reach : y < 2 * reach || y >= h - 2 * reach) return false
     const o = alongX ? reach : reach * w
     const d = [diff(p + o, p - o, 0), diff(p + o, p - o, 1), diff(p + o, p - o, 2)]
-    const least = RAMP_STEP * Math.hypot(d[0], d[1], d[2])
+    const least = RAMP_STEP * hypot3(d[0], d[1], d[2])
     for (let k = -2; k < 2; k++) {
       const a = p + k * o
       if (diff(a + o, a, 0) * d[0] + diff(a + o, a, 1) * d[1] + diff(a + o, a, 2) * d[2] <= least) return false
@@ -432,15 +428,26 @@ function isBlend(rgb: Rgb, lab: Rgb, picked: { rgb: Rgb }[], tolerance: number) 
 }
 
 export function oklab([r, g, b]: Rgb): Rgb {
-  const [lr, lg, lb] = [lin(r), lin(g), lin(b)]
+  const out: Rgb = [0, 0, 0]
+  oklabInto(r, g, b, out, 0)
+  return out
+}
+
+/**
+ * `oklab`, written into `out` at `at` instead of returned: the per-pixel loops
+ * call it hundreds of thousands of times a trace, and a fresh array for each
+ * was a good part of its cost. Same arithmetic, so the same numbers.
+ */
+export function oklabInto(r: number, g: number, b: number, out: { [i: number]: number }, at: number) {
+  const lr = lin(r)
+  const lg = lin(g)
+  const lb = lin(b)
   const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb)
   const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb)
   const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb)
-  return [
-    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
-  ]
+  out[at] = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s
+  out[at + 1] = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s
+  out[at + 2] = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
 }
 
 const linear = (c: number) => {
@@ -567,7 +574,7 @@ export function quantizePalette(rgba: ArrayLike<number>, maxColors: number, { it
 
 const distance2 = (a: Rgb, b: Rgb) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2
 
-const distance = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+const distance = (a: Rgb, b: Rgb) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 
 export const toHex = (rgb: Rgb) => `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`
 

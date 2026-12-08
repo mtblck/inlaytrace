@@ -32,6 +32,7 @@
  */
 import type { Pt } from './path'
 import { areaApart, fitShape } from './shapes'
+import { hypot2 } from './hypot'
 
 export type FitOptions = {
   /** Max distance in pixels between the outline and the fitted path. */
@@ -69,12 +70,12 @@ const sub = (a: Pt, b: Pt): Pt => ({ x: a.x - b.x, y: a.y - b.y })
 const add = (a: Pt, b: Pt): Pt => ({ x: a.x + b.x, y: a.y + b.y })
 const mul = (a: Pt, k: number): Pt => ({ x: a.x * k, y: a.y * k })
 const dot = (a: Pt, b: Pt) => a.x * b.x + a.y * b.y
-const len = (a: Pt) => Math.hypot(a.x, a.y)
+const len = (a: Pt) => hypot2(a.x, a.y)
 const norm = (a: Pt): Pt => {
   const l = len(a)
   return l > 1e-12 ? { x: a.x / l, y: a.y / l } : { x: 0, y: 0 }
 }
-const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y)
+const dist = (a: Pt, b: Pt) => hypot2(a.x - b.x, a.y - b.y)
 
 export const line = (a: Pt, b: Pt): Cubic => [a, add(a, mul(sub(b, a), 1 / 3)), add(a, mul(sub(b, a), 2 / 3)), b]
 

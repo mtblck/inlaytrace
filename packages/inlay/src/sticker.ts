@@ -18,6 +18,7 @@
  */
 import { attr, toSvg, traceRaw, type InlayPath, type InlayResult } from './inlay'
 import { mapPoints, parsePath, serializePath, type Pt, type Subpath } from './path'
+import { hypot2 } from './hypot'
 
 export type StickerShape = 'contour' | 'circle' | 'oval' | 'square' | 'rectangle'
 
@@ -206,7 +207,7 @@ function flatten(s: Subpath): Pt[] {
     }
     const c1 = a.out ?? a
     const c2 = b.in ?? b
-    const len = Math.hypot(c1.x - a.x, c1.y - a.y) + Math.hypot(c2.x - c1.x, c2.y - c1.y) + Math.hypot(b.x - c2.x, b.y - c2.y)
+    const len = hypot2(c1.x - a.x, c1.y - a.y) + hypot2(c2.x - c1.x, c2.y - c1.y) + hypot2(b.x - c2.x, b.y - c2.y)
     const k = Math.min(256, Math.max(1, Math.ceil(len)))
     for (let j = 1; j <= k; j++) {
       const t = j / k
@@ -267,7 +268,7 @@ function strokeRings(mask: Uint8Array, w: number, h: number, rings: Pt[][], r: n
     for (let i = 0; i < ring.length; i++) {
       const a = ring[i]!
       const b = ring[i + 1] ?? a
-      const k = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / Math.max(0.5, r / 2)))
+      const k = Math.max(1, Math.ceil(hypot2(b.x - a.x, b.y - a.y) / Math.max(0.5, r / 2)))
       for (let j = 0; j < k; j++) stamp(a.x + ((b.x - a.x) * j) / k, a.y + ((b.y - a.y) * j) / k)
     }
   }
@@ -425,8 +426,8 @@ function enclosingCircle(input: Pt[]): { x: number; y: number; r: number } {
     const j = seed % (i + 1)
     ;[pts[i], pts[j]] = [pts[j]!, pts[i]!]
   }
-  const inside = (c: { x: number; y: number; r: number }, p: Pt) => Math.hypot(p.x - c.x, p.y - c.y) <= c.r + 1e-7
-  const two = (a: Pt, b: Pt) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, r: Math.hypot(a.x - b.x, a.y - b.y) / 2 })
+  const inside = (c: { x: number; y: number; r: number }, p: Pt) => hypot2(p.x - c.x, p.y - c.y) <= c.r + 1e-7
+  const two = (a: Pt, b: Pt) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, r: hypot2(a.x - b.x, a.y - b.y) / 2 })
   const three = (a: Pt, b: Pt, c: Pt) => {
     const d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y))
     if (Math.abs(d) < 1e-12) {
@@ -439,7 +440,7 @@ function enclosingCircle(input: Pt[]): { x: number; y: number; r: number } {
     const c2 = c.x * c.x + c.y * c.y
     const x = (a2 * (b.y - c.y) + b2 * (c.y - a.y) + c2 * (a.y - b.y)) / d
     const y = (a2 * (c.x - b.x) + b2 * (a.x - c.x) + c2 * (b.x - a.x)) / d
-    return { x, y, r: Math.hypot(a.x - x, a.y - y) }
+    return { x, y, r: hypot2(a.x - x, a.y - y) }
   }
   if (!pts.length) return { x: 0, y: 0, r: 0 }
   let c = { x: pts[0]!.x, y: pts[0]!.y, r: 0 }
@@ -513,7 +514,7 @@ function geometric(shape: Exclude<StickerShape, 'contour'>, hull: Pt[], box: Box
     const a = Math.max((x1 - x0) / 2, 1e-6)
     const b = Math.max((y1 - y0) / 2, 1e-6)
     let k = 0
-    for (const p of hull) k = Math.max(k, Math.hypot((p.x - cx) / a, (p.y - cy) / b))
+    for (const p of hull) k = Math.max(k, hypot2((p.x - cx) / a, (p.y - cy) / b))
     const rx = a * k + by
     const ry = b * k + by
     return { d: ellipseD(cx, cy, rx, ry), box: { x0: cx - rx, y0: cy - ry, x1: cx + rx, y1: cy + ry } }
