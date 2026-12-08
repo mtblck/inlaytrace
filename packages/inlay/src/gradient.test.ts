@@ -211,6 +211,58 @@ describe('bands of one shade', () => {
     expect([...found[0].comps].sort()).toEqual([1, 2])
   })
 
+  it('stay one gradient under a small soft-edged shadow, which is left out of it', () => {
+    const DARK: Rgb = [90, 40, 30]
+    // A dark blob that fades into the shade on every side: softly joined to it however the seam is read.
+    const blob = (x: number, y: number) => Math.max(0, Math.min(1, (12 - Math.hypot(x - 70, y - 40)) / 8))
+    const px = image(W, H, (x, y) => (!inside(x, y) ? WHITE : mix(ramp(x), DARK, blob(x, y))))
+    const comp = regions((x, y) => (!inside(x, y) ? 0 : blob(x + 0.5, y + 0.5) > 0.5 ? 3 : x < 100 ? 1 : 2))
+    const colors = means(px, comp, 4)
+    const found = shadings(px, W, H, comp, 4, (id) => colors[id])
+    expect(found.length).toBe(1)
+    expect([...found[0].comps].sort()).toEqual([1, 2])
+    expect(found[0].gradient.type).toBe('linear')
+  })
+
+  it('do the same in a small shade, which is fitted on all its pixels at once', () => {
+    // Under 1,200 pixels, so there is no first fit on a quarter of them.
+    const w = 100
+    const h = 36
+    const DARK: Rgb = [90, 40, 30]
+    const within = (x: number, y: number) => x >= 15 && x < 85 && y >= 10 && y < 26
+    const shade = (x: number) => mix(FROM, TO, (x - 15) / 70)
+    const blob = (x: number, y: number) => Math.max(0, Math.min(1, (9 - Math.hypot(x - 38, y - 18)) / 8))
+    const px = image(w, h, (x, y) => (!within(x, y) ? WHITE : mix(shade(x), DARK, blob(x, y))))
+    const comp = Int32Array.from({ length: w * h }, (_, i) => {
+      const x = i % w
+      const y = Math.floor(i / w)
+      return !within(x, y) ? 0 : blob(x + 0.5, y + 0.5) > 0.5 ? 3 : x < 50 ? 1 : 2
+    })
+    const colors = means(px, comp, 4)
+    const found = shadings(px, w, h, comp, 4, (id) => colors[id])
+    expect(found.length).toBe(1)
+    expect([...found[0].comps].sort()).toEqual([1, 2])
+  })
+
+  it('stay in bands under a shadow that covers too much of them to leave out', () => {
+    const DARK: Rgb = [90, 40, 30]
+    // The same blob, over a third of the shade: that is not a shade with something on it.
+    const blob = (x: number, y: number) => Math.max(0, Math.min(1, (34 - Math.hypot(x - 80, y - 40)) / 8))
+    const px = image(W, H, (x, y) => (!inside(x, y) ? WHITE : mix(ramp(x), DARK, blob(x, y))))
+    const comp = regions((x, y) => (!inside(x, y) ? 0 : blob(x + 0.5, y + 0.5) > 0.5 ? 3 : x < 100 ? 1 : 2))
+    const colors = means(px, comp, 4)
+    expect(shadings(px, W, H, comp, 4, (id) => colors[id])).toEqual([])
+  })
+
+  it('are no gradient when what they hold is a pattern, however softly they meet', () => {
+    // Two regions that meet softly down the middle and ripple everywhere else: no gradient is near it.
+    const ripple = (x: number, y: number) => 70 * Math.sin(x / 4) * Math.sin(y / 4) * Math.min(1, Math.abs(x - 100) / 30)
+    const px = image(W, H, (x, y) => (!inside(x, y) ? WHITE : ([150 + ripple(x, y), 120 - ripple(x, y), 100] as Rgb)))
+    const comp = regions((x, y) => (!inside(x, y) ? 0 : x < 100 ? 1 : 2))
+    const colors = means(px, comp, 3)
+    expect(shadings(px, W, H, comp, 3, (id) => colors[id])).toEqual([])
+  })
+
   it('are one gradient each where two glows fade into the same flat panel, which stays as it is', () => {
     const PANEL: Rgb = [28, 34, 51]
     const LAMP: Rgb = [255, 233, 163]
