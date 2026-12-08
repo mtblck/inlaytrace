@@ -1146,6 +1146,33 @@ badge's letters in its disc), which stay cut out because a cutter weeds them.
 Our own fixtures draw the same pixels with 30 to 45% fewer nodes where the
 art sits on a plain background (the outline illustration 313 to 213).
 
+**Where the points are, and curve pieces joined back (Dec 2026).** Counting
+each node of the benchmark traces once however many shapes share it, there are
+about 5,600: fewer than PerfectVector's 7,751. Cut out writes most of them
+twice, which is the gap. Of those nodes, 65% sit mid-edge on a smooth curve,
+20% are mid-edge corners, 7% are junctions an edge passes straight through, 7%
+junctions where it turns; segments under 1.5 px (corner junk) are 1.5%. The
+still life alone is 45% of everything: 418 small shapes at about ten nodes
+each.
+
+So the fitter's part is the nodes on smooth curves. Schneider's fit splits a
+stretch at its worst point and recurses, which is greedy from the top: it
+often cuts where a cut a little further along would have left one piece.
+After splitting, each pair of neighbors is now tried as one cubic under the
+same tolerance and the same quarter-turn limit, and joined when it fits. A
+parabola goes from three cubics to two, a sine wave from seven to five, with
+the same worst distance from the outline. On the benchmark: 9,785 to 9,115
+anchor points, 98.04% to 98.00% (line art 95.54% to 95.35%: a joined curve
+uses more of the tolerance). Requiring a joined curve to be no worse than its
+pieces kept 98.04% but only reached 9,530; the tolerance is the setting people
+choose, so joins are allowed all of it. On our own fixtures, nodes fall 2 to
+10% and wrong pixels move by 0.03 points at most.
+
+What did not pay: letting a joined curve turn further than a quarter turn
+(175° saved 3%, since those pieces then fail on tolerance), and junctions an
+edge passes straight through, which are nearly all in the still life (about
+360 nodes) and need the three edges refitted together.
+
 `--set` passes trace options to every image and `--look` forces one look, for
 trying a change; `--out` keeps the SVGs. Like `score`, it is a referee for
 tracer and fitter changes, not a test: it needs the network once, so CI
