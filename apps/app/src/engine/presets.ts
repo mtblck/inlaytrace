@@ -178,10 +178,10 @@ export function smoothingFor(tolerance: number) {
   return Math.round(((tolerance - 0.25) / 0.5) * 100) / 100
 }
 
-/** What the worker traces with: the package's options (#162), every one set from the UI. */
 /** Whether Smooth noise and shading shows as on: asked for, or left to the tracer, which smoothed the last trace. */
 export const smoothingOn = (s: Settings, smoothed: boolean) => s.smoothShading || (s.autoSmooth && smoothed)
 
+/** What the worker traces with: the package's options (#162), every one set from the UI. */
 export type { TraceOptions }
 
 /**

@@ -14,6 +14,10 @@ describe('restoring a saved session', () => {
     expect(s.shapes).toBe(settingsFor('illustration').shapes)
     expect(s.merge).toEqual({ '#ff0000': '#00ff00' })
     expect(checkSettings({ preset: 'logo', recogniseText: true }).recogniseText).toBe(true)
+    // Saved before noisy images were smoothed by themselves: the key is missing, and it starts on.
+    expect(checkSettings({ preset: 'logo', smoothShading: false }).autoSmooth).toBe(true)
+    expect(checkSettings({ preset: 'logo', autoSmooth: false }).autoSmooth).toBe(false)
+    expect(checkSettings({ preset: 'logo', autoSmooth: 'no' }).autoSmooth).toBe(true)
     expect(checkSettings({ preset: 'logo', recogniseText: 'yes' }).recogniseText).toBe(false)
   })
   it('keeps Gradients, and turns them off for a cut-out session saved before they were a setting', () => {

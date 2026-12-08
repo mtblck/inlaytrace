@@ -244,7 +244,7 @@ function smoothed(px: ArrayLike<number>, width: number, height: number, keep: Ui
   const found = lastSmoothed.find((s) => s.key === key)
   if (found) return found.out
   const out = smoothShading(px, width, height, keep, strength)
-  // Two are kept: the image smoothed in full, which the strength is worked out from, and at that strength.
+  // The last two are kept, so switching between half strength and full on the same image doesn't smooth it again.
   lastSmoothed.unshift({ key, out })
   lastSmoothed.length = Math.min(lastSmoothed.length, 2)
   return out
