@@ -32,6 +32,8 @@ const SOFT = 0.4
 const SOFT_NOISE = 10
 /** Pixels either side of a crack whose step is measured: three pixels apart, so anti-aliasing counts as a hard edge. */
 const SPAN = 1
+/** …or when this share of its cracks are soft one by one: tried in turn, the widest groups first (see `shadings`). Past 1, the mean alone. */
+const SHARES = [0.3, 0.6, 2]
 /** A soft boundary needs at least this many cracks, so a few pixels touching don't join two regions. */
 const SOFT_MIN = 6
 /** Smallest shaded region (pixels) worth a gradient. */
@@ -68,68 +70,90 @@ export type Shading = { comps: number[]; gradient: Gradient; mean: string }
  * region's flat colour.
  */
 export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: Int32Array, regions: number, colorOf: (id: number) => Rgb): Shading[] {
-  const { step, count } = steps(rgba, w, h, comp, regions)
   const rgb = (i: number): Rgb => [rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]]
   const d3 = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
   const colors = Array.from({ length: regions }, (_, id) => colorOf(id))
-  const parent = Array.from({ length: regions }, (_, i) => i)
-  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])))
-  for (const [key, n] of count) {
-    const a = Math.floor(key / regions)
-    const b = key % regions
-    if (n < SOFT_MIN || step.get(key)! >= n * Math.max(SOFT * d3(colors[a], colors[b]), SOFT_NOISE)) continue
-    parent[find(a)] = find(b)
-  }
-  const groups = new Map<number, number[]>()
-  for (let id = 0; id < regions; id++) {
-    const r = find(id)
-    const g = groups.get(r)
-    if (g) g.push(id)
-    else groups.set(r, [id])
-  }
-
-  // Each group's inner pixels, in one pass: its rim is anti-aliased against its neighbours.
-  const root = new Int32Array(regions)
-  for (let id = 0; id < regions; id++) root[id] = groups.get(find(id))!.length > 1 ? find(id) : -1
-  const inner = new Map<number, number[]>()
-  const rootAt = (i: number) => (comp[i] >= 0 ? root[comp[i]] : -1)
-  for (let y = 1; y < h - 1; y++)
-    for (let x = 1; x < w - 1; x++) {
-      const i = y * w + x
-      const r = rootAt(i)
-      if (r < 0 || rootAt(i - 1) !== r || rootAt(i + 1) !== r || rootAt(i - w) !== r || rootAt(i + w) !== r) continue
-      const list = inner.get(r)
-      if (list) list.push(i)
-      else inner.set(r, [i])
+  const { step, count, soft } = steps(rgba, w, h, comp, regions, (a, b) => Math.max(SOFT * d3(colors[a], colors[b]), SOFT_NOISE))
+  // Two readings of "soft": the boundary's mean step, and a share of its cracks one by one. The mean is thrown
+  // by cracks that run along the shade's rim or a letter's (two bands meeting in a notch at the edge step all
+  // the way to the background there), which cut a pill's gradient in three; the count is thrown by a
+  // soft-edged shape lying on the shade (a highlight). So the widest groups are tried first, and what no
+  // gradient draws falls back to narrower ones, down to the groups the mean alone makes.
+  const links = (share: number) => {
+    const parent = Array.from({ length: regions }, (_, i) => i)
+    const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])))
+    for (const [key, n] of count) {
+      const a = Math.floor(key / regions)
+      const b = key % regions
+      if (n < SOFT_MIN) continue
+      if (step.get(key)! >= n * Math.max(SOFT * d3(colors[a], colors[b]), SOFT_NOISE) && (soft.get(key) ?? 0) < share * n) continue
+      parent[find(a)] = find(b)
     }
+    return find
+  }
   const out: Shading[] = []
-  for (const [r, all] of inner) {
-    if (all.length < MIN_AREA) continue
-    // A large shade is fitted on an even sample of its pixels.
-    const stride = Math.max(1, Math.floor(all.length / SAMPLE))
-    const xs: number[] = []
-    const ys: number[] = []
-    const cs: Rgb[] = []
-    const bands: Rgb[] = []
-    const ids: number[] = []
-    for (let k = 0; k < all.length; k += stride) {
-      const i = all[k]
-      xs.push((i % w) + 0.5)
-      ys.push(Math.floor(i / w) + 0.5)
-      cs.push(rgb(i))
-      bands.push(colors[comp[i]])
-      ids.push(comp[i])
+  /** Fits each group of `find` among the regions `open`; the roots of those a gradient draws. */
+  const fit = (find: (i: number) => number, open: (id: number) => boolean): Set<number> => {
+    const done = new Set<number>()
+    const groups = new Map<number, number[]>()
+    for (let id = 0; id < regions; id++) {
+      if (!open(id)) continue
+      const r = find(id)
+      const g = groups.get(r)
+      if (g) g.push(id)
+      else groups.set(r, [id])
     }
-    const g = fitShading(xs, ys, cs)
-    if (!g) continue
-    const n = cs.length
-    const mean = [0, 1, 2].map((k) => cs.reduce((s, c) => s + c[k], 0) / n) as Rgb
-    const rms = (f: (j: number) => Rgb) => Math.sqrt(cs.reduce((s, c, j) => s + d3(c, f(j)) ** 2, 0) / n)
-    const flat = rms(() => mean)
-    const banded = rms((j) => bands[j])
-    if (flat < FLAT_MIN || g.rms > MAX_RMS || g.rms > GAIN * flat || g.rms > BANDS_SLACK * banded) continue
-    if (worseOnABand(g.gradient, xs, ys, cs, bands, ids)) continue
-    out.push({ comps: [...groups.get(r)!], gradient: g.gradient, mean: '' })
+
+    // Each group's inner pixels, in one pass: its rim is anti-aliased against its neighbours.
+    const root = new Int32Array(regions)
+    for (let id = 0; id < regions; id++) root[id] = open(id) && groups.get(find(id))!.length > 1 ? find(id) : -1
+    const inner = new Map<number, number[]>()
+    const rootAt = (i: number) => (comp[i] >= 0 ? root[comp[i]] : -1)
+    for (let y = 1; y < h - 1; y++)
+      for (let x = 1; x < w - 1; x++) {
+        const i = y * w + x
+        const r = rootAt(i)
+        if (r < 0 || rootAt(i - 1) !== r || rootAt(i + 1) !== r || rootAt(i - w) !== r || rootAt(i + w) !== r) continue
+        const list = inner.get(r)
+        if (list) list.push(i)
+        else inner.set(r, [i])
+      }
+    for (const [r, all] of inner) {
+      if (all.length < MIN_AREA) continue
+      // A large shade is fitted on an even sample of its pixels.
+      const stride = Math.max(1, Math.floor(all.length / SAMPLE))
+      const xs: number[] = []
+      const ys: number[] = []
+      const cs: Rgb[] = []
+      const bands: Rgb[] = []
+      const ids: number[] = []
+      for (let k = 0; k < all.length; k += stride) {
+        const i = all[k]
+        xs.push((i % w) + 0.5)
+        ys.push(Math.floor(i / w) + 0.5)
+        cs.push(rgb(i))
+        bands.push(colors[comp[i]])
+        ids.push(comp[i])
+      }
+      const g = fitShading(xs, ys, cs)
+      if (!g) continue
+      const n = cs.length
+      const mean = [0, 1, 2].map((k) => cs.reduce((s, c) => s + c[k], 0) / n) as Rgb
+      const rms = (f: (j: number) => Rgb) => Math.sqrt(cs.reduce((s, c, j) => s + d3(c, f(j)) ** 2, 0) / n)
+      const flat = rms(() => mean)
+      const banded = rms((j) => bands[j])
+      if (flat < FLAT_MIN || g.rms > MAX_RMS || g.rms > GAIN * flat || g.rms > BANDS_SLACK * banded) continue
+      if (worseOnABand(g.gradient, xs, ys, cs, bands, ids)) continue
+        out.push({ comps: [...groups.get(r)!], gradient: g.gradient, mean: '' })
+        done.add(r)
+      }
+      return done
+    }
+  const taken = new Uint8Array(regions)
+  for (const share of SHARES) {
+    const find = links(share)
+    const drawn = fit(find, (id) => !taken[id])
+    for (let id = 0; id < regions; id++) if (drawn.has(find(id))) taken[id] = 1
   }
 
   // A neighbour the gradient draws at least as well as its own flat colour

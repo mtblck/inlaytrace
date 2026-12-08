@@ -1266,3 +1266,26 @@ Logo and Poster now score as their gradients-on rows did in the table above
 Poster on the three photos moves from 9.16 to 9.14 mean error. What is still
 missing is the fitting itself: fades with no edge, four-stop gradients, and
 shades cut by lettering or by a small palette.
+
+**One gradient cut into pieces (Dec 2026).** The orange pill in the gradient
+fixture came back as a flat band, a gradient and another flat band, the
+lettering card lost its left end, and the four-stop tile lost a corner. The
+image was smooth at every one of those seams. Two bands were joined when the
+*mean* step across their boundary was soft, and the boundary of two bands that
+meet at the shade's rim runs along the rim for a stretch (a notch a pixel
+deep, or the side of a letter), where the step is the whole way to the
+background. A third of the cracks stepping by 300 levels outweigh the rest
+stepping by 2. Counting the cracks that are soft one by one sees through that,
+but it also joins a highlight whose edge is soft on one side to the ball it
+lies on, and then no gradient fits and the ball loses its own. So the groups
+are made three times, widest first (`SHARES` in `gradient.ts`: 30% of the
+cracks soft, 60%, then the mean alone, as before), and regions no gradient
+drew fall through to the next. Every gate on the fit is unchanged.
+
+Gradients found of drawn, after (before): Logo 14 of 17 (10), Illustration 14
+(10), Poster 11 (7). Wrong pixels on the pill fixture in Logo 1.66% to 0.35%,
+lettering 1.88% to 0.39%, four-stop 2.15% to 0.37%. Flat fixtures unchanged;
+the benchmark moves from 9,033 to 8,908 anchors at 98.01%; Poster on the
+photos 9.14 to 9.13. Still open: fades with no edge (the shadow and the glow,
+and the glossy icon's tile, whose fit the ball's shadow spoils), and Poster's
+many bands on the four-stop tile and the glossy icon.
