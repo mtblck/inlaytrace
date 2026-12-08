@@ -3,7 +3,7 @@
  * as one shape with a gradient, and nothing else is.
  */
 import { describe, expect, it } from 'vitest'
-import { colorAt, fitShading } from './gradient'
+import { colorAt, fitShading, shadings } from './gradient'
 import { toSvg, traceRaw as trace } from './inlay'
 import type { Rgb } from './palette'
 
@@ -81,6 +81,48 @@ describe('fitting', () => {
     if (fit.gradient.type !== 'radial') return
     expect(Math.hypot(fit.gradient.cx - 22, fit.gradient.cy - 24)).toBeLessThan(1)
     expect(fit.rms).toBeLessThan(1.5)
+  })
+})
+
+describe('bands of one shade', () => {
+  const W = 200
+  const H = 80
+  const WHITE: Rgb = [255, 255, 255]
+  const FROM: Rgb = [255, 122, 89]
+  const TO: Rgb = [255, 209, 102]
+  const inside = (x: number, y: number) => x >= 20 && x < 180 && y >= 20 && y < 60
+  const ramp = (x: number) => mix(FROM, TO, (x - 20) / 160)
+  /** The regions' flat colors: the mean of their pixels, as a palette's tints would be. */
+  const means = (px: Uint8Array, comp: Int32Array, n: number) => {
+    const sums = Array.from({ length: n }, () => [0, 0, 0, 0])
+    comp.forEach((id, i) => {
+      for (let k = 0; k < 3; k++) sums[id][k] += px[i * 4 + k]
+      sums[id][3]++
+    })
+    return sums.map((t) => t.slice(0, 3).map((v) => v / t[3]) as Rgb)
+  }
+  const regions = (label: (x: number, y: number) => number) => Int32Array.from({ length: W * H }, (_, i) => label(i % W, Math.floor(i / W)))
+
+  it('are one gradient though their seam runs along the rim for a stretch', () => {
+    // The left band reaches 20 px into the right one along the top row: those cracks step to the white above.
+    const px = image(W, H, (x, y) => (inside(x, y) ? ramp(x) : WHITE))
+    const comp = regions((x, y) => (!inside(x, y) ? 0 : x < 100 || (y === 20 && x < 120) ? 1 : 2))
+    const colors = means(px, comp, 3)
+    const found = shadings(px, W, H, comp, 3, (id) => colors[id])
+    expect(found.length).toBe(1)
+    expect([...found[0].comps].sort()).toEqual([1, 2])
+  })
+
+  it('stay one gradient under a highlight that fades into them on one side', () => {
+    const PALE: Rgb = [255, 244, 214]
+    // A pale block, hard on three sides, fading into the shade over 12 px on its left.
+    const block = (x: number, y: number) => x >= 60 && x < 76 && y >= 22 && y < 58
+    const px = image(W, H, (x, y) => (!inside(x, y) ? WHITE : block(x, y) ? mix(ramp(x), PALE, (x - 60) / 12) : ramp(x)))
+    const comp = regions((x, y) => (!inside(x, y) ? 0 : block(x, y) && x >= 66 ? 3 : x < 100 ? 1 : 2))
+    const colors = means(px, comp, 4)
+    const found = shadings(px, W, H, comp, 4, (id) => colors[id])
+    expect(found.length).toBe(1)
+    expect([...found[0].comps].sort()).toEqual([1, 2])
   })
 })
 
