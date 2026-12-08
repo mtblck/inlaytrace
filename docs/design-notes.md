@@ -1060,6 +1060,7 @@ other setting, since PerfectVector takes none. Where Inlay stood on Dec 8,
 | PerfectVector | 7,751 | 65 | 258 KB | 99.13% |
 | VTracer 1.0.0-alpha.4, best of 174 settings | 10,207 | 419 | 253 KB | 96.67% |
 | Inlay, as the app exports | 13,633 | 57 | 308 KB | 97.77% |
+| Inlay, with noisy images smoothed by themselves (below) | 10,432 | 58 | 245 KB | 98.04% |
 | Inlay, with `smoothShading` and `speckle: 16` | 7,855 | 59 | 197 KB | 97.89% |
 | VTracer, defaults | 117,391 | 10,782 | 3.03 MB | 96.66% |
 
@@ -1081,6 +1082,54 @@ What the numbers say, and what the plan to close them starts from:
   32 levels rewards removing noise over following detail. It is still a fair
   measure of the thing it measures, and the only one with a strong tool's
   outputs published beside it.
+
+**Noisy images are smoothed by themselves (Dec 2026).** The first step from
+those numbers. `noiseLevel` measures how much of an image's flat color
+flickers: it looks only where a 5 × 5 px window is nearly flat and counts the
+pixels that stand off from the two either side of them in every direction, so
+a gradient and the edge of a pale fill don't count. Fourteen fixtures rendered
+from vectors measure 0.0014 at most, the same as JPEGs 0.002 to 0.013, the
+benchmark's eight 0.01 to 0.04, photos 0.04 and up. At 0.005 or more, Logo,
+Illustration and Outline art now run `smoothShading` before picking colors
+unless told not to; Poster, Pixel art and the ink looks don't, and an image
+under the line traces exactly as before.
+
+Two things had to change for that to be safe on our own fixtures, where
+smoothing as it was (strength 30, the RGB distance two colors may be apart and
+still be averaged) lost pale fills 21 levels from the white beside them:
+
+- *Unasked, it smooths at half strength, 15.* On the benchmark 15 takes 23% of
+  the points off and 30 takes 28%; 20 and up began to lose the pale fills.
+  Asked for (`smoothShading: true`, the app's switch turned on by hand), it is
+  30 as before, for paintings.
+- *Faint shading is judged on the image as it came.* A pale fill is told from
+  a barely-there gradient by how hard its edge steps, and smoothing softens
+  that edge; most of the loss was this test reading the smoothed pixels.
+
+On the benchmark that is 13,633 to 10,432 anchor points and 97.77% to 98.04%,
+most of it the still life (94.43% to 96.14%); the coffee icon and the lighthouse
+scene are 0.04 and 0.13 points further off. `npm run score` holds: the same
+regions and lines found on every fixture, wrong pixels within 0.02 points
+either way for each fixture's own looks, nodes down 3 to 8% on the badge and
+the outline illustration. The emblem traces a little less symmetric before
+Mirror (0.22% to 0.32% past 24 levels).
+It costs about a second per megapixel on the first trace of an image; the
+smoothed pixels are remembered, so slider changes after that don't pay again.
+The benchmark's clean originals are themselves grainy (they came from an image
+model: 0.01 to 0.05), so `--clean` traces them smoothed too. A larger speckle
+would take the count to about 7,900, but it costs line art and small details
+their accuracy, so it stays a setting.
+
+In the app the Prepare switch is now *Smooth noise and shading*. It shows on
+when the tracer smoothed by itself and says so; turning it off holds for that
+image, and turning it on asks for full strength.
+
+Target size leaned on that noise: a bigger speck filter always saved bytes, so
+the search never stalled. On a smoothed trace the sample badge had no single
+move that saved anything (one color fewer added 21 bytes before the next took
+hundreds off), and the search gave up 0.1 KB over. It now counts fewer colors
+from the number the trace drew, not the look's cap, and when no move saves it
+goes on from the smallest.
 
 `--set` passes trace options to every image and `--look` forces one look, for
 trying a change; `--out` keeps the SVGs. Like `score`, it is a referee for

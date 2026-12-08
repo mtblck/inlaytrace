@@ -21,7 +21,7 @@ override it. Left out, each comes from the preset (`presets` lists them).
 | `linesOnly` | boolean | `lineart` and `centerline`: only the lines, for a drawing in color. A line is darker than both of its sides; a shadow or a dark fill is darker than only one, so it's left out. The line width is measured from the image. `threshold` then sets how much darker a line must be (`'auto'` or `null`: 40 levels; a darker threshold asks for more). Falls back to the plain split when no lines are found. |
 | `strokeWidth` | number, px | `centerline`: the stroke width; measured from the ink when left out. |
 | `deblur` | boolean | Color presets but `pixel`: [`deblur`](api.md) first, so a blurry image's soft edges don't trace as a band of an in-between color around every shape. For flat-color art; does nothing to an image whose edges measure crisp. |
-| `smoothShading` | boolean | Color presets: [`smoothShading`](api.md) first, so painted shading doesn't break into flecks. |
+| `smoothShading` | boolean | Color presets: [`smoothShading`](api.md) first, so noise and painted shading don't break into flecks and extra points. Left out, Logo, Illustration and Outline art smooth a noisy image by themselves, more gently (see [`noiseLevel`](api.md)); `false` never smooths. |
 | `keepOutlines` | boolean | Color presets: [`boostLines`](api.md) first, so faint painted outlines stay apart from the shapes they part. Looks for wider lines on an enlarged image (`scale`). The outlines' ink doesn't take one of the `colors`: when it would, the palette gets one more. |
 | `grayscale` | boolean | Color presets but `pixel`: trace in grays only, `colors` of them. Each pixel becomes the gray of its own OKLab lightness before the palette is picked. Ignored with your own `palette`. |
 

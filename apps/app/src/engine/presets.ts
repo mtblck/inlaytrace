@@ -67,8 +67,10 @@ export type Settings = {
   closeGaps: boolean
   /** Flat-art presets: take the blur out of a soft image before tracing, so it doesn't trace as a band round every shape. */
   deblur: boolean
-  /** Flat-art presets: even out painted shading before tracing, so it doesn't break into flecks. */
+  /** Flat-art presets: even out noise and painted shading before tracing, so it doesn't break into flecks. On, always and in full. */
   smoothShading: boolean
+  /** Flat-art presets, with `smoothShading` off: smooth a noisy image anyway (the package decides, and smooths more gently). Off once the switch is turned off by hand. */
+  autoSmooth: boolean
   /** Flat-art presets: darken faint painted outlines before tracing, so the shapes they part don't merge. */
   keepOutlines: boolean
   /** Poster and Illustration: trace in greys only, `colors` of them (#196). */
@@ -89,7 +91,7 @@ export type Preset = {
   id: PresetId
   label: string
   hint: string
-  defaults: Omit<Settings, 'preset' | 'merge' | 'removeBackground' | 'ignoreHoles' | 'aiUpscale' | 'fineDetail' | 'deblur' | 'smoothShading' | 'keepOutlines' | 'grayscale' | 'recogniseText' | 'ownColors' | 'useOwnColors'>
+  defaults: Omit<Settings, 'preset' | 'merge' | 'removeBackground' | 'ignoreHoles' | 'aiUpscale' | 'fineDetail' | 'deblur' | 'smoothShading' | 'autoSmooth' | 'keepOutlines' | 'grayscale' | 'recogniseText' | 'ownColors' | 'useOwnColors'>
 }
 
 /** The app's preset ids; Poster is the package's `poster`. */
@@ -126,7 +128,7 @@ export const PRESETS: Preset[] = [
 
 export const presetById = (id: PresetId) => PRESETS.find((p) => p.id === id)!
 
-export const settingsFor = (id: PresetId): Settings => ({ preset: id, ...presetById(id).defaults, merge: {}, removeBackground: false, ignoreHoles: false, aiUpscale: false, fineDetail: false, deblur: false, smoothShading: false, keepOutlines: false, grayscale: false, recogniseText: false, ownColors: [], useOwnColors: false })
+export const settingsFor = (id: PresetId): Settings => ({ preset: id, ...presetById(id).defaults, merge: {}, removeBackground: false, ignoreHoles: false, aiUpscale: false, fineDetail: false, deblur: false, smoothShading: false, autoSmooth: true, keepOutlines: false, grayscale: false, recogniseText: false, ownColors: [], useOwnColors: false })
 
 /** Presets that can close small gaps in their lines (gaps.ts). */
 export const closesGaps = (id: PresetId) => id === 'lineart' || id === 'centerline' || id === 'outline'
@@ -176,6 +178,9 @@ export function smoothingFor(tolerance: number) {
   return Math.round(((tolerance - 0.25) / 0.5) * 100) / 100
 }
 
+/** Whether Smooth noise and shading shows as on: asked for, or left to the tracer, which smoothed the last trace. */
+export const smoothingOn = (s: Settings, smoothed: boolean) => s.smoothShading || (s.autoSmooth && smoothed)
+
 /** What the worker traces with: the package's options (#162), every one set from the UI. */
 export type { TraceOptions }
 
@@ -204,9 +209,11 @@ export function toTraceOptions(s: Settings, scale = 1): TraceOptions {
   if (s.preset === 'pixel') return colour
   const grey = s.grayscale && canGrayscale(s.preset) && !own ? { grayscale: true } : {}
   if (s.preset === 'photo') return { ...colour, layers: s.shapes === 'stacked', ...grey }
+  // Smooth shading left out lets the package smooth a noisy image by itself; turned off by hand, it is told not to.
+  const smooth = s.smoothShading ? { smoothShading: true } : s.autoSmooth ? {} : { smoothShading: false }
   // Logo, Illustration and Outline art. Gradients are given whenever the preset draws them, so turning them off holds.
   const shading = hasGradients(s.preset) ? { gradients: s.gradients && !own } : {}
-  return { ...colour, layers: s.shapes === 'stacked', ...shading, ...gaps, ...(s.preset === 'outline' ? { strokes: true } : {}), ...(s.deblur ? { deblur: true } : {}), ...(s.smoothShading ? { smoothShading: true } : {}), ...(s.keepOutlines ? { keepOutlines: true } : {}), ...grey }
+  return { ...colour, layers: s.shapes === 'stacked', ...shading, ...gaps, ...(s.preset === 'outline' ? { strokes: true } : {}), ...(s.deblur ? { deblur: true } : {}), ...smooth, ...(s.keepOutlines ? { keepOutlines: true } : {}), ...grey }
 }
 
 /** Pixel art keeps every source pixel; everything else is traced at this size at most. */

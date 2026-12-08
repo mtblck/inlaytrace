@@ -6,7 +6,7 @@
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { TraceClient } from '../engine/client'
-import { maxTraceEdge, toTraceOptions, type PresetId, type Settings } from '../engine/presets'
+import { maxTraceEdge, smoothingOn, toTraceOptions, type PresetId, type Settings } from '../engine/presets'
 import { bestSettings, chosenEdge, chosenInk, chosenSpeck, COLOUR_RANGE, edgeChoices, guessLook, INK_CHOICES, lookOf, LOOKS, MORE_LOOKS, presetNameOf, previewSettings, speckChoices, type Choice, type PreviewExtras } from '../lib/guide'
 import { hasColor, hasDarkBackground, looksLikePhoto, pixelsOf, type Source } from '../lib/image'
 import { MARGINS, STICKER_DEFAULTS, type StickerSettings } from '../lib/sticker'
@@ -65,6 +65,8 @@ type Props = {
   onDownload: (kind: 'svg' | 'png' | 'pdf' | 'dxf' | 'layers') => void
   /** The job a use-case page sent you for (lib/uses.ts): its look, finish and downloads. */
   useCase: Use | null
+  /** Whether the last trace smoothed the image's noise away first. */
+  smoothed: boolean
   /** The app asking before a change that discards shape edits, shown here since the guide covers the app. */
   confirm: { message: string; confirm: string } | null
   onConfirm: (yes: boolean) => void
@@ -675,7 +677,7 @@ function TidyStep(props: Props & { startedOn: { current: string | null } }) {
         <Stepper label="Colors" value={s.colors} min={COLOUR_RANGE.min} max={COLOUR_RANGE.max} onChange={(v) => set('colors', v)} hint="More keeps more shading; fewer makes it flatter and smaller." />
         {specks}
         <Toggle label="Keep outlines as lines" hint="Drawn outlines become editable lines of their own." checked={s.preset === 'outline'} onChange={(on) => props.onPreset(on ? 'outline' : 'illustration')} />
-        <Toggle label="Even out shading" hint="Brushy, painted shading traces as whole areas instead of flecks." checked={s.smoothShading} onChange={(on) => set('smoothShading', on)} />
+        <Toggle label="Even out noise and shading" hint={s.smoothShading || !smoothingOn(s, props.smoothed) ? 'JPEG noise, AI grain and brushy shading trace as whole areas instead of flecks.' : 'On by itself: this image looks noisy. Flat areas trace as whole shapes with fewer points.'} checked={smoothingOn(s, props.smoothed)} onChange={(on) => props.onSettings({ ...s, smoothShading: on, autoSmooth: false })} />
         {outlines}
         {text}
         {background}

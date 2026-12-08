@@ -95,7 +95,7 @@ the option to `trace`.
 ### Types
 
 ```ts
-type InlayResult = { width: number; height: number; paths: InlayPath[]; measuredWidth?: number } // measuredWidth: centerline only, the stroke width measured from the ink
+type InlayResult = { width: number; height: number; paths: InlayPath[]; measuredWidth?: number; smoothed?: boolean } // measuredWidth: centerline only, the stroke width measured from the ink; smoothed: true when the image was smoothed first
 type InlayPath = { d: string; fill: string; stroke?: number; gradient?: Gradient } // absolute M/L/C/Z, nonzero fill; largest first. With `strokes`, lines come last: `stroke` is their width, `fill` their colour, unfilled. With `gradients`, a shaded shape has `gradient`, and `fill` is its average colour
 
 // In the trace's pixels (userSpaceOnUse); offsets 0–1, colours #rrggbb, interpolated in sRGB
@@ -124,7 +124,7 @@ type TraceOptions = {
   linesOnly?: boolean // lineart, centerline
   strokeWidth?: number // centerline
   deblur?: boolean
-  smoothShading?: boolean
+  smoothShading?: boolean // left out: on by itself for a noisy image (logo, illustration, outline)
   keepOutlines?: boolean
   grayscale?: boolean // greys only, `colors` of them
 }
@@ -205,10 +205,10 @@ function oklab(rgb: [number, number, number]): [number, number, number]
 sRGB (0–255) to OKLab, the perceptual color space the palettes and labeling
 use.
 
-### `smoothShading(rgba, width, height, keep?)`
+### `smoothShading(rgba, width, height, keep?, strength?)`
 
 ```ts
-function smoothShading(rgba: ArrayLike<number>, width: number, height: number, keep?: ArrayLike<number>): Uint8ClampedArray
+function smoothShading(rgba: ArrayLike<number>, width: number, height: number, keep?: ArrayLike<number>, strength?: number): Uint8ClampedArray
 ```
 
 A smoothed copy of the image for tracing painted art: a bilateral filter
@@ -216,8 +216,28 @@ A smoothed copy of the image for tracing painted art: a bilateral filter
 a similar color. Brush and JPEG noise inside a shadow evens out, so the shadow
 labels as one color instead of flecks of two; edges between colors stay put.
 Transparent pixels, and any non-zero in `keep` (one entry per pixel), are left
-alone and never averaged in. Run it before picking the palette and pass the
-result to `trace`.
+alone and never averaged in. `strength` is how far apart two colors may be
+(RGB distance) and still be averaged: 30 unless given, and lower keeps paler
+edges. Run it before picking the palette and pass the result to `trace`.
+
+`trace` does this for you: always with `smoothShading: true`, and with the
+option left out, at a strength of 15 when `noiseLevel` finds the image noisy
+(Logo, Illustration and Outline art only). `smoothShading: false` never
+smooths. The result's `smoothed` says whether it did.
+
+### `noiseLevel(rgba, width, height)`
+
+```ts
+function noiseLevel(rgba: ArrayLike<number>, width: number, height: number): number
+```
+
+The share (0 to 1) of the image's flat areas that is noisy: JPEG artifacts, or
+the grain an image generator leaves. It looks only where a 5 × 5 px window is
+nearly flat, and counts the pixels there that stand off from their neighbors
+in every direction, so smooth gradients and the edges of pale fills don't
+count. Art rendered from vectors measures 0.0014 at most; the same art as a
+JPEG 0.002 to 0.013; generated images saved as JPEG 0.01 to 0.04; photos 0.04
+and up. `trace` smooths at 0.005 or more.
 
 ### `deblur(rgba, width, height, blur?, scale?)` and `edgeBlur(rgba, width, height)`
 

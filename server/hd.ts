@@ -108,6 +108,7 @@ export function cleanSettings(raw: unknown): Settings | null {
     // Remove blur holds many full-size planes at once: too much at HD's sizes.
     deblur: false,
     smoothShading: s.smoothShading === true,
+    autoSmooth: s.autoSmooth !== false,
     keepOutlines: s.keepOutlines === true,
     recogniseText: false,
     ownColors: Array.isArray(s.ownColors) ? addColors([], s.ownColors.filter((c): c is string => typeof c === 'string')) : [],

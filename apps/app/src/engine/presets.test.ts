@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { runTrace } from './run'
-import { PRESETS, canOwnColors, ownPaletteOf, settingsFor, toTraceOptions, type TraceOptions } from './presets'
+import { PRESETS, canOwnColors, ownPaletteOf, settingsFor, smoothingOn, toTraceOptions, type TraceOptions } from './presets'
 import { parseTrace } from '../lib/svg'
 import { inksOf } from '../lib/doc'
 import { checkSettings } from '../lib/session'
@@ -146,6 +146,8 @@ describe('Outline art', () => {
     for (const id of ['logo', 'illustration', 'outline'] as const) {
       expect(toTraceOptions(settingsFor(id)).smoothShading).toBeUndefined()
       expect(toTraceOptions({ ...settingsFor(id), smoothShading: true }).smoothShading).toBe(true)
+      // Turned off by hand, the package is told so: left out, it smooths a noisy image by itself.
+      expect(toTraceOptions({ ...settingsFor(id), autoSmooth: false }).smoothShading).toBe(false)
     }
     for (const id of ['photo', 'pixel', 'lineart', 'centerline'] as const) expect(toTraceOptions({ ...settingsFor(id), smoothShading: true }).smoothShading).toBeUndefined()
   })
@@ -271,5 +273,19 @@ describe('grays only (#196)', () => {
 
   it('is kept in a saved session', () => {
     expect(checkSettings({ ...settingsFor('photo'), grayscale: true }).grayscale).toBe(true)
+  })
+})
+
+describe('whether Smooth noise and shading shows as on', () => {
+  const base = settingsFor('logo')
+  it('is on when asked for, whatever the last trace did', () => {
+    for (const smoothed of [false, true]) for (const autoSmooth of [false, true]) expect(smoothingOn({ ...base, smoothShading: true, autoSmooth }, smoothed)).toBe(true)
+  })
+  it('left to the tracer, follows whether the last trace smoothed', () => {
+    expect(smoothingOn(base, true)).toBe(true)
+    expect(smoothingOn(base, false)).toBe(false)
+  })
+  it('stays off once turned off by hand', () => {
+    for (const smoothed of [false, true]) expect(smoothingOn({ ...base, autoSmooth: false }, smoothed)).toBe(false)
   })
 })

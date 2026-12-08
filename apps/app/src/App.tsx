@@ -273,6 +273,8 @@ export default function App() {
   const symmetryOf = useRef<Pixels | null>(null)
   /** How soft the image's edges measured (`edgeBlur`), the image it was asked for, and the asking (set further down, where what it needs is known). */
   const [blurOf, setBlurOf] = useState<{ source: Source; px: number } | null>(null)
+  /** Whether the last trace smoothed the image's noise away first (asked for, or because it measured noisy). */
+  const [smoothedNow, setSmoothedNow] = useState(false)
   const blurAsked = useRef<Source | null>(null)
   const askBlur = useRef(() => {})
   const [mirroring, setMirroring] = useState(false)
@@ -366,8 +368,10 @@ export default function App() {
         setSettings(start.settings)
       } else {
         // Merges name this image's colours; another image starts without them.
+        // Smoothing turned off by hand was about that image's noise: this one is measured afresh.
         setSettings((s) => {
-          const plain = after ? { ...s, ...keysOf(settingsFor(s.preset), Object.keys(after) as (keyof Settings)[]) } : s
+          const kept = after ? { ...s, ...keysOf(settingsFor(s.preset), Object.keys(after) as (keyof Settings)[]) } : s
+          const plain = kept.autoSmooth ? kept : { ...kept, autoSmooth: true }
           return Object.keys(plain.merge).length ? { ...plain, merge: {} } : plain
         })
       }
@@ -777,6 +781,7 @@ export default function App() {
         try {
           setTrace(withText(parseTrace(res.svg), traceText, source.bitmap.width))
           setTracedWith(settings)
+          setSmoothedNow(res.smoothed)
           setTraceCount((n) => n + 1)
           setStatus({ kind: 'done', ms: res.ms })
           // Once per image, not per retrace as the settings change; never the sample or a restored session.
@@ -1801,6 +1806,7 @@ export default function App() {
     next.fineDetail = settings.fineDetail
     next.deblur = settings.deblur
     next.smoothShading = settings.smoothShading
+    next.autoSmooth = settings.autoSmooth
     next.keepOutlines = settings.keepOutlines
     next.grayscale = settings.grayscale
     next.recogniseText = settings.recogniseText
@@ -2034,6 +2040,7 @@ export default function App() {
           // AI upscaling for a small image, and Remove blur (which leaves a sharp image alone).
           onGuideStart={(id) => source && !source.svg && choosePreset(id, { ...bestSettings(Math.max(source.bitmap.width, source.bitmap.height)), recogniseText: false, ...useCase?.settings(id) })}
           useCase={useCase}
+          smoothed={smoothedNow}
           smallImage={!!source && Math.max(source.bitmap.width, source.bitmap.height) < UPSCALE_BELOW}
           finer={!base || canTraceFiner(base, maxTraceEdge(settings.preset)) ? 'yes' : Math.max(base.bitmap.width, base.bitmap.height) < UPSCALE_BELOW ? 'small' : 'large'}
           // A job's setup follows the look: picking another card keeps its Tidier specks and so on.
@@ -2483,7 +2490,7 @@ export default function App() {
                 onGuide={() => setGuideOpen(true)}
                 suggestPoster={suggestPoster}
                 measuredStroke={settings.preset === 'centerline' && settings.strokeWidth === 0 ? (trace?.paths[0]?.stroke ?? null) : null}
-                prep={{ smallImage: !!base && Math.max(base.bitmap.width, base.bitmap.height) < UPSCALE_BELOW, finer: !!base && settings.preset !== 'pixel' && canTraceFiner(base, maxTraceEdge(settings.preset)), textPreset: canSetText(settings.preset), smoothable: canSmooth(settings.preset), blurry, text: wantText && preparedNow ? preparedNow.text : null, status: prepStatus, error: prepError }}
+                prep={{ smallImage: !!base && Math.max(base.bitmap.width, base.bitmap.height) < UPSCALE_BELOW, finer: !!base && settings.preset !== 'pixel' && canTraceFiner(base, maxTraceEdge(settings.preset)), textPreset: canSetText(settings.preset), smoothable: canSmooth(settings.preset), blurry, smoothed: smoothedNow && canSmooth(settings.preset), text: wantText && preparedNow ? preparedNow.text : null, status: prepStatus, error: prepError }}
                 currentBytes={stats?.bytes ?? null}
                 sizeRun={sizeRun}
                 onFindSize={findSize}

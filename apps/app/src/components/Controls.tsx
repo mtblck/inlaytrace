@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
 import type { PrepStage } from '../engine/prep'
-import { MAX_OWN_COLORS, PRESETS, canGrayscale, canOwnColors, closesGaps, ownPaletteOf, hasExactShapes, hasGradients, isInk, presetById, toleranceFor, type PresetId, type Settings } from '../engine/presets'
+import { MAX_OWN_COLORS, PRESETS, canGrayscale, canOwnColors, closesGaps, ownPaletteOf, hasExactShapes, hasGradients, isInk, presetById, smoothingOn, toleranceFor, type PresetId, type Settings } from '../engine/presets'
 import { addColors, parseColorList } from '../lib/colors'
 import { PipetteIcon } from './IconButton'
 import { Row, useRowOpen } from './Rows'
@@ -37,7 +37,7 @@ type Props = {
   /** Centerline: the stroke width the last trace measured from the ink, for the Auto label. */
   measuredStroke?: number | null
   /** The AI steps: whether the image is small enough to upscale, and what's running. */
-  prep?: { smallImage: boolean; finer: boolean; textPreset: boolean; smoothable: boolean; blurry: boolean; text: { family: string; weight: number; size: number }[] | null; status: { stage: PrepStage; done: number; total: number } | null; error: string | null }
+  prep?: { smallImage: boolean; finer: boolean; textPreset: boolean; smoothable: boolean; blurry: boolean; smoothed: boolean; text: { family: string; weight: number; size: number }[] | null; status: { stage: PrepStage; done: number; total: number } | null; error: string | null }
   /** The optimised SVG's size now, and the target-size search. */
   currentBytes?: number | null
   sizeRun?: SizeRun | null
@@ -112,7 +112,7 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, measured
         )}
       </Section>
 
-      {prep && <Prepare settings={settings} set={set} prep={prep} />}
+      {prep && <Prepare settings={settings} set={set} onChange={onChange} prep={prep} />}
 
       <Section
         title="Adjust"
@@ -631,7 +631,7 @@ export function fontsUsed(text: { family: string; weight: number; size: number }
  * 2× for fine detail. All run in this browser; the models are fetched from
  * this site the first time, which the hints say plainly.
  */
-function Prepare({ settings, set, prep }: { settings: Settings; set: <K extends keyof Settings>(key: K, value: Settings[K]) => void; prep: NonNullable<Props['prep']> }) {
+function Prepare({ settings, set, onChange, prep }: { settings: Settings; set: <K extends keyof Settings>(key: K, value: Settings[K]) => void; onChange: (s: Settings) => void; prep: NonNullable<Props['prep']> }) {
   const s = prep.status
   const busy = s && (s.total ? `${STAGE[s.stage]}… ${s.stage === 'upscale' && s.done < s.total && s.total < 1000 ? `${Math.round((s.done / s.total) * 100)}%` : `${(s.done / 1048576).toFixed(1)} of ${(s.total / 1048576).toFixed(1)} MB`}` : `${STAGE[s.stage]}…`)
   return (
@@ -682,11 +682,12 @@ function Prepare({ settings, set, prep }: { settings: Settings; set: <K extends 
           </span>
         </label>
         <label className={`flex items-start gap-2 text-[13px] ${prep.smoothable ? '' : 'opacity-60'}`}>
-          <input type="checkbox" className="mt-0.5 accent-[var(--c-accent)]" checked={settings.smoothShading} disabled={!prep.smoothable} onChange={(e) => set('smoothShading', e.target.checked)} />
+          <input type="checkbox" className="mt-0.5 accent-[var(--c-accent)]" checked={smoothingOn(settings, prep.smoothed)} disabled={!prep.smoothable} onChange={(e) => onChange({ ...settings, smoothShading: e.target.checked, autoSmooth: false })} />
           <span>
-            Smooth painted shading
+            Smooth noise and shading
+            {prep.smoothable && !settings.smoothShading && smoothingOn(settings, prep.smoothed) && <span className="field-hint"> (on by itself: this image looks noisy)</span>}
             <span className="field-hint block">
-              {prep.smoothable ? 'For paintings and film posters: evens out brush and JPEG noise so shadows trace as whole shapes, not flecks. Edges and lines stay sharp.' : 'For Logo, Illustration and Outline art.'}
+              {prep.smoothable ? 'For JPEGs, AI-made images, paintings and film posters: evens out compression noise, grain and brushwork so flat areas trace as whole shapes with fewer points. Edges and lines stay sharp. Turns on by itself for a noisy image; turn it on yourself for stronger smoothing.' : 'For Logo, Illustration and Outline art.'}
             </span>
           </span>
         </label>

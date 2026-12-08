@@ -8,5 +8,11 @@ import { toSvg, trace } from 'inlaytrace'
 import type { TraceOptions } from './presets'
 
 export function runTrace(pixels: Uint8Array, width: number, height: number, o: TraceOptions): string {
-  return toSvg(trace({ data: pixels, width, height }, o))
+  return runTraceFull(pixels, width, height, o).svg
+}
+
+/** `runTrace`, with whether the image's noise was smoothed away first (asked for, or because the package found it noisy). */
+export function runTraceFull(pixels: Uint8Array, width: number, height: number, o: TraceOptions): { svg: string; smoothed: boolean } {
+  const result = trace({ data: pixels, width, height }, o)
+  return { svg: toSvg(result), smoothed: !!result.smoothed }
 }
