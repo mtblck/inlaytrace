@@ -503,11 +503,6 @@ function fitRadial(xs: number[], ys: number[], cs: Rgb[]) {
 }
 
 /**
- * Colour as a function of t: piecewise linear between evenly spaced stops
- * from the least t to the greatest, as few as come within a level of the most.
- * Offsets run 0–1 over [t0, t1]. With `from`, t0 is at least that.
- */
-/**
  * An oval radial gradient: the colour's main component as a + σ·√(A·du² + 2B·du·dv + C·dv²) about a centre,
  * started from the quadratic that fits it and refined by Gauss–Newton. Null when no oval fits, or when it
  * is as good as round (a circle says it in fewer numbers) or so long that it is a linear shade from a line.
@@ -610,6 +605,11 @@ function fitOval(xs: number[], ys: number[], cs: Rgb[]) {
   return { gradient, rms: ramp.rms }
 }
 
+/**
+ * Colour as a function of t: piecewise linear between evenly spaced stops
+ * from the least t to the greatest, as few as come within a level of the most.
+ * Offsets run 0–1 over [t0, t1]. With `from`, t0 is at least that.
+ */
 function fitRamp(t: number[], cs: Rgb[], from = -Infinity) {
   let t0 = Infinity
   let t1 = -Infinity

@@ -141,6 +141,22 @@ describe('oval fades', () => {
       expect(Math.hypot(...colorAt(fit.gradient, x, y).map((v, k) => v - mix(DARK, PAGE, far(x, y))[k]))).toBeLessThan(4)
   })
 
+  it('is written to the SVG as a circle with a plain six-number matrix', () => {
+    const far = (x: number, y: number) => Math.hypot((x - 80) / 60, (y - 40) / 18)
+    const g = fitShading(...sample((x, y) => (far(x, y) < 0.9 ? mix(DARK, PAGE, far(x, y)) : null)))!.gradient
+    const svg = toSvg({ width: 160, height: 80, paths: [{ d: 'M20 22L140 22L140 58L20 58Z', fill: '#999999', gradient: g }] })
+    const m = /<radialGradient id="[^"]+" gradientUnits="userSpaceOnUse" cx="[\d.]+" cy="[\d.]+" r="[\d.]+" gradientTransform="matrix\(([^)]*)\)">/.exec(svg)
+    expect(m).not.toBeNull()
+    const numbers = m![1].split(' ')
+    expect(numbers).toHaveLength(6)
+    // Plain decimals: no exponent, no NaN, as the app's reader and every SVG viewer take them.
+    for (const v of numbers) expect(v).toMatch(/^-?\d+(\.\d+)?$/)
+    expect(numbers.map(Number)).toEqual(g.transform!.map((v) => Math.round(v * 1e5) / 1e5))
+    // A squash too small to matter is written as 0, not 1e-7.
+    const tiny = toSvg({ width: 10, height: 10, paths: [{ d: 'M0 0L9 0L9 9Z', fill: '#999999', gradient: { ...g, transform: [1, 1e-7, -1e-7, 0.3, 0, 28] } }] })
+    expect(tiny).toContain('gradientTransform="matrix(1 0 0 0.3 0 28)"')
+  })
+
   it('keeps a round one round', () => {
     const far = (x: number, y: number) => Math.hypot(x - 80, y - 40) / 36
     const fit = fitShading(...sample((x, y) => (far(x, y) < 0.9 ? mix(DARK, PAGE, far(x, y)) : null)))!

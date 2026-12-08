@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { strFromU8, unzlibSync } from 'fflate'
+import { toSvg } from 'inlaytrace'
 import { runTrace } from '../engine/run'
 import { settingsFor, toTraceOptions, type Settings } from '../engine/presets'
 import { buildSvg, docFromTrace, inksOf, NO_INKS, recolorInk, ungroupPaths, groupPaths, visiblePaths } from './doc'
@@ -67,6 +68,13 @@ describe('the trace', () => {
     expect(one('x1="0" y1="0" x2="10" y2="0" spreadMethod="reflect"').gradient).toBeUndefined()
     expect(one('x1="5" y1="5" x2="5" y2="5"').gradient).toBeUndefined()
     expect(one('x1="5" y1="5" x2="5" y2="5"').fill).toBe('#808080')
+  })
+
+  it('reads an oval gradient as the tracer writes it, and exports it again', () => {
+    const oval = { type: 'radial' as const, cx: 80, cy: 40, r: 60, stops: [{ offset: 0, color: '#3b3f4a' }, { offset: 1, color: '#f4f1ea' }], transform: [1, 0, 0, 0.3, 0, 28] as [number, number, number, number, number, number] }
+    const t = parseTrace(toSvg({ width: 160, height: 80, paths: [{ d: 'M20 22L140 22L140 58L20 58Z', fill: '#999999', gradient: oval }] }))
+    expect(t.paths[0].gradient).toEqual(oval)
+    expect(buildSvg(docFromTrace(t), NO_INKS)).toContain('gradientTransform="matrix(1 0 0 0.3 0 28)"')
   })
 
   it('lists a shaded shape under its average color, which cannot be merged', () => {
