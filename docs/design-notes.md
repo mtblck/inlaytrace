@@ -1289,3 +1289,24 @@ the benchmark moves from 9,033 to 8,908 anchors at 98.01%; Poster on the
 photos 9.14 to 9.13. Still open: fades with no edge (the shadow and the glow,
 and the glossy icon's tile, whose fit the ball's shadow spoils), and Poster's
 many bands on the four-stop tile and the glossy icon.
+
+**A fade with no edge (Dec 2026).** A lamp's glow on a dark panel, or a shadow
+on the page, fades into a flat color, so its outer band is softly joined to
+the panel or the page itself, and no gradient draws a whole page with a card
+on it: the group failed and the fade stayed in bands. Now, after the three
+groupings above, whatever is left is grouped three times more without the
+flat regions. Flat is measured as the share of a region's pixels more than 12
+levels from its color: 0.01 to 0.03 for the page, the panel and a flat card
+as JPEG, 0.47 and up for every band of a fade. (RMS against the region's
+color did not separate them: the page with a shadow on it was 6.1, a JPEG's
+flat card 5.9.) The gradient's shape ends where the palette's last band
+ended, so its last stop is close to the flat color but not equal to it, and a
+faint rim can show.
+
+On the shadow-and-glow fixture the glow is one radial gradient in Logo and
+Illustration (wrong pixels 8.14% to 4.56% and 5.14% to 2.15%), and Poster's
+glossy ball becomes one (2.13% to 1.86%). The score still says 0 of 2 found,
+because the traced glow stops short of the drawn one and the lamp sits on it.
+The shadow is not found: it is an oval, and the radial fit is a circle's.
+Nothing else in the score, the benchmark or the photos moved (photos 9.13 to
+9.12).
