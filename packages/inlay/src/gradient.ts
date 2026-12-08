@@ -34,6 +34,9 @@ const SOFT_NOISE = 10
 const SPAN = 1
 /** …or when this share of its cracks are soft one by one: tried in turn, the widest groups first (see `shadings`). Past 1, the mean alone. */
 const SHARES = [0.3, 0.6, 2]
+/** A region is flat, not a band of a shade, when fewer than `OFF_SHARE` of its pixels are more than `OFF` (RGB levels) from its color. Measured: flat 0.01 to 0.03, bands 0.47 and up. */
+const OFF = 12
+const OFF_SHARE = 0.2
 /** A soft boundary needs at least this many cracks, so a few pixels touching don't join two regions. */
 const SOFT_MIN = 6
 /** Smallest shaded region (pixels) worth a gradient. */
@@ -79,13 +82,13 @@ export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: In
   // the way to the background there), which cut a pill's gradient in three; the count is thrown by a
   // soft-edged shape lying on the shade (a highlight). So the widest groups are tried first, and what no
   // gradient draws falls back to narrower ones, down to the groups the mean alone makes.
-  const links = (share: number) => {
+  const links = (share: number, open: (id: number) => boolean = () => true) => {
     const parent = Array.from({ length: regions }, (_, i) => i)
     const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])))
     for (const [key, n] of count) {
       const a = Math.floor(key / regions)
       const b = key % regions
-      if (n < SOFT_MIN) continue
+      if (n < SOFT_MIN || !open(a) || !open(b)) continue
       if (step.get(key)! >= n * Math.max(SOFT * d3(colors[a], colors[b]), SOFT_NOISE) && (soft.get(key) ?? 0) < share * n) continue
       parent[find(a)] = find(b)
     }
@@ -153,6 +156,23 @@ export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: In
   for (const share of SHARES) {
     const find = links(share)
     const drawn = fit(find, (id) => !taken[id])
+    for (let id = 0; id < regions; id++) if (drawn.has(find(id))) taken[id] = 1
+  }
+  // A fade with no edge of its own (a shadow on the page, a lamp's glow) is softly joined to what it fades
+  // into, and no gradient draws a whole page. So what is left is grouped again without the flat regions:
+  // those with nearly all their pixels at their own color, which a band of a shade never has.
+  const off = new Float64Array(regions)
+  const size = new Float64Array(regions)
+  for (let i = 0; i < w * h; i++) {
+    const id = comp[i]
+    if (id < 0 || taken[id]) continue
+    if (dist2(rgb(i), colors[id]) > OFF ** 2) off[id]++
+    size[id]++
+  }
+  const shadedRegion = (id: number) => !taken[id] && off[id] >= OFF_SHARE * size[id]
+  for (const share of SHARES) {
+    const find = links(share, shadedRegion)
+    const drawn = fit(find, shadedRegion)
     for (let id = 0; id < regions; id++) if (drawn.has(find(id))) taken[id] = 1
   }
 

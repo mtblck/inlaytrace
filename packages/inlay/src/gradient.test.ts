@@ -124,6 +124,25 @@ describe('bands of one shade', () => {
     expect(found.length).toBe(1)
     expect([...found[0].comps].sort()).toEqual([1, 2])
   })
+
+  it('are one gradient each where two glows fade into the same flat panel, which stays as it is', () => {
+    const PANEL: Rgb = [28, 34, 51]
+    const LAMP: Rgb = [255, 233, 163]
+    const far = (x: number, y: number) => Math.min(Math.hypot(x - 50, y - 40), Math.hypot(x - 150, y - 40))
+    // Glows with no edge: the panel's region takes the last of each fade, and no one gradient draws both.
+    const px = image(W, H, (x, y) => mix(LAMP, PANEL, far(x, y) / 36))
+    const comp = regions((x, y) => {
+      const ring = Math.floor(far(x + 0.5, y + 0.5) / 10)
+      return ring > 2 ? 0 : 1 + ring + (x < 100 ? 0 : 3)
+    })
+    const colors = means(px, comp, 7)
+    const found = shadings(px, W, H, comp, 7, (id) => colors[id])
+    expect(found.map((f) => [...f.comps].sort()).sort()).toEqual([
+      [1, 2, 3],
+      [4, 5, 6],
+    ])
+    for (const f of found) expect(f.gradient.type).toBe('radial')
+  })
 })
 
 describe('tracing', () => {
