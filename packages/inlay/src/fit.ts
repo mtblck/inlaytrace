@@ -863,7 +863,102 @@ function fitRun(pts: Pt[], t1: Pt, t2: Pt, tolerance: number, depth = 0, skipSta
       if (i > 0) i--
     } else i++
   }
-  return pieces.map((p) => p.bez)
+  return arcs(pts, pieces, tolerance, skipStart, skipEnd).map((p) => p.bez)
+}
+
+/** An arc's ends may leave the directions its neighbours were fitted with by this much (degrees): too little to see. */
+const ARC_KINK = 2
+/** Gentler bends than this (degrees) are left as the curves they were. */
+const ARC_MIN = 15
+/** One arc is tried over at most this many pieces, and turns at most this far (degrees). */
+const ARC_PIECES = 8
+const ARC_MAX = 300
+
+/**
+ * Round stretches drawn as true arcs. Wherever a circle's arc from one node to
+ * a later one stays within tolerance of the outline and leaves and arrives
+ * along the directions the curves either side were fitted with (within
+ * ARC_KINK), the pieces between become that arc: one cubic per quarter turn,
+ * each the standard cubic for a circular arc (handles 4/3 tan(a/4) r long,
+ * off a true circle by under 0.03% of its radius), which SVG writers can save
+ * as an `A`. Never more pieces than there were.
+ */
+function arcs(pts: Pt[], pieces: Piece[], tolerance: number, skipStart: number, skipEnd: number): Piece[] {
+  const last = pts.length - 1
+  const out: Piece[] = []
+  for (let i = 0; i < pieces.length; ) {
+    let done = false
+    for (let q = Math.min(pieces.length - 1, i + ARC_PIECES - 1); q >= i && !done; q--) {
+      const a = pieces[i].a
+      const b = pieces[q].b
+      const from = a === 0 ? Math.max(1, Math.min(skipStart, (b - a) >> 2)) : 1
+      const to = b - a - (b === last ? Math.min(skipEnd, (b - a) >> 2) : 0)
+      // A run's own ends are corners or junctions (the ends the fit forgives a few px at): nothing smooth to keep there.
+      const arc = arcOver(pts, a, b, pieces[i].t1, pieces[q].t2, tolerance, from, to, a === 0 && skipStart > 0, b === last && skipEnd > 0)
+      if (!arc || arc.length > q - i + 1) continue
+      out.push(...arc.map((bez) => ({ a, b, t1: pieces[i].t1, t2: pieces[q].t2, bez })))
+      i = q + 1
+      done = true
+    }
+    if (!done) out.push(pieces[i++])
+  }
+  return out
+}
+
+/** The circular arc from `pts[a]` to `pts[b]` as cubics, if one follows the points between (`from` to `to`, counted from `a`) and the end directions. */
+function arcOver(pts: Pt[], a: number, b: number, t1: Pt, t2: Pt, tolerance: number, from: number, to: number, freeStart: boolean, freeEnd: boolean): Cubic[] | null {
+  const p0 = pts[a]
+  const p3 = pts[b]
+  const h = dist(p0, p3) / 2
+  if (h < 1e-6 || b - a < 3) return null
+  const m = mul(add(p0, p3), 0.5)
+  const u = norm(sub(p3, p0))
+  const nrm = { x: -u.y, y: u.x }
+  // An arc through both ends is set by one number, its bulge: how far its middle stands off the chord, as a share of half the chord.
+  const circle = (bulge: number) => {
+    const g = bulge * h
+    return { c: add(m, mul(nrm, (g * g - h * h) / (2 * g))), r: (h * h + g * g) / (2 * Math.abs(g)) }
+  }
+  const error = (bulge: number) => {
+    const { c, r } = circle(bulge)
+    let e = 0
+    for (let k = a + from; k < a + to; k++) e = Math.max(e, Math.abs(dist(pts[k], c) - r))
+    return e
+  }
+  // The bulge that leaves along t1, the one that arrives against t2, and between them the one closest to the points.
+  const bulgeOf = (t: Pt, side: number) => Math.tan(Math.atan2(side * (u.x * t.y - u.y * t.x), dot(u, t)) / 2)
+  const b1 = bulgeOf(t1, 1)
+  const b2 = bulgeOf(mul(t2, -1), -1)
+  if (b1 * b2 <= 0) return null
+  // A free end's direction is only measured roughly, so the search reaches a little past it.
+  let lo = Math.min(b1, b2) * (freeStart || freeEnd ? 0.75 : 1)
+  let hi = Math.max(b1, b2) * (freeStart || freeEnd ? 1.33 : 1)
+  for (let it = 0; it < 12; it++) {
+    const x1 = lo + (hi - lo) / 3
+    const x2 = hi - (hi - lo) / 3
+    if (error(x1) < error(x2)) hi = x2
+    else lo = x1
+  }
+  const bulge = (lo + hi) / 2
+  const sweep = (4 * Math.atan(Math.abs(bulge)) * 180) / Math.PI
+  if (sweep < ARC_MIN || sweep > ARC_MAX || error(bulge) > tolerance) return null
+  const half = 2 * Math.atan(bulge)
+  const turned = (v: Pt, by: number): Pt => ({ x: v.x * Math.cos(by) - v.y * Math.sin(by), y: v.x * Math.sin(by) + v.y * Math.cos(by) })
+  const ta = turned(u, half)
+  const tb = turned(u, -half)
+  const off = (p: Pt, q: Pt) => (Math.acos(Math.max(-1, Math.min(1, dot(p, q)))) * 180) / Math.PI
+  if ((!freeStart && off(ta, t1) > ARC_KINK) || (!freeEnd && off(tb, mul(t2, -1)) > ARC_KINK)) return null
+  const { c, r } = circle(bulge)
+  const parts = Math.ceil(sweep / MAX_SWEEP - 1e-9)
+  const step = (-2 * half) / parts
+  const k = (4 / 3) * Math.tan(Math.abs(step) / 4) * r
+  const out: Cubic[] = []
+  for (let j = 0; j < parts; j++) {
+    const s = j === 0 ? p0 : add(c, turned(sub(p0, c), step * j))
+    const e = j === parts - 1 ? p3 : add(c, turned(sub(p0, c), step * (j + 1)))
+    out.push([s, add(s, mul(turned(ta, step * j), k)), sub(e, mul(turned(ta, step * (j + 1)), k)), e])
+  }
+  return out
 }
 
 /** `fitRun`'s splitting, over points `a` to `b` of `all`. */

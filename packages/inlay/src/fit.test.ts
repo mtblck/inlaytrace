@@ -38,3 +38,53 @@ describe('curve pieces the fit split are joined back where one cubic does', () =
     expect(worst(circle, cubics)).toBeLessThan(1)
   })
 })
+
+/** How far a cubic strays from the circle about `c` with radius `r`. */
+const offCircle = (cubic: Cubic, c: Pt, r: number) => Math.max(...Array.from({ length: 51 }, (_, k) => pointAt(cubic, k / 50)).map((p) => Math.abs(Math.hypot(p.x - c.x, p.y - c.y) - r)))
+
+/** The circle through a cubic's start, middle and end. */
+function circleOf(cubic: Cubic) {
+  const [a, b, d] = [cubic[0], pointAt(cubic, 0.5), cubic[3]]
+  const k = 2 * (a.x * (b.y - d.y) + b.x * (d.y - a.y) + d.x * (a.y - b.y))
+  const sq = (p: Pt) => p.x * p.x + p.y * p.y
+  const c = { x: (sq(a) * (b.y - d.y) + sq(b) * (d.y - a.y) + sq(d) * (a.y - b.y)) / k, y: (sq(a) * (d.x - b.x) + sq(b) * (a.x - d.x) + sq(d) * (b.x - a.x)) / k }
+  return { c, r: Math.hypot(a.x - c.x, a.y - c.y) }
+}
+
+describe('round stretches are drawn as true arcs', () => {
+  it('draws three quarters of a circle as three pieces of one circle', () => {
+    const pts: Pt[] = Array.from({ length: 191 }, (_, i) => ({ x: 100 + 40 * Math.cos((i / 190) * 1.5 * Math.PI), y: 100 + 40 * Math.sin((i / 190) * 1.5 * Math.PI) }))
+    const cubics = fitChain(pts, false, o)
+    // Fitted freely this was four cubics, each a little off round in its own way.
+    expect(cubics.length).toBe(3)
+    const { c, r } = circleOf(cubics[0])
+    for (const cubic of cubics) expect(offCircle(cubic, c, r)).toBeLessThan(0.02)
+    expect(Math.abs(r - 40)).toBeLessThan(0.5)
+    expect(worst(pts.slice(3, -3), cubics)).toBeLessThan(1)
+  })
+
+  it('joins an arc to the lines either side without a kink', () => {
+    // A stadium's end: a line, a half circle of radius 30, a line back.
+    const pts: Pt[] = [
+      ...Array.from({ length: 60 }, (_, x) => ({ x, y: 0 })),
+      ...Array.from({ length: 95 }, (_, i) => ({ x: 60 + 30 * Math.sin((i / 94) * Math.PI), y: 30 - 30 * Math.cos((i / 94) * Math.PI) })),
+      ...Array.from({ length: 60 }, (_, x) => ({ x: 59 - x, y: 60 })),
+    ]
+    const cubics = fitChain(pts, false, o)
+    const dir = (from: Pt, to: Pt) => Math.atan2(to.y - from.y, to.x - from.x)
+    for (let k = 1; k < cubics.length; k++) {
+      const [before, after] = [cubics[k - 1], cubics[k]]
+      const turn = Math.abs(dir(before[2], before[3]) - dir(after[0], after[1])) % (2 * Math.PI)
+      expect(Math.min(turn, 2 * Math.PI - turn)).toBeLessThan((3 * Math.PI) / 180)
+    }
+    expect(worst(pts.slice(3, -3), cubics)).toBeLessThan(1)
+  })
+
+  it('leaves a curve that is not round as it was', () => {
+    const pts: Pt[] = Array.from({ length: 241 }, (_, x) => ({ x, y: (x - 120) ** 2 / 200 }))
+    const cubics = fitChain(pts, false, o)
+    expect(cubics.length).toBe(2)
+    const { c, r } = circleOf(cubics[0])
+    expect(offCircle(cubics[0], c, r)).toBeGreaterThan(0.1)
+  })
+})
