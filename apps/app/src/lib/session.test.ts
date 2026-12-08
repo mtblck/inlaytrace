@@ -14,6 +14,10 @@ describe('restoring a saved session', () => {
     expect(s.shapes).toBe(settingsFor('illustration').shapes)
     expect(s.merge).toEqual({ '#ff0000': '#00ff00' })
     expect(checkSettings({ preset: 'logo', recogniseText: true }).recogniseText).toBe(true)
+    // Saved before noisy images were smoothed by themselves: the key is missing, and it starts on.
+    expect(checkSettings({ preset: 'logo', smoothShading: false }).autoSmooth).toBe(true)
+    expect(checkSettings({ preset: 'logo', autoSmooth: false }).autoSmooth).toBe(false)
+    expect(checkSettings({ preset: 'logo', autoSmooth: 'no' }).autoSmooth).toBe(true)
     expect(checkSettings({ preset: 'logo', recogniseText: 'yes' }).recogniseText).toBe(false)
   })
   it('keeps Gradients, and turns them off for a cut-out session saved before they were a setting', () => {
@@ -21,6 +25,11 @@ describe('restoring a saved session', () => {
     expect(checkSettings({ preset: 'illustration', shapes: 'cutout', gradients: true }).gradients).toBe(true)
     expect(checkSettings({ preset: 'illustration', shapes: 'stacked' }).gradients).toBe(settingsFor('illustration').gradients)
     expect(checkSettings({ preset: 'illustration', shapes: 'stacked', gradients: false }).gradients).toBe(false)
+  })
+  it('keeps Gradients turned off by hand in Logo and Poster, and leaves the tracer to decide in a session saved before it did', () => {
+    expect(checkSettings({ preset: 'logo' }).autoGradients).toBe(true)
+    expect(checkSettings({ preset: 'logo', autoGradients: false }).autoGradients).toBe(false)
+    expect(checkSettings({ preset: 'photo', autoGradients: 'no' }).autoGradients).toBe(true)
   })
   it("keeps Line art's threshold mode: Auto, a level, or Uneven light", () => {
     expect(checkSettings({ preset: 'lineart', threshold: 'auto' }).threshold).toBe('auto')

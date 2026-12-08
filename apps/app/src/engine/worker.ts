@@ -5,7 +5,7 @@
  * making sure only the latest request is ever waiting (see client.ts).
  */
 import { detectSymmetry, edgeBlur, sticker, type StickerOptions, type Symmetry } from 'inlaytrace'
-import { runTrace } from './run'
+import { runTraceFull } from './run'
 import { SVGO } from './svgo'
 import type { Settings, TraceOptions } from './presets'
 import { searchSize, type Candidate, type SizeSearch } from './targetSize'
@@ -20,7 +20,8 @@ export type WorkerRequest =
   | { type: 'sticker'; id: number; width: number; height: number; paths: { d: string; fill: string; stroke?: number }[]; options: StickerOptions }
 
 export type WorkerResponse =
-  | { type: 'traced'; id: number; svg: string; ms: number }
+  /** `smoothed`: the image's noise was smoothed away before tracing. `shaded`: soft shading was found, so Logo or Poster drew gradients unasked. */
+  | { type: 'traced'; id: number; svg: string; ms: number; smoothed: boolean; shaded: boolean }
   | { type: 'optimized'; id: number; svg: string }
   | { type: 'symmetry'; id: number; found: Symmetry[] }
   /** How soft the image's edges are, in px (`edgeBlur`). */
@@ -42,8 +43,8 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   try {
     if (req.type === 'trace') {
       const start = performance.now()
-      const svg = runTrace(new Uint8Array(req.rgba), req.width, req.height, req.options)
-      post({ type: 'traced', id: req.id, svg, ms: Math.round(performance.now() - start) })
+      const { svg, smoothed, shaded } = runTraceFull(new Uint8Array(req.rgba), req.width, req.height, req.options)
+      post({ type: 'traced', id: req.id, svg, smoothed, shaded, ms: Math.round(performance.now() - start) })
     } else if (req.type === 'size') {
       svgo ??= import('svgo/browser')
       const { optimize } = await svgo

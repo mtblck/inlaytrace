@@ -64,6 +64,12 @@ export type InlayOptions = FitOptions & {
    */
   stacked?: boolean
   /**
+   * Cut out (not `stacked`): the one shape that holds all the others (the
+   * background) is written whole, without the holes the others sit in, and
+   * painted first. The others still tile. Holes onto transparency stay.
+   */
+  wholeBackground?: boolean
+  /**
    * Photos: specks join the colour they share the most edge with, of those
    * about as near their own as the nearest (see `SPECK_NEAR`), and slivers
    * are left alone. Clusters nearly the same colour that are blotched into
@@ -105,6 +111,8 @@ export type InlayOptions = FitOptions & {
    * close clusters are not settled into one either (see `photo`).
    */
   faint?: boolean
+  /** The image before it was smoothed for tracing (RGBA, the same size), when it was: faint shading is told from a pale fill by how softly the colours meet there. */
+  given?: ArrayLike<number>
   /**
    * Painted lines (one entry per pixel, non-zero on a line), as `boostLines`
    * marks them. A region mostly on them is a drawn line, not one ink's two
@@ -153,6 +161,10 @@ export type InlayResult = {
   paths: InlayPath[]
   /** Centerline only: the stroke width measured from the ink, in px (whatever `strokeWidth` asked for). */
   measuredWidth?: number
+  /** Colour presets: true when the image was smoothed before tracing (`smoothShading`, asked for or because it measured noisy). */
+  smoothed?: boolean
+  /** Logo and Poster: true when the image measured softly shaded (`shadeLevel`), so gradient fills were turned on without being asked for. */
+  shaded?: boolean
 }
 
 /**
@@ -191,9 +203,11 @@ function fnv(s: string): string {
 /** A gradient element, in the drawing's pixels. */
 function gradientMarkup(g: Gradient, id: string): string {
   const stops = g.stops.map((s) => `<stop offset="${num(s.offset * 100)}%" stop-color="${attr(s.color)}"/>`).join('')
+  // An oval's squash keeps more digits than a coordinate: it multiplies them.
+  const transform = g.transform ? ` gradientTransform="matrix(${g.transform.map((v) => String(Math.round(v * 1e5) / 1e5)).join(' ')})"` : ''
   return g.type === 'linear'
-    ? `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${num(g.x1)}" y1="${num(g.y1)}" x2="${num(g.x2)}" y2="${num(g.y2)}">${stops}</linearGradient>`
-    : `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${num(g.cx)}" cy="${num(g.cy)}" r="${num(g.r)}">${stops}</radialGradient>`
+    ? `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${num(g.x1)}" y1="${num(g.y1)}" x2="${num(g.x2)}" y2="${num(g.y2)}"${transform}>${stops}</linearGradient>`
+    : `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${num(g.cx)}" cy="${num(g.cy)}" r="${num(g.r)}"${transform}>${stops}</radialGradient>`
 }
 
 /** Trace to an SVG string; `trace` gives the shapes as data. */
@@ -281,7 +295,7 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   let faintPx: Uint8Array | null = null
   if (o.mode === 'palette' && !o.pixels && !o.photo && o.faint !== false) {
     const rgbs = colors.map((c, l) => (c && drawn[l] && !gradientOf.has(l) ? hexToRgb(c) : null))
-    const into = faintShades(rgba, w, h, comp, compLabel.length, (id) => compLabel[id], rgbs, (id) => compArea[id], (id) => gradientOf.has(compLabel[id]))
+    const into = faintShades(o.given ?? rgba, w, h, comp, compLabel.length, (id) => compLabel[id], rgbs, (id) => compArea[id], (id) => gradientOf.has(compLabel[id]))
     if (into.some((l) => l >= 0)) {
       faintPx = new Uint8Array(labels.length)
       for (let i = 0; i < labels.length; i++)
@@ -335,9 +349,21 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   const shapes: { subs: Subpath[]; fill: string; area: number; gradient?: Gradient }[] = []
   const paint = (id: number) => ({ fill: colors[compLabel[id]], ...(gradientOf.has(compLabel[id]) ? { gradient: gradientOf.get(compLabel[id]) } : {}) })
   if (!o.stacked) {
+    const cut: { id: number; loops: Loop[] }[] = []
     for (const id of chainsOf.keys()) {
       const loops = outline((r) => r === id, [id])
-      if (loops.length) shapes.push({ subs: loops.map((l) => l.sub), ...paint(id), area: compArea[id] })
+      if (loops.length) cut.push({ id, loops })
+    }
+    // The background whole: the shape whose outline holds all the others is painted first, so the holes the
+    // others sit in are covered anyway, and written out they are every edge against it a second time.
+    // A hole with transparency in it stays.
+    const outer = (loops: Loop[]) => Math.max(...loops.map((l) => Math.abs(l.area)))
+    const behind = o.wholeBackground && cut.length > 1 ? cut.reduce((a, b) => (outer(b.loops) > outer(a.loops) ? b : a)) : null
+    const voids = behind ? voidSeeds(comp, w, h) : []
+    for (const { id, loops } of cut) {
+      const whole = behind?.id === id
+      const kept = whole ? loops.filter((l) => Math.abs(l.area) === outer(loops) || l.touchesVoid || voids.some((p) => encloses(l.pts, p))) : loops
+      shapes.push({ subs: kept.map((l) => l.sub), ...paint(id), area: whole ? Infinity : compArea[id] })
     }
   } else if (o.mode === 'palette' && !o.photo && !o.pixels) {
     // Flat art stacked: in front-to-back order, each shape whole (see layers.ts).

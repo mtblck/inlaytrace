@@ -20,12 +20,14 @@
     "site:dev": "npm run site:sync && astro dev --root apps/site",
     "site:assets": "node scripts/site-assets.mjs && node scripts/site-art.mjs",
     "version-packages": "changeset version && node scripts/changelog.mjs && npm install --package-lock-only",
-    "score:photos": "node scripts/score-photos.mjs"
+    "score:photos": "node scripts/score-photos.mjs",
+    "score:bench": "node scripts/score-bench.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "3.0.3",
     "@emnapi/core": "1.11.3",
     "@emnapi/runtime": "1.11.3",
+    "@resvg/resvg-js": "2.6.2",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.6",
     "@types/react": "19.3.0",

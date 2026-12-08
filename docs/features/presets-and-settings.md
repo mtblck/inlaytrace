@@ -233,10 +233,13 @@ under the neighbors drawn after it, so no hairline seam shows. Poster stacks
 by default: cut out, its photos come out about 15% less accurate (for files a
 quarter smaller).
 
-**Gradients** (Illustration and Outline art, on by default): soft shading, which a
+**Gradients** (the color looks but Pixel art): soft shading, which a
 palette would split into bands of flat tints, is traced as one shape filled
-with a linear or radial gradient, when the gradient fits it far better than
-a flat color. On a test drawing of a shaded sky, hill and ball that took the
+with a linear or radial gradient (round or oval), when the gradient fits it far better than
+a flat color. Illustration and Outline art start with it on. Logo and Poster
+turn it on by themselves when the image has soft shading, and the switch then
+says so; flat art measures as having none and traces flat as before. A
+choice you make on the switch holds until you open another image. On a test drawing of a shaded sky, hill and ball that took the
 error from 32.5% of pixels wrong to 0.19%, with 6 shapes instead of 20.
 A shaded shape's color in the palette is its average: replacing that color
 fills the shape flat in the new one. Gradients work cut out or stacked;

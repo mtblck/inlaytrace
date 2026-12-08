@@ -3,7 +3,7 @@
  * as one shape with a gradient, and nothing else is.
  */
 import { describe, expect, it } from 'vitest'
-import { colorAt, fitShading } from './gradient'
+import { colorAt, fitShading, shadings } from './gradient'
 import { toSvg, traceRaw as trace } from './inlay'
 import type { Rgb } from './palette'
 
@@ -81,6 +81,153 @@ describe('fitting', () => {
     if (fit.gradient.type !== 'radial') return
     expect(Math.hypot(fit.gradient.cx - 22, fit.gradient.cy - 24)).toBeLessThan(1)
     expect(fit.rms).toBeLessThan(1.5)
+  })
+})
+
+describe('oval fades', () => {
+  const DARK: Rgb = [59, 63, 74]
+  const PAGE: Rgb = [244, 241, 234]
+  const sample = (paint: (x: number, y: number) => Rgb | null) => {
+    const xs: number[] = []
+    const ys: number[] = []
+    const cs: Rgb[] = []
+    for (let y = 0; y < 80; y++)
+      for (let x = 0; x < 160; x++) {
+        const c = paint(x, y)
+        if (!c) continue
+        xs.push(x)
+        ys.push(y)
+        cs.push(c)
+      }
+    return [xs, ys, cs] as const
+  }
+
+  it('finds a flat oval shadow: its center, its long radius and its squash', () => {
+    const far = (x: number, y: number) => Math.hypot((x - 80) / 60, (y - 40) / 18)
+    const fit = fitShading(...sample((x, y) => (far(x, y) < 0.9 ? mix(DARK, PAGE, far(x, y)) : null)))!
+    const g = fit.gradient
+    expect(g.type).toBe('radial')
+    if (g.type !== 'radial') return
+    expect(fit.rms).toBeLessThan(2)
+    expect(Math.hypot(g.cx - 80, g.cy - 40)).toBeLessThan(1)
+    expect(g.transform).toBeDefined()
+    // Squashed to 18/60 down the page, and not across it.
+    expect(g.transform![0]).toBeCloseTo(1, 1)
+    expect(g.transform![3]).toBeCloseTo(0.3, 1)
+    for (const [x, y] of [
+      [80, 40],
+      [110, 40],
+      [80, 49],
+      [100, 46],
+    ])
+      expect(Math.hypot(...colorAt(g, x, y).map((v, k) => v - mix(DARK, PAGE, far(x, y))[k]))).toBeLessThan(4)
+  })
+
+  it('finds one turned on its side', () => {
+    const turn = Math.PI / 6
+    const far = (x: number, y: number) => {
+      const p = (x - 80) * Math.cos(turn) + (y - 40) * Math.sin(turn)
+      const q = -(x - 80) * Math.sin(turn) + (y - 40) * Math.cos(turn)
+      return Math.hypot(p / 50, q / 20)
+    }
+    const fit = fitShading(...sample((x, y) => (far(x, y) < 0.9 ? mix(DARK, PAGE, far(x, y)) : null)))!
+    expect(fit.rms).toBeLessThan(2)
+    expect(fit.gradient.transform).toBeDefined()
+    for (const [x, y] of [
+      [80, 40],
+      [105, 55],
+      [70, 50],
+    ])
+      expect(Math.hypot(...colorAt(fit.gradient, x, y).map((v, k) => v - mix(DARK, PAGE, far(x, y))[k]))).toBeLessThan(4)
+  })
+
+  it('is written to the SVG as a circle with a plain six-number matrix', () => {
+    const far = (x: number, y: number) => Math.hypot((x - 80) / 60, (y - 40) / 18)
+    const g = fitShading(...sample((x, y) => (far(x, y) < 0.9 ? mix(DARK, PAGE, far(x, y)) : null)))!.gradient
+    const svg = toSvg({ width: 160, height: 80, paths: [{ d: 'M20 22L140 22L140 58L20 58Z', fill: '#999999', gradient: g }] })
+    const m = /<radialGradient id="[^"]+" gradientUnits="userSpaceOnUse" cx="[\d.]+" cy="[\d.]+" r="[\d.]+" gradientTransform="matrix\(([^)]*)\)">/.exec(svg)
+    expect(m).not.toBeNull()
+    const numbers = m![1].split(' ')
+    expect(numbers).toHaveLength(6)
+    // Plain decimals: no exponent, no NaN, as the app's reader and every SVG viewer take them.
+    for (const v of numbers) expect(v).toMatch(/^-?\d+(\.\d+)?$/)
+    expect(numbers.map(Number)).toEqual(g.transform!.map((v) => Math.round(v * 1e5) / 1e5))
+    // A squash too small to matter is written as 0, not 1e-7.
+    const tiny = toSvg({ width: 10, height: 10, paths: [{ d: 'M0 0L9 0L9 9Z', fill: '#999999', gradient: { ...g, transform: [1, 1e-7, -1e-7, 0.3, 0, 28] } }] })
+    expect(tiny).toContain('gradientTransform="matrix(1 0 0 0.3 0 28)"')
+  })
+
+  it('keeps a round one round', () => {
+    const far = (x: number, y: number) => Math.hypot(x - 80, y - 40) / 36
+    const fit = fitShading(...sample((x, y) => (far(x, y) < 0.9 ? mix(DARK, PAGE, far(x, y)) : null)))!
+    expect(fit.gradient.type).toBe('radial')
+    expect(fit.gradient.transform).toBeUndefined()
+  })
+
+  it('and a straight one straight', () => {
+    const fit = fitShading(...sample((x, y) => mix(DARK, PAGE, (x + y) / 240)))!
+    expect(fit.gradient.type).toBe('linear')
+  })
+})
+
+describe('bands of one shade', () => {
+  const W = 200
+  const H = 80
+  const WHITE: Rgb = [255, 255, 255]
+  const FROM: Rgb = [255, 122, 89]
+  const TO: Rgb = [255, 209, 102]
+  const inside = (x: number, y: number) => x >= 20 && x < 180 && y >= 20 && y < 60
+  const ramp = (x: number) => mix(FROM, TO, (x - 20) / 160)
+  /** The regions' flat colors: the mean of their pixels, as a palette's tints would be. */
+  const means = (px: Uint8Array, comp: Int32Array, n: number) => {
+    const sums = Array.from({ length: n }, () => [0, 0, 0, 0])
+    comp.forEach((id, i) => {
+      for (let k = 0; k < 3; k++) sums[id][k] += px[i * 4 + k]
+      sums[id][3]++
+    })
+    return sums.map((t) => t.slice(0, 3).map((v) => v / t[3]) as Rgb)
+  }
+  const regions = (label: (x: number, y: number) => number) => Int32Array.from({ length: W * H }, (_, i) => label(i % W, Math.floor(i / W)))
+
+  it('are one gradient though their seam runs along the rim for a stretch', () => {
+    // The left band reaches 20 px into the right one along the top row: those cracks step to the white above.
+    const px = image(W, H, (x, y) => (inside(x, y) ? ramp(x) : WHITE))
+    const comp = regions((x, y) => (!inside(x, y) ? 0 : x < 100 || (y === 20 && x < 120) ? 1 : 2))
+    const colors = means(px, comp, 3)
+    const found = shadings(px, W, H, comp, 3, (id) => colors[id])
+    expect(found.length).toBe(1)
+    expect([...found[0].comps].sort()).toEqual([1, 2])
+  })
+
+  it('stay one gradient under a highlight that fades into them on one side', () => {
+    const PALE: Rgb = [255, 244, 214]
+    // A pale block, hard on three sides, fading into the shade over 12 px on its left.
+    const block = (x: number, y: number) => x >= 60 && x < 76 && y >= 22 && y < 58
+    const px = image(W, H, (x, y) => (!inside(x, y) ? WHITE : block(x, y) ? mix(ramp(x), PALE, (x - 60) / 12) : ramp(x)))
+    const comp = regions((x, y) => (!inside(x, y) ? 0 : block(x, y) && x >= 66 ? 3 : x < 100 ? 1 : 2))
+    const colors = means(px, comp, 4)
+    const found = shadings(px, W, H, comp, 4, (id) => colors[id])
+    expect(found.length).toBe(1)
+    expect([...found[0].comps].sort()).toEqual([1, 2])
+  })
+
+  it('are one gradient each where two glows fade into the same flat panel, which stays as it is', () => {
+    const PANEL: Rgb = [28, 34, 51]
+    const LAMP: Rgb = [255, 233, 163]
+    const far = (x: number, y: number) => Math.min(Math.hypot(x - 50, y - 40), Math.hypot(x - 150, y - 40))
+    // Glows with no edge: the panel's region takes the last of each fade, and no one gradient draws both.
+    const px = image(W, H, (x, y) => mix(LAMP, PANEL, far(x, y) / 36))
+    const comp = regions((x, y) => {
+      const ring = Math.floor(far(x + 0.5, y + 0.5) / 10)
+      return ring > 2 ? 0 : 1 + ring + (x < 100 ? 0 : 3)
+    })
+    const colors = means(px, comp, 7)
+    const found = shadings(px, W, H, comp, 7, (id) => colors[id])
+    expect(found.map((f) => [...f.comps].sort()).sort()).toEqual([
+      [1, 2, 3],
+      [4, 5, 6],
+    ])
+    for (const f of found) expect(f.gradient.type).toBe('radial')
   })
 })
 

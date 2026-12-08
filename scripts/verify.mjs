@@ -161,7 +161,7 @@ async function smoothChecks(page, label) {
   // Handles show only for selected nodes (and the neighbors' facing handles); select them all to see every one.
   await page.keyboard.press(`${MOD}+a`)
   // A smooth node whose out-handle has clear space round it on screen.
-  const pick = await page.evaluate(() => {
+  const find = () => page.evaluate(() => {
     const at = (el) => {
       const r = el.getBoundingClientRect()
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
@@ -184,6 +184,26 @@ async function smoothChecks(page, label) {
     }
     return null
   })
+  let pick = await find()
+  let made = false
+  if (!pick) {
+    // Round stretches are drawn as single arcs, so a shape can have curves only between lines and no smooth
+    // node of its own. Make one: smooth each corner in turn until one has room to drag.
+    const corners = await page.locator('[data-node]').evaluateAll((els) => els.filter((e) => !document.querySelector(`[data-handle^="${e.dataset.node}:"]`)).map((e) => e.dataset.node))
+    for (const key of corners.slice(0, 12)) {
+      const b = await page.locator(`[data-node="${key}"]`).boundingBox()
+      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
+      await page.getByRole('button', { name: 'Smooth' }).click()
+      await page.keyboard.press(`${MOD}+a`)
+      pick = await find()
+      if (pick) {
+        made = true
+        break
+      }
+      await page.keyboard.press(`${MOD}+z`)
+      await page.keyboard.press(`${MOD}+a`)
+    }
+  }
   if (!pick) {
     console.log(`         ${label}: no smooth node with room to drag; skipping the handle checks`)
     return
@@ -216,6 +236,7 @@ async function smoothChecks(page, label) {
   const alone = await inHandle()
   check(Math.hypot(alone.x - before.x, alone.y - before.y) < 0.5, `${label}: with Alt, only the dragged handle moves`)
   await page.keyboard.press(`${MOD}+z`)
+  if (made) await page.keyboard.press(`${MOD}+z`)
 }
 
 /** Nodes tool: add a node on the outline, then smooth, sharpen and round corners. Leaves the shape as it was. */
@@ -311,6 +332,16 @@ async function nodeOpChecks(page, label) {
     await press(curved)
     await page.getByRole('button', { name: 'Sharpen' }).click()
     check((await handlesOf(curved)) === 0, `${label}: Sharpen drops a node's handles`)
+    await page.keyboard.press(`${MOD}+z`)
+  } else if (corner) {
+    // No node between two curves (round stretches are single arcs): smooth a corner, then sharpen it again.
+    await press(corner)
+    await page.getByRole('button', { name: 'Smooth' }).click()
+    const smoothed = await handlesOf(corner)
+    await press(corner)
+    await page.getByRole('button', { name: 'Sharpen' }).click()
+    check(smoothed === 2 && (await handlesOf(corner)) === 0, `${label}: Sharpen drops a node's handles`)
+    await page.keyboard.press(`${MOD}+z`)
     await page.keyboard.press(`${MOD}+z`)
   } else if (label === 'sample') check(false, 'sample: a clear curved node for Sharpen')
   else console.log(`         ${label}: no clear curved node; skipping Sharpen`)
@@ -1043,13 +1074,38 @@ if (process.env.FIXTURE) {
   await ex.goto(url)
   await trySample(ex)
   await traced(ex)
-  const circle = async () => (await ex.locator(`${VECTOR}`).evaluateAll((ps) => ps.map((p) => p.getAttribute('d')))).some((d) => /^M[\d. ]+(C[\d. ]+){4}Z/.test(d) || /Z\s*M[\d. ]+(C[\d. ]+){4}Z/.test(d))
+  // Paths that are, or hold, a loop of exactly four curves.
+  const circles = async () => (await ex.locator(`${VECTOR}`).evaluateAll((ps) => ps.map((p) => p.getAttribute('d')))).filter((d) => /^M[\d. ]+(C[\d. ]+){4}Z/.test(d) || /Z\s*M[\d. ]+(C[\d. ]+){4}Z/.test(d))
   await openRow(ex, 'adjust')
   check((await ex.getByRole('radiogroup', { name: 'Exact shapes' }).getByRole('radio', { name: 'On' }).getAttribute('aria-checked')) === 'true', 'Exact shapes is on for Logo')
-  check(await circle(), "the sample's big disc is drawn as an exact circle (four curves)")
+  const exact = await circles()
+  check(exact.length > 0, "the sample's big disc is drawn as an exact circle (four curves)")
   await retrace(ex, () => ex.getByRole('radiogroup', { name: 'Exact shapes' }).getByRole('radio', { name: 'Off' }).click())
-  check(!(await circle()), 'turning Exact shapes off fits it as traced')
+  // Fitted from the outline it may still come out as four arcs (round stretches are drawn as arcs), but not as the same circle.
+  const fitted = await ex.locator(`${VECTOR}`).evaluateAll((ps) => ps.map((p) => p.getAttribute('d')))
+  check(exact.length > 0 && !exact.some((d) => fitted.includes(d)), 'turning Exact shapes off fits it as traced')
   await ex.close()
+}
+
+// ---- Gradients by themselves: Logo draws a shaded image's shades, until told not to -------
+{
+  const gr = await newPage({ width: 1440, height: 900 })
+  // A shaded drawing as a PNG: the score's gradient fixture, pictured in the page.
+  await gr.setContent(`<body style="margin:0">${readFileSync(new URL('./fixtures/gradients.svg', import.meta.url), 'utf8').replace('<svg ', '<svg width="640" height="640" ')}</body>`)
+  const png = await gr.locator('svg').screenshot()
+  await gr.goto(url)
+  await gr.locator('input[type=file]').first().setInputFiles({ name: 'shaded.png', mimeType: 'image/png', buffer: png })
+  await traced(gr)
+  await openRow(gr, 'adjust')
+  const group = gr.getByRole('radiogroup', { name: 'Gradients' })
+  const fills = () => gr.locator(`svg[aria-label="Traced SVG"] linearGradient, svg[aria-label="Traced SVG"] radialGradient`).count()
+  const on = async () => (await group.getByRole('radio', { name: 'On' }).getAttribute('aria-checked')) === 'true'
+  // A new image opens on Logo, whose Gradients setting is off: on here is the tracer's doing.
+  check((await on()) && (await fills()) > 0, `Logo turns Gradients on by itself for a shaded image (${await fills()} gradient fills)`)
+  check(/On by itself/.test(await group.locator('xpath=..').innerText()), 'and says that it did')
+  await retrace(gr, () => group.getByRole('radio', { name: 'Off' }).click())
+  check(!(await on()) && (await fills()) === 0, 'turning Gradients off traces the shades as flat bands')
+  await gr.close()
 }
 
 // ---- Sample picker: four images, each opening on the look that suits it --------

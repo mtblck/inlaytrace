@@ -1036,3 +1036,298 @@ on a cream page, showed four things.
 - *The tail's faint stripes* (dark teal on teal) are the image's 10th to 15th
   colors, so Flat colors at its 8 shows two of five; 12 shows three, cleanly,
   and Smooth colors all of them.
+
+**Someone else's benchmark (Dec 2026).** PerfectVector, a hosted AI
+vectorizer, publishes a test against VTracer and Potrace with every file
+behind it: eight flat drawings (icons, a badge, a wordmark, a mascot, two
+scenes, a line drawing) made with an image model, saved as JPEG at quality 45
+with 4:2:0 chroma, and each tool's SVG. `npm run score:bench` traces the same
+eight JPEGs with Inlay and counts the result their way: anchor points as
+Illustrator shows them, distinct fills, bytes, and *pixel match*, the share of
+pixels within 32 of 255 levels in every channel of the clean artwork, the SVG
+rendered by resvg. It first recounts their 24 published SVGs and stops if a
+figure differs, so their numbers and ours are known to be counted alike (all
+96 figures recount exactly). Their files are downloaded into `.cache/`, checked
+against the hashes in their figures file, and never committed: they are theirs.
+
+Each image gets the look a person would pick for it (Logo for the five logos
+and icons, Illustration for the two scenes, Line art for the drawing) and no
+other setting, since PerfectVector takes none. Where Inlay stood on Dec 8,
+2026, at 0.9.0's defaults, with their figures of Nov 17:
+
+| All eight images | Anchor points | Fill colors | Size | Pixel match (average) |
+| --- | --- | --- | --- | --- |
+| PerfectVector | 7,751 | 65 | 258 KB | 99.13% |
+| VTracer 1.0.0-alpha.4, best of 174 settings | 10,207 | 419 | 253 KB | 96.67% |
+| Inlay, as the app exports | 13,633 | 57 | 308 KB | 97.77% |
+| Inlay, with noisy images smoothed by themselves (below) | 10,432 | 58 | 245 KB | 98.04% |
+| Inlay, with `smoothShading` and `speckle: 16` | 7,855 | 59 | 197 KB | 97.89% |
+| VTracer, defaults | 117,391 | 10,782 | 3.03 MB | 96.66% |
+
+What the numbers say, and what the plan to close them starts from:
+
+- *JPEG noise is most of the extra points.* Ringing leaves slivers of
+  in-between color along edges; each is a shape, and each end of it a junction
+  that forces a node on the edge it touches. Smoothing the shading first and a
+  larger speckle take off 42% of the points and no accuracy.
+- *Their files are drawn with arcs.* 3,075 arcs, 2,177 cubics, 1,388 lines and
+  624 quadratics, with 75 rectangles, ellipses and circles. Inlay's are 8,591
+  cubics and 3,456 lines (the 294 arcs are SVGO's, which finds a few).
+- *The accuracy gap is where edges sit, not how tightly they are followed.*
+  Every missed pixel is on an edge, and at this tolerance a hard edge a quarter
+  of a pixel off misses. With the noise settled as above and shapes stacked,
+  tolerance 0.25 instead of 1 reaches only 98.3%, at 12,537 points.
+- *The test is theirs.* Quality 45 is harsher than most images people bring,
+  the drawings are flat (no gradients, no photos, no scans), and pixel match at
+  32 levels rewards removing noise over following detail. It is still a fair
+  measure of the thing it measures, and the only one with a strong tool's
+  outputs published beside it.
+
+**Noisy images are smoothed by themselves (Dec 2026).** The first step from
+those numbers. `noiseLevel` measures how much of an image's flat color
+flickers: it looks only where a 5 × 5 px window is nearly flat and counts the
+pixels that stand off from the two either side of them in every direction, so
+a gradient and the edge of a pale fill don't count. Fourteen fixtures rendered
+from vectors measure 0.0014 at most, the same as JPEGs 0.002 to 0.013, the
+benchmark's eight 0.01 to 0.04, photos 0.04 and up. At 0.005 or more, Logo,
+Illustration and Outline art now run `smoothShading` before picking colors
+unless told not to; Poster, Pixel art and the ink looks don't, and an image
+under the line traces exactly as before.
+
+Two things had to change for that to be safe on our own fixtures, where
+smoothing as it was (strength 30, the RGB distance two colors may be apart and
+still be averaged) lost pale fills 21 levels from the white beside them:
+
+- *Unasked, it smooths at half strength, 15.* On the benchmark 15 takes 23% of
+  the points off and 30 takes 28%; 20 and up began to lose the pale fills.
+  Asked for (`smoothShading: true`, the app's switch turned on by hand), it is
+  30 as before, for paintings.
+- *Faint shading is judged on the image as it came.* A pale fill is told from
+  a barely-there gradient by how hard its edge steps, and smoothing softens
+  that edge; most of the loss was this test reading the smoothed pixels.
+
+On the benchmark that is 13,633 to 10,432 anchor points and 97.77% to 98.04%,
+most of it the still life (94.43% to 96.14%); the coffee icon and the lighthouse
+scene are 0.04 and 0.13 points further off. `npm run score` holds: the same
+regions and lines found on every fixture, wrong pixels within 0.02 points
+either way for each fixture's own looks, nodes down 3 to 8% on the badge and
+the outline illustration. The emblem traces a little less symmetric before
+Mirror (0.22% to 0.32% past 24 levels).
+It costs about a second per megapixel on the first trace of an image; the
+smoothed pixels are remembered, so slider changes after that don't pay again.
+The benchmark's clean originals are themselves grainy (they came from an image
+model: 0.01 to 0.05), so `--clean` traces them smoothed too. A larger speckle
+would take the count to about 7,900, but it costs line art and small details
+their accuracy, so it stays a setting.
+
+In the app the Prepare switch is now *Smooth noise and shading*. It shows on
+when the tracer smoothed by itself and says so; turning it off holds for that
+image, and turning it on asks for full strength.
+
+Target size leaned on that noise: a bigger speck filter always saved bytes, so
+the search never stalled. On a smoothed trace the sample badge had no single
+move that saved anything (one color fewer added 21 bytes before the next took
+hundreds off), and the search gave up 0.1 KB over. It now counts fewer colors
+from the number the trace drew, not the look's cap, and when no move saves it
+goes on from the smallest.
+
+**The background is written whole (Dec 2026).** Cut out, every edge is in the
+file twice, once for the shape on each side, and the background is the worst
+of it: a path with a hole for every shape on it. Now, in Logo, Illustration and
+Outline art, the one shape whose outline holds all the others is written
+without those holes and painted first; the others are cut out as before and
+still tile, so nothing shows through and nothing else overlaps. A hole with
+transparency in it stays. `wholeBackground: false` cuts the background out
+too, for a base layer that must have the holes.
+
+On the benchmark that is 10,432 to 9,785 anchor points at the same 98.04%.
+Stacked would reach 9,384: the rest is shapes nested inside other shapes (a
+badge's letters in its disc), which stay cut out because a cutter weeds them.
+Our own fixtures draw the same pixels with 30 to 45% fewer nodes where the
+art sits on a plain background (the outline illustration 313 to 213).
+
+**Where the points are, and curve pieces joined back (Dec 2026).** Counting
+each node of the benchmark traces once however many shapes share it, there are
+about 5,600: fewer than PerfectVector's 7,751. Cut out writes most of them
+twice, which is the gap. Of those nodes, 65% sit mid-edge on a smooth curve,
+20% are mid-edge corners, 7% are junctions an edge passes straight through, 7%
+junctions where it turns; segments under 1.5 px (corner junk) are 1.5%. The
+still life alone is 45% of everything: 418 small shapes at about ten nodes
+each.
+
+So the fitter's part is the nodes on smooth curves. Schneider's fit splits a
+stretch at its worst point and recurses, which is greedy from the top: it
+often cuts where a cut a little further along would have left one piece.
+After splitting, each pair of neighbors is now tried as one cubic under the
+same tolerance and the same quarter-turn limit, and joined when it fits. A
+parabola goes from three cubics to two, a sine wave from seven to five, with
+the same worst distance from the outline. On the benchmark: 9,785 to 9,115
+anchor points, 98.04% to 98.00% (line art 95.54% to 95.35%: a joined curve
+uses more of the tolerance). Requiring a joined curve to be no worse than its
+pieces kept 98.04% but only reached 9,530; the tolerance is the setting people
+choose, so joins are allowed all of it. On our own fixtures, nodes fall 2 to
+10% and wrong pixels move by 0.03 points at most.
+
+What did not pay: letting a joined curve turn further than a quarter turn
+(175° saved 3%, since those pieces then fail on tolerance), and junctions an
+edge passes straight through, which are nearly all in the still life (about
+360 nodes) and need the three edges refitted together.
+
+**True arcs on round stretches (Dec 2026).** The plan was an arc stage that would save a fifth of the points. Measured
+inside the fitter on the benchmark, it doesn't: when each arc must leave and
+arrive along its neighbors' directions (so no kink shows), one arc replaces
+two or more cubics for only 2 to 6% of curve pieces. A cubic bends more freely
+than an arc, so one cubic often covers what takes several arcs. The earlier
+19 to 28% estimate refitted finished outlines with kinks allowed and extra
+tolerance on top.
+
+What arcs are good for is exactness. About a fifth of the cubics the fit
+draws are round within tolerance, each a little off round in its own way.
+After the join pass, wherever a circle's arc from one node to a later one
+stays within tolerance of the outline and within 2° of the directions the
+curves either side were fitted with (a run's own ends, at corners and
+junctions, are free), those pieces become that arc: one cubic per quarter
+turn with the standard arc handles, off a true circle by under 0.03% of its
+radius. The export's SVGO pass saves such cubics as `A` commands. Bends under
+15° stay as they were, and an arc never takes more pieces than the cubics it
+replaces.
+
+On the benchmark: 9,115 to 9,033 anchor points at the same 98.00%, and 777
+`A` commands in the exported files where there were 159. On our own clean
+fixtures it does more, because round things there are round: the sample badge
+goes from 160 to 146 nodes in Logo and from 0.55% to 0.49% wrong pixels, the
+overlap fixture from 0.17% to 0.12%, and no fixture is worse by more than 0.01
+points.
+
+`--set` passes trace options to every image and `--look` forces one look, for
+trying a change; `--out` keeps the SVGs. Like `score`, it is a referee for
+tracer and fitter changes, not a test: it needs the network once, so CI
+doesn't run it.
+
+**A score for gradients (Dec 2026).** The benchmark above has no gradient in
+it, so gradient work needs its own referee. `npm run score` now traces six
+fixtures drawn for it (`scripts/fixtures/gradients*.svg`): three gradients on
+white (also saved at JPEG q45), gradients under dark outlines, behind
+lettering, through three and four stops, a shadow and a glow that fade into
+what is behind them, and a glossy icon. Each fixture marks the shapes that are
+one gradient with `data-shade`. Three measures beside wrong pixels:
+
+- *Gradients*: how many of those shapes the trace draws as one shape with a
+  gradient fill. The drawn shape's visible part must lie 90% inside one traced
+  gradient shape and make up 60% of it. Both are found by repainting one fill
+  flat magenta and seeing where it shows, so shapes in front are accounted for.
+- *Fills*: gradient fills in the trace. More than were drawn is a shade cut
+  into pieces.
+- *Shade off*: RMS color difference (RGB levels) between trace and art inside
+  the drawn shades, 3 px clear of their edges. Flat bands over a shade score
+  high here even where few pixels count as wrong.
+
+Where things stood when the score was added (gradients found of drawn):
+
+| Fixture | Logo | Logo, gradients on | Illustration | Poster | Poster, gradients on |
+| --- | --- | --- | --- | --- | --- |
+| On white | 0/3 | 2/3 | 2/3 | 0/3 | 1/3 |
+| On white, JPEG q45 | 0/3 | 2/3 | 2/3 | 0/3 | 1/3 |
+| Under outlines | 0/3 | 3/3 | 3/3 | 0/3 | 3/3 |
+| Behind lettering | 0/2 | 1/2 | 1/2 | 0/2 | 2/2 |
+| Multi-stop | 0/2 | 1/2 | 1/2 | 0/2 | 0/2 |
+| Shadow and glow | 0/2 | 0/2 | 0/2 | 0/2 | 0/2 |
+| Glossy icon | 0/2 | 1/2 | 1/2 | 0/2 | 0/2 |
+
+Logo and Poster have gradients off, so they band every shade (Logo is 18 to
+32% wrong pixels on these). Illustration, the one look with gradients on,
+finds 10 of 17. Nothing finds a fade that has no edge of its own, and the
+four-stop tile is never one shape.
+
+**Logo and Poster find shading by themselves (Dec 2026).** Both had gradients
+off: Logo because it is the look for cutters, Poster because bands are its
+look. On the gradient fixtures that cost Logo 18 to 32% wrong pixels, since a
+shaded logo traced flat is useless for anything. Turning gradients on for
+every image would be safe for the fits (forced on, the flat-art benchmark
+comes out identical), but a look that says flat should not surprise anyone
+with a gradient, so the image is measured first.
+
+`shadeLevel` (`shade.ts`) is the share of the image that is softly shaded.
+Read through 3 × 3 means, a pixel counts when its color changes by 1.5 to 60
+levels across 12 px, evenly (the middle no more than 30% of the change off
+the two sides' mean), and the four points 6 px either side change the same
+way (within about 30°) at a similar rate. Noise fails the last test, edges
+the second. Measured: 0.0003 at most on thirty-odd flat images (our fixtures
+as JPEG and PNG, the eight benchmark JPEGs), 0.11 to 0.53 on the seven
+gradient drawings, 0.03 to 0.12 on three photos. With `gradients` left out,
+Logo and Poster draw gradients at 0.01 or more (`SHADED`), and the result
+says so (`shaded`), which is how the app shows its Gradients switch as on by
+itself. A choice made on the switch holds (`autoGradients` off) until another
+image is opened, as with smoothing.
+
+Logo and Poster now score as their gradients-on rows did in the table above
+(Logo 10 of 17 found, wrong pixels 0.7 to 2.7% except the glossy icon at
+12.3%), every other fixture and the benchmark trace exactly as before, and
+Poster on the three photos moves from 9.16 to 9.14 mean error. What is still
+missing is the fitting itself: fades with no edge, four-stop gradients, and
+shades cut by lettering or by a small palette.
+
+**One gradient cut into pieces (Dec 2026).** The orange pill in the gradient
+fixture came back as a flat band, a gradient and another flat band, the
+lettering card lost its left end, and the four-stop tile lost a corner. The
+image was smooth at every one of those seams. Two bands were joined when the
+*mean* step across their boundary was soft, and the boundary of two bands that
+meet at the shade's rim runs along the rim for a stretch (a notch a pixel
+deep, or the side of a letter), where the step is the whole way to the
+background. A third of the cracks stepping by 300 levels outweigh the rest
+stepping by 2. Counting the cracks that are soft one by one sees through that,
+but it also joins a highlight whose edge is soft on one side to the ball it
+lies on, and then no gradient fits and the ball loses its own. So the groups
+are made three times, widest first (`SHARES` in `gradient.ts`: 30% of the
+cracks soft, 60%, then the mean alone, as before), and regions no gradient
+drew fall through to the next. Every gate on the fit is unchanged.
+
+Gradients found of drawn, after (before): Logo 14 of 17 (10), Illustration 14
+(10), Poster 11 (7). Wrong pixels on the pill fixture in Logo 1.66% to 0.35%,
+lettering 1.88% to 0.39%, four-stop 2.15% to 0.37%. Flat fixtures unchanged;
+the benchmark moves from 9,033 to 8,908 anchors at 98.01%; Poster on the
+photos 9.14 to 9.13. Still open: fades with no edge (the shadow and the glow,
+and the glossy icon's tile, whose fit the ball's shadow spoils), and Poster's
+many bands on the four-stop tile and the glossy icon.
+
+**A fade with no edge (Dec 2026).** A lamp's glow on a dark panel, or a shadow
+on the page, fades into a flat color, so its outer band is softly joined to
+the panel or the page itself, and no gradient draws a whole page with a card
+on it: the group failed and the fade stayed in bands. Now, after the three
+groupings above, whatever is left is grouped three times more without the
+flat regions. Flat is measured as the share of a region's pixels more than 12
+levels from its color: 0.01 to 0.03 for the page, the panel and a flat card
+as JPEG, 0.47 and up for every band of a fade. (RMS against the region's
+color did not separate them: the page with a shadow on it was 6.1, a JPEG's
+flat card 5.9.) The gradient's shape ends where the palette's last band
+ended, so its last stop is close to the flat color but not equal to it, and a
+faint rim can show.
+
+On the shadow-and-glow fixture the glow is one radial gradient in Logo and
+Illustration (wrong pixels 8.14% to 4.56% and 5.14% to 2.15%), and Poster's
+glossy ball becomes one (2.13% to 1.86%). The score still says 0 of 2 found,
+because the traced glow stops short of the drawn one and the lamp sits on it.
+The shadow is not found: it is an oval, and the radial fit is a circle's.
+Nothing else in the score, the benchmark or the photos moved (photos 9.13 to
+9.12).
+
+**Oval fades (Dec 2026).** A shadow under an object is an oval, and the radial
+fit was a circle's, so the shadow stayed in bands. `fitOval` fits the color's
+main component as a + σ·√(A·du² + 2B·du·dv + C·dv²) about a center: started
+from the quadratic that fits it (its lowest point is the center), refined by
+Gauss–Newton with the step halved while it makes things worse. The gradient
+is written as a circle of the long radius with a `gradientTransform` that
+squashes it across the long axis, which is how SVG draws an oval one; the
+app's canvas, PDF and EPS export already carried a transform on gradients
+(for shapes that were moved or mirrored), so only its reader had to learn the
+matrix. An oval replaces the round fit when it is at least a fifth closer,
+its short axis is 12% to 87% of its long one, and its long radius is no more
+than 3 times the pixels' RMS distance from their middle. Without that last
+limit an oval far larger than the region, with five stops, drew the soft edge
+between a face and its shadow as a gradient (the painted-art test).
+
+Shadow-and-glow fixture, wrong pixels: Logo 4.56% to 2.18%, Illustration
+2.15% to 0.75%, Poster 1.77% to 1.51%; nodes in Logo 115 to 55. Nothing else
+in the score, the benchmark or the photos moved. The score still says 0 of 2
+found there: the traced fades stop where the palette's last band ended, and
+the drawn ones run on, invisibly, to their own edge.

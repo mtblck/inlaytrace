@@ -14,3 +14,6 @@ apps/site/.astro/
 # brand-kit export: one zip of brand/kit, rebuilt on export
 brand/kit/*.zip
 apps/site/public/peepless.js
+
+# score:bench downloads PerfectVector's published benchmark files here; they are theirs, never committed
+.cache/

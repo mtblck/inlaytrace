@@ -45,8 +45,10 @@ export type Settings = {
   corners: number
   /** Cut out (every preset's default) traces each edge once, shared by the shapes either side; stacked draws each shape whole. */
   shapes: 'stacked' | 'cutout'
-  /** Illustration and Outline art: soft shading as one shape with a gradient, in either shapes mode. Off with your own colors. */
+  /** Soft shading as one shape with a gradient, in either shapes mode. Illustration and Outline art start with it on; Logo and Poster with it off. Off with your own colors. */
   gradients: boolean
+  /** Logo and Poster, with `gradients` off: draw gradients anyway when the image has soft shading (the package measures it). Off once the switch is turned off by hand. */
+  autoGradients: boolean
   /** Flat-art presets: draw circles, ellipses, (rounded) rectangles and regular polygons exactly. */
   exact: boolean
   /** Centerline only: the stroke width in px, or 0 to use the width measured from the ink. */
@@ -67,8 +69,10 @@ export type Settings = {
   closeGaps: boolean
   /** Flat-art presets: take the blur out of a soft image before tracing, so it doesn't trace as a band round every shape. */
   deblur: boolean
-  /** Flat-art presets: even out painted shading before tracing, so it doesn't break into flecks. */
+  /** Flat-art presets: even out noise and painted shading before tracing, so it doesn't break into flecks. On, always and in full. */
   smoothShading: boolean
+  /** Flat-art presets, with `smoothShading` off: smooth a noisy image anyway (the package decides, and smooths more gently). Off once the switch is turned off by hand. */
+  autoSmooth: boolean
   /** Flat-art presets: darken faint painted outlines before tracing, so the shapes they part don't merge. */
   keepOutlines: boolean
   /** Poster and Illustration: trace in greys only, `colors` of them (#196). */
@@ -89,7 +93,7 @@ export type Preset = {
   id: PresetId
   label: string
   hint: string
-  defaults: Omit<Settings, 'preset' | 'merge' | 'removeBackground' | 'ignoreHoles' | 'aiUpscale' | 'fineDetail' | 'deblur' | 'smoothShading' | 'keepOutlines' | 'grayscale' | 'recogniseText' | 'ownColors' | 'useOwnColors'>
+  defaults: Omit<Settings, 'preset' | 'merge' | 'removeBackground' | 'ignoreHoles' | 'aiUpscale' | 'fineDetail' | 'deblur' | 'smoothShading' | 'autoSmooth' | 'autoGradients' | 'keepOutlines' | 'grayscale' | 'recogniseText' | 'ownColors' | 'useOwnColors'>
 }
 
 /** The app's preset ids; Poster is the package's `poster`. */
@@ -126,7 +130,7 @@ export const PRESETS: Preset[] = [
 
 export const presetById = (id: PresetId) => PRESETS.find((p) => p.id === id)!
 
-export const settingsFor = (id: PresetId): Settings => ({ preset: id, ...presetById(id).defaults, merge: {}, removeBackground: false, ignoreHoles: false, aiUpscale: false, fineDetail: false, deblur: false, smoothShading: false, keepOutlines: false, grayscale: false, recogniseText: false, ownColors: [], useOwnColors: false })
+export const settingsFor = (id: PresetId): Settings => ({ preset: id, ...presetById(id).defaults, merge: {}, removeBackground: false, ignoreHoles: false, aiUpscale: false, fineDetail: false, deblur: false, smoothShading: false, autoSmooth: true, autoGradients: true, keepOutlines: false, grayscale: false, recogniseText: false, ownColors: [], useOwnColors: false })
 
 /** Presets that can close small gaps in their lines (gaps.ts). */
 export const closesGaps = (id: PresetId) => id === 'lineart' || id === 'centerline' || id === 'outline'
@@ -153,8 +157,11 @@ export const canGrayscale = (id: PresetId) => id === 'photo' || id === 'illustra
 /** Merging colours: the flat-art presets, whose palettes are real colours (Poster's are cluster averages). */
 export const canMerge = (id: PresetId) => id === 'logo' || id === 'illustration' || id === 'outline' || id === 'pixel'
 
-/** Presets that can draw soft shading as gradients. */
+/** Presets that draw soft shading as gradients unless told not to. */
 export const hasGradients = (id: PresetId) => id === 'illustration' || id === 'outline'
+
+/** Presets that draw flat color, and gradients only when the image has soft shading (or when asked). */
+export const shadesItself = (id: PresetId) => id === 'logo' || id === 'photo'
 
 /** Tracing to your own colours: the colour presets, whose palettes are picked (Pixel art keeps its exact colours). */
 export const canOwnColors = (id: PresetId) => id === 'logo' || id === 'illustration' || id === 'outline' || id === 'photo'
@@ -175,6 +182,12 @@ export const toleranceFor = (smoothing: number) => 0.25 + 0.5 * smoothing
 export function smoothingFor(tolerance: number) {
   return Math.round(((tolerance - 0.25) / 0.5) * 100) / 100
 }
+
+/** Whether Smooth noise and shading shows as on: asked for, or left to the tracer, which smoothed the last trace. */
+export const smoothingOn = (s: Settings, smoothed: boolean) => s.smoothShading || (s.autoSmooth && smoothed)
+
+/** Whether Gradients shows as on: the setting where the look always draws them; in Logo and Poster asked for, or left to the tracer, which found soft shading in the last trace. Never with your own colors. */
+export const gradientsOn = (s: Settings, shaded: boolean) => !ownPaletteOf(s) && (hasGradients(s.preset) ? s.gradients : shadesItself(s.preset) && (s.gradients || (s.autoGradients && shaded)))
 
 /** What the worker traces with: the package's options (#162), every one set from the UI. */
 export type { TraceOptions }
@@ -203,10 +216,14 @@ export function toTraceOptions(s: Settings, scale = 1): TraceOptions {
   const colour = { ...fit, colors: s.colors, ...merge, ...(own ? { palette: [...own] } : {}) }
   if (s.preset === 'pixel') return colour
   const grey = s.grayscale && canGrayscale(s.preset) && !own ? { grayscale: true } : {}
-  if (s.preset === 'photo') return { ...colour, layers: s.shapes === 'stacked', ...grey }
+  // Logo and Poster: gradients left out lets the package draw them when the image has soft shading; turned off by hand, it is told not to.
+  const itself = own ? {} : s.gradients ? { gradients: true } : s.autoGradients ? {} : { gradients: false }
+  if (s.preset === 'photo') return { ...colour, layers: s.shapes === 'stacked', ...itself, ...grey }
+  // Smooth shading left out lets the package smooth a noisy image by itself; turned off by hand, it is told not to.
+  const smooth = s.smoothShading ? { smoothShading: true } : s.autoSmooth ? {} : { smoothShading: false }
   // Logo, Illustration and Outline art. Gradients are given whenever the preset draws them, so turning them off holds.
-  const shading = hasGradients(s.preset) ? { gradients: s.gradients && !own } : {}
-  return { ...colour, layers: s.shapes === 'stacked', ...shading, ...gaps, ...(s.preset === 'outline' ? { strokes: true } : {}), ...(s.deblur ? { deblur: true } : {}), ...(s.smoothShading ? { smoothShading: true } : {}), ...(s.keepOutlines ? { keepOutlines: true } : {}), ...grey }
+  const shading = hasGradients(s.preset) ? { gradients: s.gradients && !own } : shadesItself(s.preset) ? itself : {}
+  return { ...colour, layers: s.shapes === 'stacked', ...shading, ...gaps, ...(s.preset === 'outline' ? { strokes: true } : {}), ...(s.deblur ? { deblur: true } : {}), ...smooth, ...(s.keepOutlines ? { keepOutlines: true } : {}), ...grey }
 }
 
 /** Pixel art keeps every source pixel; everything else is traced at this size at most. */

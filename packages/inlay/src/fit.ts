@@ -816,50 +816,177 @@ function endTangent(run: Pt[], atEnd: boolean): Pt {
   return atEnd ? norm(sub(run[n - 1 - k], run[n - 1])) : norm(sub(run[k], run[0]))
 }
 
-/** Schneider's recursive fit: one cubic, or split at the worst point and recurse. */
-function fitRun(pts: Pt[], t1: Pt, t2: Pt, tolerance: number, depth = 0, skipStart = 0, skipEnd = 0): Cubic[] {
-  const n = pts.length
-  if (n === 2) {
-    const d = dist(pts[0], pts[1]) / 3
-    return [[pts[0], add(pts[0], mul(t1, d)), add(pts[1], mul(t2, d)), pts[1]]]
-  }
-  // One cubic per quarter turn at most, the way circles are drawn by hand: a
-  // single cubic across half a circle can stay within tolerance and still look
-  // squashed. t2 points backwards from the end, so straight on is t1 = -t2.
-  const sweep = (Math.acos(Math.max(-1, Math.min(1, -dot(t1, t2)))) * 180) / Math.PI
-  // (Not for bends under 2 × MIN_GAP across: splitting those only stacks nodes.)
-  if (sweep > MAX_SWEEP && n >= 8 && depth <= 12 && dist(pts[0], pts[n - 1]) >= 2 * MIN_GAP) {
-    const mid = Math.floor(n / 2)
-    const span = Math.min(3, mid, n - 1 - mid)
-    const tm = norm(sub(pts[mid - span], pts[mid + span]))
-    return [
-      ...fitRun(pts.slice(0, mid + 1), t1, tm, tolerance, depth + 1, skipStart, 0),
-      ...fitRun(pts.slice(mid), mul(tm, -1), t2, tolerance, depth + 1, 0, skipEnd),
-    ]
-  }
+/** A piece of a run: the cubic over points `a` to `b`, leaving along `t1` and arriving against `t2`. */
+type Piece = { a: number; b: number; t1: Pt; t2: Pt; bez: Cubic }
+
+/** The turn (degrees) from leaving along `t1` to arriving against `t2`: t2 points backwards from the end, so straight on is t1 = -t2. */
+const sweepOf = (t1: Pt, t2: Pt) => (Math.acos(Math.max(-1, Math.min(1, -dot(t1, t2)))) * 180) / Math.PI
+
+/** One cubic over `pts` if it stays within tolerance (after a few rounds of reparameterising when it is close), with where it is worst. */
+function fitOne(pts: Pt[], t1: Pt, t2: Pt, tolerance: number, skipStart: number, skipEnd: number): { bez: Cubic; ok: boolean; split: number } {
   let { u, arc } = chordParams(pts)
   let bez = generate(pts, u, t1, t2, arc)
   let { error, split } = maxError(pts, bez, u, skipStart, skipEnd)
   const tol2 = tolerance * tolerance
-  if (error <= tol2) return [bez]
+  if (error <= tol2) return { bez, ok: true, split }
   if (error <= tol2 * 4) {
     for (let it = 0; it < 4; it++) {
       u = u.map((ui, i) => newton(bez, pts[i], ui))
       bez = generate(pts, u, t1, t2, arc)
       ;({ error, split } = maxError(pts, bez, u, skipStart, skipEnd))
-      if (error <= tol2) return [bez]
+      if (error <= tol2) return { bez, ok: true, split }
     }
   }
-  if (depth > 12 || n < 4) return [bez]
-  split = Math.min(n - 2, Math.max(1, split))
+  return { bez, ok: false, split }
+}
+
+/**
+ * Schneider's recursive fit (one cubic, or split at the worst point and
+ * recurse), then neighbours joined back where one cubic does for both.
+ * Splitting at the worst point is greedy from the top: it often cuts a stretch
+ * in two where a cut a little further along would have left one piece, and
+ * each needless cut is a node on a smooth curve. So after splitting, each pair
+ * of neighbours is tried as one cubic, under the same tolerance and the same
+ * quarter-turn limit, and joined when it fits.
+ */
+function fitRun(pts: Pt[], t1: Pt, t2: Pt, tolerance: number, depth = 0, skipStart = 0, skipEnd = 0): Cubic[] {
+  const pieces = splitRun(pts, 0, pts.length - 1, t1, t2, tolerance, depth, skipStart, skipEnd)
+  const last = pts.length - 1
+  for (let i = 0; i < pieces.length - 1; ) {
+    const p = pieces[i]
+    const q = pieces[i + 1]
+    const n = q.b - p.a + 1
+    const joined = n >= 4 && sweepOf(p.t1, q.t2) <= MAX_SWEEP ? fitOne(pts.slice(p.a, q.b + 1), p.t1, q.t2, tolerance, p.a === 0 ? skipStart : 0, q.b === last ? skipEnd : 0) : null
+    if (joined?.ok) {
+      pieces.splice(i, 2, { a: p.a, b: q.b, t1: p.t1, t2: q.t2, bez: joined.bez })
+      // The piece before may now join this longer one.
+      if (i > 0) i--
+    } else i++
+  }
+  return arcs(pts, pieces, tolerance, skipStart, skipEnd).map((p) => p.bez)
+}
+
+/** An arc's ends may leave the directions its neighbours were fitted with by this much (degrees): too little to see. */
+const ARC_KINK = 2
+/** Gentler bends than this (degrees) are left as the curves they were. */
+const ARC_MIN = 15
+/** One arc is tried over at most this many pieces, and turns at most this far (degrees). */
+const ARC_PIECES = 8
+const ARC_MAX = 300
+
+/**
+ * Round stretches drawn as true arcs. Wherever a circle's arc from one node to
+ * a later one stays within tolerance of the outline and leaves and arrives
+ * along the directions the curves either side were fitted with (within
+ * ARC_KINK), the pieces between become that arc: one cubic per quarter turn,
+ * each the standard cubic for a circular arc (handles 4/3 tan(a/4) r long,
+ * off a true circle by under 0.03% of its radius), which SVG writers can save
+ * as an `A`. Never more pieces than there were.
+ */
+function arcs(pts: Pt[], pieces: Piece[], tolerance: number, skipStart: number, skipEnd: number): Piece[] {
+  const last = pts.length - 1
+  const out: Piece[] = []
+  for (let i = 0; i < pieces.length; ) {
+    let done = false
+    for (let q = Math.min(pieces.length - 1, i + ARC_PIECES - 1); q >= i && !done; q--) {
+      const a = pieces[i].a
+      const b = pieces[q].b
+      const from = a === 0 ? Math.max(1, Math.min(skipStart, (b - a) >> 2)) : 1
+      const to = b - a - (b === last ? Math.min(skipEnd, (b - a) >> 2) : 0)
+      // A run's own ends are corners or junctions (the ends the fit forgives a few px at): nothing smooth to keep there.
+      const arc = arcOver(pts, a, b, pieces[i].t1, pieces[q].t2, tolerance, from, to, a === 0 && skipStart > 0, b === last && skipEnd > 0)
+      if (!arc || arc.length > q - i + 1) continue
+      out.push(...arc.map((bez) => ({ a, b, t1: pieces[i].t1, t2: pieces[q].t2, bez })))
+      i = q + 1
+      done = true
+    }
+    if (!done) out.push(pieces[i++])
+  }
+  return out
+}
+
+/** The circular arc from `pts[a]` to `pts[b]` as cubics, if one follows the points between (`from` to `to`, counted from `a`) and the end directions. */
+function arcOver(pts: Pt[], a: number, b: number, t1: Pt, t2: Pt, tolerance: number, from: number, to: number, freeStart: boolean, freeEnd: boolean): Cubic[] | null {
+  const p0 = pts[a]
+  const p3 = pts[b]
+  const h = dist(p0, p3) / 2
+  if (h < 1e-6 || b - a < 3) return null
+  const m = mul(add(p0, p3), 0.5)
+  const u = norm(sub(p3, p0))
+  const nrm = { x: -u.y, y: u.x }
+  // An arc through both ends is set by one number, its bulge: how far its middle stands off the chord, as a share of half the chord.
+  const circle = (bulge: number) => {
+    const g = bulge * h
+    return { c: add(m, mul(nrm, (g * g - h * h) / (2 * g))), r: (h * h + g * g) / (2 * Math.abs(g)) }
+  }
+  const error = (bulge: number) => {
+    const { c, r } = circle(bulge)
+    let e = 0
+    for (let k = a + from; k < a + to; k++) e = Math.max(e, Math.abs(dist(pts[k], c) - r))
+    return e
+  }
+  // The bulge that leaves along t1, the one that arrives against t2, and between them the one closest to the points.
+  const bulgeOf = (t: Pt, side: number) => Math.tan(Math.atan2(side * (u.x * t.y - u.y * t.x), dot(u, t)) / 2)
+  const b1 = bulgeOf(t1, 1)
+  const b2 = bulgeOf(mul(t2, -1), -1)
+  if (b1 * b2 <= 0) return null
+  // A free end's direction is only measured roughly, so the search reaches a little past it.
+  let lo = Math.min(b1, b2) * (freeStart || freeEnd ? 0.75 : 1)
+  let hi = Math.max(b1, b2) * (freeStart || freeEnd ? 1.33 : 1)
+  for (let it = 0; it < 12; it++) {
+    const x1 = lo + (hi - lo) / 3
+    const x2 = hi - (hi - lo) / 3
+    if (error(x1) < error(x2)) hi = x2
+    else lo = x1
+  }
+  const bulge = (lo + hi) / 2
+  const sweep = (4 * Math.atan(Math.abs(bulge)) * 180) / Math.PI
+  if (sweep < ARC_MIN || sweep > ARC_MAX || error(bulge) > tolerance) return null
+  const half = 2 * Math.atan(bulge)
+  const turned = (v: Pt, by: number): Pt => ({ x: v.x * Math.cos(by) - v.y * Math.sin(by), y: v.x * Math.sin(by) + v.y * Math.cos(by) })
+  const ta = turned(u, half)
+  const tb = turned(u, -half)
+  const off = (p: Pt, q: Pt) => (Math.acos(Math.max(-1, Math.min(1, dot(p, q)))) * 180) / Math.PI
+  if ((!freeStart && off(ta, t1) > ARC_KINK) || (!freeEnd && off(tb, mul(t2, -1)) > ARC_KINK)) return null
+  const { c, r } = circle(bulge)
+  const parts = Math.ceil(sweep / MAX_SWEEP - 1e-9)
+  const step = (-2 * half) / parts
+  const k = (4 / 3) * Math.tan(Math.abs(step) / 4) * r
+  const out: Cubic[] = []
+  for (let j = 0; j < parts; j++) {
+    const s = j === 0 ? p0 : add(c, turned(sub(p0, c), step * j))
+    const e = j === parts - 1 ? p3 : add(c, turned(sub(p0, c), step * (j + 1)))
+    out.push([s, add(s, mul(turned(ta, step * j), k)), sub(e, mul(turned(ta, step * (j + 1)), k)), e])
+  }
+  return out
+}
+
+/** `fitRun`'s splitting, over points `a` to `b` of `all`. */
+function splitRun(all: Pt[], a: number, b: number, t1: Pt, t2: Pt, tolerance: number, depth: number, skipStart: number, skipEnd: number): Piece[] {
+  const pts = a === 0 && b === all.length - 1 ? all : all.slice(a, b + 1)
+  const n = pts.length
+  if (n === 2) {
+    const d = dist(pts[0], pts[1]) / 3
+    return [{ a, b, t1, t2, bez: [pts[0], add(pts[0], mul(t1, d)), add(pts[1], mul(t2, d)), pts[1]] }]
+  }
+  // One cubic per quarter turn at most, the way circles are drawn by hand: a
+  // single cubic across half a circle can stay within tolerance and still look
+  // squashed.
+  // (Not for bends under 2 × MIN_GAP across: splitting those only stacks nodes.)
+  if (sweepOf(t1, t2) > MAX_SWEEP && n >= 8 && depth <= 12 && dist(pts[0], pts[n - 1]) >= 2 * MIN_GAP) {
+    const mid = Math.floor(n / 2)
+    const span = Math.min(3, mid, n - 1 - mid)
+    const tm = norm(sub(pts[mid - span], pts[mid + span]))
+    return [...splitRun(all, a, a + mid, t1, tm, tolerance, depth + 1, skipStart, 0), ...splitRun(all, a + mid, b, mul(tm, -1), t2, tolerance, depth + 1, 0, skipEnd)]
+  }
+  const one = fitOne(pts, t1, t2, tolerance, skipStart, skipEnd)
+  if (one.ok || depth > 12 || n < 4) return [{ a, b, t1, t2, bez: one.bez }]
+  const split = Math.min(n - 2, Math.max(1, one.split))
   // The tangent where two curves meet, from a few points either side: one
   // point either side is too noisy and leaves a visible kink or hook.
   const span = Math.min(3, split, n - 1 - split)
   const tc = norm(sub(pts[split - span], pts[split + span]))
-  return [
-    ...fitRun(pts.slice(0, split + 1), t1, tc, tolerance, depth + 1, skipStart, 0),
-    ...fitRun(pts.slice(split), mul(tc, -1), t2, tolerance, depth + 1, 0, skipEnd),
-  ]
+  return [...splitRun(all, a, a + split, t1, tc, tolerance, depth + 1, skipStart, 0), ...splitRun(all, a + split, b, mul(tc, -1), t2, tolerance, depth + 1, 0, skipEnd)]
 }
 
 /** Each point's share of the way along the run, and the run's length. */

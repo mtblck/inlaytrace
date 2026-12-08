@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { strFromU8, unzlibSync } from 'fflate'
+import { toSvg } from 'inlaytrace'
 import { runTrace } from '../engine/run'
 import { settingsFor, toTraceOptions, type Settings } from '../engine/presets'
 import { buildSvg, docFromTrace, inksOf, NO_INKS, recolorInk, ungroupPaths, groupPaths, visiblePaths } from './doc'
@@ -25,17 +26,24 @@ function shaded() {
     }
   return { px, w, h }
 }
-const traced = (preset: 'illustration' | 'logo', more: Partial<Settings> = {}) => {
+const traced = (preset: 'illustration' | 'logo' | 'photo', more: Partial<Settings> = {}) => {
   const { px, w, h } = shaded()
   return runTrace(px, w, h, toTraceOptions({ ...settingsFor(preset), ...more }))
 }
 
 describe('the trace', () => {
-  it('Illustration draws the shade with a gradient, cut out or stacked; Logo and Gradients off draw it flat', () => {
+  it('Illustration draws the shade with a gradient, cut out or stacked; Gradients off draws it flat', () => {
     expect(traced('illustration')).toMatch(/<linearGradient /)
     expect(traced('illustration', { shapes: 'stacked' })).toMatch(/<linearGradient /)
-    expect(traced('logo')).not.toMatch(/Gradient/)
     expect(traced('illustration', { gradients: false })).not.toMatch(/Gradient/)
+  })
+
+  it('Logo and Poster draw it with a gradient by themselves, since the image is shaded, until Gradients is turned off', () => {
+    for (const look of ['logo', 'photo'] as const) {
+      expect(traced(look)).toMatch(/<linearGradient /)
+      expect(traced(look, { autoGradients: false })).not.toMatch(/Gradient/)
+      expect(traced(look, { gradients: true, autoGradients: false })).toMatch(/<linearGradient /)
+    }
   })
 
   it('is read with its gradient, its ink the average color', () => {
@@ -47,14 +55,26 @@ describe('the trace', () => {
     expect(inksOf(docFromTrace(t)).map((i) => i.hex)).toContain(sky.fill)
   })
 
-  it('reads only gradients drawn as written: no transform, no reference, padded, with a length', () => {
+  it('reads only gradients drawn as written: no reference, padded, with a length, a transform only as a plain matrix', () => {
     const one = (attrs: string) =>
       parseTrace(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs><linearGradient id="a" gradientUnits="userSpaceOnUse" ${attrs}><stop offset="0" stop-color="#000000"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs><path d="M0 0L10 0L10 10Z" fill="url(#a) #808080"/></svg>`).paths[0]
     expect(one('x1="0" y1="0" x2="10" y2="0"').gradient).toBeDefined()
     expect(one('x1="0" y1="0" x2="10" y2="0" gradientTransform="rotate(45)"').gradient).toBeUndefined()
+    // An oval's squash, as the tracer writes it.
+    expect(one('x1="0" y1="0" x2="10" y2="0" gradientTransform="matrix(1 0 0 0.3 0 3.5)"').gradient!.transform).toEqual([1, 0, 0, 0.3, 0, 3.5])
+    expect(one('x1="0" y1="0" x2="10" y2="0" gradientTransform="matrix(1 0 0 0.3 0)"').gradient).toBeUndefined()
+    expect(one('x1="0" y1="0" x2="10" y2="0" gradientTransform="matrix(1 0 0 x 0 0)"').gradient).toBeUndefined()
+    expect(one('x1="0" y1="0" x2="10" y2="0" gradientTransform="matrix(1 0 0 1 0 0) rotate(3)"').gradient).toBeUndefined()
     expect(one('x1="0" y1="0" x2="10" y2="0" spreadMethod="reflect"').gradient).toBeUndefined()
     expect(one('x1="5" y1="5" x2="5" y2="5"').gradient).toBeUndefined()
     expect(one('x1="5" y1="5" x2="5" y2="5"').fill).toBe('#808080')
+  })
+
+  it('reads an oval gradient as the tracer writes it, and exports it again', () => {
+    const oval = { type: 'radial' as const, cx: 80, cy: 40, r: 60, stops: [{ offset: 0, color: '#3b3f4a' }, { offset: 1, color: '#f4f1ea' }], transform: [1, 0, 0, 0.3, 0, 28] as [number, number, number, number, number, number] }
+    const t = parseTrace(toSvg({ width: 160, height: 80, paths: [{ d: 'M20 22L140 22L140 58L20 58Z', fill: '#999999', gradient: oval }] }))
+    expect(t.paths[0].gradient).toEqual(oval)
+    expect(buildSvg(docFromTrace(t), NO_INKS)).toContain('gradientTransform="matrix(1 0 0 0.3 0 28)"')
   })
 
   it('lists a shaded shape under its average color, which cannot be merged', () => {

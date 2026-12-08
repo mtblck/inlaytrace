@@ -59,6 +59,36 @@ describe('target size', () => {
   })
 })
 
+describe('a clean trace, where no single move saves', () => {
+  // Five flat bands: nothing for smoother curves or a bigger speck filter to take.
+  const w = 100
+  const h = 40
+  const bands = [[20, 30, 60], [200, 40, 40], [240, 200, 60], [40, 140, 90], [245, 245, 240]]
+  const px = new Uint8Array(w * h * 4)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px.set([...bands[Math.floor(x / 20)], 255], (y * w + x) * 4)
+  // Only fewer colors are left to try, and the first one fewer makes the file a little bigger.
+  const stuck = { ...settingsFor('logo'), smoothing: 3, speckle: 32 }
+  const fillsOf = (svg: string) => new Set(svg.match(/fill="#[0-9a-f]{6}"/g) ?? []).size
+  const measure = (svg: string) => ({ 5: 1000, 4: 1010 })[fillsOf(svg)] ?? 500
+
+  it('counts fewer colors from what the trace drew, not the look’s cap', () => {
+    expect(moves(stuck, false, 5).map((m) => m.colors)).toEqual([4])
+    expect(moves(stuck, false).map((m) => m.colors)).toEqual([7])
+    // Never more than the setting, and never under two.
+    expect(moves({ ...stuck, colors: 3 }, false, 5).map((m) => m.colors)).toEqual([2])
+    expect(moves(stuck, false, 1).map((m) => m.colors)).toEqual([])
+  })
+
+  it('goes on from the smallest move, and gets there', () => {
+    const r = searchSize(px, w, h, stuck, 600, measure)
+    expect(r.start.fills).toBe(5)
+    expect(r.start.bytes).toBe(1000)
+    expect(r.fits).toBe(true)
+    expect(r.best.bytes).toBe(500)
+    expect(r.best.settings.colors).toBe(3)
+  })
+})
+
 describe('moves with your own colors', () => {
   it('never tries fewer colors: the list is fixed, and the count is ignored', () => {
     const own = { ...settingsFor('logo'), ownColors: ['#000000', '#ffffff', '#ff0000'], useOwnColors: true }

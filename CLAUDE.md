@@ -9,7 +9,7 @@ One npm workspace: run every command from the repo root.
 
 ## Commands
 
-`npm test` · `npm run build` · `npm run preview` then `npm run verify [url]` · `npm run score` ·
+`npm test` · `npm run build` · `npm run preview` then `npm run verify [url]` · `npm run score` · `npm run score:bench` (PerfectVector's public benchmark, counted their way; needs the network once) ·
 `npm run site:dev` · `npm run site:assets` after any tracer change (landing-page numbers)
 (real-browser E2E; `CHROME_PATH=/opt/pw-browsers/chromium`
 in Claude's cloud sandbox, where the Playwright CDN is blocked).
