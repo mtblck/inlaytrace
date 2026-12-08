@@ -43,6 +43,10 @@ const SHARES = [0.3, 0.6, 2]
 /** A region is flat, not a band of a shade, when fewer than `OFF_SHARE` of its pixels are more than `OFF` (RGB levels) from its color. Measured: flat 0.01 to 0.03, bands 0.47 and up. */
 const OFF = 12
 const OFF_SHARE = 0.2
+/** Most times a group is fitted again without the bands its gradient drew worse than their own colour. */
+const LEFT_OUT = 4
+/** …and the most of the group's pixels those bands may be, in all. */
+const LEFT_SHARE = 0.2
 /** A soft boundary needs at least this many cracks, so a few pixels touching don't join two regions. */
 const SOFT_MIN = 6
 /** Smallest shaded region (pixels) worth a gradient. */
@@ -71,6 +75,12 @@ const OVAL_MIN = 0.87
 const OVAL_MAX = 0.12
 /** …and its long radius at most this many times the pixels' RMS distance from their middle (a filled oval's is about 2). */
 const OVAL_REACH = 3
+/** A group of this many sampled pixels is first fitted on one in `PROBE` of them, and dropped if that is this far past the limits. */
+const PROBE_MIN = 1200
+const PROBE = 4
+const PROBE_SLACK = 1.3
+/** Pixels an oval is searched for on, at most. */
+const OVAL_SAMPLE = 800
 /** Pixels a shade is fitted on, at most. */
 const SAMPLE = 4000
 /** Weight of the tie between neighbouring stops: next to nothing beside a pixel's weight of 1. */
@@ -108,7 +118,8 @@ export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: In
     return find
   }
   const out: Shading[] = []
-  /** Fits each group of `find` among the regions `open`; the roots of those a gradient draws. */
+  const failed = new Set<string>()
+  /** Fits each group of `find` among the regions `open`; the regions a gradient draws. */
   const fit = (find: (i: number) => number, open: (id: number) => boolean): Set<number> => {
     const done = new Set<number>()
     const groups = new Map<number, number[]>()
@@ -122,7 +133,16 @@ export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: In
 
     // Each group's inner pixels, in one pass: its rim is anti-aliased against its neighbours.
     const root = new Int32Array(regions)
-    for (let id = 0; id < regions; id++) root[id] = open(id) && groups.get(find(id))!.length > 1 ? find(id) : -1
+    // The same regions as a grouping before this one made, which no gradient drew, are not fitted again.
+    const fresh = new Set<number>()
+    for (const [r, members] of groups) {
+      const key = members.join(',')
+      if (members.length < 2 || failed.has(key)) continue
+      failed.add(key)
+      fresh.add(r)
+    }
+    if (!fresh.size) return done
+    for (let id = 0; id < regions; id++) root[id] = open(id) && fresh.has(find(id)) ? find(id) : -1
     const inner = new Map<number, number[]>()
     const rootAt = (i: number) => (comp[i] >= 0 ? root[comp[i]] : -1)
     for (let y = 1; y < h - 1; y++)
@@ -136,40 +156,73 @@ export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: In
       }
     for (const [r, all] of inner) {
       if (all.length < MIN_AREA) continue
-      // A large shade is fitted on an even sample of its pixels.
-      const stride = Math.max(1, Math.floor(all.length / SAMPLE))
-      const xs: number[] = []
-      const ys: number[] = []
-      const cs: Rgb[] = []
-      const bands: Rgb[] = []
-      const ids: number[] = []
-      for (let k = 0; k < all.length; k += stride) {
-        const i = all[k]
-        xs.push((i % w) + 0.5)
-        ys.push(Math.floor(i / w) + 0.5)
-        cs.push(rgb(i))
-        bands.push(colors[comp[i]])
-        ids.push(comp[i])
+      // A large shade is fitted on an even sample of its pixels. A band the gradient draws worse than its own
+      // flat colour is something lying on the shade (the shadow under a ball on a shaded tile): it is left out,
+      // and the rest fitted again.
+      let members = groups.get(r)!
+      let pixels = all
+      let left = 0
+      for (let round = 0; round <= LEFT_OUT && members.length > 1 && pixels.length >= MIN_AREA; round++) {
+        const stride = Math.max(1, Math.floor(pixels.length / SAMPLE))
+        const xs: number[] = []
+        const ys: number[] = []
+        const cs: Rgb[] = []
+        const bands: Rgb[] = []
+        const ids: number[] = []
+        for (let k = 0; k < pixels.length; k += stride) {
+          const i = pixels[k]
+          xs.push((i % w) + 0.5)
+          ys.push(Math.floor(i / w) + 0.5)
+          cs.push(rgb(i))
+          bands.push(colors[comp[i]])
+          ids.push(comp[i])
+        }
+        const n = cs.length
+        const mean = [0, 1, 2].map((k) => cs.reduce((s, c) => s + c[k], 0) / n) as Rgb
+        const rms = (f: (j: number) => Rgb) => Math.sqrt(cs.reduce((s, c, j) => s + d3(c, f(j)) ** 2, 0) / n)
+        const flat = rms(() => mean)
+        if (flat < FLAT_MIN) break
+        // Leaves out the bands this gradient draws worse than their own colour, if they are a small part of the group.
+        const leaveOut = (worse: Set<number>, among: number[]) => {
+          left += among.reduce((t, id) => t + (worse.has(id) ? 1 : 0), 0) / among.length
+          if (left > LEFT_SHARE) return false
+          members = members.filter((id) => !worse.has(id))
+          pixels = pixels.filter((i) => !worse.has(comp[i]))
+          return true
+        }
+        // Most groups in a photo are no gradient at all, and a quarter of the pixels says so at a quarter of the cost.
+        if (n >= PROBE_MIN) {
+          const few = <T,>(list: T[]) => list.filter((_, j) => j % PROBE === 0)
+          const rough = fitShading(few(xs), few(ys), few(cs))
+          if (!rough) break
+          const worse = worseBands(rough.gradient, few(xs), few(ys), few(cs), few(bands), few(ids))
+          if (worse.size) {
+            if (leaveOut(worse, few(ids))) continue
+            break
+          }
+          if (rough.rms > PROBE_SLACK * Math.min(MAX_RMS, GAIN * flat)) break
+        }
+        const g = fitShading(xs, ys, cs)
+        if (!g) break
+        const banded = rms((j) => bands[j])
+        const worse = worseBands(g.gradient, xs, ys, cs, bands, ids)
+        if (worse.size) {
+          if (leaveOut(worse, ids)) continue
+          break
+        }
+        if (flat < FLAT_MIN || g.rms > MAX_RMS || g.rms > GAIN * flat || g.rms > BANDS_SLACK * banded) break
+        out.push({ comps: [...members], gradient: g.gradient, mean: '' })
+        for (const id of members) done.add(id)
+        break
       }
-      const g = fitShading(xs, ys, cs)
-      if (!g) continue
-      const n = cs.length
-      const mean = [0, 1, 2].map((k) => cs.reduce((s, c) => s + c[k], 0) / n) as Rgb
-      const rms = (f: (j: number) => Rgb) => Math.sqrt(cs.reduce((s, c, j) => s + d3(c, f(j)) ** 2, 0) / n)
-      const flat = rms(() => mean)
-      const banded = rms((j) => bands[j])
-      if (flat < FLAT_MIN || g.rms > MAX_RMS || g.rms > GAIN * flat || g.rms > BANDS_SLACK * banded) continue
-      if (worseOnABand(g.gradient, xs, ys, cs, bands, ids)) continue
-        out.push({ comps: [...groups.get(r)!], gradient: g.gradient, mean: '' })
-        done.add(r)
-      }
-      return done
     }
+    return done
+  }
   const taken = new Uint8Array(regions)
   for (const share of SHARES) {
     const find = links(share)
     const drawn = fit(find, (id) => !taken[id])
-    for (let id = 0; id < regions; id++) if (drawn.has(find(id))) taken[id] = 1
+    for (const id of drawn) taken[id] = 1
   }
   // A fade with no edge of its own (a shadow on the page, a lamp's glow) is softly joined to what it fades
   // into, and no gradient draws a whole page. So what is left is grouped again without the flat regions:
@@ -186,7 +239,7 @@ export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: In
   for (const share of SHARES) {
     const find = links(share, shadedRegion)
     const drawn = fit(find, shadedRegion)
-    for (let id = 0; id < regions; id++) if (drawn.has(find(id))) taken[id] = 1
+    for (const id of drawn) taken[id] = 1
   }
 
   // A neighbour the gradient draws at least as well as its own flat colour
@@ -356,7 +409,8 @@ export const colorAt = (g: Gradient, x: number, y: number): Rgb => ramp(g)(x, y)
  * own flat colour did: a gradient that suits the whole on average can still
  * paint one member (a shirt's fold shadow, a strand of hair) the wrong colour.
  */
-function worseOnABand(g: Gradient, xs: number[], ys: number[], cs: Rgb[], bands: Rgb[], ids: number[]): boolean {
+/** The band this gradient draws worst against its own flat colour, if any is drawn worse (past `BANDS_SLACK`). */
+function worseBands(g: Gradient, xs: number[], ys: number[], cs: Rgb[], bands: Rgb[], ids: number[]): Set<number> {
   const at = ramp(g)
   const err = new Map<number, [number, number, number]>()
   cs.forEach((c, j) => {
@@ -366,8 +420,15 @@ function worseOnABand(g: Gradient, xs: number[], ys: number[], cs: Rgb[], bands:
     e[2]++
     err.set(ids[j], e)
   })
-  for (const [grad, band, n] of err.values()) if (n >= BAND_MIN && grad > BANDS_SLACK ** 2 * band) return true
-  return false
+  // The worst of them only: it may be what threw the fit off the others.
+  let worst = -1
+  let most = BANDS_SLACK ** 2
+  for (const [id, [grad, band, n]] of err)
+    if (n >= BAND_MIN && grad > most * band) {
+      worst = id
+      most = grad / band
+    }
+  return new Set(worst < 0 ? [] : [worst])
 }
 
 /** A gradient as a function of the point, its stops parsed once. */
@@ -514,9 +575,13 @@ function fitOval(xs: number[], ys: number[], cs: Rgb[]) {
   const scale = Math.sqrt(xs.reduce((s, x, j) => s + (x - mx) ** 2 + (ys[j] - my) ** 2, 0) / n) || 1
   const cm = [0, 1, 2].map((k) => cs.reduce((s, c) => s + c[k], 0) / n)
   const axis = mainAxis(cs, cm)
-  const s = cs.map((c) => (c[0] - cm[0]) * axis[0] + (c[1] - cm[1]) * axis[1] + (c[2] - cm[2]) * axis[2])
-  const us = xs.map((x) => (x - mx) / scale)
-  const vs = ys.map((y) => (y - my) / scale)
+  const all = cs.map((c) => (c[0] - cm[0]) * axis[0] + (c[1] - cm[1]) * axis[1] + (c[2] - cm[2]) * axis[2])
+  // The oval itself is found on a thinner sample (the search is the costly part); its stops on every pixel.
+  const thin = Math.max(1, Math.ceil(n / OVAL_SAMPLE))
+  const pick = <T,>(list: T[]) => (thin > 1 ? list.filter((_, j) => j % thin === 0) : list)
+  const us = pick(xs).map((x) => (x - mx) / scale)
+  const vs = pick(ys).map((y) => (y - my) / scale)
+  const s = pick(all)
   // s ≈ a + bu + cv + du² + euv + fv²: an oval bowl has its lowest (or highest) point at the centre.
   const q = leastSquares(
     us.map((u, j) => [1, u, vs[j], u * u, u * vs[j], vs[j] * vs[j]]),
@@ -582,7 +647,15 @@ function fitOval(xs: number[], ys: number[], cs: Rgb[]) {
   const squash = Math.sqrt(slow / fast)
   if (squash > OVAL_MIN || squash < OVAL_MAX) return null
   const along = Math.atan2(2 * B, A - C) / 2 + Math.PI / 2
-  const ramp = fitRamp(r, cs, 0)
+  const ramp = fitRamp(
+    xs.map((x, j) => {
+      const du = (x - mx) / scale - cx
+      const dv = (ys[j] - my) / scale - cy
+      return Math.sqrt(Math.max(A * du * du + 2 * B * du * dv + C * dv * dv, 0))
+    }),
+    cs,
+    0,
+  )
   if (!ramp || ramp.t1 <= 0) return null
   // An oval far larger than what it shades is a soft edge between two flat areas, drawn with stops.
   if (ramp.t1 / Math.sqrt(slow) > OVAL_REACH) return null
@@ -600,7 +673,7 @@ function fitOval(xs: number[], ys: number[], cs: Rgb[]) {
     cy: py,
     r: (ramp.t1 / Math.sqrt(slow)) * scale,
     stops: ramp.stops.map((st) => ({ ...st, offset: round((ramp.t0 + st.offset * (ramp.t1 - ramp.t0)) / ramp.t1, 3) })),
-    transform: [m00, m01, m01, m11, px - m00 * px - m01 * py, py - m01 * px - m11 * py].map((v) => round(v, 5)) as GradientTransform,
+    transform: [m00, m01, m01, m11, px - m00 * px - m01 * py, py - m01 * px - m11 * py].map((v) => round(v, 5) + 0) as GradientTransform,
   }
   return { gradient, rms: ramp.rms }
 }

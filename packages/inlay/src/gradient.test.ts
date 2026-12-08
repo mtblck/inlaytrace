@@ -211,6 +211,19 @@ describe('bands of one shade', () => {
     expect([...found[0].comps].sort()).toEqual([1, 2])
   })
 
+  it('stay one gradient under a small soft-edged shadow, which is left out of it', () => {
+    const DARK: Rgb = [90, 40, 30]
+    // A dark blob that fades into the shade on every side: softly joined to it however the seam is read.
+    const blob = (x: number, y: number) => Math.max(0, Math.min(1, (12 - Math.hypot(x - 70, y - 40)) / 8))
+    const px = image(W, H, (x, y) => (!inside(x, y) ? WHITE : mix(ramp(x), DARK, blob(x, y))))
+    const comp = regions((x, y) => (!inside(x, y) ? 0 : blob(x + 0.5, y + 0.5) > 0.5 ? 3 : x < 100 ? 1 : 2))
+    const colors = means(px, comp, 4)
+    const found = shadings(px, W, H, comp, 4, (id) => colors[id])
+    expect(found.length).toBe(1)
+    expect([...found[0].comps].sort()).toEqual([1, 2])
+    expect(found[0].gradient.type).toBe('linear')
+  })
+
   it('are one gradient each where two glows fade into the same flat panel, which stays as it is', () => {
     const PANEL: Rgb = [28, 34, 51]
     const LAMP: Rgb = [255, 233, 163]
