@@ -1331,3 +1331,30 @@ Shadow-and-glow fixture, wrong pixels: Logo 4.56% to 2.18%, Illustration
 in the score, the benchmark or the photos moved. The score still says 0 of 2
 found there: the traced fades stop where the palette's last band ended, and
 the drawn ones run on, invisibly, to their own edge.
+
+**Something lying on a shade (Dec 2026).** The glossy icon's tile never came
+back as a gradient: the soft shadow under the ball is joined to the tile's
+bands however the seam is read, the tile's gradient draws that shadow far
+worse than its own flat color does, and one such band used to reject the
+whole group. Now the band drawn worst is left out and the rest fitted again,
+up to four times (`LEFT_OUT`), as long as what is left out stays under a
+fifth of the group's pixels (`LEFT_SHARE`). Leaving out every worse band at
+once, with no limit, cut the shadow-and-glow drawing into six gradients where
+there are two; one at a time under the limit does not.
+
+Glossy icon, wrong pixels: Logo 12.29% to 3.51% (both gradients found, nodes
+126 to 61), Illustration 10.74% to 2.00%, Poster 1.61% to 0.60% (nodes 1,129
+to 192). Poster on the shaded drawing goes from 828 nodes to 121 at 0.45% to
+0.56%. Benchmark 8,908 to 8,893 anchors at 98.02%; photos 9.12 to 9.09. Still
+open: Poster's bands on the four-stop tile (1,351 nodes).
+
+**What the gradient search costs.** The changes above had slowed Poster on
+the three test photos from 1,208 ms a trace to 2,120 (`score:photos`, the
+gradients row, in the cloud sandbox): six groupings instead of one, each
+fitting every group, and an oval fit on top. Three things brought it back to
+1,236 ms, with the score unchanged by them: a group
+of the same regions that already failed is not fitted again, and a grouping
+with nothing new skips its pass over the pixels; a group of 1,200 sampled
+pixels or more is first fitted on a quarter of them and dropped if that is
+30% past the limits (most groups in a photo are no gradient at all); and the
+oval is searched for on at most 800 pixels, its stops then fitted on all.
