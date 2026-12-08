@@ -25,6 +25,7 @@ npm run preview      # serves the build as Vercel will: routes, redirects, secur
 npm run verify       # end-to-end in a real browser (needs `preview` running)
 npm run score        # trace the sample, score each preset against the clean art
 npm run score:photos # score Poster on three photos, against VTracer
+npm run score:bench  # score Inlay on PerfectVector's public benchmark, counted their way
 npm run site:assets  # re-measure the landing page's evidence
 ```
 
@@ -51,7 +52,7 @@ The files behind each part, for finding your way around the code.
 | `apps/app/src/lib/doc.ts`, `history.ts`, `pathdata.ts` | The editable document, undo, path data |
 | `apps/app/src/lib/mirror.ts` | Mirroring and turning with paper.js booleans; picking the likeliest detected symmetry |
 | `apps/app/src/components/` | Canvas, controls, edit panel, colours |
-| `scripts/` | `verify` (browser E2E), `score` and `score:photos` (quality, against VTracer as a benchmark), hosting checks |
+| `scripts/` | `verify` (browser E2E), `score` and `score:photos` (quality, against VTracer as a benchmark), `score:bench` (PerfectVector's public benchmark), hosting checks |
 
 ## Changing the tracer
 
