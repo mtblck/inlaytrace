@@ -115,6 +115,7 @@ type TraceOptions = {
   smoothing?: number
   shapes?: boolean
   layers?: boolean
+  wholeBackground?: boolean // logo, illustration, outline, cut out: the background without the holes the other shapes sit in; on unless false
   strokes?: boolean
   gradients?: boolean
   closeGaps?: boolean
@@ -134,6 +135,7 @@ type InlayOptions = FitOptions & {
   speckle: number
   pixels?: boolean
   stacked?: boolean
+  wholeBackground?: boolean
   photo?: boolean
   strokes?: boolean
   scale?: number

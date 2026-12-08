@@ -64,6 +64,12 @@ export type InlayOptions = FitOptions & {
    */
   stacked?: boolean
   /**
+   * Cut out (not `stacked`): the one shape that holds all the others (the
+   * background) is written whole, without the holes the others sit in, and
+   * painted first. The others still tile. Holes onto transparency stay.
+   */
+  wholeBackground?: boolean
+  /**
    * Photos: specks join the colour they share the most edge with, of those
    * about as near their own as the nearest (see `SPECK_NEAR`), and slivers
    * are left alone. Clusters nearly the same colour that are blotched into
@@ -339,9 +345,21 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   const shapes: { subs: Subpath[]; fill: string; area: number; gradient?: Gradient }[] = []
   const paint = (id: number) => ({ fill: colors[compLabel[id]], ...(gradientOf.has(compLabel[id]) ? { gradient: gradientOf.get(compLabel[id]) } : {}) })
   if (!o.stacked) {
+    const cut: { id: number; loops: Loop[] }[] = []
     for (const id of chainsOf.keys()) {
       const loops = outline((r) => r === id, [id])
-      if (loops.length) shapes.push({ subs: loops.map((l) => l.sub), ...paint(id), area: compArea[id] })
+      if (loops.length) cut.push({ id, loops })
+    }
+    // The background whole: the shape whose outline holds all the others is painted first, so the holes the
+    // others sit in are covered anyway, and written out they are every edge against it a second time.
+    // A hole with transparency in it stays.
+    const outer = (loops: Loop[]) => Math.max(...loops.map((l) => Math.abs(l.area)))
+    const behind = o.wholeBackground && cut.length > 1 ? cut.reduce((a, b) => (outer(b.loops) > outer(a.loops) ? b : a)) : null
+    const voids = behind ? voidSeeds(comp, w, h) : []
+    for (const { id, loops } of cut) {
+      const whole = behind?.id === id
+      const kept = whole ? loops.filter((l) => Math.abs(l.area) === outer(loops) || l.touchesVoid || voids.some((p) => encloses(l.pts, p))) : loops
+      shapes.push({ subs: kept.map((l) => l.sub), ...paint(id), area: whole ? Infinity : compArea[id] })
     }
   } else if (o.mode === 'palette' && !o.photo && !o.pixels) {
     // Flat art stacked: in front-to-back order, each shape whole (see layers.ts).

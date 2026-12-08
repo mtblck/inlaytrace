@@ -37,7 +37,7 @@ describe('trace(image, { preset }) (#162, #163)', () => {
     expect(r.paths.map((p) => p.fill).sort()).toEqual(['#1e3cc8', '#dc281e', '#ffffff'])
     // The same as the old call with Logo's recipe written out.
     const logo = presets.logo
-    const old = trace(img.data, img.width, img.height, { mode: 'palette', palette: peakPalette(img.data, 8, { width: img.width }), speckle: logo.speckle!, tolerance: logo.tolerance!, cornerAngle: logo.cornerAngle!, shapes: true })
+    const old = trace(img.data, img.width, img.height, { mode: 'palette', palette: peakPalette(img.data, 8, { width: img.width }), speckle: logo.speckle!, tolerance: logo.tolerance!, cornerAngle: logo.cornerAngle!, shapes: true, wholeBackground: true })
     expect(toSvg(r)).toBe(toSvg(old))
     expect(traceInlay(img, { preset: 'logo' })).toBe(toSvg(r))
   })
@@ -168,5 +168,30 @@ describe('a large pale fill beside the page (the jay’s belly)', () => {
     const fills = (colors: number) => trace({ data, width, height }, { preset: 'logo', colors }).paths.map((p) => p.fill)
     expect(fills(8)).toContain('#e9e6e1')
     expect(fills(10)).toContain('#e9e6e1')
+  })
+})
+
+describe('cut out, the background is written whole', () => {
+  const subpaths = (d: string) => (d.match(/M/g) ?? []).length
+  it('drops the holes the other shapes sit in, and paints it first', () => {
+    const r = trace(card())
+    expect(r.paths[0]!.fill).toBe('#ffffff')
+    expect(subpaths(r.paths[0]!.d)).toBe(1)
+    // The others are as they were: cut out, each its own outline.
+    const cut = trace(card(), { wholeBackground: false })
+    expect(subpaths(cut.paths[0]!.d)).toBe(3)
+    expect(r.paths.slice(1).map((p) => p.d).sort()).toEqual(cut.paths.slice(1).map((p) => p.d).sort())
+  })
+
+  it('keeps a hole that has transparency in it', () => {
+    const img = card()
+    // A transparent window inside the white, away from both shapes.
+    for (let y = 2; y < 6; y++) for (let x = 2; x < 30; x++) img.data[(y * img.width + x) * 4 + 3] = 0
+    const back = trace(img).paths.find((p) => p.fill === '#ffffff')!
+    expect(subpaths(back.d)).toBe(2)
+  })
+
+  it('leaves stacked shapes, Poster and Pixel art alone', () => {
+    for (const o of [{ layers: true }, { preset: 'poster' }, { preset: 'pixel' }] as const) expect(toSvg(trace(card(), o))).toBe(toSvg(trace(card(), { ...o, wholeBackground: false })))
   })
 })
