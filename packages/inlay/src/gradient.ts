@@ -210,7 +210,7 @@ export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: In
           if (leaveOut(worse, ids)) continue
           break
         }
-        if (flat < FLAT_MIN || g.rms > MAX_RMS || g.rms > GAIN * flat || g.rms > BANDS_SLACK * banded) break
+        if (g.rms > MAX_RMS || g.rms > GAIN * flat || g.rms > BANDS_SLACK * banded) break
         out.push({ comps: [...members], gradient: g.gradient, mean: '' })
         for (const id of members) done.add(id)
         break
@@ -405,11 +405,11 @@ function spread(rgbs: Rgb[]) {
 export const colorAt = (g: Gradient, x: number, y: number): Rgb => ramp(g)(x, y)
 
 /**
- * Whether the gradient draws any one band of the shade worse than the band's
- * own flat colour did: a gradient that suits the whole on average can still
- * paint one member (a shirt's fold shadow, a strand of hair) the wrong colour.
+ * The band of the shade this gradient draws worst against the band's own flat
+ * colour, if any is drawn worse (past `BANDS_SLACK`); none, an empty set. A
+ * gradient that suits the whole on average can still paint one member (a
+ * shirt's fold shadow, a strand of hair) the wrong colour.
  */
-/** The band this gradient draws worst against its own flat colour, if any is drawn worse (past `BANDS_SLACK`). */
 function worseBands(g: Gradient, xs: number[], ys: number[], cs: Rgb[], bands: Rgb[], ids: number[]): Set<number> {
   const at = ramp(g)
   const err = new Map<number, [number, number, number]>()
