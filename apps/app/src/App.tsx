@@ -275,6 +275,8 @@ export default function App() {
   const [blurOf, setBlurOf] = useState<{ source: Source; px: number } | null>(null)
   /** Whether the last trace smoothed the image's noise away first (asked for, or because it measured noisy). */
   const [smoothedNow, setSmoothedNow] = useState(false)
+  /** Whether the last trace found soft shading and so drew gradients unasked (Logo and Poster). */
+  const [shadedNow, setShadedNow] = useState(false)
   const blurAsked = useRef<Source | null>(null)
   const askBlur = useRef(() => {})
   const [mirroring, setMirroring] = useState(false)
@@ -368,10 +370,10 @@ export default function App() {
         setSettings(start.settings)
       } else {
         // Merges name this image's colours; another image starts without them.
-        // Smoothing turned off by hand was about that image's noise: this one is measured afresh.
+        // Smoothing turned off by hand was about that image's noise, and gradients about its shading: this one is measured afresh.
         setSettings((s) => {
           const kept = after ? { ...s, ...keysOf(settingsFor(s.preset), Object.keys(after) as (keyof Settings)[]) } : s
-          const plain = kept.autoSmooth ? kept : { ...kept, autoSmooth: true }
+          const plain = kept.autoSmooth && kept.autoGradients ? kept : { ...kept, autoSmooth: true, autoGradients: true }
           return Object.keys(plain.merge).length ? { ...plain, merge: {} } : plain
         })
       }
@@ -782,6 +784,7 @@ export default function App() {
           setTrace(withText(parseTrace(res.svg), traceText, source.bitmap.width))
           setTracedWith(settings)
           setSmoothedNow(res.smoothed)
+          setShadedNow(res.shaded)
           setTraceCount((n) => n + 1)
           setStatus({ kind: 'done', ms: res.ms })
           // Once per image, not per retrace as the settings change; never the sample or a restored session.
@@ -1807,6 +1810,7 @@ export default function App() {
     next.deblur = settings.deblur
     next.smoothShading = settings.smoothShading
     next.autoSmooth = settings.autoSmooth
+    next.autoGradients = settings.autoGradients
     next.keepOutlines = settings.keepOutlines
     next.grayscale = settings.grayscale
     next.recogniseText = settings.recogniseText
@@ -2489,6 +2493,7 @@ export default function App() {
                 onPreset={choosePreset}
                 onGuide={() => setGuideOpen(true)}
                 suggestPoster={suggestPoster}
+                shaded={shadedNow}
                 measuredStroke={settings.preset === 'centerline' && settings.strokeWidth === 0 ? (trace?.paths[0]?.stroke ?? null) : null}
                 prep={{ smallImage: !!base && Math.max(base.bitmap.width, base.bitmap.height) < UPSCALE_BELOW, finer: !!base && settings.preset !== 'pixel' && canTraceFiner(base, maxTraceEdge(settings.preset)), textPreset: canSetText(settings.preset), smoothable: canSmooth(settings.preset), blurry, smoothed: smoothedNow && canSmooth(settings.preset), text: wantText && preparedNow ? preparedNow.text : null, status: prepStatus, error: prepError }}
                 currentBytes={stats?.bytes ?? null}

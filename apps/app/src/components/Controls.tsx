@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
 import type { PrepStage } from '../engine/prep'
-import { MAX_OWN_COLORS, PRESETS, canGrayscale, canOwnColors, closesGaps, ownPaletteOf, hasExactShapes, hasGradients, isInk, presetById, smoothingOn, toleranceFor, type PresetId, type Settings } from '../engine/presets'
+import { MAX_OWN_COLORS, PRESETS, canGrayscale, canOwnColors, closesGaps, ownPaletteOf, gradientsOn, hasExactShapes, hasGradients, isInk, presetById, shadesItself, smoothingOn, toleranceFor, type PresetId, type Settings } from '../engine/presets'
 import { addColors, parseColorList } from '../lib/colors'
 import { PipetteIcon } from './IconButton'
 import { Row, useRowOpen } from './Rows'
@@ -34,6 +34,8 @@ type Props = {
   onPreset: (id: PresetId) => void
   /** The image looks like a photo and no preset has been chosen for it yet. */
   suggestPoster?: boolean
+  /** Logo and Poster: the last trace found soft shading, so it drew gradients without being asked. */
+  shaded?: boolean
   /** Centerline: the stroke width the last trace measured from the ink, for the Auto label. */
   measuredStroke?: number | null
   /** The AI steps: whether the image is small enough to upscale, and what's running. */
@@ -51,7 +53,7 @@ type Props = {
   onGuide?: () => void
 }
 
-export function Controls({ settings, onChange, onPreset, suggestPoster, measuredStroke, prep, pickingOwn, onPickOwn, onGuide, ...size }: Props) {
+export function Controls({ settings, onChange, onPreset, suggestPoster, shaded = false, measuredStroke, prep, pickingOwn, onPickOwn, onGuide, ...size }: Props) {
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => onChange({ ...settings, [key]: value })
   const p = settings.preset
   const greys = settings.grayscale && canGrayscale(p) && !ownPaletteOf(settings)
@@ -299,7 +301,7 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, measured
             </div>
           )}
 
-          {hasGradients(p) && (
+          {(hasGradients(p) || shadesItself(p)) && (
             <div className="space-y-1.5">
               <span className="field-label">Gradients</span>
               <div role="radiogroup" aria-label="Gradients" className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-rule bg-rule">
@@ -307,10 +309,11 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, measured
                   <button
                     key={String(v)}
                     role="radio"
-                    aria-checked={settings.gradients === v}
+                    aria-checked={gradientsOn(settings, shaded) === v}
                     disabled={!!ownPaletteOf(settings)}
-                    onClick={() => set('gradients', v)}
-                    className={`py-1.5 text-[13px] disabled:opacity-50 ${settings.gradients === v ? 'bg-paper font-medium text-accent' : 'bg-paper-sunk text-ink hover:bg-paper'}`}
+                    // In Logo and Poster, a choice made by hand holds: the tracer no longer decides by the image.
+                    onClick={() => (shadesItself(p) ? onChange({ ...settings, gradients: v, autoGradients: false }) : set('gradients', v))}
+                    className={`py-1.5 text-[13px] disabled:opacity-50 ${gradientsOn(settings, shaded) === v ? 'bg-paper font-medium text-accent' : 'bg-paper-sunk text-ink hover:bg-paper'}`}
                   >
                     {v ? 'On' : 'Off'}
                   </button>
@@ -319,8 +322,10 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, measured
               <p className="field-hint">
                 {ownPaletteOf(settings)
                   ? 'Off with your own colors: a gradient would bring back colors you don’t have.'
-                  : settings.gradients
-                    ? 'Soft shading is one shape with a gradient. Turn off for a cutter, which can only cut flat color.'
+                  : gradientsOn(settings, shaded)
+                    ? shadesItself(p) && !settings.gradients
+                      ? 'On by itself: this image has soft shading, drawn as one shape with a gradient. Turn off for a cutter, which can only cut flat color.'
+                      : 'Soft shading is one shape with a gradient. Turn off for a cutter, which can only cut flat color.'
                     : 'Soft shading is split into bands of flat color.'}
               </p>
             </div>

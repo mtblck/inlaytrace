@@ -26,6 +26,11 @@ describe('restoring a saved session', () => {
     expect(checkSettings({ preset: 'illustration', shapes: 'stacked' }).gradients).toBe(settingsFor('illustration').gradients)
     expect(checkSettings({ preset: 'illustration', shapes: 'stacked', gradients: false }).gradients).toBe(false)
   })
+  it('keeps Gradients turned off by hand in Logo and Poster, and leaves the tracer to decide in a session saved before it did', () => {
+    expect(checkSettings({ preset: 'logo' }).autoGradients).toBe(true)
+    expect(checkSettings({ preset: 'logo', autoGradients: false }).autoGradients).toBe(false)
+    expect(checkSettings({ preset: 'photo', autoGradients: 'no' }).autoGradients).toBe(true)
+  })
   it("keeps Line art's threshold mode: Auto, a level, or Uneven light", () => {
     expect(checkSettings({ preset: 'lineart', threshold: 'auto' }).threshold).toBe('auto')
     expect(checkSettings({ preset: 'lineart', threshold: 90 }).threshold).toBe(90)

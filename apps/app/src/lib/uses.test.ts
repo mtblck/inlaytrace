@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { presetById } from '../engine/presets'
+import { presetById, settingsFor, toTraceOptions } from '../engine/presets'
 import { speckChoices } from './guide'
 import { findUse, USES } from './uses'
 
@@ -39,6 +39,16 @@ describe('uses (the guide set up for a job)', () => {
       expect(findUse('cricut')!.settings(preset).speckle).toBe(speckChoices(preset)[2].value)
       expect(speckChoices(preset)[2].value).toBeGreaterThanOrEqual(presetById(preset).defaults.speckle)
     }
+  })
+
+  it('jobs that cut, burn or print flat color never trace a gradient, even in the looks that find shading by themselves', () => {
+    const jobs = USES.filter((u) => u.settings('logo').gradients === false)
+    expect(jobs.map((u) => u.id)).toContain('cricut')
+    for (const use of jobs)
+      for (const preset of ['logo', 'photo', 'illustration'] as const) {
+        expect(use.settings(preset).autoGradients).toBe(false)
+        expect(toTraceOptions({ ...settingsFor(preset), ...use.settings(preset) }).gradients).toBe(false)
+      }
   })
 
   it('a sticker starts with a cut line; the blurry logo with Remove blur', () => {

@@ -163,6 +163,8 @@ export type InlayResult = {
   measuredWidth?: number
   /** Colour presets: true when the image was smoothed before tracing (`smoothShading`, asked for or because it measured noisy). */
   smoothed?: boolean
+  /** Logo and Poster: true when the image measured softly shaded (`shadeLevel`), so gradient fills were turned on without being asked for. */
+  shaded?: boolean
 }
 
 /**

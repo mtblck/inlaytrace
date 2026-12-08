@@ -96,8 +96,8 @@ export function cleanSettings(raw: unknown): Settings | null {
     smoothing: num(s.smoothing, 0, 3, 1),
     corners: num(s.corners, 0, 180, 45),
     shapes: s.shapes === 'stacked' ? 'stacked' : 'cutout',
-    // Missing (an older client): on with Stacked, as it was then.
-    gradients: typeof s.gradients === 'boolean' ? s.gradients : s.shapes === 'stacked',
+    // Missing (an older client): on with Stacked, as it was then. Not in Logo or Poster, which had no gradients then and would now be told to draw them.
+    gradients: typeof s.gradients === 'boolean' ? s.gradients : s.shapes === 'stacked' && s.preset !== 'logo' && s.preset !== 'photo',
     exact: s.exact === true,
     strokeWidth: num(s.strokeWidth, 0, 64, 0),
     merge,
@@ -109,6 +109,7 @@ export function cleanSettings(raw: unknown): Settings | null {
     deblur: false,
     smoothShading: s.smoothShading === true,
     autoSmooth: s.autoSmooth !== false,
+    autoGradients: s.autoGradients !== false,
     keepOutlines: s.keepOutlines === true,
     recogniseText: false,
     ownColors: Array.isArray(s.ownColors) ? addColors([], s.ownColors.filter((c): c is string => typeof c === 'string')) : [],

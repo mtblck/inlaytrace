@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { runTrace } from './run'
-import { PRESETS, canOwnColors, ownPaletteOf, settingsFor, smoothingOn, toTraceOptions, type TraceOptions } from './presets'
+import { PRESETS, canOwnColors, gradientsOn, ownPaletteOf, settingsFor, smoothingOn, toTraceOptions, type TraceOptions } from './presets'
 import { parseTrace } from '../lib/svg'
 import { inksOf } from '../lib/doc'
 import { checkSettings } from '../lib/session'
@@ -287,5 +287,35 @@ describe('whether Smooth noise and shading shows as on', () => {
   })
   it('stays off once turned off by hand', () => {
     for (const smoothed of [false, true]) expect(smoothingOn({ ...base, autoSmooth: false }, smoothed)).toBe(false)
+  })
+})
+
+describe('Gradients in Logo and Poster are left to the tracer until set by hand', () => {
+  it('passes no gradients option by default, false once turned off, true once turned on', () => {
+    for (const id of ['logo', 'photo'] as const) {
+      const base = settingsFor(id)
+      expect('gradients' in toTraceOptions(base)).toBe(false)
+      expect(toTraceOptions({ ...base, autoGradients: false }).gradients).toBe(false)
+      expect(toTraceOptions({ ...base, gradients: true, autoGradients: false }).gradients).toBe(true)
+      // Your own colors: the package turns gradients off itself.
+      expect('gradients' in toTraceOptions({ ...base, gradients: true, ownColors: ['#112233', '#445566'], useOwnColors: true })).toBe(false)
+    }
+    expect(toTraceOptions(settingsFor('illustration')).gradients).toBe(true)
+    expect('gradients' in toTraceOptions(settingsFor('pixel'))).toBe(false)
+  })
+
+  it('shows the switch on when asked for, or when the last trace found soft shading', () => {
+    for (const id of ['logo', 'photo'] as const) {
+      const base = settingsFor(id)
+      expect(gradientsOn(base, false)).toBe(false)
+      expect(gradientsOn(base, true)).toBe(true)
+      expect(gradientsOn({ ...base, autoGradients: false }, true)).toBe(false)
+      expect(gradientsOn({ ...base, gradients: true, autoGradients: false }, false)).toBe(true)
+      expect(gradientsOn({ ...base, ownColors: ['#112233', '#445566'], useOwnColors: true }, true)).toBe(false)
+    }
+    // Illustration always looks for shades: the switch is its setting, whatever the image.
+    expect(gradientsOn(settingsFor('illustration'), false)).toBe(true)
+    expect(gradientsOn({ ...settingsFor('illustration'), gradients: false }, true)).toBe(false)
+    expect(gradientsOn(settingsFor('lineart'), true)).toBe(false)
   })
 })

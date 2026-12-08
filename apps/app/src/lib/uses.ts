@@ -31,8 +31,11 @@ export type Use = {
   downloads: ExtraDownload[]
 }
 
-/** Tidy up's "Tidier": weeding, burning or printing a speck is fiddly for nothing. Flat color too, should the look be changed to one with gradients. */
-const tidier = (preset: PresetId): Partial<Settings> => ({ speckle: speckChoices(preset)[2].value, gradients: false })
+/**
+ * Tidy up's "Tidier": weeding, burning or printing a speck is fiddly for nothing. Flat color too, whatever the look:
+ * Gradients off where a look has them on, and Logo and Poster told not to turn them on for a shaded image.
+ */
+const tidier = (preset: PresetId): Partial<Settings> => ({ speckle: speckChoices(preset)[2].value, gradients: false, autoGradients: false })
 /** A photo stays a photo; anything else is cut or printed as flat color. */
 const flat = (guess: PresetId): PresetId => (guess === 'photo' || guess === 'lineart' ? guess : 'logo')
 

@@ -25,17 +25,24 @@ function shaded() {
     }
   return { px, w, h }
 }
-const traced = (preset: 'illustration' | 'logo', more: Partial<Settings> = {}) => {
+const traced = (preset: 'illustration' | 'logo' | 'photo', more: Partial<Settings> = {}) => {
   const { px, w, h } = shaded()
   return runTrace(px, w, h, toTraceOptions({ ...settingsFor(preset), ...more }))
 }
 
 describe('the trace', () => {
-  it('Illustration draws the shade with a gradient, cut out or stacked; Logo and Gradients off draw it flat', () => {
+  it('Illustration draws the shade with a gradient, cut out or stacked; Gradients off draws it flat', () => {
     expect(traced('illustration')).toMatch(/<linearGradient /)
     expect(traced('illustration', { shapes: 'stacked' })).toMatch(/<linearGradient /)
-    expect(traced('logo')).not.toMatch(/Gradient/)
     expect(traced('illustration', { gradients: false })).not.toMatch(/Gradient/)
+  })
+
+  it('Logo and Poster draw it with a gradient by themselves, since the image is shaded, until Gradients is turned off', () => {
+    for (const look of ['logo', 'photo'] as const) {
+      expect(traced(look)).toMatch(/<linearGradient /)
+      expect(traced(look, { autoGradients: false })).not.toMatch(/Gradient/)
+      expect(traced(look, { gradients: true, autoGradients: false })).toMatch(/<linearGradient /)
+    }
   })
 
   it('is read with its gradient, its ink the average color', () => {

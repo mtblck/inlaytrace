@@ -158,7 +158,7 @@ same image.
 - A line one pixel wide survives the spur cleanup but loses up to two pixels at
   each end, because an end pixel looks exactly like a spur. Small images are
   upscaled first, so this rarely matters.
-- Gradients become bands, one region per palette color. Use Poster for photos.
+- Soft shading is put back together as gradient fills where a gradient fits; where none does (a fade with no edge of its own, or with Gradients off) it becomes bands, one region per palette color. Use Poster for photos.
 
 ## Pixel art
 

@@ -1238,3 +1238,31 @@ Logo and Poster have gradients off, so they band every shade (Logo is 18 to
 32% wrong pixels on these). Illustration, the one look with gradients on,
 finds 10 of 17. Nothing finds a fade that has no edge of its own, and the
 four-stop tile is never one shape.
+
+**Logo and Poster find shading by themselves (Dec 2026).** Both had gradients
+off: Logo because it is the look for cutters, Poster because bands are its
+look. On the gradient fixtures that cost Logo 18 to 32% wrong pixels, since a
+shaded logo traced flat is useless for anything. Turning gradients on for
+every image would be safe for the fits (forced on, the flat-art benchmark
+comes out identical), but a look that says flat should not surprise anyone
+with a gradient, so the image is measured first.
+
+`shadeLevel` (`shade.ts`) is the share of the image that is softly shaded.
+Read through 3 × 3 means, a pixel counts when its color changes by 1.5 to 60
+levels across 12 px, evenly (the middle no more than 30% of the change off
+the two sides' mean), and the four points 6 px either side change the same
+way (within about 30°) at a similar rate. Noise fails the last test, edges
+the second. Measured: 0.0003 at most on thirty-odd flat images (our fixtures
+as JPEG and PNG, the eight benchmark JPEGs), 0.11 to 0.53 on the seven
+gradient drawings, 0.03 to 0.12 on three photos. With `gradients` left out,
+Logo and Poster draw gradients at 0.01 or more (`SHADED`), and the result
+says so (`shaded`), which is how the app shows its Gradients switch as on by
+itself. A choice made on the switch holds (`autoGradients` off) until another
+image is opened, as with smoothing.
+
+Logo and Poster now score as their gradients-on rows did in the table above
+(Logo 10 of 17 found, wrong pixels 0.7 to 2.7% except the glossy icon at
+12.3%), every other fixture and the benchmark trace exactly as before, and
+Poster on the three photos moves from 9.16 to 9.14 mean error. What is still
+missing is the fitting itself: fades with no edge, four-stop gradients, and
+shades cut by lettering or by a small palette.

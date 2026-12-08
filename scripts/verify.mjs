@@ -1087,6 +1087,27 @@ if (process.env.FIXTURE) {
   await ex.close()
 }
 
+// ---- Gradients by themselves: Logo draws a shaded image's shades, until told not to -------
+{
+  const gr = await newPage({ width: 1440, height: 900 })
+  // A shaded drawing as a PNG: the score's gradient fixture, pictured in the page.
+  await gr.setContent(`<body style="margin:0">${readFileSync(new URL('./fixtures/gradients.svg', import.meta.url), 'utf8').replace('<svg ', '<svg width="640" height="640" ')}</body>`)
+  const png = await gr.locator('svg').screenshot()
+  await gr.goto(url)
+  await gr.locator('input[type=file]').first().setInputFiles({ name: 'shaded.png', mimeType: 'image/png', buffer: png })
+  await traced(gr)
+  await openRow(gr, 'adjust')
+  const group = gr.getByRole('radiogroup', { name: 'Gradients' })
+  const fills = () => gr.locator(`svg[aria-label="Traced SVG"] linearGradient, svg[aria-label="Traced SVG"] radialGradient`).count()
+  const on = async () => (await group.getByRole('radio', { name: 'On' }).getAttribute('aria-checked')) === 'true'
+  // A new image opens on Logo, whose Gradients setting is off: on here is the tracer's doing.
+  check((await on()) && (await fills()) > 0, `Logo turns Gradients on by itself for a shaded image (${await fills()} gradient fills)`)
+  check(/On by itself/.test(await group.locator('xpath=..').innerText()), 'and says that it did')
+  await retrace(gr, () => group.getByRole('radio', { name: 'Off' }).click())
+  check(!(await on()) && (await fills()) === 0, 'turning Gradients off traces the shades as flat bands')
+  await gr.close()
+}
+
 // ---- Sample picker: four images, each opening on the look that suits it --------
 {
   const sp = await newPage({ width: 1440, height: 900 })

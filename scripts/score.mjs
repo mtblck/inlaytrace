@@ -502,7 +502,7 @@ const gradientArt = async (file, title, presets, quality = 0.72) => {
     )
   }
 }
-const LOOKS = ['logo', 'logo:gradients', 'illustration', 'photo', 'photo:gradients']
+const LOOKS = ['logo', 'illustration', 'photo']
 await gradientArt('gradients.svg', 'Gradients on white (a linear pill, a radial disc, a diagonal card)', LOOKS)
 await gradientArt('gradients.svg', 'The same, saved harder', LOOKS, 0.45)
 await gradientArt('gradients-outlined.svg', 'Gradients under dark outlines', [...LOOKS, 'outline'])
