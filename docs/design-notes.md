@@ -1310,3 +1310,24 @@ because the traced glow stops short of the drawn one and the lamp sits on it.
 The shadow is not found: it is an oval, and the radial fit is a circle's.
 Nothing else in the score, the benchmark or the photos moved (photos 9.13 to
 9.12).
+
+**Oval fades (Dec 2026).** A shadow under an object is an oval, and the radial
+fit was a circle's, so the shadow stayed in bands. `fitOval` fits the color's
+main component as a + σ·√(A·du² + 2B·du·dv + C·dv²) about a center: started
+from the quadratic that fits it (its lowest point is the center), refined by
+Gauss–Newton with the step halved while it makes things worse. The gradient
+is written as a circle of the long radius with a `gradientTransform` that
+squashes it across the long axis, which is how SVG draws an oval one; the
+app's canvas, PDF and EPS export already carried a transform on gradients
+(for shapes that were moved or mirrored), so only its reader had to learn the
+matrix. An oval replaces the round fit when it is at least a fifth closer,
+its short axis is 12% to 87% of its long one, and its long radius is no more
+than 3 times the pixels' RMS distance from their middle. Without that last
+limit an oval far larger than the region, with five stops, drew the soft edge
+between a face and its shadow as a gradient (the painted-art test).
+
+Shadow-and-glow fixture, wrong pixels: Logo 4.56% to 2.18%, Illustration
+2.15% to 0.75%, Poster 1.77% to 1.51%; nodes in Logo 115 to 55. Nothing else
+in the score, the benchmark or the photos moved. The score still says 0 of 2
+found there: the traced fades stop where the palette's last band ended, and
+the drawn ones run on, invisibly, to their own edge.
