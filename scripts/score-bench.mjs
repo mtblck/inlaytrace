@@ -28,6 +28,7 @@
  *   npm run score:bench -- --set smoothShading=true,speckle=16   trace options, for every image
  *   npm run score:bench -- --look illustration                    one look for every image
  *   npm run score:bench -- --only fox-mascot,wordmark --out /tmp/traces
+ *   npm run score:bench -- --clean                                trace the clean artwork instead of the JPEGs
  *   npm run score:bench -- --json
  *
  * What it can't see: gradients (none of the eight images has one) and how
@@ -89,6 +90,8 @@ const set = parseSet(value('set'))
 const forcedLook = value('look')
 const only = value('only')?.split(',')
 const outDir = value('out')
+/** Trace the clean artwork, not the JPEG: how much of a result is the compression's doing. */
+const fromClean = flag('clean')
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 
@@ -219,7 +222,7 @@ if (forcedLook && !Object.hasOwn(presets, forcedLook)) throw new Error(`Unknown 
 const rows = []
 for (const { sample, clean, input } of images) {
   const look = forcedLook ?? LOOKS[sample.id] ?? 'logo'
-  const image = jpeg.decode(input, { useTArray: true, formatAsRGBA: true })
+  const image = fromClean ? clean : jpeg.decode(input, { useTArray: true, formatAsRGBA: true })
   const started = performance.now()
   const raw = toSvg(trace({ data: image.data, width: image.width, height: image.height }, { preset: look, ...set }))
   const ms = Math.round(performance.now() - started)
@@ -270,5 +273,5 @@ if (json) {
   for (const [key, t] of Object.entries(totals)) if (t) console.log(`${names[key].padEnd(30)}${cells(t)}`)
   const kinds = (segments) => Object.entries(segments).sort((a, b) => b[1] - a[1]).map(([kind, n]) => `${n} ${kind}`).join(', ')
   console.log(`\nDrawn with (path commands and shapes)\n  Inlay:         ${kinds(totals['inlay-app'].segments)}\n  PerfectVector: ${kinds(theirSegments)}`)
-  if (Object.keys(set).length || forcedLook) console.log(`\nWith ${forcedLook ? `--look ${forcedLook} ` : ''}${Object.keys(set).length ? `--set ${value('set')}` : ''}: not the defaults.`)
+  if (Object.keys(set).length || forcedLook || fromClean) console.log(`\nWith ${fromClean ? '--clean ' : ''}${forcedLook ? `--look ${forcedLook} ` : ''}${Object.keys(set).length ? `--set ${value('set')}` : ''}: not the benchmark as published.`)
 }

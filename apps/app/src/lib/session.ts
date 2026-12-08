@@ -115,6 +115,8 @@ export function checkSettings(x: unknown): Settings {
   if (typeof x.fineDetail === 'boolean') out.fineDetail = x.fineDetail
   if (typeof x.deblur === 'boolean') out.deblur = x.deblur
   if (typeof x.smoothShading === 'boolean') out.smoothShading = x.smoothShading
+  // Saved before noisy images were smoothed by themselves: left on, as a new image has it.
+  if (typeof x.autoSmooth === 'boolean') out.autoSmooth = x.autoSmooth
   if (typeof x.keepOutlines === 'boolean') out.keepOutlines = x.keepOutlines
   if (typeof x.grayscale === 'boolean') out.grayscale = x.grayscale
   if (typeof x.recogniseText === 'boolean') out.recogniseText = x.recogniseText

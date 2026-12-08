@@ -146,6 +146,8 @@ describe('Outline art', () => {
     for (const id of ['logo', 'illustration', 'outline'] as const) {
       expect(toTraceOptions(settingsFor(id)).smoothShading).toBeUndefined()
       expect(toTraceOptions({ ...settingsFor(id), smoothShading: true }).smoothShading).toBe(true)
+      // Turned off by hand, the package is told so: left out, it smooths a noisy image by itself.
+      expect(toTraceOptions({ ...settingsFor(id), autoSmooth: false }).smoothShading).toBe(false)
     }
     for (const id of ['photo', 'pixel', 'lineart', 'centerline'] as const) expect(toTraceOptions({ ...settingsFor(id), smoothShading: true }).smoothShading).toBeUndefined()
   })

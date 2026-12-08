@@ -18,16 +18,18 @@
 const RADIUS = 4
 /** Spatial falloff (Gaussian sigma, px). */
 const SIGMA_SPACE = 3
-/** Colour falloff (Gaussian sigma, RGB distance). */
-const SIGMA_COLOR = 30
+/** Colour falloff (Gaussian sigma, RGB distance), unless a gentler one is asked for. */
+export const SIGMA_COLOR = 30
 const PASSES = 3
 
 /**
  * A smoothed copy of `rgba` (`width` × `height`, RGBA). Transparent pixels, and
  * any marked in `keep` (one entry per pixel, non-zero to keep), are left as
- * they are and never averaged into their neighbours.
+ * they are and never averaged into their neighbours. `strength` is how far
+ * apart (RGB distance) two colours may be and still be averaged, 30 unless
+ * given: lower keeps paler edges, and evens out less.
  */
-export function smoothShading(rgba: ArrayLike<number>, width: number, height: number, keep?: ArrayLike<number>): Uint8ClampedArray {
+export function smoothShading(rgba: ArrayLike<number>, width: number, height: number, keep?: ArrayLike<number>, strength = SIGMA_COLOR): Uint8ClampedArray {
   const dxs: number[] = []
   const dys: number[] = []
   const ws: number[] = []
@@ -42,7 +44,7 @@ export function smoothShading(rgba: ArrayLike<number>, width: number, height: nu
   const offsets = Int32Array.from(dxs, (dx, k) => (dys[k] * width + dx) * 4)
   const spatial = Float32Array.from(ws)
   // Indexed by squared RGB distance.
-  const near = Float32Array.from({ length: 3 * 255 * 255 + 1 }, (_, d2) => Math.exp(-d2 / (2 * SIGMA_COLOR ** 2)))
+  const near = Float32Array.from({ length: 3 * 255 * 255 + 1 }, (_, d2) => Math.exp(-d2 / (2 * strength ** 2)))
   let src = Uint8ClampedArray.from(rgba)
   // Kept pixels are made transparent while smoothing, so they are skipped, then put back.
   const kept: number[] = []

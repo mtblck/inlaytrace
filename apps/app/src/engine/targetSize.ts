@@ -18,7 +18,7 @@ import { parsePath } from 'inlaytrace'
 import { runTrace } from './run'
 import { ownPaletteOf, toTraceOptions, type Settings } from './presets'
 
-export type Candidate = { settings: Settings; bytes: number; error: number }
+export type Candidate = { settings: Settings; bytes: number; error: number; /** How many fill colours the trace drew. */ fills: number }
 export type SizeSearch = { start: Candidate; best: Candidate; fits: boolean; tried: number }
 
 /** Every setting the search may change, and how far. */
@@ -28,8 +28,12 @@ const MIN_COLORS = 2
 /** Traces the search may run before it settles for the smallest it found. */
 export const MAX_TRIES = 30
 
-/** Moves that should make the file smaller, from these settings; bigger ones while the file is far over. */
-export function moves(s: Settings, big: boolean): Settings[] {
+/**
+ * Moves that should make the file smaller, from these settings; bigger ones while the file is far over.
+ * `found` is how many colours the trace at these settings drew: Logo's 8 is a cap, and a badge in 5
+ * colours is the same file at 7, so fewer colours start from what was found.
+ */
+export function moves(s: Settings, big: boolean, found = s.colors): Settings[] {
   const out: Settings[] = []
   if (s.preset !== 'pixel') {
     // Pixel art keeps every pixel; only fewer colours make it smaller.
@@ -37,8 +41,9 @@ export function moves(s: Settings, big: boolean): Settings[] {
     if (s.speckle < MAX_SPECKLE) out.push({ ...s, speckle: Math.min(MAX_SPECKLE, Math.max(s.speckle + 2, Math.round(s.speckle * (big ? 2 : 1.5)))) })
   }
   // Your own colours are a fixed list: the Colours count doesn't apply.
-  if (s.preset !== 'lineart' && s.preset !== 'centerline' && !ownPaletteOf(s) && s.colors > MIN_COLORS)
-    out.push({ ...s, colors: big && s.colors > 4 ? Math.max(MIN_COLORS, Math.round(s.colors * 0.67)) : s.colors - 1 })
+  const colors = Math.min(s.colors, Math.max(MIN_COLORS, found))
+  if (s.preset !== 'lineart' && s.preset !== 'centerline' && !ownPaletteOf(s) && colors > MIN_COLORS)
+    out.push({ ...s, colors: big && colors > 4 ? Math.max(MIN_COLORS, Math.round(colors * 0.67)) : colors - 1 })
   return out
 }
 
@@ -53,7 +58,7 @@ export function searchSize(rgba: Uint8Array, width: number, height: number, from
   const evaluate = (settings: Settings): Candidate => {
     tried++
     const svg = runTrace(rgba.slice(), width, height, toTraceOptions(settings, scale))
-    return { settings, bytes: measure(svg), error: meanError(svg, reference, width, height) }
+    return { settings, bytes: measure(svg), error: meanError(svg, reference, width, height), fills: new Set(svg.match(/fill="#[0-9a-fA-F]{3,8}"/g) ?? []).size }
   }
   const start = evaluate(from)
   let cur = start
@@ -61,10 +66,15 @@ export function searchSize(rgba: Uint8Array, width: number, height: number, from
   while (cur.bytes > target && tried < MAX_TRIES) {
     let next: Candidate | null = null
     let cost = Infinity
-    for (const s of moves(cur.settings, cur.bytes > 1.5 * target)) {
+    // When no move saves anything (a clean trace, with no noise for a bigger speck filter to take), the search
+    // goes on from the smallest of them: one color fewer can add a few bytes before the next takes many off.
+    // Every move is a step further along its setting, so this still ends.
+    let least: Candidate | null = null
+    for (const s of moves(cur.settings, cur.bytes > 1.5 * target, cur.fills || undefined)) {
       if (tried >= MAX_TRIES) break
       const c = evaluate(s)
       if (c.bytes < smallest.bytes) smallest = c
+      if (!least || c.bytes < least.bytes) least = c
       const saved = cur.bytes - c.bytes
       if (saved <= 0) continue
       // Accuracy lost per kilobyte saved; a move that also improves accuracy is free.
@@ -75,6 +85,7 @@ export function searchSize(rgba: Uint8Array, width: number, height: number, from
         next = c
       }
     }
+    next ??= least
     if (!next) break
     cur = next
     progress?.(tried, cur)

@@ -105,6 +105,8 @@ export type InlayOptions = FitOptions & {
    * close clusters are not settled into one either (see `photo`).
    */
   faint?: boolean
+  /** The image before it was smoothed for tracing (RGBA, the same size), when it was: faint shading is told from a pale fill by how softly the colours meet there. */
+  given?: ArrayLike<number>
   /**
    * Painted lines (one entry per pixel, non-zero on a line), as `boostLines`
    * marks them. A region mostly on them is a drawn line, not one ink's two
@@ -153,6 +155,8 @@ export type InlayResult = {
   paths: InlayPath[]
   /** Centerline only: the stroke width measured from the ink, in px (whatever `strokeWidth` asked for). */
   measuredWidth?: number
+  /** Colour presets: true when the image was smoothed before tracing (`smoothShading`, asked for or because it measured noisy). */
+  smoothed?: boolean
 }
 
 /**
@@ -281,7 +285,7 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   let faintPx: Uint8Array | null = null
   if (o.mode === 'palette' && !o.pixels && !o.photo && o.faint !== false) {
     const rgbs = colors.map((c, l) => (c && drawn[l] && !gradientOf.has(l) ? hexToRgb(c) : null))
-    const into = faintShades(rgba, w, h, comp, compLabel.length, (id) => compLabel[id], rgbs, (id) => compArea[id], (id) => gradientOf.has(compLabel[id]))
+    const into = faintShades(o.given ?? rgba, w, h, comp, compLabel.length, (id) => compLabel[id], rgbs, (id) => compArea[id], (id) => gradientOf.has(compLabel[id]))
     if (into.some((l) => l >= 0)) {
       faintPx = new Uint8Array(labels.length)
       for (let i = 0; i < labels.length; i++)

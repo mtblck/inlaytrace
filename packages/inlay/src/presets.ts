@@ -10,7 +10,8 @@ import { centerline } from './centerline'
 import { run, toSvg, traceRaw, traceSteps, type InlayOptions, type InlayResult, type TraceStep } from './inlay'
 import { exactPalette, oklab, peakPalette, quantizePalette } from './palette'
 import { deblurSteps } from './deblur'
-import { boostLines, smoothShading } from './smooth'
+import { boostLines, smoothShading, SIGMA_COLOR } from './smooth'
+import { noiseLevel } from './noise'
 import { lineInk } from './lines'
 
 export type PresetName = 'logo' | 'illustration' | 'outline' | 'lineart' | 'centerline' | 'poster' | 'pixel'
@@ -57,7 +58,11 @@ export type TraceOptions = {
   strokeWidth?: number
   /** Colour presets but pixel art: take the blur out of a soft image before picking colours, so it doesn't trace as a band round every shape. Does nothing to crisp images. */
   deblur?: boolean
-  /** Colour presets: even out painted shading (brush and JPEG noise) before picking colours. */
+  /**
+   * Colour presets: even out noise and painted shading (JPEG artifacts, an image generator's grain, brushwork) before picking colours,
+   * so flat areas trace as whole shapes with far fewer points. Left out, Logo, Illustration and Outline art decide for themselves:
+   * on when the image's flat areas are noisy (`noiseLevel` of 0.005 or more), off for clean art, which then traces exactly as before. Poster and Pixel art smooth only when asked.
+   */
   smoothShading?: boolean
   /** Colour presets: darken faint painted outlines first, so the shapes they part don't merge. Their ink comes on top of `colors`. */
   keepOutlines?: boolean
@@ -121,13 +126,25 @@ function coverage(pixels: ArrayLike<number>, palette: string[]) {
  */
 export const outlineRadius = (scale: number) => Math.min(4, Math.max(2, Math.round(1.5 * scale)))
 
+/**
+ * At this `noiseLevel` or more, the flat-art presets smooth an image before tracing unless told not to.
+ * Three times the most that art rendered from vectors measured, and half the least of eight generated images saved as JPEG.
+ */
+export const NOISY = 0.005
+
+/**
+ * Smoothing unasked is this strong (see `smoothShading`), half of what it is when asked for. On eight generated images saved as
+ * JPEG it took 25% of the points off (30 took 28%); on our own fixtures as JPEG, 20 and up began to lose pale fills 21 from the white beside them.
+ */
+const UNASKED = 15
+
 /** The trace for `image` with `options`: a preset's recipe, with any option given in place of its default. */
-export function tracePreset(image: ImageLike, options: TraceOptions = {}): InlayResult & { measuredWidth?: number } {
+export function tracePreset(image: ImageLike, options: TraceOptions = {}): InlayResult {
   return run(presetSteps(image, options))
 }
 
 /** `tracePreset` as steps (see `traceSteps`), for `traceAsync`. */
-function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<TraceStep, InlayResult & { measuredWidth?: number }> {
+function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<TraceStep, InlayResult> {
   const name = options.preset ?? 'logo'
   const p = Object.hasOwn(presets, name) ? presets[name] : undefined
   if (!p) throw new Error(`Unknown preset "${String(name)}". Use one of: ${Object.keys(presets).join(', ')}.`)
@@ -164,8 +181,12 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   // Painted outlines made plain first, and marked, so neither smoothing nor the clean-up after labelling takes them away.
   const lines = o.keepOutlines ? new Uint8Array(width * height) : undefined
   if (lines) px = boostLines(px, width, height, outlineRadius(scale), lines)
-  // Painted shading evened out first, so its noise doesn't fleck it with the neighbouring colour.
-  if (o.smoothShading) px = smoothShading(px, width, height, lines)
+  // Noise and painted shading evened out first, so they don't fleck a fill with the neighbouring colour or fray its edge.
+  // Unasked, the flat-art presets do it when the image is noisy, and more gently.
+  const unasked = o.smoothShading === undefined && PICKER[name] === 'peak' && noiseLevel(px, width, height) >= NOISY
+  const strength = o.smoothShading ? SIGMA_COLOR : unasked ? UNASKED : 0
+  const given = px
+  if (strength) px = smoothed(px, width, height, lines, strength)
   yield { stage: 'palette', done: 0 }
   const picker = PICKER[name]!
   const colors = o.colors ?? 8
@@ -205,8 +226,39 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
     closeGaps: !!o.closeGaps,
     scale,
     ...(lines ? { lines } : {}),
+    // How softly two close colours meet is read from the image as it came: smoothing softens a pale fill's edge too.
+    ...(unasked ? { given } : {}),
   }
-  return yield* traceSteps(px, width, height, raw)
+  const result = yield* traceSteps(px, width, height, raw)
+  if (strength) result.smoothed = true
+  return result
+}
+
+/**
+ * `smoothShading`, remembering its last answer for the same reason `deblurred` does: it costs a second or two per megapixel,
+ * and the app traces the same pixels again on every slider change.
+ */
+const lastSmoothed: { key: string; out: Uint8ClampedArray }[] = []
+function smoothed(px: ArrayLike<number>, width: number, height: number, keep: Uint8Array | undefined, strength: number): Uint8ClampedArray {
+  const key = `${width}x${height}@${strength}:${hashOf(px)}:${keep ? hashOf(keep) : ''}`
+  const found = lastSmoothed.find((s) => s.key === key)
+  if (found) return found.out
+  const out = smoothShading(px, width, height, keep, strength)
+  // Two are kept: the image smoothed in full, which the strength is worked out from, and at that strength.
+  lastSmoothed.unshift({ key, out })
+  lastSmoothed.length = Math.min(lastSmoothed.length, 2)
+  return out
+}
+
+/** Two hashes of every byte, as one key: milliseconds for a megapixel. */
+function hashOf(px: ArrayLike<number>) {
+  let h1 = 0x811c9dc5
+  let h2 = 0x9747b28c
+  for (let i = 0; i < px.length; i++) {
+    h1 = Math.imul(h1 ^ px[i]!, 0x01000193)
+    h2 = (Math.imul(h2, 0x5bd1e995) + px[i]! + (h2 >>> 15)) | 0
+  }
+  return `${h1 >>> 0}:${h2 >>> 0}`
 }
 
 /**
@@ -220,13 +272,7 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
  */
 let lastDeblurred: { key: string; out: Uint8ClampedArray } | null = null
 function* deblurred(px: ArrayLike<number>, width: number, height: number, scale: number): Generator<TraceStep, Uint8ClampedArray> {
-  let h1 = 0x811c9dc5
-  let h2 = 0x9747b28c
-  for (let i = 0; i < px.length; i++) {
-    h1 = Math.imul(h1 ^ px[i]!, 0x01000193)
-    h2 = (Math.imul(h2, 0x5bd1e995) + px[i]! + (h2 >>> 15)) | 0
-  }
-  const key = `${width}x${height}@${scale}:${h1 >>> 0}:${h2 >>> 0}`
+  const key = `${width}x${height}@${scale}:${hashOf(px)}`
   if (lastDeblurred?.key === key) {
     yield { stage: 'deblur', done: 1 }
     return lastDeblurred.out
