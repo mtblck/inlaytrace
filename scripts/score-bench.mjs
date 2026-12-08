@@ -92,19 +92,22 @@ const outDir = value('out')
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 
-/** A file of theirs, from the cache or downloaded into it. `expected` is its SHA-256 from their figures. */
+/**
+ * A file of theirs, from the cache or downloaded into it. `expected` is its SHA-256 from their figures.
+ * Names come from their figures file, so they are checked: plain relative paths only, nothing that could leave the cache.
+ * A download is written only once its hash is right.
+ */
 async function fetchFile(name, expected) {
+  if (!/^[\w-]+(?:\.[\w-]+)*(?:\/[\w-]+(?:\.[\w-]+)*)*$/.test(name)) throw new Error(`Their figures file names a file this won't fetch: ${JSON.stringify(name)}.`)
   const path = join(CACHE, name)
-  let bytes = existsSync(path) ? readFileSync(path) : null
-  if (bytes && expected && sha256(bytes) !== expected) bytes = null
-  if (!bytes) {
-    const res = await fetch(`${BASE}/${name}`)
-    if (!res.ok) throw new Error(`Couldn't download ${BASE}/${name}: HTTP ${res.status}. With no network, run once where there is one: the files are kept in .cache/.`)
-    bytes = Buffer.from(await res.arrayBuffer())
-    mkdirSync(dirname(path), { recursive: true })
-    writeFileSync(path, bytes)
-  }
-  if (expected && sha256(bytes) !== expected) throw new Error(`${name} doesn't match the SHA-256 in their figures file. Delete .cache/bench and run again; if it still differs, the benchmark changed upstream.`)
+  const cached = existsSync(path) ? readFileSync(path) : null
+  if (cached && (!expected || sha256(cached) === expected)) return cached
+  const res = await fetch(`${BASE}/${name}`)
+  if (!res.ok) throw new Error(`Couldn't download ${BASE}/${name}: HTTP ${res.status}. With no network, run once where there is one: the files are kept in .cache/.`)
+  const bytes = Buffer.from(await res.arrayBuffer())
+  if (expected && sha256(bytes) !== expected) throw new Error(`${name} doesn't match the SHA-256 in their figures file, so it wasn't kept. If it still differs on another run, the benchmark changed upstream.`)
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, bytes)
   return bytes
 }
 
@@ -168,6 +171,7 @@ const measure = (svg, clean) => ({ ...svgStats(svg), matchPercent: pixelMatch(sv
 const figuresBytes = await fetchFile('figures.json')
 if (sha256(figuresBytes) !== FIGURES_SHA256) log(`Note: their figures file has changed since this script was written (SHA-256 ${sha256(figuresBytes).slice(0, 12)}…). The comparison below uses the new figures.\n`)
 const figures = JSON.parse(figuresBytes.toString('utf8'))
+// Every hash below is theirs: a file is trusted as far as their figures file is, and no further. It is only ever parsed, counted and rendered.
 const samples = figures.samples.filter((s) => /^[a-z0-9-]+$/.test(s.id) && (!only || only.includes(s.id)))
 if (!samples.length) throw new Error(`No such image. The benchmark has: ${figures.samples.map((s) => s.id).join(', ')}.`)
 
