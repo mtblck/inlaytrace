@@ -23,8 +23,14 @@ import { hexToRgb, oklab, toHex, type Rgb } from './palette'
 export type GradientStop = { offset: number; color: string }
 /** Coordinates in the trace's pixels (gradientUnits="userSpaceOnUse"). */
 export type Gradient =
-  | { type: 'linear'; x1: number; y1: number; x2: number; y2: number; stops: GradientStop[] }
-  | { type: 'radial'; cx: number; cy: number; r: number; stops: GradientStop[] }
+  | { type: 'linear'; x1: number; y1: number; x2: number; y2: number; stops: GradientStop[]; transform?: GradientTransform }
+  | { type: 'radial'; cx: number; cy: number; r: number; stops: GradientStop[]; transform?: GradientTransform }
+/**
+ * SVG's `gradientTransform="matrix(a b c d e f)"`: from the gradient's own space to the trace's pixels.
+ * The tracer sets it on an oval radial gradient (a shadow under something), which is a circle of
+ * radius `r` about (`cx`, `cy`) squashed across its long axis.
+ */
+export type GradientTransform = [number, number, number, number, number, number]
 
 /** A boundary is soft when the image changes by less than this share of its two colours' difference across it. */
 const SOFT = 0.4
@@ -58,6 +64,13 @@ const MAX_RMS = 20
 const BAND_MIN = 16
 /** A radial fit replaces the linear one only when this much closer. */
 const RADIAL_GAIN = 0.8
+/** An oval fit replaces the round one only when this much closer… */
+const OVAL_GAIN = 0.8
+/** …and its short axis is at most this share of its long one, and at least that (longer is a linear shade from a line). */
+const OVAL_MIN = 0.87
+const OVAL_MAX = 0.12
+/** …and its long radius at most this many times the pixels' RMS distance from their middle (a filled oval's is about 2). */
+const OVAL_REACH = 3
 /** Pixels a shade is fitted on, at most. */
 const SAMPLE = 4000
 /** Weight of the tie between neighbouring stops: next to nothing beside a pixel's weight of 1. */
@@ -365,7 +378,13 @@ function ramp(g: Gradient): (x: number, y: number) => Rgb {
   const dx = g.type === 'linear' ? g.x2 - g.x1 : 0
   const dy = g.type === 'linear' ? g.y2 - g.y1 : 0
   const len2 = dx * dx + dy * dy || 1
-  return (x, y) => {
+  // Back from the trace's pixels to the gradient's own space.
+  const m = g.transform
+  const det = m ? m[0] * m[3] - m[1] * m[2] : 1
+  const back = m && Math.abs(det) > 1e-12 ? [m[3] / det, -m[1] / det, -m[2] / det, m[0] / det] : null
+  return (px, py) => {
+    const x = back ? back[0] * (px - m![4]) + back[2] * (py - m![5]) : px
+    const y = back ? back[1] * (px - m![4]) + back[3] * (py - m![5]) : py
     const t = g.type === 'linear' ? ((x - g.x1) * dx + (y - g.y1) * dy) / len2 : Math.hypot(x - g.cx, y - g.cy) / g.r
     if (t <= offsets[0]) return colors[0]
     for (let k = 1; k <= last; k++)
@@ -382,7 +401,9 @@ function ramp(g: Gradient): (x: number, y: number) => Rgb {
 /** The better of a linear and a radial gradient through these pixels, with its RMS error. */
 export function fitShading(xs: number[], ys: number[], cs: Rgb[]): { gradient: Gradient; rms: number } | null {
   const lin = fitLinear(xs, ys, cs)
-  const rad = fitRadial(xs, ys, cs)
+  const circle = fitRadial(xs, ys, cs)
+  const oval = fitOval(xs, ys, cs)
+  const rad = oval && (!circle || oval.rms < OVAL_GAIN * circle.rms) ? oval : circle
   if (rad && (!lin || rad.rms < RADIAL_GAIN * lin.rms)) return rad
   return lin
 }
@@ -486,6 +507,109 @@ function fitRadial(xs: number[], ys: number[], cs: Rgb[]) {
  * from the least t to the greatest, as few as come within a level of the most.
  * Offsets run 0–1 over [t0, t1]. With `from`, t0 is at least that.
  */
+/**
+ * An oval radial gradient: the colour's main component as a + σ·√(A·du² + 2B·du·dv + C·dv²) about a centre,
+ * started from the quadratic that fits it and refined by Gauss–Newton. Null when no oval fits, or when it
+ * is as good as round (a circle says it in fewer numbers) or so long that it is a linear shade from a line.
+ */
+function fitOval(xs: number[], ys: number[], cs: Rgb[]) {
+  const n = xs.length
+  const mx = xs.reduce((a, b) => a + b, 0) / n
+  const my = ys.reduce((a, b) => a + b, 0) / n
+  const scale = Math.sqrt(xs.reduce((s, x, j) => s + (x - mx) ** 2 + (ys[j] - my) ** 2, 0) / n) || 1
+  const cm = [0, 1, 2].map((k) => cs.reduce((s, c) => s + c[k], 0) / n)
+  const axis = mainAxis(cs, cm)
+  const s = cs.map((c) => (c[0] - cm[0]) * axis[0] + (c[1] - cm[1]) * axis[1] + (c[2] - cm[2]) * axis[2])
+  const us = xs.map((x) => (x - mx) / scale)
+  const vs = ys.map((y) => (y - my) / scale)
+  // s ≈ a + bu + cv + du² + euv + fv²: an oval bowl has its lowest (or highest) point at the centre.
+  const q = leastSquares(
+    us.map((u, j) => [1, u, vs[j], u * u, u * vs[j], vs[j] * vs[j]]),
+    s,
+  )
+  if (!q) return null
+  const bowl = 4 * q[3] * q[5] - q[4] * q[4]
+  if (bowl <= 1e-12) return null
+  let cx = (q[4] * q[2] - 2 * q[5] * q[1]) / bowl
+  let cy = (q[4] * q[1] - 2 * q[3] * q[2]) / bowl
+  if (Math.hypot(cx, cy) > 3) return null
+  const up = q[3] + q[5] > 0 ? 1 : -1
+  const size = (up * (q[3] + q[5])) / 2
+  let A = (up * q[3]) / size
+  let B = (up * q[4]) / 2 / size
+  let C = (up * q[5]) / size
+  const rho = (cx: number, cy: number, A: number, B: number, C: number) => us.map((u, j) => Math.sqrt(Math.max(A * (u - cx) ** 2 + 2 * B * (u - cx) * (vs[j] - cy) + C * (vs[j] - cy) ** 2, 1e-12)))
+  const first = leastSquares(
+    rho(cx, cy, A, B, C).map((r) => [1, r]),
+    s,
+  )
+  if (!first || Math.abs(first[1]) < 1e-9) return null
+  let a = first[0]
+  const sign = Math.sign(first[1])
+  A *= first[1] ** 2
+  B *= first[1] ** 2
+  C *= first[1] ** 2
+  const sse = (a: number, r: number[]) => s.reduce((t, sj, j) => t + (sj - a - sign * r[j]) ** 2, 0)
+  let r = rho(cx, cy, A, B, C)
+  let err = sse(a, r)
+  for (let it = 0; it < 12; it++) {
+    const jac = us.map((u, j) => {
+      const du = u - cx
+      const dv = vs[j] - cy
+      const k = sign / r[j]
+      return [1, -k * (A * du + B * dv), -k * (B * du + C * dv), (k * du * du) / 2, k * du * dv, (k * dv * dv) / 2]
+    })
+    const delta = leastSquares(
+      jac,
+      s.map((sj, j) => sj - a - sign * r[j]),
+    )
+    if (!delta) break
+    // The full step, or half of it and half again, while it is an oval still and no worse.
+    let step = 1
+    let moved = false
+    for (let half = 0; half < 5 && !moved; half++, step /= 2) {
+      const [a2, cx2, cy2, A2, B2, C2] = [a, cx, cy, A, B, C].map((v, i) => v + step * delta[i])
+      if (A2 <= 0 || C2 <= 0 || A2 * C2 - B2 * B2 <= 0) continue
+      const r2 = rho(cx2, cy2, A2, B2, C2)
+      const err2 = sse(a2, r2)
+      if (err2 > err) continue
+      moved = err - err2 > 1e-9 * err
+      ;[a, cx, cy, A, B, C, r, err] = [a2, cx2, cy2, A2, B2, C2, r2, err2]
+    }
+    if (!moved) break
+  }
+  if (Math.hypot(cx, cy) > 3) return null
+  // The oval's axes: √(A du² + 2B du dv + C dv²) grows slowest along the long one.
+  const spread = Math.hypot((A - C) / 2, B)
+  const slow = (A + C) / 2 - spread
+  const fast = (A + C) / 2 + spread
+  if (slow <= 0) return null
+  const squash = Math.sqrt(slow / fast)
+  if (squash > OVAL_MIN || squash < OVAL_MAX) return null
+  const along = Math.atan2(2 * B, A - C) / 2 + Math.PI / 2
+  const ramp = fitRamp(r, cs, 0)
+  if (!ramp || ramp.t1 <= 0) return null
+  // An oval far larger than what it shades is a soft edge between two flat areas, drawn with stops.
+  if (ramp.t1 / Math.sqrt(slow) > OVAL_REACH) return null
+  const px = mx + cx * scale
+  const py = my + cy * scale
+  const cos = Math.cos(along)
+  const sin = Math.sin(along)
+  // A turn to the long axis, the squash across it, and the turn back, about the centre.
+  const m00 = cos * cos + sin * sin * squash
+  const m01 = cos * sin * (1 - squash)
+  const m11 = sin * sin + cos * cos * squash
+  const gradient: Gradient = {
+    type: 'radial',
+    cx: px,
+    cy: py,
+    r: (ramp.t1 / Math.sqrt(slow)) * scale,
+    stops: ramp.stops.map((st) => ({ ...st, offset: round((ramp.t0 + st.offset * (ramp.t1 - ramp.t0)) / ramp.t1, 3) })),
+    transform: [m00, m01, m01, m11, px - m00 * px - m01 * py, py - m01 * px - m11 * py].map((v) => round(v, 5)) as GradientTransform,
+  }
+  return { gradient, rms: ramp.rms }
+}
+
 function fitRamp(t: number[], cs: Rgb[], from = -Infinity) {
   let t0 = Infinity
   let t1 = -Infinity

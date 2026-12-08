@@ -235,7 +235,7 @@ quarter smaller).
 
 **Gradients** (the color looks but Pixel art): soft shading, which a
 palette would split into bands of flat tints, is traced as one shape filled
-with a linear or radial gradient, when the gradient fits it far better than
+with a linear or radial gradient (round or oval), when the gradient fits it far better than
 a flat color. Illustration and Outline art start with it on. Logo and Poster
 turn it on by themselves when the image has soft shading, and the switch then
 says so; flat art measures as having none and traces flat as before. A

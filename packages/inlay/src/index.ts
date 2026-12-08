@@ -7,7 +7,7 @@
  */
 export { trace, traceAsync, traceInlay, presets, type TraceOptions, type TraceAsyncOptions, type AbortSignalLike, type ImageLike, type PresetName, type PresetDefaults } from './presets'
 export { toSvg, type InlayOptions, type InlayPath, type InlayResult, type TraceStage, type TraceStep } from './inlay'
-export type { Gradient, GradientStop } from './gradient'
+export type { Gradient, GradientStop, GradientTransform } from './gradient'
 export { peakPalette, exactPalette, quantizePalette, oklab, type Rgb } from './palette'
 export { boostLines, smoothShading } from './smooth'
 export { noiseLevel } from './noise'

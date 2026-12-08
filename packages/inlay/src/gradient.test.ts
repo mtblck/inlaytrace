@@ -84,6 +84,76 @@ describe('fitting', () => {
   })
 })
 
+describe('oval fades', () => {
+  const DARK: Rgb = [59, 63, 74]
+  const PAGE: Rgb = [244, 241, 234]
+  const sample = (paint: (x: number, y: number) => Rgb | null) => {
+    const xs: number[] = []
+    const ys: number[] = []
+    const cs: Rgb[] = []
+    for (let y = 0; y < 80; y++)
+      for (let x = 0; x < 160; x++) {
+        const c = paint(x, y)
+        if (!c) continue
+        xs.push(x)
+        ys.push(y)
+        cs.push(c)
+      }
+    return [xs, ys, cs] as const
+  }
+
+  it('finds a flat oval shadow: its center, its long radius and its squash', () => {
+    const far = (x: number, y: number) => Math.hypot((x - 80) / 60, (y - 40) / 18)
+    const fit = fitShading(...sample((x, y) => (far(x, y) < 0.9 ? mix(DARK, PAGE, far(x, y)) : null)))!
+    const g = fit.gradient
+    expect(g.type).toBe('radial')
+    if (g.type !== 'radial') return
+    expect(fit.rms).toBeLessThan(2)
+    expect(Math.hypot(g.cx - 80, g.cy - 40)).toBeLessThan(1)
+    expect(g.transform).toBeDefined()
+    // Squashed to 18/60 down the page, and not across it.
+    expect(g.transform![0]).toBeCloseTo(1, 1)
+    expect(g.transform![3]).toBeCloseTo(0.3, 1)
+    for (const [x, y] of [
+      [80, 40],
+      [110, 40],
+      [80, 49],
+      [100, 46],
+    ])
+      expect(Math.hypot(...colorAt(g, x, y).map((v, k) => v - mix(DARK, PAGE, far(x, y))[k]))).toBeLessThan(4)
+  })
+
+  it('finds one turned on its side', () => {
+    const turn = Math.PI / 6
+    const far = (x: number, y: number) => {
+      const p = (x - 80) * Math.cos(turn) + (y - 40) * Math.sin(turn)
+      const q = -(x - 80) * Math.sin(turn) + (y - 40) * Math.cos(turn)
+      return Math.hypot(p / 50, q / 20)
+    }
+    const fit = fitShading(...sample((x, y) => (far(x, y) < 0.9 ? mix(DARK, PAGE, far(x, y)) : null)))!
+    expect(fit.rms).toBeLessThan(2)
+    expect(fit.gradient.transform).toBeDefined()
+    for (const [x, y] of [
+      [80, 40],
+      [105, 55],
+      [70, 50],
+    ])
+      expect(Math.hypot(...colorAt(fit.gradient, x, y).map((v, k) => v - mix(DARK, PAGE, far(x, y))[k]))).toBeLessThan(4)
+  })
+
+  it('keeps a round one round', () => {
+    const far = (x: number, y: number) => Math.hypot(x - 80, y - 40) / 36
+    const fit = fitShading(...sample((x, y) => (far(x, y) < 0.9 ? mix(DARK, PAGE, far(x, y)) : null)))!
+    expect(fit.gradient.type).toBe('radial')
+    expect(fit.gradient.transform).toBeUndefined()
+  })
+
+  it('and a straight one straight', () => {
+    const fit = fitShading(...sample((x, y) => mix(DARK, PAGE, (x + y) / 240)))!
+    expect(fit.gradient.type).toBe('linear')
+  })
+})
+
 describe('bands of one shade', () => {
   const W = 200
   const H = 80

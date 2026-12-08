@@ -203,9 +203,11 @@ function fnv(s: string): string {
 /** A gradient element, in the drawing's pixels. */
 function gradientMarkup(g: Gradient, id: string): string {
   const stops = g.stops.map((s) => `<stop offset="${num(s.offset * 100)}%" stop-color="${attr(s.color)}"/>`).join('')
+  // An oval's squash keeps more digits than a coordinate: it multiplies them.
+  const transform = g.transform ? ` gradientTransform="matrix(${g.transform.map((v) => String(Math.round(v * 1e5) / 1e5)).join(' ')})"` : ''
   return g.type === 'linear'
-    ? `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${num(g.x1)}" y1="${num(g.y1)}" x2="${num(g.x2)}" y2="${num(g.y2)}">${stops}</linearGradient>`
-    : `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${num(g.cx)}" cy="${num(g.cy)}" r="${num(g.r)}">${stops}</radialGradient>`
+    ? `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${num(g.x1)}" y1="${num(g.y1)}" x2="${num(g.x2)}" y2="${num(g.y2)}"${transform}>${stops}</linearGradient>`
+    : `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${num(g.cx)}" cy="${num(g.cy)}" r="${num(g.r)}"${transform}>${stops}</radialGradient>`
 }
 
 /** Trace to an SVG string; `trace` gives the shapes as data. */

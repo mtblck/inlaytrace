@@ -100,8 +100,9 @@ type InlayPath = { d: string; fill: string; stroke?: number; gradient?: Gradient
 
 // In the trace's pixels (userSpaceOnUse); offsets 0–1, colours #rrggbb, interpolated in sRGB
 type Gradient =
-  | { type: 'linear'; x1: number; y1: number; x2: number; y2: number; stops: GradientStop[] }
-  | { type: 'radial'; cx: number; cy: number; r: number; stops: GradientStop[] }
+  | { type: 'linear'; x1: number; y1: number; x2: number; y2: number; stops: GradientStop[]; transform?: GradientTransform }
+  | { type: 'radial'; cx: number; cy: number; r: number; stops: GradientStop[]; transform?: GradientTransform } // an oval (a shadow under something) is a circle with `transform`
+type GradientTransform = [number, number, number, number, number, number] // SVG's gradientTransform="matrix(a b c d e f)"
 type GradientStop = { offset: number; color: string }
 
 type TraceOptions = {

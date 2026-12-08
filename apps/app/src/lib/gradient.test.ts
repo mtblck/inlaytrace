@@ -54,11 +54,16 @@ describe('the trace', () => {
     expect(inksOf(docFromTrace(t)).map((i) => i.hex)).toContain(sky.fill)
   })
 
-  it('reads only gradients drawn as written: no transform, no reference, padded, with a length', () => {
+  it('reads only gradients drawn as written: no reference, padded, with a length, a transform only as a plain matrix', () => {
     const one = (attrs: string) =>
       parseTrace(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs><linearGradient id="a" gradientUnits="userSpaceOnUse" ${attrs}><stop offset="0" stop-color="#000000"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs><path d="M0 0L10 0L10 10Z" fill="url(#a) #808080"/></svg>`).paths[0]
     expect(one('x1="0" y1="0" x2="10" y2="0"').gradient).toBeDefined()
     expect(one('x1="0" y1="0" x2="10" y2="0" gradientTransform="rotate(45)"').gradient).toBeUndefined()
+    // An oval's squash, as the tracer writes it.
+    expect(one('x1="0" y1="0" x2="10" y2="0" gradientTransform="matrix(1 0 0 0.3 0 3.5)"').gradient!.transform).toEqual([1, 0, 0, 0.3, 0, 3.5])
+    expect(one('x1="0" y1="0" x2="10" y2="0" gradientTransform="matrix(1 0 0 0.3 0)"').gradient).toBeUndefined()
+    expect(one('x1="0" y1="0" x2="10" y2="0" gradientTransform="matrix(1 0 0 x 0 0)"').gradient).toBeUndefined()
+    expect(one('x1="0" y1="0" x2="10" y2="0" gradientTransform="matrix(1 0 0 1 0 0) rotate(3)"').gradient).toBeUndefined()
     expect(one('x1="0" y1="0" x2="10" y2="0" spreadMethod="reflect"').gradient).toBeUndefined()
     expect(one('x1="5" y1="5" x2="5" y2="5"').gradient).toBeUndefined()
     expect(one('x1="5" y1="5" x2="5" y2="5"').fill).toBe('#808080')

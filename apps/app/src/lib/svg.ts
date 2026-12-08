@@ -66,10 +66,14 @@ export function parseTrace(raw: string): Trace {
   return { width, height, paths }
 }
 
-/** A gradient element as Inlay writes it (userSpaceOnUse, padded, no transform or reference), or null. */
+/** A gradient element as Inlay writes it (userSpaceOnUse, padded, no reference; an oval's transform a plain matrix), or null. */
 function readGradient(el: Element): Gradient | null {
   if (el.getAttribute('gradientUnits') !== 'userSpaceOnUse') return null
-  if (['gradientTransform', 'href', 'xlink:href', 'fx', 'fy', 'fr'].some((a) => el.hasAttribute(a))) return null
+  if (['href', 'xlink:href', 'fx', 'fy', 'fr'].some((a) => el.hasAttribute(a))) return null
+  const moved = el.getAttribute('gradientTransform')
+  const matrix = moved === null ? null : /^matrix\(([^()]*)\)$/.exec(moved.trim())
+  if (moved !== null && !matrix) return null
+  const transform = matrix ? { transform: matrix[1].trim().split(/[\s,]+/).map(Number) } : {}
   if ((el.getAttribute('spreadMethod') ?? 'pad') !== 'pad') return null
   const n = (name: string) => Number(el.getAttribute(name))
   const stops = Array.from(el.getElementsByTagName('stop')).map((s) => {
@@ -78,7 +82,8 @@ function readGradient(el: Element): Gradient | null {
   })
   const g: Gradient =
     el.localName === 'linearGradient' ? { type: 'linear', x1: n('x1'), y1: n('y1'), x2: n('x2'), y2: n('y2'), stops } : { type: 'radial', cx: n('cx'), cy: n('cy'), r: n('r'), stops }
-  return checkGradient(g)
+  // checkGradient takes the matrix only as six finite numbers.
+  return checkGradient({ ...g, ...transform })
 }
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
