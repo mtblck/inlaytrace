@@ -95,7 +95,7 @@ the option to `trace`.
 ### Types
 
 ```ts
-type InlayResult = { width: number; height: number; paths: InlayPath[]; measuredWidth?: number; smoothed?: boolean } // measuredWidth: centerline only, the stroke width measured from the ink; smoothed: true when the image was smoothed first
+type InlayResult = { width: number; height: number; paths: InlayPath[]; measuredWidth?: number; smoothed?: boolean; shaded?: boolean } // measuredWidth: centerline only, the stroke width measured from the ink; smoothed: true when the image was smoothed first
 type InlayPath = { d: string; fill: string; stroke?: number; gradient?: Gradient } // absolute M/L/C/Z, nonzero fill; largest first. With `strokes`, lines come last: `stroke` is their width, `fill` their colour, unfilled. With `gradients`, a shaded shape has `gradient`, and `fill` is its average colour
 
 // In the trace's pixels (userSpaceOnUse); offsets 0–1, colours #rrggbb, interpolated in sRGB
@@ -117,7 +117,7 @@ type TraceOptions = {
   layers?: boolean
   wholeBackground?: boolean // logo, illustration, outline, cut out: the background without the holes the other shapes sit in; on unless false
   strokes?: boolean
-  gradients?: boolean
+  gradients?: boolean // left out: illustration and outline always; logo and poster when the image has soft shading
   closeGaps?: boolean
   scale?: number
   threshold?: number | 'auto' | null // lineart, centerline
@@ -240,6 +240,20 @@ in every direction, so smooth gradients and the edges of pale fills don't
 count. Art rendered from vectors measures 0.0014 at most; the same art as a
 JPEG 0.002 to 0.013; generated images saved as JPEG 0.01 to 0.04; photos 0.04
 and up. `trace` smooths at 0.005 or more.
+
+### `shadeLevel(rgba, width, height)`
+
+```ts
+function shadeLevel(rgba: ArrayLike<number>, width: number, height: number): number
+```
+
+The share (0 to 1) of the image that is softly shaded: color that climbs by a
+fraction of a level per pixel, evenly and in one direction, as a gradient, a
+highlight or a glow does. Flat art measures 0.0003 at most, saved as a JPEG or
+not; drawings with gradients 0.1 to 0.5; photos 0.03 and up. With `gradients`
+left out, `trace` draws gradients in Logo and Poster at 0.01 or more, and the
+result's `shaded` says that it did. Illustration and Outline art always look
+for shades.
 
 ### `deblur(rgba, width, height, blur?, scale?)` and `edgeBlur(rgba, width, height)`
 

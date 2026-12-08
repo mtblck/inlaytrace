@@ -122,6 +122,8 @@ export function checkSettings(x: unknown): Settings {
   if (typeof x.recogniseText === 'boolean') out.recogniseText = x.recogniseText
   if (typeof x.strokeWidth === 'number' && Number.isFinite(x.strokeWidth) && x.strokeWidth >= 0) out.strokeWidth = x.strokeWidth
   if (x.shapes === 'stacked' || x.shapes === 'cutout') out.shapes = x.shapes
+  // Saved before Logo and Poster drew gradients by themselves: left on, as a new image has it.
+  if (typeof x.autoGradients === 'boolean') out.autoGradients = x.autoGradients
   if (typeof x.gradients === 'boolean') out.gradients = x.gradients
   // Saved before Gradients was its own setting: they came with Stacked and went with Cut out.
   else if (x.shapes === 'cutout') out.gradients = false

@@ -129,7 +129,10 @@ describe('trace settings', () => {
   })
 
   it('keep Gradients, or from an older client, take them on with Stacked and off cut out', () => {
-    expect(cleanSettings({ ...SETTINGS, shapes: 'stacked' })!.gradients).toBe(true)
+    expect(cleanSettings({ ...SETTINGS, preset: 'illustration', shapes: 'stacked' })!.gradients).toBe(true)
+    // Logo and Poster had no gradients then: Stacked alone doesn't ask for them, and the tracer is left to decide.
+    expect(cleanSettings({ ...SETTINGS, shapes: 'stacked' })).toMatchObject({ gradients: false, autoGradients: true })
+    expect(cleanSettings({ ...SETTINGS, preset: 'photo', shapes: 'stacked', autoGradients: false })).toMatchObject({ gradients: false, autoGradients: false })
     expect(cleanSettings({ ...SETTINGS, shapes: 'cutout' })!.gradients).toBe(false)
     expect(cleanSettings({ ...SETTINGS, shapes: 'cutout', gradients: true })!.gradients).toBe(true)
   })

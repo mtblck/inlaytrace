@@ -12,6 +12,7 @@ import { exactPalette, oklab, peakPalette, quantizePalette } from './palette'
 import { deblurSteps } from './deblur'
 import { boostLines, smoothShading, SIGMA_COLOR } from './smooth'
 import { noiseLevel } from './noise'
+import { shadeLevel } from './shade'
 import { lineInk } from './lines'
 
 export type PresetName = 'logo' | 'illustration' | 'outline' | 'lineart' | 'centerline' | 'poster' | 'pixel'
@@ -44,7 +45,10 @@ export type TraceOptions = {
   wholeBackground?: boolean
   /** Thin drawn lines as stroked paths (Outline art). */
   strokes?: boolean
-  /** Soft shading as gradient fills (on in Illustration and Outline art). Off with your own `palette`, whose colours a gradient would leave. */
+  /**
+   * Soft shading as gradient fills. Left out, Illustration and Outline art always look for shades, and Logo and Poster do when the image
+   * has soft shading (`shadeLevel` of 0.01 or more), so flat art traces exactly as before. Off with your own `palette`, whose colours a gradient would leave.
+   */
   gradients?: boolean
   /** Join lines' ends across small breaks before tracing. */
   closeGaps?: boolean
@@ -133,6 +137,8 @@ export const outlineRadius = (scale: number) => Math.min(4, Math.max(2, Math.rou
  * Three times the most that art rendered from vectors measured, and half the least of eight generated images saved as JPEG.
  */
 export const NOISY = 0.005
+/** Logo and Poster draw gradients unasked when this share of the image is softly shaded (`shadeLevel`): flat art measures 0.0003 at most, shaded art 0.1 and up, photos 0.03 and up. */
+export const SHADED = 0.01
 
 /**
  * Smoothing unasked is this strong (see `smoothShading`), half of what it is when asked for. On eight generated images saved as
@@ -210,7 +216,9 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   const pixels = name === 'pixel'
   const merge = o.merge && Object.keys(o.merge).length ? { merge: o.merge } : {}
   // Gradients' stops are sampled from the image, so they'd bring back colours your own palette doesn't have.
-  const gradients = options.gradients ?? (!!p.gradients && !own)
+  // Logo and Poster band a shade into flat tints unless asked; they look for shades by themselves when the image, as it came, has some.
+  const shaded = options.gradients === undefined && !own && !p.gradients && name !== 'pixel' && shadeOf(given, width, height) >= SHADED
+  const gradients = options.gradients ?? (!own && (!!p.gradients || shaded))
   const raw: InlayOptions = {
     ...fit,
     mode: 'palette',
@@ -234,6 +242,7 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   }
   const result = yield* traceSteps(px, width, height, raw)
   if (strength) result.smoothed = true
+  if (shaded) result.shaded = true
   return result
 }
 
@@ -251,6 +260,14 @@ function smoothed(px: ArrayLike<number>, width: number, height: number, keep: Ui
   lastSmoothed.unshift({ key, out })
   lastSmoothed.length = Math.min(lastSmoothed.length, 2)
   return out
+}
+
+/** `shadeLevel`, remembering its last answer: the app traces the same pixels again on every slider change, and the measure takes up to a few tenths of a second. */
+let lastShade: { key: string; level: number } | null = null
+function shadeOf(px: ArrayLike<number>, width: number, height: number): number {
+  const key = `${width}x${height}:${hashOf(px)}`
+  if (lastShade?.key !== key) lastShade = { key, level: shadeLevel(px, width, height) }
+  return lastShade.level
 }
 
 /** Two hashes of every byte, as one key: milliseconds for a megapixel. */
