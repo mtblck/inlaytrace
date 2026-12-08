@@ -583,12 +583,12 @@ async function editorChecks(page, label, n) {
   let best = 0
   let bestArea = -1
   const sheet = await page.locator('svg[aria-label="Traced SVG"]').boundingBox()
-  // The largest shape with plenty of fitted nodes (an exact circle has four, and nothing to simplify).
+  // The largest shape with plenty of fitted nodes (an exact circle has four, and nothing to simplify; the sample's mountains have 22).
   const drawn = page.locator(`svg[aria-label="Traced SVG"] path`)
   for (let i = 0; i < (await hits.count()); i++) {
     const b = await hits.nth(i).boundingBox()
     const nodes = ((await drawn.nth(i).getAttribute('d')) ?? '').match(/[LC]/g)?.length ?? 0
-    if (b && b.width * b.height > bestArea && b.width < sheet.width * 0.9 && nodes >= 24) [best, bestArea] = [i, b.width * b.height]
+    if (b && b.width * b.height > bestArea && b.width < sheet.width * 0.9 && nodes >= 20) [best, bestArea] = [i, b.width * b.height]
   }
   const target = hits.nth(best)
   const id = await target.getAttribute('data-path-id')

@@ -240,9 +240,10 @@ export function run<T>(steps: Generator<TraceStep, T>): T {
 export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: InlayOptions): Generator<TraceStep, InlayResult> {
   yield { stage: 'label', done: 0 }
   const { labels, colors, drawn } = o.mode === 'palette' ? labelPalette(rgba, w, h, o.palette, !o.photo) : labelBinary(rgba, w, h, o.threshold)
-  // Edges placed between pixels, from their anti-aliasing: only in an image saved without loss
-  // (judged before merged inks and lines relabel pixels), and not for photos.
-  const clean = o.mode === 'palette' && !o.pixels && !o.photo && lossless(rgba, labels, w, h, colors)
+  // Edges placed between pixels, from their anti-aliasing, and not for photos. An image saved without loss
+  // (judged before merged inks and lines relabel pixels) is read exactly; a JPEG more warily (see `edgePoints`).
+  const clean = o.mode === 'palette' && !o.pixels && !o.photo
+  const exact = clean && lossless(rgba, labels, w, h, colors)
   if (o.mode === 'palette' && o.merge) mergeLabels(labels, colors, o.merge)
   if (o.mode === 'palette' && !o.pixels) {
     // Photos: only clusters closer still, and regions more blotched (see PHOTO_CLOSE_PAIR).
@@ -319,7 +320,10 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   for (let k = 0; k < chains.length; k++) {
     if (k % FIT_STEP === 0) yield { stage: 'fit', done: k / chains.length }
     const c = chains[k]
-    const cubics = o.pixels ? staircase(c.pts, c.closed) : fitChain(c.pts, c.closed, o, rgbOf && flatSides(c) ? edgePoints(c, comp, w, rgba, rgbOf) : undefined)
+    const fine = !o.pixels && rgbOf && flatSides(c) ? edgePoints(c, comp, w, rgba, rgbOf, !exact) : undefined
+    // Points read from a JPEG are closer to the edge than the pixel grid was, and a curve allowed a whole pixel
+    // off them gave that back (a disc traced 0.8 px small at its nodes), so those chains are fitted more closely.
+    const cubics = o.pixels ? staircase(c.pts, c.closed) : fitChain(c.pts, c.closed, fine && !exact ? { ...o, tolerance: o.tolerance * LOSSY_FIT } : o, fine)
     if (!cubics.length) continue
     const i = fitted.push({ chain: c, cubics, back: reverse(cubics) }) - 1
     for (const id of new Set([c.left, c.right]))
@@ -630,9 +634,9 @@ const LOSSLESS = 0.99
 /**
  * Whether an image looks saved without loss: the pixels inside each region
  * (all four neighbours the same colour) are its colour, within SOLID. In the
- * score's drawings saved as PNG, 99.99% are; as JPEG q72, 84–97%. JPEG's
- * noise skews the blends at edges, and edges read from them moved the wrong
- * way (on the overlap fixture, 0.18% wrong became 0.19%).
+ * score's drawings saved as PNG, 99.99% are; as JPEG q72, 84–97%. JPEG
+ * spreads the blend at an edge over a few pixels and adds noise to it, so
+ * its edges are read another way (`edgePoints`, lossy).
  */
 function lossless(rgba: ArrayLike<number>, labels: Int32Array, w: number, h: number, colors: string[]) {
   const pal = colors.map((c) => (c ? hexToRgb(c) : null))
@@ -650,8 +654,15 @@ function lossless(rgba: ArrayLike<number>, labels: Int32Array, w: number, h: num
   return inside > 0 && exact >= LOSSLESS * inside
 }
 
-/** How far (px) an edge point may move off its pixel crack. */
+/** How far (px) an edge point may move off its pixel crack… */
 const SUBPIXEL = 0.35
+/** …and in a lossy image, whose blend is spread over a few pixels and read from that many each side of the crack. */
+const LOSSY_SUBPIXEL = 0.5
+const LOSSY_REACH = 3
+/** There a pixel within this much (per channel) of its colour is solid: JPEG's noise is well past `SOLID`. */
+const LOSSY_SOLID = 48
+/** The share of the fitting tolerance that chains placed from a lossy image's blends are fitted to. */
+const LOSSY_FIT = 0.7
 /** Runs of cracks at least this long either side of a turn make it a corner. */
 const CORNER_RUN = 3
 /** A pixel within this much (per channel, 0–255) of its colour is solid. */
@@ -667,7 +678,7 @@ const SUBPIXEL_CONTRAST = 48
  * B (Open Vectorizer's reading of anti-aliasing as coverage). The ends stay on
  * their junctions, so neighbours still share them.
  */
-function edgePoints(c: Chain, comp: Int32Array, w: number, rgba: ArrayLike<number>, rgbOf: (id: number) => Rgb): Pt[] | undefined {
+function edgePoints(c: Chain, comp: Int32Array, w: number, rgba: ArrayLike<number>, rgbOf: (id: number) => Rgb, lossy = false): Pt[] | undefined {
   if (c.left === VOID || c.right === VOID) return undefined
   const A = rgbOf(c.left)
   const B = rgbOf(c.right)
@@ -675,10 +686,14 @@ function edgePoints(c: Chain, comp: Int32Array, w: number, rgba: ArrayLike<numbe
   const len2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
   if (len2 < SUBPIXEL_CONTRAST * SUBPIXEL_CONTRAST) return undefined
   const dLum = 0.299 * d[0] + 0.587 * d[1] + 0.114 * d[2]
+  // A JPEG keeps colour at half resolution, so its blends are read from brightness or not at all.
+  if (lossy && Math.abs(dLum) < SUBPIXEL_CONTRAST) return undefined
+  const tol = lossy ? LOSSY_SOLID : SOLID
+  const cap = lossy ? LOSSY_SUBPIXEL : SUBPIXEL
   // A's share of a pixel, or null if its colour isn't on the way from A to B.
   const share = (x: number, y: number, id: number) => {
     const i = y * w + x
-    if (comp[i] !== id) return null
+    if (x < 0 || x >= w || comp[i] !== id) return null
     const p = [rgba[i * 4] - A[0], rgba[i * 4 + 1] - A[1], rgba[i * 4 + 2] - A[2]]
     let t = (p[0] * d[0] + p[1] * d[1] + p[2] * d[2]) / len2
     const off = Math.hypot(p[0] - t * d[0], p[1] - t * d[1], p[2] - t * d[2])
@@ -716,11 +731,24 @@ function edgePoints(c: Chain, comp: Int32Array, w: number, rgba: ArrayLike<numbe
         const y = Math.floor(my + (ny * depth) / 2)
         if (x < 0 || y < 0 || x >= w || y >= comp.length / w) return false
         const i = (y * w + x) * 4
-        return comp[i / 4] === id && Math.abs(rgba[i] - C[0]) <= SOLID && Math.abs(rgba[i + 1] - C[1]) <= SOLID && Math.abs(rgba[i + 2] - C[2]) <= SOLID
+        return comp[i / 4] === id && Math.abs(rgba[i] - C[0]) <= tol && Math.abs(rgba[i + 1] - C[1]) <= tol && Math.abs(rgba[i + 2] - C[2]) <= tol
       }
-      const ok = l !== null && r !== null && solid(-3, c.left, A) && solid(3, c.right, B) && solid(-5, c.left, A) && solid(5, c.right, B)
+      let ok = l !== null && r !== null && solid(-3, c.left, A) && solid(3, c.right, B) && solid(-5, c.left, A) && solid(5, c.right, B)
+      let e = ok ? l! + r! - 1 : NaN
+      if (ok && lossy) {
+        // JPEG spreads the blend over a few pixels (a disc's edge 0.6 px into a pixel read as 0.2 there, and
+        // the rest in the two pixels beyond): A's share of all of them, less the half that is A's side.
+        let sum = 0
+        for (let depth = 1; depth <= LOSSY_REACH && ok; depth++) {
+          const a = share(Math.floor(mx - (nx * (2 * depth - 1)) / 2), Math.floor(my - (ny * (2 * depth - 1)) / 2), c.left)
+          const b = share(Math.floor(mx + (nx * (2 * depth - 1)) / 2), Math.floor(my + (ny * (2 * depth - 1)) / 2), c.right)
+          if (a === null || b === null) ok = false
+          else sum += a + b
+        }
+        e = ok ? sum - LOSSY_REACH : NaN
+      }
       if (ok) good++
-      cracks.push({ x: mx, y: my, nx, ny, e: ok ? Math.max(-SUBPIXEL, Math.min(SUBPIXEL, l! + r! - 1)) : NaN, run: L })
+      cracks.push({ x: mx, y: my, nx, ny, e: ok ? Math.max(-cap, Math.min(cap, e)) : NaN, run: L })
     }
     // Near a corner the pixels in are the other side's, so no crack there is
     // measured: it takes the nearest measured offset along its own straight
