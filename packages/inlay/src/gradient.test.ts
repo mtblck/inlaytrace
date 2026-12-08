@@ -84,6 +84,57 @@ describe('fitting', () => {
   })
 })
 
+describe('stops', () => {
+  // A brand gradient through four colors, its stops where a designer put them, not evenly spaced.
+  const STOPS: [number, Rgb][] = [
+    [0, [255, 201, 60]],
+    [0.35, [255, 94, 98]],
+    [0.7, [176, 58, 242]],
+    [1, [58, 111, 242]],
+  ]
+  const brand = (t: number): Rgb => {
+    const k = Math.max(1, STOPS.findIndex(([at]) => t <= at))
+    return mix(STOPS[k - 1][1], STOPS[k][1], (t - STOPS[k - 1][0]) / (STOPS[k][0] - STOPS[k - 1][0]))
+  }
+  const sample = (paint: (t: number) => Rgb) => {
+    const xs: number[] = []
+    const ys: number[] = []
+    const cs: Rgb[] = []
+    for (let y = 0; y < 40; y++)
+      for (let x = 0; x < 100; x++) {
+        xs.push(x + 0.5)
+        ys.push(y + 0.5)
+        cs.push(paint((x + 0.5) / 100))
+      }
+    return { xs, ys, cs }
+  }
+
+  it('sit where the color turns, not evenly spaced', () => {
+    const { xs, ys, cs } = sample(brand)
+    const fit = fitShading(xs, ys, cs)!
+    expect(fit.gradient.type).toBe('linear')
+    const offsets = fit.gradient.stops.map((s) => s.offset)
+    expect(offsets).toHaveLength(4)
+    expect(offsets[1]).toBeCloseTo(0.35, 1)
+    expect(offsets[2]).toBeCloseTo(0.7, 1)
+    // Evenly spaced stops are several levels off on both sides of each turn.
+    expect(fit.rms).toBeLessThan(1.5)
+  })
+
+  it('stay evenly spaced where that draws the shade as well', () => {
+    const { xs, ys, cs } = sample((t) => mix(mix(SKY_TOP, SKY_LOW, t * 2), mix(SKY_LOW, SUN_OUT, t * 2 - 1), t < 0.5 ? 0 : 1))
+    const fit = fitShading(xs, ys, cs)!
+    expect(fit.gradient.stops.map((s) => s.offset)).toEqual([0, 0.5, 1])
+  })
+
+  it('never close in on a hard edge to draw it as a steep fade', () => {
+    // Two flat colors side by side: no fade at all.
+    const { xs, ys, cs } = sample((t) => (t < 0.42 ? SKY_TOP : SUN_OUT))
+    const offsets = fitShading(xs, ys, cs)!.gradient.stops.map((s) => s.offset)
+    for (let i = 1; i < offsets.length; i++) expect(offsets[i] - offsets[i - 1]).toBeGreaterThanOrEqual(0.2 - 1e-9)
+  })
+})
+
 describe('oval fades', () => {
   const DARK: Rgb = [59, 63, 74]
   const PAGE: Rgb = [244, 241, 234]
