@@ -1036,3 +1036,53 @@ on a cream page, showed four things.
 - *The tail's faint stripes* (dark teal on teal) are the image's 10th to 15th
   colors, so Flat colors at its 8 shows two of five; 12 shows three, cleanly,
   and Smooth colors all of them.
+
+**Someone else's benchmark (Dec 2026).** PerfectVector, a hosted AI
+vectorizer, publishes a test against VTracer and Potrace with every file
+behind it: eight flat drawings (icons, a badge, a wordmark, a mascot, two
+scenes, a line drawing) made with an image model, saved as JPEG at quality 45
+with 4:2:0 chroma, and each tool's SVG. `npm run score:bench` traces the same
+eight JPEGs with Inlay and counts the result their way: anchor points as
+Illustrator shows them, distinct fills, bytes, and *pixel match*, the share of
+pixels within 32 of 255 levels in every channel of the clean artwork, the SVG
+rendered by resvg. It first recounts their 24 published SVGs and stops if a
+figure differs, so their numbers and ours are known to be counted alike (all
+96 figures recount exactly). Their files are downloaded into `.cache/`, checked
+against the hashes in their figures file, and never committed: they are theirs.
+
+Each image gets the look a person would pick for it (Logo for the five logos
+and icons, Illustration for the two scenes, Line art for the drawing) and no
+other setting, since PerfectVector takes none. Where Inlay stood on Dec 8,
+2026, at 0.9.0's defaults, with their figures of Nov 17:
+
+| All eight images | Anchor points | Fill colors | Size | Pixel match (average) |
+| --- | --- | --- | --- | --- |
+| PerfectVector | 7,751 | 65 | 258 KB | 99.13% |
+| VTracer 1.0.0-alpha.4, best of 174 settings | 10,207 | 419 | 253 KB | 96.67% |
+| Inlay, as the app exports | 13,633 | 57 | 308 KB | 97.77% |
+| Inlay, with `smoothShading` and `speckle: 16` | 7,855 | 59 | 197 KB | 97.89% |
+| VTracer, defaults | 117,391 | 10,782 | 3.03 MB | 96.66% |
+
+What the numbers say, and what the plan to close them starts from:
+
+- *JPEG noise is most of the extra points.* Ringing leaves slivers of
+  in-between color along edges; each is a shape, and each end of it a junction
+  that forces a node on the edge it touches. Smoothing the shading first and a
+  larger speckle take off 42% of the points and no accuracy.
+- *Their files are drawn with arcs.* 3,075 arcs, 2,177 cubics, 1,388 lines and
+  624 quadratics, with 75 rectangles, ellipses and circles. Inlay's are 8,591
+  cubics and 3,456 lines (the 294 arcs are SVGO's, which finds a few).
+- *The accuracy gap is where edges sit, not how tightly they are followed.*
+  Every missed pixel is on an edge, and at this tolerance a hard edge a quarter
+  of a pixel off misses. With the noise settled as above and shapes stacked,
+  tolerance 0.25 instead of 1 reaches only 98.3%, at 12,537 points.
+- *The test is theirs.* Quality 45 is harsher than most images people bring,
+  the drawings are flat (no gradients, no photos, no scans), and pixel match at
+  32 levels rewards removing noise over following detail. It is still a fair
+  measure of the thing it measures, and the only one with a strong tool's
+  outputs published beside it.
+
+`--set` passes trace options to every image and `--look` forces one look, for
+trying a change; `--out` keeps the SVGs. Like `score`, it is a referee for
+tracer and fitter changes, not a test: it needs the network once, so CI
+doesn't run it.
