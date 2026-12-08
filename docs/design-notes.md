@@ -1203,3 +1203,38 @@ points.
 trying a change; `--out` keeps the SVGs. Like `score`, it is a referee for
 tracer and fitter changes, not a test: it needs the network once, so CI
 doesn't run it.
+
+**A score for gradients (Dec 2026).** The benchmark above has no gradient in
+it, so gradient work needs its own referee. `npm run score` now traces six
+fixtures drawn for it (`scripts/fixtures/gradients*.svg`): three gradients on
+white (also saved at JPEG q45), gradients under dark outlines, behind
+lettering, through three and four stops, a shadow and a glow that fade into
+what is behind them, and a glossy icon. Each fixture marks the shapes that are
+one gradient with `data-shade`. Three measures beside wrong pixels:
+
+- *Gradients*: how many of those shapes the trace draws as one shape with a
+  gradient fill. The drawn shape's visible part must lie 90% inside one traced
+  gradient shape and make up 60% of it. Both are found by repainting one fill
+  flat magenta and seeing where it shows, so shapes in front are accounted for.
+- *Fills*: gradient fills in the trace. More than were drawn is a shade cut
+  into pieces.
+- *Shade off*: RMS color difference (RGB levels) between trace and art inside
+  the drawn shades, 3 px clear of their edges. Flat bands over a shade score
+  high here even where few pixels count as wrong.
+
+Where things stood when the score was added (gradients found of drawn):
+
+| Fixture | Logo | Logo, gradients on | Illustration | Poster | Poster, gradients on |
+| --- | --- | --- | --- | --- | --- |
+| On white | 0/3 | 2/3 | 2/3 | 0/3 | 1/3 |
+| On white, JPEG q45 | 0/3 | 2/3 | 2/3 | 0/3 | 1/3 |
+| Under outlines | 0/3 | 3/3 | 3/3 | 0/3 | 3/3 |
+| Behind lettering | 0/2 | 1/2 | 1/2 | 0/2 | 2/2 |
+| Multi-stop | 0/2 | 1/2 | 1/2 | 0/2 | 0/2 |
+| Shadow and glow | 0/2 | 0/2 | 0/2 | 0/2 | 0/2 |
+| Glossy icon | 0/2 | 1/2 | 1/2 | 0/2 | 0/2 |
+
+Logo and Poster have gradients off, so they band every shade (Logo is 18 to
+32% wrong pixels on these). Illustration, the one look with gradients on,
+finds 10 of 17. Nothing finds a fade that has no edge of its own, and the
+four-stop tile is never one shape.

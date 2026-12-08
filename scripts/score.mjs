@@ -413,6 +413,104 @@ await flatArt('overlap.svg', 'Overlapping shapes', null, ['logo', 'logo:stacked'
 // is smooth.
 await flatArt('shaded.svg', 'Soft shading (two linear gradients, one radial, flat shapes)', null, ['logo', 'illustration', 'illustration:cutout', 'photo', 'photo:gradients'])
 
+// ---- Gradients ----------------------------------------------------------------
+// Shapes drawn with one gradient each: on white, under outlines, behind
+// lettering, through several stops, fading into the page, and stacked the way
+// a glossy icon is. *Gradients* is how many of them the trace draws as one
+// shape with a gradient fill: the visible part of the drawn shape must lie
+// 90% inside one traced gradient shape, and fill most of it. *Fills* is how
+// many gradient fills the trace has in all (more than were drawn is a shade
+// cut into pieces). *Shade off* is how far the traced color is from the art
+// inside those shapes, away from their edges (RMS, RGB levels): flat bands
+// over a shade score high here however few pixels are "wrong".
+/** The `n`th fill in `svg` that `pattern` matches, repainted flat magenta: where it shows is that shape's visible part. */
+const marked = (svg, pattern, n) => {
+  let k = -1
+  return svg.replace(pattern, (m) => (++k === n ? m.replace(/fill="[^"]*"/, 'fill="#ff00ff"') : m))
+}
+const DRAWN = /<[a-z]+\b[^>]*\bdata-shade=""[^>]*>/g
+const TRACED = /<path\b[^>]*\bfill="url\([^"]*"[^>]*>/g
+async function shades(art, svg) {
+  const drawn = (art.match(DRAWN) ?? []).map((_, i) => marked(art, DRAWN, i))
+  const traced = (svg.match(TRACED) ?? []).map((_, i) => marked(svg, TRACED, i))
+  return page.evaluate(
+    async ({ art, svg, drawn, traced, size }) => {
+      const render = async (markup) => {
+        const img = new Image()
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(markup)
+        await img.decode()
+        const c = new OffscreenCanvas(size, size)
+        const x = c.getContext('2d')
+        x.fillStyle = '#ffffff'
+        x.fillRect(0, 0, size, size)
+        x.drawImage(img, 0, 0, size, size)
+        return x.getImageData(0, 0, size, size).data
+      }
+      const mask = async (markup) => {
+        const d = await render(markup)
+        const m = new Uint8Array(size * size)
+        for (let i = 0; i < m.length; i++) m[i] = d[4 * i] > 215 && d[4 * i + 1] < 40 && d[4 * i + 2] > 215 ? 1 : 0
+        return m
+      }
+      const refs = await Promise.all(drawn.map(mask))
+      const fills = await Promise.all(traced.map(mask))
+      let found = 0
+      for (const ref of refs) {
+        const area = ref.reduce((s, v) => s + v, 0)
+        const one = fills.some((f) => {
+          let both = 0
+          let own = 0
+          for (let i = 0; i < f.length; i++) (both += ref[i] & f[i]), (own += f[i])
+          return both >= 0.9 * area && both >= 0.6 * own
+        })
+        if (one) found++
+      }
+      // Color inside the drawn shades, 3 px clear of their edges.
+      const a = await render(art)
+      const b = await render(svg)
+      let sum = 0
+      let n = 0
+      for (const ref of refs)
+        for (let y = 3; y < size - 3; y++)
+          for (let x = 3; x < size - 3; x++) {
+            const i = y * size + x
+            if (!ref[i] || !ref[i - 3] || !ref[i + 3] || !ref[i - 3 * size] || !ref[i + 3 * size]) continue
+            for (let c = 0; c < 3; c++) sum += (a[4 * i + c] - b[4 * i + c]) ** 2
+            n += 3
+          }
+      return { found, drawn: refs.length, fills: fills.length, off: n ? Math.sqrt(sum / n) : NaN }
+    },
+    { art, svg, drawn, traced, size: SIZE },
+  )
+}
+
+const gradientArt = async (file, title, presets, quality = 0.72) => {
+  const source = readFileSync(join(root, 'scripts/fixtures', file), 'utf8')
+  const art = await prepare(source, null, 'image/jpeg', quality)
+  console.log(`\n  ${title}, ${SIZE} px JPEG q${Math.round(quality * 100)}, wrong past 24\n`)
+  console.log(`  ${'Preset'.padEnd(23)} Wrong px  Gradients  Fills  Shade off   Nodes  Paths   Size`)
+  for (const entry of presets) {
+    const [id, mod] = entry.split(':')
+    const t = performance.now()
+    const svg = runTrace(art.slice(), SIZE, SIZE, { ...toTraceOptions(settingsFor(id)), ...(mod === 'gradients' ? { gradients: true } : {}) })
+    const ms = performance.now() - t
+    const r = await score(svg, 24)
+    const g = await shades(source, svg)
+    const label = PRESETS.find((p) => p.id === id).label + (mod ? ', gradients' : '')
+    console.log(
+      `  ${label.padEnd(23)} ${pct(r.wrong)}  ${`${g.found}/${g.drawn}`.padStart(9)}  ${String(g.fills).padStart(5)}  ${g.off.toFixed(1).padStart(9)}  ${String(r.nodes).padStart(6)} ${String(r.paths).padStart(6)} ${r.kb.toFixed(1).padStart(5)} KB  (${ms.toFixed(0)} ms)`,
+    )
+  }
+}
+const LOOKS = ['logo', 'logo:gradients', 'illustration', 'photo', 'photo:gradients']
+await gradientArt('gradients.svg', 'Gradients on white (a linear pill, a radial disc, a diagonal card)', LOOKS)
+await gradientArt('gradients.svg', 'The same, saved harder', LOOKS, 0.45)
+await gradientArt('gradients-outlined.svg', 'Gradients under dark outlines', [...LOOKS, 'outline'])
+await gradientArt('gradients-lettering.svg', 'Gradients behind lettering', LOOKS)
+await gradientArt('gradients-multistop.svg', 'Multi-stop gradients (four stops on a tile, three on a bar)', LOOKS)
+await gradientArt('gradients-soft.svg', 'A soft shadow and a glow, fading into what is behind them', LOOKS)
+await gradientArt('gradients-glossy.svg', 'A glossy icon (shaded tile and ball, a highlight, a shadow)', LOOKS)
+
 // ---- Painted ----------------------------------------------------------------
 // Legs on a dark, brush-textured background, each leg's lit side within a few
 // levels of the background and parted from it only by a faint outline, and a

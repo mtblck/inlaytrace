@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Gradients under dark outlines for npm run score (made for this repo, MIT): a sticker-style
+       sun over a shaded hill, every shape outlined. The outline must not split or flatten the shade. -->
+  <defs>
+    <radialGradient id="sun" cx="0.35" cy="0.32" r="0.75">
+      <stop offset="0" stop-color="#fff2a8"/>
+      <stop offset="1" stop-color="#f08a24"/>
+    </radialGradient>
+    <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fd47a"/>
+      <stop offset="1" stop-color="#1e6b3c"/>
+    </linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5aa9f0"/>
+      <stop offset="1" stop-color="#d7ecff"/>
+    </linearGradient>
+  </defs>
+  <rect width="200" height="200" fill="#ffffff"/>
+  <rect x="16" y="16" width="168" height="168" rx="22" fill="url(#sky)" data-shade="" stroke="#1f2a33" stroke-width="4"/>
+  <circle cx="128" cy="76" r="30" fill="url(#sun)" data-shade="" stroke="#1f2a33" stroke-width="4"/>
+  <path d="M18 150 C60 104 120 108 182 142 L182 162 Q182 182 162 182 L38 182 Q18 182 18 162 Z" fill="url(#hill)" data-shade="" stroke="#1f2a33" stroke-width="4" stroke-linejoin="round"/>
+</svg>
