@@ -756,13 +756,24 @@ thousandth as the floor the gain is nearly all there; at 0.4% of the image
 for 0.2 points. No other benchmark picture changes (the logos' counts are
 limits, and the lighthouse has no shape off its color). In `npm run score`
 only the painted figure with outlines moves (8 of 14 regions found, from 7;
-2.03% to 2.04%). Not fixed by this: the soil in the large pot, labelled
-right at first and then voted into the leaves' green by `settleClosePairs`,
-because the step across its JPEG-softened edge measures 0.57 of the way
-between the two colors, under the 0.6 that tells a fill from a fade's band.
-Lowering that to 0.5 brings the soil back and splits the soft-shadow fixture
-into three fills from two, with or without asking the piece's mean to lie
-on its own color, so it is left for a test that tells the two apart.
+2.03% to 2.04%). Not fixed by this: the soil in the large pot (next note).
+
+**A shape that only touches a close color is a fill (December 2026).** The
+soil in the still life's large pot was labelled right (#4c3c1f) and then
+drawn in the leaves' green (#2d4d29, 0.066 away). `settleClosePairs` leaves
+out pieces that are fills of their own, and a fill must meet the other color
+at a step of 0.6 of the way between them, two pixels in. Across the JPEG's
+soft edge the soil measured 0.57 and the leaves over it 0.54 to 0.59, so
+none counted, and the leaves outvoted the soil. No step test tells them from
+a fade: the soft-shadow fixture's inner bands step by 0.53 two pixels in and
+0.91 three in (the soil: 0.57 and 0.77), and at 0.5 for everything that
+fixture went from two fills to three. What differs is how the pieces lie. A
+fade's band runs along the next band for most of its length (0.39 to 0.71
+of its outline in that fixture); the soil touches the leaves along 0.18 of
+its outline and the leaves touch it along 0.05. So a piece that lies beside
+the other color along a quarter of its outline or less needs a step of 0.5
+only. The soil is brown again; still life 97.71% to 97.72%, `npm run score`
+identical.
 
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
