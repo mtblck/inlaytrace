@@ -444,7 +444,7 @@ only sideways. It may move a pixel each way. An edge whose points between
 those are more than 0.08 px off the line or circle says nothing: that is a
 staircase, an edge with no blend to read, and its chords pointed a 50° peak
 1.5 px from its tip. Chains that were not read still end at the moved point,
-so neighbours share it. On the benchmark: 98.40% to 98.44% with 9,714
+so neighbors share it. On the benchmark: 98.40% to 98.44% with 9,714
 anchors for 9,656 (lighthouse 99.22 to 99.35, still life 96.96 to 97.14).
 In `npm run score` the sample goes from 0.49% wrong to 0.44% in Logo and
 0.45% to 0.40% in Illustration, the badge from a PNG 0.43% to 0.42%; the
