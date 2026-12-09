@@ -1,5 +1,17 @@
 # inlaytrace
 
+## 0.11.0
+
+### Minor Changes
+
+- Edges in a JPEG are now placed between pixels, from the blend of the two colors at the edge, as they already were in a PNG. They used to sit on the pixel grid, up to half a pixel off. On PerfectVector's public benchmark the share of matching pixels goes from 98.02% to 98.22%, for about 4% more nodes, because curves are also fitted more closely to these better-placed points. Photos (Poster) and thin line art trace as before.
+- Logo and Illustration no longer drop a color that happens to lie between two colors already picked. An olive leaf between a light green and a dark green one used to be taken for a shade of a gradient and traced in blotches of both. Real gradients still add no extra colors. On PerfectVector's public benchmark the still life goes from 96.52% of pixels matching to 96.96% with fewer nodes, and the whole benchmark from 98.34% to 98.40%.
+- Line art's ink is now placed between pixels too, read from how dark each pixel at a stroke's edge is against the paper, and its curves are fitted more closely. Strokes used to sit on the pixel grid, a little too wide or too thin. On PerfectVector's public benchmark the line art goes from 95.36% of pixels matching to 96.33%, for about 28% more nodes on that image, and the whole benchmark from 98.22% to 98.34%. Sticker cut lines are traced the same way. Also fixed: two straight sides whose corner was too slight to find are now joined where they cross, which sharpens some corners in every look.
+
+### Patch Changes
+
+- Tracing is faster, with the same output: about 15% less time across the benchmark images, and up to 1.7x faster on some. Color conversion no longer allocates per pixel, region finding skips a second pass, spur cleanup skips pixels that can't change, and distances use a copy of `Math.hypot` that gives the same bits without the built-in's slow call path. Every preset's SVG is byte-for-byte what it was.
+
 ## 0.10.0
 
 ### Minor Changes
