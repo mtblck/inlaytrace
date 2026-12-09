@@ -478,6 +478,31 @@ measurement also showed: with every point at its best position and no
 curve fit at all, the still life reaches 98.03% (PerfectVector 98.24%), so
 half of what is left there is reading the edge from the JPEG.
 
+**Close colors and thin lines that are really there stay (December 2026).**
+Looked at, not scored, the still life missed things the score barely
+counts: the shadow under the pot's rim, and the veins on the lighter
+leaves. Both were labelled correctly and then cleaned away. The shadow
+(#ae4615, 8 px wide, 0.06 from the pot) went in `settleClosePairs`, which
+judges everything two close colors fill together as one region: 8 px of
+stripe has 0.25 edges per pixel, over the 0.1 that means blotched, so any
+stripe of a close color went flat. Now each piece of either color that is
+that color in the image (its mean within a quarter of the way to the
+other, 32 px or more) and meets the other at a step (0.6 of the way,
+between pixels two in on each side) is left out of the judging and keeps
+its color; without the step test a soft shadow's bands stayed four fills
+where they had been two. Photos' clusters are means, not fills, and settle
+as before. The veins (a lighter green 0.09 from the leaf, a pixel wide
+once their soft sides went to the leaf) went in `mergeSlivers`, which
+folds any region under 2 px wide into a neighbor within 0.12. A sliver
+with one neighbor all round, spanning 16 px or more, inside a shape 8 px
+or wider on average, is now a line drawn on that shape and stays; the
+smeared letter stem the fold was made for is a strip inside a stroke 3 px
+wide. `npm run score` and `score:photos` are unchanged to the digit; the
+benchmark goes from 98.56% to 98.57% (still life 97.32 to 97.37, with 100
+more anchors there). The veins are drawn a pixel wide where the drawing's
+are two to three: their color in the palette lies between the leaf's and
+their own.
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside

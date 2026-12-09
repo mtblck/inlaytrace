@@ -1389,7 +1389,7 @@ const PHOTO_INTERLEAVED = 0.2
  * and so are painted lines marked by keepOutlines. `close` and `interleaved`
  * are CLOSE_PAIR and INTERLEAVED, or a photo's.
  */
-function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], lines?: ArrayLike<number>, close = CLOSE_PAIR, interleaved = INTERLEAVED) {
+function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], lines?: ArrayLike<number>, close = CLOSE_PAIR, interleaved = INTERLEAVED, fills = close === CLOSE_PAIR) {
   const labs = colors.map((c) => (c ? oklab(hexToRgb(c)) : null))
   const dist = (a: Rgb, b: Rgb) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
   // Each colour's pixels, so a pair costs only as much as the two of them cover (a photo's 24 clusters make dozens of close pairs).
@@ -1411,6 +1411,8 @@ function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number
       const inPair = (j: number) => (labels[j] === a || labels[j] === b) && !lines?.[j]
       const region = new Int32Array(of[a].length + of[b].length)
       let changed = false
+      // Pieces that are their colour in the image, not a shade between the two, are fills of their own (flat art only: a photo's clusters are means).
+      const real = fills ? realPieces(labels, rgba, w, h, a, b, la, lb, of, inPair) : null
       for (const seeds of [of[a], of[b]])
         for (const seed of seeds) {
           if (reached[seed] === pair || lines?.[seed]) continue
@@ -1419,26 +1421,30 @@ function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number
           reached[seed] = pair
           let na = 0
           let edges = 0
+          let loose = 0
           const sum = [0, 0, 0]
           for (let k = 0; k < n; k++) {
             const i = region[k]
             const x = i % w
             if (labels[i] === a) na++
-            for (let c = 0; c < 3; c++) sum[c] += rgba[i * 4 + c]
+            if (!real?.[i]) {
+              loose++
+              for (let c = 0; c < 3; c++) sum[c] += rgba[i * 4 + c]
+            }
             const right = x < w - 1 ? i + 1 : -1
             const down = i + w < w * h ? i + w : -1
-            if (right >= 0 && inPair(right) && labels[right] !== labels[i]) edges++
-            if (down >= 0 && inPair(down) && labels[down] !== labels[i]) edges++
+            if (right >= 0 && inPair(right) && labels[right] !== labels[i] && !(real?.[i] && real[right])) edges++
+            if (down >= 0 && inPair(down) && labels[down] !== labels[i] && !(real?.[i] && real[down])) edges++
             if (right >= 0 && reached[right] !== pair && inPair(right)) (reached[right] = pair), (region[n++] = right)
             if (down >= 0 && reached[down] !== pair && inPair(down)) (reached[down] = pair), (region[n++] = down)
             if (x > 0 && reached[i - 1] !== pair && inPair(i - 1)) (reached[i - 1] = pair), (region[n++] = i - 1)
             if (i >= w && reached[i - w] !== pair && inPair(i - w)) (reached[i - w] = pair), (region[n++] = i - w)
           }
           const nb = n - na
-          if (!na || !nb || edges <= interleaved * Math.min(na, nb)) continue
-          const mean = oklab([sum[0] / n, sum[1] / n, sum[2] / n])
+          if (!na || !nb || !loose || edges <= interleaved * Math.min(na, nb)) continue
+          const mean = oklab([sum[0] / loose, sum[1] / loose, sum[2] / loose])
           const to = dist(mean, la) <= dist(mean, lb) ? a : b
-          for (let k = 0; k < n; k++) labels[region[k]] = to
+          for (let k = 0; k < n; k++) if (!real?.[region[k]]) labels[region[k]] = to
           changed = true
         }
       if (changed) {
@@ -1449,6 +1455,80 @@ function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number
         of[b] = all.filter((i) => labels[i] === b)
       }
     }
+}
+
+/** A piece of one of a close pair's colours counts as a fill of its own from this many pixels: smaller, its mean says little. */
+const REAL_AREA = 32
+/** Such a piece's mean lies no further than this share of the way from its own colour to the other's; a shade between the two lies near the middle. */
+const REAL_SHARE = 0.25
+/** And across its edge with the other colour the image steps by at least this share of the way between them, measured two pixels in on each side. */
+const REAL_STEP = 0.6
+
+/**
+ * The pixels of a close pair's colours that `settleClosePairs` leaves alone: pieces (4-connected, one colour) that are
+ * that colour in the image and meet the other at a step. A terracotta pot's shadow under its rim (#ae4615, 8 px wide,
+ * on #d15c26) is 0.06 from the pot, and one blotched patch elsewhere on the pot took the whole pot, shadow and all, to
+ * one colour. The shadow's mean lies at its own colour and the image steps across its edge, so it is a fill; a shade
+ * between the two that noise splits lies near the middle, and a fade's bands run into each other without a step (a
+ * soft shadow's bands stayed four fills where they had been two).
+ */
+function realPieces(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, a: number, b: number, la: Rgb, lb: Rgb, of: Int32Array[], inPair: (j: number) => boolean): Uint8Array {
+  const real = new Uint8Array(labels.length)
+  const seen = new Uint8Array(labels.length)
+  const d = [lb[0] - la[0], lb[1] - la[1], lb[2] - la[2]]
+  const dd = d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
+  const stack: number[] = []
+  for (const l of [a, b])
+    for (const seed of of[l]) {
+      if (seen[seed] || !inPair(seed)) continue
+      stack.length = 0
+      stack.push(seed)
+      seen[seed] = 1
+      const sum = [0, 0, 0]
+      for (let k = 0; k < stack.length; k++) {
+        const i = stack[k]
+        const x = i % w
+        for (let c = 0; c < 3; c++) sum[c] += rgba[i * 4 + c]
+        for (const j of [x < w - 1 ? i + 1 : -1, i + w < w * h ? i + w : -1, x > 0 ? i - 1 : -1, i - w])
+          if (j >= 0 && !seen[j] && labels[j] === l && inPair(j)) (seen[j] = 1), stack.push(j)
+      }
+      const n = stack.length
+      if (n < REAL_AREA) continue
+      const m = oklab([sum[0] / n, sum[1] / n, sum[2] / n])
+      // How far along the way from its own colour to the other the piece's mean lies.
+      let t = ((m[0] - la[0]) * d[0] + (m[1] - la[1]) * d[1] + (m[2] - la[2]) * d[2]) / dd
+      if (l === b) t = 1 - t
+      if (t > REAL_SHARE) continue
+      // And it meets the other colour at a step, where a fade's bands run into each other.
+      const o = l === a ? b : a
+      const along = (i: number) => {
+        const q = oklab([rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]])
+        const v = ((q[0] - la[0]) * d[0] + (q[1] - la[1]) * d[1] + (q[2] - la[2]) * d[2]) / dd
+        return l === b ? 1 - v : v
+      }
+      let step = 0
+      let edges = 0
+      for (const i of stack) {
+        const x = i % w
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          const nx = x + dx
+          const j = i + dx + dy * w
+          if (nx < 0 || nx >= w || j < 0 || j >= w * h || labels[j] !== o || !inPair(j)) continue
+          // Two pixels in on each side where there are two, past the soft pixel at the edge.
+          const x2 = x - dx
+          const i2 = i - dx - dy * w
+          const inner = x2 >= 0 && x2 < w && i2 >= 0 && i2 < w * h && labels[i2] === l ? i2 : i
+          const x3 = nx + dx
+          const j2 = j + dx + dy * w
+          const outer = x3 >= 0 && x3 < w && j2 >= 0 && j2 < w * h && labels[j2] === o ? j2 : j
+          step += along(outer) - along(inner)
+          edges++
+        }
+      }
+      if (edges && step / edges < REAL_STEP) continue
+      for (const i of stack) real[i] = 1
+    }
+  return real
 }
 
 /** A line of ink in a photo is no wider than this, in pixels (a 2048 px drawing's outline was 9–11); more in a larger image, in step with its long edge. */
@@ -1889,6 +1969,10 @@ function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: numb
 const SLIVER_WIDTH = 2
 /** A sliver joins a neighbour only this close in colour (OKLab): two shades of one ink (0.08–0.11 apart), not a grey hairline on white (#d4d4d4 is 0.13 from it). */
 const SLIVER_DISTANCE = 0.12
+/** A sliver with one neighbour all round is a line drawn on that shape when it spans this many px (bounding-box diagonal)… */
+const DRAWN_SPAN = 16
+/** …and the shape is this wide on average (2 × area / perimeter, px): a letter's stem, which a smear splits down the middle, is 3–4. */
+const DRAWN_ON = 8
 /** A painted line's piece spans this many px (bounding-box diagonal) before it is kept from folding into a shape. */
 const LINE_PIECE_SPAN = 16
 
@@ -1900,6 +1984,11 @@ const LINE_PIECE_SPAN = 16
  * letter. A hairline of a colour of its own has no neighbour that close, so
  * it stays. Within a pass a sliver waits if a neighbour has already moved, so
  * two side by side don't just swap colours.
+ *
+ * A long sliver wholly inside one broad shape stays too: a leaf's vein, a
+ * lighter green 0.09 from the leaf and a pixel wide once its soft sides went
+ * to the leaf, is a line drawn on the leaf, where the smear's strip lies
+ * inside a stroke hardly wider than itself (DRAWN_SPAN, DRAWN_ON).
  *
  * A region mostly on a painted line marked in `lines` folds only into another
  * such region, sliver or not: a dark outline between two dark shapes is
@@ -1920,6 +2009,10 @@ function mergeSlivers(labels: Int32Array, w: number, h: number, labs: (Rgb | nul
     const x1 = new Int32Array(m).fill(-1)
     const y0 = new Int32Array(m).fill(h)
     const y1 = new Int32Array(m).fill(-1)
+    const bx0 = new Int32Array(m).fill(w)
+    const bx1 = new Int32Array(m).fill(-1)
+    const by0 = new Int32Array(m).fill(h)
+    const by1 = new Int32Array(m).fill(-1)
     // Each region's neighbouring regions.
     const around = new Map<number, Set<number>>()
     const touch = (a: number, b: number) => {
@@ -1934,6 +2027,10 @@ function mergeSlivers(labels: Int32Array, w: number, h: number, labs: (Rgb | nul
         const i = y * w + x
         const c = comp[i]
         label[c] = labels[i]
+        if (x < bx0[c]) bx0[c] = x
+        if (x > bx1[c]) bx1[c] = x
+        if (y < by0[c]) by0[c] = y
+        if (y > by1[c]) by1[c] = y
         if (lines?.[i]) {
           onLine[c]++
           if (x < x0[c]) x0[c] = x
@@ -1955,6 +2052,11 @@ function mergeSlivers(labels: Int32Array, w: number, h: number, labs: (Rgb | nul
       if (!sliver && !line) continue
       const mine = labs[label[id]]
       if (!mine || [...near].some((n) => to[n] >= 0)) continue
+      // A long sliver inside one broad shape is a line drawn on it (a leaf's vein), not a smear of its edge.
+      if (sliver && !line && near.size === 1) {
+        const host = near.values().next().value!
+        if (hypot2(bx1[id] - bx0[id], by1[id] - by0[id]) >= DRAWN_SPAN && (2 * compArea[host]) / perimeter[host] >= DRAWN_ON) continue
+      }
       // The neighbour of nearest colour that `ok` accepts, within SLIVER_DISTANCE.
       const nearest = (ok: (n: number) => boolean) => {
         let best = -1
