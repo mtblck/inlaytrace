@@ -8,7 +8,7 @@ import { fitChain, line, pointAt, snapLines, type Cubic } from './fit'
 import { parsePath, type Pt } from './path'
 import { gunzipSync } from 'fflate'
 import { SAMPLE_CAPS } from './fixtures/sample-caps'
-import { mergeLabels, otsu, settleEdges, toSvg, traceInlay } from './inlay'
+import { bridgeFeet, mergeLabels, otsu, settleEdges, toSvg, traceInlay } from './inlay'
 
 type Paint = (x: number, y: number) => [number, number, number, number?]
 
@@ -573,3 +573,65 @@ describe('a JPEG edge pixel that clean-up left on the wrong side', () => {
   })
 })
 
+
+describe("a shape's outline where a thin stroke lands on it", () => {
+  // A leaf (0) whose right edge runs down x = 20, paper (1) beside it, and a stem (2) 4 px wide that
+  // lands on the edge from the right between y = 28 and y = 32. Junctions 100 and 101 are the foot's ends.
+  type P = { x: number; y: number }
+  const line = (x0: number, y0: number, x1: number, y1: number): P[] => {
+    const n = Math.round(Math.hypot(x1 - x0, y1 - y0))
+    return Array.from({ length: n + 1 }, (_, i) => ({ x: x0 + ((x1 - x0) * i) / n, y: y0 + ((y1 - y0) * i) / n }))
+  }
+  const scene = (foot: P[], above = line(20, 0, 20, 28), below = line(20, 32, 20, 60), top = line(20, 28, 50, 28), bottom = line(20, 32, 50, 32)) => {
+    const chain = (pts: P[], left: number, right: number, from: number, to: number) => ({ pts, closed: false, left, right, from, to })
+    return [chain(above, 1, 0, 1, 100), chain(foot, 2, 0, 100, 101), chain(below, 1, 0, 101, 2), chain(top, 1, 2, 100, 3), chain(bottom, 2, 1, 101, 4)]
+  }
+  // The foot as a JPEG leaves it: bulged 2 px into the stem.
+  const bulge: P[] = [{ x: 20, y: 28 }, { x: 21, y: 28.5 }, { x: 22, y: 29 }, { x: 22, y: 30 }, { x: 22, y: 31 }, { x: 21, y: 31.5 }, { x: 20, y: 32 }]
+
+  it('carries on as one curve through the foot, and every chain still ends at the junctions', () => {
+    const chains = scene(bulge)
+    const pts = chains.map((c) => c.pts)
+    const { placed } = bridgeFeet(chains, pts, [pts[0], undefined, pts[2], undefined, undefined])
+    const [above, foot, below, top, bottom] = placed.map((q) => q!)
+    for (const q of foot) expect(Math.abs(q.x - 20)).toBeLessThan(0.25)
+    for (const q of [...above, ...below]) expect(Math.abs(q.x - 20)).toBeLessThan(0.25)
+    // Shapes still tile: the three chains at each junction share its point.
+    expect(above[above.length - 1]).toEqual(foot[0])
+    expect(top[0]).toEqual(foot[0])
+    expect(below[0]).toEqual(foot[foot.length - 1])
+    expect(bottom[0]).toEqual(foot[foot.length - 1])
+    // The stem's edges run on straight to the leaf.
+    expect(Math.abs(foot[0].y - 28)).toBeLessThan(1)
+    expect(Math.abs(foot[foot.length - 1].y - 32)).toBeLessThan(1)
+  })
+
+  const untouched = (chains: ReturnType<typeof scene>, read: (P[] | undefined)[]) => {
+    const pts = chains.map((c) => c.pts)
+    const { placed, coarse } = bridgeFeet(chains, pts, read)
+    placed.forEach((q, k) => expect(q).toBe(pts[k]))
+    expect(coarse.size).toBe(0)
+  }
+
+  it('leaves a real corner with a stem on it: the outline turns too far there', () => {
+    // A leaf's tip: its edge comes in heading down and right, and leaves heading down and left.
+    const chains = scene(bulge, line(0, 8, 20, 28), line(20, 32, 0, 52))
+    untouched(chains, [chains[0].pts, undefined, chains[2].pts, undefined, undefined])
+  })
+
+  it('believes a foot that was read clean between pixels: a bar set into a notch stays in it', () => {
+    const notch: P[] = [{ x: 20, y: 28 }, { x: 22.5, y: 28 }, ...line(22.5, 29, 22.5, 31), { x: 22.5, y: 32 }, { x: 20, y: 32 }]
+    const chains = scene(notch)
+    untouched(chains, chains.map((c) => c.pts))
+  })
+
+  it('leaves a short edge that no stroke lands on: the two edges that leave it part ways', () => {
+    const chains = scene(bulge, undefined, undefined, line(20, 28, 50, 28), line(20, 32, 35, 58))
+    untouched(chains, [chains[0].pts, undefined, chains[2].pts, undefined, undefined])
+  })
+
+  it('leaves a foot that already lies on the curve', () => {
+    const chains = scene(line(20, 28, 20, 32))
+    untouched(chains, [chains[0].pts, undefined, chains[2].pts, undefined, undefined])
+  })
+})

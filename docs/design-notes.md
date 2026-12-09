@@ -682,6 +682,43 @@ Still life 97.51% with 3,976 anchors to 97.58% with 3,823; benchmark
 (Illustration 2.23% to 2.29%, Logo 3.52% to 3.55% with one more path);
 `score:photos` not at all.
 
+**A shape's outline carries on where a stroke lands on it (December 2026).**
+Two more faults by the same saucer, and this time one cause: a leaf's edge
+bent where a stem or the rim ended on it. Where three colors meet, a JPEG's
+pixels are a blend of all three, and no rule that reads pixels can place the
+stroke's foot there: at the stem the block is truly dark for 3 px past the
+leaf's edge, and leaf and stem are only 25 apart in brightness. The earlier
+fixes each moved a pixel or two for one such case. The drawing says
+something simpler: the leaf was drawn whole and the stroke put on it, so the
+leaf's outline does not know the stroke is there. `bridgeFeet` works on the
+chains, after the edges are read and the junctions moved, on lossy flat art.
+A foot is a chain up to 14 px from end to end between two three-way
+junctions (or two such chains in a row: the soil and the rim end on the leaf
+one above the other). If the two chains that carry the same region on from
+its ends run 16 px or more, head for each other within 50° (the heading is a
+line fitted over 10 px, starting 4 px from the junction), and the two chains
+that leave on the other side, the stroke's edges, run within 45° of each
+other, one cubic from 4 px before the foot to 4 px after it replaces what
+lay between. Each junction goes to where the stroke's edge, run on along its
+own line, crosses that curve, and every chain that ended at a junction ends
+at its new place, so shapes still tile. The stroke itself never qualifies as
+the shape (its edges turn back on each other), nor does a leaf's tip with a
+stem on it. Three limits came from what a looser version broke: the foot
+must be 1 px off the curve somewhere and never more than 4 (a soil band's
+hollow end 3.8 px deep is mended; the original has none); a foot read clean
+between pixels 2 px or more from its junctions is believed within 1 px (a
+teal bar set 3 px into a notch lost its corner without this); and the
+stroke's two edges must run side by side (a pot's rim met a slanted edge and
+was bowed). Chains that were on their pixel corners are still fitted as
+corners: passed as read points, a 120 px strip came out bowed at both ends.
+On the still life 15 feet are redrawn: besides the two leaves, the window
+branch's leaf stalks, the vine's side stems and the fruit's stalk now land
+on a clean curve as in PerfectVector's trace. Still life 97.58% either way,
+3,823 anchors to 3,792; benchmark 98.59% with 9,220 anchors to 9,189.
+`npm run score` is identical but for the badge as a JPEG (Illustration
+0.39% to 0.45% with 4 fewer nodes, Logo 0.47% to 0.48%); `score:photos`
+is not touched (photos skip the step).
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside
