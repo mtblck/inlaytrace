@@ -37,23 +37,23 @@ describe('target size', () => {
   // No speck filter and tight curves: a large file with room to shrink.
   const noisy = { ...settingsFor('logo'), speckle: 0, smoothing: 0 }
 
-  it('finds smaller settings that fit, starting from the current ones', () => {
-    const start = searchSize(px, w, h, noisy, Infinity, measure).start
-    const r = searchSize(px, w, h, noisy, Math.round(start.bytes * 0.6), measure)
+  it('finds smaller settings that fit, starting from the current ones', async () => {
+    const start = (await searchSize(px, w, h, noisy, Infinity, measure)).start
+    const r = await searchSize(px, w, h, noisy, Math.round(start.bytes * 0.6), measure)
     expect(r.fits).toBe(true)
     expect(r.best.bytes).toBeLessThanOrEqual(start.bytes * 0.6)
     expect(r.start).toEqual(start)
     expect(r.tried).toBeGreaterThan(1)
   })
 
-  it('says when nothing fits, and offers the smallest it found', () => {
-    const r = searchSize(px, w, h, noisy, 10, measure)
+  it('says when nothing fits, and offers the smallest it found', async () => {
+    const r = await searchSize(px, w, h, noisy, 10, measure)
     expect(r.fits).toBe(false)
     expect(r.best.bytes).toBeLessThan(r.start.bytes)
   })
 
-  it('stops at once when the file already fits', () => {
-    const r = searchSize(px, w, h, noisy, 1e9, measure)
+  it('stops at once when the file already fits', async () => {
+    const r = await searchSize(px, w, h, noisy, 1e9, measure)
     expect(r.tried).toBe(1)
     expect(r.best).toEqual(r.start)
   })
@@ -79,8 +79,8 @@ describe('a clean trace, where no single move saves', () => {
     expect(moves(stuck, false, 1).map((m) => m.colors)).toEqual([])
   })
 
-  it('goes on from the smallest move, and gets there', () => {
-    const r = searchSize(px, w, h, stuck, 600, measure)
+  it('goes on from the smallest move, and gets there', async () => {
+    const r = await searchSize(px, w, h, stuck, 600, measure)
     expect(r.start.fills).toBe(5)
     expect(r.start.bytes).toBe(1000)
     expect(r.fits).toBe(true)

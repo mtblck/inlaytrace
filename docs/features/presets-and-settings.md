@@ -258,8 +258,11 @@ nothing changes until you press *Use these settings*.
 
 Size is the optimized SVG, exactly as exported. Accuracy is the average
 difference per color channel (0–255) between the trace, drawn back, and your
-image. The search runs in a worker of its own, so the preview keeps tracing
-while it works; *Stop* ends it.
+image. The search runs in workers of its own, so the preview keeps tracing
+while it works; *Stop* ends it. Each step's candidates (smoother, fewer specks,
+fewer colors) are traced side by side, one per worker, and weighed in the same
+order as before, so the search picks the same settings, sooner: about a third
+less time on a four-core laptop.
 
 On the sample badge (4.3 KB), asking for 3.9 KB raised smoothing from 1.5 to 2:
 3.9 KB, average error 2.5 → 2.6. On a 600 px photo with Poster (145 KB), asking

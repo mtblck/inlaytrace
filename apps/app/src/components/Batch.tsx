@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { TraceClient } from '../engine/client'
+import { TracePool } from '../engine/pool'
 import { runBatch, type BatchItem } from '../engine/batch'
 import { presetById, type Settings } from '../engine/presets'
 import { formatBytes } from '../lib/svg'
@@ -7,30 +7,30 @@ import { formatBytes } from '../lib/svg'
 /**
  * Several images dropped or chosen at once: trace them all with the current
  * preset and settings, then download one zip. Nothing on screen changes; the
- * batch runs on a worker of its own and can be stopped.
+ * batch runs on workers of its own, several images at once, and can be stopped.
  */
 export function BatchDialog({ files, settings, onClose, onSave }: { files: File[]; settings: Settings; onClose: () => void; onSave: (zip: Blob) => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [items, setItems] = useState<BatchItem[]>(() => files.map((f) => ({ name: f.name, state: 'waiting' })))
   const [phase, setPhase] = useState<'ready' | 'running' | 'done' | 'stopped'>('ready')
   const [zip, setZip] = useState<Uint8Array | null>(null)
-  const run = useRef<{ client: TraceClient; cancelled: boolean } | null>(null)
+  const run = useRef<{ pool: TracePool; cancelled: boolean } | null>(null)
 
   useEffect(() => {
     const d = ref.current
     if (d && !d.open) d.showModal()
     return () => {
-      run.current?.client.dispose()
+      run.current?.pool.dispose()
     }
   }, [])
 
   const start = async () => {
-    const r = { client: new TraceClient(), cancelled: false }
+    const r = { pool: new TracePool(), cancelled: false }
     run.current = r
     setPhase('running')
     setItems(files.map((f) => ({ name: f.name, state: 'waiting' })))
-    const result = await runBatch(files, settings, r.client, (i, item) => !r.cancelled && setItems((cur) => cur.map((x, k) => (k === i ? item : x))), () => r.cancelled)
-    r.client.dispose()
+    const result = await runBatch(files, settings, r.pool.clients, (i, item) => !r.cancelled && setItems((cur) => cur.map((x, k) => (k === i ? item : x))), () => r.cancelled)
+    r.pool.dispose()
     if (r.cancelled || !result) return
     setZip(result)
     setPhase('done')
@@ -38,7 +38,7 @@ export function BatchDialog({ files, settings, onClose, onSave }: { files: File[
   const stop = () => {
     if (run.current) {
       run.current.cancelled = true
-      run.current.client.dispose()
+      run.current.pool.dispose()
     }
     setPhase('stopped')
   }
