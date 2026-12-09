@@ -13,7 +13,7 @@ import { TraceClient } from './client'
 import type { Settings } from './presets'
 import { walkSize, type Candidate, type Measured, type SizeSearch } from './targetSize'
 
-/** At most this many workers: each holds an image (16 MB at 2048 × 2048), and the page needs a core too. */
+/** At most this many workers: each holds an image (16 MB at 2048 × 2048, 27 MB for a poster traced at 2× for fine detail), and the page needs a core too. */
 export const MAX_WORKERS = 4
 
 /**

@@ -48,7 +48,7 @@ Optional steps run before tracing, in your browser:
 - **Upscale 4× with AI** (images under 512 px): Real-ESRGAN rebuilds a small,
   blurry image at four times the size, with sharper edges, before tracing.
 - **Trace at 2× for fine detail** (images 512 px and up, below 2048 px): the
-  image is enlarged up to twice its size, with no blur, before tracing, so 1 px
+  image is enlarged up to twice its size (3200 px at most), with no blur, before tracing, so 1 px
   lines and small features survive, like the eyes and mouths on a painted
   poster. Not AI. Slower (about 2.5× on an 820 × 1162 poster), and the file is
   bigger (about 3×).
@@ -283,7 +283,7 @@ it found.
 
 Images under 512 px are upscaled to 1024 px before tracing, and images over
 2048 px are traced at 2048 px. In between, *Trace at 2× for fine detail*
-enlarges them up to 2×, capped at 2048 px. The panel says when it happens. See
+enlarges them up to 2×, capped at 3200 px. The panel says when it happens. See
 [The pipeline](../how-it-works/pipeline.md).
 
 ## Changing settings after editing

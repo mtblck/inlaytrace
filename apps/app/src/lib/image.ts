@@ -41,6 +41,13 @@ const MAX_UPSCALE = 8
  * time and 3× the file.
  */
 const FINE_SCALE = 2
+/**
+ * And up to this long an edge, past the size other traces stop at. Capped at the usual 2048 px, a
+ * 1073 × 1600 poster was enlarged only 1.28×: its hay riders' faces are 17 px wide, their eyes came
+ * to 3 by 2 px and traced as slivers or not at all. At a full 2× the eyes, brows and mouths are drawn,
+ * for about three times the time (37 s against 13 s) and a file nearly twice the size.
+ */
+export const FINE_EDGE = 3200
 
 /** Whether fine detail would enlarge this image: 512 px or more, with room under the trace's size cap. */
 export const canTraceFiner = (source: Source, maxEdge: number) => {
@@ -99,12 +106,17 @@ async function loadSvg(file: Blob, name: string): Promise<Source> {
   return { name: baseName(name), url, originalWidth: width, originalHeight: height, bitmap: await createImageBitmap(canvas), svg }
 }
 
+/** How many times its size an image with this long edge is traced at: under 1 for one past the cap. */
+export function traceScale(long: number, maxEdge: number, allowUpscale = true, fineDetail = false): number {
+  if (allowUpscale && long < UPSCALE_BELOW) return Math.min(MAX_UPSCALE, UPSCALE_TO / long)
+  if (allowUpscale && fineDetail && long < maxEdge) return Math.min(FINE_SCALE, Math.max(maxEdge, FINE_EDGE) / long)
+  return Math.min(1, maxEdge / long)
+}
+
 export function pixelsOf(source: Source, maxEdge: number, allowUpscale = true, fineDetail = false): Pixels {
   const long = Math.max(source.bitmap.width, source.bitmap.height)
-  let scale = Math.min(1, maxEdge / long)
+  const scale = traceScale(long, maxEdge, allowUpscale, fineDetail)
   const small = allowUpscale && long < UPSCALE_BELOW
-  if (small) scale = Math.min(MAX_UPSCALE, UPSCALE_TO / long)
-  else if (allowUpscale && fineDetail && long < maxEdge) scale = Math.min(FINE_SCALE, maxEdge / long)
   const width = Math.max(1, Math.round(source.bitmap.width * scale))
   const height = Math.max(1, Math.round(source.bitmap.height * scale))
   const canvas = new OffscreenCanvas(width, height)
