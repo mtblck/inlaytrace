@@ -595,6 +595,25 @@ to 4,116; benchmark 98.57 to 98.58% with 9,567 anchors to 9,543;
 `npm run score` moves two rows by 0.01 either way; `score:photos` is
 identical.
 
+**A thin stroke takes one color, end to end (December 2026).** The still
+life's vine stems fade from #506827 to #5f7628, between its dark green
+(#486026) and its mid green (#667a2c). Those two are 0.093 apart in
+OKLab, too far for `settleClosePairs` (0.07), so each stretch of a stem
+took the color it was nearer and the stem came out in lengths of both,
+with a slanted seam between; the branch outside the window was a
+patchwork. `settleStems` runs after it on flat art: colors chained by
+pairs under 0.1 count as one ink, and each thin part of that ink (no
+wider than 8 px) holding 8 pixels or more of two close colors gives both
+to the one its pixels lie nearer, asked the way `settleClosePairs` asks.
+Broad shapes keep their colors. A strip along a broad shape's rim is
+thin too but is that shape's shading (a painted leg's lit side merged
+into its core), so a part with more than 15% of its pixels against a
+thick one is left alone. One side effect on the still life: the light
+leaf's soft shade becomes two flat halves, as PerfectVector draws it.
+Still life 97.50 to 97.51% with 4,116 anchors to 4,050; benchmark 98.58%
+with 9,543 anchors to 9,472; `npm run score` and `score:photos` are
+identical. About 0.2 s on the still life.
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside
