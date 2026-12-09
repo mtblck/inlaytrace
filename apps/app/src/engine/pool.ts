@@ -11,14 +11,20 @@
  */
 import { TraceClient } from './client'
 import type { Settings } from './presets'
-import { walkSize, type Candidate, type SizeSearch } from './targetSize'
+import { walkSize, type Candidate, type Measured, type SizeSearch } from './targetSize'
 
 /** At most this many workers: each holds an image (16 MB at 2048 × 2048), and the page needs a core too. */
 export const MAX_WORKERS = 4
 
-/** How many workers to run: one per core, less one for the page, between 1 and MAX_WORKERS. */
-export function poolSize(cores = typeof navigator === 'undefined' ? 1 : navigator.hardwareConcurrency || 1) {
-  return Math.max(1, Math.min(MAX_WORKERS, cores - 1))
+/**
+ * How many workers to run: one per core, less one for the page, between 1 and
+ * MAX_WORKERS, and one per 2 GB of memory where the browser says how much
+ * there is (`navigator.deviceMemory`, Chrome): a phone with eight cores and
+ * 4 GB gets two, not four big traces at once.
+ */
+export function poolSize(cores = typeof navigator === 'undefined' ? 1 : navigator.hardwareConcurrency || 1, memoryGb = typeof navigator === 'undefined' ? undefined : (navigator as { deviceMemory?: number }).deviceMemory) {
+  const byMemory = memoryGb ? Math.floor(memoryGb / 2) : MAX_WORKERS
+  return Math.max(1, Math.min(MAX_WORKERS, cores - 1, byMemory))
 }
 
 /**
@@ -57,22 +63,24 @@ export class TracePool {
   async fitSize(rgba: Uint8ClampedArray, width: number, height: number, settings: Settings, target: number, progress: (tried: number, best: Candidate) => void, scale = 1): Promise<{ type: 'sized'; result: SizeSearch } | { type: 'error'; message: string } | null> {
     const generation = this.generation
     const stopped = () => generation !== this.generation
-    let failed: string | null = null
+    let failed = null as string | null
     const result = await walkSize(
       settings,
       target,
       async (list) => {
-        const got = await inLanes(this.clients, list.length, (client, i) => client.candidate(rgba, width, height, list[i], scale), stopped)
-        if (stopped()) return null
-        const measured = []
-        for (const r of got) {
-          if (r?.type === 'candidate') measured.push(r.measured)
-          else {
-            failed = r?.type === 'error' ? r.message : 'The search stopped.'
-            return null
-          }
-        }
-        return measured
+        // One candidate failing ends the search: the other workers take no more.
+        const got = await inLanes(
+          this.clients,
+          list.length,
+          async (client, i) => {
+            const r = await client.candidate(rgba, width, height, list[i], scale)
+            if (r?.type !== 'candidate') failed ??= r?.type === 'error' ? r.message : 'The search stopped.'
+            return r?.type === 'candidate' ? r.measured : null
+          },
+          () => stopped() || failed !== null,
+        )
+        if (stopped() || failed !== null) return null
+        return got as Measured[]
       },
       (tried, best) => !stopped() && progress(tried, best),
     )

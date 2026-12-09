@@ -14,7 +14,8 @@ Drop several images at once, or choose several, and *Trace N images* opens:
    `logo-2.svg`).
 
 The image on screen isn't touched: the batch has tracing workers of its own,
-one per processor core less one (up to four), and traces that many images at
+one per processor core less one (up to four, fewer on a phone short of
+memory), and traces that many images at
 once, so it holds only that many images' pixels at a time. On a four-core
 laptop a batch takes about half the time it did one image after another. The
 zip lists the SVGs in the order you chose the images, whatever order they

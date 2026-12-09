@@ -36,6 +36,9 @@ export class TraceClient {
       this.pump()
     }
     worker.onerror = (e) => {
+      // A worker that failed (to start, or ran out of memory) may never answer again: the next request gets a new one.
+      worker.terminate()
+      if (this.worker === worker) this.worker = undefined
       this.inFlight?.resolve({ type: 'error', id: this.inFlight.request.id, message: e.message || 'The tracing worker failed to start.' })
       this.inFlight = undefined
       this.busy = false

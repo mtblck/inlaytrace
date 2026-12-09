@@ -10,6 +10,12 @@ describe('pool size', () => {
     expect(poolSize(4)).toBe(3)
     expect(poolSize(16)).toBe(MAX_WORKERS)
   })
+  it('runs one per 2 GB where the browser says how much memory there is', () => {
+    expect(poolSize(8, 4)).toBe(2)
+    expect(poolSize(8, 1)).toBe(1)
+    expect(poolSize(8, 8)).toBe(MAX_WORKERS)
+    expect(poolSize(8, undefined)).toBe(MAX_WORKERS)
+  })
 })
 
 describe('lanes', () => {
