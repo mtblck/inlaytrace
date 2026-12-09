@@ -324,14 +324,17 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   // Each chain is fitted once, then shared by every shape it bounds.
   const fitted: { chain: Chain; cubics: Cubic[]; back: Cubic[] }[] = []
   const chainsOf = new Map<number, number[]>()
+  const read = chains.map((c) => (!o.pixels && rgbOf && flatSides(c) ? edgePoints(c, comp, w, rgba, rgbOf, ink ? 'ink' : exact ? 'exact' : 'lossy') : undefined))
+  // Line art's ink has no junctions: its outlines are loops.
+  const placed = !o.pixels && !ink ? moveJunctions(chains, read, w, h) : read
   for (let k = 0; k < chains.length; k++) {
     if (k % FIT_STEP === 0) yield { stage: 'fit', done: k / chains.length }
     const c = chains[k]
-    const fine = !o.pixels && rgbOf && flatSides(c) ? edgePoints(c, comp, w, rgba, rgbOf, ink ? 'ink' : exact ? 'exact' : 'lossy') : undefined
+    const fine = placed[k]
     // Points read from a JPEG are closer to the edge than the pixel grid was, and a curve allowed a whole pixel
     // off them gave that back (a disc traced 0.8 px small at its nodes), so those chains are fitted more closely;
     // a line's two edges closer still, since a stroke a few pixels wide shows every quarter pixel.
-    const cubics = o.pixels ? staircase(c.pts, c.closed) : fitChain(c.pts, c.closed, fine && !exact ? { ...o, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT) } : o, fine)
+    const cubics = o.pixels ? staircase(c.pts, c.closed) : fitChain(c.pts, c.closed, read[k] && !exact ? { ...o, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT) } : o, fine)
     if (!cubics.length) continue
     const i = fitted.push({ chain: c, cubics, back: reverse(cubics) }) - 1
     for (const id of new Set([c.left, c.right]))
@@ -634,6 +637,112 @@ function collinear(a: Cubic, b: Cubic) {
   const lu = hypot2(u.x, u.y)
   const lv = hypot2(v.x, v.y)
   return lu > 0 && lv > 0 && (u.x * v.x + u.y * v.y) / (lu * lv) > Math.cos(Math.PI / 180)
+}
+
+/** The points of an edge that say where it runs into its junction: this many in from it, and this many… */
+const JUNCTION_NEAR = 2
+/** …with the one halfway between them no further than JUNCTION_BOW off their chord if the edge counts as straight. */
+const JUNCTION_FAR = 6
+const JUNCTION_BOW = 0.08
+/** A tighter curve than this (px) through three points a few pixels apart is noise. */
+const JUNCTION_MIN_RADIUS = 8
+/** How far (px, each way) a junction may move off its pixel corner… */
+const JUNCTION_REACH = 1
+/** …and the weight that holds it there, against each edge's 1. */
+const JUNCTION_HOLD = 0.25
+
+/**
+ * Junctions moved off the pixel grid. A junction is a pixel corner where three
+ * or more regions meet, and every chain ended exactly there while the rest of
+ * its points moved between pixels: a kink up to half a pixel deep at each end
+ * of every shared edge, and where a disc met a bar, a corner a pixel and a
+ * half from where the two outlines cross. Each edge read between pixels says
+ * where it runs: along the line through two of its points a few pixels in
+ * (right at the junction a third color is in the blend), or round the circle
+ * through three if it curves. The junction goes where those cross, by least
+ * squares, held lightly where it was so one edge alone only moves it sideways.
+ * Every chain that ends there, read or not, then ends at the new point, so
+ * neighbours still share it. Junctions on the image's edge stay.
+ */
+function moveJunctions(chains: Chain[], read: (Pt[] | undefined)[], w: number, h: number): (Pt[] | undefined)[] {
+  type Want = { nx: number; ny: number; c: number }
+  const at = new Map<number, { p: Pt; wants: Want[] }>()
+  chains.forEach((c, k) => {
+    if (c.closed || c.pts.length < 2) return
+    const f = read[k]
+    ;[
+      { id: c.from, J: c.pts[0] },
+      { id: c.to, J: c.pts[c.pts.length - 1] },
+    ].forEach(({ id, J }, end) => {
+      const j = at.get(id) ?? { p: J, wants: [] }
+      at.set(id, j)
+      if (!f || f.length < JUNCTION_NEAR + 4) return
+      // The edge's own line, through two of its points a few pixels in: right at the junction a third color is in the blend.
+      const far = Math.min(JUNCTION_FAR, f.length - 2)
+      const a = end ? f[f.length - 1 - JUNCTION_NEAR] : f[JUNCTION_NEAR]
+      const b = end ? f[f.length - 1 - far] : f[far]
+      const len = Math.hypot(b.x - a.x, b.y - a.y)
+      if (len < 2) return
+      const nx = -(b.y - a.y) / len
+      const ny = (b.x - a.x) / len
+      // A curve's chord points past the junction: follow the circle through three of its points round to it instead.
+      const m = end ? f[f.length - 1 - ((JUNCTION_NEAR + far) >> 1)] : f[(JUNCTION_NEAR + far) >> 1]
+      const between = end ? f.slice(f.length - far, f.length - 1 - JUNCTION_NEAR) : f.slice(JUNCTION_NEAR + 1, far)
+      if (!between.every((q) => Math.abs(nx * (q.x - a.x) + ny * (q.y - a.y)) <= JUNCTION_BOW)) {
+        const d = 2 * (a.x * (m.y - b.y) + m.x * (b.y - a.y) + b.x * (a.y - m.y))
+        if (Math.abs(d) < 1e-9) return
+        const sq = (q: Pt) => q.x * q.x + q.y * q.y
+        const ox = (sq(a) * (m.y - b.y) + sq(m) * (b.y - a.y) + sq(b) * (a.y - m.y)) / d
+        const oy = (sq(a) * (b.x - m.x) + sq(m) * (a.x - b.x) + sq(b) * (m.x - a.x)) / d
+        const R = Math.hypot(a.x - ox, a.y - oy)
+        const r = Math.hypot(J.x - ox, J.y - oy)
+        if (R < JUNCTION_MIN_RADIUS || !r) return
+        // Every point between must lie on that circle: a staircase's (an edge with no blend to read) never do.
+        if (!between.every((q) => Math.abs(Math.hypot(q.x - ox, q.y - oy) - R) <= JUNCTION_BOW)) return
+        const ux = (J.x - ox) / r
+        const uy = (J.y - oy) / r
+        j.wants.push({ nx: ux, ny: uy, c: ux * (ox + R * ux) + uy * (oy + R * uy) })
+        return
+      }
+      j.wants.push({ nx, ny, c: nx * a.x + ny * a.y })
+    })
+  })
+  const moved = new Map<number, Pt>()
+  for (const [id, { p, wants }] of at) {
+    if (!wants.length || p.x <= 0 || p.y <= 0 || p.x >= w || p.y >= h) continue
+    // Least squares: each edge wants the junction on its own line; a little weight holds it where it was along them.
+    let a = JUNCTION_HOLD
+    let b = 0
+    let d = JUNCTION_HOLD
+    let u = 0
+    let v = 0
+    for (const t of wants) {
+      const e = t.c - (t.nx * p.x + t.ny * p.y)
+      a += t.nx * t.nx
+      b += t.nx * t.ny
+      d += t.ny * t.ny
+      u += t.nx * e
+      v += t.ny * e
+    }
+    const det = a * d - b * b
+    if (!det) continue
+    const x = (d * u - b * v) / det
+    const y = (a * v - b * u) / det
+    // Edges that cross this far from their own junction were misread (a hook, a third color): leave it.
+    if (Math.hypot(x, y) > 2 * JUNCTION_REACH) continue
+    const cap = (q: number) => Math.max(-JUNCTION_REACH, Math.min(JUNCTION_REACH, q))
+    if (x || y) moved.set(id, { x: p.x + cap(x), y: p.y + cap(y) })
+  }
+  return chains.map((c, k) => {
+    if (c.closed || c.pts.length < 2) return read[k]
+    const from = moved.get(c.from)
+    const to = moved.get(c.to)
+    if (!from && !to) return read[k]
+    const out = [...(read[k] ?? c.pts)]
+    if (from) out[0] = from
+    if (to) out[out.length - 1] = to
+    return out
+  })
 }
 
 /** How far into the ink's pixels, from the darkest, its own level is read. */

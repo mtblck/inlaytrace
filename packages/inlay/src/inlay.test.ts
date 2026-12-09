@@ -493,6 +493,23 @@ describe('edges between pixels', () => {
     for (const c of out) for (const t of [0, 0.5, 1]) if (pointAt(c, t).y < 90) expect(Math.abs(pointAt(c, t).x - 0.97)).toBeLessThan(0.3)
   })
 
+  it('moves a junction to where its edges cross, off its pixel corner', () => {
+    // Cream above a level edge at y = 20.6; below it, red left and blue right of an upright edge at x = 30.4.
+    const [w, h, X, Y] = [60, 50, 30.4, 20.6]
+    const img = new Uint8Array(w * h * 4)
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const top = Math.max(0, Math.min(1, Y - y))
+        const left = Math.max(0, Math.min(1, X - x))
+        img.set([...[0, 1, 2].map((k) => Math.round(top * CREAM[k] + (1 - top) * (left * RED[k] + (1 - left) * BLUE[k]))), 255], (y * w + x) * 4)
+      }
+    const svg = traceInlay(img, w, h, { mode: 'palette', palette: [hex(CREAM), hex(RED), hex(BLUE)], speckle: 2, tolerance: 1, cornerAngle: 45 })
+    const nodes = pathsOf(svg).flatMap((p) => parsePath(p.d).flatMap((s) => s.nodes))
+    const off = Math.min(...nodes.map((n) => Math.hypot(n.x - X, n.y - Y)))
+    // It was a pixel corner, (30, 21) or (31, 21): half a pixel away, and a kink at the end of each edge.
+    expect(off).toBeLessThan(0.15)
+  })
+
   it('but leaves them on the pixel grid between two colors as bright as each other, where a JPEG has blurred the color', () => {
     const { sides } = lossy([255, 255, 0])
     for (const got of sides) expect(got).toBe(Math.round(got))
