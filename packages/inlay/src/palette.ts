@@ -349,6 +349,9 @@ const RAMP_SPAN = 6
 /** A floor on a close fill's share, whatever minShare is: at 0, JPEG noise inside fills would fill the cap. */
 const CLOSE_MIN_SHARE = 0.001
 const RAMP_TOLERANCE = 0.012
+/** A spot on a ramp's line is a fill of its own if the flat pixels halfway to each end (within PEAK_REACH, OKLab) are under this share of its own. */
+const VALLEY = 0.5
+const PEAK_REACH = 0.015
 
 function closeFills(flat: Histogram, opaque: number, picked: { lab: Rgb; rgb: Rgb }[], room: number, radius: number, minShare: number) {
   const bins = flat.keys.map((key) => {
@@ -377,7 +380,19 @@ function closeFills(flat: Histogram, opaque: number, picked: { lab: Rgb; rgb: Rg
     const rgb: Rgb = [sum[0] / n, sum[1] / n, sum[2] / n]
     const lab = oklab(rgb)
     // The spot's mean can fall back inside a picked colour's reach (spots needn't be round), or be a ramp's shade.
-    if (inRamp(rgb, lab, all, RAMP_TOLERANCE, RAMP_SPAN * radius) || !all.every((p) => distance(p.lab, lab) > radius)) for (const o of spot) passed.add(o.key)
+    const ramp = inRamp(rgb, lab, all, RAMP_TOLERANCE, RAMP_SPAN * radius)
+    // A ramp has every shade between its ends, about as much of each. A fill that only happens to lie on the line
+    // between two others stands alone: halfway to either there is next to nothing. An olive leaf between a
+    // light green and a dark green one (2% of a still life) was passed over as their ramp, and traced in
+    // blotches of both.
+    const flatAt = (c: Rgb) => {
+      const at = oklab(c)
+      let n = 0
+      for (const b of bins) if (distance(b.lab, at) <= PEAK_REACH) n += b.n
+      return n
+    }
+    const alone = ramp && ramp.every((end) => flatAt([0, 1, 2].map((k) => (end[k] + rgb[k]) / 2) as Rgb) < VALLEY * flatAt(rgb))
+    if ((ramp && !alone) || !all.every((p) => distance(p.lab, lab) > radius)) for (const o of spot) passed.add(o.key)
     else out.push({ rgb, lab })
   }
   return out
@@ -385,12 +400,12 @@ function closeFills(flat: Histogram, opaque: number, picked: { lab: Rgb; rgb: Rg
 
 /**
  * Whether a colour lies on the line through two picked colours that are within
- * `span` of it and of each other, between them or up to their spacing beyond
+ * `span` of it and of each other (those two, or null), between them or up to their spacing beyond
  * either (a ramp runs on past its last peak), within `tolerance`. A gradient's
  * shades sit on that line almost exactly (0.002 on the score's shaded fixture);
  * the truck's grey was 0.021 off it.
  */
-function inRamp(rgb: Rgb, lab: Rgb, picked: { rgb: Rgb; lab: Rgb }[], tolerance: number, span: number) {
+function inRamp(rgb: Rgb, lab: Rgb, picked: { rgb: Rgb; lab: Rgb }[], tolerance: number, span: number): [Rgb, Rgb] | null {
   const near = picked.filter((p) => distance(p.lab, lab) <= span)
   for (let i = 0; i < near.length; i++)
     for (let j = i + 1; j < near.length; j++) {
@@ -404,9 +419,9 @@ function inRamp(rgb: Rgb, lab: Rgb, picked: { rgb: Rgb; lab: Rgb }[], tolerance:
       if (!len) continue
       const t = Math.min(2, Math.max(-1, ((rgb[0] - a[0]) * d[0] + (rgb[1] - a[1]) * d[1] + (rgb[2] - a[2]) * d[2]) / len))
       const mix: Rgb = [0, 1, 2].map((k) => Math.min(255, Math.max(0, a[k] + t * d[k]))) as Rgb
-      if (distance(oklab(mix), lab) < tolerance) return true
+      if (distance(oklab(mix), lab) < tolerance) return [a, b]
     }
-  return false
+  return null
 }
 
 /**
