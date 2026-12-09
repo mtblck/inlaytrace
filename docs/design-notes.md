@@ -383,6 +383,38 @@ turned pinwheel from 0.30% to 0.22%, and the soft shadow in Illustration from
 mirrored 0.19% to 0.25%). The line art gains nothing: its lines are too thin
 to have solid pixels either side.
 
+**Line art's ink is placed between pixels too (December 2026).** Line art
+was the benchmark's weakest image (95.36%, PerfectVector 97.83%), with its
+wrong pixels split evenly between missing and extra ink: stroke edges on the
+grid. Its paper is no region and its strokes have no solid pixels a few in,
+so `edgePoints` never ran there. Now it reads the one edge line art has, ink
+against paper, by brightness alone (ink of any color), with no solid test.
+The paper's level is the median of its pixels; the ink's is the 10th
+percentile from its darkest, because in a stroke a few pixels wide most ink
+pixels are already part paper, and their median made a 90% pixel read as
+full ink. Those chains are fitted to half the tolerance (`INK_FIT`): a
+stroke a few pixels wide shows every quarter pixel. The lemon line art goes
+from 95.36% to 96.33% with 1,892 anchors becoming 2,430 (PerfectVector uses
+3,152); half the tolerance without the placement gave 96.02%, the placement
+at the full tolerance 95.57%, and 0.35 of the tolerance 96.66% for 2,824
+anchors. A smaller speckle limit bought 0.2% for 30% more nodes and was
+left alone. In `npm run score` the pen drawing goes from 0.40% wrong to
+0.33%, junctions 3.2 px wide from 3.13% to 2.73% with 84 nodes for 110, and
+broken outlines from 2.40% to 2.19% with 91 nodes for 130; lines 8 px wide
+are slightly worse (6.31% to 6.38%). The whole benchmark is at 98.34% with
+9,788 anchors. Sticker cut lines are traced the same way and move with it.
+
+**Two straight sides meet where they cross.** That work showed a hairline
+box drawn at a quarter of its width. A straight stretch that starts within
+4 px of the last node starts at that node, so no stub curve is left between
+them. When the last piece was a straight too, and their corner too slight to
+be found as one, the second side left its own edge to reach the first one's
+end (2.9 px along it), and a 190 px side then snapped upright 1.4 px inside
+its edge. The shared node is now where the two lines cross, if that is
+within 4 px of both ends. This is in every look: Poster's gradient tile goes
+from 0.56% wrong to 0.26%, the sample in Poster from 1.72% past 24 to
+1.41%, and nothing in `npm run score` or `score:photos` gets worse.
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside

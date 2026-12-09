@@ -705,8 +705,17 @@ function fitMixed(s: Smoothed, tolerance: number, t1: Pt, t2: Pt, skipEnds: numb
     // line tapered to nothing at each end, so a thin outline read as broken.
     const back = dot(tFrom, norm(sub(curve[j], curve[i]))) < 0
     const short = i > from && isStub(from, i) && !back
-    const a = short ? fromAt : curve[i]
     const b = curve[j]
+    // After another line, that node is where the two lines cross: a corner too slight to be found as one
+    // (a hairline box's, cut by a pixel). Started from the earlier line's end, a few px along it, this line
+    // left its own edge to get there, and a 190 px side then snapped upright a pixel and a half inside.
+    const last = out[out.length - 1]
+    const cross = short && last && from > 0 && isFlat(last) ? intersect(last[0], last[3], curve[i], b) : null
+    if (cross && dist(cross, fromAt) < MIN_GAP && dist(cross, curve[i]) < MIN_GAP) {
+      out[out.length - 1] = line(last[0], cross)
+      fromAt = cross
+    }
+    const a = short ? fromAt : curve[i]
     const dir = norm(sub(b, a))
     if (i > from && !short) {
       const piece = curve.slice(from, i + 1)
