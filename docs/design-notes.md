@@ -614,6 +614,26 @@ Still life 97.50 to 97.51% with 4,116 anchors to 4,050; benchmark 98.58%
 with 9,543 anchors to 9,472; `npm run score` and `score:photos` are
 identical. About 0.2 s on the still life.
 
+**A mislabelled piece joins the region it is a shade of (December 2026).**
+The still life's saucer has a rim 4 px wide in an orange (#f08238) too
+small to be picked. It lies 0.045 from the palette's tan and from its
+pink, so most of it was labelled tan and one end, a little pinker in the
+JPEG, pink: a pink strip on the rim. A thin stem and the branch outside
+the window had the same fault between two greens. No rule about palette
+colors can tell, since the piece is as near one as the other; the pixels
+can. `joinSameShade` runs last in the clean-up, on flat art: a region's
+shade is the mean of its inner pixels, and a region whose shade is 0.025
+or more from its own color and within 0.02 of a larger region's beside
+it (an edge of 4 px or more) joins that region, the group taking its
+largest member's color. A ramp's bands each lie near their own color and
+further than 0.02 from the next, so they stay. Tried first and dropped:
+giving such a region a color of its own (the rim came out its true
+orange and the still life rose 0.08 points, but 38 colors were added to
+21 and faint smears became patches), and a join distance of 0.03 (leaves
+and stems on the pot merged into it). Still life 97.51% with 4,050
+anchors to 3,976; benchmark 98.58% with 9,472 anchors to 9,392;
+`npm run score` is identical.
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside
