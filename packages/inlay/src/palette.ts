@@ -117,6 +117,9 @@ export function peakPalette(
   // And closer ones still, where each is a peak of its own (see CLOSER).
   if (flat && flat.total >= FLAT_ART * inner && picked.length < maxColors)
     picked.push(...closeFills(flat, opaque, picked, maxColors - picked.length, CLOSER, Math.max(minShare, CLOSE_MIN_SHARE), minDistance / 2))
+  // And small ones, with the same valley (see SMALL_SHARE).
+  if (flat && flat.total >= FLAT_ART * inner && picked.length < maxColors)
+    picked.push(...closeFills(flat, opaque, picked, maxColors - picked.length, minDistance / 2, SMALL_SHARE, minDistance / 2, true))
   if (flat && picked.length < maxColors) picked.push(...flatTints(flat, opaque, picked, maxColors - picked.length, minTint, minFlat))
   return picked.map((p) => toHex(p.rgb))
 }
@@ -363,7 +366,16 @@ const PEAK_REACH = 0.015
  */
 const CLOSER = 0.02
 
-function closeFills(flat: Histogram, opaque: number, picked: { lab: Rgb; rgb: Rgb }[], room: number, radius: number, minShare: number, wider = 0) {
+/**
+ * Small close fills: a third round at a close fill's radius for fills down to this share of the image, each kept
+ * only with the same valley as a closer one. A still life's soil (#4b3b1d, 0.14% of it, half of that flat) is 0.067
+ * from its darkest green, just inside the distinct-colour distance and under a close fill's share, and was drawn
+ * dark green. Each also stands SOLID_APART from every colour picked: OKLab stretches near black, and a smudge of
+ * #0b0000 left on a black and white image became its third ink (`npm run verify` thresholds an image and counts its inks).
+ */
+const SMALL_SHARE = 0.0005
+
+function closeFills(flat: Histogram, opaque: number, picked: { lab: Rgb; rgb: Rgb }[], room: number, radius: number, minShare: number, wider = 0, apart = false) {
   // A closer round (see CLOSER) looks for ramps as far as the round before it did.
   const parted = wider > 0
   const bins = flat.keys.map((key) => {
@@ -413,6 +425,8 @@ function closeFills(flat: Histogram, opaque: number, picked: { lab: Rgb; rgb: Rg
       const reach = distance(nearest.lab, lab) / 4
       own = flatAt([0, 1, 2].map((k) => (nearest.rgb[k] + rgb[k]) / 2) as Rgb, reach) < VALLEY * Math.min(flatAt(rgb, reach), flatAt(nearest.rgb, reach))
     }
+    // A small one stands as far from every colour picked as a solid detail must (see SOLID_APART).
+    if (own && apart && !all.every((p) => hypot3(p.rgb[0] - rgb[0], p.rgb[1] - rgb[1], p.rgb[2] - rgb[2]) >= SOLID_APART)) own = false
     if (!own || (ramp && !alone) || !all.every((p) => distance(p.lab, lab) > radius)) for (const o of spot) passed.add(o.key)
     else out.push({ rgb, lab })
   }

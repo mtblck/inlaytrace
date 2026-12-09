@@ -216,6 +216,24 @@ describe('the edges of those fixes', () => {
     expect(peakPalette(one, 8, { width: 200 }).length).toBe(3)
   })
 
+  it('picks a small fill close to a larger one when it is a peak of its own', () => {
+    // A still life's soil, 0.067 from its darkest green and 0.14% of the image: drawn dark green until picked.
+    const DARK: Rgb = [45, 77, 41]
+    const SOIL: Rgb = [75, 59, 29]
+    const noisy = (c: Rgb, x: number, y: number): Rgb => {
+      const n = Math.round(4 * hash(x, y) - 2)
+      return [c[0] + n, c[1] + n, c[2] + n]
+    }
+    const art = (soil: boolean) =>
+      flat(400, 400, (x, y) => {
+        if (x < 10 || x >= 390 || y < 10 || y >= 390) return WHITE
+        return noisy(soil && x >= 100 && x < 116 && y >= 100 && y < 114 ? SOIL : DARK, x, y)
+      })
+    expect(peakPalette(art(true), 8, { width: 400 }).some((c) => near(c, SOIL, 0.012))).toBe(true)
+    // The green's own noise adds nothing.
+    expect(peakPalette(art(false), 8, { width: 400 }).length).toBe(2)
+  })
+
   it('gives a shade between two close colors one of them for its whole region, not blotches of both', () => {
     const NAVY: Rgb = [22, 33, 51]
     const CAB: Rgb = [69, 76, 93]
