@@ -634,6 +634,54 @@ and stems on the pot merged into it). Still life 97.51% with 4,050
 anchors to 3,976; benchmark 98.58% with 9,472 anchors to 9,392;
 `npm run score` is identical.
 
+**Three misses by a saucer: a notch, a two-tone stem, a lost vein (December 2026).**
+Judged by eye beside PerfectVector's trace, the still life had three faults
+within 80 px of each other, each from a different step.
+*The notch.* The saucer's rim ends against a dark leaf. An 8 px JPEG
+block's edge left the rim's first column inside the leaf a dark brown
+(#8a4c03). `splitFringes` shares out such a blend by brightness, but only
+between two fills that each go on, and the rim there was labelled tan and
+pink by turns; the specks pass then folded the column into the rim, which
+cut a notch one to two pixels deep into the leaf. `settleEdges` runs after
+the clean-up on lossy flat art: a pixel with another fill beside it (going
+on 3 px, its own 2 px past it, the two 32 apart in brightness) that lies
+within 0.4 of the way from that fill to its own is given to it. One pixel,
+once. Three guards came from what it broke first: at a junction with a
+third fill only a spur's tip moves (the #19 sample stacked two nodes at a
+junction), a pixel that holds its own fill together stays (1.1 px hairlines
+at a slant broke into 88 pieces), and elsewhere five of the eight around
+it must be its own (a straight stretch, not a line's end or the step of a
+slanted 2 px line). At 0.5 instead of 0.4 the still life lost 0.1 points.
+*The stem.* A 4 px stem between a dark leaf and a mid-green one was drawn
+in the art as a fade from one green to the other, and came out in two
+lengths with a straight cut. `settleStems` skipped it, because it measured
+how much of a thin part lies against any broad shape; it now asks that of
+each pair of colors, against broad shapes of those two colors only. Its
+pixels lay 0.445 of the way from dark to mid, a toss-up that went dark
+and merged the stem into the dark leaf: within 0.1 of halfway, the color
+more of its pixels were labelled wins (mid, as PerfectVector draws it).
+*The vein.* `mergeSlivers` keeps a sliver as a drawn line when it spans
+16 px and its host is 8 px wide on average. The leaf's average is brought
+down by the stems joined to it, and the vein spans 15: now 12 px, and
+either that average or the host going on 6 px either side of half the
+sliver's pixels (`liesWithin`).
+*Two things these exposed.* With the notch gone, a false gradient that had
+run from the leaf to the rim's end went too, and the end showed its label:
+red (#ef673b). `joinSameShade` now also joins two pieces that are both
+mislabelled, within 0.03, when each is nearer the other's shade than its
+own color, and a joined group takes the color its regions' shades lie
+nearest by area, not its largest member's (the red piece was the larger;
+tan is the nearer to both, and to the rim's true orange). And a vine stem
+ending on the tan shelf faded to brown: `shadings` called a boundary soft
+when the image stepped by under 0.4 of the two colors' difference, which
+for green and tan is 52 levels, more than a JPEG's blur leaves across a
+stem's end. A soft step is now also under 24 levels.
+Still life 97.51% with 3,976 anchors to 97.58% with 3,823; benchmark
+98.58% with 9,392 anchors to 98.59% with 9,220. `npm run score` moves by
+0.02 points or less on the badge and the fixtures, except the glossy icon
+(Illustration 2.23% to 2.29%, Logo 3.52% to 3.55% with one more path);
+`score:photos` not at all.
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside

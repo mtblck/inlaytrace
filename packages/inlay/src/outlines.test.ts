@@ -391,6 +391,76 @@ describe('the edges of those fixes', () => {
     expect(Math.abs(whole / (160 * 5) - 1)).toBeLessThan(0.05)
   })
 
+  it('joins two lengths of a strip that are both mislabelled, in the color nearer them both', () => {
+    // The rim again, on a palette that has a red too. Its longer length is a shade nearer the red and was labelled
+    // red, the shorter one tan; neither is its color, and they agree less closely than a mislabelled piece and the
+    // fill it belongs to, so they stayed two. Together they are nearer the tan.
+    const palette = ['#d97e3e', '#ef673b', '#d15c26', '#ffffff']
+    const img = flat(200, 120, (x, y) => {
+      const n = Math.round(6 * hash(x, y) - 3)
+      const noisy = (c: Rgb): Rgb => [c[0] + n, c[1] + n, c[2] + n]
+      if (x >= 10 && x < 60 && y >= 70 && y < 110) return noisy([217, 126, 62])
+      if (x >= 140 && x < 190 && y >= 70 && y < 110) return noisy([239, 103, 59])
+      if (y >= 20 && y < 26 && x >= 20 && x < 180) return noisy(x < 84 ? [231, 132, 70] : [243, 122, 68])
+      if (y >= 10 && y < 36 && x >= 10 && x < 190) return noisy([209, 92, 38])
+      return WHITE
+    })
+    const paths = pathsOf(traceInlay(img, 200, 120, { ...LOGO, speckle: 4, mode: 'palette', palette }))
+    // The tan square and the strip, whole; the red square alone.
+    const tan = paths.filter((p) => p.fill === '#d97e3e')
+    expect(tan).toHaveLength(2)
+    expect(paths.filter((p) => p.fill === '#ef673b')).toHaveLength(1)
+    const strip = tan.map((p) => area(p.d)).sort((a, b) => a - b)[0]
+    expect(Math.abs(strip / (160 * 6) - 1)).toBeLessThan(0.05)
+  })
+
+  it('keeps a short vein on a leaf whose stems make it thin on average', () => {
+    // A leaf with long thin stems joined to it is 7.7 px wide on average, and its vein spans 15 px: under both of
+    // the measures that told a drawn line from a smear, so the vein folded into the leaf.
+    const LEAF: Rgb = [102, 122, 44]
+    const VEIN: Rgb = [125, 149, 68]
+    const palette = ['#667a2c', '#7d9544', '#ffffff']
+    const img = flat(400, 400, (x, y) => {
+      const n = Math.round(6 * hash(x, y) - 3)
+      const noisy = (c: Rgb): Rgb => [c[0] + n, c[1] + n, c[2] + n]
+      // The vein: 2 px wide, on a diagonal through the leaf.
+      if (y >= 185 && y < 195 && x - y >= 9 && x - y < 11) return noisy(VEIN)
+      if (x >= 170 && x < 230 && y >= 170 && y < 230) return noisy(LEAF)
+      // Four stems, 3 px wide and 160 long, one from each side.
+      if ((y >= 199 && y < 202 && x >= 10 && x < 390) || (x >= 199 && x < 202 && y >= 10 && y < 390)) return noisy(LEAF)
+      return WHITE
+    })
+    const paths = pathsOf(traceInlay(img, 400, 400, { ...LOGO, speckle: 4, mode: 'palette', palette }))
+    const vein = paths.filter((p) => p.fill === '#7d9544')
+    expect(vein).toHaveLength(1)
+    expect(Math.abs(area(vein[0].d) / 20 - 1)).toBeLessThan(0.25)
+  })
+
+  it('gives a stem whose shade is a toss-up the color more of it was labelled', () => {
+    // A short stem between a dark leaf and a mid-green one: most of it a shade nearer the mid green, the rest dark.
+    // On the whole its pixels lie a little to the dark side of halfway, by less than noise moves them, and the whole
+    // stem went dark: one shape with the dark leaf.
+    const DARK: Rgb = [72, 96, 38]
+    const MID: Rgb = [102, 122, 44]
+    const palette = ['#486026', '#667a2c', '#ffffff']
+    const img = flat(200, 100, (x, y) => {
+      const n = Math.round(6 * hash(x, y) - 3)
+      const noisy = (c: Rgb): Rgb => [c[0] + n, c[1] + n, c[2] + n]
+      if (x >= 10 && x < 60 && y >= 20 && y < 80) return noisy(DARK)
+      if (x >= 110 && x < 160 && y >= 20 && y < 80) return noisy(MID)
+      if (x >= 60 && x < 110 && y >= 48 && y < 53) return noisy(x < 90 ? [93, 114, 42] : DARK)
+      return WHITE
+    })
+    const paths = pathsOf(traceInlay(img, 200, 100, { ...LOGO, speckle: 4, mode: 'palette', palette }))
+    const dark = paths.filter((p) => p.fill === '#486026')
+    const mid = paths.filter((p) => p.fill === '#667a2c')
+    // The dark leaf alone, and the mid-green one with the stem.
+    expect(dark).toHaveLength(1)
+    expect(mid).toHaveLength(1)
+    expect(Math.abs(area(dark[0].d) / (50 * 60) - 1)).toBeLessThan(0.01)
+    expect(Math.abs(area(mid[0].d) / (50 * 60 + 50 * 5) - 1)).toBeLessThan(0.01)
+  })
+
   it('draws a strip in one color where its shade is not in the palette', () => {
     // A saucer's rim is an orange the palette lacks, about as far from its tan as from its pink, lying on the saucer's
     // own darker orange. A JPEG leaves one end of it a little pinker, so that end was labelled pink and the rest tan.

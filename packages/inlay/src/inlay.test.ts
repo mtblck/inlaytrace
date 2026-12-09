@@ -8,7 +8,7 @@ import { fitChain, line, pointAt, snapLines, type Cubic } from './fit'
 import { parsePath, type Pt } from './path'
 import { gunzipSync } from 'fflate'
 import { SAMPLE_CAPS } from './fixtures/sample-caps'
-import { mergeLabels, otsu, toSvg, traceInlay } from './inlay'
+import { mergeLabels, otsu, settleEdges, toSvg, traceInlay } from './inlay'
 
 type Paint = (x: number, y: number) => [number, number, number, number?]
 
@@ -515,3 +515,61 @@ describe('edges between pixels', () => {
     for (const got of sides) expect(got).toBe(Math.round(got))
   })
 })
+
+describe('a JPEG edge pixel that clean-up left on the wrong side', () => {
+  // A dark leaf (0), a tan rim (1) and paper (2), as labelled after clean-up.
+  const colors = ['#486026', '#d97e3e', '#ffffff']
+  const drawn = [true, true, true]
+  const LEAF = [72, 96, 38]
+  const TAN = [217, 126, 62]
+  const PAPER = [255, 255, 255]
+  const map = (w: number, h: number, label: (x: number, y: number) => number, paint: (x: number, y: number, l: number) => number[]) => {
+    const labels = new Int32Array(w * h)
+    const rgba = new Uint8Array(w * h * 4)
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const l = label(x, y)
+        labels[y * w + x] = l
+        rgba.set([...paint(x, y, l), 255], (y * w + x) * 4)
+      }
+    return { labels, rgba }
+  }
+  const fills = [LEAF, TAN, PAPER]
+
+  it('goes to the fill it is as dark as', () => {
+    // The rim's first column is a dark brown, labelled like the rim: it cut one pixel into the leaf.
+    const { labels, rgba } = map(24, 16, (x) => (x < 10 ? 0 : 1), (x, _y, l) => (x === 10 ? [138, 76, 3] : fills[l]))
+    settleEdges(labels, rgba, 24, 16, colors, drawn)
+    for (let y = 3; y < 13; y++) {
+      expect(labels[y * 24 + 10]).toBe(0)
+      expect(labels[y * 24 + 11]).toBe(1)
+    }
+  })
+
+  it('stays where it is as bright as its own fill, or halfway', () => {
+    const { labels, rgba } = map(24, 16, (x) => (x < 10 ? 0 : 1), (x, _y, l) => (x === 10 ? [150, 110, 50] : fills[l]))
+    const before = labels.slice()
+    settleEdges(labels, rgba, 24, 16, colors, drawn)
+    expect(labels).toEqual(before)
+  })
+
+  it('leaves a thin line its pixels, however dark the fill beside it makes them', () => {
+    // A tan line 2 px wide at a steep slant on the leaf, every pixel of it darkened.
+    const on = (x: number, y: number) => x - Math.floor(y / 3) >= 8 && x - Math.floor(y / 3) < 10
+    const { labels, rgba } = map(24, 18, (x, y) => (on(x, y) ? 1 : 0), (_x, _y, l) => (l === 1 ? [138, 76, 3] : LEAF))
+    const before = labels.slice()
+    settleEdges(labels, rgba, 24, 18, colors, drawn)
+    expect(labels).toEqual(before)
+  })
+
+  it('stays at a corner where a third fill meets the two, unless it is a spur\'s tip', () => {
+    // The rim ends against the leaf with paper above it: its dark corner pixel stays, where moving it would put a
+    // jog in the junction; a one-pixel spur of the leaf poking along the rim's lower edge goes.
+    const label = (x: number, y: number) => (y < 6 ? 2 : x < 10 || (x === 10 && y === 12) ? 0 : y < 12 ? 1 : 2)
+    const { labels, rgba } = map(24, 18, label, (x, y, l) => (x === 10 && y === 6 ? [138, 76, 3] : x === 10 && y === 12 ? [250, 250, 250] : fills[l]))
+    settleEdges(labels, rgba, 24, 18, colors, drawn)
+    expect(labels[6 * 24 + 10]).toBe(1)
+    expect(labels[12 * 24 + 10]).toBe(2)
+  })
+})
+

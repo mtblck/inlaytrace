@@ -240,6 +240,32 @@ describe('bands of one shade', () => {
   }
   const regions = (label: (x: number, y: number) => number) => Int32Array.from({ length: W * H }, (_, i) => label(i % W, Math.floor(i / W)))
 
+  it('are no gradient where a stem ends on a shelf of another color, however a JPEG blurs its end', () => {
+    // A green stem, itself shaded along its length, ends on a tan shelf (lit a little toward its far edge), and its
+    // last pixels fade into the tan.
+    // Measured against how far apart green and tan are, that fade passed for a soft boundary: stem and shelf were
+    // fitted as one shade, and the stem's lower end was drawn brown.
+    const TOP: Rgb = [84, 104, 36]
+    const LOW: Rgb = [118, 138, 52]
+    const TAN: Rgb = [217, 126, 62]
+    const LIT: Rgb = [237, 146, 76]
+    const stem = (x: number, y: number) => x >= 54 && x < 66 && y >= 70 && y < 140
+    const shelf = (x: number, y: number) => x >= 44 && x < 76 && y >= 140 && y < 156
+    const w = 120
+    const h = 200
+    const px = image(w, h, (x, y) => {
+      // A JPEG's noise on both, a few levels either way.
+      const n = ((Math.floor(x) * 7 + Math.floor(y) * 13) % 9) - 4
+      const noisy = (c: Rgb): Rgb => [c[0] + n, c[1] + n, c[2] + n]
+      const green = mix(TOP, LOW, (y - 70) / 60)
+      if (stem(x, y)) return noisy(mix(green, TAN, (y - 132) / 9))
+      return shelf(x, y) ? noisy(mix(TAN, LIT, (y - 140) / 16)) : WHITE
+    })
+    const comp = Int32Array.from({ length: w * h }, (_, i) => (stem(i % w, Math.floor(i / w)) ? 1 : shelf(i % w, Math.floor(i / w)) ? 2 : 0))
+    const colors = means(px, comp, 3)
+    expect(shadings(px, w, h, comp, 3, (id) => colors[id])).toEqual([])
+  })
+
   it('are one gradient though their seam runs along the rim for a stretch', () => {
     // The left band reaches 20 px into the right one along the top row: those cracks step to the white above.
     const px = image(W, H, (x, y) => (inside(x, y) ? ramp(x) : WHITE))

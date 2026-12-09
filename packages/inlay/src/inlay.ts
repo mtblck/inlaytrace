@@ -276,6 +276,8 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   if (labs && !o.pixels) mergeSlivers(labels, w, h, labs, o.lines)
   // A piece given the wrong one of two colours joins the region beside it that is the same shade.
   if (clean) joinSameShade(labels, rgba, w, h, colors, drawn)
+  // A JPEG's edge pixel that clean-up left on the wrong side: to the fill it is as bright as.
+  if (clean && !exact) settleEdges(labels, rgba, w, h, colors, drawn, o.lines)
   const lines = o.mode === 'palette' && o.strokes && labs && !o.pixels ? strokesOf(rgba, labels, w, h, colors, labs, drawn, o) : []
 
   yield { stage: 'regions', done: 0 }
@@ -1492,8 +1494,14 @@ const STEM_PAIR = 0.1
 const STEM_WIDEST = 8
 /** It holds at least this many pixels of each colour: fewer is an edge's fringe, which `splitFringes` and the specks pass see to. */
 const STEM_MIN = 8
-/** And no more than this share of it lies against a thick part: a strip along a broad shape's rim is thin and long too, but it is that shape's shading, not a stroke. */
+/**
+ * And no more than this share of the two colors' pixels in it lies against a broad shape of either: a strip along a
+ * broad shape's rim is thin and long too, but it is that shape's shading, not a stroke. (A broad shape of some other
+ * color beside it says nothing: a stem crossing a pot lies against the pot all along.)
+ */
 const STEM_TOUCH = 0.15
+/** A stroke whose pixels lie on the whole within this of halfway between the two (0–1) takes the one more of them were labelled. */
+const STEM_EVEN = 0.1
 
 /**
  * A thin stroke in a shade between two palette colours takes one of them, end to end. A vine's stems (#506827 fading
@@ -1535,22 +1543,14 @@ function settleStems(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: 
   for (let i = 0; i < n; i++) if (!thin[i]) inks[i] = VOID
   const parts = components(inks, w, h, (l) => l >= 0)
   const np = parts.compArea.length
-  // Each part's pixels of each colour, and how much of it lies against a thick part.
+  // Each part's pixels of each colour.
   const held = new Int32Array(np * nc)
-  const touch = new Int32Array(np)
-  for (let i = 0; i < n; i++) {
-    const c = parts.comp[i]
-    if (c === VOID) continue
-    held[c * nc + labels[i]]++
-    const x = i % w
-    if ((x > 0 && thick[i - 1]) || (x < w - 1 && thick[i + 1]) || (i >= w && thick[i - w]) || (i + w < n && thick[i + w])) touch[c]++
-  }
+  for (let i = 0; i < n; i++) if (parts.comp[i] !== VOID) held[parts.comp[i] * nc + labels[i]]++
   // The parts that hold two close colours, with their pixels.
   const shared = new Int32Array(np).fill(-1)
   let ns = 0
   let total = 0
   for (let c = 0; c < np; c++) {
-    if (touch[c] > STEM_TOUCH * parts.compArea[c]) continue
     let two = false
     for (let a = 0; a < nc && !two; a++) if (held[c * nc + a] >= STEM_MIN) for (let b = a + 1; b < nc && !two; b++) if (held[c * nc + b] >= STEM_MIN && close(a, b)) two = true
     if (!two) continue
@@ -1578,6 +1578,18 @@ function settleStems(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: 
         const lb = labs[b]!
         const ab = [lb[0] - la[0], lb[1] - la[1], lb[2] - la[2]]
         const apart = dist(la, lb)
+        // Lying against a broad shape of either color along too much of their length: that shape's rim, not a stroke.
+        let both = 0
+        let against = 0
+        const broad = (i: number) => thick[i] && (labels[i] === a || labels[i] === b)
+        for (let j = start[k]; j < start[k + 1]; j++) {
+          const i = pixels[j]
+          if (labels[i] !== a && labels[i] !== b) continue
+          both++
+          const x = i % w
+          if ((x > 0 && broad(i - 1)) || (x < w - 1 && broad(i + 1)) || (i >= w && broad(i - w)) || (i + w < n && broad(i + w))) against++
+        }
+        if (against > STEM_TOUCH * both) continue
         let along = 0
         let voters = 0
         for (let j = start[k]; j < start[k + 1]; j++) {
@@ -1590,7 +1602,9 @@ function settleStems(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: 
           const t = (p0 * ab[0] + p1 * ab[1] + p2 * ab[2]) / (apart * apart)
           if (p0 * p0 + p1 * p1 + p2 * p2 - t * t * apart * apart < (BETWEEN * apart) ** 2) (along += t), voters++
         }
-        const to = (voters ? along <= voters / 2 : held[c * nc + a] >= held[c * nc + b]) ? a : b
+        // A shade near the middle is a toss-up: then the color more of its pixels were given.
+        const even = !voters || Math.abs(along / voters - 0.5) < STEM_EVEN
+        const to = (even ? held[c * nc + a] >= held[c * nc + b] : along <= voters / 2) ? a : b
         const from = to === a ? b : a
         for (let j = start[k]; j < start[k + 1]; j++) if (labels[pixels[j]] === from) labels[pixels[j]] = to
         held[c * nc + to] += held[c * nc + from]
@@ -1601,21 +1615,26 @@ function settleStems(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: 
 
 /** A region's own shade is read from this many pixels or more. */
 const SHADE_AREA = 16
-/** A region is mislabelled when its shade lies this far (OKLab) from the palette colour it was given. */
+/** A region is mislabelled when its shade lies this far (OKLab) from the palette color it was given. */
 const SHADE_OFF = 0.025
-/** Two regions are the same shade within this: under the closest two palette colours can be (`CLOSER` in palette.ts), so a ramp's bands stay apart. */
+/** Two regions are the same shade within this: under the closest two palette colors can be (`CLOSER` in palette.ts), so a ramp's bands stay apart. */
 const SHADE_SAME = 0.02
+/** Or within this, where both are mislabelled and each lies nearer the other's shade than its own color. */
+const SHADE_BOTH = 0.03
 /** And they share an edge at least this many pixels long. */
 const SHADE_EDGE = 4
 
 /**
- * A region drawn in a shade the palette lacks is labelled with the nearest colours, and noise decides which: one
- * length of it one colour, the next another. A saucer's orange rim (#f08238, a strip 4 px wide and too small to be
+ * A region drawn in a shade the palette lacks is labelled with the nearest colors, and noise decides which: one
+ * length of it one color, the next another. A saucer's orange rim (#f08238, a strip 4 px wide and too small to be
  * picked) lay 0.045 from both a tan and a pink, and came out tan with a pink end; a thin branch between two greens
  * came out in pieces of both. The pixels say they are one thing: a region whose own shade (the mean of its inner
- * pixels) is SHADE_OFF or more from its colour, and within SHADE_SAME of a larger region's beside it, joins that
- * region. Joined regions take the colour of the largest among them. A ramp's bands each lie near their own colour,
- * so they stay. Flat art only.
+ * pixels) is SHADE_OFF or more from its color, and within SHADE_SAME of a larger region's beside it, joins that
+ * region. Two pieces of it that are both mislabelled (the same rim's far end, 0.033 from a red and 0.025 from the
+ * tan length beside it) agree less closely, each being a small sample: they join within SHADE_BOTH when each is
+ * nearer the other's shade than its own color. Joined regions take the one of their colors that their shades lie
+ * nearest, each weighed by its area (the red end was the larger piece, and tan the nearer color to both). A ramp's
+ * bands each lie near their own color, so they stay. Flat art only.
  */
 function joinSameShade(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[]) {
   const n = w * h
@@ -1682,12 +1701,13 @@ function joinSameShade(labels: Int32Array, rgba: ArrayLike<number>, w: number, h
     const l = shade[large]
     if (!off[small] || !s || !l || compLabel[small] === compLabel[large]) continue
     const d = dist(s, l)
-    if (d < SHADE_SAME && d < nearest[small]) {
+    const both = off[large] && d < SHADE_BOTH && d < dist(s, labs[compLabel[small]]!) && d < dist(l, labs[compLabel[large]]!)
+    if ((d < SHADE_SAME || both) && d < nearest[small]) {
       nearest[small] = d
       into[small] = large
     }
   }
-  // Joined regions are one group, in the colour of its largest.
+  // Joined regions are one group, in the one of its colors that its regions' shades lie nearest.
   const group = Array.from({ length: nc }, (_, c) => c)
   const root = (c: number) => {
     while (group[c] !== c) c = group[c]
@@ -1699,16 +1719,32 @@ function joinSameShade(labels: Int32Array, rgba: ArrayLike<number>, w: number, h
       const b = root(into[c])
       if (a !== b) group[a] = b
     }
-  const largest = new Int32Array(nc)
-  const takes = new Int32Array(nc).fill(-1)
+  const members = new Map<number, number[]>()
   for (let c = 0; c < nc; c++) {
     const r = root(c)
-    if (compArea[c] > largest[r]) {
-      largest[r] = compArea[c]
-      takes[r] = compLabel[c]
+    if (r === c && into[c] < 0) continue
+    const list = members.get(r)
+    if (list) list.push(c)
+    else members.set(r, [c])
+  }
+  const takes = new Map<number, number>()
+  for (const [r, list] of members) {
+    if (!list.includes(r)) list.push(r)
+    let best = Infinity
+    for (const m of list) {
+      const lab = labs[compLabel[m]]
+      if (!lab) continue
+      let cost = 0
+      for (const k of list) if (shade[k]) cost += compArea[k] * dist(shade[k]!, lab)
+      if (cost < best) (best = cost), takes.set(r, compLabel[m])
     }
   }
-  for (let i = 0; i < n; i++) if (comp[i] !== VOID) labels[i] = takes[root(comp[i])]
+  if (!takes.size) return
+  for (let i = 0; i < n; i++) {
+    if (comp[i] === VOID) continue
+    const to = takes.get(root(comp[i]))
+    if (to !== undefined) labels[i] = to
+  }
 }
 
 /** A piece of one of a close pair's colours counts as a fill of its own from this many pixels: smaller, its mean says little. */
@@ -1873,6 +1909,72 @@ function splitFringes(labels: Int32Array, rgba: ArrayLike<number>, w: number, h:
         }
       }
       if (best >= 0) labels[i] = best
+    }
+}
+
+/** An edge pixel moves across when it lies no further than this (0–1) of the way in brightness from the fill beside it to its own. */
+const EDGE_NEAR = 0.4
+/** The fill it moves to goes on this many pixels from it, and its own this many past it: an edge between two fills, not a thin line's side. */
+const EDGE_INTO = 3
+const EDGE_OWN = 2
+/** And five of the eight around it are its own: a straight stretch of edge, not a corner, a line's end or the step of a slanted line two pixels wide. */
+const EDGE_AROUND = 5
+
+/**
+ * JPEGs: the last pixel of an edge goes to the fill it is as bright as. `splitFringes` shares out a blend that got a
+ * third color; a blend labelled as one of the two fills themselves, or a piece of fringe that the specks pass folded
+ * whole into the fill of nearer color, stays where it fell. A saucer's rim (4 px, orange) ended against a dark
+ * leaf: an 8 px block's edge left one column inside the leaf brownish, labelled like the rim, and the rim cut a
+ * notch one to two pixels deep into the leaf's edge. After the clean-up, where a pixel has another fill beside it
+ * that goes on EDGE_INTO pixels and its own goes on EDGE_OWN past it, the two FRINGE_CONTRAST apart in brightness,
+ * and the pixel lies within EDGE_NEAR of the way from the other fill to its own, it is the other's. One pixel, once:
+ * the fitted edge is then read between pixels as before.
+ * Not painted lines marked in `lines`, and not images saved without loss.
+ */
+export function settleEdges(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], lines?: ArrayLike<number>) {
+  const light = colors.map((c, l) => {
+    if (!c || !drawn[l]) return -1
+    const [r, g, b] = hexToRgb(c)
+    return 0.299 * r + 0.587 * g + 0.114 * b
+  })
+  const from = labels.slice()
+  // The eight around a pixel, in a ring: each beside the next.
+  const AROUND = [-w - 1, -w, -w + 1, 1, w + 1, w, w - 1, -1]
+  for (let y = EDGE_INTO; y < h - EDGE_INTO; y++)
+    for (let x = EDGE_INTO; x < w - EDGE_INTO; x++) {
+      const i = y * w + x
+      const own = from[i]
+      if (light[own] < 0 || lines?.[i]) continue
+      for (const d of [1, -1, w, -w]) {
+        const other = from[i - d]
+        if (other === own || light[other] < 0 || Math.abs(light[other] - light[own]) < FRINGE_CONTRAST) continue
+        let goesOn = true
+        for (let k = 2; k <= EDGE_INTO && goesOn; k++) if (from[i - k * d] !== other) goesOn = false
+        for (let k = 1; k <= EDGE_OWN && goesOn; k++) if (from[i + k * d] !== own) goesOn = false
+        if (!goesOn) continue
+        // Where a third fill meets the two, the pixel is at their junction, and moving it puts a jog there: only a spur's
+        // tip goes. Elsewhere, only a pixel on a straight stretch of the edge.
+        let third = false
+        let around = 0
+        for (const q of AROUND) {
+          if (from[i + q] === own) around++
+          else if (from[i + q] !== other) third = true
+        }
+        if (third ? +(from[i - 1] === own) + +(from[i + 1] === own) + +(from[i - w] === own) + +(from[i + w] === own) > 1 : around < EDGE_AROUND) continue
+        // Its own fill stays in one piece without it: a thin line's pixel, which holds the line together, does not go.
+        let runs = 0
+        for (let k = 0; k < 8; k++) {
+          if (from[i + AROUND[k]] !== own || from[i + AROUND[(k + 7) % 8]] === own) continue
+          // A run of its own starts here; one that is a lone corner touches the pixel at a point only.
+          if (k % 2 === 1 || from[i + AROUND[(k + 1) % 8]] === own) runs++
+        }
+        if (runs > 1) continue
+        const p = 0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2]
+        if ((p - light[other]) / (light[own] - light[other]) < EDGE_NEAR) {
+          labels[i] = other
+          break
+        }
+      }
     }
 }
 
@@ -2314,10 +2416,36 @@ function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: numb
 const SLIVER_WIDTH = 2
 /** A sliver joins a neighbour only this close in colour (OKLab): two shades of one ink (0.08–0.11 apart), not a grey hairline on white (#d4d4d4 is 0.13 from it). */
 const SLIVER_DISTANCE = 0.12
-/** A sliver with one neighbour all round is a line drawn on that shape when it spans this many px (bounding-box diagonal)… */
-const DRAWN_SPAN = 16
-/** …and the shape is this wide on average (2 × area / perimeter, px): a letter's stem, which a smear splits down the middle, is 3–4. */
+/** A sliver with one neighbour all round is a line drawn on that shape when it spans this many px (bounding-box diagonal: a leaf's short vein was 15)… */
+const DRAWN_SPAN = 12
+/** …and the shape is this wide on average (2 × area / perimeter, px): a letter's stem, which a smear splits down the middle, is 3–4… */
 const DRAWN_ON = 8
+/** …or, where thin parts joined to the shape bring that average down (a leaf with its stems), goes on this many px either side of the sliver. */
+const DRAWN_BESIDE = 6
+
+/**
+ * Whether the host goes on DRAWN_BESIDE px either side of a sliver (left and right of it, or above and below) at half
+ * its pixels or more: the sliver lies in the broad of the shape, whatever the shape's thin parts elsewhere.
+ */
+function liesWithin(comp: Int32Array, w: number, h: number, id: number, host: number, x0: number, x1: number, y0: number, y1: number) {
+  let all = 0
+  let broad = 0
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
+      if (comp[y * w + x] !== id) continue
+      all++
+      // Past the sliver's own pixels that way, then the host all the way.
+      const run = (dx: number, dy: number) => {
+        let px = x + dx
+        let py = y + dy
+        while (px >= 0 && py >= 0 && px < w && py < h && comp[py * w + px] === id) (px += dx), (py += dy)
+        for (let k = 0; k < DRAWN_BESIDE; k++, px += dx, py += dy) if (px < 0 || py < 0 || px >= w || py >= h || comp[py * w + px] !== host) return false
+        return true
+      }
+      if ((run(-1, 0) && run(1, 0)) || (run(0, -1) && run(0, 1))) broad++
+    }
+  return 2 * broad >= all
+}
 /** A painted line's piece spans this many px (bounding-box diagonal) before it is kept from folding into a shape. */
 const LINE_PIECE_SPAN = 16
 
@@ -2400,7 +2528,7 @@ function mergeSlivers(labels: Int32Array, w: number, h: number, labs: (Rgb | nul
       // A long sliver inside one broad shape is a line drawn on it (a leaf's vein), not a smear of its edge.
       if (sliver && !line && near.size === 1) {
         const host = near.values().next().value!
-        if (hypot2(bx1[id] - bx0[id], by1[id] - by0[id]) >= DRAWN_SPAN && (2 * compArea[host]) / perimeter[host] >= DRAWN_ON) continue
+        if (hypot2(bx1[id] - bx0[id], by1[id] - by0[id]) >= DRAWN_SPAN && ((2 * compArea[host]) / perimeter[host] >= DRAWN_ON || liesWithin(comp, w, h, id, host, bx0[id], bx1[id], by0[id], by1[id]))) continue
       }
       // The neighbour of nearest colour that `ok` accepts, within SLIVER_DISTANCE.
       const nearest = (ok: (n: number) => boolean) => {
