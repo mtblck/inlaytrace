@@ -819,7 +819,9 @@ is two pixels of one shade, and 6% of it passed. So in a picture enlarged
 measured two pixels apart there: the three blends are 2 to 3% solid and go.
 The same trace has 24,800 shapes and the riders' eyes, brows and mouths.
 Pictures traced at their own size, and so `npm run score` and the benchmark,
-do not change.
+do not change. With that, the app's fine detail enlarges up to 3200 px
+instead of 2048 (`FINE_EDGE`), so this poster gets its full 2×: about 37 s
+against 13 s, and 3.0 MB against 1.7 MB before export.
 
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst

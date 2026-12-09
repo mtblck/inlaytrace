@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coverColours, inColor } from './image'
+import { coverColours, inColor, traceScale } from './image'
 
 /** A 96 × 96 image from a colour per pixel. */
 function image(colour: (x: number, y: number) => [number, number, number]) {
@@ -44,5 +44,20 @@ describe('inColor (Lines only starts on for an image in color)', () => {
   it('leaves transparent pixels out, and is off for a fully transparent image', () => {
     expect(inColor(px([[200, 100, 50, 0], 900], [[0, 0, 0, 255], 100]))).toBe(false)
     expect(inColor(px([[200, 100, 50, 0], 100]))).toBe(false)
+  })
+})
+
+describe('traceScale', () => {
+  it('enlarges a mid-size image a full 2× for fine detail, up to 3200 px', () => {
+    // A 1073 × 1600 poster: its own size without fine detail, 2× with it (not the 1.28× a 2048 px cap gave).
+    expect(traceScale(1600, 2048)).toBe(1)
+    expect(traceScale(1600, 2048, true, true)).toBe(2)
+    expect(traceScale(2000, 2048, true, true)).toBe(1.6)
+    // At the cap or past it, and for pixel art, nothing is enlarged.
+    expect(traceScale(2048, 2048, true, true)).toBe(1)
+    expect(traceScale(4096, 2048, true, true)).toBe(0.5)
+    expect(traceScale(1600, 4096, false, true)).toBe(1)
+    // Small images are enlarged to 1024 px either way.
+    expect(traceScale(256, 2048, true, true)).toBe(4)
   })
 })
