@@ -34,6 +34,12 @@ export type GradientTransform = [number, number, number, number, number, number]
 
 /** A boundary is soft when the image changes by less than this share of its two colours' difference across it. */
 const SOFT = 0.4
+/**
+ * …and by less than this (RGB levels), however far apart the colors: a ramp's neighboring bands are close, so its
+ * steps are small. A green stem ending on a tan shelf, 130 apart, was allowed a step of 52, which a JPEG's blur across
+ * the stem's 6 px end stays under: the two were fitted as one shade and the stem faded to brown.
+ */
+const SOFT_MOST = 24
 /** …or by less than this (RGB levels), however alike the colours: JPEG noise alone moves a pixel about this much. */
 const SOFT_NOISE = 10
 /** Pixels either side of a crack whose step is measured: three pixels apart, so anti-aliasing counts as a hard edge. */
@@ -106,7 +112,8 @@ export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: In
   const rgb = (i: number): Rgb => [rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]]
   const d3 = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
   const colors = Array.from({ length: regions }, (_, id) => colorOf(id))
-  const { step, count, soft } = steps(rgba, w, h, comp, regions, (a, b) => Math.max(SOFT * d3(colors[a], colors[b]), SOFT_NOISE))
+  const softStep = (a: number, b: number) => Math.max(Math.min(SOFT * d3(colors[a], colors[b]), SOFT_MOST), SOFT_NOISE)
+  const { step, count, soft } = steps(rgba, w, h, comp, regions, (a, b) => softStep(a, b))
   // Two readings of "soft": the boundary's mean step, and a share of its cracks one by one. The mean is thrown
   // by cracks that run along the shade's rim or a letter's (two bands meeting in a notch at the edge step all
   // the way to the background there), which cut a pill's gradient in three; the count is thrown by a
@@ -119,7 +126,7 @@ export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: In
       const a = Math.floor(key / regions)
       const b = key % regions
       if (n < SOFT_MIN || !open(a) || !open(b)) continue
-      if (step.get(key)! >= n * Math.max(SOFT * d3(colors[a], colors[b]), SOFT_NOISE) && (soft.get(key) ?? 0) < share * n) continue
+      if (step.get(key)! >= n * softStep(a, b) && (soft.get(key) ?? 0) < share * n) continue
       parent[find(a)] = find(b)
     }
     return find
