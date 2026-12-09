@@ -194,6 +194,28 @@ describe('the edges of those fixes', () => {
     expect(peakPalette(ramp, 8, { width: 200 }).length).toBe(5)
   })
 
+  it('picks a fill closer than a close fill when it is a peak of its own', () => {
+    // A still life's light leaves, 0.035 from its stems' green: drawn in the stems' bluer green until picked.
+    const STEM: Rgb = [125, 149, 68]
+    const LEAF: Rgb = [140, 154, 53]
+    const DARK: Rgb = [45, 77, 41]
+    const noisy = (c: Rgb, x: number, y: number): Rgb => {
+      const n = Math.round(4 * hash(x, y) - 2)
+      return [c[0] + n, c[1] + n, c[2] + n]
+    }
+    const two = flat(200, 200, (x, y) => (x < 10 || x >= 190 || y < 10 || y >= 190 ? WHITE : y < 70 ? DARK : noisy(y < 130 ? STEM : LEAF, x, y)))
+    const picked = peakPalette(two, 8, { width: 200 })
+    expect(picked.some((c) => near(c, STEM, 0.012)) && picked.some((c) => near(c, LEAF, 0.012))).toBe(true)
+    // One fill whose noise spreads as far has no valley in it, and stays one color.
+    const one = flat(200, 200, (x, y) => {
+      if (x < 10 || x >= 190 || y < 10 || y >= 190) return WHITE
+      if (y < 70) return DARK
+      const t = hash(x, y)
+      return [0, 1, 2].map((k) => Math.round(STEM[k] + (LEAF[k] - STEM[k]) * t)) as Rgb
+    })
+    expect(peakPalette(one, 8, { width: 200 }).length).toBe(3)
+  })
+
   it('gives a shade between two close colors one of them for its whole region, not blotches of both', () => {
     const NAVY: Rgb = [22, 33, 51]
     const CAB: Rgb = [69, 76, 93]

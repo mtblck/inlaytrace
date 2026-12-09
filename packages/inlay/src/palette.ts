@@ -114,6 +114,9 @@ export function peakPalette(
   const inner = width ? Math.min(opaque, Math.max(0, width - 2) * Math.max(0, rgba.length / 4 / width - 2)) : 0
   if (flat && flat.total >= FLAT_ART * inner && picked.length < maxColors)
     picked.push(...closeFills(flat, opaque, picked, maxColors - picked.length, minDistance / 2, Math.max(minShare, CLOSE_MIN_SHARE)))
+  // And closer ones still, where each is a peak of its own (see CLOSER).
+  if (flat && flat.total >= FLAT_ART * inner && picked.length < maxColors)
+    picked.push(...closeFills(flat, opaque, picked, maxColors - picked.length, CLOSER, Math.max(minShare, CLOSE_MIN_SHARE), minDistance / 2))
   if (flat && picked.length < maxColors) picked.push(...flatTints(flat, opaque, picked, maxColors - picked.length, minTint, minFlat))
   return picked.map((p) => toHex(p.rgb))
 }
@@ -352,8 +355,17 @@ const RAMP_TOLERANCE = 0.012
 /** A spot on a ramp's line is a fill of its own if the flat pixels halfway to each end (within PEAK_REACH, OKLab) are under this share of its own. */
 const VALLEY = 0.5
 const PEAK_REACH = 0.015
+/**
+ * Closer fills: a second round of close fills at this radius (OKLab), each kept only if the flat pixels halfway to
+ * the nearest colour picked are under VALLEY of either's own. A still life's light leaves (#8c9a35, 1.6% of it)
+ * were 0.035 from its stems' green, just inside a close fill's reach, and traced in the stems' bluer green with
+ * their shaded halves in blotches; a lighthouse's two reds are 0.02 apart. Noise inside one fill has no valley.
+ */
+const CLOSER = 0.02
 
-function closeFills(flat: Histogram, opaque: number, picked: { lab: Rgb; rgb: Rgb }[], room: number, radius: number, minShare: number) {
+function closeFills(flat: Histogram, opaque: number, picked: { lab: Rgb; rgb: Rgb }[], room: number, radius: number, minShare: number, wider = 0) {
+  // A closer round (see CLOSER) looks for ramps as far as the round before it did.
+  const parted = wider > 0
   const bins = flat.keys.map((key) => {
     const rgb = flat.mean(key)
     return { key, n: flat.n[key], flat: 0, rgb, lab: oklab(rgb), weight: 0, flatWeight: 0, peak: true }
@@ -380,19 +392,28 @@ function closeFills(flat: Histogram, opaque: number, picked: { lab: Rgb; rgb: Rg
     const rgb: Rgb = [sum[0] / n, sum[1] / n, sum[2] / n]
     const lab = oklab(rgb)
     // The spot's mean can fall back inside a picked colour's reach (spots needn't be round), or be a ramp's shade.
-    const ramp = inRamp(rgb, lab, all, RAMP_TOLERANCE, RAMP_SPAN * radius)
+    const ramp = inRamp(rgb, lab, all, RAMP_TOLERANCE, RAMP_SPAN * Math.max(radius, wider))
     // A ramp has every shade between its ends, about as much of each. A fill that only happens to lie on the line
     // between two others stands alone: halfway to either there is next to nothing. An olive leaf between a
     // light green and a dark green one (2% of a still life) was passed over as their ramp, and traced in
     // blotches of both.
-    const flatAt = (c: Rgb) => {
+    const flatAt = (c: Rgb, reach = PEAK_REACH) => {
       const at = oklab(c)
       let n = 0
-      for (const b of bins) if (distance(b.lab, at) <= PEAK_REACH) n += b.n
+      for (const b of bins) if (distance(b.lab, at) <= reach) n += b.n
       return n
     }
     const alone = ramp && ramp.every((end) => flatAt([0, 1, 2].map((k) => (end[k] + rgb[k]) / 2) as Rgb) < VALLEY * flatAt(rgb))
-    if ((ramp && !alone) || !all.every((p) => distance(p.lab, lab) > radius)) for (const o of spot) passed.add(o.key)
+    // Closer than a close fill: only with a valley between it and the nearest colour picked, each end counted
+    // within a quarter of the way to the other.
+    let own = true
+    if (parted) {
+      let nearest = all[0]
+      for (const p of all) if (distance(p.lab, lab) < distance(nearest.lab, lab)) nearest = p
+      const reach = distance(nearest.lab, lab) / 4
+      own = flatAt([0, 1, 2].map((k) => (nearest.rgb[k] + rgb[k]) / 2) as Rgb, reach) < VALLEY * Math.min(flatAt(rgb, reach), flatAt(nearest.rgb, reach))
+    }
+    if (!own || (ramp && !alone) || !all.every((p) => distance(p.lab, lab) > radius)) for (const o of spot) passed.add(o.key)
     else out.push({ rgb, lab })
   }
   return out

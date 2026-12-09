@@ -534,6 +534,25 @@ and sat 2 px inside its outline; at 32 its edge is smooth and in place,
 with `npm run score` unchanged to the digit and the benchmark at 98.56%
 with 9,391 anchors (still life 97.41 to 97.38).
 
+**Closer fills, when each is a peak of its own (December 2026).** The
+still life's light leaves (#8c9a35, 1.6% of the image) were drawn in its
+stems' bluer green (#7d9544): 0.035 apart, just inside a close fill's
+reach, so the leaves' color was never a candidate. `peakPalette` now runs
+`closeFills` a second time at `CLOSER = 0.02`, and a color found there is
+kept only if there is a valley between it and the nearest color picked:
+the flat pixels halfway are under half of either's own, each counted
+within a quarter of the way to the other. JPEG noise inside one fill has
+no valley; nor has a ramp, which this round looks for as widely as the
+first did (with the narrower span a clean ramp gained a shade). Still
+life 97.38 to 97.44% with 4,058 anchors to 4,136; the lighthouse gains
+its second red (0.02 from the first) and 107 anchors at the same 99.28%;
+benchmark 98.56 to 98.57% with 9,576 anchors. `npm run score` moves one
+row by 0.01 and `score:photos` not at all. On the still life the light
+leaf now comes out as one soft shade with a midrib where the drawing has
+two flat halves (the darker half, #758328, has too few flat pixels to be
+picked), and a faint patch on the pot settles to the shadow's brown where
+it was the pot's orange with flecks: it lies halfway between the two.
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside
