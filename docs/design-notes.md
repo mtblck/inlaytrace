@@ -553,6 +553,20 @@ two flat halves (the darker half, #758328, has too few flat pixels to be
 picked), and a faint patch on the pot settles to the shadow's brown where
 it was the pot's orange with flecks: it lies halfway between the two.
 
+**A blotched patch asks only the pixels that are one of the two (December
+2026).** The second green above put a solid brown wedge on the still
+life's pot: a patch between two stems, the pot's own color (#d15c26)
+crossed by faint olive strokes and blotched by the JPEG, took the color
+of the shadow under the rim (#b55a23). `settleClosePairs` gave such a
+patch whichever color lay nearer its mean, and the strokes and the stems'
+soft edges, which are neither color, pulled the mean past halfway. Each
+pixel now says where it lies from one color to the other, and only pixels
+within `BETWEEN = 0.5` of the pair's distance from the line between them
+are asked. Flat art only; a photo's clusters are settled by the mean as
+before. Still life 97.44 to 97.45% with 4,136 anchors to 4,091; benchmark
+98.57% with 9,576 anchors to 9,528; `npm run score` and `score:photos`
+identical.
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside

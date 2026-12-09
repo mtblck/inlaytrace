@@ -257,6 +257,28 @@ describe('the edges of those fixes', () => {
     expect(paths.length).toBeLessThanOrEqual(5)
   })
 
+  it('leaves a patch its color where faint strokes cross it and soft edges close it in', () => {
+    // A patch of a pot between green stems with soft edges, crossed by faint olive strokes. The strokes and the edges'
+    // blends are neither the pot's color nor its shadow's, but their mean with the pot lay nearer the shadow, and the
+    // whole patch turned brown.
+    const POT: Rgb = [209, 92, 38]
+    const GHOST: Rgb = [172, 120, 42]
+    const STEM: Rgb = [72, 96, 38]
+    const palette = ['#d15c26', '#b55a23', '#486026', '#ffffff']
+    const img = flat(200, 160, (x, y) => {
+      if (x < 10 || x >= 190 || y < 10 || y >= 150) return WHITE
+      // A frame of stem 40 px in, 8 px wide, fading into the pot over 4 px each side.
+      const out = Math.max(Math.abs(x - 100) - 40, Math.abs(y - 80) - 30)
+      const t = Math.min(1, Math.max(0, (Math.abs(out) - 4) / 4))
+      if (t < 1) return [0, 1, 2].map((k) => Math.round(STEM[k] + (POT[k] - STEM[k]) * t)) as Rgb
+      if (out < 0 && (x + y) % 5 < 1) return GHOST
+      return POT
+    })
+    const paths = pathsOf(traceInlay(img, 200, 160, { ...LOGO, mode: 'palette', palette }))
+    // Only the fade's own band along the frame is the shadow's color (the patch is 72 by 52).
+    expect(paths.filter((p) => p.fill === '#b55a23').reduce((sum, p) => sum + area(p.d), 0)).toBeLessThan(1000)
+  })
+
   it('keeps a line drawn on a broad shape in a close color, a pixel wide', () => {
     // A leaf's vein, 0.09 from the leaf: as thin as the slivers a smeared stroke leaves, but it lies inside one broad shape.
     const LEAF: Rgb = [102, 122, 44]
