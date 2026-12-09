@@ -429,4 +429,35 @@ describe('edges between pixels', () => {
       expect(Math.abs(got - want)).toBeLessThan(0.1)
     expect(d).not.toContain('C')
   })
+
+  /** A rectangle as a lossy file holds it: its edges spread over three pixels, and noise in every pixel. */
+  const lossy = (ink: [number, number, number]) => {
+    const [w, h, X0, X1, Y0, Y1] = [60, 60, 10.3, 40.7, 12.25, 44.6]
+    const cover = new Float64Array(w * h)
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) cover[y * w + x] = Math.max(0, Math.min(x + 1, X1) - Math.max(x, X0)) * Math.max(0, Math.min(y + 1, Y1) - Math.max(y, Y0))
+    const blur = (src: Float64Array, step: number) => src.map((v, i) => 0.6 * v + 0.2 * (src[i - step] ?? v) + 0.2 * (src[i + step] ?? v))
+    const soft = blur(blur(cover, 1), w)
+    const img = new Uint8Array(w * h * 4)
+    let seed = 7
+    const noise = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - 0.5) * 12
+    for (let i = 0; i < w * h; i++) img.set([...ink.map((c) => Math.max(0, Math.min(255, Math.round(255 + soft[i] * (c - 255) + noise())))), 255], i * 4)
+    const svg = traceInlay(img, w, h, { mode: 'palette', palette: ['#ffffff', hex(ink)], speckle: 2, tolerance: 0.75, cornerAngle: 60, shapes: true })
+    const d = svg.match(new RegExp(`<path d="([^"]*)" fill="${hex(ink)}"`))![1]
+    const nums = [...d.matchAll(/-?\d+(\.\d+)?/g)].map((m) => Number(m[0]))
+    const xs = nums.filter((_, k) => k % 2 === 0)
+    const ys = nums.filter((_, k) => k % 2 === 1)
+    return { sides: [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], want: [X0, X1, Y0, Y1] }
+  }
+
+  it('places them in a lossy image too, from the blend spread over the pixels around the edge', () => {
+    const { sides, want } = lossy([30, 60, 140])
+    // On the pixel grid they were 0.25 to 0.4 px off.
+    sides.forEach((got, k) => expect(Math.abs(got - want[k])).toBeLessThan(0.15))
+  })
+
+  it('but leaves them on the pixel grid between two colors as bright as each other, where a JPEG has blurred the color', () => {
+    const { sides } = lossy([255, 255, 0])
+    for (const got of sides) expect(got).toBe(Math.round(got))
+  })
 })

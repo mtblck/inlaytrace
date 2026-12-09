@@ -346,9 +346,9 @@ measured takes the nearest measured offset along its own run, and a pixel
 corner between two runs of three or more moves by both, so a bar's square ends
 stay square. On a synthetic rectangle with sides inside pixels, the fitted
 sides land within 0.05 px, with exact corners, where the grid rounded them.
-Only for images saved without loss: on JPEG the blends beside an edge are
-skewed by ringing, and the overlap fixture got worse (0.18% to 0.19% wrong),
-so it applies only when 99% of the pixels inside regions are within 3 levels
+This exact reading is only for images saved without loss (a JPEG is read
+another way, below):
+it applies only when 99% of the pixels inside regions are within 3 levels
 of their color (PNGs of the fixtures: 99.99%; JPEG q72: 84–97%). That is judged
 from the pixels before merged inks or lines relabel any, so a lossless WebP or
 a very clean JPEG counts too, and a small image the app enlarges (with a blur)
@@ -356,6 +356,32 @@ passes but finds no solid pixels beside its edges, so traces the same. Poster
 never uses it. On the PNG
 badge, emblem, outline and overlap fixtures wrong pixels fall 2–16% for the
 same nodes; brightness alone gives the blend where the colors differ in it.
+
+**And in a JPEG, read more warily (December 2026).** PerfectVector's benchmark
+is eight JPEGs at quality 45, so every edge we traced there sat on the pixel
+grid. The earlier trial failed for two reasons that were not ringing. A JPEG
+spreads the blend over about three pixels (an orange disc's edge 0.6 px into
+a pixel read as 0.2 of a pixel there, with the rest in the two pixels
+beyond), so the share is now summed over three pixels each side of the crack.
+And the points were right (within 0.1 px of the true circle all the way
+round) but the fit was not: a curve may stray a whole pixel from its points
+in Logo, and through smooth points it joined into four long pieces that sat
+0.8 px inside the disc at their nodes, where the grid's staircase had forced
+six. So chains placed this way are fitted to 0.7 of the tolerance. The rest
+of the lossy reading: "solid" is within 48 levels, not 3; the offset may
+reach 0.5 px; and the blend is read from brightness only, so two colors less
+than 48 levels apart in brightness stay on the grid (a JPEG keeps color at
+half resolution). Photos (Poster) still never use it.
+On the benchmark, match goes from 98.02% to 98.22% and anchors from 8,865 to
+9,250; every image but the line art gains (wordmark 98.95 to 99.42,
+lighthouse 99.03 to 99.22, still life 96.26 to 96.52). At the full tolerance
+it was 98.15% with 8,776 anchors, and the emblem and overlap fixtures got
+worse; at half, 98.29% with 9,935. In `npm run score` (JPEG q72) the
+gradients under dark outlines go from 0.71% wrong to 0.61–0.63%, the
+turned pinwheel from 0.30% to 0.22%, and the soft shadow in Illustration from
+0.75% to 0.59%; the symmetric emblem is the one that loses (0.21% to 0.23%,
+mirrored 0.19% to 0.25%). The line art gains nothing: its lines are too thin
+to have solid pixels either side.
 
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
