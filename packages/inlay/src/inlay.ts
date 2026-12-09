@@ -1362,6 +1362,8 @@ const NEIGHBOURS = [
 const CLOSE_PAIR = 0.07
 /** Pale pairs are a fill and its paper, which meet along a clean edge: left alone. */
 const CLOSE_PALE = 0.85
+/** A pixel further than this share of the pair's distance from the line between the two colours is neither of them nor a shade between: it has no say in which the region takes. */
+const BETWEEN = 0.5
 /** Edges between the two colours, per pixel of the rarer one, past which a region is speckled with both, not two fills side by side. */
 const INTERLEAVED = 0.1
 /**
@@ -1386,8 +1388,11 @@ const PHOTO_INTERLEAVED = 0.2
  * its blue-grey cab and its neutral-grey bars, 0.03 from each, and noise
  * flipped it from one to the other in blotches. Each region of the two
  * colours together, when it is blotched with both (more than INTERLEAVED
- * edges between them per pixel of the rarer), takes whichever is nearer its
- * mean colour. Two fills that meet along a clean edge are left as they are,
+ * edges between them per pixel of the rarer), takes whichever its pixels lie
+ * nearer on the whole: flat art asks only those near the line between the
+ * two (BETWEEN), since strokes and soft edges of some third colour pulled a
+ * pot's patch to its shadow's colour; a photo's clusters take the one nearer
+ * the region's mean. Two fills that meet along a clean edge are left as they are,
  * and so are painted lines marked by keepOutlines. `close` and `interleaved`
  * are CLOSE_PAIR and INTERLEAVED, or a photo's.
  */
@@ -1409,6 +1414,9 @@ function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number
       const lb = labs[b]
       if (!la || !lb || !of[a].length || !of[b].length || dist(la, lb) >= close || la[0] >= CLOSE_PALE || lb[0] >= CLOSE_PALE) continue
       pair++
+      const ab = [lb[0] - la[0], lb[1] - la[1], lb[2] - la[2]]
+      const apart = dist(la, lb)
+      const at = new Float64Array(3)
       // A region is everything the two fill together (4-connected); marked painted lines keep their own.
       const inPair = (j: number) => (labels[j] === a || labels[j] === b) && !lines?.[j]
       const region = new Int32Array(of[a].length + of[b].length)
@@ -1425,13 +1433,24 @@ function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number
           let edges = 0
           let loose = 0
           const sum = [0, 0, 0]
+          let along = 0
+          let voters = 0
           for (let k = 0; k < n; k++) {
             const i = region[k]
             const x = i % w
             if (labels[i] === a) na++
             if (!real?.[i]) {
               loose++
-              for (let c = 0; c < 3; c++) sum[c] += rgba[i * 4 + c]
+              if (!fills) for (let c = 0; c < 3; c++) sum[c] += rgba[i * 4 + c]
+              else {
+                // Where it lies from one colour (0) to the other (1), when it lies near the line between them.
+                oklabInto(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2], at, 0)
+                const p0 = at[0] - la[0]
+                const p1 = at[1] - la[1]
+                const p2 = at[2] - la[2]
+                const t = (p0 * ab[0] + p1 * ab[1] + p2 * ab[2]) / (apart * apart)
+                if (p0 * p0 + p1 * p1 + p2 * p2 - t * t * apart * apart < (BETWEEN * apart) ** 2) (along += t), voters++
+              }
             }
             const right = x < w - 1 ? i + 1 : -1
             const down = i + w < w * h ? i + w : -1
@@ -1444,8 +1463,12 @@ function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number
           }
           const nb = n - na
           if (!na || !nb || !loose || edges <= interleaved * Math.min(na, nb)) continue
-          const mean = oklab([sum[0] / loose, sum[1] / loose, sum[2] / loose])
-          const to = dist(mean, la) <= dist(mean, lb) ? a : b
+          let to: number
+          if (fills) to = (voters ? along <= voters / 2 : na >= nb) ? a : b
+          else {
+            const mean = oklab([sum[0] / loose, sum[1] / loose, sum[2] / loose])
+            to = dist(mean, la) <= dist(mean, lb) ? a : b
+          }
           for (let k = 0; k < n; k++) if (!real?.[region[k]]) labels[region[k]] = to
           changed = true
         }
