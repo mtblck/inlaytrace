@@ -175,7 +175,7 @@ function fitOnce(points: Pt[], closed: boolean, o: FitOptions, smoothLoop: boole
     }
     const run = smoothed.true
     const t = norm(sub(run[1], run[run.length - 2]))
-    const loop = flatten(fitMixed(smoothed, o.tolerance, t, mul(t, -1), 0))
+    const loop = flatten(fitMixed(smoothed, o.tolerance, t, mul(t, -1), 0, fine ? 'inner' : 'no'))
     return o.snap === false ? loop : snapLines(loop, true)
   }
 
@@ -200,7 +200,7 @@ function fitOnce(points: Pt[], closed: boolean, o: FitOptions, smoothLoop: boole
     }
     run[0] = from.at
     run[run.length - 1] = to.at
-    out.push(...fitBetween(smooth(run, false, o.smoothing ?? SMOOTH), o.tolerance))
+    out.push(...fitBetween(smooth(run, false, o.smoothing ?? SMOOTH), o.tolerance, !!fine))
   }
   return o.snap === false ? flatten(out) : snapLines(flatten(out), closed)
 }
@@ -659,7 +659,7 @@ function smooth(run: Pt[], loop: boolean, half: number): Smoothed {
 // ---- Fitting ---------------------------------------------------------------------
 
 /** A run between two fixed points: a line if it is one, else curves with free end tangents. */
-function fitBetween(smoothed: Smoothed, tolerance: number): Cubic[] {
+function fitBetween(smoothed: Smoothed, tolerance: number, placed: boolean): Cubic[] {
   const run = smoothed.flat
   const a = run[0]
   const b = run[run.length - 1]
@@ -671,7 +671,7 @@ function fitBetween(smoothed: Smoothed, tolerance: number): Cubic[] {
   const curve = smoothed.true
   // Like the line test, the curve fit forgives the last few px into each end,
   // so a corner doesn't sprout a second node a pixel or two beside it.
-  return fitMixed(smoothed, tolerance, endTangent(curve, false), endTangent(curve, true), END_TRIM)
+  return fitMixed(smoothed, tolerance, endTangent(curve, false), endTangent(curve, true), END_TRIM, placed ? 'ends' : 'no')
 }
 
 /**
@@ -682,12 +682,14 @@ function fitBetween(smoothed: Smoothed, tolerance: number): Cubic[] {
  * directions so every join is smooth. Without this a curve would cover the
  * end of the straight and the bend together and overshoot the bend.
  */
-function fitMixed(s: Smoothed, tolerance: number, t1: Pt, t2: Pt, skipEnds: number): Cubic[] {
+function fitMixed(s: Smoothed, tolerance: number, t1: Pt, t2: Pt, skipEnds: number, settling: 'no' | 'inner' | 'ends'): Cubic[] {
   const curve = s.true
   const n = curve.length
   const tol = curveTolerance(tolerance, s.minRadius)
   const lines = straights(curve, s.radius, tolerance)
-  if (!lines.length) return fitRun(curve, t1, t2, tol, 0, skipEnds, skipEnds)
+  const on = settling !== 'no'
+  const free = settling === 'ends'
+  if (!lines.length) return fitRun(curve, t1, t2, tol, 0, skipEnds, skipEnds, on && { start: free, end: free })
 
   const out: Cubic[] = []
   // Curve pieces between the lines; the run's own ends keep their tangents.
@@ -721,7 +723,7 @@ function fitMixed(s: Smoothed, tolerance: number, t1: Pt, t2: Pt, skipEnds: numb
       const piece = curve.slice(from, i + 1)
       piece[0] = fromAt
       piece[piece.length - 1] = a
-      out.push(...fitRun(piece, tFrom, mul(dir, -1), tol, 0, from === 0 ? skipEnds : 0, 0))
+      out.push(...fitRun(piece, tFrom, mul(dir, -1), tol, 0, from === 0 ? skipEnds : 0, 0, on && { start: from === 0 && free, end: false }))
     }
     out.push(line(i > from && !short ? a : fromAt, b))
     from = j
@@ -734,7 +736,7 @@ function fitMixed(s: Smoothed, tolerance: number, t1: Pt, t2: Pt, skipEnds: numb
   } else if (from < n - 1) {
     const piece = curve.slice(from)
     piece[0] = fromAt
-    out.push(...fitRun(piece, tFrom, t2, tol, 0, 0, skipEnds))
+    out.push(...fitRun(piece, tFrom, t2, tol, 0, 0, skipEnds, on && { start: false, end: free }))
   } else if (out.length) out[out.length - 1] = line(out[out.length - 1][0], curve[n - 1])
   return out
 }
@@ -859,7 +861,7 @@ function fitOne(pts: Pt[], t1: Pt, t2: Pt, tolerance: number, skipStart: number,
  * of neighbours is tried as one cubic, under the same tolerance and the same
  * quarter-turn limit, and joined when it fits.
  */
-function fitRun(pts: Pt[], t1: Pt, t2: Pt, tolerance: number, depth = 0, skipStart = 0, skipEnd = 0): Cubic[] {
+function fitRun(pts: Pt[], t1: Pt, t2: Pt, tolerance: number, depth = 0, skipStart = 0, skipEnd = 0, settling: false | { start: boolean; end: boolean } = false): Cubic[] {
   const pieces = splitRun(pts, 0, pts.length - 1, t1, t2, tolerance, depth, skipStart, skipEnd)
   const last = pts.length - 1
   for (let i = 0; i < pieces.length - 1; ) {
@@ -873,7 +875,197 @@ function fitRun(pts: Pt[], t1: Pt, t2: Pt, tolerance: number, depth = 0, skipSta
       if (i > 0) i--
     } else i++
   }
+  if (settling) settle(pts, pieces, settling.start, settling.end)
   return arcs(pts, pieces, tolerance, skipStart, skipEnd).map((p) => p.bez)
+}
+
+/** How far across its curve a node is tried (px) and how far its direction is turned (degrees), coarse to fine. */
+const SETTLE_STEPS: readonly (readonly [number, number])[] = [
+  [0.3, 6],
+  [0.1, 2],
+  [0.04, 0.8],
+]
+/** A node settles at most this far (px) from where the split put it, and its direction this far (degrees) from the one it was given. */
+const SETTLE_REACH = 0.75
+const SETTLE_TURN = 20
+/** Times one node may move at one step size before the next node has its turn. */
+const SETTLE_TRIES = 6
+
+/** One piece of a run as `settle` weighs it: its points, where each lies along its cubic, and how well the cubic fits. */
+type Settled = { x: Float64Array; y: Float64Array; u: Float64Array; arc: number; bez: Cubic; sse: number; max: number }
+
+/**
+ * The nodes between a run's cubics, settled where the curves fit best. The
+ * split puts each node on the point that was worst and gives it the direction
+ * of the chord three points either side; both are guesses, and each cubic then
+ * had only its two handle lengths to make up for them, which left it up to the
+ * whole tolerance off the outline. Here each node in turn is tried a little to
+ * either side across the curve, and turned a little either way, and keeps
+ * whatever lowers the squared distance of its two cubics from their points,
+ * as long as neither ends up further off at its worst point than the worse of
+ * the two already was. A run's own end is turned the same way where it is
+ * free to (`freeStart`, `freeEnd`: a corner or a junction, not the seam of a
+ * smooth loop or the end of a straight). Only for chains placed between
+ * pixels (`fine`): on the pixel grid the points are half a pixel of staircase
+ * either way, and a hairline's two sides, settled apart, pinched it in two.
+ * Same nodes, nearer the outline: on PerfectVector's benchmark the matching
+ * pixels went from 98.44% to 98.56%, with 19 fewer anchors.
+ */
+function settle(pts: Pt[], pieces: Piece[], freeStart: boolean, freeEnd: boolean) {
+  if (pieces.length < 2 && !freeStart && !freeEnd) return
+  const cur = pieces.map((p) => {
+    const n = p.b - p.a + 1
+    const x = new Float64Array(n)
+    const y = new Float64Array(n)
+    const u = new Float64Array(n)
+    let arc = 0
+    for (let i = 0; i < n; i++) {
+      x[i] = pts[p.a + i].x
+      y[i] = pts[p.a + i].y
+      if (i) arc += Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1])
+      u[i] = arc
+    }
+    if (arc) for (let i = 0; i < n; i++) u[i] /= arc
+    return settled({ x, y, u, arc, bez: p.bez, sse: 0, max: 0 }, p.bez[0], p.bez[3], p.t1, p.t2)
+  })
+  // Where each node and each direction started, to hold them within reach.
+  const home = pieces.map((p) => p.bez[3])
+  const homeStart = pieces.map((p) => p.t1)
+  const homeEnd = pieces.map((p) => p.t2)
+  const least = Math.cos((SETTLE_TURN * Math.PI) / 180)
+  for (const [step, turn] of SETTLE_STEPS) {
+    for (let k = 0; k < pieces.length - 1; k++) {
+      const p = pieces[k]
+      const q = pieces[k + 1]
+      for (let tries = 0; tries < SETTLE_TRIES; tries++) {
+        const at = p.bez[3]
+        const t = q.t1
+        const limit = Math.max(cur[k].max, cur[k + 1].max)
+        let best: { t: Pt; fp: Settled; fq: Settled } | null = null
+        let sse = cur[k].sse + cur[k + 1].sse - 1e-9
+        for (const [move, angle] of [[step, 0], [-step, 0], [0, turn], [0, -turn]] as const) {
+          const at2 = move ? { x: at.x - t.y * move, y: at.y + t.x * move } : at
+          const t2 = angle ? turned(t, angle) : t
+          if (move ? dist(at2, home[k]) > SETTLE_REACH : dot(t2, homeStart[k + 1]) < least) continue
+          const fp = settled(cur[k], p.bez[0], at2, p.t1, mul(t2, -1))
+          if (fp.max > limit || fp.sse >= sse) continue
+          const fq = settled(cur[k + 1], at2, q.bez[3], t2, q.t2)
+          if (fq.max > limit || fp.sse + fq.sse >= sse) continue
+          sse = fp.sse + fq.sse
+          best = { t: t2, fp, fq }
+        }
+        if (!best) break
+        p.t2 = mul(best.t, -1)
+        q.t1 = best.t
+        p.bez = best.fp.bez
+        q.bez = best.fq.bez
+        cur[k] = best.fp
+        cur[k + 1] = best.fq
+      }
+    }
+    for (const end of [0, 1] as const) {
+      if (!(end ? freeEnd : freeStart)) continue
+      const k = end ? pieces.length - 1 : 0
+      const p = pieces[k]
+      for (let tries = 0; tries < SETTLE_TRIES; tries++) {
+        let best: { t: Pt; f: Settled } | null = null
+        let sse = cur[k].sse - 1e-9
+        const limit = cur[k].max
+        for (const angle of [turn, -turn]) {
+          const t = turned(end ? p.t2 : p.t1, angle)
+          if (dot(t, end ? homeEnd[k] : homeStart[k]) < least) continue
+          const f = end ? settled(cur[k], p.bez[0], p.bez[3], p.t1, t) : settled(cur[k], p.bez[0], p.bez[3], t, p.t2)
+          if (f.max > limit || f.sse >= sse) continue
+          sse = f.sse
+          best = { t, f }
+        }
+        if (!best) break
+        if (end) p.t2 = best.t
+        else p.t1 = best.t
+        p.bez = best.f.bez
+        cur[k] = best.f
+      }
+    }
+  }
+}
+
+function turned(t: Pt, degrees: number): Pt {
+  const r = (degrees * Math.PI) / 180
+  const c = Math.cos(r)
+  const k = Math.sin(r)
+  return { x: t.x * c - t.y * k, y: t.x * k + t.y * c }
+}
+
+/**
+ * A piece's cubic from `p0` to `p3` along the unit directions `t1` and `t2`,
+ * starting from where its points lay along the cubic it had (`from`): the
+ * least-squares handle lengths as `generate` finds them, one Newton step for
+ * each point, and how far the points then are. Without objects: it runs a
+ * dozen times for every node.
+ */
+function settled(from: Settled, p0: Pt, p3: Pt, t1: Pt, t2: Pt): Settled {
+  const { x, y, arc } = from
+  const n = x.length
+  const tt = t1.x * t2.x + t1.y * t2.y
+  let c00 = 0
+  let c01 = 0
+  let c11 = 0
+  let x0 = 0
+  let x1 = 0
+  for (let i = 1; i < n - 1; i++) {
+    const v = from.u[i]
+    const w = 1 - v
+    const b1 = 3 * v * w * w
+    const b2 = 3 * v * v * w
+    const near = w * w * w + b1
+    const far = 1 - near
+    const dx = x[i] - (p0.x * near + p3.x * far)
+    const dy = y[i] - (p0.y * near + p3.y * far)
+    c00 += b1 * b1
+    c01 += b1 * b2 * tt
+    c11 += b2 * b2
+    x0 += b1 * (t1.x * dx + t1.y * dy)
+    x1 += b2 * (t2.x * dx + t2.y * dy)
+  }
+  const det = c00 * c11 - c01 * c01
+  let alpha1 = Math.abs(det) > 1e-12 ? (x0 * c11 - x1 * c01) / det : 0
+  let alpha2 = Math.abs(det) > 1e-12 ? (c00 * x1 - c01 * x0) / det : 0
+  const seg = Math.hypot(p3.x - p0.x, p3.y - p0.y)
+  // The same guard as `generate`: no backwards, vanishing or overlong handles.
+  if (alpha1 < 1e-6 * seg || alpha2 < 1e-6 * seg || alpha1 > arc || alpha2 > arc) alpha1 = alpha2 = seg / 3
+  const ax = p0.x
+  const ay = p0.y
+  const bx = p0.x + t1.x * alpha1
+  const by = p0.y + t1.y * alpha1
+  const cx = p3.x + t2.x * alpha2
+  const cy = p3.y + t2.y * alpha2
+  const dx = p3.x
+  const dy = p3.y
+  const u = new Float64Array(n)
+  u[n - 1] = 1
+  let sse = 0
+  let max = 0
+  for (let i = 1; i < n - 1; i++) {
+    let v = from.u[i]
+    let w = 1 - v
+    // One Newton step towards the nearest point of the cubic.
+    const qx = w * w * w * ax + 3 * v * w * w * bx + 3 * v * v * w * cx + v * v * v * dx - x[i]
+    const qy = w * w * w * ay + 3 * v * w * w * by + 3 * v * v * w * cy + v * v * v * dy - y[i]
+    const q1x = 3 * (w * w * (bx - ax) + 2 * v * w * (cx - bx) + v * v * (dx - cx))
+    const q1y = 3 * (w * w * (by - ay) + 2 * v * w * (cy - by) + v * v * (dy - cy))
+    const q2x = 6 * (w * (cx - 2 * bx + ax) + v * (dx - 2 * cx + bx))
+    const q2y = 6 * (w * (cy - 2 * by + ay) + v * (dy - 2 * cy + by))
+    const den = q1x * q1x + q1y * q1y + qx * q2x + qy * q2y
+    if (Math.abs(den) >= 1e-12) v = Math.min(1, Math.max(0, v - (qx * q1x + qy * q1y) / den))
+    u[i] = v
+    w = 1 - v
+    const ex = w * w * w * ax + 3 * v * w * w * bx + 3 * v * v * w * cx + v * v * v * dx - x[i]
+    const ey = w * w * w * ay + 3 * v * w * w * by + 3 * v * v * w * cy + v * v * v * dy - y[i]
+    const e = ex * ex + ey * ey
+    sse += e
+    if (e > max) max = e
+  }
+  return { x, y, u, arc, bez: [p0, { x: bx, y: by }, { x: cx, y: cy }, p3], sse, max }
 }
 
 /** An arc's ends may leave the directions its neighbours were fitted with by this much (degrees): too little to see. */

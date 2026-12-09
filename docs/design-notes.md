@@ -452,6 +452,32 @@ overlapping shapes fixture loses (0.15% to 0.20%): its disc now leaves the
 bar as one smooth arc from a junction still half a pixel short, where the
 kink used to hide that. Photos and line art are untouched.
 
+**Nodes settle where the curves fit best (December 2026).** With edges read
+to a tenth of a pixel, the curve fit became the larger loss: on the
+benchmark's still life, the read points drawn as they stand match 97.5% of
+pixels, and the curves fitted to them 97.14%. Tightening the tolerance buys
+that back only with twice the nodes. The cause is where the split leaves
+each node: on the point that was worst, pointing along the chord three
+points either side. Both are guesses, and a cubic has only its two handle
+lengths to make up for them. `settle` (in `fit.ts`) now tries each node a
+little to either side across the curve (0.3, 0.1, then 0.04 px) and turned a
+little either way (6°, 2°, 0.8°), keeping whatever lowers the squared
+distance of its two cubics from their points, never letting either end up
+further off at its worst point than the worse of the two was, and never
+more than 0.75 px or 20° from where it started. A run's end at a corner or
+a junction turns the same way; the seam of a smooth loop and the end of a
+straight do not. Only chains placed between pixels are settled: on the
+pixel grid the points are a staircase, and a 1.1 px line's two sides,
+settled apart, pinched it into pieces. On the benchmark: 98.44% to 98.56%
+with 9,695 anchors for 9,714 (line art 96.33 to 96.75, still life 97.14 to
+97.32, fox 98.46 to 98.61); in `npm run score` the sample goes from 0.40%
+wrong to 0.36% in Illustration, and nearly every row improves by a few
+hundredths. It adds under a tenth to the trace time (the line art, 1.5 s
+to 1.6 s). What the
+measurement also showed: with every point at its best position and no
+curve fit at all, the still life reaches 98.03% (PerfectVector 98.24%), so
+half of what is left there is reading the edge from the JPEG.
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside
