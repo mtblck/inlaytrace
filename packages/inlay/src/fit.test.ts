@@ -88,3 +88,34 @@ describe('round stretches are drawn as true arcs', () => {
     expect(offCircle(cubics[0], c, r)).toBeGreaterThan(0.1)
   })
 })
+
+describe('nodes between cubics settle where the curves fit best', () => {
+  /** The root mean square distance of `pts` from the nearest of many samples along `cubics`. */
+  const rms = (pts: Pt[], cubics: Cubic[]) => {
+    const samples = cubics.flatMap((c) => Array.from({ length: 201 }, (_, k) => pointAt(c, k / 200)))
+    return Math.sqrt(pts.reduce((sum, p) => sum + Math.min(...samples.map((s) => (s.x - p.x) ** 2 + (s.y - p.y) ** 2)), 0) / pts.length)
+  }
+  // A wave whose bends tighten along its length, so no split lands a node well by luck.
+  const wave: Pt[] = Array.from({ length: 300 }, (_, x) => ({ x, y: 40 * Math.sin(x / 35 + (x / 300) ** 2) }))
+
+  it('draws a chain placed between pixels closer with the same cubics', () => {
+    const grid = fitChain(wave, false, o)
+    const placed = fitChain(wave, false, o, wave)
+    expect(placed.length).toBe(grid.length)
+    // Left where the split put them, the nodes had the curve 0.32 px off on average.
+    expect(rms(wave.slice(3, -3), grid)).toBeGreaterThan(0.3)
+    expect(rms(wave.slice(3, -3), placed)).toBeLessThan(0.2)
+    expect(worst(wave.slice(3, -3), placed)).toBeLessThanOrEqual(worst(wave.slice(3, -3), grid) + 1e-6)
+  })
+
+  it('keeps every join smooth', () => {
+    const cubics = fitChain(wave, false, o, wave)
+    for (let k = 1; k < cubics.length; k++) {
+      const a = cubics[k - 1]
+      const b = cubics[k]
+      const into = Math.atan2(a[3].y - a[2].y, a[3].x - a[2].x)
+      const out = Math.atan2(b[1].y - b[0].y, b[1].x - b[0].x)
+      expect(Math.abs(Math.atan2(Math.sin(out - into), Math.cos(out - into)))).toBeLessThan(0.04)
+    }
+  })
+})
