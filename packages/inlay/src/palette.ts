@@ -117,6 +117,9 @@ export function peakPalette(
   // And closer ones still, where each is a peak of its own (see CLOSER).
   if (flat && flat.total >= FLAT_ART * inner && picked.length < maxColors)
     picked.push(...closeFills(flat, opaque, picked, maxColors - picked.length, CLOSER, Math.max(minShare, CLOSE_MIN_SHARE), minDistance / 2))
+  // And small ones, with the same valley (see SMALL_SHARE).
+  if (flat && flat.total >= FLAT_ART * inner && picked.length < maxColors)
+    picked.push(...closeFills(flat, opaque, picked, maxColors - picked.length, minDistance / 2, SMALL_SHARE, minDistance / 2))
   if (flat && picked.length < maxColors) picked.push(...flatTints(flat, opaque, picked, maxColors - picked.length, minTint, minFlat))
   return picked.map((p) => toHex(p.rgb))
 }
@@ -362,6 +365,14 @@ const PEAK_REACH = 0.015
  * their shaded halves in blotches; a lighthouse's two reds are 0.02 apart. Noise inside one fill has no valley.
  */
 const CLOSER = 0.02
+
+/**
+ * Small close fills: a third round at a close fill's radius for fills down to this share of the image, each kept
+ * only with the same valley as a closer one. A still life's soil (#4b3b1d, 0.14% of it, half of that flat) is 0.067
+ * from its darkest green, just inside the distinct-colour distance and under a close fill's share, and was drawn
+ * dark green.
+ */
+const SMALL_SHARE = 0.0005
 
 function closeFills(flat: Histogram, opaque: number, picked: { lab: Rgb; rgb: Rgb }[], room: number, radius: number, minShare: number, wider = 0) {
   // A closer round (see CLOSER) looks for ramps as far as the round before it did.

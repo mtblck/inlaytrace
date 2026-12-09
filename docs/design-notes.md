@@ -567,6 +567,17 @@ before. Still life 97.44 to 97.45% with 4,136 anchors to 4,091; benchmark
 98.57% with 9,576 anchors to 9,528; `npm run score` and `score:photos`
 identical.
 
+**Small close fills, with the same valley (December 2026).** The still
+life's soil (#4b3b1d, 0.14% of the image, half of that flat) was drawn in
+its darkest green: 0.067 from it, just inside the distinct-color distance
+of 0.07, and under the 0.2% a close fill must cover. `peakPalette` runs
+`closeFills` a third time at a close fill's radius for fills down to
+`SMALL_SHARE = 0.0005`, each kept only with the valley a closer fill
+needs. The soil is the one color the still life gains (97.45 to 97.49%,
+4,091 anchors to 4,130); benchmark 98.57% with 9,528 anchors to 9,567.
+`npm run score` improves one fixture (Illustration 2.07 to 1.92%, 7 to 9
+of 14 regions) and changes nothing else; `score:photos` is identical.
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside
