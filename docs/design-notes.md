@@ -528,6 +528,11 @@ paths for 9), which looks better than it scores; the overlap fixture's
 stacked Logo draws 7 of 8 shapes whole, from 8. Green on orange where the
 green is as bright as the orange (the mid-green leaves, 14 apart) is not
 split: there is no brightness step to read.
+The step needed was 48 at first, as for edges read between pixels, and
+the closeup's dark olive leaf (39 from the pot) kept a notch in its edge
+and sat 2 px inside its outline; at 32 its edge is smooth and in place,
+with `npm run score` unchanged to the digit and the benchmark at 98.56%
+with 9,391 anchors (still life 97.41 to 97.38).
 
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst

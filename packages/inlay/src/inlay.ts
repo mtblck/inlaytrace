@@ -1533,8 +1533,11 @@ function realPieces(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: n
   return real
 }
 
-/** The two fills either side of a fringe differ by at least this much in brightness (0–255), as for edges read between pixels in a JPEG. */
-const FRINGE_CONTRAST = 48
+/**
+ * The two fills either side of a fringe differ by at least this much in brightness (0–255). At 48, what an edge read
+ * between pixels needs, a dark olive leaf on a terracotta pot (39 apart) was left out and kept a notch in its edge.
+ */
+const FRINGE_CONTRAST = 32
 /** A fringe pixel's brightness and its two chroma channels lie between the two fills', give or take this (0–255): a mix of them, not a third colour. */
 const FRINGE_MARGIN = 12
 /** The fills are found within this many pixels either way: a JPEG spreads an edge's colour over two or three. */
