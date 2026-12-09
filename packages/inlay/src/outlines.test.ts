@@ -248,6 +248,32 @@ describe('the edges of those fixes', () => {
     expect(fills).toContain('#7d9544')
   })
 
+  it('splits the blend a JPEG leaves between two colors by brightness, pixel by pixel', () => {
+    // Dark green meets orange along a curve. A JPEG keeps color at half resolution, so pixels beside the edge come out
+    // brown, here on the green side in some rows: nearest the palette's brown, but as dark as the green. Folded
+    // whole into the nearer color they went to the orange, and the edge stepped in and out by a pixel.
+    const GREEN: Rgb = [45, 77, 41]
+    const ORANGE: Rgb = [209, 92, 38]
+    const BROWN: Rgb = [147, 65, 20]
+    const palette = ['#2d4d29', '#d15c26', '#934114', '#ffffff']
+    const edge = (y: number) => 80 + Math.round(8 * Math.sin(y / 14))
+    const img = flat(160, 120, (x, y) => {
+      const n = Math.round(8 * hash(x, y) - 4)
+      const noisy = (c: Rgb): Rgb => [c[0] + n, c[1] + n, c[2] + n]
+      if (x < 6 || x >= 154 || y < 6 || y >= 114) return WHITE
+      if (x >= 120 && y >= 80) return noisy(BROWN)
+      if (x === edge(y) - 1 && hash(y, 7) < 0.5) return noisy([122, 54, 17])
+      return noisy(x < edge(y) ? GREEN : ORANGE)
+    })
+    const paths = pathsOf(traceInlay(img, 160, 120, { ...LOGO, speckle: 4, mode: 'palette', palette }))
+    const green = paths.filter((p) => p.fill === '#2d4d29')
+    expect(green).toHaveLength(1)
+    // The green's area is what was painted, the brown pixels with it.
+    let painted = 0
+    for (let y = 6; y < 114; y++) painted += edge(y) - 6
+    expect(Math.abs(area(green[0].d) / painted - 1)).toBeLessThan(0.0015)
+  })
+
   it('takes a zero minTint as no minimum, without hanging', () => {
     expect(peakPalette(px, 8, { width: W, minTint: 0 }).length).toBeGreaterThan(0)
   })

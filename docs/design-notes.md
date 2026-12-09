@@ -503,6 +503,32 @@ more anchors there). The veins are drawn a pixel wide where the drawing's
 are two to three: their color in the palette lies between the leaf's and
 their own.
 
+**A JPEG's blended edge pixels are split by brightness (December 2026).**
+The same closeup's leaf edges on the pot were ragged and its stems
+knotted. The label map was already ragged there. A JPEG keeps color at
+half resolution and brightness at full, so where dark green meets orange
+the pixels beside the edge come out brown: nearest the palette's brown, in
+a fringe none to two pixels wide. `mergeSpecks` and `mergeSlivers` then
+folded each piece of fringe whole into whichever fill its color was
+nearer, and the edge stepped in and out by the fringe's width.
+`splitFringes` (after `settleClosePairs`, lossy flat art only) gives each
+such pixel to the fill it is as bright as: a pixel with a fill each side
+within 2 px, each going on 2 px more (a ramp's thin bands don't), the two
+48 apart in brightness, whose color lies between theirs in brightness and
+both chroma channels (give or take 12) and is not within 16 of its own
+palette color (a real thin line in an in-between color stays). On the
+still life: 4,353 anchors to 4,126 and 97.37% to 97.41%; the whole
+benchmark 98.57% to 98.56% with 9,793 anchors to 9,472 (lighthouse 99.36
+to 99.28: one long white-on-orange edge sits a fraction of a pixel
+elsewhere; bakery 98.31 to 98.34). In `npm run score` most rows move by
+0.01 either way with fewer nodes; the sample badge loses 0.02 (Logo 0.43
+to 0.45%); the glossy icon in Illustration reads 2.00 to 2.23% wrong
+because its highlight, four flat bands before, is now one gradient (7
+paths for 9), which looks better than it scores; the overlap fixture's
+stacked Logo draws 7 of 8 shapes whole, from 8. Green on orange where the
+green is as bright as the orange (the mid-green leaves, 14 apart) is not
+split: there is no brightness step to read.
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside

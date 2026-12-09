@@ -256,6 +256,8 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
       }
     }
     else settleClosePairs(labels, rgba, w, h, colors, o.lines)
+    // A JPEG's blends between two fills, labelled as a third colour: each pixel to the side it is as bright as.
+    if (clean && !exact) splitFringes(labels, rgba, w, h, colors, drawn, o.lines)
   }
   yield { stage: 'clean', done: 0 }
   // A lone pixel in pixel art is deliberate, not a stray.
@@ -1529,6 +1531,82 @@ function realPieces(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: n
       for (const i of stack) real[i] = 1
     }
   return real
+}
+
+/** The two fills either side of a fringe differ by at least this much in brightness (0–255), as for edges read between pixels in a JPEG. */
+const FRINGE_CONTRAST = 48
+/** A fringe pixel's brightness and its two chroma channels lie between the two fills', give or take this (0–255): a mix of them, not a third colour. */
+const FRINGE_MARGIN = 12
+/** The fills are found within this many pixels either way: a JPEG spreads an edge's colour over two or three. */
+const FRINGE_REACH = 2
+/** And each goes on for this many pixels more: an edge has a fill each side, where a ramp's thin bands follow one another. */
+const FRINGE_DEEP = 2
+/** A pixel within this much (per channel) of its own palette colour is that colour, not a blend: a thin line in a colour between its neighbours stays. */
+const FRINGE_OWN = 16
+const FRINGE_DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]] as const
+
+/**
+ * JPEGs: the blend between two fills, labelled as a third colour, goes to the two fills pixel by pixel. A JPEG keeps
+ * colour at half resolution and brightness at full, so where dark green meets orange the pixels beside the edge come
+ * out brown: nearest the palette's brown, in a fringe none to two pixels wide. `mergeSpecks` and `mergeSlivers`
+ * folded each piece of it whole into whichever fill its colour was nearer, so the edge stepped in and out by the
+ * fringe's width (a leaf's edge on a terracotta pot was ragged, its stem knotted). Brightness says where the edge
+ * is: a pixel with a fill each side (FRINGE_REACH, FRINGE_DEEP), the two FRINGE_CONTRAST apart, whose own colour
+ * lies between theirs in brightness and in both chroma channels (FRINGE_MARGIN) and is not solidly its label's
+ * (FRINGE_OWN), takes the fill it is nearer in brightness. Of several such pairs around it, the one with most contrast.
+ * Not painted lines marked in `lines`, and not images saved without loss, whose blends `labelPalette` reads exactly.
+ */
+function splitFringes(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], lines?: ArrayLike<number>) {
+  // Each colour as brightness and the two chroma channels a JPEG stores.
+  const ycc = (r: number, g: number, b: number): Rgb => [0.299 * r + 0.587 * g + 0.114 * b, -0.169 * r - 0.331 * g + 0.5 * b, 0.5 * r - 0.419 * g - 0.081 * b]
+  const of = colors.map((c, l) => (c && drawn[l] ? ycc(...hexToRgb(c)) : null))
+  const rgbs = colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null))
+  const from = labels.slice()
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x
+      const c = from[i]
+      if (!of[c] || lines?.[i]) continue
+      const own = rgbs[c]!
+      if (Math.abs(rgba[i * 4] - own[0]) <= FRINGE_OWN && Math.abs(rgba[i * 4 + 1] - own[1]) <= FRINGE_OWN && Math.abs(rgba[i * 4 + 2] - own[2]) <= FRINGE_OWN) continue
+      const p = ycc(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2])
+      let best = -1
+      let bestContrast = 0
+      for (const [dx, dy] of FRINGE_DIRS) {
+        // The first other colour each way, within reach.
+        const side = (sx: number, sy: number) => {
+          for (let k = 1; k <= FRINGE_REACH; k++) {
+            const nx = x + sx * k
+            const ny = y + sy * k
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h) return -1
+            const l = from[ny * w + nx]
+            if (l === c) continue
+            // And it goes on being that colour: an edge has a fill each side, a ramp's bands follow one another.
+            for (let m = 1; m <= FRINGE_DEEP; m++) {
+              const fx = nx + sx * m
+              const fy = ny + sy * m
+              if (fx < 0 || fy < 0 || fx >= w || fy >= h || from[fy * w + fx] !== l) return -1
+            }
+            return l
+          }
+          return -1
+        }
+        const a = side(dx, dy)
+        const b = a < 0 ? -1 : side(-dx, -dy)
+        if (a < 0 || b < 0 || a === b) continue
+        const A = of[a]
+        const B = of[b]
+        if (!A || !B) continue
+        const contrast = Math.abs(A[0] - B[0])
+        if (contrast < FRINGE_CONTRAST || contrast <= bestContrast) continue
+        let blend = true
+        for (let k = 0; k < 3; k++) if (p[k] < Math.min(A[k], B[k]) - FRINGE_MARGIN || p[k] > Math.max(A[k], B[k]) + FRINGE_MARGIN) blend = false
+        if (!blend) continue
+        bestContrast = contrast
+        best = Math.abs(p[0] - A[0]) <= Math.abs(p[0] - B[0]) ? a : b
+      }
+      if (best >= 0) labels[i] = best
+    }
 }
 
 /** A line of ink in a photo is no wider than this, in pixels (a 2048 px drawing's outline was 9–11); more in a larger image, in step with its long edge. */
