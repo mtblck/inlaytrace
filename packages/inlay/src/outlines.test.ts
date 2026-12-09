@@ -213,6 +213,41 @@ describe('the edges of those fixes', () => {
     expect(fills(sideBySide)).toEqual(new Set(['#162133', '#454c5d', '#5a5a5f']))
   })
 
+  it('keeps a stripe of a close color when another part of the shape is blotched with both', () => {
+    // A pot with the shadow under its rim, 0.06 from it and 8 px wide, and a patch of the shade between the two,
+    // blotched either way. The patch took the whole pot to one color, shadow and all.
+    const POT: Rgb = [209, 92, 38]
+    const SHADOW: Rgb = [181, 90, 35]
+    const palette = ['#d15c26', '#b55a23', '#ffffff']
+    const img = flat(200, 160, (x, y) => {
+      if (x < 10 || x >= 190 || y < 10 || y >= 150) return WHITE
+      if (y >= 60 && y < 68) return SHADOW
+      if (x >= 30 && x < 80 && y >= 90 && y < 130) {
+        const k = ((((x / 3) | 0) * 7 + ((y / 3) | 0) * 13) % 5) - 2
+        return [195 + 6 * k, 91 + k, 36 + k]
+      }
+      return POT
+    })
+    const paths = pathsOf(traceInlay(img, 200, 160, { ...LOGO, mode: 'palette', palette }))
+    const stripes = paths.filter((p) => p.fill === '#b55a23').map((p) => area(p.d) / (180 * 8))
+    expect(stripes.some((a) => a > 0.9 && a < 1.1)).toBe(true)
+    // And the patch is one color, not blotches of both.
+    expect(paths.length).toBeLessThanOrEqual(5)
+  })
+
+  it('keeps a line drawn on a broad shape in a close color, a pixel wide', () => {
+    // A leaf's vein, 0.09 from the leaf: as thin as the slivers a smeared stroke leaves, but it lies inside one broad shape.
+    const LEAF: Rgb = [102, 122, 44]
+    const VEIN: Rgb = [125, 149, 68]
+    const palette = ['#667a2c', '#7d9544', '#ffffff']
+    const img = flat(160, 120, (x, y) => {
+      if ((x - 80) ** 2 + ((y - 60) * 1.4) ** 2 >= 60 ** 2) return WHITE
+      return x >= 45 && x < 115 && y === 60 + (((x - 80) / 5) | 0) ? VEIN : LEAF
+    })
+    const fills = pathsOf(traceInlay(img, 160, 120, { ...LOGO, mode: 'palette', palette })).map((p) => p.fill)
+    expect(fills).toContain('#7d9544')
+  })
+
   it('takes a zero minTint as no minimum, without hanging', () => {
     expect(peakPalette(px, 8, { width: W, minTint: 0 }).length).toBeGreaterThan(0)
   })
