@@ -336,6 +336,32 @@ describe('the edges of those fixes', () => {
     expect(Math.abs(area(green[0].d) / painted - 1)).toBeLessThan(0.0015)
   })
 
+  it('splits it by color where the two are as bright as each other', () => {
+    // A mid-green leaf on the same orange is as bright as it (14 of 255 apart), so brightness can't say where the edge
+    // is. The blend is two pixels wide, one more green and one more orange, both nearest the palette's light brown:
+    // folded whole into the orange, it moved the edge a pixel into the leaf.
+    const GREEN: Rgb = [102, 122, 44]
+    const ORANGE: Rgb = [209, 92, 38]
+    const BROWN: Rgb = [181, 90, 35]
+    const palette = ['#667a2c', '#d15c26', '#b55a23', '#ffffff']
+    const edge = (y: number) => 80 + Math.round(8 * Math.sin(y / 14))
+    const img = flat(160, 120, (x, y) => {
+      const n = Math.round(8 * hash(x, y) - 4)
+      const noisy = (c: Rgb): Rgb => [c[0] + n, c[1] + n, c[2] + n]
+      if (x < 6 || x >= 154 || y < 6 || y >= 114) return WHITE
+      if (x >= 120 && y >= 80) return noisy(BROWN)
+      if (x === edge(y) - 1) return noisy([150, 100, 36])
+      if (x === edge(y)) return noisy([160, 104, 40])
+      return noisy(x < edge(y) ? GREEN : ORANGE)
+    })
+    const paths = pathsOf(traceInlay(img, 160, 120, { ...LOGO, speckle: 4, mode: 'palette', palette }))
+    const green = paths.filter((p) => p.fill === '#667a2c')
+    expect(green).toHaveLength(1)
+    let painted = 0
+    for (let y = 6; y < 114; y++) painted += edge(y) - 6
+    expect(Math.abs(area(green[0].d) / painted - 1)).toBeLessThan(0.0015)
+  })
+
   it('takes a zero minTint as no minimum, without hanging', () => {
     expect(peakPalette(px, 8, { width: W, minTint: 0 }).length).toBeGreaterThan(0)
   })

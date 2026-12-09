@@ -580,6 +580,21 @@ third ink of a thresholded image. The soil is the one color the still life gains
 `npm run score` improves one fixture (Illustration 2.07 to 1.92%, 7 to 9
 of 14 regions) and changes nothing else; `score:photos` is identical.
 
+**And by color, where the two fills are as bright (December 2026).** The
+still life's mid-green leaves (#667a2c) lie on its pot (#d15c26) 14 of
+255 apart in brightness, under the 32 the split above asks for, so their
+fringes were still folded whole into one side or the other and the
+leaves' edges stepped by a pixel; a thin stem between two leaves came out
+as a blob. The two are 67 apart in the red-difference channel a JPEG
+stores. `splitFringes` now takes a pair that far apart in either chroma
+channel too, and gives each fringe pixel the side it lies nearer along
+the line between the two in all three channels. Coarser than brightness,
+since a JPEG keeps color at half resolution, but the edges come out
+smooth and the stem thin. Still life 97.49 to 97.50% with 4,130 anchors
+to 4,116; benchmark 98.57 to 98.58% with 9,567 anchors to 9,543;
+`npm run score` moves two rows by 0.01 either way; `score:photos` is
+identical.
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside

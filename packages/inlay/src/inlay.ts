@@ -1557,7 +1557,7 @@ function realPieces(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: n
 }
 
 /**
- * The two fills either side of a fringe differ by at least this much in brightness (0–255). At 48, what an edge read
+ * The two fills either side of a fringe differ by at least this much in brightness, or in one chroma channel (0–255). At 48, what an edge read
  * between pixels needs, a dark olive leaf on a terracotta pot (39 apart) was left out and kept a notch in its edge.
  */
 const FRINGE_CONTRAST = 32
@@ -1579,7 +1579,10 @@ const FRINGE_DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]] as const
  * fringe's width (a leaf's edge on a terracotta pot was ragged, its stem knotted). Brightness says where the edge
  * is: a pixel with a fill each side (FRINGE_REACH, FRINGE_DEEP), the two FRINGE_CONTRAST apart, whose own colour
  * lies between theirs in brightness and in both chroma channels (FRINGE_MARGIN) and is not solidly its label's
- * (FRINGE_OWN), takes the fill it is nearer in brightness. Of several such pairs around it, the one with most contrast.
+ * (FRINGE_OWN), takes the fill it is nearer in brightness. Two fills as bright as each other but FRINGE_CONTRAST
+ * apart in a chroma channel (a mid-green leaf on the same pot, 14 apart in brightness and 67 in red-difference) are
+ * told by all three channels together: coarser, since the colour is at half resolution, but the leaf's edge no
+ * longer steps by the fringe's width. Of several such pairs around it, the one with most contrast.
  * Not painted lines marked in `lines`, and not images saved without loss, whose blends `labelPalette` reads exactly.
  */
 function splitFringes(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], lines?: ArrayLike<number>) {
@@ -1623,13 +1626,22 @@ function splitFringes(labels: Int32Array, rgba: ArrayLike<number>, w: number, h:
         const A = of[a]
         const B = of[b]
         if (!A || !B) continue
-        const contrast = Math.abs(A[0] - B[0])
+        // Brightness, or where the two are as bright (a green leaf on terracotta), the chroma channel they differ most in.
+        const light = Math.abs(A[0] - B[0])
+        const contrast = Math.max(light, Math.abs(A[1] - B[1]), Math.abs(A[2] - B[2]))
         if (contrast < FRINGE_CONTRAST || contrast <= bestContrast) continue
         let blend = true
         for (let k = 0; k < 3; k++) if (p[k] < Math.min(A[k], B[k]) - FRINGE_MARGIN || p[k] > Math.max(A[k], B[k]) + FRINGE_MARGIN) blend = false
         if (!blend) continue
         bestContrast = contrast
-        best = Math.abs(p[0] - A[0]) <= Math.abs(p[0] - B[0]) ? a : b
+        if (light >= FRINGE_CONTRAST) best = Math.abs(p[0] - A[0]) <= Math.abs(p[0] - B[0]) ? a : b
+        else {
+          // By all three channels together: which fill it lies nearer along the line between them.
+          let dot = 0
+          let len = 0
+          for (let k = 0; k < 3; k++) (dot += (p[k] - A[k]) * (B[k] - A[k])), (len += (B[k] - A[k]) ** 2)
+          best = dot <= len / 2 ? a : b
+        }
       }
       if (best >= 0) labels[i] = best
     }
