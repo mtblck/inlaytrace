@@ -391,6 +391,28 @@ describe('the edges of those fixes', () => {
     expect(Math.abs(whole / (160 * 5) - 1)).toBeLessThan(0.05)
   })
 
+  it('draws a strip in one color where its shade is not in the palette', () => {
+    // A saucer's rim is an orange the palette lacks, about as far from its tan as from its pink, lying on the saucer's
+    // own darker orange. A JPEG leaves one end of it a little pinker, so that end was labelled pink and the rest tan.
+    const RIM: Rgb = [234, 129, 56]
+    const palette = ['#d97e3e', '#f98464', '#d15c26', '#ffffff']
+    const img = flat(200, 120, (x, y) => {
+      const n = Math.round(6 * hash(x, y) - 3)
+      const noisy = (c: Rgb): Rgb => [c[0] + n, c[1] + n, c[2] + n]
+      if (x >= 10 && x < 60 && y >= 70 && y < 110) return noisy([217, 126, 62])
+      if (x >= 140 && x < 190 && y >= 70 && y < 110) return noisy([249, 132, 100])
+      if (y >= 20 && y < 26 && x >= 20 && x < 180) return noisy(x < 50 ? [RIM[0] + 6, RIM[1] + 1, RIM[2] + 16] : RIM)
+      if (y >= 10 && y < 36 && x >= 10 && x < 190) return noisy([209, 92, 38])
+      return WHITE
+    })
+    const paths = pathsOf(traceInlay(img, 200, 120, { ...LOGO, speckle: 4, mode: 'palette', palette }))
+    // The tan square and the pink square, and the strip as one shape in the color of its longer part.
+    const warm = paths.filter((p) => p.fill === '#d97e3e' || p.fill === '#f98464')
+    expect(warm).toHaveLength(3)
+    const strip = warm.map((p) => area(p.d)).sort((a, b) => a - b)[0]
+    expect(Math.abs(strip / (160 * 6) - 1)).toBeLessThan(0.05)
+  })
+
   it('takes a zero minTint as no minimum, without hanging', () => {
     expect(peakPalette(px, 8, { width: W, minTint: 0 }).length).toBeGreaterThan(0)
   })

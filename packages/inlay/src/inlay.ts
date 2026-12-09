@@ -274,6 +274,8 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   // Joins can close off a pocket of paper too small to keep: specks again after.
   if (o.mode === 'binary' && o.closeGaps && closeInkGaps(labels, w, h, o.scale)) mergeSpecks(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2)
   if (labs && !o.pixels) mergeSlivers(labels, w, h, labs, o.lines)
+  // A piece given the wrong one of two colours joins the region beside it that is the same shade.
+  if (clean) joinSameShade(labels, rgba, w, h, colors, drawn)
   const lines = o.mode === 'palette' && o.strokes && labs && !o.pixels ? strokesOf(rgba, labels, w, h, colors, labs, drawn, o) : []
 
   yield { stage: 'regions', done: 0 }
@@ -1595,6 +1597,118 @@ function settleStems(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: 
         held[c * nc + from] = 0
       }
   }
+}
+
+/** A region's own shade is read from this many pixels or more. */
+const SHADE_AREA = 16
+/** A region is mislabelled when its shade lies this far (OKLab) from the palette colour it was given. */
+const SHADE_OFF = 0.025
+/** Two regions are the same shade within this: under the closest two palette colours can be (`CLOSER` in palette.ts), so a ramp's bands stay apart. */
+const SHADE_SAME = 0.02
+/** And they share an edge at least this many pixels long. */
+const SHADE_EDGE = 4
+
+/**
+ * A region drawn in a shade the palette lacks is labelled with the nearest colours, and noise decides which: one
+ * length of it one colour, the next another. A saucer's orange rim (#f08238, a strip 4 px wide and too small to be
+ * picked) lay 0.045 from both a tan and a pink, and came out tan with a pink end; a thin branch between two greens
+ * came out in pieces of both. The pixels say they are one thing: a region whose own shade (the mean of its inner
+ * pixels) is SHADE_OFF or more from its colour, and within SHADE_SAME of a larger region's beside it, joins that
+ * region. Joined regions take the colour of the largest among them. A ramp's bands each lie near their own colour,
+ * so they stay. Flat art only.
+ */
+function joinSameShade(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[]) {
+  const n = w * h
+  const { comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l])
+  const nc = compLabel.length
+  if (nc < 2) return
+  // Each region's shade: the mean of its pixels with no other region beside them, or of all of them where it is too thin to have enough.
+  const inner = new Float64Array(nc * 3)
+  const inners = new Int32Array(nc)
+  const whole = new Float64Array(nc * 3)
+  for (let i = 0; i < n; i++) {
+    const c = comp[i]
+    if (c === VOID || compArea[c] < SHADE_AREA) continue
+    const r = rgba[i * 4]
+    const g = rgba[i * 4 + 1]
+    const b = rgba[i * 4 + 2]
+    whole[c * 3] += r
+    whole[c * 3 + 1] += g
+    whole[c * 3 + 2] += b
+    const x = i % w
+    if (x === 0 || x === w - 1 || i < w || i >= n - w || comp[i - 1] !== c || comp[i + 1] !== c || comp[i - w] !== c || comp[i + w] !== c) continue
+    inner[c * 3] += r
+    inner[c * 3 + 1] += g
+    inner[c * 3 + 2] += b
+    inners[c]++
+  }
+  const shade: (Rgb | null)[] = []
+  for (let c = 0; c < nc; c++) {
+    if (compArea[c] < SHADE_AREA) shade.push(null)
+    else if (inners[c] >= SHADE_AREA / 2) shade.push(oklab([inner[c * 3] / inners[c], inner[c * 3 + 1] / inners[c], inner[c * 3 + 2] / inners[c]]))
+    else shade.push(oklab([whole[c * 3] / compArea[c], whole[c * 3 + 1] / compArea[c], whole[c * 3 + 2] / compArea[c]]))
+  }
+  const labs = colors.map((c) => (c ? oklab(hexToRgb(c)) : null))
+  const dist = (a: Rgb, b: Rgb) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  // The mislabelled ones: only their edges need counting.
+  const off = new Uint8Array(nc)
+  let any = false
+  for (let c = 0; c < nc; c++) {
+    const own = labs[compLabel[c]]
+    const s = shade[c]
+    if (own && s && dist(s, own) >= SHADE_OFF) off[c] = 1, (any = true)
+  }
+  if (!any) return
+  const edges = new Map<number, number>()
+  const meet = (a: number, b: number) => {
+    if (a === VOID || b === VOID || a === b || (!off[a] && !off[b])) return
+    const key = a < b ? a * nc + b : b * nc + a
+    edges.set(key, (edges.get(key) ?? 0) + 1)
+  }
+  for (let i = 0; i < n; i++) {
+    if (i % w < w - 1) meet(comp[i], comp[i + 1])
+    if (i + w < n) meet(comp[i], comp[i + w])
+  }
+  // Each mislabelled region to the larger one beside it that is nearest its shade.
+  const into = new Int32Array(nc).fill(-1)
+  const nearest = new Float64Array(nc).fill(Infinity)
+  for (const [key, length] of edges) {
+    if (length < SHADE_EDGE) continue
+    const a = Math.floor(key / nc)
+    const b = key % nc
+    const small = compArea[a] <= compArea[b] ? a : b
+    const large = small === a ? b : a
+    const s = shade[small]
+    const l = shade[large]
+    if (!off[small] || !s || !l || compLabel[small] === compLabel[large]) continue
+    const d = dist(s, l)
+    if (d < SHADE_SAME && d < nearest[small]) {
+      nearest[small] = d
+      into[small] = large
+    }
+  }
+  // Joined regions are one group, in the colour of its largest.
+  const group = Array.from({ length: nc }, (_, c) => c)
+  const root = (c: number) => {
+    while (group[c] !== c) c = group[c]
+    return c
+  }
+  for (let c = 0; c < nc; c++)
+    if (into[c] >= 0) {
+      const a = root(c)
+      const b = root(into[c])
+      if (a !== b) group[a] = b
+    }
+  const largest = new Int32Array(nc)
+  const takes = new Int32Array(nc).fill(-1)
+  for (let c = 0; c < nc; c++) {
+    const r = root(c)
+    if (compArea[c] > largest[r]) {
+      largest[r] = compArea[c]
+      takes[r] = compLabel[c]
+    }
+  }
+  for (let i = 0; i < n; i++) if (comp[i] !== VOID) labels[i] = takes[root(comp[i])]
 }
 
 /** A piece of one of a close pair's colours counts as a fill of its own from this many pixels: smaller, its mean says little. */
