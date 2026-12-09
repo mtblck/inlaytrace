@@ -275,6 +275,31 @@ describe('the edges of those fixes', () => {
     expect(paths.length).toBeLessThanOrEqual(5)
   })
 
+  it('keeps a shape that touches a close color at one end, across an edge a JPEG softened', () => {
+    // A pot's soil, 0.066 from the leaf that hangs over one end of it. Four soft pixels across that end, as a JPEG
+    // leaves them: the image steps by 0.56 of the way between the two colors, measured two pixels in, under what tells
+    // a fill from a fade's band. A patch of the shade between the two, blotched either way, set the leaf and the soil
+    // to one color: the soil turned green.
+    const LEAF: Rgb = [45, 77, 41]
+    const SOIL: Rgb = [76, 60, 31]
+    const palette = ['#2d4d29', '#4c3c1f', '#ffffff']
+    const mix = (t: number) => [0, 1, 2].map((k) => Math.round(LEAF[k] + (SOIL[k] - LEAF[k]) * t)) as Rgb
+    const SOFT = [0.22, 0.4, 0.6, 0.78]
+    const img = flat(240, 160, (x, y) => {
+      // The soil, 70 by 12, running out from under the leaf's right edge.
+      if (y >= 70 && y < 82 && x >= 118 && x < 190) return x < 122 ? mix(SOFT[x - 118]) : SOIL
+      if (x < 10 || x >= 120 || y < 10 || y >= 150) return WHITE
+      if (x >= 30 && x < 80 && y >= 90 && y < 130) {
+        const k = ((((x / 3) | 0) * 7 + ((y / 3) | 0) * 13) % 5) - 2
+        return [60 + 5 * k, 68 + 3 * k, 36 + 2 * k]
+      }
+      return LEAF
+    })
+    const paths = pathsOf(traceInlay(img, 240, 160, { ...LOGO, mode: 'palette', palette }))
+    const soil = paths.filter((p) => p.fill === '#4c3c1f').map((p) => area(p.d) / (70 * 12))
+    expect(soil.some((a) => a > 0.9 && a < 1.1)).toBe(true)
+  })
+
   it('leaves a patch its color where faint strokes cross it and soft edges close it in', () => {
     // A patch of a pot between green stems with soft edges, crossed by faint olive strokes. The strokes and the edges'
     // blends are neither the pot's color nor its shadow's, but their mean with the pot lay nearer the shadow, and the

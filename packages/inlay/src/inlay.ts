@@ -342,14 +342,8 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
         colors.forEach((c, l) => c && drawn[l] && !gradientOf.has(l) && !index.has(c) && index.set(c, l))
         const remap = new Map<number, number>()
         for (let l = first; l < colors.length; l++) {
-          let hex = colors[l]
-          const seen = new Set<string>()
-          while (o.merge[hex] && !seen.has(hex)) {
-            seen.add(hex)
-            hex = o.merge[hex].toLowerCase()
-            const k = index.get(hex)
-            if (k !== undefined) remap.set(l, k)
-          }
+          const to = mergedInto(colors[l], l, o.merge, index)
+          if (to !== l) remap.set(l, to)
         }
         if (remap.size) for (let i = 0; i < labels.length; i++) if (remap.has(labels[i])) labels[i] = remap.get(labels[i])!
       }
@@ -1284,23 +1278,26 @@ export function staircase(pts: Pt[], closed: boolean): Cubic[] {
 
 // ---- 1. Labels ----------------------------------------------------------------------
 
+/** The label a color ends up as under `merge`: the chain from `hex` is followed to the last color `index` has, or `label` itself if it has none of them. */
+function mergedInto(hex: string, label: number, merge: Record<string, string>, index: Map<string, number>): number {
+  let to = hex
+  let at = label
+  const seen = new Set<string>()
+  while (merge[to] && !seen.has(to)) {
+    seen.add(to)
+    to = merge[to].toLowerCase()
+    const k = index.get(to)
+    if (k !== undefined) at = k
+  }
+  return at
+}
+
 /** Relabel merged colours as their targets, following chains, in place. */
 export function mergeLabels(labels: Int32Array, colors: string[], merge: Record<string, string>) {
   const index = new Map(colors.map((c, i) => [c, i]))
   // Follow the chain to the last colour this palette still has: with fewer
   // colours a target can be missing, and then its own target (or nothing) wins.
-  const remap = colors.map((c, i) => {
-    let to = c
-    let at = i
-    const seen = new Set<string>()
-    while (merge[to] && !seen.has(to)) {
-      seen.add(to)
-      to = merge[to].toLowerCase()
-      const k = index.get(to)
-      if (k !== undefined) at = k
-    }
-    return at
-  })
+  const remap = colors.map((c, i) => mergedInto(c, i, merge, index))
   if (remap.every((t, i) => t === i)) return
   for (let i = 0; i < labels.length; i++) labels[i] = remap[labels[i]]
 }
@@ -2181,6 +2178,14 @@ const REAL_AREA = 32
 const REAL_SHARE = 0.25
 /** And across its edge with the other colour the image steps by at least this share of the way between them, measured two pixels in on each side. */
 const REAL_STEP = 0.6
+/**
+ * A piece that lies beside the other color along no more than this share of its outline is no band of a fade, which runs along the next band
+ * for most of its length (0.39 to 0.71 of the outline in a soft shadow's bands): for it a softer step will do, REAL_SOFT of the way, what a
+ * JPEG leaves of a hard edge between colors this close. A pot's soil (0.066 from the leaves that hang over one end of it, 0.18 of its
+ * outline, a step of 0.57) was not a fill by REAL_STEP, and neither were the leaves (0.54 to 0.59): the soil turned the leaves' green.
+ */
+const REAL_BESIDE = 0.25
+const REAL_SOFT = 0.5
 
 /**
  * The pixels of a close pair's colours that `settleClosePairs` leaves alone: pieces (4-connected, one colour) that are
@@ -2226,11 +2231,14 @@ function realPieces(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: n
       }
       let step = 0
       let edges = 0
+      let around = 0
       for (const i of stack) {
         const x = i % w
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
           const nx = x + dx
           const j = i + dx + dy * w
+          // Its whole outline, to see how much of it lies beside the other color.
+          if (nx < 0 || nx >= w || j < 0 || j >= w * h || labels[j] !== l) around++
           if (nx < 0 || nx >= w || j < 0 || j >= w * h || labels[j] !== o || !inPair(j)) continue
           // Two pixels in on each side where there are two, past the soft pixel at the edge.
           const x2 = x - dx
@@ -2243,7 +2251,7 @@ function realPieces(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: n
           edges++
         }
       }
-      if (edges && step / edges < REAL_STEP) continue
+      if (edges && step / edges < (edges <= REAL_BESIDE * around ? REAL_SOFT : REAL_STEP)) continue
       for (const i of stack) real[i] = 1
     }
   return real
