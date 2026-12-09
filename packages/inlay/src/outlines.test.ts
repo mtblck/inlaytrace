@@ -178,6 +178,22 @@ describe('the edges of those fixes', () => {
     expect(peakPalette(img, 8, { width: 200 }).some((c) => near(c, BAR, 0.01))).toBe(true)
   })
 
+  it('keeps a fill that lies on the line between two others, when nothing lies between it and them', () => {
+    // A still life's greens: an olive leaf too near the bush behind it to be picked by weight, and on the line
+    // between a light green and a mid green leaf, so it read as a shade of their ramp.
+    const DARK: Rgb = [45, 77, 41]
+    const LIGHT: Rgb = [125, 149, 68]
+    const BUSH: Rgb = [91, 125, 89]
+    const MID: Rgb = [72, 96, 38]
+    const OLIVE: Rgb = [102, 122, 44]
+    const leaves = (last: (x: number) => Rgb) =>
+      flat(200, 200, (x, y) => (x < 10 || x >= 190 || y < 10 || y >= 190 ? WHITE : y < 50 ? DARK : y < 90 ? LIGHT : y < 130 ? BUSH : y < 160 ? MID : last(x)))
+    expect(peakPalette(leaves(() => OLIVE), 8, { width: 200 }).some((c) => near(c, OLIVE, 0.01))).toBe(true)
+    // A ramp from one leaf's green to the other's has every shade between them, and adds none.
+    const ramp = leaves((x) => [0, 1, 2].map((k) => Math.round(MID[k] + ((LIGHT[k] - MID[k]) * (x - 10)) / 180)) as Rgb)
+    expect(peakPalette(ramp, 8, { width: 200 }).length).toBe(5)
+  })
+
   it('gives a shade between two close colors one of them for its whole region, not blotches of both', () => {
     const NAVY: Rgb = [22, 33, 51]
     const CAB: Rgb = [69, 76, 93]

@@ -415,6 +415,22 @@ within 4 px of both ends. This is in every look: Poster's gradient tile goes
 from 0.56% wrong to 0.26%, the sample in Poster from 1.72% past 24 to
 1.41%, and nothing in `npm run score` or `score:photos` gets worse.
 
+**A fill on the line between two others is still a fill (December 2026).**
+The benchmark's still life was our weakest image after the line art (96.52%,
+PerfectVector 98.24%), and a third of the gap was one color: the tulips'
+olive leaves traced in blotches of light green, dark green and the bush
+behind them. The olive (2% of the image) is too near the bush's green for
+the walk, and the close-fills pass dropped it as a shade of a ramp, because
+it lies on the line between two greens already picked. A ramp has every
+shade between its ends; a fill on that line stands alone. So a spot in a
+ramp is now kept when the flat pixels halfway to each end (within 0.015 in
+OKLab) are under half its own (`VALLEY`): the olive had 19% and 27% of its
+own count there, the real in-between shades beside it 150% and more. The
+still life goes to 96.96% with 4,196 anchors for 4,328, the benchmark to
+98.40% with 9,656, and nothing in `npm run score` changes. What is left on
+that image is near edges (2.8% of pixels wrong within 2 px of one,
+PerfectVector 1.6%): thin stems, leaf veins and ragged shading bands.
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside
