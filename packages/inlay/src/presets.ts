@@ -23,7 +23,11 @@ export type ImageLike = { data: ArrayLike<number>; width: number; height: number
 export type TraceOptions = {
   /** What the image is: picks the palette, the steps before tracing and every default below. Default 'logo'. */
   preset?: PresetName
-  /** Colour presets: at most this many colours (with `keepOutlines`, the outlines' ink can be one more). */
+  /**
+   * Color presets: at most this many colors are picked (with `keepOutlines`, the outlines' ink can be one more).
+   * Logo, Illustration and Outline: when the image has fewer to pick, shapes whose own shade is clearly off the
+   * nearest picked color add theirs, up to 16 more; a count that holds the palette back adds none, nor does your own `palette`.
+   */
   colors?: number
   /** Colour presets: trace with exactly these colours (#rrggbb), instead of picking them from the image. */
   palette?: string[]
@@ -104,6 +108,8 @@ const PICKER: Partial<Record<PresetName, Picker>> = { logo: 'peak', illustration
 
 /** Below this share of opaque pixels in its exact colours, an image isn't treated as pixel art. */
 const EXACT_COVERAGE = 0.9
+/** How many colors shapes may add to a picked palette, each for shapes whose measured shade the palette has no color for (see `ownShades` in inlay.ts). */
+const SHADES = 16
 
 /**
  * The share of opaque pixels whose colour is exactly one of `palette`, not
@@ -234,6 +240,8 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
     gradients: gradients && !pixels,
     // Your own colours are all kept: none is folded into another as a faint shade of it.
     faint: !own,
+    // A count that held the palette back is a limit you set: shapes get colors of their own only when it left room.
+    shades: !own && picker === 'peak' && palette.length < colors ? SHADES : 0,
     closeGaps: !!o.closeGaps,
     scale,
     ...(lines ? { lines } : {}),

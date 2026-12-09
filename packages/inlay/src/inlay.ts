@@ -29,7 +29,7 @@
  * another is also completed where it is hidden (layers.ts).
  */
 import { fitChain, isFlat, line, pointAt, type Cubic, type FitOptions } from './fit'
-import { hexToRgb, oklab, oklabInto, type Rgb } from './palette'
+import { hexToRgb, oklab, oklabInto, toHex, type Rgb } from './palette'
 import { serializePath, type PathNode, type Pt, type Subpath } from './path'
 import { complete, endDir, sample, SHARP, SMOOTH, startDir, straightEnd, turn } from './layers'
 import { regionWidths, skeletonStrokes } from './skeleton'
@@ -112,6 +112,13 @@ export type InlayOptions = FitOptions & {
    * close clusters are not settled into one either (see `photo`).
    */
   faint?: boolean
+  /**
+   * Each shape in its own measured color: a flat shape whose shade lies clearly off the palette color it was given takes
+   * a color of its own, shared with the shapes of that shade. Up to this many colors are added to the palette. Palette
+   * mode, not photos or pixel art. 0 or unset: off. The presets set it when they picked the palette and found fewer
+   * colors than `colors` allows.
+   */
+  shades?: number
   /** The image before it was smoothed for tracing (RGBA, the same size), when it was: faint shading is told from a pale fill by how softly the colours meet there. */
   given?: ArrayLike<number>
   /**
@@ -245,7 +252,16 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   // (judged before merged inks and lines relabel pixels) is read exactly; a JPEG more warily (see `edgePoints`).
   const clean = o.mode === 'palette' && !o.pixels && !o.photo
   const exact = clean && lossless(rgba, labels, w, h, colors)
-  if (o.mode === 'palette' && o.merge) mergeLabels(labels, colors, o.merge)
+  // The label each merged pixel had, for `ownShades`.
+  let mergedFrom: Int32Array | null = null
+  if (o.mode === 'palette' && o.merge) {
+    const was = o.shades ? Int32Array.from(labels) : null
+    mergeLabels(labels, colors, o.merge)
+    if (was) {
+      for (let i = 0; i < was.length; i++) if (was[i] === labels[i]) was[i] = -1
+      if (was.some((l) => l >= 0)) mergedFrom = was
+    }
+  }
   if (o.mode === 'palette' && !o.pixels) {
     // Photos: only clusters closer still, and regions more blotched (see PHOTO_CLOSE_PAIR).
     // Not your own palette (`faint: false`): its every colour was chosen, where a cluster is only a mean.
@@ -313,6 +329,30 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
           labels[i] = into[comp[i]]
           faintPx[i] = 1
         }
+      ;({ comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l]))
+    }
+  }
+  // Each shape in its own measured color, where the palette's nearest is off (see `ownShades`).
+  if (clean && o.shades) {
+    const first = colors.length
+    if (ownShades(labels, rgba, w, h, colors, drawn, o.shades, (l) => gradientOf.has(l), faintPx, mergedFrom)) {
+      // A merge you made of one of the new colors, which the palette did not have when merges were applied.
+      if (o.merge) {
+        const index = new Map<string, number>()
+        colors.forEach((c, l) => c && drawn[l] && !gradientOf.has(l) && !index.has(c) && index.set(c, l))
+        const remap = new Map<number, number>()
+        for (let l = first; l < colors.length; l++) {
+          let hex = colors[l]
+          const seen = new Set<string>()
+          while (o.merge[hex] && !seen.has(hex)) {
+            seen.add(hex)
+            hex = o.merge[hex].toLowerCase()
+            const k = index.get(hex)
+            if (k !== undefined) remap.set(l, k)
+          }
+        }
+        if (remap.size) for (let i = 0; i < labels.length; i++) if (remap.has(labels[i])) labels[i] = remap.get(labels[i])!
+      }
       ;({ comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l]))
     }
   }
@@ -2002,6 +2042,137 @@ function joinSameShade(labels: Int32Array, rgba: ArrayLike<number>, w: number, h
     const to = takes.get(root(comp[i]))
     if (to !== undefined) labels[i] = to
   }
+}
+
+/** A region is measured where it is this deep: pixels with nothing but the region for 2 pixels around, clear of the blend at its edge. */
+const OWN_DEEP = 2
+/** And from this many such pixels: fewer, and their mean says little. */
+const OWN_INNER = 24
+/** A region whose measured shade lies this far (OKLab) from the color it was given is drawn in the wrong color. */
+const OWN_OFF = 0.015
+/** Regions whose measured shades lie within this of each other share one new color. */
+const OWN_SAME = 0.02
+/** A new color covers at least this share of the image: smaller, and it is a patch, not a shape's color. */
+const OWN_SHARE = 0.001
+/** A measured region is flat: its inner pixels stray no more than this (RGB, standard deviation over the three channels) from their mean. */
+const OWN_SPREAD = 10
+/** A region too thin to measure that deep is measured one pixel deep, from this many pixels, and only chooses between the colors there are. */
+const OWN_THIN = 8
+
+/**
+ * Each shape in its own measured color. The palette is the histogram's peaks, and a shape whose shade has no peak of
+ * its own is drawn in the nearest one: a still life's dark book cover (#204931) in its leaves' green (#2d4d29), the
+ * leaves outside its window (#628155) in a bush's (#5b7d59), a tulip's shaded petal in the pot's orange, all near
+ * enough to pass and all visibly off beside the original. Every region (4-connected, one label) that is flat
+ * (OWN_SPREAD) is measured deep inside, clear of its edges' blends; those OWN_OFF or more from their color are grouped by
+ * shade (OWN_SAME, largest first), and each group that covers OWN_SHARE of the image becomes a color, at most `most`
+ * of them, largest first. Then every region of a color that some group left takes whichever is nearest its own shade,
+ * the old color or one of those that came from it, so a leaf 0.014 off goes with its fellows 0.016 off, and a
+ * piece too thin to measure deep goes by its pixels one deep. Regions of the labels `skip` names (gradients) and of
+ * the pixels in `faint` are left alone. `mergedFrom` holds, for a pixel whose color you merged into another, the label it
+ * had (-1 for the rest): regions are found and measured as they were before the merge, so a merged ink stays merged and
+ * the shapes that had a color of their own keep it. Adds the new colors to `colors` and `drawn`, relabels in place and returns how
+ * many it added.
+ */
+export function ownShades(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], most: number, skip?: (label: number) => boolean, faint?: Uint8Array | null, mergedFrom?: Int32Array | null): number {
+  const n = w * h
+  // Regions as they were before any merge of yours: a merged color's pixels are measured as the shapes they were, against the color they had.
+  const { comp, compLabel: home, compArea } = components(mergedFrom ? labels.map((l, i) => (mergedFrom[i] >= 0 && !skip?.(l) ? mergedFrom[i] : l)) : labels, w, h, (l) => drawn[l])
+  const nc = home.length
+  const left = new Uint8Array(nc)
+  for (let c = 0; c < nc; c++) if (skip?.(home[c])) left[c] = 1
+  if (faint) for (let i = 0; i < n; i++) if (faint[i] && comp[i] !== VOID) left[comp[i]] = 1
+  const sum = new Float64Array(nc * 3)
+  const sq = new Float64Array(nc)
+  const inners = new Int32Array(nc)
+  // One deep, for the regions too thin to have pixels OWN_DEEP deep.
+  const thin = new Float64Array(nc * 3)
+  const thins = new Int32Array(nc)
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x
+      const c = comp[i]
+      if (c === VOID || left[c] || compArea[c] < OWN_THIN || comp[i - 1] !== c || comp[i + 1] !== c || comp[i - w] !== c || comp[i + w] !== c) continue
+      const r = rgba[i * 4]
+      const g = rgba[i * 4 + 1]
+      const b = rgba[i * 4 + 2]
+      thin[c * 3] += r
+      thin[c * 3 + 1] += g
+      thin[c * 3 + 2] += b
+      thins[c]++
+      let deep = x >= OWN_DEEP && y >= OWN_DEEP && x < w - OWN_DEEP && y < h - OWN_DEEP
+      for (let dy = -OWN_DEEP; deep && dy <= OWN_DEEP; dy++) for (let dx = -OWN_DEEP; dx <= OWN_DEEP; dx++) if (comp[i + dy * w + dx] !== c) deep = false
+      if (!deep) continue
+      sum[c * 3] += r
+      sum[c * 3 + 1] += g
+      sum[c * 3 + 2] += b
+      sq[c] += r * r + g * g + b * b
+      inners[c]++
+    }
+  const labs = colors.map((c) => (c ? oklab(hexToRgb(c)) : null))
+  const dist = (a: Rgb, b: Rgb) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  const shade = (c: number): Rgb => [sum[c * 3] / inners[c], sum[c * 3 + 1] / inners[c], sum[c * 3 + 2] / inners[c]]
+  type Group = { rgb: [number, number, number]; weight: number; area: number; members: number[] }
+  const groups: Group[] = []
+  const order: number[] = []
+  for (let c = 0; c < nc; c++) if (inners[c] >= OWN_INNER) order.push(c)
+  order.sort((a, b) => inners[b] - inners[a] || a - b)
+  for (const c of order) {
+    const rgb = shade(c)
+    const lab = oklab(rgb)
+    const own = labs[home[c]]
+    if (!own || dist(lab, own) < OWN_OFF) continue
+    if (Math.sqrt(Math.max(0, sq[c] / inners[c] - (rgb[0] * rgb[0] + rgb[1] * rgb[1] + rgb[2] * rgb[2]))) > OWN_SPREAD) continue
+    let best: Group | null = null
+    let near = OWN_SAME
+    for (const g of groups) {
+      const d = dist(lab, oklab([g.rgb[0] / g.weight, g.rgb[1] / g.weight, g.rgb[2] / g.weight]))
+      if (d < near) (near = d), (best = g)
+    }
+    if (!best) groups.push((best = { rgb: [0, 0, 0], weight: 0, area: 0, members: [] }))
+    for (let k = 0; k < 3; k++) best.rgb[k] += rgb[k] * inners[c]
+    best.weight += inners[c]
+    best.area += compArea[c]
+    best.members.push(c)
+  }
+  const kept = groups
+    .filter((g) => g.area >= OWN_SHARE * n)
+    .sort((a, b) => b.area - a.area)
+    .slice(0, Math.max(0, most))
+  if (!kept.length) return 0
+  const to = new Int32Array(nc).fill(-1)
+  // The new colors that came from each old one.
+  const children = new Map<number, Set<number>>()
+  const before = colors.length
+  for (const g of kept) {
+    const hex = toHex([g.rgb[0] / g.weight, g.rgb[1] / g.weight, g.rgb[2] / g.weight])
+    let l = colors.findIndex((c, k) => c === hex && drawn[k] && !skip?.(k))
+    if (l < 0) {
+      l = colors.push(hex) - 1
+      drawn.push(true)
+    }
+    for (const c of g.members) {
+      to[c] = l
+      const set = children.get(home[c]) ?? new Set<number>()
+      children.set(home[c], set)
+      set.add(l)
+    }
+  }
+  const newLabs = colors.map((c) => (c ? oklab(hexToRgb(c)) : null))
+  for (let c = 0; c < nc; c++) {
+    const from = children.get(home[c])
+    if (left[c] || to[c] >= 0 || !from) continue
+    const deep = inners[c] >= OWN_INNER
+    if (!deep && thins[c] < OWN_THIN) continue
+    const lab = oklab(deep ? shade(c) : [thin[c * 3] / thins[c], thin[c * 3 + 1] / thins[c], thin[c * 3 + 2] / thins[c]])
+    let best = dist(lab, newLabs[home[c]]!)
+    for (const t of from) {
+      const d = dist(lab, newLabs[t]!)
+      if (d < best) (best = d), (to[c] = t)
+    }
+  }
+  for (let i = 0; i < n; i++) if (comp[i] !== VOID && to[comp[i]] >= 0) labels[i] = to[comp[i]]
+  return colors.length - before
 }
 
 /** A piece of one of a close pair's colours counts as a fill of its own from this many pixels: smaller, its mean says little. */

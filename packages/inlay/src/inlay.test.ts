@@ -8,7 +8,7 @@ import { fitChain, line, pointAt, snapLines, type Cubic } from './fit'
 import { parsePath, type Pt } from './path'
 import { gunzipSync } from 'fflate'
 import { SAMPLE_CAPS } from './fixtures/sample-caps'
-import { bridgeFeet, mergeLabels, otsu, settleEdges, toSvg, traceInlay } from './inlay'
+import { bridgeFeet, mergeLabels, otsu, ownShades, settleEdges, toSvg, traceInlay } from './inlay'
 
 type Paint = (x: number, y: number) => [number, number, number, number?]
 
@@ -633,5 +633,123 @@ describe("a shape's outline where a thin stroke lands on it", () => {
   it('leaves a foot that already lies on the curve', () => {
     const chains = scene(line(20, 28, 20, 32))
     untouched(chains, [chains[0].pts, undefined, chains[2].pts, undefined, undefined])
+  })
+})
+
+describe('each shape in its own measured color', () => {
+  // A 400 by 300 picture labelled in three colors: paper (0), a green (1) and an orange (2). `shape(x, y)` gives a pixel's
+  // label and the color it has in the image, which need not be the label's.
+  const W = 400
+  const H = 300
+  const PAPER: [number, number, number] = [251, 242, 220]
+  const GREEN: [number, number, number] = [45, 77, 41]
+  // A book cover's green, 0.03 from the leaves' in OKLab: labelled as theirs.
+  const COVER: [number, number, number] = [32, 73, 49]
+  const ORANGE: [number, number, number] = [209, 92, 38]
+  type Px = { label: number; rgb: [number, number, number] }
+  const paper: Px = { label: 0, rgb: PAPER }
+  const box = (x: number, y: number, x0: number, y0: number, x1: number, y1: number) => x >= x0 && x < x1 && y >= y0 && y < y1
+  const scene = (shape: (x: number, y: number) => Px) => {
+    const labels = new Int32Array(W * H)
+    const rgba = new Uint8Array(W * H * 4).fill(255)
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const s = shape(x, y)
+        labels[y * W + x] = s.label
+        rgba.set(s.rgb, (y * W + x) * 4)
+      }
+    return { labels, rgba, colors: [hex(PAPER), hex(GREEN), hex(ORANGE)], drawn: [true, true, true] }
+  }
+  // A leaf in the palette's green, and a cover in its own, 60 by 40 each.
+  const leafAndCover = (x: number, y: number): Px => (box(x, y, 40, 40, 100, 80) ? { label: 1, rgb: GREEN } : box(x, y, 200, 40, 260, 80) ? { label: 1, rgb: COVER } : paper)
+  const at = (labels: Int32Array, x: number, y: number) => labels[y * W + x]
+
+  it('gives a shape that is clearly off its color the color measured inside it', () => {
+    const s = scene(leafAndCover)
+    expect(ownShades(s.labels, s.rgba, W, H, s.colors, s.drawn, 16)).toBe(1)
+    expect(s.colors[3]).toBe(hex(COVER))
+    expect(s.drawn[3]).toBe(true)
+    expect(at(s.labels, 230, 60)).toBe(3)
+    // Whole, its edge pixels too; the leaf and the paper are as they were.
+    expect(at(s.labels, 200, 40)).toBe(3)
+    expect(at(s.labels, 70, 60)).toBe(1)
+    expect(at(s.labels, 150, 60)).toBe(0)
+  })
+
+  it('measures clear of the blend at the edge', () => {
+    // The cover's outer two pixels blend into the paper, as a JPEG leaves them.
+    const s = scene((x, y) => {
+      const p = leafAndCover(x, y)
+      if (p.rgb !== COVER || box(x, y, 202, 42, 258, 78)) return p
+      return { label: 1, rgb: [140, 158, 134] }
+    })
+    ownShades(s.labels, s.rgba, W, H, s.colors, s.drawn, 16)
+    expect(s.colors[3]).toBe(hex(COVER))
+  })
+
+  it('gives shapes of one shade one color between them', () => {
+    // Two covers a step apart in shade, well within what one color covers.
+    const s = scene((x, y) => (box(x, y, 40, 150, 100, 190) ? { label: 1, rgb: [COVER[0] + 2, COVER[1], COVER[2] - 2] } : leafAndCover(x, y)))
+    expect(ownShades(s.labels, s.rgba, W, H, s.colors, s.drawn, 16)).toBe(1)
+    expect(at(s.labels, 70, 170)).toBe(3)
+    expect(at(s.labels, 230, 60)).toBe(3)
+  })
+
+  it('adds no more colors than it is allowed, largest shapes first', () => {
+    // A tan panel on the orange, smaller than the cover.
+    const both = (x: number, y: number): Px =>
+      box(x, y, 40, 150, 140, 250) ? (box(x, y, 60, 170, 90, 200) ? { label: 2, rgb: [217, 126, 62] } : { label: 2, rgb: ORANGE }) : leafAndCover(x, y)
+    const two = scene(both)
+    expect(ownShades(two.labels, two.rgba, W, H, two.colors, two.drawn, 16)).toBe(1)
+    // The panel is no region of its own in the labels (it lies inside the orange), so only the cover is measured apart.
+    expect(two.colors[3]).toBe(hex(COVER))
+    const none = scene(both)
+    expect(ownShades(none.labels, none.rgba, W, H, none.colors, none.drawn, 0)).toBe(0)
+    expect(none.colors.length).toBe(3)
+    expect(at(none.labels, 230, 60)).toBe(1)
+  })
+
+  it('leaves a small patch, a shape near its color and a shape that is not flat', () => {
+    const s = scene((x, y) => {
+      // 10 by 10: under a thousandth of the picture.
+      if (box(x, y, 40, 40, 50, 50)) return { label: 1, rgb: COVER }
+      // 0.008 from the green.
+      if (box(x, y, 100, 40, 160, 80)) return { label: 1, rgb: [47, 80, 45] }
+      // The cover's shade on average, in stripes 40 levels apart.
+      if (box(x, y, 200, 40, 260, 80)) return { label: 1, rgb: x % 2 ? [COVER[0] + 20, COVER[1] + 20, COVER[2] + 20] : [COVER[0] - 20, COVER[1] - 20, COVER[2] - 20] }
+      return paper
+    })
+    const before = Int32Array.from(s.labels)
+    expect(ownShades(s.labels, s.rgba, W, H, s.colors, s.drawn, 16)).toBe(0)
+    expect(s.labels).toEqual(before)
+  })
+
+  it('takes a strip too thin to measure deep with the shapes of its shade', () => {
+    // A 3 px spine in the cover's green and a 3 px stem in the leaf's, both labelled green.
+    const s = scene((x, y) => (box(x, y, 300, 40, 303, 120) ? { label: 1, rgb: COVER } : box(x, y, 340, 40, 343, 120) ? { label: 1, rgb: GREEN } : leafAndCover(x, y)))
+    ownShades(s.labels, s.rgba, W, H, s.colors, s.drawn, 16)
+    expect(at(s.labels, 301, 80)).toBe(3)
+    expect(at(s.labels, 341, 80)).toBe(1)
+  })
+
+  it('leaves the labels it is told to skip and faint shading', () => {
+    const skipped = scene(leafAndCover)
+    expect(ownShades(skipped.labels, skipped.rgba, W, H, skipped.colors, skipped.drawn, 16, (l) => l === 1)).toBe(0)
+    const faint = scene(leafAndCover)
+    const px = new Uint8Array(W * H)
+    for (let y = 40; y < 80; y++) for (let x = 200; x < 260; x++) px[y * W + x] = 1
+    expect(ownShades(faint.labels, faint.rgba, W, H, faint.colors, faint.drawn, 16, undefined, px)).toBe(0)
+  })
+
+  it('keeps a color you merged into another merged', () => {
+    // The orange's pixels, merged into the green: they are orange in the image, and stay green.
+    const s = scene((x, y) => (box(x, y, 40, 150, 140, 250) ? { label: 2, rgb: ORANGE } : leafAndCover(x, y)))
+    const was = Int32Array.from(s.labels)
+    mergeLabels(s.labels, s.colors, { [hex(ORANGE)]: hex(GREEN) })
+    const mergedFrom = was.map((l, i) => (l === s.labels[i] ? -1 : l))
+    expect(ownShades(s.labels, s.rgba, W, H, s.colors, s.drawn, 16, undefined, null, mergedFrom)).toBe(1)
+    expect(at(s.labels, 90, 200)).toBe(1)
+    // The cover still gets its own.
+    expect(at(s.labels, 230, 60)).toBe(3)
   })
 })
