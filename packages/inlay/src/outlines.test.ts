@@ -362,6 +362,35 @@ describe('the edges of those fixes', () => {
     expect(Math.abs(area(green[0].d) / painted - 1)).toBeLessThan(0.0015)
   })
 
+  it('draws a thin stem in one color where its shade lies between two of the palette', () => {
+    // A vine stem fades from near the dark green to near the mid green along its length. The two are too far apart
+    // to be one fill, so each stretch took the color it was nearer and the stem came out in two lengths.
+    const DARK: Rgb = [72, 96, 38]
+    const MID: Rgb = [102, 122, 44]
+    const palette = ['#486026', '#667a2c', '#ffffff']
+    const stem = (y: number) => 100 + Math.round((y - 20) / 6)
+    const img = flat(200, 200, (x, y) => {
+      const n = Math.round(6 * hash(x, y) - 3)
+      const noisy = (c: Rgb): Rgb => [c[0] + n, c[1] + n, c[2] + n]
+      if (x >= 10 && x < 60 && y >= 10 && y < 60) return noisy(DARK)
+      if (x >= 10 && x < 60 && y >= 140 && y < 190) return noisy(MID)
+      if (y >= 20 && y < 180 && x >= stem(y) && x < stem(y) + 5) {
+        const t = (y - 20) / 160
+        return noisy([80 + 15 * t, 104 + 14 * t, 39 + t])
+      }
+      return WHITE
+    })
+    const paths = pathsOf(traceInlay(img, 200, 200, { ...LOGO, speckle: 4, mode: 'palette', palette }))
+    // The two squares keep their own greens, and the stem is one shape more.
+    const dark = paths.filter((p) => p.fill === '#486026')
+    const mid = paths.filter((p) => p.fill === '#667a2c')
+    expect(dark.length).toBeGreaterThan(0)
+    expect(mid.length).toBeGreaterThan(0)
+    expect(dark.length + mid.length).toBe(3)
+    const whole = [...dark, ...mid].map((p) => area(p.d)).sort((a, b) => a - b)[0]
+    expect(Math.abs(whole / (160 * 5) - 1)).toBeLessThan(0.05)
+  })
+
   it('takes a zero minTint as no minimum, without hanging', () => {
     expect(peakPalette(px, 8, { width: W, minTint: 0 }).length).toBeGreaterThan(0)
   })

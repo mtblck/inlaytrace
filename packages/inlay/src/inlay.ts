@@ -256,6 +256,8 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
       }
     }
     else settleClosePairs(labels, rgba, w, h, colors, o.lines)
+    // A stem drawn in a shade between two of the palette's takes one of them, end to end.
+    if (!o.photo) settleStems(labels, rgba, w, h, colors, o.lines)
     // A JPEG's blends between two fills, labelled as a third colour: each pixel to the side it is as bright as.
     if (clean && !exact) splitFringes(labels, rgba, w, h, colors, drawn, o.lines)
   }
@@ -1480,6 +1482,119 @@ function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number
         of[b] = all.filter((i) => labels[i] === b)
       }
     }
+}
+
+/** Two palette colours closer than this (OKLab) can split one thin stroke between them, a length of each. */
+const STEM_PAIR = 0.1
+/** A stroke is no wider than this, in pixels. */
+const STEM_WIDEST = 8
+/** It holds at least this many pixels of each colour: fewer is an edge's fringe, which `splitFringes` and the specks pass see to. */
+const STEM_MIN = 8
+/** And no more than this share of it lies against a thick part: a strip along a broad shape's rim is thin and long too, but it is that shape's shading, not a stroke. */
+const STEM_TOUCH = 0.15
+
+/**
+ * A thin stroke in a shade between two palette colours takes one of them, end to end. A vine's stems (#506827 fading
+ * to #5f7628) lay between a still life's dark green and its mid green, 0.093 apart: too far for `settleClosePairs`,
+ * and each stretch took whichever it was nearer, so a stem came out in lengths of both with a slanted seam between
+ * them, and a branch outside the window as a patchwork. Colours chained by pairs under STEM_PAIR count as one ink
+ * here; of what they cover together, each thin, long part (`thinParts`, STEM_WIDEST) that holds two close colours
+ * (STEM_MIN of each) gives both to the one their pixels lie nearer on the whole, asked as `settleClosePairs` asks
+ * (BETWEEN). Broad shapes keep their colours, so a leaf and its stem still part where they meet, and a vein inside
+ * a leaf is part of the leaf here, not a stroke. Flat art only; a photo's lines are `settleLines`'.
+ */
+function settleStems(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], lines?: ArrayLike<number>) {
+  const labs = colors.map((c) => (c ? oklab(hexToRgb(c)) : null))
+  const dist = (a: Rgb, b: Rgb) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  const nc = colors.length
+  const close = (a: number, b: number) => {
+    const la = labs[a]
+    const lb = labs[b]
+    return !!la && !!lb && la[0] < CLOSE_PALE && lb[0] < CLOSE_PALE && dist(la, lb) < STEM_PAIR
+  }
+  // Inks: colours chained by close pairs. A colour with no close one has no stroke to share.
+  const ink = Array.from({ length: nc }, (_, l) => l)
+  const root = (l: number) => {
+    while (ink[l] !== l) l = ink[l]
+    return l
+  }
+  const paired = new Uint8Array(nc)
+  for (let a = 0; a < nc; a++)
+    for (let b = a + 1; b < nc; b++)
+      if (close(a, b)) {
+        paired[a] = paired[b] = 1
+        ink[root(b)] = root(a)
+      }
+  if (!paired.includes(1)) return
+  const n = w * h
+  const inks = new Int32Array(n)
+  for (let i = 0; i < n; i++) inks[i] = paired[labels[i]] && !lines?.[i] ? root(labels[i]) : VOID
+  const { thin, thick } = thinParts(inks, w, h, (l) => l >= 0, STEM_WIDEST)
+  for (let i = 0; i < n; i++) if (!thin[i]) inks[i] = VOID
+  const parts = components(inks, w, h, (l) => l >= 0)
+  const np = parts.compArea.length
+  // Each part's pixels of each colour, and how much of it lies against a thick part.
+  const held = new Int32Array(np * nc)
+  const touch = new Int32Array(np)
+  for (let i = 0; i < n; i++) {
+    const c = parts.comp[i]
+    if (c === VOID) continue
+    held[c * nc + labels[i]]++
+    const x = i % w
+    if ((x > 0 && thick[i - 1]) || (x < w - 1 && thick[i + 1]) || (i >= w && thick[i - w]) || (i + w < n && thick[i + w])) touch[c]++
+  }
+  // The parts that hold two close colours, with their pixels.
+  const shared = new Int32Array(np).fill(-1)
+  let ns = 0
+  let total = 0
+  for (let c = 0; c < np; c++) {
+    if (touch[c] > STEM_TOUCH * parts.compArea[c]) continue
+    let two = false
+    for (let a = 0; a < nc && !two; a++) if (held[c * nc + a] >= STEM_MIN) for (let b = a + 1; b < nc && !two; b++) if (held[c * nc + b] >= STEM_MIN && close(a, b)) two = true
+    if (!two) continue
+    shared[c] = ns++
+    total += parts.compArea[c]
+  }
+  if (!ns) return
+  const start = new Int32Array(ns + 1)
+  for (let c = 0; c < np; c++) if (shared[c] >= 0) start[shared[c] + 1] = parts.compArea[c]
+  for (let k = 0; k < ns; k++) start[k + 1] += start[k]
+  const pixels = new Int32Array(total)
+  const fill = start.slice(0, ns)
+  for (let i = 0; i < n; i++) {
+    const c = parts.comp[i]
+    if (c !== VOID && shared[c] >= 0) pixels[fill[shared[c]]++] = i
+  }
+  const at = new Float64Array(3)
+  for (let c = 0; c < np; c++) {
+    const k = shared[c]
+    if (k < 0) continue
+    for (let a = 0; a < nc; a++)
+      for (let b = a + 1; b < nc; b++) {
+        if (held[c * nc + a] < STEM_MIN || held[c * nc + b] < STEM_MIN || !close(a, b)) continue
+        const la = labs[a]!
+        const lb = labs[b]!
+        const ab = [lb[0] - la[0], lb[1] - la[1], lb[2] - la[2]]
+        const apart = dist(la, lb)
+        let along = 0
+        let voters = 0
+        for (let j = start[k]; j < start[k + 1]; j++) {
+          const i = pixels[j]
+          if (labels[i] !== a && labels[i] !== b) continue
+          oklabInto(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2], at, 0)
+          const p0 = at[0] - la[0]
+          const p1 = at[1] - la[1]
+          const p2 = at[2] - la[2]
+          const t = (p0 * ab[0] + p1 * ab[1] + p2 * ab[2]) / (apart * apart)
+          if (p0 * p0 + p1 * p1 + p2 * p2 - t * t * apart * apart < (BETWEEN * apart) ** 2) (along += t), voters++
+        }
+        const to = (voters ? along <= voters / 2 : held[c * nc + a] >= held[c * nc + b]) ? a : b
+        const from = to === a ? b : a
+        for (let j = start[k]; j < start[k + 1]; j++) if (labels[pixels[j]] === from) labels[pixels[j]] = to
+        held[c * nc + to] += held[c * nc + from]
+        held[c * nc + from] = 0
+      }
+  }
 }
 
 /** A piece of one of a close pair's colours counts as a fill of its own from this many pixels: smaller, its mean says little. */
