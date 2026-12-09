@@ -53,7 +53,9 @@ export type Measured = Omit<Candidate, 'settings'>
 /**
  * Trace one candidate and measure it. `measure` turns a traced SVG into the
  * bytes the export would have (the worker runs SVGO). `reference` is the
- * source over white (`flatten`), made once per image.
+ * source over white (`flatten`); pass it to
+ * reuse it across candidates (the worker gets one candidate at a time, so it
+ * flattens again each time, which is small next to the trace).
  */
 export function measureCandidate(rgba: Uint8Array, width: number, height: number, settings: Settings, measure: (svg: string) => number, scale = 1, reference = flatten(rgba)): Measured {
   const svg = runTrace(rgba.slice(), width, height, toTraceOptions(settings, scale))
