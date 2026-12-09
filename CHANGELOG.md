@@ -8,6 +8,28 @@ the next release are in [`.changeset/`](.changeset/); the
 
 <!-- Written by scripts/changelog.mjs from packages/inlay/CHANGELOG.md: edit that (or the changesets), not this. -->
 
+## 0.14.0
+
+### Minor Changes
+
+- Flat art keeps two kinds of detail that were cleaned away: a stripe in a color close to the shape it lies on (a shadow under a pot's rim), and a thin line drawn on a broad shape in a close color (a leaf's vein). A piece of a close color now stays when the image shows it as that color with a clear step at its edge, and a long sliver stays when it lies wholly inside one broad shape. Photos (Poster) trace as before.
+- Logo and Illustration pick colors that sit closer together than before, when the image shows each as a separate flat color (a plant's yellow-green leaves beside its stems' green, a lighthouse's two reds). Before, the second of such a pair was drawn in the first's color. A noisy fill or a smooth shade still gets one color.
+- Logo, Illustration and Outline: a flat shape whose own shade is clearly off the nearest color the palette picked is now drawn in the color measured inside it, shared by the shapes of that shade, instead of in a commoner color close to it. A dark book cover no longer takes the green of the leaves beside it, nor a shaded petal the orange of a pot. Up to 16 colors are added this way, and only when the image has fewer colors to pick than `colors` allows: a count that holds the palette back adds none, and neither does your own `palette`. Merged colors (`merge`) work on the new colors as on any other. The new `shades` option of `traceInlay` sets how many may be added.
+- Flat art saved as a JPEG: a faint thin stroke inside a flat shape is drawn. A leaf vein's far end, or a stem seen through a pot, is thinner than a pixel and comes out as a pale band nearer the shape's color than any other, so it was drawn as part of the shape. It now carries on the vein in the vein's color, or, standing alone, gets the color it measures. Not in looks that draw lines as strokes, and not with your own palette.
+- JPEG edges between two colors that are equally bright are now smooth too (a mid-green leaf on a terracotta pot had stepped edges, and a thin stem beside it was a blob).
+- Edges between two colors in a JPEG are smoother. A JPEG stores color at half resolution, which leaves a fringe of in-between pixels along an edge (brown where green meets orange). Each of those pixels now goes to the side it matches in brightness, where before a whole piece of fringe went to one side and the edge stepped in and out. Traces of JPEGs come out with fewer nodes (about 3% on PerfectVector's benchmark at the same score). Images saved without loss and photos (Poster) trace as before.
+- Flat art saved as a JPEG: where a thin stroke lands on a shape (a stem on a leaf, a rim that ends against one), the shape's outline now carries on as one curve through the meeting point instead of bulging into the stroke or leaving a wedge beside it, and the stroke's edges run straight to it.
+- A strip or stroke in a color the palette lacks is now drawn in one color instead of pieces of the two nearest (a saucer's orange rim had a pink end, and a thin branch was a patchwork of two greens).
+- Flat art saved as a JPEG is drawn more cleanly where thin shapes meet broad ones: a strip that ends against a shape no longer cuts a one-pixel notch into its edge, a short stem between two leaves is one color instead of two lengths, a short vein on a leaf with long stems is kept, a strip in a color the palette lacks takes the nearer color along its whole length, and a stem that ends on a shape of another color no longer fades into that color when gradients are on.
+- Logo and Illustration pick a small fill that is close to a larger one when no shades lie between the two (a still life's brown soil was drawn in its darkest green).
+- A thin stroke drawn in a shade between two close colors is now one color from end to end (a vine's stems came out in lengths of two greens, and a thin branch as a patchwork).
+
+### Patch Changes
+
+- Flat art saved as a JPEG: a shape that touches a shape in a close color along a small part of its outline keeps its own color. A pot's dark soil, with leaves in a close green hanging over one end, was drawn in the leaves' green.
+- A patch of a fill crossed by faint strokes or closed in by soft edges keeps the fill's color (a terracotta pot gained a solid brown wedge between two stems).
+- The smoother JPEG edges now also apply where the two colors differ less in brightness (a dark olive leaf on a terracotta pot kept a notch in its edge).
+
 ## 0.13.0
 
 ### Minor Changes
