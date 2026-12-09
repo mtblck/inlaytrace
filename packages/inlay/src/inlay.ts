@@ -312,7 +312,13 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   if (faintPx) for (let i = 0; i < faintPx.length; i++) if (faintPx[i] && comp[i] !== VOID) faintRegion[comp[i]] = 1
   const chains = findChains(comp, w, h)
   // Sub-pixel edges read a blend of two flat colours, so not beside a gradient.
-  const rgbOf = clean ? (id: number) => hexToRgb(colors[compLabel[id]]) : null
+  let rgbOf: ((id: number) => Rgb) | null = clean ? (id: number) => hexToRgb(colors[compLabel[id]]) : null
+  // Line art has one edge to read, ink against paper (which is no region at all), each at its usual brightness.
+  const ink = o.mode === 'binary' && !o.pixels
+  if (ink) {
+    const [dark, light] = inkLevels(rgba, labels)
+    rgbOf = (id: number) => (id === VOID ? [light, light, light] : [dark, dark, dark])
+  }
   const flatSides = (c: Chain) =>
     !gradientOf.has(compLabel[c.left]) && !gradientOf.has(compLabel[c.right]) && !(c.left !== VOID && faintRegion[c.left]) && !(c.right !== VOID && faintRegion[c.right])
   // Each chain is fitted once, then shared by every shape it bounds.
@@ -321,10 +327,11 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   for (let k = 0; k < chains.length; k++) {
     if (k % FIT_STEP === 0) yield { stage: 'fit', done: k / chains.length }
     const c = chains[k]
-    const fine = !o.pixels && rgbOf && flatSides(c) ? edgePoints(c, comp, w, rgba, rgbOf, !exact) : undefined
+    const fine = !o.pixels && rgbOf && flatSides(c) ? edgePoints(c, comp, w, rgba, rgbOf, ink ? 'ink' : exact ? 'exact' : 'lossy') : undefined
     // Points read from a JPEG are closer to the edge than the pixel grid was, and a curve allowed a whole pixel
-    // off them gave that back (a disc traced 0.8 px small at its nodes), so those chains are fitted more closely.
-    const cubics = o.pixels ? staircase(c.pts, c.closed) : fitChain(c.pts, c.closed, fine && !exact ? { ...o, tolerance: o.tolerance * LOSSY_FIT } : o, fine)
+    // off them gave that back (a disc traced 0.8 px small at its nodes), so those chains are fitted more closely;
+    // a line's two edges closer still, since a stroke a few pixels wide shows every quarter pixel.
+    const cubics = o.pixels ? staircase(c.pts, c.closed) : fitChain(c.pts, c.closed, fine && !exact ? { ...o, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT) } : o, fine)
     if (!cubics.length) continue
     const i = fitted.push({ chain: c, cubics, back: reverse(cubics) }) - 1
     for (const id of new Set([c.left, c.right]))
@@ -629,6 +636,29 @@ function collinear(a: Cubic, b: Cubic) {
   return lu > 0 && lv > 0 && (u.x * v.x + u.y * v.y) / (lu * lv) > Math.cos(Math.PI / 180)
 }
 
+/** How far into the ink's pixels, from the darkest, its own level is read. */
+const INK_LEVEL = 0.1
+
+/**
+ * The brightness of line art's ink and of its paper. The paper's is the median
+ * of its pixels. The ink's is nearer its darkest: in a stroke a few pixels wide
+ * most ink pixels are part paper already, and their median made a 90% pixel
+ * read as full ink.
+ */
+function inkLevels(rgba: ArrayLike<number>, labels: Int32Array): [number, number] {
+  const counts = [new Uint32Array(256), new Uint32Array(256)]
+  for (let i = 0; i < labels.length; i++)
+    if (rgba[i * 4 + 3] >= 128) counts[labels[i] === 0 ? 0 : 1][Math.round(0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2])]++
+  const level = (of: Uint32Array, share: number) => {
+    let total = 0
+    for (const v of of) total += v
+    let seen = 0
+    for (let k = 0; k < 256; k++) if ((seen += of[k]) >= share * total && seen > 0) return k
+    return 255
+  }
+  return [level(counts[0], INK_LEVEL), level(counts[1], 0.5)]
+}
+
 /** The share of solid pixels within SOLID of their colour, from which an image counts as saved without loss. */
 const LOSSLESS = 0.99
 
@@ -662,8 +692,10 @@ const LOSSY_SUBPIXEL = 0.5
 const LOSSY_REACH = 3
 /** There a pixel within this much (per channel) of its colour is solid: JPEG's noise is well past `SOLID`. */
 const LOSSY_SOLID = 48
-/** The share of the fitting tolerance that chains placed from a lossy image's blends are fitted to. */
+/** The share of the fitting tolerance that chains placed from a lossy image's blends are fitted to… */
 const LOSSY_FIT = 0.7
+/** …and the edges of line art's ink. */
+const INK_FIT = 0.5
 /** Runs of cracks at least this long either side of a turn make it a corner. */
 const CORNER_RUN = 3
 /** A pixel within this much (per channel, 0–255) of its colour is solid. */
@@ -679,8 +711,10 @@ const SUBPIXEL_CONTRAST = 48
  * B (Open Vectorizer's reading of anti-aliasing as coverage). The ends stay on
  * their junctions, so neighbours still share them.
  */
-function edgePoints(c: Chain, comp: Int32Array, w: number, rgba: ArrayLike<number>, rgbOf: (id: number) => Rgb, lossy = false): Pt[] | undefined {
-  if (c.left === VOID || c.right === VOID) return undefined
+function edgePoints(c: Chain, comp: Int32Array, w: number, rgba: ArrayLike<number>, rgbOf: (id: number) => Rgb, reading: 'exact' | 'lossy' | 'ink' = 'exact'): Pt[] | undefined {
+  const lossy = reading === 'lossy'
+  // Line art's paper is no region: its ink has paper on one side, and the image's edge is no edge to read.
+  if (reading === 'ink' ? (c.left === VOID) === (c.right === VOID) : c.left === VOID || c.right === VOID) return undefined
   const A = rgbOf(c.left)
   const B = rgbOf(c.right)
   const d: Rgb = [B[0] - A[0], B[1] - A[1], B[2] - A[2]]
@@ -695,10 +729,13 @@ function edgePoints(c: Chain, comp: Int32Array, w: number, rgba: ArrayLike<numbe
   const share = (x: number, y: number, id: number) => {
     const i = y * w + x
     if (x < 0 || x >= w || comp[i] !== id) return null
+    // Paper only where there is a pixel to read: not past the image's edge, nor where it is see-through.
+    if (id === VOID && !(rgba[i * 4 + 3] >= 128)) return null
     const p = [rgba[i * 4] - A[0], rgba[i * 4 + 1] - A[1], rgba[i * 4 + 2] - A[2]]
     let t = (p[0] * d[0] + p[1] * d[1] + p[2] * d[2]) / len2
     const off = hypot3(p[0] - t * d[0], p[1] - t * d[1], p[2] - t * d[2])
-    if (off > Math.sqrt(len2) / 4) return null
+    // Ink of any color is read by its brightness alone.
+    if (reading !== 'ink' && off > Math.sqrt(len2) / 4) return null
     // JPEG keeps colour at half resolution and brightness at full: where the
     // two differ in brightness, read the blend from that alone.
     if (Math.abs(dLum) >= SUBPIXEL_CONTRAST) t = (0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]) / dLum
@@ -734,8 +771,18 @@ function edgePoints(c: Chain, comp: Int32Array, w: number, rgba: ArrayLike<numbe
         const i = (y * w + x) * 4
         return comp[i / 4] === id && Math.abs(rgba[i] - C[0]) <= tol && Math.abs(rgba[i + 1] - C[1]) <= tol && Math.abs(rgba[i + 2] - C[2]) <= tol
       }
-      let ok = l !== null && r !== null && solid(-3, c.left, A) && solid(3, c.right, B) && solid(-5, c.left, A) && solid(5, c.right, B)
+      // A line is too thin to have solid pixels two and three in, and its ink is never one flat level.
+      let ok = l !== null && r !== null && (reading === 'ink' || (solid(-3, c.left, A) && solid(3, c.right, B) && solid(-5, c.left, A) && solid(5, c.right, B)))
       let e = ok ? l! + r! - 1 : NaN
+      if (ok && reading === 'ink') {
+        // A line one pixel wide has that pixel on both its edges: each takes half of what the pixel lacks,
+        // or the two between them took it twice and drew a hairline at a third of its width.
+        const inkLeft = c.left !== VOID
+        const bx = Math.floor(mx + (inkLeft ? -1 : 1) * nx * 1.5)
+        const by = Math.floor(my + (inkLeft ? -1 : 1) * ny * 1.5)
+        const deep = bx >= 0 && bx < w && by >= 0 && by < comp.length / w && comp[by * w + bx] === (inkLeft ? c.left : c.right)
+        if (!deep) e = inkLeft ? (1 + l!) / 2 + r! - 1 : l! + r! / 2 - 1
+      }
       if (ok && lossy) {
         // JPEG spreads the blend over a few pixels (a disc's edge 0.6 px into a pixel read as 0.2 there, and
         // the rest in the two pixels beyond): A's share of all of them, less the half that is A's side.

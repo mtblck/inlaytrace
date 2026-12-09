@@ -456,6 +456,43 @@ describe('edges between pixels', () => {
     sides.forEach((got, k) => expect(Math.abs(got - want[k])).toBeLessThan(0.15))
   })
 
+  it.each([
+    ['black', [0, 0, 0]],
+    ['blue', [40, 70, 200]],
+  ] as const)('places the edges of %s ink in line art, read by its brightness against the paper', (_, color) => {
+    // A bar whose sides fall inside pixels.
+    const [w, h, X0, X1, Y0, Y1] = [60, 60, 20.3, 28.9, 8.25, 50.6]
+    const img = new Uint8Array(w * h * 4)
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const t = Math.max(0, Math.min(x + 1, X1) - Math.max(x, X0)) * Math.max(0, Math.min(y + 1, Y1) - Math.max(y, Y0))
+        img.set([...color.map((c) => Math.round(255 + t * (c - 255))), 255], (y * w + x) * 4)
+      }
+    const svg = traceInlay(img, w, h, { mode: 'binary', threshold: 'auto', speckle: 2, tolerance: 1, cornerAngle: 45 })
+    const d = svg.match(/<path d="([^"]*)"/)![1]
+    const xs = [...d.matchAll(/-?\d+(\.\d+)?/g)].map((m) => Number(m[0])).filter((_, k) => k % 2 === 0)
+    // On the pixel grid the sides were at 20 and 29: a bar 9 px wide for one of 8.6.
+    expect(Math.abs(Math.min(...xs) - X0)).toBeLessThan(0.1)
+    expect(Math.abs(Math.max(...xs) - X1)).toBeLessThan(0.1)
+  })
+
+  it('joins two straight sides where they cross, when their corner is too slight to be found as one', () => {
+    // The outer corner of a hairline box as read from a JPEG: along the bottom, half a pixel cut off the
+    // corner, then up the side.
+    const P = (x: number, y: number) => ({ x, y })
+    const fine = [
+      ...Array.from({ length: 150 }, (_, k) => P(152.5 - k, 100.5 + 0.0003 * k)),
+      P(1.87, 100.11),
+      P(1.5, 99.89),
+      P(0.98, 99.11),
+      ...Array.from({ length: 150 }, (_, k) => P(0.97, 98.11 - k)),
+    ]
+    const out = fitChain(fine, false, { tolerance: 0.5, cornerAngle: 135 })
+    // Joined at the end of the bottom side, a few px short of the corner, the upright side left its edge to get
+    // there, and then snapped upright 1.4 px inside: the box's line was drawn at a quarter of its width.
+    for (const c of out) for (const t of [0, 0.5, 1]) if (pointAt(c, t).y < 90) expect(Math.abs(pointAt(c, t).x - 0.97)).toBeLessThan(0.3)
+  })
+
   it('but leaves them on the pixel grid between two colors as bright as each other, where a JPEG has blurred the color', () => {
     const { sides } = lossy([255, 255, 0])
     for (const got of sides) expect(got).toBe(Math.round(got))
