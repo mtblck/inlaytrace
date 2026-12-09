@@ -9,11 +9,10 @@
  */
 import type { StickerOptions } from 'inlaytrace'
 import type { Settings, TraceOptions } from './presets'
-import type { Candidate } from './targetSize'
 import type { WorkerRequest, WorkerResponse } from './worker'
 
-type Channel = 'trace' | 'optimize' | 'symmetry' | 'blur' | 'size' | 'sticker'
-type Pending = { request: WorkerRequest; resolve: (r: WorkerResponse | null) => void; progress?: (r: WorkerResponse) => void }
+type Channel = 'trace' | 'optimize' | 'symmetry' | 'blur' | 'candidate' | 'sticker'
+type Pending = { request: WorkerRequest; resolve: (r: WorkerResponse | null) => void }
 
 export class TraceClient {
   private worker?: Worker
@@ -31,13 +30,15 @@ export class TraceClient {
     if (this.worker) return this.worker
     const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = (e: MessageEvent<WorkerResponse>) => {
-      if (e.data.type === 'progress') return void this.inFlight?.progress?.(e.data)
       this.inFlight?.resolve(e.data)
       this.inFlight = undefined
       this.busy = false
       this.pump()
     }
     worker.onerror = (e) => {
+      // A worker that failed (to start, or ran out of memory) may never answer again: the next request gets a new one.
+      worker.terminate()
+      if (this.worker === worker) this.worker = undefined
       this.inFlight?.resolve({ type: 'error', id: this.inFlight.request.id, message: e.message || 'The tracing worker failed to start.' })
       this.inFlight = undefined
       this.busy = false
@@ -63,13 +64,9 @@ export class TraceClient {
     return this.send('blur', { type: 'blur', id: this.nextId++, rgba: rgba.slice().buffer, width, height })
   }
 
-  /**
-   * Search trace settings for a file under `target` bytes. Long (many traces),
-   * so the app runs it on a client of its own, leaving the main one free to trace.
-   */
-  fitSize(rgba: Uint8ClampedArray, width: number, height: number, settings: Settings, target: number, progress: (tried: number, best: Candidate) => void, scale = 1) {
-    const request: WorkerRequest = { type: 'size', id: this.nextId++, rgba: rgba.slice().buffer, width, height, settings, target, scale }
-    return this.send('size', request, (r) => r.type === 'progress' && progress(r.tried, r.best))
+  /** Trace one target-size candidate and measure it: exported bytes, error, fills (see `TracePool.fitSize`). */
+  candidate(rgba: Uint8ClampedArray, width: number, height: number, settings: Settings, scale = 1) {
+    return this.send('candidate', { type: 'candidate', id: this.nextId++, rgba: rgba.slice().buffer, width, height, settings, scale })
   }
 
   /** A sticker's backing for the shapes as drawn (inlaytrace's `sticker`). */
@@ -89,10 +86,10 @@ export class TraceClient {
     this.busy = false
   }
 
-  private send(channel: Channel, request: WorkerRequest, progress?: Pending['progress']) {
+  private send(channel: Channel, request: WorkerRequest) {
     return new Promise<WorkerResponse | null>((resolve) => {
       this.waiting.get(channel)?.resolve(null)
-      this.waiting.set(channel, { request, resolve, progress })
+      this.waiting.set(channel, { request, resolve })
       this.pump()
     })
   }
@@ -102,7 +99,7 @@ export class TraceClient {
     // Traces first: an optimize of a stale trace is wasted work; a sticker's
     // backing goes into the SVG, so before the optimize too. Symmetry and
     // blur last: one is only needed once the Mirror tool opens, the other is a hint.
-    const channel = (['trace', 'sticker', 'optimize', 'symmetry', 'blur', 'size'] as const).find((c) => this.waiting.has(c))
+    const channel = (['trace', 'sticker', 'optimize', 'symmetry', 'blur', 'candidate'] as const).find((c) => this.waiting.has(c))
     if (!channel) return
     const next = this.waiting.get(channel)!
     this.waiting.delete(channel)

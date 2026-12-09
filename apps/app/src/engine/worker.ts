@@ -8,14 +8,15 @@ import { detectSymmetry, edgeBlur, sticker, type StickerOptions, type Symmetry }
 import { runTraceFull } from './run'
 import { SVGO } from './svgo'
 import type { Settings, TraceOptions } from './presets'
-import { searchSize, type Candidate, type SizeSearch } from './targetSize'
+import { measureCandidate, type Measured } from './targetSize'
 
 export type WorkerRequest =
   | { type: 'trace'; id: number; rgba: ArrayBuffer; width: number; height: number; options: TraceOptions }
   | { type: 'optimize'; id: number; svg: string }
   | { type: 'symmetry'; id: number; rgba: ArrayBuffer; width: number; height: number }
   | { type: 'blur'; id: number; rgba: ArrayBuffer; width: number; height: number }
-  | { type: 'size'; id: number; rgba: ArrayBuffer; width: number; height: number; settings: Settings; target: number; scale: number }
+  /** One target-size candidate: traced, optimised and measured (`TracePool.fitSize` runs the search). */
+  | { type: 'candidate'; id: number; rgba: ArrayBuffer; width: number; height: number; settings: Settings; scale: number }
   /** A sticker's backing (and cut line) for the shapes as drawn. */
   | { type: 'sticker'; id: number; width: number; height: number; paths: { d: string; fill: string; stroke?: number }[]; options: StickerOptions }
 
@@ -26,10 +27,8 @@ export type WorkerResponse =
   | { type: 'symmetry'; id: number; found: Symmetry[] }
   /** How soft the image's edges are, in px (`edgeBlur`). */
   | { type: 'blur'; id: number; px: number }
-  | { type: 'sized'; id: number; result: SizeSearch }
+  | { type: 'candidate'; id: number; measured: Measured }
   | { type: 'sticker'; id: number; backing: string; fill: string; cut: string | null; box: { x: number; y: number; width: number; height: number } }
-  /** Sent while a size search runs; the request isn't finished. */
-  | { type: 'progress'; id: number; tried: number; best: Candidate }
   | { type: 'error'; id: number; message: string }
 
 declare const self: DedicatedWorkerGlobalScope
@@ -45,12 +44,11 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       const start = performance.now()
       const { svg, smoothed, shaded } = runTraceFull(new Uint8Array(req.rgba), req.width, req.height, req.options)
       post({ type: 'traced', id: req.id, svg, smoothed, shaded, ms: Math.round(performance.now() - start) })
-    } else if (req.type === 'size') {
+    } else if (req.type === 'candidate') {
       svgo ??= import('svgo/browser')
       const { optimize } = await svgo
       const measure = (svg: string) => new TextEncoder().encode(optimize(svg, SVGO).data).length
-      const result = searchSize(new Uint8Array(req.rgba), req.width, req.height, req.settings, req.target, measure, (tried, best) => post({ type: 'progress', id: req.id, tried, best }), req.scale)
-      post({ type: 'sized', id: req.id, result })
+      post({ type: 'candidate', id: req.id, measured: measureCandidate(new Uint8Array(req.rgba), req.width, req.height, req.settings, measure, req.scale) })
     } else if (req.type === 'symmetry') {
       post({ type: 'symmetry', id: req.id, found: detectSymmetry(new Uint8Array(req.rgba), req.width, req.height) })
     } else if (req.type === 'sticker') {

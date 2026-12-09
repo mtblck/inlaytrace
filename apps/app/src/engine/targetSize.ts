@@ -47,20 +47,38 @@ export function moves(s: Settings, big: boolean, found = s.colors): Settings[] {
   return out
 }
 
+/** What tracing one candidate gives: its exported size, its error and how many fill colours it drew. */
+export type Measured = Omit<Candidate, 'settings'>
+
 /**
- * Search for settings under `target` bytes. `measure` turns a traced SVG into
- * the bytes the export would have (the worker runs SVGO); `progress` hears
- * about each trace.
+ * Trace one candidate and measure it. `measure` turns a traced SVG into the
+ * bytes the export would have (the worker runs SVGO). `reference` is the
+ * source over white (`flatten`); pass it to
+ * reuse it across candidates (the worker gets one candidate at a time, so it
+ * flattens again each time, which is small next to the trace).
  */
-export function searchSize(rgba: Uint8Array, width: number, height: number, from: Settings, target: number, measure: (svg: string) => number, progress?: (tried: number, best: Candidate) => void, scale = 1): SizeSearch {
-  const reference = flatten(rgba)
+export function measureCandidate(rgba: Uint8Array, width: number, height: number, settings: Settings, measure: (svg: string) => number, scale = 1, reference = flatten(rgba)): Measured {
+  const svg = runTrace(rgba.slice(), width, height, toTraceOptions(settings, scale))
+  return { bytes: measure(svg), error: meanError(svg, reference, width, height), fills: new Set(svg.match(/fill="#[0-9a-fA-F]{3,8}"/g) ?? []).size }
+}
+
+/**
+ * Search for settings under `target` bytes. `evaluate` traces and measures a
+ * step's candidates, all at once, so a pool of workers can trace them side by
+ * side (`TracePool`); null stops the search. The walk is the same whatever
+ * order they finish in: each step weighs its candidates in the order `moves`
+ * gives them. `progress` hears after each step.
+ */
+export async function walkSize(from: Settings, target: number, evaluate: (settings: Settings[]) => Promise<Measured[] | null>, progress?: (tried: number, best: Candidate) => void): Promise<SizeSearch | null> {
   let tried = 0
-  const evaluate = (settings: Settings): Candidate => {
-    tried++
-    const svg = runTrace(rgba.slice(), width, height, toTraceOptions(settings, scale))
-    return { settings, bytes: measure(svg), error: meanError(svg, reference, width, height), fills: new Set(svg.match(/fill="#[0-9a-fA-F]{3,8}"/g) ?? []).size }
+  const run = async (list: Settings[]): Promise<Candidate[] | null> => {
+    tried += list.length
+    const measured = await evaluate(list)
+    return measured && measured.map((m, i) => ({ settings: list[i], ...m }))
   }
-  const start = evaluate(from)
+  const first = await run([from])
+  if (!first) return null
+  const start = first[0]
   let cur = start
   let smallest = start
   while (cur.bytes > target && tried < MAX_TRIES) {
@@ -70,9 +88,9 @@ export function searchSize(rgba: Uint8Array, width: number, height: number, from
     // goes on from the smallest of them: one color fewer can add a few bytes before the next takes many off.
     // Every move is a step further along its setting, so this still ends.
     let least: Candidate | null = null
-    for (const s of moves(cur.settings, cur.bytes > 1.5 * target, cur.fills || undefined)) {
-      if (tried >= MAX_TRIES) break
-      const c = evaluate(s)
+    const step = await run(moves(cur.settings, cur.bytes > 1.5 * target, cur.fills || undefined).slice(0, MAX_TRIES - tried))
+    if (!step) return null
+    for (const c of step) {
       if (c.bytes < smallest.bytes) smallest = c
       if (!least || c.bytes < least.bytes) least = c
       const saved = cur.bytes - c.bytes
@@ -94,10 +112,17 @@ export function searchSize(rgba: Uint8Array, width: number, height: number, from
   return { start, best: fits ? cur : smallest, fits, tried }
 }
 
+/** `walkSize` in this thread, one candidate after another: for tests, and anywhere without workers. */
+export async function searchSize(rgba: Uint8Array, width: number, height: number, from: Settings, target: number, measure: (svg: string) => number, progress?: (tried: number, best: Candidate) => void, scale = 1): Promise<SizeSearch> {
+  const reference = flatten(rgba)
+  const result = await walkSize(from, target, async (list) => list.map((s) => measureCandidate(rgba, width, height, s, measure, scale, reference)), progress)
+  return result!
+}
+
 // ---- Drawing back -----------------------------------------------------------
 
 /** The source over white, as RGB: what the drawing is compared with. */
-function flatten(rgba: Uint8Array) {
+export function flatten(rgba: Uint8Array) {
   const n = rgba.length / 4
   const out = new Uint8Array(n * 3)
   for (let i = 0; i < n; i++) {

@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { zipSync, strToU8 } from 'fflate'
 import type { StickerOptions } from 'inlaytrace'
 import { TraceClient } from './engine/client'
+import { TracePool } from './engine/pool'
 import { BatchDialog } from './components/Batch'
 import { SVGO } from './engine/svgo'
 import { PrepClient } from './engine/prepClient'
@@ -123,9 +124,9 @@ export default function App() {
   const [prepared, setPrepared] = useState<{ key: string; mask: string; source: Source; text: TextRun[] } | null>(null)
   const [prepStatus, setPrepStatus] = useState<{ stage: PrepStage; done: number; total: number } | null>(null)
   const [prepError, setPrepError] = useState<string | null>(null)
-  // Target size runs dozens of traces: on a worker of its own, so tracing stays responsive.
-  const sizeClient = useMemo(() => new TraceClient(), [])
-  useEffect(() => () => sizeClient.dispose(), [sizeClient])
+  // Target size runs dozens of traces: on workers of its own, several at once, so tracing stays responsive.
+  const sizePool = useMemo(() => new TracePool(), [])
+  useEffect(() => () => sizePool.dispose(), [sizePool])
   const [sizeRun, setSizeRun] = useState<SizeRun | null>(null)
   /** Several images dropped or chosen at once, waiting to be batch traced. */
   const [batch, setBatch] = useState<File[] | null>(null)
@@ -384,7 +385,7 @@ export default function App() {
       setSelectedNodes([])
       setAxis(null)
       setDetected(null)
-      sizeClient.dispose()
+      sizePool.dispose()
       setSizeRun(null)
       axisTouched.current = false
       setTool('select')
@@ -1675,7 +1676,7 @@ export default function App() {
       setSettings(next)
       setPicking(null)
       // A size search (or its result) was for the settings before this change.
-      sizeClient.dispose()
+      sizePool.dispose()
       setSizeRun(null)
     })
 
@@ -1694,7 +1695,7 @@ export default function App() {
     const target = Math.round(kb * 1024)
     const from = settings
     setSizeRun({ target, from, tried: 0, best: null, result: null })
-    const res = await sizeClient.fitSize(rgba, width, height, from, Math.max(1, target - textBytes), (tried, best) => setSizeRun((r) => (r && r.from === from ? { ...r, tried, best: withTextBytes(best) } : r)), scale)
+    const res = await sizePool.fitSize(rgba, width, height, from, Math.max(1, target - textBytes), (tried, best) => setSizeRun((r) => (r && r.from === from ? { ...r, tried, best: withTextBytes(best) } : r)), scale)
     setSizeRun((r) => {
       if (!r || r.from !== from) return r // cancelled, or another search started
       if (res?.type === 'sized') {
@@ -1705,7 +1706,7 @@ export default function App() {
     })
   }
   const cancelSize = () => {
-    sizeClient.dispose()
+    sizePool.dispose()
     setSizeRun(null)
   }
   const applySize = () => {
