@@ -1819,7 +1819,8 @@ const VEIN_WAY = 0.85
 const VEIN_AROUND = 10
 /** Carrying on in that stronger color it is narrower: the pixels this share of the strongest beside them. */
 const VEIN_RIDGE = 0.6
-/** A free-standing faint stroke stops this deep in its region (chamfer units). */
+/** A free-standing faint stroke is no wider than `VEIN_ALONE` pixels, and stops this deep in its region (chamfer units). */
+const VEIN_ALONE = 3.5
 const VEIN_EDGE = 12
 
 /**
@@ -1992,6 +1993,8 @@ export function faintStrokes(labels: Int32Array, rgba: ArrayLike<number>, w: num
     }
     // A faint stroke is a color of the picture's, thinned by the shape it crosses. Off the shade toward no color near it, it is a JPEG's ringing.
     if (!blend) continue
+    // Standing alone, a broad faint band is a soft smear (a stem seen through a pot), and a flat patch of it reads as a blotch.
+    if (!carries && width[c] > VEIN_ALONE) continue
     found++
     if (label < 0) {
       let nearest = VEIN_SAME

@@ -795,11 +795,14 @@ ringing in a logo's dark fills beside a bright shape lies toward nothing
 (-0.06 to 0.39 on the bakery badge, where the rule had drawn seven dark
 blobs before this test). A stroke that carries on a thin shape of that color
 takes its color, narrowed to its ridge; one that stands alone takes the
-color it measures. Not where lines are drawn as strokes (Outline art: ten
+color it measures, and only up to 3.5 px wide: the stem across the still
+life's big pot (4.7 px of faint smear) came out as a detached tan band that
+looked worse than leaving it out. Not where lines are drawn as strokes (Outline art: ten
 extra paths on the outline fixture for no fewer wrong pixels) or with your
-own palette. The still life gains two vein ends, a vein in the light leaf
-and the stem across the big pot, 97.72% to 97.73%; the painted-figure
-fixture's faint outlines go from 0 of 2 lines to 2 of 2. Still missed: the
+own palette. The still life gains two vein ends and a vein in the light
+leaf at the same 97.72%, and nothing in `npm run score` moves. (Without the
+width limit the painted-figure fixture's faint outlines went from 0 of 2
+lines to 2 of 2 in Illustration; they are broader than 3.5 px.) Still missed: that stem, the
 tulip's crease, which is 6 px wide and lies on the boundary of two petals,
 and the far halves of veins fainter than 0.02.
 

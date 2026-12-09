@@ -795,12 +795,19 @@ describe('a faint stroke inside a flat shape', () => {
 
   it('draws a faint stroke that stands alone in the color it measures', () => {
     // No vein to carry on: a light green shape 6 px away shows the color is one of the picture's.
-    const s = scene((x, y) => (box(x, y, 80, 60, 100, 92) ? { label: 2, rgb: LIGHT } : box(x, y, 60, 98, 200, 102) ? { label: 1, rgb: FAINT } : null))
+    const s = scene((x, y) => (box(x, y, 80, 60, 100, 92) ? { label: 2, rgb: LIGHT } : box(x, y, 60, 99, 200, 102) ? { label: 1, rgb: FAINT } : null))
     expect(faintStrokes(s.labels, s.rgba, W, H, s.colors, s.drawn)).toBe(1)
     expect(s.colors[3]).toBe(hex(FAINT))
     expect(s.drawn[3]).toBe(true)
     expect(at(s.labels, 130, 100)).toBe(3)
     expect(at(s.labels, 130, 110)).toBe(1)
+  })
+
+  it('leaves a broad faint band that stands alone: drawn flat it is a blotch', () => {
+    const s = scene((x, y) => (box(x, y, 80, 60, 100, 92) ? { label: 2, rgb: LIGHT } : box(x, y, 60, 98, 200, 103) ? { label: 1, rgb: FAINT } : null))
+    const before = s.labels.slice()
+    expect(faintStrokes(s.labels, s.rgba, W, H, s.colors, s.drawn)).toBe(0)
+    expect(s.labels).toEqual(before)
   })
 
   it("leaves a JPEG's ringing: a band off the shade toward no color near it", () => {
