@@ -54,7 +54,8 @@ export function peakPalette(
   // greys, and a photo of a grey ship with red and yellow details got 6
   // colours (black, white, greys and one blue) at any cap.
   const flat = width ? flatBins(rgba, width) : null
-  const solid = width ? solidBins(rgba, width, Math.max(1, Math.round(scale))) : null
+  const reach = Math.max(1, Math.round(scale))
+  const solid = width ? solidBins(rgba, width, reach) : null
   const items = bins.keys.map((key) => {
     const rgb = bins.mean(key)
     return { n: bins.n[key], flat: flat?.n[key] ?? 0, solid: solid?.n[key] ?? 0, rgb, lab: oklab(rgb), weight: 0, flatWeight: 0, solidWeight: 0, peak: true }
@@ -64,6 +65,10 @@ export function peakPalette(
   // Only local peaks are candidates (no nearby bin has more pixels), so a flat
   // colour is its own bin, not a neighbour that borrowed its weight; heaviest first.
   const sorted = items.filter((it) => it.peak).sort((a, b) => b.weight - a.weight || b.n - a.n)
+  // In an image enlarged 2× a blurred edge's band is two pixels of one shade, so some of it matches its
+  // neighbours and counts as flat: there a colour is flat only where it is also solid, measured `reach` apart.
+  // Without this, a poster enlarged 2× took three blends of its dark outline as colours, on 18,000 slivers.
+  const flatAt = (it: (typeof items)[number]) => (solid && reach > 1 ? Math.min(it.flatWeight, it.solidWeight) : it.flatWeight)
   const picked: { lab: Rgb; rgb: Rgb }[] = []
   const later: typeof sorted = []
   for (const it of sorted) {
@@ -92,7 +97,7 @@ export function peakPalette(
     // But a colour with a solid inside is a fill however small or noisy: a
     // poster's hair shading and a mouth, both on the line between their
     // neighbours, were dropped as edges and traced as the colours around them.
-    const edge = (share < minShare || (flat !== null && share < EDGE_SHARE && it.flatWeight < EDGE_FLAT * it.weight)) && !(solid && it.solidWeight >= EDGE_SOLID * it.weight && picked.every((p) => hypot3(p.rgb[0] - it.rgb[0], p.rgb[1] - it.rgb[1], p.rgb[2] - it.rgb[2]) >= SOLID_APART))
+    const edge = (share < minShare || (flat !== null && share < EDGE_SHARE && flatAt(it) < EDGE_FLAT * it.weight)) && !(solid && it.solidWeight >= EDGE_SOLID * it.weight && picked.every((p) => hypot3(p.rgb[0] - it.rgb[0], p.rgb[1] - it.rgb[1], p.rgb[2] - it.rgb[2]) >= SOLID_APART))
     const blend = isBlend(it.rgb, it.lab, picked, minDistance)
     if (edge && blend) continue
     // A blend with little solid inside waits until the walk is done, so it

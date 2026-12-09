@@ -806,6 +806,21 @@ lines to 2 of 2 in Illustration; they are broader than 3.5 px.) Still missed: th
 tulip's crease, which is 6 px wide and lies on the boundary of two petals,
 and the far halves of veins fainter than 0.02.
 
+**Edge shades in an enlarged picture (December 2026).** Fine detail enlarges a
+small picture up to 2× before tracing, and a face 17 px wide needs it: at
+1.28× its eyes are 3 by 2 px and come out of the fit as slivers. But at a
+full 2× a 1,073 × 1,600 poster traced worse, in 35,000 shapes. The palette
+walk had taken three blends of the dark outline with the fills beside it
+(#947b3b, #aca38b, #d3c4a4) as colors, on 18,000 slivers along every
+outline. The walk calls a small color an edge when under 5% of it is flat
+(each pixel matching its four neighbors). Enlarged 2×, a blurred edge's band
+is two pixels of one shade, and 6% of it passed. So in a picture enlarged
+1.5× or more, flat pixels count only where they are also solid, which is
+measured two pixels apart there: the three blends are 2 to 3% solid and go.
+The same trace has 24,800 shapes and the riders' eyes, brows and mouths.
+Pictures traced at their own size, and so `npm run score` and the benchmark,
+do not change.
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside

@@ -164,6 +164,17 @@ describe('the edges of those fixes', () => {
     expect(peakPalette(img, 16, { width: 200 })).toEqual(peakPalette(img, 16))
   })
 
+  it("doesn't take a blurred edge's shade for a color in an image enlarged 2×", () => {
+    // A dark outline beside yellow, with 3 px dabs of their blend along the border: as large as a blurred
+    // edge's band gets when the picture is enlarged 2×, and each has one pixel that matches its neighbors.
+    const DARK_INK: Rgb = [35, 28, 18]
+    const YELLOW: Rgb = [237, 187, 60]
+    const BLEND: Rgb = [136, 108, 39]
+    const img = flat(200, 200, (x, y) => (x >= 99 && x < 102 && y % 12 < 3 ? BLEND : x < 100 ? DARK_INK : YELLOW))
+    expect(peakPalette(img, 8, { width: 200 }).some((c) => near(c, BLEND, 0.01))).toBe(true)
+    expect(peakPalette(img, 8, { width: 200, scale: 2 }).some((c) => near(c, BLEND, 0.01))).toBe(false)
+  })
+
   it('keeps a flat gray close to a picked blue-gray, given the width', () => {
     // A truck logo: navy body, a blue-grey cab panel, neutral-grey grille bars 0.057 from the cab, on white.
     const NAVY: Rgb = [22, 33, 51]
