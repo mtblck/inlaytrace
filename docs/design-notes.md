@@ -775,6 +775,37 @@ the other color along a quarter of its outline or less needs a step of 0.5
 only. The soil is brown again; still life 97.71% to 97.72%, `npm run score`
 identical.
 
+**Faint strokes inside a flat shape (December 2026).** A vein's far end, or a
+stem seen through a pot, is a stroke under a pixel wide: in the image it is a
+band a few pixels wide, a quarter of the way from the shape's color to the
+stroke's, nearer the shape's than any other color, so the labels give it to
+the shape and it is not drawn. Redrawing the strokes the labels do find as
+smooth bands (centerline, width from the stroke color's share across the
+normal) changed nothing that shows (still life 97.69 against 97.72), since
+sub-pixel edges already place those; the misses were the strokes not found.
+`faintStrokes` measures each region's shade (the median of pixels three
+deep) and keeps thin ridges of pixels 0.02 or more off it, at half the
+height of the strongest pixel within 3 px. Two tests keep a JPEG's noise
+out. A band along a region's edge is the edge's blur: 0.7 of the ring 4 px
+round a stroke must lie in its own region (the still life's real ones 0.76
+to 0.92, the false ones 0.09 to 0.54). And a stroke is a color of the
+picture's thinned by the shape it crosses, so it lies off the shade toward a
+color found within 10 px (cosine 0.89 to 0.99 for the real ones); the chroma
+ringing in a logo's dark fills beside a bright shape lies toward nothing
+(-0.06 to 0.39 on the bakery badge, where the rule had drawn seven dark
+blobs before this test). A stroke that carries on a thin shape of that color
+takes its color, narrowed to its ridge; one that stands alone takes the
+color it measures, and only up to 3.5 px wide: the stem across the still
+life's big pot (4.7 px of faint smear) came out as a detached tan band that
+looked worse than leaving it out. Not where lines are drawn as strokes (Outline art: ten
+extra paths on the outline fixture for no fewer wrong pixels) or with your
+own palette. The still life gains two vein ends and a vein in the light
+leaf at the same 97.72%, and nothing in `npm run score` moves. (Without the
+width limit the painted-figure fixture's faint outlines went from 0 of 2
+lines to 2 of 2 in Illustration; they are broader than 3.5 px.) Still missed: that stem, the
+tulip's crease, which is 6 px wide and lies on the boundary of two petals,
+and the far halves of veins fainter than 0.02.
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside

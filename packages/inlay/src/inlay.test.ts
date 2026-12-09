@@ -8,7 +8,7 @@ import { fitChain, line, pointAt, snapLines, type Cubic } from './fit'
 import { parsePath, type Pt } from './path'
 import { gunzipSync } from 'fflate'
 import { SAMPLE_CAPS } from './fixtures/sample-caps'
-import { bridgeFeet, mergeLabels, otsu, ownShades, settleEdges, toSvg, traceInlay } from './inlay'
+import { bridgeFeet, faintStrokes, mergeLabels, otsu, ownShades, settleEdges, toSvg, traceInlay } from './inlay'
 
 type Paint = (x: number, y: number) => [number, number, number, number?]
 
@@ -751,5 +751,92 @@ describe('each shape in its own measured color', () => {
     expect(at(s.labels, 90, 200)).toBe(1)
     // The cover still gets its own.
     expect(at(s.labels, 230, 60)).toBe(3)
+  })
+})
+
+describe('a faint stroke inside a flat shape', () => {
+  // A 300 by 200 picture: paper (0), a dark green leaf (1) from (40, 30) to (260, 170), and whatever `shape` adds.
+  // A pixel has a label and the color it has in the image, which need not be the label's.
+  const W = 300
+  const H = 200
+  const PAPER: [number, number, number] = [251, 242, 220]
+  const GREEN: [number, number, number] = [45, 77, 41]
+  const LIGHT: [number, number, number] = [125, 149, 68]
+  type Px = { label: number; rgb: [number, number, number] }
+  const box = (x: number, y: number, x0: number, y0: number, x1: number, y1: number) => x >= x0 && x < x1 && y >= y0 && y < y1
+  const mix = (a: number[], b: number[], t: number) => a.map((v, k) => Math.round(v + (b[k] - v) * t)) as [number, number, number]
+  // The vein's color, three parts in ten, over the leaf: what a stroke under a pixel wide comes to.
+  const FAINT = mix(GREEN, LIGHT, 0.3)
+  const scene = (shape: (x: number, y: number) => Px | null) => {
+    const labels = new Int32Array(W * H)
+    const rgba = new Uint8Array(W * H * 4).fill(255)
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const s = shape(x, y) ?? (box(x, y, 40, 30, 260, 170) ? { label: 1, rgb: GREEN } : { label: 0, rgb: PAPER })
+        labels[y * W + x] = s.label
+        rgba.set(s.rgb, (y * W + x) * 4)
+      }
+    return { labels, rgba, colors: [hex(PAPER), hex(GREEN), hex(LIGHT)], drawn: [true, true, true] }
+  }
+  // A vein 4 px wide from the leaf's left edge to x = 140.
+  const vein = (x: number, y: number): Px | null => (box(x, y, 40, 98, 140, 102) ? { label: 2, rgb: LIGHT } : null)
+  const at = (labels: Int32Array, x: number, y: number) => labels[y * W + x]
+
+  it("draws a vein's faint end, labelled as the leaf, in the vein's color", () => {
+    const s = scene((x, y) => vein(x, y) ?? (box(x, y, 140, 99, 200, 102) ? { label: 1, rgb: FAINT } : null))
+    expect(faintStrokes(s.labels, s.rgba, W, H, s.colors, s.drawn)).toBe(1)
+    expect(s.colors).toHaveLength(3)
+    expect(at(s.labels, 170, 100)).toBe(2)
+    expect(at(s.labels, 195, 100)).toBe(2)
+    // The leaf beside it, and past its end, is the leaf.
+    expect(at(s.labels, 170, 108)).toBe(1)
+    expect(at(s.labels, 210, 100)).toBe(1)
+  })
+
+  it('draws a faint stroke that stands alone in the color it measures', () => {
+    // No vein to carry on: a light green shape 6 px away shows the color is one of the picture's.
+    const s = scene((x, y) => (box(x, y, 80, 60, 100, 92) ? { label: 2, rgb: LIGHT } : box(x, y, 60, 99, 200, 102) ? { label: 1, rgb: FAINT } : null))
+    expect(faintStrokes(s.labels, s.rgba, W, H, s.colors, s.drawn)).toBe(1)
+    expect(s.colors[3]).toBe(hex(FAINT))
+    expect(s.drawn[3]).toBe(true)
+    expect(at(s.labels, 130, 100)).toBe(3)
+    expect(at(s.labels, 130, 110)).toBe(1)
+  })
+
+  it('leaves a broad faint band that stands alone: drawn flat it is a blotch', () => {
+    const s = scene((x, y) => (box(x, y, 80, 60, 100, 92) ? { label: 2, rgb: LIGHT } : box(x, y, 60, 98, 200, 103) ? { label: 1, rgb: FAINT } : null))
+    const before = s.labels.slice()
+    expect(faintStrokes(s.labels, s.rgba, W, H, s.colors, s.drawn)).toBe(0)
+    expect(s.labels).toEqual(before)
+  })
+
+  it("leaves a JPEG's ringing: a band off the shade toward no color near it", () => {
+    // As far off the leaf's green as the faint vein, toward blue: nothing near is blue.
+    const s = scene((x, y) => vein(x, y) ?? (box(x, y, 140, 99, 200, 102) ? { label: 1, rgb: [45, 70, 75] } : null))
+    const before = s.labels.slice()
+    expect(faintStrokes(s.labels, s.rgba, W, H, s.colors, s.drawn)).toBe(0)
+    expect(s.labels).toEqual(before)
+    expect(s.colors).toHaveLength(3)
+  })
+
+  it("leaves a band along the leaf's edge, which is the edge's blur", () => {
+    const s = scene((x, y) => (box(x, y, 80, 20, 100, 30) ? { label: 2, rgb: LIGHT } : box(x, y, 60, 32, 200, 35) ? { label: 1, rgb: FAINT } : null))
+    const before = s.labels.slice()
+    expect(faintStrokes(s.labels, s.rgba, W, H, s.colors, s.drawn)).toBe(0)
+    expect(s.labels).toEqual(before)
+  })
+
+  it('leaves a broad patch: shading, not a stroke', () => {
+    const s = scene((x, y) => vein(x, y) ?? (box(x, y, 140, 90, 200, 110) ? { label: 1, rgb: FAINT } : null))
+    const before = s.labels.slice()
+    expect(faintStrokes(s.labels, s.rgba, W, H, s.colors, s.drawn)).toBe(0)
+    expect(s.labels).toEqual(before)
+  })
+
+  it('leaves the regions it is told to skip', () => {
+    const s = scene((x, y) => vein(x, y) ?? (box(x, y, 140, 99, 200, 102) ? { label: 1, rgb: FAINT } : null))
+    const before = s.labels.slice()
+    expect(faintStrokes(s.labels, s.rgba, W, H, s.colors, s.drawn, (l) => l === 1)).toBe(0)
+    expect(s.labels).toEqual(before)
   })
 })
