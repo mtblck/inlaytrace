@@ -119,6 +119,15 @@ painted film poster, skin had no color of its own and split between the white
 shirt and a dark tan, in ragged patches. Illustration's 24 gave it skin and its
 shadow (about 6% more file).
 
+The palette is the colors the image has most of, so a shape in a shade of its
+own that is close to a commoner one used to be drawn in that one: a dark
+book cover in the green of the leaves beside it. When the cap leaves room
+(the image has fewer colors to pick than *Colors* allows), each flat shape is
+measured inside, and shapes clearly off their color get their own, shared by
+the shapes of that shade: up to 16 more colors (Logo, Illustration, Outline).
+A cap that holds the palette back is taken as a limit and adds none, and
+neither do your own colors.
+
 **Grays only** (Poster, Illustration): trace in shades of gray instead of
 colors, like Illustrator's Grayscale mode, for laser engraving, one-color
 print or a black-and-white photo. Each pixel becomes the gray of its own

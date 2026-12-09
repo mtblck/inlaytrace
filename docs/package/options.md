@@ -12,7 +12,7 @@ override it. Left out, each comes from the preset (`presets` lists them).
 | Option | Type | What it does |
 | --- | --- | --- |
 | `preset` | `'logo'` (default), `'illustration'`, `'outline'`, `'lineart'`, `'centerline'`, `'poster'`, `'pixel'` | What the image is. Color presets pick their palette from the image: `logo`, `illustration` and `outline` from the histogram's peaks (`peakPalette`), `poster` by clustering (`quantizePalette`), `pixel` from its exact colors (`exactPalette`, or clustering when they cover under 90% of it, as a JPEG's do). `lineart` and `centerline` trace one ink. |
-| `colors` | number | Color presets: at most this many colors. Logo 8, Illustration, Outline and Poster 24, Pixel art 32. With `keepOutlines`, the outlines' ink can be one more on top. |
+| `colors` | number | Color presets: at most this many colors. Logo 8, Illustration, Outline and Poster 24, Pixel art 32. With `keepOutlines`, the outlines' ink can be one more on top. In Logo, Illustration and Outline, when the image has fewer colors than this to pick, shapes whose own shade is clearly off the nearest picked color add theirs, up to 16 more. |
 | `palette` | `string[]` | Color presets: your own colors (`#rrggbb`), traced with only these instead of picking from the image. Gradients go off with it, since their stops would bring back the image's colors. |
 | `merge` | `Record<string, string>` | See [`merge`](#mode-palette-colour-art) below. |
 | `layers` | boolean | Shapes in layers, each whole, instead of cut out to tile. See `stacked` below, which is what it sets. On for Illustration, Outline and Poster; off for Logo, since cutters and screen printers want cut-out shapes. |

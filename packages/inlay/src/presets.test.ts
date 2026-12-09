@@ -195,3 +195,38 @@ describe('cut out, the background is written whole', () => {
     for (const o of [{ layers: true }, { preset: 'poster' }, { preset: 'pixel' }] as const) expect(toSvg(trace(card(), o))).toBe(toSvg(trace(card(), { ...o, wholeBackground: false })))
   })
 })
+
+describe('each shape in its own measured color', () => {
+  // 300 × 200: paper, a field of leaves' green, and a small book cover in a green of its own, 0.017 away in OKLab.
+  // Too small and too close for the palette to pick, so it is labelled as the leaves' green.
+  const GREEN = '#2d4d29'
+  const COVER = '#244a2e'
+  function shelf() {
+    const width = 300
+    const height = 200
+    const data = new Uint8ClampedArray(width * height * 4)
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const c = x >= 20 && x < 200 && y >= 20 && y < 180 ? [45, 77, 41] : x >= 230 && x < 260 && y >= 50 && y < 80 ? [36, 74, 46] : [251, 242, 220]
+        data.set([...c, 255], (y * width + x) * 4)
+      }
+    return { data, width, height }
+  }
+  const fills = (options: Parameters<typeof trace>[1]) => new Set(trace(shelf(), options).paths.map((p) => p.fill))
+
+  it('draws it in that color, though the palette has no such color', () => {
+    expect(peakPalette(shelf().data, 24, { width: 300 })).not.toContain(COVER)
+    expect(fills({ preset: 'illustration' })).toEqual(new Set(['#fbf2dc', GREEN, COVER]))
+  })
+
+  it('adds no color when the count you set held the palette back, or the palette is your own', () => {
+    expect(fills({ preset: 'illustration', colors: 2 })).toEqual(new Set(['#fbf2dc', GREEN]))
+    expect(fills({ preset: 'illustration', palette: ['#fbf2dc', GREEN] })).toEqual(new Set(['#fbf2dc', GREEN]))
+  })
+
+  it('merges the new color like any other', () => {
+    expect(fills({ preset: 'illustration', merge: { [COVER]: GREEN } })).toEqual(new Set(['#fbf2dc', GREEN]))
+    // And a merge of the paper leaves the cover its own.
+    expect(fills({ preset: 'illustration', merge: { '#fbf2dc': GREEN } })).toEqual(new Set([GREEN, COVER]))
+  })
+})

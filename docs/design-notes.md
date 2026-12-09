@@ -719,6 +719,51 @@ on a clean curve as in PerfectVector's trace. Still life 97.58% either way,
 0.39% to 0.45% with 4 fewer nodes, Logo 0.47% to 0.48%); `score:photos`
 is not touched (photos skip the step).
 
+**Each shape in its own measured color (December 2026).** A sweep of every
+benchmark picture beside PerfectVector's trace and the clean original,
+grouped by cause, put one cause first: shapes drawn in the wrong color. The
+palette is the histogram's peaks, and a shape whose shade has no peak of its
+own takes the nearest: the still life's lower book cover (#204931) was the
+leaves' green (#2d4d29), the leaves outside its window (#628155) a bush's
+(#5b7d59), a tulip's shaded petals the pot's orange. Each is under the 32
+levels the benchmark counts as wrong, and each is plain to the eye. The
+picker cannot find them (their spots in the histogram mix with others and
+were tried in #344's first version, which added 38 colors and broke soft
+shades). `ownShades` asks the shapes instead, after gradients and faint
+shading are found, on flat art: every region is measured where it is two
+pixels deep in itself (24 such pixels or more), clear of its edges' blends;
+regions that are flat (RGB spread 10 or less) and 0.015 or more in OKLab from
+their color are grouped by shade, largest first, a region joining a group
+within 0.02; and each group that covers a thousandth of the image becomes a
+color, 16 at most. Then every region of a color that some group left takes
+the nearest of that color and the ones that came from it, by its own shade
+(a leaf 0.014 off goes with its fellows at 0.016), and a piece too thin to
+measure deep goes by its pixels one deep. Gradient and faint regions are
+skipped. The presets turn it on only when the picker found fewer colors than
+*Colors* allows: a count that held the palette back is a limit someone set,
+and so is their own palette. Merged inks work on the new colors as on any
+other: regions are found and measured as they were before the merge (the
+label each merged pixel had is kept), so merging the paper into a green does
+not hide a cover that stood apart, and a merge of a new color is applied
+once the color exists. On the still life 13 colors are added (24 to 37 as
+the benchmark counts them, gradient stops included; PerfectVector's has
+26): pixels more than 8 levels off the clean
+original go from 15.6% to 10.5% (PerfectVector 10.6%), more than 16 from
+6.4% to 5.2% (4.8%), and the benchmark's match from 97.58% to 97.71%
+(all eight: 98.59% to 98.61%, anchors 9,189 to 9,147). With a
+thousandth as the floor the gain is nearly all there; at 0.4% of the image
+(6 colors) the first figure is 11.7%, and below a thousandth it adds colors
+for 0.2 points. No other benchmark picture changes (the logos' counts are
+limits, and the lighthouse has no shape off its color). In `npm run score`
+only the painted figure with outlines moves (8 of 14 regions found, from 7;
+2.03% to 2.04%). Not fixed by this: the soil in the large pot, labelled
+right at first and then voted into the leaves' green by `settleClosePairs`,
+because the step across its JPEG-softened edge measures 0.57 of the way
+between the two colors, under the 0.6 that tells a fill from a fade's band.
+Lowering that to 0.5 brings the soil back and splits the soft-shadow fixture
+into three fills from two, with or without asking the piece's mean to lie
+on its own color, so it is left for a test that tells the two apart.
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside
