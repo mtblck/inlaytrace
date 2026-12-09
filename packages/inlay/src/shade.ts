@@ -16,6 +16,7 @@
  * way at about the same rate. Noise fails the last test: its slopes point
  * anywhere.
  */
+import { hypot2 } from './hypot'
 
 /** Slopes are measured between means this many px either side of a point. */
 const REACH = 6
@@ -62,7 +63,7 @@ export function shadeLevel(rgba: ArrayLike<number>, width: number, height: numbe
       const r = mean(x + REACH, y, c)
       const u = mean(x, y - REACH, c)
       const d = mean(x, y + REACH, c)
-      const size = Math.hypot(r - l, d - u)
+      const size = hypot2(r - l, d - u)
       if (Number.isNaN(size)) return { gx: 0, gy: 0, size: NaN, bend: 0 }
       if (size > best.size) best = { gx: r - l, gy: d - u, size, bend: Math.max(Math.abs(l + r - 2 * m), Math.abs(u + d - 2 * m)) }
     }

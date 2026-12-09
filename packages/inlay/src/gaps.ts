@@ -24,6 +24,7 @@
  * Written for this project (MIT).
  */
 import { prune, strokeWidthOf, thin } from './skeleton'
+import { hypot2 } from './hypot'
 
 /** The widest gap closed, in the line's own widths. A drawn gap (dashes, an open box) is wider. */
 export const GAP_WIDTHS = 1.6
@@ -97,7 +98,7 @@ export function closeGaps(ink: Uint8Array, w: number, h: number, o: GapOptions =
           if (b.i <= a.i) continue
           const vx = b.x - a.x
           const vy = b.y - a.y
-          const d = Math.hypot(vx, vy)
+          const d = hypot2(vx, vy)
           const reach = Math.min(reachOf(a), reachOf(b))
           if (d === 0 || d > (a.width + b.width) / 2 + reach + 2) continue
           if ((a.dx * vx + a.dy * vy) / d < FACING || -(b.dx * vx + b.dy * vy) / d < FACING) continue
@@ -171,7 +172,7 @@ function endsOf(skel: Uint8Array, ink: Uint8Array, w: number, h: number, width: 
     if (path.length < END_MIN) continue
     const bx = cur % w
     const by = (cur / w) | 0
-    const l = Math.hypot(x - bx, y - by)
+    const l = hypot2(x - bx, y - by)
     if (!l) continue
     // The line's width a little way back from its end, where it's whole.
     const mid = path[Math.floor(path.length / 2)]
@@ -202,7 +203,7 @@ function radiusAt(ink: Uint8Array, w: number, h: number, x: number, y: number, m
       const ny = y + dy
       if (nx < 0 || nx >= w || ny < 0 || ny >= h || ink[ny * w + nx]) continue
       // To the paper pixel's near edge, not its centre.
-      const d = Math.hypot(Math.max(0, Math.abs(dx) - 0.5), Math.max(0, Math.abs(dy) - 0.5))
+      const d = hypot2(Math.max(0, Math.abs(dx) - 0.5), Math.max(0, Math.abs(dy) - 0.5))
       if (d < best) best = d
     }
   return best
@@ -215,7 +216,7 @@ function radiusAt(ink: Uint8Array, w: number, h: number, x: number, y: number, m
  * (another line in between) or ends on paper.
  */
 function crossing(ink: Uint8Array, blocked: Uint8Array | undefined, w: number, h: number, ax: number, ay: number, bx: number, by: number): number {
-  const d = Math.hypot(bx - ax, by - ay)
+  const d = hypot2(bx - ax, by - ay)
   const steps = Math.max(1, Math.ceil(d * 2))
   let state = 0 // 0: in the first ink, 1: crossing paper, 2: in the far ink
   let out = 0

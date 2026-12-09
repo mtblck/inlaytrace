@@ -40,6 +40,7 @@
  *   phone photos), which are measured and undone, or each edge would carry
  *   an orange or blue rim that no blurred step explains.
  */
+import { hypot2, hypot3 } from './hypot'
 
 /** Below this measured blur (px), an image is left as it is. */
 export const SOFT_EDGES = 1.5
@@ -303,7 +304,7 @@ function ramps(lum: Float32Array, w: number, h: number, reach: number, each: (x:
       const p = y * w + x
       gx[p] = (g[p + 1]! - g[p - 1]!) / 2
       gy[p] = (g[p + w]! - g[p - w]!) / 2
-      mag[p] = Math.hypot(gx[p]!, gy[p]!)
+      mag[p] = hypot2(gx[p]!, gy[p]!)
     }
   const prof = new Float32Array(2 * reach + 1)
   let seen = 0
@@ -451,7 +452,7 @@ function offSegment(p0: number, p1: number, p2: number, a: Rgb3, b: Rgb3): numbe
   const ab1 = b[1] - a[1]
   const ab2 = b[2] - a[2]
   const t = Math.min(1, Math.max(0, ((p0 - a[0]) * ab0 + (p1 - a[1]) * ab1 + (p2 - a[2]) * ab2) / (ab0 * ab0 + ab1 * ab1 + ab2 * ab2 + 1e-9)))
-  return Math.hypot(p0 - a[0] - t * ab0, p1 - a[1] - t * ab1, p2 - a[2] - t * ab2)
+  return hypot3(p0 - a[0] - t * ab0, p1 - a[1] - t * ab1, p2 - a[2] - t * ab2)
 }
 
 /** Which pixels sit in a flat area: every channel of the smoothed planes within FLAT levels across the 5 × 5 around them. */
@@ -503,7 +504,7 @@ function flatColours(s: Float32Array[], w: number, h: number): Rgb3[] {
   for (const e of [...counts.values()].sort((a, b) => b[3] - a[3])) {
     if (e[3] < flat * MIN_SHARE) break
     const c: Rgb3 = [e[0] / e[3], e[1] / e[3], e[2] / e[3]]
-    if (palette.every((q) => Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]) > SAME_COLOUR)) palette.push(c)
+    if (palette.every((q) => hypot3(q[0] - c[0], q[1] - c[1], q[2] - c[2]) > SAME_COLOUR)) palette.push(c)
     if (palette.length >= 12) break
   }
   if (palette.length < 2) return palette
@@ -532,7 +533,7 @@ function flatColours(s: Float32Array[], w: number, h: number): Rgb3[] {
       return m
     }
     const centre = mean(top)
-    const near = top.filter((p) => Math.hypot(soft[0]![p]! - centre[0], soft[1]![p]! - centre[1], soft[2]![p]! - centre[2]) < 40)
+    const near = top.filter((p) => hypot3(soft[0]![p]! - centre[0], soft[1]![p]! - centre[1], soft[2]![p]! - centre[2]) < 40)
     if (near.length < 10) break
     palette.push(mean(near))
   }
@@ -578,7 +579,7 @@ function dropShades(s: Float32Array[], w: number, h: number, sigma: Float32Array
         const step = q - p
         const far = step === 1 ? Math.min(3, x, w - 1 - x) : Math.min(3, y, h - 1 - y)
         if (!far) continue
-        const slope = Math.hypot(wide[0]![p + far * step]! - wide[0]![p - far * step]!, wide[1]![p + far * step]! - wide[1]![p - far * step]!, wide[2]![p + far * step]! - wide[2]![p - far * step]!) / (2 * far)
+        const slope = hypot3(wide[0]![p + far * step]! - wide[0]![p - far * step]!, wide[1]![p + far * step]! - wide[1]![p - far * step]!, wide[2]![p + far * step]! - wide[2]![p - far * step]!) / (2 * far)
         const i = Math.min(a, b) * K + Math.max(a, b)
         // As a share of the steepest a blurred step between the two could be here.
         steep[i]! += slope * Math.sqrt(sigma[p]! ** 2 + SHADE_SMOOTH ** 2) * Math.sqrt(2 * Math.PI)
@@ -591,7 +592,7 @@ function dropShades(s: Float32Array[], w: number, h: number, sigma: Float32Array
     let best = -1
     for (let j = 0; j < K; j++) {
       if (j === k || count[j]! <= count[k]! || into[j] !== j) continue
-      const d = Math.hypot(palette[k]![0] - palette[j]![0], palette[k]![1] - palette[j]![1], palette[k]![2] - palette[j]![2])
+      const d = hypot3(palette[k]![0] - palette[j]![0], palette[k]![1] - palette[j]![1], palette[k]![2] - palette[j]![2])
       const i = Math.min(k, j) * K + Math.max(k, j)
       if (d > SHADE_REACH || met[i]! < 30 || steep[i]! / met[i]! / d >= SHADE_STEEP) continue
       if (best < 0 || count[j]! > count[best]!) best = j
@@ -606,7 +607,7 @@ function dropShades(s: Float32Array[], w: number, h: number, sigma: Float32Array
   }
   for (const k of order) {
     const j = home(k)
-    if (j !== k && Math.hypot(palette[k]![0] - palette[j]![0], palette[k]![1] - palette[j]![1], palette[k]![2] - palette[j]![2]) > SHADE_REACH) into[k] = k
+    if (j !== k && hypot3(palette[k]![0] - palette[j]![0], palette[k]![1] - palette[j]![1], palette[k]![2] - palette[j]![2]) > SHADE_REACH) into[k] = k
   }
   const kept: Rgb3[] = []
   const index = new Int32Array(K).fill(-1)
@@ -967,7 +968,7 @@ function* solve(obs: Float32Array[], w: number, h: number, sigma: Float32Array, 
         const cc = C[c]!
         const ab = [C[b]![0]! - cc[0]!, C[b]![1]! - cc[1]!, C[b]![2]! - cc[2]!]
         const t = ((ca[0]! - cc[0]!) * ab[0]! + (ca[1]! - cc[1]!) * ab[1]! + (ca[2]! - cc[2]!) * ab[2]!) / (ab[0]! ** 2 + ab[1]! ** 2 + ab[2]! ** 2 + 1e-12)
-        const off = 255 * Math.hypot(ca[0]! - cc[0]! - t * ab[0]!, ca[1]! - cc[1]! - t * ab[1]!, ca[2]! - cc[2]! - t * ab[2]!)
+        const off = 255 * hypot3(ca[0]! - cc[0]! - t * ab[0]!, ca[1]! - cc[1]! - t * ab[1]!, ca[2]! - cc[2]! - t * ab[2]!)
         if (t >= BLEND_ENDS && t <= 1 - BLEND_ENDS && off <= BLEND_OFF) found.push({ c, b, t, off })
       }
     return found.sort((x, y) => x.off - y.off)
@@ -1494,7 +1495,7 @@ function boundaries(lab: Uint8Array, w: number, h: number, sigma: Float32Array):
       const tx = p.mx + along * p.dx
       const ty = p.my + along * p.dy
       const blurred = Math.min(MAX_WORK_BLUR, sigma[Math.min(h - 1, e.ys[k]!) * w + Math.min(w - 1, e.xs[k]!)]!)
-      if (Math.hypot(tx - e.xs[k]!, ty - e.ys[k]!) > CORNER_REACH + blurred) continue
+      if (hypot2(tx - e.xs[k]!, ty - e.ys[k]!) > CORNER_REACH + blurred) continue
       corners.push(k)
       tips.push([tx, ty])
     }
@@ -1578,7 +1579,7 @@ function boundaries(lab: Uint8Array, w: number, h: number, sigma: Float32Array):
       const oy2 = smooth(oy)
       for (let k = 0; k <= n; k++) {
         // How far the pass pulled the path here, wobble aside: little on a gentle bend, a lot near a sharp turn.
-        const pull = Math.hypot(ox[k]! - ox2[k]!, oy[k]! - oy2[k]!)
+        const pull = hypot2(ox[k]! - ox2[k]!, oy[k]! - oy2[k]!)
         const ax = (ox[k] = 2 * ox[k]! - ox2[k]!)
         const ay = (oy[k] = 2 * oy[k]! - oy2[k]!)
         if (!open[k]) continue
@@ -1587,7 +1588,7 @@ function boundaries(lab: Uint8Array, w: number, h: number, sigma: Float32Array):
           continue
         }
         // The first amount always: it only takes the pixels' steps off. The rest are measured from there.
-        if (li === 0 || Math.hypot(ax - sx[0]![k]!, ay - sy[0]![k]!) <= eps[k]!) level[k] = li + 1
+        if (li === 0 || hypot2(ax - sx[0]![k]!, ay - sy[0]![k]!) <= eps[k]!) level[k] = li + 1
         else open[k] = 0
       }
       sx.push(ox)
@@ -1621,7 +1622,7 @@ function boundaries(lab: Uint8Array, w: number, h: number, sigma: Float32Array):
     const q = part.next?.runs?.[0]
     if (!p || !q || p.to !== part.xs.length - 1 || q.from !== 0) continue
     const v = crossing(p, q)
-    if (!v || Math.hypot(v[0] - part.nx[p.to]!, v[1] - part.ny[p.to]!) > LINE_MEET) continue
+    if (!v || hypot2(v[0] - part.nx[p.to]!, v[1] - part.ny[p.to]!) > LINE_MEET) continue
     p.last = q.first = v
   }
   for (const part of parts) if (part.runs) drawRuns(part.runs, part.nx, part.ny)
@@ -1766,7 +1767,7 @@ function straightRuns(dx: Float32Array, dy: Float32Array, eps: Float32Array): Ru
     let m = -1
     let near = Infinity
     for (let k = p.to; k <= q.from; k++) {
-      const d = Math.hypot(v[0] - dx[k]!, v[1] - dy[k]!)
+      const d = hypot2(v[0] - dx[k]!, v[1] - dy[k]!)
       if (d < near) (near = d), (m = k)
     }
     if (near > eps[m]!) continue
