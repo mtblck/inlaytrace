@@ -334,7 +334,9 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   const chainsOf = new Map<number, number[]>()
   const read = chains.map((c) => (!o.pixels && rgbOf && flatSides(c) ? edgePoints(c, comp, w, rgba, rgbOf, ink ? 'ink' : exact ? 'exact' : 'lossy') : undefined))
   // Line art's ink has no junctions: its outlines are loops.
-  const placed = !o.pixels && !ink ? moveJunctions(chains, read, w, h) : read
+  const moved = !o.pixels && !ink ? moveJunctions(chains, read, w, h) : read
+  // A JPEG's three-color blend where a stroke lands on a shape says little: the shape's outline carries on through.
+  const { placed, coarse } = clean && !exact && !o.pixels ? bridgeFeet(chains, moved, read) : { placed: moved, coarse: new Set<number>() }
   for (let k = 0; k < chains.length; k++) {
     if (k % FIT_STEP === 0) yield { stage: 'fit', done: k / chains.length }
     const c = chains[k]
@@ -342,7 +344,7 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
     // Points read from a JPEG are closer to the edge than the pixel grid was, and a curve allowed a whole pixel
     // off them gave that back (a disc traced 0.8 px small at its nodes), so those chains are fitted more closely;
     // a line's two edges closer still, since a stroke a few pixels wide shows every quarter pixel.
-    const cubics = o.pixels ? staircase(c.pts, c.closed) : fitChain(c.pts, c.closed, read[k] && !exact ? { ...o, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT) } : o, fine)
+    const cubics = o.pixels ? staircase(c.pts, c.closed) : fitChain(coarse.has(k) ? fine! : c.pts, c.closed, read[k] && !exact ? { ...o, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT) } : o, coarse.has(k) ? undefined : fine)
     if (!cubics.length) continue
     const i = fitted.push({ chain: c, cubics, back: reverse(cubics) }) - 1
     for (const id of new Set([c.left, c.right]))
@@ -751,6 +753,261 @@ function moveJunctions(chains: Chain[], read: (Pt[] | undefined)[], w: number, h
     if (to) out[out.length - 1] = to
     return out
   })
+}
+
+/** A stroke's foot, the edge where it lands on a shape: at most this long (px, end to end)… */
+const FOOT_LONGEST = 14
+/** …in at most this many chains (a stroke with an edge of its own color, or a second stroke along it)… */
+const FOOT_CHAINS = 2
+/** …with the shape's outline running at least this far (px) either side of it. */
+const FOOT_RUN = 16
+/** The outline is redrawn from this far (px) either side of the foot, heading the way its next FOOT_AIM px run… */
+const FOOT_BACK = 4
+const FOOT_AIM = 10
+/** …if the two sides turn no more than this from each other and from the line between them (degrees)… */
+const FOOT_TURN = 50
+/** …the stroke's own two sides leave the foot within this of each other (degrees)… */
+const FOOT_SIDES = 45
+/** …the curve stays within FOOT_SURE px of every point of the foot that was read between pixels FOOT_BLEND px or more from a junction… */
+const FOOT_BLEND = 2
+const FOOT_SURE = 1
+/** …and the foot is at least FOOT_LEAST px off the curve somewhere (or there is nothing to mend) and nowhere more than FOOT_REACH. */
+const FOOT_LEAST = 1
+const FOOT_REACH = 4
+
+/**
+ * A shape's outline carried through where a thin stroke lands on it. A stem
+ * that ends on a leaf, a rim that ends on one: in a JPEG the few pixels where
+ * the three colors meet are a blend of all of them, so the foot of the stroke
+ * was labelled a pixel or three inside the leaf or outside it, and the leaf's
+ * outline (three chains: before the stroke, its foot, after it) had a bump or
+ * a wedge there. The drawing has no such thing: the leaf was drawn whole and
+ * the stroke put on it. So where a short chain lies between two junctions,
+ * the two chains that carry the same region on from them head for each other,
+ * and the two that leave them on the other side run side by side (the
+ * stroke's edges), one curve from a few pixels before the foot to a few
+ * pixels after it replaces what was there; each junction moves to where the
+ * stroke's edge, run on, meets that curve, and every chain that ended at one
+ * ends there still, so the shapes go on tiling. The stroke's own edges turn
+ * back on each other at its foot, so the stroke is never the shape, and a
+ * real corner (a leaf's tip with its stem on it) turns too far. A foot read
+ * clean between pixels away from its junctions is believed: a bar set into a
+ * notch stays in it.
+ *
+ * `coarse` names the chains that were on their pixel corners and still are
+ * but for the part redrawn: they are fitted as corners, as before.
+ */
+export function bridgeFeet(
+  chains: { pts: Pt[]; closed: boolean; left: number; right: number; from: number; to: number }[],
+  placed: (Pt[] | undefined)[],
+  read: (Pt[] | undefined)[],
+): { placed: (Pt[] | undefined)[]; coarse: Set<number> } {
+  const ends = new Map<number, { k: number; end: 0 | 1 }[]>()
+  chains.forEach((c, k) => {
+    if (c.closed) return
+    for (const end of [0, 1] as const) {
+      const id = end ? c.to : c.from
+      const list = ends.get(id)
+      if (list) list.push({ k, end })
+      else ends.set(id, [{ k, end }])
+    }
+  })
+  const out = placed.slice()
+  const used = new Set<number>()
+  const coarse = new Set<number>()
+  const length = (pts: Pt[]) => {
+    let l = 0
+    for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
+    return l
+  }
+  /** The point `far` px along `pts` from its start, and how many of its points lie before it. */
+  const along = (pts: Pt[], far: number): { p: Pt; i: number } | null => {
+    let l = 0
+    for (let i = 1; i < pts.length; i++) {
+      const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
+      if (l + d >= far && d > 0) {
+        const t = (far - l) / d
+        return { p: { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t }, i }
+      }
+      l += d
+    }
+    return null
+  }
+  /**
+   * Where `pts` is FOOT_BACK px from its start and which way it heads there: the line that best fits it over the
+   * next FOOT_AIM px (a staircase's corners are half a pixel either side of the edge, so two points alone mislead).
+   */
+  const heading = (pts: Pt[]): { p: Pt; i: number; t: Pt } | null => {
+    const from = along(pts, FOOT_BACK)
+    const reach = Math.min(FOOT_BACK + FOOT_AIM, length(pts) - 0.01)
+    if (!from || reach < FOOT_BACK + 4) return null
+    const sample: Pt[] = []
+    for (let far = FOOT_BACK; far <= reach; far += 0.5) sample.push(along(pts, far)!.p)
+    let mx = 0
+    let my = 0
+    for (const q of sample) {
+      mx += q.x / sample.length
+      my += q.y / sample.length
+    }
+    let xx = 0
+    let xy = 0
+    let yy = 0
+    for (const q of sample) {
+      xx += (q.x - mx) * (q.x - mx)
+      xy += (q.x - mx) * (q.y - my)
+      yy += (q.y - my) * (q.y - my)
+    }
+    const angle = Math.atan2(2 * xy, xx - yy) / 2
+    let t = { x: Math.cos(angle), y: Math.sin(angle) }
+    const last = sample[sample.length - 1]
+    if (t.x * (last.x - sample[0].x) + t.y * (last.y - sample[0].y) < 0) t = { x: -t.x, y: -t.y }
+    // The point on that line beside the first sample.
+    const k = t.x * (sample[0].x - mx) + t.y * (sample[0].y - my)
+    return { p: { x: mx + k * t.x, y: my + k * t.y }, i: from.i, t }
+  }
+  const TURN = Math.cos((FOOT_TURN * Math.PI) / 180)
+  const SIDES = Math.cos((FOOT_SIDES * Math.PI) / 180)
+  /** A chain walked one way or the other. */
+  type Step = { k: number; back: boolean }
+  const fromOf = (t: Step) => (t.back ? chains[t.k].to : chains[t.k].from)
+  const toOf = (t: Step) => (t.back ? chains[t.k].from : chains[t.k].to)
+  const ptsOf = (t: Step) => {
+    const pts = out[t.k] ?? chains[t.k].pts
+    return t.back ? [...pts].reverse() : pts
+  }
+  const short = (k: number) => length(out[k] ?? chains[k].pts) < FOOT_RUN
+  const threeAt = (id: number) => ends.get(id)!.length === 3 && !used.has(id)
+  type Found = { foot: Step[]; x: Step; y: Step; a: { p: Pt; i: number; t: Pt }; b: { p: Pt; i: number; t: Pt }; turn: number }
+  chains.forEach((s, ks) => {
+    if (s.closed || s.from === s.to || length(out[ks] ?? s.pts) > 1.5 * FOOT_LONGEST || !threeAt(s.from) || !threeAt(s.to)) return
+    let best = null as Found | null
+    // The shape may be on either side of the foot; the stroke is on the other.
+    for (const R of new Set([s.left, s.right])) {
+      if (R === VOID) continue
+      /** R's next chain round a junction, walked on from it. */
+      const next = (id: number, not: number): Step | null => {
+        const e = ends.get(id)!.find((e) => e.k !== not && (chains[e.k].left === R || chains[e.k].right === R))
+        return e ? { k: e.k, back: !!e.end } : null
+      }
+      // The foot: this chain, and a short one before or after it on R's outline.
+      const foot: Step[] = [{ k: ks, back: false }]
+      let x: Step | null
+      let y: Step | null
+      for (;;) {
+        x = next(fromOf(foot[0]), foot[0].k)
+        if (!x || foot.length >= FOOT_CHAINS || !short(x.k) || !threeAt(toOf(x)) || foot.some((t) => t.k === x!.k)) break
+        foot.unshift({ k: x.k, back: !x.back })
+      }
+      for (;;) {
+        y = next(toOf(foot[foot.length - 1]), foot[foot.length - 1].k)
+        if (!y || foot.length >= FOOT_CHAINS || !short(y.k) || !threeAt(toOf(y)) || foot.some((t) => t.k === y!.k)) break
+        foot.push(y)
+      }
+      if (!x || !y || x.k === y.k || short(x.k) || short(y.k) || foot.some((t) => t.k === x!.k || t.k === y!.k)) continue
+      const J1 = ptsOf(foot[0])[0]
+      const lastPts = ptsOf(foot[foot.length - 1])
+      const J2 = lastPts[lastPts.length - 1]
+      if (Math.hypot(J2.x - J1.x, J2.y - J1.y) > FOOT_LONGEST) continue
+      // Both walked away from the foot.
+      const a = heading(ptsOf(x))
+      const b = heading(ptsOf(y))
+      if (!a || !b) continue
+      // The curve runs into the foot along X and out of it along Y.
+      const ta = { x: -a.t.x, y: -a.t.y }
+      const d = Math.hypot(b.p.x - a.p.x, b.p.y - a.p.y)
+      if (!d) continue
+      const ab = { x: (b.p.x - a.p.x) / d, y: (b.p.y - a.p.y) / d }
+      const turn = ta.x * b.t.x + ta.y * b.t.y
+      if (turn < TURN || ta.x * ab.x + ta.y * ab.y < TURN || b.t.x * ab.x + b.t.y * ab.y < TURN) continue
+      // What lands there is a stroke: its two edges leave the foot's ends side by side.
+      const side = (id: number) => {
+        const e = ends.get(id)!.find((e) => e.k !== x!.k && e.k !== y!.k && !foot.some((t) => t.k === e.k))
+        if (!e) return null
+        const pts = ptsOf({ k: e.k, back: !!e.end })
+        const far = pts[pts.length - 1]
+        const l = Math.hypot(far.x - pts[0].x, far.y - pts[0].y)
+        return heading(pts)?.t ?? (l >= 2 ? { x: (far.x - pts[0].x) / l, y: (far.y - pts[0].y) / l } : null)
+      }
+      const s1 = side(fromOf(foot[0]))
+      const s2 = side(toOf(foot[foot.length - 1]))
+      if (!s1 || !s2 || s1.x * s2.x + s1.y * s2.y < SIDES) continue
+      if (!best || turn > best.turn) best = { foot, x, y, a: { ...a, t: ta }, b, turn }
+    }
+    if (!best) return
+    const { a, b, foot } = best
+    // A cubic from `a` to `b`, leaving and arriving the way the outline heads, a point a pixel.
+    const L = Math.hypot(b.p.x - a.p.x, b.p.y - a.p.y)
+    const n = Math.max(foot.length + 3, Math.ceil(L))
+    const curve: Pt[] = []
+    for (let i = 0; i <= n; i++) {
+      const t = i / n
+      const u = 1 - t
+      const c1 = u * u * t * L
+      const c2 = u * t * t * L
+      const h0 = u * u * u + 3 * u * u * t
+      const h1 = t * t * t + 3 * u * t * t
+      curve.push({ x: h0 * a.p.x + c1 * a.t.x + h1 * b.p.x - c2 * b.t.x, y: h0 * a.p.y + c1 * a.t.y + h1 * b.p.y - c2 * b.t.y })
+    }
+    const nearest = (p: Pt) => {
+      let at = 0
+      let d = Infinity
+      curve.forEach((q, i) => {
+        const e = Math.hypot(q.x - p.x, q.y - p.y)
+        if (e < d) [at, d] = [i, e]
+      })
+      return { at, d }
+    }
+    // Near a junction three colors blend and the foot was read anywhere; further from one, a foot read between pixels was read right.
+    const joints = [ptsOf(foot[0])[0], ...foot.map((t) => ptsOf(t)[ptsOf(t).length - 1])]
+    let off = 0
+    let sure = 0
+    for (const t of foot)
+      for (const p of ptsOf(t)) {
+        const d = nearest(p).d
+        off = Math.max(off, d)
+        if (read[t.k] && joints.every((j) => Math.hypot(j.x - p.x, j.y - p.y) >= FOOT_BLEND)) sure = Math.max(sure, d)
+      }
+    if (sure > FOOT_SURE || off > FOOT_REACH || off < FOOT_LEAST) return
+    // Each junction goes to the curve's point beside it, or better, to where the stroke's edge, run on along
+    // its own line, crosses the curve (so a straight edge stays straight); in order along the curve either way.
+    const m = foot.length
+    const mine = new Set([best.x.k, best.y.k, ...foot.map((t) => t.k)])
+    const ids = [fromOf(foot[0]), ...foot.map(toOf)]
+    const at = joints.map((j) => nearest(j).at)
+    ids.forEach((id, j) => {
+      const e = ends.get(id)!.find((e) => !mine.has(e.k))
+      const edge = e && heading(ptsOf({ k: e.k, back: !!e.end }))
+      if (!edge) return
+      let hit = -1
+      let least = FOOT_SURE
+      curve.forEach((q, i) => {
+        const d = Math.abs(-edge.t.y * (q.x - edge.p.x) + edge.t.x * (q.y - edge.p.y))
+        if (d < least && Math.abs(i - at[j]) <= FOOT_REACH + 1) [hit, least] = [i, d]
+      })
+      if (hit >= 0) at[j] = hit
+    })
+    for (let j = 0; j <= m; j++) at[j] = Math.max(j ? at[j - 1] + 1 : 1, Math.min(n - 1 - (m - j), at[j]))
+    // The outline before the foot, the foot, the outline after it: all on the one curve.
+    const set = (t: Step, pts: Pt[]) => {
+      if (!out[t.k]) coarse.add(t.k)
+      out[t.k] = t.back ? pts.reverse() : pts
+    }
+    set(best.x, [...curve.slice(0, at[0] + 1).reverse(), ...ptsOf(best.x).slice(a.i)])
+    set(best.y, [...curve.slice(at[m]), ...ptsOf(best.y).slice(b.i)])
+    foot.forEach((t, j) => set(t, curve.slice(at[j], at[j + 1] + 1)))
+    // The stroke's edge at each junction ends where the junction went.
+    ids.forEach((id, j) => {
+      used.add(id)
+      for (const e of ends.get(id)!) {
+        if (mine.has(e.k)) continue
+        const pts = [...(out[e.k] ?? chains[e.k].pts)]
+        pts[e.end ? pts.length - 1 : 0] = curve[at[j]]
+        if (!out[e.k]) coarse.add(e.k)
+        out[e.k] = pts
+      }
+    })
+  })
+  return { placed: out, coarse }
 }
 
 /** How far into the ink's pixels, from the darkest, its own level is read. */
