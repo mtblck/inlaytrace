@@ -431,6 +431,27 @@ still life goes to 96.96% with 4,196 anchors for 4,328, the benchmark to
 that image is near edges (2.8% of pixels wrong within 2 px of one,
 PerfectVector 1.6%): thin stems, leaf veins and ragged shading bands.
 
+**Junctions leave the grid too (December 2026).** Every chain ended on a
+pixel corner, its junction, while the rest of its points had moved between
+pixels: a kink up to half a pixel deep at both ends of every shared edge,
+and where a disc met a bar the corner sat 1.45 px from where the two
+outlines cross. `moveJunctions` now puts each junction where the edges that
+meet there say they run: on the line through two of an edge's points 2 and 6
+in from the junction (right at it a third color is in the blend), or round
+the circle through three if the edge curves there, solved by least squares
+with a light hold (0.25 against each edge's 1) so one edge alone moves it
+only sideways. It may move a pixel each way. An edge whose points between
+those are more than 0.08 px off the line or circle says nothing: that is a
+staircase, an edge with no blend to read, and its chords pointed a 50° peak
+1.5 px from its tip. Chains that were not read still end at the moved point,
+so neighbors share it. On the benchmark: 98.40% to 98.44% with 9,714
+anchors for 9,656 (lighthouse 99.22 to 99.35, still life 96.96 to 97.14).
+In `npm run score` the sample goes from 0.49% wrong to 0.44% in Logo and
+0.45% to 0.40% in Illustration, the badge from a PNG 0.43% to 0.42%; the
+overlapping shapes fixture loses (0.15% to 0.20%): its disc now leaves the
+bar as one smooth arc from a junction still half a pixel short, where the
+kink used to hide that. Photos and line art are untouched.
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside
