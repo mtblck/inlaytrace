@@ -7,7 +7,7 @@
  *
  * Pure TypeScript, no DOM: runs in browsers, workers and Node.
  */
-export { trace, traceAsync, traceInlay, presets, type TraceOptions, type TraceAsyncOptions, type AbortSignalLike, type ImageLike, type PresetName, type PresetDefaults } from './presets'
+export { trace, traceAsync, traceInlay, presets, clearCaches, type TraceOptions, type TraceAsyncOptions, type AbortSignalLike, type ImageLike, type PresetName, type PresetDefaults } from './presets'
 export { toSvg, type InlayOptions, type InlayPath, type InlayResult, type TraceStage, type TraceStep } from './inlay'
 export type { Gradient, GradientStop, GradientTransform } from './gradient'
 export { peakPalette, exactPalette, quantizePalette, oklab, type Rgb } from './palette'
