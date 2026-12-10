@@ -800,8 +800,11 @@ function fitRamp(t: number[], cs: Rgb[], from = -Infinity) {
       return row
     })
     const rows = weight ? hats.map((row, j) => row.map((v) => v * weight[j])) : hats
-    const chans = [0, 1, 2].map((k) => leastSquares([...rows, ...ties], [...c.map((cj, j) => cj[k] * wt(j)), ...ties.map(() => 0)]))
-    if (chans.some((ch) => !ch)) return null
+    const chans = leastSquaresEach(
+      [...rows, ...ties],
+      [0, 1, 2].map((k) => [...c.map((cj, j) => cj[k] * wt(j)), ...ties.map(() => 0)]),
+    )
+    if (!chans) return null
     let sum = 0
     hats.forEach((row, j) => {
       for (let k = 0; k < 3; k++) sum += (wt(j) * (clamp(row.reduce((t, v, i) => t + v * chans[k]![i], 0)) - c[j][k])) ** 2
@@ -860,13 +863,22 @@ function mainAxis(cs: Rgb[], cm: number[]): number[] {
 
 /** Least squares through the normal equations (small systems only). */
 function leastSquares(rows: number[][], y: number[]): number[] | null {
+  return leastSquaresEach(rows, [y])?.[0] ?? null
+}
+
+/**
+ * `leastSquares` for several right-hand sides with the same rows (a ramp's three channels): the normal matrix is
+ * built and reduced once, and each side comes out with exactly the numbers it would alone.
+ */
+function leastSquaresEach(rows: number[][], ys: number[][]): number[][] | null {
   const m = rows[0]?.length ?? 0
-  const A = Array.from({ length: m }, () => new Array<number>(m + 1).fill(0))
+  const end = m + ys.length
+  const A = Array.from({ length: m }, () => new Array<number>(end).fill(0))
   rows.forEach((row, j) => {
     for (let a = 0; a < m; a++) {
       if (!row[a]) continue
       for (let b = 0; b < m; b++) A[a][b] += row[a] * row[b]
-      A[a][m] += row[a] * y[j]
+      for (let k = 0; k < ys.length; k++) A[a][m + k] += row[a] * ys[k][j]
     }
   })
   for (let c = 0; c < m; c++) {
@@ -877,10 +889,10 @@ function leastSquares(rows: number[][], y: number[]): number[] | null {
     for (let r = 0; r < m; r++) {
       if (r === c) continue
       const f = A[r][c] / A[c][c]
-      for (let k = c; k <= m; k++) A[r][k] -= f * A[c][k]
+      for (let k = c; k < end; k++) A[r][k] -= f * A[c][k]
     }
   }
-  return A.map((row, i) => row[m] / row[i])
+  return ys.map((_, k) => A.map((row, i) => row[m + k] / row[i]))
 }
 
 const clamp = (v: number) => Math.max(0, Math.min(255, v))
