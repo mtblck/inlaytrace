@@ -327,8 +327,9 @@ describe('shared-edge tracer', () => {
     const h = 40
     const px = raster(w, h, (x, y) => (x >= 20 && x < 22 && y >= 20 && y < 22 ? BLUE : CREAM))
     const pal = { mode: 'palette' as const, palette: [hex(CREAM), hex(BLUE)] }
-    // A dot that stands out stays from a sixteenth of the speck size (here 100 px), and never under 2 px.
-    expect(pathsOf(traceInlay(px, w, h, { ...opts, ...pal, speckle: 10 }))).toHaveLength(1)
+    // A dot that stands out stays from speckle^2.5 / 90 px (1.5 px at least): this 4 px one up to speckle 10 (3.5 px), not at 11 (4.4 px).
+    expect(pathsOf(traceInlay(px, w, h, { ...opts, ...pal, speckle: 11 }))).toHaveLength(1)
+    expect(pathsOf(traceInlay(px, w, h, { ...opts, ...pal, speckle: 10 }))).toHaveLength(2)
     expect(pathsOf(traceInlay(px, w, h, { ...opts, ...pal, speckle: 3 }))).toHaveLength(2)
     expect(pathsOf(traceInlay(px, w, h, { ...opts, ...pal, speckle: 1 }))).toHaveLength(2)
   })
@@ -366,7 +367,7 @@ describe('shared-edge tracer', () => {
   })
 
   it('keeps a dot that stands out when the same image is enlarged 2×', () => {
-    // A dark dot 3.6 px across on cream: under a 10 × 10 speck, but a mark, kept from a sixteenth of that.
+    // A dark dot 3.6 px across on cream: under a 10 × 10 speck, but a mark, kept from 3.5 px (speckle^2.5 / 90).
     const pal = { mode: 'palette' as const, palette: [hex(CREAM), hex(BLUE)] }
     const px = raster(40, 40, (x, y) => ((x - 20.3) ** 2 + (y - 20.3) ** 2 < 1.8 ** 2 ? BLUE : CREAM))
     expect(pathsOf(traceInlay(px, 40, 40, { ...opts, ...pal, speckle: 10 }))).toHaveLength(2)

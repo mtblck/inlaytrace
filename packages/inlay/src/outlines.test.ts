@@ -740,6 +740,13 @@ describe('small text on an illustration', () => {
     const paths = pathsOf(traceInlay(text, TW, TH, { ...LOGO, speckle: 30, mode: 'palette', palette }))
     expect(paths.filter((p) => p.fill === '#6b6b6b')).toHaveLength(0)
   })
+
+  it('clears them from Speckle 25, under the slider cap of 32', () => {
+    // The dot floor grows as speckle^2.5 / 90: 2 px at the default 8, past these letters' area at 25.
+    const gray = (speckle: number) => pathsOf(traceInlay(text, TW, TH, { ...LOGO, speckle, mode: 'palette', palette })).filter((p) => p.fill === '#6b6b6b')
+    expect(gray(24)).toHaveLength(8)
+    expect(gray(25)).toHaveLength(0)
+  })
 })
 
 describe('lines as strokes', () => {

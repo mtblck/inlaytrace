@@ -59,7 +59,7 @@ export { ownShades } from './recolor'
 export { settleEdges } from './settle'
 
 export type InlayOptions = FitOptions & {
-  /** Regions smaller than speckle × speckle pixels (times `scale`, up to 2, in flat art) are merged into their surroundings; in flat art, not one that stands out from them and is as long as that, or a dot a sixteenth of that area. */
+  /** Regions smaller than speckle × speckle pixels (times `scale`, up to 2, in flat art) are merged into their surroundings; in flat art, not one that stands out from them and is as long as that, or a dot from speckle^2.5 / 90 px (2 px at speckle 8). */
   speckle: number
   /**
    * Pixel art: keep every pixel. No clean-up of single pixels, and no curve

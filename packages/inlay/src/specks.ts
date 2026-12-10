@@ -78,8 +78,16 @@ function extent(piece: ArrayLike<number>, w: number) {
   return Math.max(x1 - x0, y1 - y0) + 1
 }
 
-/** A mark that stands out (`standsOut`) and is no longer than a speck is wide is a dot, kept from this share of the speck size… */
-const DOT_SHAPE = 1 / 16
+/**
+ * A mark that stands out (`standsOut`) and is no longer than a speck is wide
+ * is a dot, kept from an area of speckle^2.5 / DOT_SHAPE (speck area^1.25 /
+ * DOT_SHAPE): 2 px at Logo's speckle 8, as a thirty-second of the speck would
+ * be, so small dots and the eyes of small faces stay; but growing faster
+ * than the speck, so a raised speckle still clears small faint text (the
+ * outline test's gray letters from 25; a thirty-second kept them to 32, the
+ * slider's cap).
+ */
+const DOT_SHAPE = 90
 /** …and never under this many pixels. */
 const DOT_MIN = 1.5
 
@@ -555,13 +563,13 @@ function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: numb
     // a pass early as before, cost nothing visible.)
     if (joined && labs && !photo) continue
     // A mark on one colour that stands out from it: a dot, an eye, a faint line. Kept when it is as long as a speck
-    // is wide, or (a dot) from a share of the speck size, so raising Speckle still clears dust and small text.
+    // is wide, or (a dot) from an area growing faster than the speck's (DOT_SHAPE), so raising Speckle still clears dust and small text.
     if (marks && votes.size === 1 && labs?.[own] && labs[votes.keys().next().value!]) {
       const piece = Array.from(pixels.subarray(begin, end))
       const area = standsOut(labels, marks, w, h, piece, votes.keys().next().value!)
       // Measured at the size it is traced at, not grown with the enlargement: enlarging must never lose a mark.
       const traced = minArea / sizes.k ** 2
-      if (area > 0 && (extent(piece, w) >= Math.sqrt(traced) || area >= Math.max(DOT_MIN, traced * DOT_SHAPE))) continue
+      if (area > 0 && (extent(piece, w) >= Math.sqrt(traced) || area >= Math.max(DOT_MIN, traced ** 1.25 / DOT_SHAPE))) continue
     }
     let best = own
     let most = 0
