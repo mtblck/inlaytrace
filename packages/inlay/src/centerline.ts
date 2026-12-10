@@ -63,8 +63,9 @@ const round = (n: number) => Math.round(n * 100) / 100
 export function centerline(rgba: ArrayLike<number>, w: number, h: number, o: CenterlineOptions): CenterlineResult {
   const { labels, drawn } = labelBinary(rgba, w, h, o.threshold)
   joinDiagonals(labels, w, h, rgba, drawn)
-  // The speck size is in the source's pixels: an enlarged drawing's specks are enlarged too.
-  const speck = Math.round(Math.max(0, o.speckle) * Math.max(1, o.scale ?? 1)) ** 2
+  // In traced pixels, as line art's: ink has no gate for a mark that stands out, so a speck size grown with the
+  // enlargement took fine lines with it.
+  const speck = Math.max(0, Math.round(o.speckle)) ** 2
   mergeSpecks(labels, w, h, speck)
   const ink = new Uint8Array(w * h)
   for (let i = 0; i < ink.length; i++) ink[i] = labels[i] === 0 ? 1 : 0

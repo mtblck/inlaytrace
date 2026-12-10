@@ -44,7 +44,7 @@ import { findRoot, maxBy, minBy, pushAll } from './bulk'
 import { EVERY, finish, rows, spans, within, type Pauses } from './pause'
 
 export type InlayOptions = FitOptions & {
-  /** Regions smaller than speckle × speckle pixels (times `scale`) are merged into their surroundings; in flat art, not one that stands out from them and is as long as that, or a dot a sixteenth of that area. */
+  /** Regions smaller than speckle × speckle pixels (times `scale` in flat art) are merged into their surroundings; in flat art, not one that stands out from them and is as long as that, or a dot a sixteenth of that area. */
   speckle: number
   /**
    * Pixel art: keep every pixel. No clean-up of single pixels, and no curve
@@ -108,11 +108,12 @@ export type InlayOptions = FitOptions & {
   strokes?: boolean
   /**
    * How many times the drawing was enlarged before tracing (an upscaled small
-   * image, or a full-size trace of one usually traced smaller). `speckle` and
-   * the clean-up's other sizes are in the image's own pixels and grow with it
-   * (`sizesAt`), as do the widths `strokes` takes as lines (2.5–8 px) and the
-   * gaps `closeGaps` closes; and whether it was saved without loss is judged
-   * as before it was enlarged. Default 1.
+   * image, or a full-size trace of one usually traced smaller). In flat art
+   * (palette mode, not photos) `speckle` and the clean-up's other sizes are in
+   * the image's own pixels and grow with it (`sizesAt`); photos and line art
+   * keep them in the pixels traced. The widths `strokes` takes as lines
+   * (2.5–8 px) and the gaps `closeGaps` closes grow with it too; and whether
+   * it was saved without loss is judged as before it was enlarged. Default 1.
    */
   scale?: number
   /**
@@ -307,7 +308,9 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   const allLabs = o.mode === 'palette' ? colors.map((c, l) => (c && drawn[l] ? oklab(hexToRgb(c)) : null)) : undefined
   const labs = photo ? undefined : allLabs
   // The clean-up's sizes, grown with the enlargement, and the speck size asked for (in the source's pixels) with them.
-  const sizes = sizesAt(o.scale)
+  // Flat art only. Photos (Poster) keep a spot by its size, and line art's ink has no gate for a mark that stands out
+  // (`standsOut`): grown 2×, the card's Poster lost 31 of 336 features and the benchmark's lemon line art 0.24 points.
+  const sizes = sizesAt(photo || o.mode === 'binary' ? 1 : o.scale)
   const speck = Math.round(Math.max(0, o.speckle) * sizes.k) ** 2
   // A small mark that stands out from what is around it is kept (see `standsOut`). Photos too: Poster's card kept
   // 15 more of 672 features, and its photos came 0.02 closer for 0.7% more bytes (`score:photos`).
@@ -1854,8 +1857,11 @@ const MARK_MOST = 64
 
 /** A piece of one colour up to this many pixels is small enough to be judged by how it stands out (`standsOut`). */
 const PIECE_MOST = 24
-/** A piece stands out when it is this far (OKLab) from what is around it, in an image saved without loss… */
-const STAND_OUT = 0.06
+/**
+ * A piece stands out when it is this far (OKLab) from what is around it, in an image saved without loss. A leaf's
+ * thin veins, blurred by a 2× enlargement, measure 0.049 to 0.055: at 0.06 the enlarged card lost them.
+ */
+const STAND_OUT = 0.04
 /**
  * In a JPEG, further: its chroma is stored at half size, so a dark fill's colour wanders by 2 × 2 blocks. The
  * benchmark's badge kept eleven such specks at 0.06 (24 more nodes, 0.01 points worse); at 0.15 none, and the
@@ -3670,7 +3676,9 @@ function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: numb
     if (marks && votes.size === 1 && labs?.[own] && labs[votes.keys().next().value!]) {
       const piece = Array.from(pixels.subarray(begin, end))
       const area = standsOut(labels, marks, w, h, piece, votes.keys().next().value!)
-      if (area > 0 && (extent(piece, w) >= Math.sqrt(minArea) || area >= Math.max(sizes.dotMin, minArea * DOT_SHAPE))) continue
+      // Measured at the size it is traced at, not grown with the enlargement: enlarging must never lose a mark.
+      const traced = minArea / sizes.k ** 2
+      if (area > 0 && (extent(piece, w) >= Math.sqrt(traced) || area >= Math.max(DOT_MIN, traced * DOT_SHAPE))) continue
     }
     let best = own
     let most = 0
@@ -3756,16 +3764,17 @@ const REACH = 2
 
 /**
  * The clean-up's sizes, in the source image's pixels: lengths, and areas
- * (speckMin, dotMin, pieceMost, markMost). Each is described where it is
- * defined. A drawing enlarged `scale` times before tracing (a small image
+ * (speckMin, pieceMost, markMost). Each is described where it is
+ * defined. A flat drawing enlarged `scale` times before tracing (a small image
  * the app enlarged for fine detail) has every one grown with it (`sizesAt`),
- * so a speck, a sliver or a mark is the same thing in the picture whatever
- * size it is traced at. The speck size asked for (`speckle`) grows with them.
+ * so a speck or a sliver is the same thing in the picture whatever size it is
+ * traced at. The speck size asked for (`speckle`) grows with them, but a mark
+ * that stands out is judged at the size it is traced at, so enlarging never
+ * loses one. Photos and line art keep the sizes as traced (see `traceSteps`).
  */
 const CLEAN_PX = {
   k: 1,
   speckMin: SPECK_MIN,
-  dotMin: DOT_MIN,
   pieceMost: PIECE_MOST,
   markMost: MARK_MOST,
   reach: REACH,
@@ -3786,7 +3795,6 @@ function sizesAt(scale = 1): CleanSizes {
   return {
     k,
     speckMin: area(SPECK_MIN),
-    dotMin: area(DOT_MIN),
     pieceMost: area(PIECE_MOST),
     markMost: area(MARK_MOST),
     reach: Math.round(REACH * k),
