@@ -1209,6 +1209,63 @@ against 4.3). The card's small traces took 17.0 s against main's 18.3 from
 128 px and 19.4 against 18.4 from 400 px (median of three, within the runs'
 spread).
 
+**A wider face test, before tuning the blends (10 December 2026).** The ring
+thresholds above were tuned on one poster and the card's twelve faces, all one
+skin on one blue panel. Before changing how a blend of the ink and the skin
+picks its color, `score:detail` gained two parts, and a second judgment: a
+kept feature has the *right color* when the color most of its traced pixels
+take is within 0.1 (OKLab) of its ink, not a third color a blend landed on.
+
+- `--part faces` (on by default): five generated sheets, one per skin (light,
+  medium, tan, brown, deep), each with paper, navy, green and a tile near the
+  skin, and in each tile faces 10, 14, 18, 26 and 38 px wide, outlined or with
+  hair, eyes 1 to 3 px (the 14 and 26 px faces' eyes touching the outline or
+  the fringe), brows 0.9 to 1.6 px and mouths: 920 features, PNG and JPEG q72
+  and q45. The card is unchanged (189 / 156 / 148, 191 / 156 / 148,
+  78 / 78 / 57).
+- `--part marks`: 58 eyes, brows, noses and mouths placed by hand on the
+  samples (`scripts/fixtures/face-marks.json`): the pumpkin poster's five
+  hay-wagon riders, tractor driver, cider-stand man and family (52), the night
+  window's reader and bear (6), at 1× and 2×.
+
+Main's tracer (0.17.1), faces kept / of those the right color, of 920:
+
+| | 1× png | 1× q72 | 1× q45 | 2× png | 2× q72 | 2× q45 |
+|---|---|---|---|---|---|---|
+| Logo | 440 / 426 | 399 / 351 | 364 / 264 | 592 / 547 | 431 / 381 | 423 / 374 |
+| Illustration | 466 / 451 | 431 / 367 | 395 / 279 | 618 / 562 | 452 / 394 | 429 / 378 |
+| Outline art | 466 / 451 | 401 / 339 | 375 / 265 | 620 / 564 | 447 / 389 | 418 / 367 |
+
+At 1× the 10 and 14 px faces keep 12–30 of their 200 and 160 features (eyes
+of 1 and 1.5 px), and eyes touching the fringe 1–11 of 80; at 2× the eyes at the fringe keep
+31–40 and the 14 px faces 28–68. The deep skin keeps 32–38 of 184 as PNG but 5–10 as JPEG at 1× (6–19
+at 2×): there its ink, the outline and the face merge, and Logo's q72 trace
+draws the faces blank. Wrong colors are mostly the hair's: on the brown sheet
+(hair `#4a2c18`, 0.12 from the ink) 14–15 of 95–103 kept features at 1× PNG and
+43–68 of 88–104 as JPEG come out in it, and on the light sheet some in its
+brown hair `#7a4a26`; as q45 the tan sheet's features land on a dark brown
+`#4c2b14` (29–34 of 93–101). Only one generated feature came out green (light skin
+on green, q72). So the sheets show eyes taking the hair, not the background.
+
+The marks, kept / right color:
+
+| | Logo 1× | Illus. 1× | Outline 1× | Logo 2× | Illus. 2× | Outline 2× |
+|---|---|---|---|---|---|---|
+| Pumpkin (52) | 45 / 45 | 45 / 45 | 43 / 43 | 48 / 48 | 44 / 41 | 42 / 39 |
+| Night window (6) | 5 / 4 | 6 / 6 | 6 / 5 | 5 / 4 | 5 / 5 | 5 / 5 |
+
+The green fringes are there at 2× in Illustration and Outline art: the girl's
+right brow and the stand man's right eye in `#455d3f`, the boy's right brow in
+`#4a6342`, each a blend of the dark and the skin that the palette's green
+took. Still lost at 1× by every preset: the stand man's brows and left eye;
+Illustration and Outline art also drop the man's and the boy's left brow and
+nose at 1× (kept at 2×), and at 2× the girl's left brow, the boy's right
+eye, and the right-hand man's left eye, left brow and nose. The reader's brow comes out in the night sky's
+`#1c2245` with Logo, and her lips (in their own red) are lost at 2×. The
+generated faces trace in 1.4–2.2 s a preset and input (about 20 s for the
+part); the marks take about 4 minutes at both scales, mostly the 2× traces
+(21–34 s each).
+
 **Lines thinner than a pixel, from the profile across them (10 December 2026, #364).**
 A pixel is labelled with the color that covers most of it. A line under a
 pixel wide covers most of none, so the labels have it in dashes or not at
@@ -2736,3 +2793,39 @@ by the guide, it is `autoFine`, like `autoSmooth` and `autoGradients`:
 picking another look follows that look's default, until the switch is
 touched; the full app's own default stays off. Each look's card traces at the
 scale choosing it would, from one set of pixels per scale.
+
+**Outline art at 2×, measured (Dec 10, 2026).** Outline art wasn't in the
+table above. The same method (the guide's Remove blur and Keep painted
+outlines on, Node, one run each; the Logo row for fox-mascot came out at 3.1 s,
+29 KB against 10.6 s, 60 KB, matching the table):
+
+| Image | Look | 1× | 2× | Time | Size |
+| --- | --- | --- | --- | --- | --- |
+| blue-jay (1600 × 893) | Outline art | 3.1 s, 43 KB | 9.7 s, 92 KB | 3.1× | 2.1× |
+| cardinal (1600 × 893) | Outline art | 17.1 s, 634 KB | 17.2 s, 1027 KB | 1.0× | 1.6× |
+| night-window (1400 × 1400) | Outline art | 11.8 s, 643 KB | 41.5 s, 1150 KB | 3.5× | 1.8× |
+| pumpkin-patch (1073 × 1600) | Outline art | 8.3 s, 561 KB | 29.7 s, 965 KB | 3.6× | 1.7× |
+| fox-mascot (1000 × 1000) | Outline art | 2.9 s, 38 KB | 10.2 s, 81 KB | 3.5× | 2.1× |
+| bakery-badge (1000 × 1000) | Outline art | 2.4 s, 34 KB | 10.0 s, 78 KB | 4.2× | 2.3× |
+| still-life (1000 × 1000) | Outline art | 4.1 s, 126 KB | 18.5 s, 342 KB | 4.5× | 2.7× |
+| lighthouse-scene (1000 × 1000) | Outline art | 2.4 s, 14 KB | 6.6 s, 37 KB | 2.8× | 2.8× |
+
+The cost is Logo's or a little more: 3–4.5 times the time (the cardinal again
+about the same) and 1.6–2.8 times the bytes. The gain isn't there.
+`score:detail --preset outline --look outline` (every benchmark image in
+Outline art; `--look` is new for this) against the same with `--scale 2`: the
+benchmark's mean match 98.62 to 98.60%, thin structures 71.7 to 71.9% (≤4 px)
+and 63.7 to 64.3% (≤2 px), for 2.6 times the KB (44.8 to 116.4); the card keeps
+171 / 134 / 128 of 224 at 1× and 169 / 135 / 127 at 2× (dots and the leaf gain,
+lines, text and the 17 px faces lose about as much). Outline art is built on
+Illustration, whose card barely moved either.
+
+So Outline art stays out of `FINE_BY_DEFAULT`. The one image where its 1× is
+visibly worse is the pumpkin-patch sample, which opens in Outline art: at 1×
+the cider-stand man's eyes are about 1.2 px, under the tracer's 1.5 px dot
+floor, and are lost; at 2× all 19 tracked face marks are kept (0.17.1). So
+that sample asks for 2× itself (`settings: { recogniseText: true, fineDetail:
+true }` in `lib/sample.ts`). In the full app it is applied like its Recognize
+text and doesn't follow to the next image; in the guide, `bestSettings`'s
+`own` turns it on as if by hand (`autoFine` off), so every look's card and any
+look picked after shows the poster at 2×. Every other image pays nothing.

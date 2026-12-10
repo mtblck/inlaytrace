@@ -106,7 +106,10 @@ export function chosenInk(s: Settings): Choice<number | 'auto'> | null {
  * most (PerfectVector's lemon: 96.75 to 97.96% within 32 levels, thin lines
  * 72 to 82%) and Logo keeps small marks; Illustration, Outline art and Poster
  * took 3–4× the time and 2–3× the bytes (Poster up to 8×) for little or nothing
- * at normal size, and Pixel art is never enlarged. Each still offers the switch.
+ * at normal size (Outline art: the same cost, and on the benchmark and the
+ * feature card no gain at all, Dec 2026), and Pixel art is never enlarged.
+ * Each still offers the switch; the pumpkin sample starts with it on
+ * (lib/sample, through `bestSettings`'s `own`).
  */
 export const FINE_BY_DEFAULT: ReadonlySet<PresetId> = new Set(['logo', 'lineart'])
 
@@ -124,16 +127,22 @@ export const fineFor = (s: Pick<Settings, 'fineDetail' | 'autoFine'>, id: Preset
  * looks as they are. Trace at 2× applies from 512 px up to the raised size cap
  * (FINE_EDGE), in the looks where it pays (`autoFine`: it follows the look
  * until touched); below 512 px the AI upscale does that job.
+ *
+ * `own`: a sample's own settings. One that asks for Trace at 2× (the pumpkin
+ * poster, whose 1.2 px eyes are lost at 1× in Outline art) gets it wherever it
+ * applies, as if switched on by hand, so it holds in every look's card and
+ * after picking another look; the rest of `own` is the full app's.
  */
-export function bestSettings(longEdge: number, id: PresetId): Pick<Settings, 'deblur' | 'keepOutlines' | 'recogniseText' | 'aiUpscale' | 'fineDetail' | 'autoFine'> {
+export function bestSettings(longEdge: number, id: PresetId, own?: Partial<Settings>): Pick<Settings, 'deblur' | 'keepOutlines' | 'recogniseText' | 'aiUpscale' | 'fineDetail' | 'autoFine'> {
   const finer = longEdge >= UPSCALE_BELOW && longEdge < fineCap(maxTraceEdge('logo'))
+  const fine = finer && !!own?.fineDetail
   return {
     deblur: true,
     keepOutlines: true,
     recogniseText: true,
     aiUpscale: longEdge < UPSCALE_BELOW,
-    fineDetail: finer && FINE_BY_DEFAULT.has(id),
-    autoFine: finer,
+    fineDetail: fine || (finer && FINE_BY_DEFAULT.has(id)),
+    autoFine: finer && !fine,
   }
 }
 

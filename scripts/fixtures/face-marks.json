@@ -1,0 +1,35 @@
+{
+  "about": "Eyes, brows, noses and mouths of the small faces in the app's sample images, for `npm run score:detail -- --part marks`. Boxes are [x0, y0, x1, y1] in the image's own pixels, x1 and y1 one past the last; a mark is the pixels of its box nearer its face's ink than its skin. Placed by hand on the pixels; skins and inks sampled round and inside them. `inks` are the image's other dark inks a mark may rightly be drawn in.",
+  "images": [
+    {
+      "id": "pumpkin-patch",
+      "file": "apps/app/public/samples/pumpkin-patch.webp",
+      "ink": "#1e0800",
+      "inks": [],
+      "faces": [
+        { "id": "wagon/girl", "skin": "#f3c68f", "marks": { "eyeL": [452, 764, 455, 766], "eyeR": [459, 764, 462, 766], "browL": [452, 761, 455, 763], "browR": [458, 761, 463, 763], "nose": [455, 769, 458, 771], "mouth": [454, 771, 462, 774] } },
+        { "id": "wagon/man", "skin": "#f4cc90", "marks": { "eyeL": [497, 753, 500, 755], "eyeR": [506, 753, 509, 755], "browL": [497, 749, 501, 751], "browR": [505, 749, 510, 752], "nose": [500, 755, 503, 759], "mouth": [499, 760, 508, 766] } },
+        { "id": "wagon/woman", "skin": "#f7c68a", "marks": { "eyeL": [549, 755, 552, 757], "eyeR": [558, 755, 561, 757], "browL": [548, 752, 553, 754], "browR": [557, 752, 561, 754], "nose": [556, 757, 558, 761], "mouth": [551, 762, 559, 766] } },
+        { "id": "wagon/boy", "skin": "#f8c78d", "marks": { "eyeL": [581, 771, 584, 773], "eyeR": [588, 771, 591, 773], "browL": [581, 767, 584, 769], "browR": [588, 767, 592, 769], "nose": [585, 775, 588, 777], "mouth": [582, 778, 589, 781] } },
+        { "id": "wagon/right-man", "skin": "#f3cf98", "marks": { "eyeL": [609, 750, 613, 751], "eyeR": [617, 750, 620, 752], "browL": [609, 747, 613, 748], "browR": [617, 747, 620, 748], "nose": [612, 754, 616, 756], "mouth": [611, 757, 620, 761] } },
+        { "id": "tractor/driver", "skin": "#f5c880", "marks": { "eyeL": [330, 765, 333, 768], "browR": [337, 764, 342, 766], "eyeR": [339, 767, 342, 769], "nose": [333, 768, 335, 772], "mouth": [331, 773, 340, 779] } },
+        { "id": "stand/man", "skin": "#f5d08d", "marks": { "browL": [907, 851, 910, 852], "browR": [915, 851, 919, 852], "eyeL": [910, 854, 912, 855], "eyeR": [915, 854, 917, 855], "nose": [911, 857, 913, 859], "mouth": [910, 860, 916, 863] } },
+        { "id": "family/woman", "skin": "#f5c593", "marks": { "brow": [564, 949, 577, 955], "eye": [564, 956, 573, 963], "mouth": [565, 975, 580, 986] } },
+        { "id": "family/man", "skin": "#f4c18a", "marks": { "brow": [702, 945, 717, 951], "eye": [706, 951, 715, 958] } },
+        { "id": "family/boy", "skin": "#f4c390", "marks": { "browL": [651, 1146, 657, 1150], "browR": [672, 1147, 681, 1150], "eyeL": [653, 1152, 658, 1157], "eyeR": [672, 1153, 678, 1158], "nose": [660, 1158, 666, 1165], "mouth": [659, 1169, 672, 1177] } }
+      ]
+    },
+    {
+      "id": "night-window",
+      "file": "apps/app/public/samples/night-window.webp",
+      "ink": "#120008",
+      "inks": [],
+      "faces": [
+        { "id": "reader", "skin": "#dc8f8c", "marks": { "brow": [1016, 647, 1031, 653], "eye": [1017, 665, 1041, 680] } },
+        { "id": "reader-lips", "skin": "#dd8d87", "ink": "#7e2d2a", "marks": { "mouth": [1005, 695, 1010, 697] } },
+        { "id": "bear", "skin": "#7a5976", "marks": { "eyeL": [360, 893, 372, 905], "eyeR": [399, 879, 409, 890] } },
+        { "id": "bear-muzzle", "skin": "#a07488", "marks": { "mouth": [395, 906, 408, 920] } }
+      ]
+    }
+  ]
+}

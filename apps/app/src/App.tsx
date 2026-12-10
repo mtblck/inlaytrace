@@ -69,7 +69,7 @@ import { addNode, dissolveNodes, nearestOnPath, roundNode, sharpenNode, simplify
 import { allRefs, boxToBox, rotateAbout, hasRef, nodesInRect, pathBounds, pathsInRect, transformShape, translate, union, type Affine, type Box, type MarqueeHow } from './lib/transform'
 import { usePersisted } from './lib/persisted'
 import { bounds, effective, fromSlider, snap, step, toSlider, type Zoom } from './lib/zoom'
-import { isSample, SAMPLES, type Sample, sampleFile } from './lib/sample'
+import { isSample, sampleNamed, type Sample, sampleFile } from './lib/sample'
 import { SamplePicker } from './components/SamplePicker'
 import { track } from './lib/track'
 import { Canvas, type Overlays, type SelectMode, type Tool, type ViewMode } from './components/Canvas'
@@ -348,8 +348,8 @@ export default function App() {
         return
       }
       fileRef.current = file
-      // A sample's own settings (the pumpkin poster's Recognize text) don't follow it to the next image.
-      const after = SAMPLES.find((s) => s.name === sourceName.current)?.settings
+      // A sample's own settings (the pumpkin poster's Recognize text and Trace at 2×) don't follow it to the next image.
+      const after = sampleNamed(sourceName.current)?.settings
       sourceName.current = next.name
       countTrace.current = !restore && !next.svg && !isSample(next.name)
       if (!restore && next.svg) track('svg_opened', next.name)
@@ -528,7 +528,7 @@ export default function App() {
     })
   }
   /** The sample on screen, if it is one: the guide starts it on its own look. */
-  const sampleOpen = source ? SAMPLES.find((s) => s.name === source.name) : undefined
+  const sampleOpen = source ? sampleNamed(source.name) : undefined
 
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
@@ -2050,7 +2050,7 @@ export default function App() {
           presetPicked={presetPicked}
           // An image opened in the guide starts on its best guess with the clean-up steps on:
           // AI upscaling for a small image, and Remove blur (which leaves a sharp image alone).
-          onGuideStart={(id) => source && !source.svg && choosePreset(id, { ...bestSettings(Math.max(source.bitmap.width, source.bitmap.height), id), recogniseText: false, ...useCase?.settings(id) })}
+          onGuideStart={(id) => source && !source.svg && choosePreset(id, { ...bestSettings(Math.max(source.bitmap.width, source.bitmap.height), id, sampleOpen?.settings), recogniseText: false, ...useCase?.settings(id) })}
           useCase={useCase}
           smoothed={smoothedNow}
           smallImage={!!source && Math.max(source.bitmap.width, source.bitmap.height) < UPSCALE_BELOW}

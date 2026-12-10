@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { settingsFor } from '../engine/presets'
 import { bestSettings, chosenEdge, FINE_BY_DEFAULT, fineFor, chosenInk, chosenSpeck, edgeChoices, guessLook, lookOf, looksInky, presetNameOf, previewSettings, speckChoices } from './guide'
+import { sampleNamed, SAMPLES } from './sample'
 
 /** `n` pixels of one colour, as RGBA. */
 const px = (n: number, r: number, g: number, b: number, a = 255) => Array.from({ length: n }, () => [r, g, b, a]).flat()
@@ -63,6 +64,24 @@ describe('guide', () => {
     expect(fineFor(bestSettings(3200, 'logo'), 'logo')).toBe(false)
     // The full app's own default: off, and set by hand.
     expect(fineFor(settingsFor('illustration'), 'logo')).toBe(false)
+  })
+
+  it("starts a sample that asks for 2× (the pumpkin poster, in Outline art) with it on, as if set by hand", () => {
+    const pumpkin = sampleNamed('sample-pumpkin-patch')!
+    expect(pumpkin.look).toBe('outline')
+    const s = bestSettings(1600, 'outline', pumpkin.settings)
+    expect(s).toMatchObject({ fineDetail: true, autoFine: false })
+    // Held in every look's card and after picking another look, not only in its own.
+    for (const id of ['outline', 'illustration', 'photo', 'logo'] as const) {
+      expect(previewSettings(id, false, s).fineDetail).toBe(true)
+      expect(fineFor(s, id)).toBe(true)
+    }
+    // Only where 2× applies at all: not for an image under 512 px (AI upscale) or at the cap.
+    expect(bestSettings(400, 'outline', pumpkin.settings)).toMatchObject({ fineDetail: false, autoFine: false, aiUpscale: true })
+    expect(bestSettings(3200, 'outline', pumpkin.settings)).toMatchObject({ fineDetail: false, autoFine: false })
+    // Every other sample, and any other image, gets the look's own default.
+    for (const sample of SAMPLES.filter((x) => x !== pumpkin)) expect(bestSettings(1600, 'outline', sample.settings)).toEqual(bestSettings(1600, 'outline'))
+    expect(bestSettings(1600, 'outline', { recogniseText: true })).toMatchObject({ fineDetail: false, autoFine: true })
   })
 
   it('puts Outline art under Smooth colors', () => {

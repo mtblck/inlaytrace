@@ -39,13 +39,21 @@ export type Sample = {
 const base = `${import.meta.env.BASE_URL}samples/`
 const photo = (id: string) => ({ src: `${base}${id}.webp`, thumb: `${base}${id}-thumb.webp` })
 
-/** In the picker's order. Images resized from 2–3 K originals: 1,400–1,600 px on the long side, WebP. */
+/**
+ * In the picker's order. Images resized from 2–3 K originals: 1,400–1,600 px on the long side, WebP.
+ * The pumpkin poster starts with Trace at 2× on, which Outline art doesn't by default (lib/guide
+ * FINE_BY_DEFAULT): at 1× the cider-stand man's eyes are about 1.2 px, under the tracer's 1.5 px
+ * dot floor, and are lost; at 2× every face mark on the poster is drawn.
+ */
 export const SAMPLES: Sample[] = [
   { name: 'sample-cardinal', title: 'Cardinal in snow', shows: 'A photo, in bands of color', look: 'photo', ...photo('cardinal') },
   { name: 'sample-blue-jay', title: 'Blue jay', shows: 'Flat colors, crisp edges', look: 'logo', ...photo('blue-jay') },
   { name: 'sample-night-window', title: 'Night window', shows: 'Soft gradients and glow', look: 'illustration', ...photo('night-window') },
-  { name: 'sample-pumpkin-patch', title: 'Pumpkin patch poster', shows: 'Fine detail, text set in fonts', look: 'outline', settings: { recogniseText: true }, ...photo('pumpkin-patch') },
+  { name: 'sample-pumpkin-patch', title: 'Pumpkin patch poster', shows: 'Fine detail, text set in fonts', look: 'outline', settings: { recogniseText: true, fineDetail: true }, ...photo('pumpkin-patch') },
 ]
+
+/** The sample opened under this name, if it is one of the four images. */
+export const sampleNamed = (name: string | null) => SAMPLES.find((s) => s.name === name)
 
 /** The badge's name as opened. */
 export const SAMPLE_NAME = 'sample-badge'

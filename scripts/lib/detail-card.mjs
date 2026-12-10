@@ -59,7 +59,7 @@ const resvgOptions = (width, fonts) => ({ fitTo: { mode: 'width', value: width }
 const n = (v) => +v.toFixed(3)
 
 /** A straight feature: its centerline sampled every quarter pixel, and how to draw it in a color. */
-function line(id, group, x, y, len, deg, width, fg, bg) {
+export function line(id, group, x, y, len, deg, width, fg, bg) {
   const a = (deg * Math.PI) / 180
   const dx = (Math.cos(a) * len) / 2
   const dy = (Math.sin(a) * len) / 2
@@ -68,7 +68,7 @@ function line(id, group, x, y, len, deg, width, fg, bg) {
   return { id, group, kind: 'line', width, fg, bg, pts, draw: (c) => `<line x1="${n(x - dx)}" y1="${n(y - dy)}" x2="${n(x + dx)}" y2="${n(y + dy)}" stroke="${c}" stroke-width="${n(width)}"/>` }
 }
 
-function dot(id, group, x, y, d, fg, bg) {
+export function dot(id, group, x, y, d, fg, bg) {
   return { id, group, kind: 'dot', width: d, fg, bg, pts: [[x, y]], draw: (c) => `<circle cx="${n(x)}" cy="${n(y)}" r="${n(d / 2)}" fill="${c}"/>` }
 }
 
@@ -168,9 +168,9 @@ export function buildCard() {
   return { svg, feats }
 }
 
-/** The card's pixels: RGBA at `SIZE` × the factor. */
-export function renderCard(svg, factor = 1) {
-  const r = new Resvg(svg, resvgOptions(SIZE * factor, [fontFile()])).render()
+/** The card's pixels (or another sheet's, `width` wide): RGBA at `width` × the factor. */
+export function renderCard(svg, factor = 1, width = SIZE) {
+  const r = new Resvg(svg, resvgOptions(width * factor, [fontFile()])).render()
   return { width: r.width, height: r.height, data: new Uint8ClampedArray(r.pixels) }
 }
 
@@ -205,13 +205,14 @@ export function dilate(mask, W, H, r) {
   return out
 }
 
-const rgbOf = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]
+export const rgbOf = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]
 
 /**
  * Each feature's truth: the feature alone, black on white, at K× inside its own box
  * (`mask`), that grown by one source pixel (`near`, for spill) and by three (`band`, where it is judged).
+ * The card is `SIZE` square; another sheet gives its own `width` and `height`.
  */
-export function addTruth(feats) {
+export function addTruth(feats, { width = SIZE, height = SIZE } = {}) {
   const fonts = [fontFile()]
   for (const f of feats) {
     let [x0, y0, x1, y1] = f.box ?? [0, 0, 0, 0]
@@ -223,8 +224,8 @@ export function addTruth(feats) {
     }
     x0 = Math.max(0, Math.floor(x0))
     y0 = Math.max(0, Math.floor(y0))
-    x1 = Math.min(SIZE, Math.ceil(x1))
-    y1 = Math.min(SIZE, Math.ceil(y1))
+    x1 = Math.min(width, Math.ceil(x1))
+    y1 = Math.min(height, Math.ceil(y1))
     const bw = x1 - x0
     const bh = y1 - y0
     const svg = f.alone.replace(/viewBox="[^"]+"/, `viewBox="${x0} ${y0} ${bw} ${bh}"`).replace(/width="\d+" height="\d+"/, `width="${bw}" height="${bh}"`)
@@ -238,6 +239,13 @@ export function addTruth(feats) {
     f.fgRgb = rgbOf(f.fg)
     f.bgRgb = rgbOf(f.bg)
   }
+}
+
+/** A truth (see `addTruth`) from a mask already at K×, `W` × `H`, placed at (`x0`, `y0`) in source pixels. */
+export function truthOf(mask, W, H, x0, y0) {
+  let area = 0
+  for (let i = 0; i < mask.length; i++) area += mask[i]
+  return { x0, y0, W, H, mask, area, near: dilate(mask, W, H, K), band: dilate(mask, W, H, 3 * K) }
 }
 
 const dist2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2
