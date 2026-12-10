@@ -21,7 +21,11 @@ const CORE = [10, 10, 12]
 const LIT = [31, 30, 37]
 const LINE = [20, 19, 23]
 
-/** The leg, top to bottom: an outline at x 18–19, core to 47, lit side to 59, an outline at 60–61. */
+/**
+ * The leg, top to bottom: an outline at x 18–21, core to 47, lit side to 57, an outline at 58–61. Four pixels wide,
+ * as a brush leaves it: two pixels of this faint color are, pixel for pixel, a line one pixel wide in the core's
+ * color lying across two columns, and the tracer draws that (its thin lines, #364).
+ */
 function painting() {
   const px = new Uint8Array(W * H * 4)
   let seed = 11
@@ -29,7 +33,7 @@ function painting() {
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const inLeg = x >= 18 && x <= 61
-      const edge = inLeg && (x <= 19 || x >= 60)
+      const edge = inLeg && (x <= 21 || x >= 58)
       const c = !inLeg ? BG : edge ? LINE : x <= 47 ? CORE : LIT
       // Brush texture: a few levels either way.
       const n = Math.round((rand() - 0.5) * 6)
@@ -37,9 +41,6 @@ function painting() {
     }
   return px
 }
-
-/** The fill of each path, in order. */
-const fillsOf = (svg: string) => docFromTrace(parseTrace(svg)).paths.map((p) => p.fill)
 
 /** The index of the last path covering each pixel centre (nonzero winding), -1 for none. */
 function render(svg: string) {
@@ -82,15 +83,9 @@ const lit = (at: Int32Array) => drawnOver(at, 51, 10, 56, 70)
 const core = (at: Int32Array) => drawnOver(at, 25, 10, 42, 70)
 
 describe('Keep painted outlines', () => {
-  it('without it, the lit side is the background, with at most a thin line across it', () => {
-    // The outline here, two pixels halfway to the core's color, is pixel for pixel a line of the core's color one
-    // pixel wide: the tracer's thin lines (#364) may draw that across the shape, but color alone makes no shape
-    // of the lit side.
-    const svg = runTrace(painting(), W, H, toTraceOptions(settingsFor('illustration')))
-    const at = render(svg)
-    const fills = fillsOf(svg)
-    expect(fills[lit(at)]).toBe(fills[background(at)])
-    expect(fills[core(at)]).not.toBe(fills[background(at)])
+  it('without it, the lit side joins the background', () => {
+    const at = trace({})
+    expect(lit(at)).toBe(background(at))
   })
 
   for (const smoothShading of [false, true])

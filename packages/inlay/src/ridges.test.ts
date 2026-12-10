@@ -184,6 +184,14 @@ describe('a thin line traced', () => {
     expect(trace(p.rgba, W, H, { ...options, faint: false }).paths).toHaveLength(1)
     expect(trace(p.rgba, W, H, { ...options, strokes: true }).paths).toHaveLength(1)
   })
+
+  it('is not looked for in an image enlarged more than four times', () => {
+    // As the app enlarges a 128 px image: 8×, where a blur's tails between two marks read as a line.
+    const p = page([{ x0: 10, y0: 20, x1: 60, y1: 20, width: 8, color: INK }])
+    for (let i = 0; i < W * H; i++) if (p.rgba[i * 4] < 128) for (let k = 0; k < 3; k++) p.rgba[i * 4 + k] = rgb(PAPER)[k] + 0.2 * (p.rgba[i * 4 + k] - rgb(PAPER)[k])
+    expect(trace(p.rgba, W, H, { ...options, scale: 4 }).paths).toHaveLength(2)
+    expect(trace(p.rgba, W, H, { ...options, scale: 8 }).paths).toHaveLength(1)
+  })
 })
 
 describe('thinOutline', () => {

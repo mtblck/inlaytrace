@@ -393,8 +393,9 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   }
   // Thin lines the labels miss (ridges.ts), read from the image as it was given: smoothing takes them out first.
   // After the faint strokes, which a line found first would carry on into the pixels beside a shape's edge.
+  // Not in an image enlarged past THIN_MOST: see there.
   let thin: ThinLine[] = []
-  if (clean && !o.strokes && o.faint !== false) {
+  if (clean && !o.strokes && o.faint !== false && (o.scale ?? 1) <= THIN_MOST) {
     thin = yield* within('regions', 0.55, thinLineSteps(labels, o.given ?? rgba, w, h, colors, drawn, { exact: exact && !o.given, scale: o.scale, skip: (l) => gradientOf.has(l), faint: faintPx }))
     if (thin.length) ({ comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l]))
   }
@@ -611,6 +612,14 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   // Lines on top, over the seams of the shapes that meet under them.
   return { width: w, height: h, paths: [...shapes.map((x) => ({ d: x.d, fill: x.fill, ...(x.gradient ? { gradient: x.gradient } : {}) })), ...lines] }
 }
+
+/**
+ * Thin lines are looked for in an image enlarged up to this many times. The app enlarges a small image up to 8×, with
+ * a blur of half the factor: from 256 px (4×) the pass still finds the hairlines the blur left (the card's Logo
+ * 10 / 8 / 6 to 14 / 25 / 20), but from 128 px (8×) a line there is under a sixth of a source pixel, the blur's
+ * tails between two marks read as one, and it joined separate marks with hairs for 3 features.
+ */
+const THIN_MOST = 4
 
 /** The edges of a thin line that meets another shape are fitted this closely (px) at most: they are its width apart. */
 const THIN_FIT = 0.3
