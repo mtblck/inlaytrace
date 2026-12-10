@@ -17,7 +17,7 @@
 import { checkGradient, gradientMarkup, moveGradient, normalizeHex, type Gradient, type Trace } from './svg'
 import { mapPoints, parsePath, serializePath, type Pt } from './pathdata'
 import type { CleanupOp } from './cleanup'
-import { isBackgroundPath, type StickerSettings, type StickerShapes } from './sticker'
+import { withoutBackground, type StickerSettings, type StickerShapes } from './sticker'
 
 /**
  * `fill` is the path's colour; with `stroke` (a width in px) the path is
@@ -155,9 +155,13 @@ export function buildSvg(doc: Doc, inks: InkEdits = NO_INKS, only?: string, back
   const w = Number(doc.width) || 0
   const h = Number(doc.height) || 0
   const view = sticker ? { x: sticker.box.x, y: sticker.box.y, w: sticker.box.width, h: sticker.box.height } : { x: 0, y: 0, w, h }
-  // A sticker is the art on its backing: the drawing's background shape isn't part of it.
+  // A sticker is the art on its backing: the drawing's background shape isn't part of it. Found among
+  // all the shapes, as what is painted on a shape decides how much of it shows.
   const paths = visiblePaths(doc, inks, only)
-  return svgOf(sticker ? paths.filter((p) => !isBackgroundPath(p, w, h)) : paths, view, background, { w, h }, sticker)
+  if (!sticker) return svgOf(paths, view, background, { w, h }, sticker)
+  const all = only ? visiblePaths(doc, inks) : paths
+  const art = new Set(withoutBackground(all, w, h).map((p) => p.id))
+  return svgOf(paths.filter((p) => art.has(p.id)), view, background, { w, h }, sticker)
 }
 
 /** Some of the paths as drawn (`ids`), on their own SVG cropped to `view`: one object of the drawing (#195). */

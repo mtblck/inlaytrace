@@ -81,7 +81,7 @@ import { PanelHandle } from './components/PanelHandle'
 import { ToolBar } from './components/ToolBar'
 import { clearSession, loadSession, newSessionId, saveImage, saveState } from './lib/session'
 import { buildDxf, buildEps, buildPdf, pngPixels, withSize, type ExportSize } from './lib/vectorExport'
-import { artSide, isBackgroundPath, marginLabel, STICKER_SHAPES, pageSize, stickerOptions, withoutCutLine, type StickerShapes } from './lib/sticker'
+import { marginLabel, sideOf, withoutBackground, STICKER_SHAPES, pageSize, stickerOptions, withoutCutLine, type StickerShapes } from './lib/sticker'
 import { StickerPanel } from './components/Sticker'
 import { Row, RowsProvider } from './components/Rows'
 import { Guide } from './components/Guide'
@@ -811,7 +811,11 @@ export default function App() {
 
   // ---- Sticker: a backing behind the drawing, worked out in the worker ------
   const stickerSettings = edits.sticker ?? null
-  const side = useMemo(() => (doc ? artSide(shown, doc.width, doc.height) : 0), [doc, shown])
+  const stickerOn = stickerSettings != null
+  /** With a sticker on, the shapes as drawn less the drawing's background, which the backing takes the place of. */
+  const art = useMemo(() => (stickerOn && doc ? withoutBackground(shown, doc.width, doc.height) : shown), [stickerOn, doc, shown])
+  const artIds = useMemo(() => new Set(art.map((p) => p.id)), [art])
+  const side = useMemo(() => (stickerOn ? sideOf(art) : 0), [stickerOn, art])
   const stickerOpts = useMemo(
     () => (stickerSettings && doc && side > 0 ? stickerOptions(stickerSettings, side, doc.width, size) : null),
     [stickerSettings, doc, side, size], // eslint-disable-line react-hooks/exhaustive-deps
@@ -822,7 +826,8 @@ export default function App() {
     if (!stickerOpts || !doc || !traced) return
     let live = true
     const timer = setTimeout(async () => {
-      const res = await client.sticker(doc.width, doc.height, shown, stickerOpts)
+      // The art, its background left out here (as drawn on the canvas and exported), not again in the worker.
+      const res = await client.sticker(doc.width, doc.height, art, { ...stickerOpts, background: false })
       if (!live || !res) return
       const made = { for: traced, shown, opts: stickerOpts }
       if (res.type === 'sticker') setStickerShapes({ ...made, shapes: { backing: res.backing, fill: res.fill, cut: res.cut, box: res.box } })
@@ -833,7 +838,7 @@ export default function App() {
       live = false
       clearTimeout(timer)
     }
-  }, [client, doc, traced, shown, stickerOpts])
+  }, [client, doc, traced, shown, art, stickerOpts])
   // The last backing worked out for this trace, while a newer one is on its way; none for another image's.
   const stickerMade = stickerOpts && stickerShapes?.for === traced && stickerShapes.shapes?.backing ? stickerShapes.shapes : null
   // The cut line's colour and name aren't the worker's business: they go on here, so changing one draws at once.
@@ -1594,7 +1599,7 @@ export default function App() {
   const drawable = () => {
     const paths = visiblePaths(doc!, edits.inks)
     // As the SVG: a sticker's backing takes the drawing's background shape's place.
-    return { width: doc!.width, height: doc!.height, background: edits.background ? normalizeHex(edits.background) : null, paths: sticker ? paths.filter((p) => !isBackgroundPath(p, doc!.width, doc!.height)) : paths, sticker }
+    return { width: doc!.width, height: doc!.height, background: edits.background ? normalizeHex(edits.background) : null, paths: sticker ? withoutBackground(paths, doc!.width, doc!.height) : paths, sticker }
   }
   const downloadPdf = () => savePage(new Blob([buildPdf(drawable(), page, source!.name) as BlobPart], { type: 'application/pdf' }), `${source!.name}.pdf`)
   const downloadDxf = () => savePage(new Blob([buildDxf(drawable(), page)], { type: 'application/dxf' }), `${source!.name}.dxf`)
@@ -2193,7 +2198,7 @@ export default function App() {
                   )}
                   <Canvas
                     imageUrl={(traceSource ?? source).url}
-                    paths={sticker ? drawn.filter((p) => !isBackgroundPath(p, doc!.width, doc!.height)) : drawn}
+                    paths={sticker ? drawn.filter((p) => artIds.has(p.id)) : drawn}
                     locked={lockedSet}
                     width={doc!.width}
                     height={doc!.height}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { artSide, checkSticker, marginLabel, pageSize, STICKER_DEFAULTS, stickerOptions, withoutCutLine } from './sticker'
+import { artSide, checkSticker, marginLabel, pageSize, STICKER_DEFAULTS, stickerOptions, withoutBackground, withoutCutLine } from './sticker'
 import { buildSvg } from './doc'
 
 const rect = (x0: number, y0: number, x1: number, y1: number) => `M${x0} ${y0}L${x1} ${y0}L${x1} ${y1}L${x0} ${y1}Z`
@@ -9,6 +9,22 @@ describe('sticker settings', () => {
     expect(artSide([{ d: rect(0, 0, 200, 100) }, { d: rect(20, 10, 80, 90) }], 200, 100)).toBe(80)
     expect(artSide([{ d: 'M10 50L110 50', stroke: 10 }], 200, 100)).toBe(110)
     expect(artSide([{ d: rect(0, 0, 200, 100) }], 200, 100)).toBe(0)
+  })
+  it('keeps a shape written across the drawing that only shows in part of it', () => {
+    // Sky above, ground below, as a cut-out trace writes them: the ground is painted on the sky, so the
+    // sky's path runs whole under it and spans the drawing, though only its top half shows.
+    const sky = { id: 'sky', d: rect(0, 0, 100, 200), fill: '#8ecae6' }
+    const ground = { id: 'ground', d: rect(0, 100, 100, 200), fill: '#588157' }
+    expect(withoutBackground([sky, ground], 100, 200)).toEqual([sky, ground])
+    expect(artSide([sky, ground], 100, 200)).toBe(200)
+    const doc = { width: 100, height: 200, paths: [sky, ground] }
+    const svg = buildSvg(doc, undefined, undefined, null, { backing: rect(-5, -5, 105, 205), fill: '#ffffff', cut: null, box: { x: -5, y: -5, width: 110, height: 210 } })
+    expect(svg).toContain('#8ecae6')
+    // Ground that leaves the sky showing all round it: the sky is the background, and the sticker leaves it out.
+    const island = { ...ground, d: rect(20, 20, 80, 180) }
+    expect(withoutBackground([sky, island], 100, 200)).toEqual([island])
+    // Not covered by a shape seen through.
+    expect(withoutBackground([sky, { ...ground, opacity: 0.5 }], 100, 200)).toHaveLength(1)
   })
   it('turns shares into px, and bleed mm at the export size', () => {
     // A 200 px drawing exported 100 mm wide: 2 px a mm.

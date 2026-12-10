@@ -19,6 +19,7 @@
 import { attr, toSvg, traceRaw, type InlayPath, type InlayResult } from './inlay'
 import { mapPoints, parsePath, serializePath, type Pt, type Subpath } from './path'
 import { hypot2 } from './hypot'
+import { backgroundsOf } from './background'
 
 export type StickerShape = 'contour' | 'circle' | 'oval' | 'square' | 'rectangle'
 
@@ -41,7 +42,7 @@ export type StickerOptions = {
   cutAlong?: 'edge' | 'art'
   /** With `cutAlong: 'art'`: px from the art to the cut. Default 1% of the drawing's longer side. */
   cutOffset?: number
-  /** Leave out a background (a filled shape at least 95% of the drawing's width and height), as it isn't part of the art. Default true. */
+  /** Leave out a background (a filled shape showing across at least 95% of the drawing's width and height, not covered by the shapes painted on it), as it isn't part of the art. Default true. */
   background?: boolean
 }
 
@@ -56,8 +57,6 @@ export type StickerResult = {
   art: InlayPath[]
 }
 
-/** A shape at least this share of the drawing's width and height is its background (as the app's objects.ts). */
-const BACKGROUND = 0.95
 /** The mask's longer side, in cells, at most; and its cells per drawing px, at most. */
 const GRID = 1024
 const MAX_SCALE = 4
@@ -72,7 +71,8 @@ type Box = { x0: number; y0: number; x1: number; y1: number }
 export function sticker(r: InlayResult, o: StickerOptions = {}): StickerResult {
   const shape = o.shape ?? 'contour'
   const color = o.color ?? '#ffffff'
-  const art = o.background === false ? r.paths : r.paths.filter((p) => !isBackground(p, r))
+  const behind = o.background === false ? null : backgroundsOf(r.paths, r.width, r.height)
+  const art = behind?.size ? r.paths.filter((_, i) => !behind.has(i)) : r.paths
   const shapes = art.map((p) => ({ subs: parsePath(p.d), stroke: p.stroke ?? 0 }))
   const box = boundsOf(shapes)
   if (!box) return { backing: { d: '', fill: color }, ...(o.cutLine ? { cutLine: '' } : {}), box: { x: 0, y: 0, width: r.width, height: r.height }, art }
@@ -161,13 +161,6 @@ export function stickerSvg(r: InlayResult, o: StickerOptions = {}): string {
   const backing = s.backing.d ? `<path id="sticker-backing" d="${attr(s.backing.d)}" fill="${attr(s.backing.fill)}"/>\n` : ''
   const cut = s.cutLine ? `\n<path id="cut-line" d="${attr(s.cutLine)}" fill="none" stroke="#ec008c" stroke-width="1" vector-effect="non-scaling-stroke"/>` : ''
   return svg.replace(/^<svg[^>]*>\n/, open + backing).replace(/\n<\/svg>\n$/, `${cut}\n</svg>\n`)
-}
-
-/** Whether a shape is the drawing's background: filled, and at least 95% of its width and height. */
-function isBackground(p: InlayPath, r: InlayResult) {
-  if (p.stroke) return false
-  const b = boundsOf([{ subs: parsePath(p.d), stroke: 0 }])
-  return !!b && b.x1 - b.x0 >= BACKGROUND * r.width && b.y1 - b.y0 >= BACKGROUND * r.height
 }
 
 /** The shapes' bounds, by their nodes and handles (a curve stays inside its handles), and half a stroke round lines. */

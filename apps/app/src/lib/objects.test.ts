@@ -29,6 +29,13 @@ describe('objects', () => {
     expect(findObjects(sheet, NO_INKS)).toEqual([['a1', 'a2'], ['b1', 'b2'], ['c']])
   })
 
+  it('keeps a shape written across the drawing that only shows in part of it', () => {
+    // Sky above, ground below, as a cut-out trace writes them: the ground is painted on the sky, so the
+    // sky's path runs whole under it and spans the drawing, though only its top half shows.
+    const scene: Doc = { width: 200, height: 100, paths: [rect('sky', 0, 0, 200, 100, { fill: '#8ecae6' }), rect('ground', 0, 50, 200, 50)] }
+    expect(findObjects(scene, NO_INKS)).toEqual([['sky', 'ground']])
+  })
+
   it('keeps the letters of a word, and the dot of an i, as one object', () => {
     const word: Doc = {
       width: 200,
