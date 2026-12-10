@@ -1000,7 +1000,8 @@ spur or a speck. Three changes, measured one at a time:
   many features as at 0.08. `despur` leaves such a piece, `mergeSlivers`
   keeps one of up to 64 px, and `mergeSpecks` keeps one as long as a speck is
   wide (`speckle`), or a dot whose area, each pixel near it counted for its
-  share of the mark's color, is a sixteenth of a speck's (1.5 px at least).
+  share of the mark's color, is a sixteenth of a speck's (1.5 px at least;
+  a curve since December, below).
   Both are measured at the size the mark is traced at, not grown with the
   enlargement (below), so enlarging never loses a mark.
   Raising Speckle still clears dust and lettering (the outline test's gray
@@ -1008,6 +1009,30 @@ spur or a speck. Three changes, measured one at a time:
   instead of 135 / 99 / 99 (2 px dots and the eyes of 17 px faces), the
   benchmark is unchanged, but Speckle 30 no longer clears those letters; left
   at a sixteenth.
+
+  **A curve for the dot floor (Dec 2026).** A share of the speck makes the
+  floor grow as `speckle`², so the default's dots and the letters cleared at a
+  raised Speckle pull one share two ways. The floor is now `speckle`^2.5 / 90
+  px (1.5 at least): 2 px at Logo's 8, as a thirty-second, and 35 px at 25,
+  past the letters. The outline test's gray letters clear from:
+
+  | Floor | Letters cleared from Speckle |
+  | --- | --- |
+  | a sixteenth | 23 |
+  | a twenty-fourth | 28 |
+  | a thirty-second | 33 (past the slider's 32) |
+  | `speckle`^2.5 / 90 | 25 |
+
+  Logo's card keeps 179 / 144 / 139 of 224 (PNG, q72, q45) instead of
+  160 / 132 / 125: dots on ink, on paper and white on ink 9 → 12 each in the
+  PNG, and the eyes of 17 px faces 4 → 14, 0 → 7, 1 → 7; the file is 5–8%
+  larger (52.8 / 50 / 47.1 KB to 56 / 52.5 / 50.8), the paths 350 / 342 / 324
+  to 387 / 373 / 366. Illustration's card is unchanged (its speckle is 4, where
+  the two floors are both 1.5), Poster's PNG keeps 2 more (76 to 78), and at
+  `--scale 2` nothing moves. `score`, `score:bench` and the benchmark half of
+  `score:detail` give the same numbers; `score:photos` the same mean error,
+  with one more path on two of the three photos (Poster 240 to 241 paths and
+  185.0 to 185.1 KB on average).
 - `joinDashes`, before `despur`: a paper pixel with two separate pieces of one
   color among its eight neighbors, mostly paper round it, and itself at least
   0.2 of the way to that color, joins them, strongest first. Only pieces of up

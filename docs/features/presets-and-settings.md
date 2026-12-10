@@ -200,7 +200,9 @@ specks as at the image's own size; in Poster and Line art, and for an image
 under 512 px (always enlarged to 1024 px, up to 8×, and softened), it is in the
 pixels traced. A small mark that clearly stands out from the one color
 around it (a dot, the eye in a small face, a hairline, a leaf's vein) is kept
-when it is as long as this, or, a dot, from a sixteenth of its area; a hairline
+when it is as long as this, or, a dot, from an area that grows faster than
+this (2 px at the default 8, 35 px at 25), so raising it still clears faint
+small text; a hairline
 thinner than a pixel is joined up first, so it is not cleaned away in dashes.
 In Logo and Illustration such a line is then drawn at the width the image shows,
 a shape on the one it crosses (not with Outline art or gradients, or when the

@@ -50,7 +50,7 @@ export type TraceOptions = {
   palette?: string[]
   /** Fold colours together before tracing, so the edge between them disappears: { '#from': '#into' }, traced hex to traced hex. */
   merge?: Record<string, string>
-  /** Regions smaller than speckle × speckle px merge into their surroundings, unless they stand out from them and are as long as that, or a dot a sixteenth of that area. In Logo, Illustration and Outline art, of the image as given: times `scale`, up to 2. */
+  /** Regions smaller than speckle × speckle px merge into their surroundings, unless they stand out from them and are as long as that, or a dot from speckle^2.5 / 90 px (2 px at speckle 8). In Logo, Illustration and Outline art, of the image as given: times `scale`, up to 2. */
   speckle?: number
   /** How far, in px, the fitted outline may stray from the pixels. */
   tolerance?: number
