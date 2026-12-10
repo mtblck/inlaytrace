@@ -317,7 +317,7 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   const marks: Marks | undefined = o.mode === 'palette' && !o.pixels ? { rgba, least: exact ? STAND_OUT : STAND_OUT_LOSSY, sizes, labs: allLabs!, at: { stamp: null, n: 0 } } : undefined
   // A line labelled as dashes is joined up first, so it isn't cleaned away dash by dash. Not in a JPEG, whose
   // corner blends are as much its noise as a line's: there it cost the benchmark's badge 0.04 points.
-  if (marks && exact) joinDashes(labels, w, h, rgba, colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null)))
+  if (marks && exact) joinDashes(labels, w, h, rgba, colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null)), sizes)
   // A lone pixel in pixel art is deliberate, not a stray.
   if (!o.pixels) despur(labels, w, h, marks, labs)
   stage('despur', labels, colors)
@@ -1785,7 +1785,7 @@ const DASH_OFF = 0.35
  * the line's blend across the corner. Strongest first, so one pixel joins
  * two dashes and its neighbour, then no longer between two, stays paper.
  */
-function joinDashes(labels: Int32Array, w: number, h: number, rgba: ArrayLike<number>, rgbs: (Rgb | null)[]) {
+function joinDashes(labels: Int32Array, w: number, h: number, rgba: ArrayLike<number>, rgbs: (Rgb | null)[], sizes = CLEAN_PX) {
   const offsets = NEIGHBOURS.map(([dx, dy]) => dy * w + dx)
   // The neighbours' pieces of one colour: how many groups, 8-connected among the eight.
   const groups = (i: number, l: number) => {
@@ -1847,11 +1847,13 @@ function joinDashes(labels: Int32Array, w: number, h: number, rgba: ArrayLike<nu
     const own = labels[i]
     for (let k = 0; k < 8; k++) {
       if (labels[i + offsets[k]] !== l) continue
-      const piece = smallPiece(labels, w, h, i + offsets[k], PIECE_MOST)
+      const piece = smallPiece(labels, w, h, i + offsets[k], sizes.pieceMost)
       if (!piece) return false
+      // Its four neighbours are its own colour or the paper's.
+      const other = (q: number) => labels[q] !== l && labels[q] !== own
       for (const p of piece) {
         const x = p % w
-        for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) if (q >= 0 && q < w * h && labels[q] !== l && labels[q] !== own) return false
+        if ((x > 0 && other(p - 1)) || (x < w - 1 && other(p + 1)) || (p >= w && other(p - w)) || (p + w < w * h && other(p + w))) return false
       }
     }
     return true
