@@ -38,7 +38,9 @@ export function smoothShading(rgba: ArrayLike<number>, width: number, height: nu
 /** `smoothShading` as steps, pausing after every row (see pause.ts). */
 export function* smoothSteps(rgba: ArrayLike<number>, width: number, height: number, keep?: ArrayLike<number>, strength = SIGMA_COLOR, scale = 1): Pauses<Uint8ClampedArray> {
   // Thin lines found first, on the image as given: a faint vein is a minority in every window it crosses, and averaged away.
-  const cls = yield* ridgeSteps(rgba, width, height, scale, RIDGE_MOST * strength)
+  // Not in an image enlarged more than RIDGE_SCALE times: there a line one pixel of the original wide is already wider
+  // than the filter's reach, and blurred; looked for, the test found the blur's shapes instead, and took longer.
+  const cls = scale <= RIDGE_SCALE ? yield* ridgeSteps(rgba, width, height, scale, RIDGE_MOST * strength) : new Uint8Array(width * height)
   const dxs: number[] = []
   const dys: number[] = []
   const ws: number[] = []
@@ -251,6 +253,8 @@ const RIDGE_FAR = 3
 const RIDGE_SPAN = 6
 /** A line that stands out by more than this many times the smoothing's strength is left to the filter, which keeps it anyway. */
 const RIDGE_MOST = 2
+/** Thin lines are looked for in an image enlarged this many times at most (`scale`). */
+const RIDGE_SCALE = 4
 
 /**
  * Thin lines in `rgba`, for `smoothSteps` to leave intact: 2 for each pixel of
