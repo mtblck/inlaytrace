@@ -1145,7 +1145,8 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .lost-cut {
-    animation: lost-cut 14s linear infinite;
+    /* A few laps, then still (WCAG 2.2.2: no motion past 5 s without a way to stop it). */
+    animation: lost-cut 14s linear 1;
   }
 }
 @keyframes lost-cut {
