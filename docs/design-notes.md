@@ -1164,6 +1164,72 @@ the labels after them; none was removed here. The exemption for long slivers
 is the likeliest to go next: a line it saves is now found again from the
 pixels when it is under 2.4 px wide.
 
+**Faint thin lines kept through smoothing (10 December 2026, #363).** Logo,
+Illustration and Outline art smooth a noisy image by themselves (above), and
+that bilateral filter took out the card's faint veins: a 1 px vein 20 levels
+lighter than its green is a minority in every window it crosses, close enough
+in color to be averaged in, so three passes flatten it. Turned off, smoothing
+gave the veins back but cost the still life (96.15 against 97.72 then). Now
+`smoothSteps` first finds thin lines (`ridges`): a pixel darker or lighter
+than both sides, 2 to 3 px out across it in any of four directions, by 8
+levels of lightness at least and by half of how far apart the lightest and
+darkest pixels within 3 px are (a JPEG's ringing beside a strong edge is a
+faint line along it, but a small part of the edge's step), in a piece that
+runs 6 px or more (a speck doesn't). Every distance grows with `scale`. Near
+a line, a line pixel is averaged with line pixels only (along the line, so
+its noise still evens out) and any other pixel with any other. Only lines
+that stand out by at most twice the smoothing's strength (30 levels
+unasked): the filter keeps stronger ones anyway, and taking them out of it
+made the still life worse.
+
+Features kept of 224 on the card, q72 / q45 (the PNG isn't smoothed, and
+Poster doesn't smooth unasked, so both are unchanged), lost first at
+`smoothed`, and the benchmark (mean / thin ≤4 / thin ≤2, nodes; still life):
+
+| | Logo | Illustration | `smoothed` (Logo, Illustration) | Benchmark | Still life |
+|---|---|---|---|---|---|
+| 1×, before | 99 / 99 | 119 / 118 | 26 / 21, 26 / 21 | 98.83 / 74.1 / 65.7, 1,007 | 98.51 (98.514) |
+| 1×, after | 114 / 101 | 130 / 125 | 15 / 12, 15 / 12 | 98.83 / 74.2 / 65.8, 1,014 | 98.50 (98.504) |
+| 2×, before | 123 / 111 | 124 / 120 | 19 / 19, 19 / 17 | 99.03 / 75.6 / 68.3, 2,117 | 98.63 |
+| 2×, after | 127 / 113 | 131 / 126 | 8 / 11, 8 / 10 | 99.03 / 75.6 / 68.4, 2,111 | 98.62 |
+
+Most of it is the vein-on-green hairlines (Illustration at 1× 6 → 17 and 6
+→ 13, Logo 5 → 17). The still life gives back a hundredth: a soft light line
+where two tulip petals overlap is now kept and traced as a sliver of its own
+(345 pixels lost, 240 gained). `npm run score` is unchanged but for two
+fixtures: the outline illustration 0.01 points worse with one path fewer, and
+the painted figure, whose faint trouser outlines are now partly traced:
+Illustration 1.87% → 1.82% wrong in 119 nodes (from 86), smoothed 1.86% →
+1.80% in 118 (from 82). `score:photos` is unchanged. Finding the lines takes
+about 0.1 s a megapixel, and traces measured 0 to 3% slower (still life with
+Illustration 3.76 → 3.78 s and 3.82 → 3.87 s on two runs; three logos 6.19 →
+6.38 and 6.25 → 6.31 s).
+
+Tried and dropped:
+
+- *Line pixels left out of smoothing* (as `keep`), with no cap on contrast:
+  the card kept 113 / 103 and 129 / 126, but the still life fell to 98.42
+  (thin ≤4 79.6 → 76.1). Its leaves' veins are strong; smoothed, they were
+  traced whole, and left raw, their thin ends labelled pixel by pixel and
+  broke into pieces. Averaged along themselves with no cap, 98.38.
+- *Other caps.* 25 levels kept half the gain (108 / 101, 124 / 121). 35 kept
+  more of Illustration (133 / 126 at 1×, 137 / 126 at 2×), but Logo's q45
+  fell to 95: the card has eleven colors for Logo's eight, and the stems'
+  green took the veins' place. 45 and 60 cost the still life (98.47, 98.45).
+- *Short pieces too* (any length, or 3 px): the vein-colored dots on green
+  come back (`smoothed` 15 → 4), but the benchmark's mean fell to 98.77 (thin
+  ≤4 72.6), and at 3 px the still life took 5% more nodes.
+- *A wider look for ringing* (4 to 6 px instead of 3): the same or a feature
+  fewer. A minimum of 6, 10 or 12 levels instead of 8: the same.
+- *Both sides alike* (a line on one fill, not between two): the still life
+  98.510 at 1× (or 98.513 asking more), the same at 2×, the card the same or
+  one fewer. Within rounding, and it would drop the painted figure's
+  outlines between two darks; left out.
+
+Still lost at `smoothed`: the vein-colored dots of 2 to 4 px (dots are not
+lines, and letting short pieces through cost the benchmark), the eye of a
+14 px face, and 8 px text on green.
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside

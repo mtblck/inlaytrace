@@ -40,7 +40,9 @@ which the unit tests also call, so the tests and the app can't drift apart:
   ramps don't trace as halos.
   With *Smooth painted shading*, the pixels first go through an edge-preserving
   (bilateral) filter, `smoothShading` in `packages/inlay/src/smooth.ts`, so a
-  painted shadow's noise doesn't break it into flecks of two colors. With
+  painted shadow's noise doesn't break it into flecks of two colors; faint
+  thin lines (`ridges`, same file) are found first and averaged only along
+  themselves, so a JPEG's veins survive it. With
   *Keep painted outlines*, `boostLines` (same file) darkens faint drawn lines
   before that, so they don't label as the colors on either side, and marks
   them so smoothing leaves them be and the sliver clean-up folds a piece of
