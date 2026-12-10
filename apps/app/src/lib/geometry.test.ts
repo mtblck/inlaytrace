@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type PaperNS from 'paper/dist/paper-core'
 import { deleteNode, moveNode, parsePath, serializePath } from './pathdata'
 import { mirrorDoc, centreAxis, centreTurn, likelyAxis } from './mirror'
-import type { Symmetry } from 'inlaytrace'
+import type { Symmetry } from 'inlaytrace/experimental'
 import type { Doc } from './doc'
 
 // paper.js asks for a 2D context at import time for feature detection only;

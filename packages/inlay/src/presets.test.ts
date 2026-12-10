@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { peakPalette, presets, toSvg, trace, traceAsync, traceInlay, type ImageLike } from './index'
+import { traceRaw } from './inlay'
 import { parsePath } from './path'
 import { onStage } from './stages'
 
@@ -57,7 +58,7 @@ describe('trace(image, { preset }) (#162, #163)', () => {
     expect(r.paths.map((p) => p.fill).sort()).toEqual(['#1e3cc8', '#dc281e', '#ffffff'])
     // The same as the old call with Logo's recipe written out.
     const logo = presets.logo
-    const old = trace(img.data, img.width, img.height, { mode: 'palette', palette: peakPalette(img.data, 8, { width: img.width }), speckle: logo.speckle!, tolerance: logo.tolerance!, cornerAngle: logo.cornerAngle!, shapes: true, wholeBackground: true })
+    const old = traceRaw(img.data, img.width, img.height, { mode: 'palette', palette: peakPalette(img.data, 8, { width: img.width }), speckle: logo.speckle!, tolerance: logo.tolerance!, cornerAngle: logo.cornerAngle!, shapes: true, wholeBackground: true })
     expect(toSvg(r)).toBe(toSvg(old))
     expect(traceInlay(img, { preset: 'logo' })).toBe(toSvg(r))
   })
@@ -116,10 +117,9 @@ describe('trace(image, { preset }) (#162, #163)', () => {
     for (const name of ['logo', 'illustration', 'outline'] as const) {
       expect(presets[name].shapes).toBe('cutout')
       expect(presets[name].exactShapes).toBe(true)
-      expect(presets[name].layers).toBe(false)
     }
     expect(presets.poster.shapes).toBe('layers')
-    expect(presets.poster.layers).toBe(true)
+    for (const p of Object.values(presets)) expect(p).not.toHaveProperty('layers')
     expect(presets.poster.exactShapes).toBeUndefined()
   })
 })
@@ -131,17 +131,14 @@ describe('shapes and exactShapes (#163)', () => {
   }
   const svg = (o: Parameters<typeof trace>[1]) => toSvg(trace(nested(), o))
 
-  it('gives the same trace in the deprecated spellings', () => {
-    for (const preset of ['logo', 'illustration', 'outline', 'poster', 'pixel', 'lineart'] as const) {
-      // Poster with `wholeBackground: false` alone stays in layers (below).
-      if (preset !== 'poster') expect(svg({ preset, shapes: 'tiled' })).toBe(svg({ preset, wholeBackground: false }))
-      expect(svg({ preset, shapes: 'layers' })).toBe(svg({ preset, layers: true }))
-      expect(svg({ preset, shapes: 'cutout' })).toBe(svg({ preset, layers: false }))
-      expect(svg({ preset, exactShapes: false })).toBe(svg({ preset, shapes: false }))
-      expect(svg({ preset, exactShapes: true })).toBe(svg({ preset, shapes: true }))
+  it('refuses the spellings removed in 0.18 in every preset, even beside a mode', () => {
+    const loose = (o: Record<string, unknown>) => () => svg(o as Parameters<typeof trace>[1])
+    for (const preset of ['logo', 'illustration', 'outline', 'poster', 'pixel', 'lineart', 'centerline'] as const) {
+      expect(loose({ preset, layers: true })).toThrow(/`layers` was removed in 0\.18/)
+      expect(loose({ preset, shapes: 'tiled', layers: false })).toThrow(/`layers` was removed in 0\.18/)
+      expect(loose({ preset, wholeBackground: false })).toThrow(/`wholeBackground` was removed in 0\.18/)
+      expect(loose({ preset, shapes: false })).toThrow(/`shapes: false` was removed in 0\.18: use `exactShapes: false`/)
     }
-    // Poster's own default stays layers whatever `wholeBackground` says, as before.
-    expect(svg({ preset: 'poster', wholeBackground: false })).toBe(svg({ preset: 'poster' }))
   })
 
   it('cuts out by default, and tiles when asked', () => {
@@ -152,16 +149,9 @@ describe('shapes and exactShapes (#163)', () => {
     expect(svg({ preset: 'poster', shapes: 'tiled' })).toBe(svg({ preset: 'poster', shapes: 'cutout' }))
   })
 
-  it('lets a mode win over the deprecated options, and exactShapes over shapes: true or false', () => {
-    expect(svg({ preset: 'logo', shapes: 'tiled', layers: true })).toBe(svg({ preset: 'logo', shapes: 'tiled' }))
-    expect(svg({ preset: 'logo', shapes: 'cutout', wholeBackground: false })).toBe(svg({ preset: 'logo' }))
-    expect(svg({ preset: 'logo', shapes: 'layers', wholeBackground: false })).toBe(svg({ preset: 'logo', layers: true }))
-    expect(svg({ preset: 'logo', exactShapes: true, shapes: false })).toBe(svg({ preset: 'logo' }))
-  })
-
-  it('reads null as JSON configs give it: shapes unset, layers off', () => {
+  it('reads null as JSON configs give it: unset, the removed options too', () => {
     expect(svg({ preset: 'logo', shapes: null as unknown as undefined })).toBe(svg({ preset: 'logo' }))
-    expect(svg({ preset: 'poster', layers: null as unknown as boolean })).toBe(svg({ preset: 'poster', layers: false }))
+    expect(svg({ preset: 'poster', ...({ layers: null, wholeBackground: null } as object) })).toBe(svg({ preset: 'poster' }))
   })
 
   it('says which modes there are', () => {
@@ -252,7 +242,7 @@ describe('Keep painted outlines', () => {
         if (x >= 80 && x < 100 && y >= 40 && y < 60) c = [30, 60, 160]
         data.set([...c, 255], (y * w + x) * 4)
       }
-    const fills = (keepOutlines: boolean) => new Set(traceInlay({ data, width: w, height: h }, { preset: 'logo', colors: 3, shapes: false, keepOutlines }).match(/#[0-9a-f]{6}/g))
+    const fills = (keepOutlines: boolean) => new Set(traceInlay({ data, width: w, height: h }, { preset: 'logo', colors: 3, exactShapes: false, keepOutlines }).match(/#[0-9a-f]{6}/g))
     // Without it the line is one of the three, and red is cut.
     expect(fills(false).has('#dc2832')).toBe(false)
     const kept = fills(true)
@@ -302,7 +292,7 @@ describe('cut out, each shape written whole under what is painted on it', () => 
     expect(r.paths[0]!.fill).toBe('#ffffff')
     expect(subpaths(r.paths[0]!.d)).toBe(1)
     // The others are as they were: cut out, each its own outline.
-    const cut = trace(card(), { wholeBackground: false })
+    const cut = trace(card(), { shapes: 'tiled' })
     expect(subpaths(cut.paths[0]!.d)).toBe(3)
     expect(r.paths.slice(1).map((p) => p.d).sort()).toEqual(cut.paths.slice(1).map((p) => p.d).sort())
   })
@@ -325,7 +315,7 @@ describe('cut out, each shape written whole under what is painted on it', () => 
         const c = x >= 30 && x < 74 && y >= 28 && y < 32 ? [20, 70, 30] : x >= 10 && x < 70 && y >= 10 && y < 50 ? [90, 180, 90] : x >= 4 && x < 8 && y >= 10 && y < 50 ? [30, 60, 200] : [255, 255, 255]
         data.set([...c, 255], (y * width + x) * 4)
       }
-    const opts = { palette: ['#ffffff', '#5ab45a', '#14461e', '#1e3cc8'], shapes: false }
+    const opts = { palette: ['#ffffff', '#5ab45a', '#14461e', '#1e3cc8'], exactShapes: false }
     const r = trace({ data, width, height }, opts)
     const leaf = r.paths.find((p) => p.fill === '#5ab45a')!
     const vein = r.paths.find((p) => p.fill === '#14461e')!
@@ -333,7 +323,7 @@ describe('cut out, each shape written whole under what is painted on it', () => 
     // The leaf runs on under its vein, which is painted on it, and the vein stays as traced.
     expect(inside(leaf.d, 50, 30)).toBe(true)
     expect(r.paths.indexOf(vein)).toBeGreaterThan(r.paths.indexOf(leaf))
-    const cut = trace({ data, width, height }, { ...opts, wholeBackground: false })
+    const cut = trace({ data, width, height }, { ...opts, shapes: 'tiled' })
     expect(inside(cut.paths.find((p) => p.fill === '#5ab45a')!.d, 50, 30)).toBe(false)
     expect(vein.d).toBe(cut.paths.find((p) => p.fill === '#14461e')!.d)
     // The bar is painted on the background, which runs on whole under it (cut out, it has a hole there); the bar and
@@ -350,7 +340,7 @@ describe('cut out, each shape written whole under what is painted on it', () => 
     // 80 × 60: a blue plate on white, a red block on the plate, a yellow dot on the block.
     const box = (x: number, y: number, x0: number, y0: number, x1: number, y1: number) => x >= x0 && x < x1 && y >= y0 && y < y1
     const img = scene(80, 60, (x, y) => (box(x, y, 34, 24, 42, 32) ? [240, 200, 20] : box(x, y, 24, 16, 52, 40) ? [220, 40, 30] : box(x, y, 10, 8, 70, 52) ? [30, 60, 200] : [255, 255, 255]))
-    const opts = { palette: ['#ffffff', '#1e3cc8', '#dc281e', '#f0c814'], shapes: false }
+    const opts = { palette: ['#ffffff', '#1e3cc8', '#dc281e', '#f0c814'], exactShapes: false }
     const r = trace(img, opts)
     const [white, plate, block, dot] = ['#ffffff', '#1e3cc8', '#dc281e', '#f0c814'].map((f) => r.paths.find((p) => p.fill === f)!)
     // Back to front.
@@ -366,7 +356,7 @@ describe('cut out, each shape written whole under what is painted on it', () => 
     expect(inside(block.d, 14, 12)).toBe(false)
     expect(inside(plate.d, 5, 5)).toBe(false)
     // Cut out, each is its own region, with a hole where the next sits.
-    const cut = trace(img, { ...opts, wholeBackground: false })
+    const cut = trace(img, { ...opts, shapes: 'tiled' })
     const cutOf = (f: string) => cut.paths.find((p) => p.fill === f)!
     expect(inside(cutOf('#ffffff').d, 14, 12)).toBe(false)
     expect(inside(cutOf('#1e3cc8').d, 28, 20)).toBe(false)
@@ -381,7 +371,7 @@ describe('cut out, each shape written whole under what is painted on it', () => 
       const m = Math.max(Math.abs(x - 30), Math.abs(y - 30))
       return Math.hypot(x - 18, y - 30) < 8 ? [220, 40, 30] : Math.hypot(x - 42, y - 30) < 8 ? [30, 60, 200] : m < 14 ? [240, 200, 20] : m < 16 ? [20, 140, 40] : [255, 255, 255]
     })
-    const opts = { palette: ['#ffffff', '#148c28', '#f0c814', '#dc281e', '#1e3cc8'], shapes: false }
+    const opts = { palette: ['#ffffff', '#148c28', '#f0c814', '#dc281e', '#1e3cc8'], exactShapes: false }
     const r = trace(img, opts)
     const white = r.paths.find((p) => p.fill === '#ffffff')!
     const yellow = r.paths.find((p) => p.fill === '#f0c814')!
@@ -389,7 +379,7 @@ describe('cut out, each shape written whole under what is painted on it', () => 
     // The white runs on whole under the interior it lies round; cut out, it has a hole there.
     expect(inside(white.d, 30, 22)).toBe(true)
     expect(inside(yellow.d, 30, 22)).toBe(true)
-    expect(inside(trace(img, { ...opts, wholeBackground: false }).paths.find((p) => p.fill === '#ffffff')!.d, 30, 22)).toBe(false)
+    expect(inside(trace(img, { ...opts, shapes: 'tiled' }).paths.find((p) => p.fill === '#ffffff')!.d, 30, 22)).toBe(false)
   })
 
   it('reports the stages of a trace to the internal hook, in order', () => {
@@ -406,8 +396,8 @@ describe('cut out, each shape written whole under what is painted on it', () => 
     expect(seen).toHaveLength(6)
   })
 
-  it('leaves stacked shapes, Poster and Pixel art alone', () => {
-    for (const o of [{ layers: true }, { preset: 'poster' }, { preset: 'pixel' }] as const) expect(toSvg(trace(card(), o))).toBe(toSvg(trace(card(), { ...o, wholeBackground: false })))
+  it('leaves Poster cut out and Pixel art alone: they tile anyway', () => {
+    for (const o of [{ preset: 'poster', shapes: 'cutout' }, { preset: 'pixel' }] as const) expect(toSvg(trace(card(), o))).toBe(toSvg(trace(card(), { ...o, shapes: 'tiled' })))
   })
 })
 

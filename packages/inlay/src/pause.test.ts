@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import jpeg from 'jpeg-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { detectSymmetry, detectSymmetryAsync, toSvg, trace, traceAsync, type ImageLike, type TraceStage } from './index'
+import { toSvg, trace, traceAsync, type ImageLike, type TraceStage } from './index'
+import { detectSymmetry, detectSymmetryAsync } from './experimental'
 
 /** A photo (600 × 400), as decoded. */
 function photo(): ImageLike {

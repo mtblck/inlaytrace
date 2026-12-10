@@ -53,7 +53,7 @@ instead, with no overlaps.
 - **Exports** SVG, PDF, EPS, DXF and PNG from the app, plus stickers with a cut line.
 - **Private by design.** The app traces in your browser; images are never
   uploaded ([privacy](https://inlaytrace.com/privacy)).
-- **No dependencies, no WebAssembly** in the package: browsers, Web Workers and Node 20+.
+- **No dependencies, no WebAssembly** in the package: browsers, Web Workers and Node 22+.
 
 ## Quick start
 
@@ -65,7 +65,7 @@ the settings if you're not sure which to use.
   <img src=".github/readme/compare.gif" alt="Dragging the split handle across the traced Blue jay sample: the original image on the left side of the handle and the SVG on the right line up" width="640">
 </p>
 
-**From the command line** (Node 20+; PNG out of the box, other formats with
+**From the command line** (Node 22+; PNG out of the box, other formats with
 [`sharp`](https://sharp.pixelplumbing.com/) installed beside it):
 
 ```bash

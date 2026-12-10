@@ -29,7 +29,9 @@ const dir = join(root, 'scripts/fixtures/photos')
 const vite = await createServer({ root: join(root, 'apps/app'), logLevel: 'error', server: { middlewareMode: true }, appType: 'custom' })
 const { runTrace } = await vite.ssrLoadModule('/src/engine/run.ts')
 const { settingsFor, toTraceOptions, toleranceFor } = await vite.ssrLoadModule('/src/engine/presets.ts')
-const { traceInlay, quantizePalette } = await vite.ssrLoadModule('inlaytrace')
+const { quantizePalette } = await vite.ssrLoadModule('inlaytrace')
+// The tracer's own positional form, with options the package's `trace` doesn't take (`photo`, `stacked`).
+const { traceInlay } = await vite.ssrLoadModule(join(root, 'packages/inlay/src/inlay.ts'))
 
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {})
 const page = await browser.newPage()

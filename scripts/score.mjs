@@ -202,7 +202,7 @@ const inert = new Proxy(function () {}, {
 })
 dom.window.HTMLCanvasElement.prototype.getContext = () => inert
 const paper = createRequire(import.meta.url)('paper/dist/paper-core')
-const { detectSymmetry } = await vite.ssrLoadModule('inlaytrace')
+const { detectSymmetry } = await vite.ssrLoadModule('inlaytrace/experimental')
 const { likelyAxis, mirrorDoc } = await vite.ssrLoadModule('/src/lib/mirror.ts')
 const { parseTrace } = await vite.ssrLoadModule('/src/lib/svg.ts')
 const { docFromTrace, buildSvg } = await vite.ssrLoadModule('/src/lib/doc.ts')

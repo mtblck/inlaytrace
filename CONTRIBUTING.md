@@ -13,7 +13,7 @@ image attached to an issue is public.
 
 ## Setting up
 
-Node 20 or newer (CI uses 24) and npm. One install covers everything (npm workspaces):
+Node 22 or newer (CI uses 24) and npm. One install covers everything (npm workspaces):
 
 ```bash
 npm install

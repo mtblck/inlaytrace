@@ -45,7 +45,7 @@ const { values, positionals } = parseArgs({
     tolerance: { type: 'string' },
     corner: { type: 'string' },
     shapes: { type: 'string' },
-    layers: { type: 'boolean' }, // before --shapes: --layers is --shapes layers, --no-layers --shapes cutout
+    layers: { type: 'boolean' }, // removed in 0.18: read only to say what replaced it
     'exact-shapes': { type: 'boolean' },
     threshold: { type: 'string' },
     invert: { type: 'boolean' },
@@ -85,7 +85,7 @@ const options = {
   speckle: num('speckle', values.speckle),
   tolerance: num('tolerance', values.tolerance),
   cornerAngle: num('corner', values.corner),
-  shapes: values.shapes ?? (values.layers === undefined ? undefined : values.layers ? 'layers' : 'cutout'),
+  shapes: values.shapes,
   exactShapes: values['exact-shapes'],
   threshold: values.threshold === undefined ? undefined : values.threshold === 'auto' ? 'auto' : num('threshold', values.threshold),
   invert: values.invert,
@@ -93,6 +93,7 @@ const options = {
   grayscale: values.grayscale,
   strokeWidth: num('stroke-width', values['stroke-width']),
 }
+if (values.layers !== undefined) fail(`--${values.layers ? '' : 'no-'}layers was removed in 0.18: use --shapes ${values.layers ? 'layers' : 'cutout'}`)
 if (options.shapes !== undefined && !['cutout', 'tiled', 'layers'].includes(options.shapes)) fail(`--shapes is cutout, tiled or layers, not "${options.shapes}"`)
 if (options.preset && !(options.preset in presets)) fail(`no preset "${options.preset}". Use one of: ${Object.keys(presets).join(', ')}`)
 for (const c of options.palette ?? []) if (!/^#[0-9a-f]{6}$/.test(c)) fail(`--palette colors are #rrggbb, not "${c}"`)

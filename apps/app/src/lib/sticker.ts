@@ -5,7 +5,8 @@
  * worker (a contour takes a few hundred ms) and drawn behind the shapes, on
  * the canvas and in every export.
  */
-import { backgroundsOf, parsePath, type StickerOptions, type StickerShape } from 'inlaytrace'
+import type { StickerOptions, StickerShape } from 'inlaytrace'
+import { backgroundsOf, parsePath } from 'inlaytrace/experimental'
 import { normalizeHex } from './svg'
 import { convert, type ExportSize } from './vectorExport'
 

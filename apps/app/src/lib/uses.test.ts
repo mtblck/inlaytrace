@@ -64,7 +64,7 @@ describe('uses (the guide set up for a job)', () => {
     for (const id of ['cricut', 'screen-print', 'sticker', 'blurry-logo'] as const)
       for (const preset of ['logo', 'illustration', 'outline'] as const) {
         expect(findUse(id)!.settings(preset).shapes, `${id} ${preset}`).toBeUndefined()
-        expect(toTraceOptions({ ...settingsFor(preset), ...findUse(id)!.settings(preset) }).wholeBackground).toBeUndefined()
+        expect(toTraceOptions({ ...settingsFor(preset), ...findUse(id)!.settings(preset) }).shapes).toBe('cutout')
       }
   })
 

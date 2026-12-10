@@ -7,7 +7,7 @@
  * (pages/art/[set]/[layer].svg.ts), not inline, so they don't weigh down the
  * HTML that has to arrive before the first paint.
  */
-import { parsePath } from 'inlaytrace'
+import { parsePath } from 'inlaytrace/experimental'
 
 export type Layer = { name: string; fill: string; paths: { d: string; fill: string }[] }
 export type LayerSet = { key: string; viewBox: string; layers: Layer[]; ink?: string }

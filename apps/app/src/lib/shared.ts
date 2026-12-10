@@ -9,7 +9,7 @@
  * data is written to) is the same point, so it moves to where that point went.
  * A node where three shapes meet moves in all three.
  */
-import { fitChain } from 'inlaytrace'
+import { fitChain } from 'inlaytrace/experimental'
 import type { Doc } from './doc'
 import { dissolveNodes, fitJoin, fromCubics, nearestOnPath, sample, simplifySubpaths, type Joined } from './nodeops'
 import { parsePath, serializePath, type NodeRef, type PathNode, type Pt, type Subpath } from './pathdata'

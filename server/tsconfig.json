@@ -12,7 +12,7 @@
     "isolatedModules": true,
     "allowImportingTsExtensions": true,
     "types": ["node"],
-    "paths": { "inlaytrace": ["../packages/inlay/src/index.ts"] }
+    "paths": { "inlaytrace/experimental": ["../packages/inlay/src/experimental.ts"], "inlaytrace": ["../packages/inlay/src/index.ts"] }
   },
   "include": [".", "../api"]
 }

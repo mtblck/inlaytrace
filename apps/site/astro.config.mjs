@@ -18,7 +18,13 @@ export default defineConfig({
   vite: {
     build: { assetsInlineLimit: 0 },
     // The landing page uses the tracer's source, as the app does; no package build first.
-    resolve: { alias: [{ find: /^inlaytrace$/, replacement: fileURLToPath(new URL('../../packages/inlay/src/index.ts', import.meta.url)) }] },
+    resolve: {
+      alias: [
+        // The more specific first: `inlaytrace/experimental` before `inlaytrace`.
+        { find: /^inlaytrace\/experimental$/, replacement: fileURLToPath(new URL('../../packages/inlay/src/experimental.ts', import.meta.url)) },
+        { find: /^inlaytrace$/, replacement: fileURLToPath(new URL('../../packages/inlay/src/index.ts', import.meta.url)) },
+      ],
+    },
   },
   integrations: [
     starlight({

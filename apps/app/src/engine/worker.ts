@@ -6,7 +6,8 @@
  * run with an abort signal, pausing every few milliseconds, so the message is read and they stop
  * at the next pause (#371). The rest run straight through.
  */
-import { detectSymmetryAsync, edgeBlur, sticker, type StickerOptions, type Symmetry } from 'inlaytrace'
+import { sticker, type StickerOptions } from 'inlaytrace'
+import { detectSymmetryAsync, edgeBlur, type Symmetry } from 'inlaytrace/experimental'
 import { runTraceAsync } from './run'
 import { SVGO } from './svgo'
 import type { Settings, TraceOptions } from './presets'

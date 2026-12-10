@@ -4,7 +4,8 @@
  * Run after `npm run build` (CI does): `node test/smoke.mjs`.
  */
 import assert from 'node:assert/strict'
-import { trace, toSvg, peakPalette, parsePath } from 'inlaytrace'
+import { trace, toSvg, peakPalette } from 'inlaytrace'
+import { parsePath, fitChain } from 'inlaytrace/experimental'
 
 // 64 × 64: a red disc on white.
 const w = 64
@@ -19,7 +20,7 @@ for (let y = 0; y < h; y++)
 
 const palette = peakPalette(rgba, 4)
 assert.equal(palette.length, 2, `two colours found (${palette})`)
-const result = trace(rgba, w, h, { mode: 'palette', palette, speckle: 4, tolerance: 1, cornerAngle: 45 })
+const result = trace({ data: rgba, width: w, height: h }, { palette, speckle: 4, tolerance: 1, cornerAngle: 45 })
 assert.equal(result.width, w)
 assert.equal(result.paths.length, 2, 'background and disc')
 for (const p of result.paths) assert.ok(parsePath(p.d).length > 0, `parsable path data: ${p.d.slice(0, 40)}`)
@@ -32,14 +33,21 @@ const viaPreset = trace({ data: rgba, width: w, height: h }, { preset: 'logo', s
 assert.equal(viaPreset.paths.length, 2, 'the preset form traces the same two shapes')
 // ImageData as a browser gives it (0.17): a Uint8ClampedArray, and options in their 0.17 spelling.
 const imageData = { data: new Uint8ClampedArray(rgba), width: w, height: h, colorSpace: 'srgb' }
-assert.equal(toSvg(trace(imageData, { preset: 'logo', speckle: 4, shapes: 'tiled', exactShapes: true })), toSvg(trace({ data: rgba, width: w, height: h }, { preset: 'logo', speckle: 4, wholeBackground: false, shapes: true })), 'ImageData and the new option names trace as before')
+assert.equal(toSvg(trace(imageData, { preset: 'logo', speckle: 4, shapes: 'tiled', exactShapes: true })), toSvg(trace({ data: rgba, width: w, height: h }, { preset: 'logo', speckle: 4, shapes: 'tiled' })), 'ImageData traces as { data, width, height }')
+// The forms removed in 0.18 throw, naming what replaced them.
+assert.throws(() => trace(rgba, w, h, { mode: 'palette', palette }), /was removed in 0\.18: use `trace\(\{ data: rgba, width, height \}/)
+assert.throws(() => trace(imageData, { layers: true }), /`layers` was removed in 0\.18: use `shapes: 'layers'`/)
+assert.throws(() => trace(imageData, { wholeBackground: false }), /`wholeBackground` was removed in 0\.18: use `shapes: 'tiled'`/)
+assert.throws(() => trace(imageData, { shapes: true }), /`shapes: true` was removed in 0\.18: use `exactShapes: true`/)
+// The experimental entry loads on its own.
+assert.equal(typeof fitChain, 'function', 'inlaytrace/experimental exports fitChain')
 const svg = toSvg(result)
 assert.match(svg, /^<svg [^>]*viewBox="0 0 64 64"/)
 console.log(`  smoke ok: ${result.paths.length} shapes, the disc in ${nodes} nodes, ${svg.length} bytes of SVG`)
 
 // The command line (#165): a PNG in, an SVG out, through the bin npm installs.
 {
-  const { execFileSync } = await import('node:child_process')
+  const { execFileSync, spawnSync } = await import('node:child_process')
   const { mkdtempSync, writeFileSync, readFileSync } = await import('node:fs')
   const { tmpdir } = await import('node:os')
   const { join } = await import('node:path')
@@ -76,9 +84,14 @@ console.log(`  smoke ok: ${result.paths.length} shapes, the disc in ${nodes} nod
   execFileSync(process.execPath, [bin, join(dir, 'disc.png'), '-o', join(dir, 'disc.svg'), '--speckle', '4'], { stdio: 'pipe' })
   const out = readFileSync(join(dir, 'disc.svg'), 'utf8')
   assert.equal(out, toSvg(trace({ data: rgba, width: w, height: h }, { speckle: 4 })), 'the CLI writes the same SVG as trace()')
-  for (const [flags, options] of [[['--shapes', 'tiled', '--no-exact-shapes'], { shapes: 'tiled', exactShapes: false }], [['--layers'], { shapes: 'layers' }]]) {
+  for (const [flags, options] of [[['--shapes', 'tiled', '--no-exact-shapes'], { shapes: 'tiled', exactShapes: false }], [['--shapes', 'layers'], { shapes: 'layers' }]]) {
     const o = execFileSync(process.execPath, [bin, join(dir, 'disc.png'), '--speckle', '4', ...flags], { encoding: 'utf8' })
     assert.equal(o, toSvg(trace({ data: rgba, width: w, height: h }, { speckle: 4, ...options })), `the CLI's ${flags.join(' ')}`)
+  }
+  for (const flag of ['--layers', '--no-layers']) {
+    const r = spawnSync(process.execPath, [bin, join(dir, 'disc.png'), flag], { encoding: 'utf8' })
+    assert.equal(r.status, 1, `the CLI refuses ${flag}`)
+    assert.match(r.stderr, /layers was removed in 0\.18: use --shapes (layers|cutout)/)
   }
   const help = execFileSync(process.execPath, [bin, '--help'], { encoding: 'utf8' })
   assert.match(help, /Usage: inlaytrace <image>/)

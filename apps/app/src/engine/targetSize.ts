@@ -14,7 +14,7 @@
  * saved, until the file fits. Every candidate it traces is a real trace, so
  * the size it reports is the size you get.
  */
-import { parsePath } from 'inlaytrace'
+import { parsePath } from 'inlaytrace/experimental'
 import { runTrace } from './run'
 import { ownPaletteOf, toTraceOptions, type Settings } from './presets'
 

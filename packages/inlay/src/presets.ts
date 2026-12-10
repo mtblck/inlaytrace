@@ -7,7 +7,7 @@
  * so the package and the app can't drift apart.
  */
 import { centerline } from './centerline'
-import { run, toSvg, traceRaw, traceSteps, type InlayOptions, type InlayResult, type TraceStep } from './inlay'
+import { run, toSvg, traceSteps, type InlayOptions, type InlayResult, type TraceStep } from './inlay'
 import { exactPaletteSteps, normalizeHex, oklab, peakPaletteSteps, quantizePaletteSteps } from './palette'
 import { deblurSteps } from './deblur'
 import { boostLines, smoothSteps, SIGMA_COLOR } from './smooth'
@@ -60,16 +60,11 @@ export type TraceOptions = {
   smoothing?: number
   /**
    * Color presets: how the shapes lie on one another (see `ShapeMode`). `'cutout'` in every preset but Poster, whose default is `'layers'`.
-   *
-   * `true` or `false` is the 0.x meaning, deprecated since 0.17: use `exactShapes`.
+   * (Before 0.18 it could also be `true` or `false`, which is now `exactShapes`.)
    */
-  shapes?: ShapeMode | boolean
+  shapes?: ShapeMode
   /** Draw circles, ellipses, (rounded) rectangles and regular polygons exactly. On in Logo, Illustration, Outline art and Line art. */
   exactShapes?: boolean
-  /** @deprecated Since 0.17: use `shapes: 'layers'` (true) or `shapes: 'cutout'` (false). Ignored when `shapes` is a mode. */
-  layers?: boolean
-  /** @deprecated Since 0.17: `false` is `shapes: 'tiled'`, and `true` is `'cutout'`, the default. Ignored when `shapes` is a mode, or with `layers: true`. */
-  wholeBackground?: boolean
   /** Thin drawn lines as stroked paths (Outline art). */
   strokes?: boolean
   /**
@@ -109,23 +104,21 @@ export type PresetDefaults = Readonly<Pick<TraceOptions, 'colors' | 'speckle' | 
   readonly kind: 'colour' | 'ink' | 'centerline'
   /** How the shapes lie on one another: `'cutout'`, or `'layers'` for Poster. Not given for Pixel art (always tiled) or the ink presets. */
   readonly shapes?: Exclude<ShapeMode, 'tiled'>
-  /** @deprecated Since 0.17: `shapes === 'layers'`. */
-  readonly layers?: boolean
 }
 
 /** How a colour preset picks its palette. Internal: the preset name says it. */
 type Picker = 'peak' | 'quantize' | 'exact'
 
-const ILLUSTRATION = { kind: 'colour', colors: 24, speckle: 4, tolerance: 0.75, cornerAngle: 60, exactShapes: true, shapes: 'cutout', layers: false, gradients: true } as const
+const ILLUSTRATION = { kind: 'colour', colors: 24, speckle: 4, tolerance: 0.75, cornerAngle: 60, exactShapes: true, shapes: 'cutout', gradients: true } as const
 
 /** Every preset's defaults, as the app shows them. */
 export const presets: Readonly<Record<PresetName, PresetDefaults>> = {
-  logo: { kind: 'colour', colors: 8, speckle: 8, tolerance: 1, cornerAngle: 45, exactShapes: true, shapes: 'cutout', layers: false },
+  logo: { kind: 'colour', colors: 8, speckle: 8, tolerance: 1, cornerAngle: 45, exactShapes: true, shapes: 'cutout' },
   illustration: ILLUSTRATION,
   outline: { ...ILLUSTRATION, strokes: true, closeGaps: true },
   lineart: { kind: 'ink', threshold: 'auto', speckle: 6, tolerance: 1, cornerAngle: 45, exactShapes: true, closeGaps: true },
   centerline: { kind: 'centerline', threshold: 'auto', speckle: 4, tolerance: 1, cornerAngle: 45, closeGaps: true },
-  poster: { kind: 'colour', colors: 24, speckle: 8, tolerance: 0.75, cornerAngle: 90, shapes: 'layers', layers: true },
+  poster: { kind: 'colour', colors: 24, speckle: 8, tolerance: 0.75, cornerAngle: 90, shapes: 'layers' },
   pixel: { kind: 'colour', colors: 32, speckle: 0, tolerance: 0.25, cornerAngle: 0 },
 }
 
@@ -440,19 +433,25 @@ function checkColors<T extends { palette?: string[]; merge?: Record<string, stri
 }
 
 /**
- * `shapes` and `exactShapes` as the trace reads them, from the options given in either spelling (see `TraceOptions`):
- * `shapes` a mode, always set, and `exactShapes` set unless left to the preset. A mode given wins over `layers` and
- * `wholeBackground`; `exactShapes` wins over `shapes: true` or `false`. Throws on a `shapes` that is neither.
+ * Options removed in 0.18, each with what to use instead. Given, they throw rather than being ignored,
+ * which would trace something other than what was asked for without a word.
  */
-function settled(p: PresetDefaults, o: TraceOptions): { shapes: ShapeMode; exactShapes?: boolean } {
-  const { layers, wholeBackground, exactShapes } = o
-  // null as unset, as JSON configs give it (before 0.17 a null `shapes` or `layers` read as false).
-  const shapes = o.shapes ?? undefined
-  if (shapes !== undefined && typeof shapes !== 'boolean' && !SHAPE_MODES.includes(shapes)) throw new Error(`\`shapes\` must be one of ${SHAPE_MODES.map((m) => `'${m}'`).join(', ')}, not ${JSON.stringify(shapes)}.`)
-  const exact = exactShapes ?? (typeof shapes === 'boolean' ? shapes : undefined)
-  const inLayers = layers === undefined ? p.shapes === 'layers' : !!layers
-  const mode: ShapeMode = typeof shapes === 'string' ? shapes : inLayers ? 'layers' : wholeBackground === false ? 'tiled' : 'cutout'
-  return { shapes: mode, ...(exact !== undefined ? { exactShapes: exact } : {}) }
+const REMOVED: Readonly<Record<string, string>> = {
+  layers: "`layers` was removed in 0.18: use `shapes: 'layers'` (for true) or `shapes: 'cutout'` (for false).",
+  wholeBackground: "`wholeBackground` was removed in 0.18: use `shapes: 'tiled'` (for false) or `shapes: 'cutout'` (for true, the default).",
+}
+
+/**
+ * `shapes` as the trace reads it: the mode given, or the preset's (`'cutout'` when it has none).
+ * Throws on a `shapes` that isn't a mode, and on an option removed in 0.18.
+ */
+function settled(p: PresetDefaults, o: TraceOptions): { shapes: ShapeMode } {
+  for (const [key, message] of Object.entries(REMOVED)) if ((o as Record<string, unknown>)[key] != null) throw new Error(message)
+  // null as unset, as JSON configs give it (for the removed options too).
+  const shapes: unknown = o.shapes ?? undefined
+  if (typeof shapes === 'boolean') throw new Error(`\`shapes: ${shapes}\` was removed in 0.18: use \`exactShapes: ${shapes}\`. \`shapes\` is now one of ${SHAPE_MODES.map((m) => `'${m}'`).join(', ')}.`)
+  if (shapes !== undefined && !SHAPE_MODES.includes(shapes as ShapeMode)) throw new Error(`\`shapes\` must be one of ${SHAPE_MODES.map((m) => `'${m}'`).join(', ')}, not ${JSON.stringify(shapes)}.`)
+  return { shapes: (shapes as ShapeMode | undefined) ?? p.shapes ?? 'cutout' }
 }
 
 /** Throws unless `image` is an object with array-like `data` (ImageData, or `{ data, width, height }`). */
@@ -473,27 +472,20 @@ function defined<T extends object>(o: T): Partial<T> {
  *     trace(imageData, { preset: 'logo' })
  *     trace({ data, width, height }, { preset: 'poster', colors: 16 })
  */
-export function trace(image: ImageLike, options?: TraceOptions): InlayResult
-/** @deprecated Since 0.4: use `trace({ data: rgba, width, height }, { preset, … })`. This form goes in 1.0. */
-export function trace(rgba: ArrayLike<number>, width: number, height: number, options: InlayOptions): InlayResult
-export function trace(a: ImageLike | ArrayLike<number>, b?: TraceOptions | number, c?: number, d?: InlayOptions): InlayResult {
-  if (typeof b === 'number') return traceRaw(...checked(a as ArrayLike<number>, b, c!, d!))
-  return tracePreset(a as ImageLike, b)
+export function trace(image: ImageLike, options?: TraceOptions): InlayResult {
+  noPositional('trace', options)
+  return tracePreset(image, options)
 }
 
-/** `toSvg(trace(…))` in one call, in either form. */
-export function traceInlay(image: ImageLike, options?: TraceOptions): string
-/** @deprecated Since 0.4: use `traceInlay({ data: rgba, width, height }, { preset, … })`. This form goes in 1.0. */
-export function traceInlay(rgba: ArrayLike<number>, width: number, height: number, options: InlayOptions): string
-export function traceInlay(a: ImageLike | ArrayLike<number>, b?: TraceOptions | number, c?: number, d?: InlayOptions): string {
-  return toSvg(typeof b === 'number' ? traceRaw(...checked(a as ArrayLike<number>, b, c!, d!)) : tracePreset(a as ImageLike, b))
+/** `toSvg(trace(…))` in one call. */
+export function traceInlay(image: ImageLike, options?: TraceOptions): string {
+  noPositional('traceInlay', options)
+  return toSvg(tracePreset(image, options))
 }
 
-/** The positional form's arguments, checked as the image form's are. */
-function checked(rgba: ArrayLike<number>, width: number, height: number, options: InlayOptions): [ArrayLike<number>, number, number, InlayOptions] {
-  checkSize(width, height, rgba.length)
-  checkScale(options.scale)
-  return [rgba, width, height, { ...options, ...checkColors(options as { palette?: string[]; merge?: Record<string, string> }) } as InlayOptions]
+/** Throws for the positional form, `trace(rgba, width, height, options)`, removed in 0.18. */
+function noPositional(name: string, options: unknown) {
+  if (typeof options === 'number') throw new Error(`\`${name}(rgba, width, height, options)\` was removed in 0.18: use \`${name}({ data: rgba, width, height }, { preset, … })\`.`)
 }
 
 export type { AbortSignalLike }

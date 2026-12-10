@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import * as inlay from './index'
-import { exactPalette, parsePath, peakPalette, toSvg, trace, traceAsync, type TraceStep } from './index'
+import * as experimental from './experimental'
+import { exactPalette, peakPalette, toSvg, trace, traceAsync, type TraceStep } from './index'
+import { parsePath } from './experimental'
 
 /** 40 × 20: a red square and a blue square side by side on white. */
 function card() {
@@ -17,13 +19,16 @@ function card() {
 
 describe('the public API', () => {
   it('exports only what docs/package/api.md documents (#161): anything added here is frozen at 1.0', () => {
-    expect(Object.keys(inlay).sort()).toEqual(
-      ['backgroundsOf', 'boostLines', 'centerline', 'centerlineToSvg', 'clearCaches', 'deblur', 'detectSymmetry', 'detectSymmetryAsync', 'edgeBlur', 'exactPalette', 'fitChain', 'isFlat', 'mapPoints', 'noiseLevel', 'oklab', 'parsePath', 'peakPalette', 'pointAt', 'presets', 'quantizePalette', 'serializePath', 'shadeLevel', 'smoothShading', 'sticker', 'stickerSvg', 'toSvg', 'trace', 'traceAsync', 'traceCenterline', 'traceInlay'].sort(),
-    )
+    expect(Object.keys(inlay).sort()).toEqual(['centerline', 'clearCaches', 'exactPalette', 'oklab', 'peakPalette', 'presets', 'quantizePalette', 'sticker', 'stickerSvg', 'toSvg', 'trace', 'traceAsync', 'traceInlay'].sort())
+  })
+  it('exports the building blocks from inlaytrace/experimental, and only there', () => {
+    const blocks = ['backgroundsOf', 'boostLines', 'deblur', 'detectSymmetry', 'detectSymmetryAsync', 'edgeBlur', 'fitChain', 'isFlat', 'mapPoints', 'noiseLevel', 'parsePath', 'pointAt', 'serializePath', 'shadeLevel', 'smoothShading']
+    expect(Object.keys(experimental).sort()).toEqual(blocks)
+    for (const name of blocks) expect(inlay).not.toHaveProperty(name)
   })
   it('traces to shapes as data, largest first, sharing their edge exactly', () => {
     const { px, w, h } = card()
-    const r = trace(px, w, h, { mode: 'palette', palette: exactPalette(px, 8), speckle: 0, tolerance: 1, cornerAngle: 45 })
+    const r = trace({ data: px, width: w, height: h }, { palette: exactPalette(px, 8), speckle: 0, tolerance: 1, cornerAngle: 45 })
     expect(r.width).toBe(40)
     // White (largest) first; the two equal squares follow.
     expect(r.paths[0].fill).toBe('#ffffff')
@@ -34,7 +39,7 @@ describe('the public API', () => {
   })
   it('writes an SVG with a viewBox', () => {
     const { px, w, h } = card()
-    const svg = toSvg(trace(px, w, h, { mode: 'palette', palette: peakPalette(px, 8), speckle: 0, tolerance: 1, cornerAngle: 45 }))
+    const svg = toSvg(trace({ data: px, width: w, height: h }, { palette: peakPalette(px, 8), speckle: 0, tolerance: 1, cornerAngle: 45 }))
     expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width="40" height="20" viewBox="0 0 40 20">/)
     expect(svg.match(/<path /g)).toHaveLength(3)
   })
@@ -55,9 +60,11 @@ describe('the public API', () => {
       }
     const palette = ['#FFFFFF', '#000000', '#ff0000', '#0000ff', '#00a000']
     const allowed = new Set(palette.map((c) => c.toLowerCase()))
-    const base = { mode: 'palette' as const, palette, speckle: 2, tolerance: 1, cornerAngle: 45 }
-    for (const extra of [{}, { stacked: true }, { photo: true }, { photo: true, stacked: true }, { strokes: true }, { shapes: true }]) {
-      const r = trace(px, w, h, { ...base, ...extra })
+    const base = { palette, speckle: 2, tolerance: 1, cornerAngle: 45 }
+    // Flat art cut out, tiled and stacked; Poster's photo clean-up stacked and cut out; Outline art's strokes; exact shapes.
+    const extras = [{}, { shapes: 'tiled' }, { shapes: 'layers' }, { preset: 'poster' }, { preset: 'poster', shapes: 'cutout' }, { preset: 'outline' }, { exactShapes: true }] as const
+    for (const extra of extras) {
+      const r = trace({ data: px, width: w, height: h }, { ...base, ...extra })
       expect(r.paths.length).toBeGreaterThan(0)
       for (const p of r.paths) expect(allowed.has(p.fill), `${JSON.stringify(extra)}: ${p.fill}`).toBe(true)
     }

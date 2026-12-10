@@ -36,8 +36,6 @@ describe('colors are checked (#374)', () => {
     expect(() => trace(tiny(), { palette: ['#ffffff', '#1414c8'], merge: { '#ffffff': 'blue' } })).toThrow(/Not a color: "blue"/)
     expect(() => traceInlay(tiny(), { palette: ['nope'] })).toThrow(/Not a color/)
     await expect(traceAsync(tiny(), { palette: ['nope'] })).rejects.toThrow(/Not a color/)
-    const { data, width, height } = tiny()
-    expect(() => trace(data, width, height, { mode: 'palette', palette: ['#ffffff', 'red'] })).toThrow(/Not a color: "red"/)
   })
 })
 
@@ -52,7 +50,6 @@ describe('sizes are checked (#374)', () => {
   ])('refuses %d × %d', (width, height) => {
     const { data } = tiny()
     expect(() => trace({ data, width, height })).toThrow(/whole numbers of at least 1/)
-    expect(() => trace(data, width, height, { mode: 'binary' })).toThrow(/whole numbers of at least 1/)
   })
   it('still refuses data that is too short', () => {
     expect(() => trace({ data: new Uint8Array(10), width: 8, height: 8 })).toThrow(/needs 8 × 8 × 4 bytes/)
@@ -61,9 +58,7 @@ describe('sizes are checked (#374)', () => {
 
 describe('scale is checked', () => {
   it.each([NaN, 0, -2, Infinity])('refuses %d', (scale) => {
-    const { data, width, height } = tiny()
     expect(() => trace(tiny(), { scale })).toThrow(/`scale` must be a number above 0/)
-    expect(() => trace(data, width, height, { mode: 'binary', scale })).toThrow(/`scale` must be a number above 0/)
   })
   it('accepts a number, or none', () => {
     expect(() => trace(tiny(), { scale: 2 })).not.toThrow()
@@ -91,5 +86,26 @@ describe('clearCaches (#374)', () => {
     expect(trace(tiny(), o)).toEqual(first)
     clearCaches()
     clearCaches()
+  })
+})
+
+describe('the forms removed in 0.18 throw, naming what replaced them', () => {
+  // Old callers in plain JS (or with a cast) would otherwise trace something else without a word.
+  type Loose = Record<string, unknown>
+  it('refuses the positional form', () => {
+    const { data, width, height } = tiny()
+    const old = { mode: 'palette', palette: ['#ffffff', '#1414c8'] }
+    expect(() => (trace as unknown as (...a: unknown[]) => unknown)(data, width, height, old)).toThrow(/`trace\(rgba, width, height, options\)` was removed in 0\.18: use `trace\(\{ data: rgba, width, height \}, \{ preset, … \}\)`/)
+    expect(() => (traceInlay as unknown as (...a: unknown[]) => unknown)(data, width, height, old)).toThrow(/`traceInlay\(rgba, width, height, options\)` was removed in 0\.18/)
+  })
+  it.each([
+    [{ layers: true }, /`layers` was removed in 0\.18: use `shapes: 'layers'`/],
+    [{ layers: false }, /`layers` was removed in 0\.18: .*`shapes: 'cutout'`/],
+    [{ wholeBackground: false }, /`wholeBackground` was removed in 0\.18: use `shapes: 'tiled'`/],
+    [{ shapes: true }, /`shapes: true` was removed in 0\.18: use `exactShapes: true`/],
+    [{ shapes: false }, /`shapes: false` was removed in 0\.18: use `exactShapes: false`/],
+  ] as [Loose, RegExp][])('refuses %o', async (o, message) => {
+    expect(() => trace(tiny(), o)).toThrow(message)
+    await expect(traceAsync(tiny(), o)).rejects.toThrow(message)
   })
 })
