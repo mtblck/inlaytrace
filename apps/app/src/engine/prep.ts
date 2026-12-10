@@ -182,7 +182,11 @@ async function resize(rgba: Uint8ClampedArray, w: number, h: number, W: number, 
 
 async function resizeGray(v: Uint8ClampedArray, w: number, h: number, W: number, H: number) {
   const rgba = new Uint8ClampedArray(w * h * 4)
-  for (let i = 0; i < w * h; i++) rgba.set([v[i], v[i], v[i], 255], i * 4)
+  for (let i = 0; i < w * h; i++) {
+    const o = i * 4
+    rgba[o] = rgba[o + 1] = rgba[o + 2] = v[i]
+    rgba[o + 3] = 255
+  }
   const big = await resize(rgba, w, h, W, H)
   const out = new Uint8ClampedArray(W * H)
   for (let i = 0; i < out.length; i++) out[i] = big[i * 4]

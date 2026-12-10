@@ -3026,8 +3026,10 @@ function* realPieces(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: 
           const i = stack[k]
           const x = i % w
           for (let c = 0; c < 3; c++) sum[c] += rgba[i * 4 + c]
-          for (const j of [x < w - 1 ? i + 1 : -1, i + w < w * h ? i + w : -1, x > 0 ? i - 1 : -1, i - w])
+          for (let q = 0; q < 4; q++) {
+            const j = q === 0 ? (x < w - 1 ? i + 1 : -1) : q === 1 ? (i + w < w * h ? i + w : -1) : q === 2 ? (x > 0 ? i - 1 : -1) : i - w
             if (j >= 0 && !seen[j] && labels[j] === l && inPair(j)) (seen[j] = 1), stack.push(j)
+          }
         }
         if (k < stack.length) break
         phase = 0
@@ -4257,12 +4259,14 @@ function beyondStroke(ink: Uint8Array, w: number, h: number, subs: Subpath[], wi
     const next: number[] = []
     for (const i of front) {
       const x = i % w
-      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w])
+      for (let k = 0; k < 4; k++) {
+        const j = k === 0 ? (x > 0 ? i - 1 : -1) : k === 1 ? (x < w - 1 ? i + 1 : -1) : k === 2 ? i - w : i + w
         if (j >= 0 && j < n && ink[j] && !taken[j]) {
           taken[j] = 1
           next.push(j)
           out.push(j)
         }
+      }
     }
     front = next
   }
@@ -4527,11 +4531,13 @@ function voidSeeds(comp: Int32Array, w: number, h: number): Pt[] {
     while (stack.length) {
       const i = stack.pop()!
       const x = i % w
-      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w])
+      for (let k = 0; k < 4; k++) {
+        const j = k === 0 ? (x > 0 ? i - 1 : -1) : k === 1 ? (x < w - 1 ? i + 1 : -1) : k === 2 ? i - w : i + w
         if (j >= 0 && j < w * h && comp[j] === VOID && !seen[j]) {
           seen[j] = 1
           stack.push(j)
         }
+      }
     }
   }
   return seeds
