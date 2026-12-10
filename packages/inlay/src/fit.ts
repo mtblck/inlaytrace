@@ -1134,6 +1134,10 @@ function arcOver(pts: Pt[], a: number, b: number, t1: Pt, t2: Pt, tolerance: num
   const b1 = bulgeOf(t1, 1)
   const b2 = bulgeOf(mul(t2, -1), -1)
   if (b1 * b2 <= 0) return null
+  // An arc leaves at 2·atan(bulge) off the chord and arrives at the same, so with both ends held within ARC_KINK
+  // of their directions, those directions lie within 2 × ARC_KINK of each other. Further apart (most tries), no
+  // bulge would pass that test below, so none is searched for (half a degree spare, for rounding).
+  if (!freeStart && !freeEnd && 2 * Math.abs(Math.atan(b1) - Math.atan(b2)) > ((2 * ARC_KINK + 0.5) * Math.PI) / 180) return null
   // A free end's direction is only measured roughly, so the search reaches a little past it.
   let lo = Math.min(b1, b2) * (freeStart || freeEnd ? 0.75 : 1)
   let hi = Math.max(b1, b2) * (freeStart || freeEnd ? 1.33 : 1)
