@@ -2344,3 +2344,56 @@ not when it is asked for, so a slider drag no longer copies the image for each
 request it replaces before the worker gets to it. A worker tracing at the cap
 still needs about half a gigabyte, a gigabyte for Pixel on a photo, so the
 pool's cap of four (and one per 2 GB of `deviceMemory`) stays.
+
+**Speed at the 3200 px cap (Dec 2026, #372).** Every change below keeps the SVG
+byte for byte: each trace in the table hashed the same before and after, and
+`npm run score`, `score:photos` and `score:detail --part card` print the same
+apart from times. Node 22, this sandbox (shared with other jobs, so alternate
+runs of the old and new code, median of three), on 3200 px renders of the
+fixtures (the photos enlarged from `scripts/fixtures/photos/`) and a 1200 px
+halftone of 10,000 round dots:
+
+| Trace | Before | After |
+| --- | --- | --- |
+| Poster, coffee photo | 15.7 s | 15.1 s |
+| Poster, cat photo | 14.5 s | 11.9 s |
+| Logo, coffee photo | 22.3 s | 19.0 s |
+| Logo, cat photo | 19.0 s | 14.6 s |
+| Logo + Remove blur, cat photo | 10.0 s | 8.8 s |
+| Logo, emblem | 4.3 s | 3.4 s |
+| Illustration, emblem | 5.2 s | 4.3 s |
+| Logo, icons | 4.2 s | 3.3 s |
+| Illustration, icons | 5.0 s | 4.2 s |
+| Illustration, soft shading | 15.2 s | 14.0 s |
+| Illustration, painted | 9.9 s | 8.9 s |
+| Outline art, outline | 7.1 s | 5.8 s |
+| Logo, round halftone (1200 px) | 14.7 s | 6.0 s |
+
+What changed. A round dot is tried as each regular polygon at 36 turns
+(`regularByArea`), and each try scanned the region again into fresh arrays; the
+region is now scanned once (`apartFrom`) and each try fills reused typed arrays.
+Zhang–Suen thinning checked every pixel it had reached on every sub-pass; a
+pixel kept by both sub-passes with the same neighbors now rests until a
+neighbor goes, which took `faintStrokes`' thinning of a photo's candidates from
+3.0–4.8 s to 0.7–1.0 s. `faintStrokes` also tests depth and strength first and
+thins only the mask's 8-connected groups that hold a piece passing them
+(thinning is local to such a group), though on a photo the mask is one big
+group. `solidBins` converts a run of one color to OKLab once and skips the ramp
+test inside a fill (the same color either side both ways has no slope). The arc
+search is skipped when both ends are held and their directions are more than
+2 × `ARC_KINK` apart, which no arc can meet (72% of tries on a photo). A shade
+group's inner pixels look up a neighbor's group only when it is in another
+region, and a ramp's three channels are solved as one least-squares system
+(the pivots depend only on the matrix, so each channel's numbers are the same).
+`detectSymmetry` scores rotations in a loop of its own on a packed
+flag-and-color word per pixel (one cache miss per turned sample, not two):
+on seven images at 640, 1600 and 3200 px the answers are the same, and 3200 px
+takes 2.4–9 s instead of 6–22 s. Each array of pixels is hashed once a trace.
+
+Not done, because they change the output: subsampling `solidBins`' histogram
+(its counts and means pick the palette), and per-region sums for leaving a band
+out of a shade (a shade is fitted on an even sample of its pixels, and leaving
+a band out changes which pixels are sampled). Pruning rotation centers by a
+bound on their score was exact but gave up only 5% of the work. Still large:
+`components()` (6–18% of a trace, #361), smoothing before the palette (up to a
+third of Logo on a photo), and the shade groups' fitting in Poster.
