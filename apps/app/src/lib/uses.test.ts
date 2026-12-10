@@ -56,7 +56,7 @@ describe('uses (the guide set up for a job)', () => {
       const use = findUse(id)!
       for (const preset of ['logo', 'illustration', 'outline'] as const) {
         expect(use.settings(preset).shapes, `${id} ${preset}`).toBe('tiled')
-        expect(toTraceOptions({ ...settingsFor(preset), ...use.settings(preset) }).wholeBackground).toBe(false)
+        expect(toTraceOptions({ ...settingsFor(preset), ...use.settings(preset) }).shapes).toBe('tiled')
       }
       // Looks without Tiled keep their own shapes.
       for (const preset of ['photo', 'lineart', 'centerline', 'pixel'] as const) expect(use.settings(preset).shapes, `${id} ${preset}`).toBeUndefined()

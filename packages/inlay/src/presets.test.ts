@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { peakPalette, presets, toSvg, trace, traceInlay } from './index'
+import { peakPalette, presets, toSvg, trace, traceAsync, traceInlay, type ImageLike } from './index'
 import { parsePath } from './path'
 import { onStage } from './stages'
 
@@ -113,8 +113,86 @@ describe('trace(image, { preset }) (#162, #163)', () => {
   it('lists every preset with its defaults', () => {
     expect(Object.keys(presets).sort()).toEqual(['centerline', 'illustration', 'lineart', 'logo', 'outline', 'pixel', 'poster'])
     expect(presets.outline.strokes).toBe(true)
-    for (const name of ['logo', 'illustration', 'outline'] as const) expect(presets[name].layers).toBe(false)
+    for (const name of ['logo', 'illustration', 'outline'] as const) {
+      expect(presets[name].shapes).toBe('cutout')
+      expect(presets[name].exactShapes).toBe(true)
+      expect(presets[name].layers).toBe(false)
+    }
+    expect(presets.poster.shapes).toBe('layers')
     expect(presets.poster.layers).toBe(true)
+    expect(presets.poster.exactShapes).toBeUndefined()
+  })
+})
+
+describe('shapes and exactShapes (#163)', () => {
+  /** A disc and a bar on a pale square on white: so cut out (nested), tiled and layers all differ. */
+  function nested() {
+    return scene(80, 60, (x, y) => ((x - 30) ** 2 + (y - 30) ** 2 < 12 ** 2 ? [220, 40, 30] : x >= 46 && x < 62 && y >= 14 && y < 46 ? [30, 60, 200] : x >= 8 && x < 72 && y >= 6 && y < 54 ? [240, 220, 150] : [255, 255, 255]))
+  }
+  const svg = (o: Parameters<typeof trace>[1]) => toSvg(trace(nested(), o))
+
+  it('gives the same trace in the deprecated spellings', () => {
+    for (const preset of ['logo', 'illustration', 'outline', 'poster', 'pixel', 'lineart'] as const) {
+      // Poster with `wholeBackground: false` alone stays in layers (below).
+      if (preset !== 'poster') expect(svg({ preset, shapes: 'tiled' })).toBe(svg({ preset, wholeBackground: false }))
+      expect(svg({ preset, shapes: 'layers' })).toBe(svg({ preset, layers: true }))
+      expect(svg({ preset, shapes: 'cutout' })).toBe(svg({ preset, layers: false }))
+      expect(svg({ preset, exactShapes: false })).toBe(svg({ preset, shapes: false }))
+      expect(svg({ preset, exactShapes: true })).toBe(svg({ preset, shapes: true }))
+    }
+    // Poster's own default stays layers whatever `wholeBackground` says, as before.
+    expect(svg({ preset: 'poster', wholeBackground: false })).toBe(svg({ preset: 'poster' }))
+  })
+
+  it('cuts out by default, and tiles when asked', () => {
+    const cut = svg({ preset: 'logo' })
+    expect(svg({ preset: 'logo', shapes: 'cutout' })).toBe(cut)
+    expect(svg({ preset: 'logo', shapes: 'tiled' })).not.toBe(cut)
+    expect(svg({ preset: 'poster' })).toBe(svg({ preset: 'poster', shapes: 'layers' }))
+    expect(svg({ preset: 'poster', shapes: 'tiled' })).toBe(svg({ preset: 'poster', shapes: 'cutout' }))
+  })
+
+  it('lets a mode win over the deprecated options, and exactShapes over shapes: true or false', () => {
+    expect(svg({ preset: 'logo', shapes: 'tiled', layers: true })).toBe(svg({ preset: 'logo', shapes: 'tiled' }))
+    expect(svg({ preset: 'logo', shapes: 'cutout', wholeBackground: false })).toBe(svg({ preset: 'logo' }))
+    expect(svg({ preset: 'logo', shapes: 'layers', wholeBackground: false })).toBe(svg({ preset: 'logo', layers: true }))
+    expect(svg({ preset: 'logo', exactShapes: true, shapes: false })).toBe(svg({ preset: 'logo' }))
+  })
+
+  it('says which modes there are', () => {
+    expect(() => trace(nested(), { shapes: 'stacked' as 'layers' })).toThrow(/`shapes` must be one of 'cutout', 'tiled', 'layers', not "stacked"/)
+  })
+})
+
+describe('the image (#163)', () => {
+  /** A stand-in for the browser's ImageData: a class instance with a Uint8ClampedArray, read-only size and a color space. */
+  class FakeImageData {
+    readonly colorSpace = 'srgb'
+    constructor(
+      readonly data: Uint8ClampedArray,
+      readonly width: number,
+      readonly height: number,
+    ) {}
+  }
+
+  it('takes ImageData, typed arrays, a Buffer or a plain array, and traces them alike', async () => {
+    const { data, width, height } = card()
+    const want = toSvg(trace({ data, width, height }))
+    const image: ImageLike = new FakeImageData(data, width, height)
+    expect(toSvg(trace(image))).toBe(want)
+    expect(traceInlay(new FakeImageData(data, width, height))).toBe(want)
+    expect(toSvg(await traceAsync(new FakeImageData(data, width, height)))).toBe(want)
+    expect(toSvg(trace({ data: new Uint8Array(data), width, height }))).toBe(want)
+    expect(toSvg(trace({ data: Buffer.from(data), width, height }))).toBe(want)
+    expect(toSvg(trace({ data: Array.from(data), width, height }))).toBe(want)
+  })
+
+  it('says what it wants when given something else', () => {
+    const { data, width, height } = card()
+    for (const bad of [null, undefined, 'image.png', { width, height }, { data: data.buffer, width, height }])
+      expect(() => trace(bad as unknown as ImageLike)).toThrow(/must be ImageData, or \{ data, width, height \}/)
+    // RGB without alpha (sharp without ensureAlpha): the error says so.
+    expect(() => trace({ data: new Uint8Array(width * height * 3), width, height })).toThrow(/ensureAlpha/)
   })
 })
 

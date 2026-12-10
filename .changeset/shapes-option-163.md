@@ -1,0 +1,5 @@
+---
+'inlaytrace': minor
+---
+
+Simpler shape options (#163): `shapes: 'cutout' | 'tiled' | 'layers'` says how a color trace's shapes lie on one another, in one option, and `exactShapes` draws circles, rectangles and regular polygons exactly. They replace `layers: true` (now `shapes: 'layers'`), `wholeBackground: false` (now `shapes: 'tiled'`) and `shapes: true` or `false` (now `exactShapes`), which all still work, deprecated, and trace exactly as before. A `shapes` mode wins over `layers` and `wholeBackground`, and `exactShapes` over a boolean `shapes`; an unknown mode throws. The CLI takes `--shapes cutout|tiled|layers` (`--layers` still works). One change to read: in `presets`, `shapes` is now the mode (`'cutout'`, or `'layers'` for Poster) and `exactShapes` the old `shapes`; `layers` is still there, deprecated. A browser's `ImageData` is documented and tested as an image as it is (a canvas's `getImageData`), and an image that isn't an object with array-like `data` now throws a clear error instead of tracing garbage or failing deep inside; RGB data without alpha says to call sharp's `ensureAlpha()`.

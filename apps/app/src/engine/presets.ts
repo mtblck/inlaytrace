@@ -45,8 +45,8 @@ export type Settings = {
   corners: number
   /**
    * Cut out (every preset's default but Poster's) traces each edge once, shared by the shapes either side; in Logo, Illustration
-   * and Outline art each shape is also written whole under the shapes painted on it (the package's `wholeBackground`). Tiled
-   * (those three) cuts every shape out, so none overlaps another. Stacked draws each shape whole.
+   * and Outline art each shape is also written whole under the shapes painted on it. Tiled (those three) cuts every shape out,
+   * so none overlaps another. Stacked draws each shape whole. The package's `shapes`, where Stacked is `'layers'`.
    */
   shapes: 'stacked' | 'cutout' | 'tiled'
   /** Soft shading as one shape with a gradient, in either shapes mode. Illustration and Outline art start with it on; Logo and Poster with it off. Off with your own colors. */
@@ -115,9 +115,9 @@ function defaultsOf(id: PresetId): Preset['defaults'] {
     speckle: p.speckle ?? 0,
     smoothing: smoothingFor(p.tolerance ?? 1),
     corners: p.cornerAngle ?? 45,
-    shapes: p.layers ? 'stacked' : 'cutout',
+    shapes: p.shapes === 'layers' ? 'stacked' : 'cutout',
     gradients: !!p.gradients,
-    exact: !!p.shapes,
+    exact: !!p.exactShapes,
     strokeWidth: 0,
   }
 }
@@ -207,11 +207,11 @@ export type { TraceOptions }
  * image upscaled, or HD's full size); Outline art's line widths grow with it.
  */
 export function toTraceOptions(s: Settings, scale = 1): TraceOptions {
-  // `shapes` is always given: left out, the package's default (on for flat art) would win over the setting.
+  // `exactShapes` is always given: left out, the package's default (on for flat art) would win over the setting.
   // `scale` for every preset: the speck size and the clean-up's other sizes are in the image's own pixels, so an
   // enlarged trace keeps what the image's own size keeps (and the palette, line widths, gap sizes and blur grow with it).
-  const fit = { preset: PACKAGE_NAME[s.preset], speckle: s.speckle, tolerance: toleranceFor(s.smoothing), cornerAngle: s.corners, shapes: s.exact && hasExactShapes(s.preset), ...(scale > 1 ? { scale } : {}) }
-  // Like `shapes`, `closeGaps` is given whenever the preset closes gaps by default, so unticking it holds.
+  const fit = { preset: PACKAGE_NAME[s.preset], speckle: s.speckle, tolerance: toleranceFor(s.smoothing), cornerAngle: s.corners, exactShapes: s.exact && hasExactShapes(s.preset), ...(scale > 1 ? { scale } : {}) }
+  // Like `exactShapes`, `closeGaps` is given whenever the preset closes gaps by default, so unticking it holds.
   const gaps = closesGaps(s.preset) ? { closeGaps: s.closeGaps } : {}
   if (isInk(s.preset)) return { ...fit, threshold: s.threshold, ...gaps, ...(s.lightInk ? { invert: true } : {}), ...(s.linesOnly ? { linesOnly: true } : {}), ...(s.preset === 'centerline' && s.strokeWidth > 0 ? { strokeWidth: s.strokeWidth } : {}) }
   const merge = canMerge(s.preset) && Object.keys(s.merge ?? {}).length ? { merge: s.merge } : {}
@@ -222,12 +222,13 @@ export function toTraceOptions(s: Settings, scale = 1): TraceOptions {
   const grey = s.grayscale && canGrayscale(s.preset) && !own ? { grayscale: true } : {}
   // Logo and Poster: gradients left out lets the package draw them when the image has soft shading; turned off by hand, it is told not to.
   const itself = own ? {} : s.gradients ? { gradients: true } : s.autoGradients ? {} : { gradients: false }
-  if (s.preset === 'photo') return { ...colour, layers: s.shapes === 'stacked', ...itself, ...grey }
+  // Poster offers Cut out and Stacked; cut out, its shapes tile anyway.
+  if (s.preset === 'photo') return { ...colour, shapes: s.shapes === 'stacked' ? 'layers' : 'cutout', ...itself, ...grey }
   // Smooth shading left out lets the package smooth a noisy image by itself; turned off by hand, it is told not to.
   const smooth = s.smoothShading ? { smoothShading: true } : s.autoSmooth ? {} : { smoothShading: false }
   // Logo, Illustration and Outline art. Gradients are given whenever the preset draws them, so turning them off holds.
   const shading = hasGradients(s.preset) ? { gradients: s.gradients && !own } : shadesItself(s.preset) ? itself : {}
-  return { ...colour, layers: s.shapes === 'stacked', ...(s.shapes === 'tiled' ? { wholeBackground: false } : {}), ...shading, ...gaps, ...(s.preset === 'outline' ? { strokes: true } : {}), ...(s.deblur ? { deblur: true } : {}), ...smooth, ...(s.keepOutlines ? { keepOutlines: true } : {}), ...grey }
+  return { ...colour, shapes: s.shapes === 'stacked' ? 'layers' : s.shapes, ...shading, ...gaps, ...(s.preset === 'outline' ? { strokes: true } : {}), ...(s.deblur ? { deblur: true } : {}), ...smooth, ...(s.keepOutlines ? { keepOutlines: true } : {}), ...grey }
 }
 
 /** Pixel art keeps every source pixel; everything else is traced at this size at most. */

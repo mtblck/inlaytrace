@@ -19,8 +19,23 @@ import { stage } from './stages'
 
 export type PresetName = 'logo' | 'illustration' | 'outline' | 'lineart' | 'centerline' | 'poster' | 'pixel'
 
-/** Anything shaped like ImageData: RGBA bytes, row by row, and the size. sharp's `{ data, info }` gives `data` and `info.width`/`info.height`. */
-export type ImageLike = { data: ArrayLike<number>; width: number; height: number }
+/**
+ * Anything shaped like ImageData: RGBA bytes (4 a pixel), row by row, and the size. A browser's or a Worker's `ImageData`
+ * (from a canvas's `getImageData`) is one as it is; so is `{ data, width, height }` with `data` a Uint8ClampedArray,
+ * Uint8Array, Node Buffer or plain array. sharp's `{ data, info }` (after `ensureAlpha().raw()`) gives `data` and `info.width`/`info.height`.
+ */
+export type ImageLike = { readonly data: ArrayLike<number>; readonly width: number; readonly height: number }
+
+/**
+ * How the shapes of a color trace lie on one another.
+ * - `'cutout'`: each edge is traced once and shared by the shapes either side. In Logo, Illustration and Outline art each
+ *   shape is also written whole under the shapes painted on it, so shapes are nested or side by side, never partly overlapping.
+ * - `'tiled'`: every shape cut out, so none overlaps another, as a cutter that cuts each piece on its own wants. Poster and
+ *   Pixel art tile when cut out anyway.
+ * - `'layers'`: each shape whole, larger first, reaching under the shapes painted after it (Poster's default: no seams show).
+ */
+export type ShapeMode = 'cutout' | 'tiled' | 'layers'
+const SHAPE_MODES: readonly ShapeMode[] = ['cutout', 'tiled', 'layers']
 
 export type TraceOptions = {
   /** What the image is: picks the palette, the steps before tracing and every default below. Default 'logo'. */
@@ -43,16 +58,17 @@ export type TraceOptions = {
   cornerAngle?: number
   /** Half-window in px of the smoothing over the pixel staircase (default 12). */
   smoothing?: number
-  /** Draw circles, ellipses, (rounded) rectangles and regular polygons exactly. */
-  shapes?: boolean
-  /** Shapes drawn whole, in layers, instead of cut out to tile. Off in every preset but Poster: cut out, each edge is traced once and shared by the shapes either side; stacking hides a photo's seams. */
-  layers?: boolean
   /**
-   * Logo, Illustration and Outline art, cut out (not `layers`): each shape is written whole under the shapes painted on it,
-   * without the holes they sit in (the background under everything, a leaf under its veins), so no edge shows what lies beneath.
-   * Shapes are nested or meet along one shared edge, never partly overlapping. On unless false; false cuts every shape out to tile
-   * exactly, as a cutter wants. Holes onto transparency always stay.
+   * Color presets: how the shapes lie on one another (see `ShapeMode`). `'cutout'` in every preset but Poster, whose default is `'layers'`.
+   *
+   * `true` or `false` is the 0.x meaning, deprecated since 0.17: use `exactShapes`.
    */
+  shapes?: ShapeMode | boolean
+  /** Draw circles, ellipses, (rounded) rectangles and regular polygons exactly. On in Logo, Illustration, Outline art and Line art. */
+  exactShapes?: boolean
+  /** @deprecated Since 0.17: use `shapes: 'layers'` (true) or `shapes: 'cutout'` (false). Ignored when `shapes` is a mode. */
+  layers?: boolean
+  /** @deprecated Since 0.17: `false` is `shapes: 'tiled'`, and `true` is `'cutout'`, the default. Ignored when `shapes` is a mode, or with `layers: true`. */
   wholeBackground?: boolean
   /** Thin drawn lines as stroked paths (Outline art). */
   strokes?: boolean
@@ -88,26 +104,28 @@ export type TraceOptions = {
 }
 
 /** A preset's defaults: what `trace` uses for every option not given. */
-export type PresetDefaults = Readonly<
-  Pick<TraceOptions, 'colors' | 'speckle' | 'tolerance' | 'cornerAngle' | 'shapes' | 'layers' | 'strokes' | 'gradients' | 'closeGaps' | 'threshold'>
-> & {
+export type PresetDefaults = Readonly<Pick<TraceOptions, 'colors' | 'speckle' | 'tolerance' | 'cornerAngle' | 'exactShapes' | 'strokes' | 'gradients' | 'closeGaps' | 'threshold'>> & {
   /** Which kind of trace: filled colour shapes, one ink's shapes, or strokes down the ink's middle. */
   readonly kind: 'colour' | 'ink' | 'centerline'
+  /** How the shapes lie on one another: `'cutout'`, or `'layers'` for Poster. Not given for Pixel art (always tiled) or the ink presets. */
+  readonly shapes?: Exclude<ShapeMode, 'tiled'>
+  /** @deprecated Since 0.17: `shapes === 'layers'`. */
+  readonly layers?: boolean
 }
 
 /** How a colour preset picks its palette. Internal: the preset name says it. */
 type Picker = 'peak' | 'quantize' | 'exact'
 
-const ILLUSTRATION = { kind: 'colour', colors: 24, speckle: 4, tolerance: 0.75, cornerAngle: 60, shapes: true, layers: false, gradients: true } as const
+const ILLUSTRATION = { kind: 'colour', colors: 24, speckle: 4, tolerance: 0.75, cornerAngle: 60, exactShapes: true, shapes: 'cutout', layers: false, gradients: true } as const
 
 /** Every preset's defaults, as the app shows them. */
 export const presets: Readonly<Record<PresetName, PresetDefaults>> = {
-  logo: { kind: 'colour', colors: 8, speckle: 8, tolerance: 1, cornerAngle: 45, shapes: true, layers: false },
+  logo: { kind: 'colour', colors: 8, speckle: 8, tolerance: 1, cornerAngle: 45, exactShapes: true, shapes: 'cutout', layers: false },
   illustration: ILLUSTRATION,
   outline: { ...ILLUSTRATION, strokes: true, closeGaps: true },
-  lineart: { kind: 'ink', threshold: 'auto', speckle: 6, tolerance: 1, cornerAngle: 45, shapes: true, closeGaps: true },
+  lineart: { kind: 'ink', threshold: 'auto', speckle: 6, tolerance: 1, cornerAngle: 45, exactShapes: true, closeGaps: true },
   centerline: { kind: 'centerline', threshold: 'auto', speckle: 4, tolerance: 1, cornerAngle: 45, closeGaps: true },
-  poster: { kind: 'colour', colors: 24, speckle: 8, tolerance: 0.75, cornerAngle: 90, layers: true },
+  poster: { kind: 'colour', colors: 24, speckle: 8, tolerance: 0.75, cornerAngle: 90, shapes: 'layers', layers: true },
   pixel: { kind: 'colour', colors: 32, speckle: 0, tolerance: 0.25, cornerAngle: 0 },
 }
 
@@ -169,10 +187,11 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   const name = options.preset ?? 'logo'
   const p = Object.hasOwn(presets, name) ? presets[name] : undefined
   if (!p) throw new Error(`Unknown preset "${String(name)}". Use one of: ${Object.keys(presets).join(', ')}.`)
+  checkImage(image)
   const { width, height } = image
   checkSize(width, height, image.data.length)
   checkScale(options.scale)
-  const o = { ...p, ...defined(options) }
+  const o = { ...p, ...defined(options), ...settled(p, options) }
   if (p.kind === 'colour') Object.assign(o, checkColors(o))
   const fit = { speckle: o.speckle ?? 0, tolerance: o.tolerance ?? 1, cornerAngle: o.cornerAngle ?? 45, ...(o.smoothing !== undefined ? { smoothing: o.smoothing } : {}) }
   const scale = o.scale ?? 1
@@ -206,7 +225,7 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
       yield { stage: 'label', done: 0 }
       return centerline(px, width, height, { ...fit, threshold, closeGaps: !!o.closeGaps, scale, ...(o.strokeWidth ? { strokeWidth: o.strokeWidth } : {}) })
     }
-    return yield* traceSteps(px, width, height, { ...fit, shapes: !!o.shapes, mode: 'binary', threshold, closeGaps: !!o.closeGaps, scale })
+    return yield* traceSteps(px, width, height, { ...fit, shapes: !!o.exactShapes, mode: 'binary', threshold, closeGaps: !!o.closeGaps, scale })
   }
   // Greys only: each pixel becomes the grey of its own lightness, so every palette picked from it is grey.
   if (o.grayscale && name !== 'pixel' && !o.palette?.length) px = toGray(px)
@@ -260,10 +279,10 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
     mode: 'palette',
     palette,
     ...merge,
-    shapes: !!o.shapes && !pixels,
+    shapes: !!o.exactShapes && !pixels,
     pixels,
-    stacked: !pixels && !!o.layers,
-    wholeBackground: !pixels && picker === 'peak' && !o.layers && o.wholeBackground !== false,
+    stacked: !pixels && o.shapes === 'layers',
+    wholeBackground: !pixels && picker === 'peak' && o.shapes === 'cutout',
     // Poster's clusters get a photo's clean-up; flat art's real colours get flat art's.
     photo: picker === 'quantize',
     strokes: !!o.strokes && !pixels && picker !== 'quantize',
@@ -398,7 +417,10 @@ function toGray(px: ArrayLike<number>): Uint8ClampedArray {
 /** Throws unless `width` and `height` are whole numbers of at least 1 and `length` bytes hold that many RGBA pixels. */
 function checkSize(width: number, height: number, length: number) {
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) throw new Error(`The image's width and height must be whole numbers of at least 1, not ${width} × ${height}.`)
-  if (length < width * height * 4) throw new Error(`The image needs ${width} × ${height} × 4 bytes of RGBA, and has ${length}.`)
+  if (length < width * height * 4) {
+    const rgb = length === width * height * 3 ? ' It looks like RGB without alpha: with sharp, call `.ensureAlpha()` before `.raw()`.' : ''
+    throw new Error(`The image needs ${width} × ${height} × 4 bytes of RGBA, and has ${length}.${rgb}`)
+  }
 }
 
 /** Throws unless `scale` is left out or a finite number above 0 (NaN would switch the clean-up off without a word). */
@@ -415,6 +437,26 @@ function checkColors<T extends { palette?: string[]; merge?: Record<string, stri
   }
   if (o.merge) out.merge = Object.fromEntries(Object.entries(o.merge).map(([from, to]) => [normalizeHex(from), normalizeHex(to)]))
   return out
+}
+
+/**
+ * `shapes` and `exactShapes` as the trace reads them, from the options given in either spelling (see `TraceOptions`):
+ * `shapes` a mode, always set, and `exactShapes` set unless left to the preset. A mode given wins over `layers` and
+ * `wholeBackground`; `exactShapes` wins over `shapes: true` or `false`. Throws on a `shapes` that is neither.
+ */
+function settled(p: PresetDefaults, o: TraceOptions): { shapes: ShapeMode; exactShapes?: boolean } {
+  const { shapes, layers, wholeBackground, exactShapes } = o
+  if (shapes !== undefined && typeof shapes !== 'boolean' && !SHAPE_MODES.includes(shapes)) throw new Error(`\`shapes\` must be one of ${SHAPE_MODES.map((m) => `'${m}'`).join(', ')}, not ${JSON.stringify(shapes)}.`)
+  const exact = exactShapes ?? (typeof shapes === 'boolean' ? shapes : undefined)
+  const inLayers = layers ?? p.shapes === 'layers'
+  const mode: ShapeMode = typeof shapes === 'string' ? shapes : inLayers ? 'layers' : wholeBackground === false ? 'tiled' : 'cutout'
+  return { shapes: mode, ...(exact !== undefined ? { exactShapes: exact } : {}) }
+}
+
+/** Throws unless `image` is an object with array-like `data` (ImageData, or `{ data, width, height }`). */
+function checkImage(image: ImageLike) {
+  if (!image || typeof image !== 'object' || !image.data || typeof image.data.length !== 'number')
+    throw new Error('The image must be ImageData, or { data, width, height } with `data` its RGBA bytes (a Uint8ClampedArray, Uint8Array, Buffer or array).')
 }
 
 /** The options given, without the ones explicitly undefined (which would hide a preset's default). */

@@ -4,7 +4,7 @@
  *
  * - Coverage: every pixel lies in some filled shape (no gaps), for every
  *   fixture × color preset, clean and through a JPEG, and on photos at 640 px.
- * - Overlap: with `wholeBackground: false` (*Tiled*) shapes don't overlap; by
+ * - Overlap: with `shapes: 'tiled'` shapes don't overlap; by
  *   default every two shapes are nested or apart, never partly overlapping
  *   (ADR 0009). Both within a small allowance, see OVERLAP.
  * - Determinism: the same image traces to the same bytes, and `traceAsync`
@@ -271,7 +271,7 @@ const expectNested = (c: Coverage) => {
 
 /** The presets that fill the image with shapes (Line art and Centerline trace ink only). */
 const FILLED: PresetName[] = ['logo', 'illustration', 'outline', 'poster', 'pixel']
-/** The presets that cut shapes out, where `wholeBackground` decides between nested and tiled. Poster stacks, Pixel art always tiles. */
+/** The presets that cut shapes out, where `shapes` decides between nested (`'cutout'`) and `'tiled'`. Poster stacks, Pixel art always tiles. */
 const CUT: PresetName[] = ['logo', 'illustration', 'outline']
 
 describe('coverage and overlap', () => {
@@ -292,7 +292,7 @@ describe('coverage and overlap', () => {
       }
       if (kind === 'jpeg')
         for (const preset of CUT) {
-          const c = coverage(trace(img, { preset, wholeBackground: false }))
+          const c = coverage(trace(img, { preset, shapes: 'tiled' }))
           expect({ preset, gap: c.gap, at: c.gapAt }).toEqual({ preset, gap: 0, at: [] })
           expectTiled(c)
         }
@@ -306,7 +306,7 @@ describe('coverage and overlap', () => {
     const nested = coverage(trace(img, { preset: 'logo' }))
     expect(nested.gapAt).toEqual([])
     expectNested(nested)
-    const tiled = coverage(trace(img, { preset: 'logo', wholeBackground: false }))
+    const tiled = coverage(trace(img, { preset: 'logo', shapes: 'tiled' }))
     expect(tiled.gapAt).toEqual([])
     expectTiled(tiled)
   }, 30_000)
@@ -325,7 +325,7 @@ describe('coverage and overlap', () => {
         const c = coverage(nested)
         expect({ preset, gap: c.gap, at: c.gapAt }).toEqual({ preset, gap: 0, at: [] })
         expectNested(c)
-        const t = coverage(trace(img, { preset, wholeBackground: false }))
+        const t = coverage(trace(img, { preset, shapes: 'tiled' }))
         expect({ preset, gap: t.gap, at: t.gapAt }).toEqual({ preset, gap: 0, at: [] })
         expectTiled(t)
       }
@@ -344,7 +344,7 @@ describe('coverage and overlap', () => {
       expect(c.gapAt).toEqual([])
       if (CUT.includes(preset)) {
         expectNested(c)
-        const tiled = coverage(trace(img, { preset, wholeBackground: false }))
+        const tiled = coverage(trace(img, { preset, shapes: 'tiled' }))
         expect(tiled.gapAt).toEqual([])
         expectTiled(tiled)
       }
@@ -358,7 +358,7 @@ describe('coverage and overlap', () => {
     const nested = coverage(trace(img, { preset }))
     expect(nested.gapAt).toEqual([])
     expectNested(nested)
-    const tiled = coverage(trace(img, { preset, wholeBackground: false }))
+    const tiled = coverage(trace(img, { preset, shapes: 'tiled' }))
     expect(tiled.gapAt).toEqual([])
     expectTiled(tiled)
   }, 30_000)
@@ -429,8 +429,8 @@ describe('degenerate images', () => {
   }
   const OPTIONS: TraceOptions[] = [
     {},
-    { wholeBackground: false },
-    { layers: true, shapes: false },
+    { shapes: 'tiled' },
+    { shapes: 'layers', exactShapes: false },
     { smoothShading: true, deblur: true, gradients: true, keepOutlines: true },
     { grayscale: true, colors: 2, speckle: 0 },
     { strokes: true, closeGaps: true, scale: 2 },
