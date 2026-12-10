@@ -50,6 +50,8 @@ Removed in 0.18, each of these throws an error that names its replacement:
 | `wholeBackground: false` / `true` | `shapes: 'tiled'` / `'cutout'` |
 | `shapes: true` / `false` | `exactShapes: true` / `false` |
 | `presets.poster.layers` and the like | `presets.poster.shapes === 'layers'` |
+| `traceCenterline(rgba, width, height, options)` | `traceInlay(image, { preset: 'centerline' })` |
+| `centerlineToSvg(result)` | `toSvg(result)`, which draws the same stroked `<path>` |
 
 ### `toSvg(result)`
 
@@ -266,12 +268,6 @@ stroke is wide are pruned, and the skeleton is walked into strokes between ends
 and junctions. Strokes that carry straight on through a crossing (within 30°)
 are joined, so a pen lifts less. Each stroke is fitted with the same curve
 fitter as outlines. The width is the ink's area over the skeleton's length.
-
-### `traceCenterline(rgba, width, height, options)`, `centerlineToSvg(result)`
-
-Deprecated since 0.4, going in 1.0: use `traceInlay(image, { preset: 'centerline' })`
-and `toSvg`, which draw the same `<path>` (`fill="none"`, the stroke color and
-width, round caps and joins).
 
 ## Stickers
 

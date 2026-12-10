@@ -39,6 +39,8 @@ that the traces don't get worse.
   - `npm run score`: no wrong-pixels figure at 4× (each preset on each
     fixture) rises by more than 0.05 of a percentage point: 0.54% may become
     0.59%, not 0.60%;
+  - `npm run score`: each preset's nodes, added up over the fixtures, grow by
+    no more than 5%, so a change can't buy accuracy with a much heavier file;
   - `npm run score:bench`: Inlay's average pixel match over the eight images
     falls by no more than 0.05 of a point: 98.60% may become 98.55%;
   - `npm run score:detail`: the features kept, added up over the card, the

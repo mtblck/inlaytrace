@@ -15,5 +15,5 @@ export { trace, traceAsync, traceInlay, presets, clearCaches, type TraceOptions,
 export { toSvg, type InlayPath, type InlayResult, type TraceStage, type TraceStep } from './inlay'
 export type { Gradient, GradientStop, GradientTransform } from './gradient'
 export { peakPalette, exactPalette, quantizePalette, oklab, type Rgb } from './palette'
-export { centerline, traceCenterline, centerlineToSvg, type CenterlineOptions, type CenterlineResult } from './centerline'
+export { centerline, type CenterlineOptions, type CenterlineResult } from './centerline'
 export { sticker, stickerSvg, type StickerOptions, type StickerResult, type StickerShape } from './sticker'

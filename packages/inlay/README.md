@@ -81,7 +81,7 @@ says what each does.
 
 ### Also exported
 
-- `centerline(rgba, width, height, options)` / `traceCenterline(…)`: single
+- `centerline(rgba, width, height, options)`: single
   strokes down the middle of the ink, for pen plotters and engraving, with the
   stroke width measured from the ink (or set).
 - `oklab(rgb)`: the perceptual color space the palette and labeling use.

@@ -19,7 +19,7 @@
  * Everything here is written for this project (MIT); no GPL tracer is used.
  */
 import { serializePath } from './path'
-import { joinDiagonals, labelBinary, mergeSpecks, toSvg, type InlayResult } from './inlay'
+import { joinDiagonals, labelBinary, mergeSpecks, type InlayResult } from './inlay'
 import { closeGaps } from './gaps'
 import { skeletonStrokes, thin } from './skeleton'
 
@@ -45,18 +45,8 @@ export type CenterlineOptions = {
 /**
  * A centerline trace: the usual result, its paths stroked (`stroke` is the
  * width, `fill` the colour, as Outline art's lines), and `measuredWidth`.
- * @deprecated Since 0.4: it's `InlayResult`.
  */
 export type CenterlineResult = InlayResult & { measuredWidth: number }
-
-/**
- * Trace to an SVG string; `centerline` gives the strokes as data.
- * @deprecated Since 0.4: use `toSvg(trace(image, { preset: 'centerline' }))`.
- */
-export const traceCenterline = (rgba: ArrayLike<number>, w: number, h: number, o: CenterlineOptions): string => toSvg(centerline(rgba, w, h, o))
-
-/** @deprecated Since 0.4: `toSvg` draws stroked paths the same way. */
-export const centerlineToSvg = (r: InlayResult): string => toSvg(r)
 
 const round = (n: number) => Math.round(n * 100) / 100
 

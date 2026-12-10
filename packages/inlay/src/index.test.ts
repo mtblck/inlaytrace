@@ -19,7 +19,7 @@ function card() {
 
 describe('the public API', () => {
   it('exports only what docs/package/api.md documents (#161): anything added here is frozen at 1.0', () => {
-    expect(Object.keys(inlay).sort()).toEqual(['centerline', 'centerlineToSvg', 'clearCaches', 'exactPalette', 'oklab', 'peakPalette', 'presets', 'quantizePalette', 'sticker', 'stickerSvg', 'toSvg', 'trace', 'traceAsync', 'traceCenterline', 'traceInlay'].sort())
+    expect(Object.keys(inlay).sort()).toEqual(['centerline', 'clearCaches', 'exactPalette', 'oklab', 'peakPalette', 'presets', 'quantizePalette', 'sticker', 'stickerSvg', 'toSvg', 'trace', 'traceAsync', 'traceInlay'].sort())
   })
   it('exports the building blocks from inlaytrace/experimental, and only there', () => {
     const blocks = ['backgroundsOf', 'boostLines', 'deblur', 'detectSymmetry', 'detectSymmetryAsync', 'edgeBlur', 'fitChain', 'isFlat', 'mapPoints', 'noiseLevel', 'parsePath', 'pointAt', 'serializePath', 'shadeLevel', 'smoothShading']
