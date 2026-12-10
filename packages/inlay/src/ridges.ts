@@ -22,9 +22,9 @@
  *     line is returned with its middle and width, so its edges can be placed
  *     that far apart (see `thinEdge` in inlay.ts) instead of a pixel apart.
  *
- * A line the labels already draw is left to them, unless what they draw is
- * that line and no more: then it is theirs at a pixel wide and ours at its
- * own width. Noise has no run of profiles in step; a JPEG's ringing beside an
+ * A line the labels already draw is left to them, at the pixel's width (taking
+ * those over to draw them at their own lost lines the labels had: see the
+ * design notes). Noise has no run of profiles in step; a JPEG's ringing beside an
  * edge is weak beside the edge's step and toward no color of the palette; and
  * a stretch of a faint outline between two shades of a painting shows on past
  * its ends.
@@ -99,17 +99,12 @@ const WIDTHS = [0.3, 2.4]
 const FULL = [0.9, 0.75]
 /** A color within this of the best fit's sine fits as well. */
 const AS_GOOD = 0.08
-/** …which is at least this share of what a line that wide in that color gives a pixel it crosses squarely. */
+/** …which is at least this share of the line's width (of the whole color from two pixels wide): half is the least a line gives its middle pixel, lying evenly over two. A soft outline several pixels wide adds up like a narrower line in a stronger color, and has no pixel that strong. */
 const PEAK = 0.45
 /** A line toward no palette color takes a palette color this close (OKLab) to what it measures, or one of its own. */
 const SAME = 0.03
 /** A line is left to the labels when this share of its middle pixels already has a label of its own. */
 const DRAWN = 0.95
-/** A line is taken from the labels when all they draw of it is within its profiles, but for this many pixels (and an eighth of its length). */
-const SPILL = 4
-/** …and it is one width all along: this share of its profiles are within these shares of their mean (a tapering stroke isn't, and the labels draw its taper). */
-const STEADY_WIDTH = 0.85
-const EVEN = [0.65, 1.5]
 /** A line's width, drawn, is at least this (px): thinner renders as nothing. */
 const THINNEST = 0.3
 /** Saved without loss, a line whose strongest pixels are this much its color is one the labels had whole. */
@@ -143,7 +138,6 @@ export function* thinLineSteps(labels: Int32Array, rgba: ArrayLike<number>, w: n
   const sum: number[] = []
   const mid: number[] = []
   const peak: number[] = []
-  const rad: number[] = []
   const found = [new Map<number, number>(), new Map<number, number>()]
   const scratch = new Float64Array(16)
   const ground = new Float64Array(3)
@@ -180,7 +174,6 @@ export function* thinLineSteps(labels: Int32Array, rgba: ArrayLike<number>, w: n
             // Measured over the wider core where that is a profile too: a slanted line's reaches past the narrow one.
             if (R === radii[0] && pos - radii[1] - 2 >= 0 && pos + radii[1] + 2 < size) profile(i, across, radii[1])
             found[t].set(i, at.length)
-            rad.push(R)
             at.push(i)
             type.push(t)
             host.push(scratch[0])
@@ -371,10 +364,9 @@ export function* thinLineSteps(labels: Int32Array, rgba: ArrayLike<number>, w: n
     for (const parts of joined(pieces)) {
       const line = measure(parts, labs, rgbs)
       if (!line) continue
-      out.push(line.line)
-      for (const i of line.clear) labels[i] = line.line.host
-      for (const i of line.line.pixels) if (labels[i] === line.line.host) labels[i] = line.line.label
-      pockets(line.line)
+      out.push(line)
+      for (const i of line.pixels) if (labels[i] === line.host) labels[i] = line.label
+      pockets(line)
     }
     return out
   }
@@ -529,7 +521,7 @@ export function* thinLineSteps(labels: Int32Array, rgba: ArrayLike<number>, w: n
   }
 
   /** A line's pieces as a line, or null when it isn't one worth drawing: the line, and the pixels down its middle (4-connected). */
-  function measure(parts: number[][], labs: (Rgb | null)[], rgbs: (Rgb | null)[]): { line: ThinLine; clear: number[] } | null {
+  function measure(parts: number[][], labs: (Rgb | null)[], rgbs: (Rgb | null)[]): ThinLine | null {
     const first = parts[0][0]
     const l = host[first]
     let m = 0
@@ -576,12 +568,10 @@ export function* thinLineSteps(labels: Int32Array, rgba: ArrayLike<number>, w: n
     if (length < LONG[lossy] * scale || (turns && wander / turns > WANDER[lossy] * scale)) return null
     const size = hypot3(S[0], S[1], S[2])
     let steady = 0
-    let even = 0
     for (const part of parts)
       for (const d of part) {
         const share = ((sum[d * 3] * S[0] + sum[d * 3 + 1] * S[1] + sum[d * 3 + 2] * S[2]) / size / size) * m
         if (share >= 0.5) steady++
-        if (share >= EVEN[0] && share <= EVEN[1]) even++
       }
     if (steady < STEADY * m) return null
     // What the line adds to a pixel it crosses, were it one source pixel wide.
@@ -619,11 +609,13 @@ export function* thinLineSteps(labels: Int32Array, rgba: ArrayLike<number>, w: n
     const carries = fits.find((f) => f.k === carry)
     if (carries) {
       label = carry
-      width = Math.min(WIDTHS[1], Math.max(WIDTHS[0], carries.wide)) * scale
+      // Wider than a thin line is, it is a shape the labels have in part: theirs, as far as they have it.
+      if (carries.wide > WIDTHS[1]) return null
+      width = Math.max(WIDTHS[0], carries.wide) * scale
     } else if (label >= 0) {
       // The color it lies toward says how wide it is: too wide is a shape for the labels, and a line that thin
       // in a color that strong has a pixel more its color than any here.
-      if (width > WIDTHS[1] || width < WIDTHS[0] || top < PEAK * Math.min(1, width) * bfar) return null
+      if (width > WIDTHS[1] || width < WIDTHS[0] || top < PEAK * Math.min(2, width) * bfar) return null
       // Saved without loss, a line with pixels all its color the labels had whole, and the clean-up folded it by
       // choice (a faint outline between two shades of a painting, which Keep painted outlines is for): not
       // brought back here. In a JPEG they had it in pieces, and it went piece by piece.
@@ -643,10 +635,8 @@ export function* thinLineSteps(labels: Int32Array, rgba: ArrayLike<number>, w: n
       for (let t = 2; t < 2 + RUNS_ON && shows(end.x + t * dir.x, end.y + t * dir.y, dir, B, unitS, CARRY * top, l) === 1; t++) on++
       if (on === RUNS_ON) return null
     }
-    // A line the labels draw is theirs, unless what they draw is this line and nothing more: then it is taken
-    // from them, to be drawn at the width measured, not in whole pixels. (Not one wider than a thin line is: that one the labels draw well.)
-    const clear = carries && carries.wide >= WIDTHS[0] && carries.wide <= WIDTHS[1] && even >= STEADY_WIDTH * m ? labelled(parts, carry, m) : null
-    if (!clear && own >= DRAWN * m) return null
+    // A line the labels draw is theirs.
+    if (own >= DRAWN * m) return null
     // In a JPEG only toward a color of the palette: its ringing beside an edge is a line of no color the picture has.
     if (label < 0 && lossy) return null
     if (label < 0) {
@@ -695,33 +685,7 @@ export function* thinLineSteps(labels: Int32Array, rgba: ArrayLike<number>, w: n
           return { x: x / (2 * r + 1), y: y / (2 * r + 1) }
         })
       : pts
-    return { line: { pts: evened, width: Math.max(THINNEST, width), label, host: l, pixels }, clear: clear ?? [] }
-  }
-
-  /**
-   * The pixels labelled `label` that touch a line's profiles, when they are the line and little more: all within
-   * the profiles' cores but for SPILL of them (an end, a pixel between two pieces). Else null.
-   */
-  function labelled(parts: number[][], label: number, m: number): number[] | null {
-    const cores = new Set<number>()
-    const seen = new Set<number>()
-    const stack: number[] = []
-    for (const part of parts)
-      for (const d of part) {
-        const across = type[d] ? 1 : w
-        for (let k = -rad[d]; k <= rad[d]; k++) cores.add(at[d] + k * across)
-        if (labels[at[d]] === label && !seen.has(at[d])) (seen.add(at[d]), stack.push(at[d]))
-      }
-    let spill = 0
-    const most = SPILL * scale + m / 8
-    while (stack.length) {
-      const i = stack.pop()!
-      if (!cores.has(i) && ++spill > most) return null
-      const x = i % w
-      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w])
-        if (j >= 0 && j < labels.length && labels[j] === label && !seen.has(j)) (seen.add(j), stack.push(j))
-    }
-    return [...seen]
+    return { pts: evened, width: Math.max(THINNEST, width), label, host: l, pixels }
   }
 
   /** How much of pixel `i`, less `B`, lies the way of `S`. */
