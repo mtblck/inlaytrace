@@ -38,6 +38,9 @@ function painting() {
   return px
 }
 
+/** The fill of each path, in order. */
+const fillsOf = (svg: string) => docFromTrace(parseTrace(svg)).paths.map((p) => p.fill)
+
 /** The index of the last path covering each pixel centre (nonzero winding), -1 for none. */
 function render(svg: string) {
   const doc = docFromTrace(parseTrace(svg))
@@ -79,9 +82,15 @@ const lit = (at: Int32Array) => drawnOver(at, 51, 10, 56, 70)
 const core = (at: Int32Array) => drawnOver(at, 25, 10, 42, 70)
 
 describe('Keep painted outlines', () => {
-  it('without it, the lit side joins the background', () => {
-    const at = trace({})
-    expect(lit(at)).toBe(background(at))
+  it('without it, the lit side is the background, with at most a thin line across it', () => {
+    // The outline here, two pixels halfway to the core's color, is pixel for pixel a line of the core's color one
+    // pixel wide: the tracer's thin lines (#364) may draw that across the shape, but color alone makes no shape
+    // of the lit side.
+    const svg = runTrace(painting(), W, H, toTraceOptions(settingsFor('illustration')))
+    const at = render(svg)
+    const fills = fillsOf(svg)
+    expect(fills[lit(at)]).toBe(fills[background(at)])
+    expect(fills[core(at)]).not.toBe(fills[background(at)])
   })
 
   for (const smoothShading of [false, true])

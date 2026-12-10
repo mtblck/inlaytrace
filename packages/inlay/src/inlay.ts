@@ -42,6 +42,7 @@ import { hypot2, hypot3 } from './hypot'
 import { stage } from './stages'
 import { findRoot, maxBy, minBy, pushAll } from './bulk'
 import { EVERY, finish, rows, spans, within, type Pauses } from './pause'
+import { ontoThin, thinLineSteps, thinOutline, type ThinLine } from './ridges'
 
 export type InlayOptions = FitOptions & {
   /** Regions smaller than speckle × speckle pixels (times `scale`, up to 2, in flat art) are merged into their surroundings; in flat art, not one that stands out from them and is as long as that, or a dot a sixteenth of that area. */
@@ -130,8 +131,9 @@ export type InlayOptions = FitOptions & {
    * background, banded by close tints) join, in their commonest colour.
    * Palette mode, not photos or pixel art. On by default; the presets turn it
    * off with your own palette, whose every colour you chose. Off, a photo's
-   * close clusters are not settled into one either (see `photo`), and a faint
-   * stroke inside a flat shape stays part of the shape (see `faintStrokes`).
+   * close clusters are not settled into one either (see `photo`), a faint
+   * stroke inside a flat shape stays part of the shape (see `faintStrokes`),
+   * and a line too thin for the labels isn't looked for (ridges.ts).
    */
   faint?: boolean
   /**
@@ -389,6 +391,13 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
     yield { stage: 'regions', done: 0.55 }
     ;({ comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l]))
   }
+  // Thin lines the labels miss (ridges.ts), read from the image as it was given: smoothing takes them out first.
+  // After the faint strokes, which a line found first would carry on into the pixels beside a shape's edge.
+  let thin: ThinLine[] = []
+  if (clean && !o.strokes && o.faint !== false) {
+    thin = yield* within('regions', 0.55, thinLineSteps(labels, o.given ?? rgba, w, h, colors, drawn, { exact: exact && !o.given, scale: o.scale, skip: (l) => gradientOf.has(l), faint: faintPx }))
+    if (thin.length) ({ comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l]))
+  }
   yield { stage: 'regions', done: 0.6 }
   // Each shape in its own measured color, where the palette's nearest is off (see `ownShades`).
   if (clean && o.shades) {
@@ -427,9 +436,27 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   const fitted: { chain: Chain; cubics: Cubic[]; back: Cubic[] }[] = []
   const chainsOf = new Map<number, number[]>()
   const read: (ReturnType<typeof edgePoints> | undefined)[] = []
+  // A region that is one thin line's middle pixels and nothing else has the line's own edges, its width apart
+  // (ridges.ts): the loop round it whole, or each of its edges set onto the line's where another shape meets it.
+  const thinOf = thinRegions(thin, comp, compArea)
+  const thinLoop = new Map<number, Cubic[]>()
+  // How many chains bound each thin line's region: one closed chain is its whole outline.
+  const edgesOf = new Map<ThinLine, number>()
+  if (thinOf.size)
+    for (const c of chains) {
+      const line = thinEdge(c, thinOf)
+      if (line) edgesOf.set(line, (edgesOf.get(line) ?? 0) + 1)
+    }
   for (let k = 0; k < chains.length; k++) {
     if (k % FIT_STEP === 0) yield { stage: 'regions', done: 0.8 + (0.1 * k) / chains.length }
     const c = chains[k]
+    const line = thinOf.size ? thinEdge(c, thinOf) : undefined
+    if (line) {
+      const loop = c.closed && edgesOf.get(line) === 1 ? thinOutline(line, o) : []
+      if (loop.length) thinLoop.set(k, loop)
+      read.push(loop.length ? undefined : c.pts.map((p, j) => (!c.closed && (j === 0 || j === c.pts.length - 1) ? p : ontoThin(line, p))))
+      continue
+    }
     read.push(!o.pixels && rgbOf && flatSides(c) ? edgePoints(c, comp, w, rgba, rgbOf, ink ? 'ink' : exact ? 'exact' : 'lossy') : undefined)
   }
   yield { stage: 'regions', done: 0.9 }
@@ -445,7 +472,8 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
     // Points read from a JPEG are closer to the edge than the pixel grid was, and a curve allowed a whole pixel
     // off them gave that back (a disc traced 0.8 px small at its nodes), so those chains are fitted more closely;
     // a line's two edges closer still, since a stroke a few pixels wide shows every quarter pixel.
-    const cubics = o.pixels ? staircase(c.pts, c.closed) : fitChain(coarse.has(k) ? fine! : c.pts, c.closed, read[k] && !exact ? { ...o, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT) } : o, coarse.has(k) ? undefined : fine)
+    const loop = thinLoop.get(k)
+    const cubics = loop ? turned(loop, c.pts) : o.pixels ? staircase(c.pts, c.closed) : thinOf.size && thinEdge(c, thinOf) ? fitChain(c.pts, c.closed, { ...o, tolerance: Math.min(o.tolerance, THIN_FIT), shapes: false }, fine) : fitChain(coarse.has(k) ? fine! : c.pts, c.closed, read[k] && !exact ? { ...o, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT) } : o, coarse.has(k) ? undefined : fine)
     if (!cubics.length) continue
     const i = fitted.push({ chain: c, cubics, back: reverse(cubics) }) - 1
     for (const id of new Set([c.left, c.right]))
@@ -582,6 +610,39 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   shapes.sort((a, b) => b.area - a.area)
   // Lines on top, over the seams of the shapes that meet under them.
   return { width: w, height: h, paths: [...shapes.map((x) => ({ d: x.d, fill: x.fill, ...(x.gradient ? { gradient: x.gradient } : {}) })), ...lines] }
+}
+
+/** The edges of a thin line that meets another shape are fitted this closely (px) at most: they are its width apart. */
+const THIN_FIT = 0.3
+
+/** The regions that are one thin line's middle pixels and nothing else, each with its line. */
+function thinRegions(thin: ThinLine[], comp: Int32Array, compArea: number[]): Map<number, ThinLine> {
+  const out = new Map<number, ThinLine>()
+  for (const line of thin) {
+    const id = comp[line.pixels[0]]
+    if (id === VOID || out.has(id)) continue
+    const own = new Set(line.pixels)
+    let all = true
+    for (const i of own) if (comp[i] !== id) all = false
+    if (all && compArea[id] === own.size) out.set(id, line)
+  }
+  return out
+}
+
+/** The thin line a chain is an edge of, when one side of it is a thin line's region and the other isn't. */
+function thinEdge(c: Chain, thinOf: Map<number, ThinLine>): ThinLine | undefined {
+  const l = thinOf.get(c.left)
+  const r = thinOf.get(c.right)
+  return l && r ? undefined : (l ?? r)
+}
+
+/** A closed loop of cubics, turned to run the way the pixel outline `pts` does. */
+function turned(loop: Cubic[], pts: Pt[]): Cubic[] {
+  let a = 0
+  for (let i = 0; i < pts.length; i++) a += pts[i].x * pts[(i + 1) % pts.length].y - pts[(i + 1) % pts.length].x * pts[i].y
+  let b = 0
+  for (const [p, , , q] of loop) b += p.x * q.y - q.x * p.y
+  return a * b < 0 ? reverse(loop) : loop
 }
 
 /**

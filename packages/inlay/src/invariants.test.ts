@@ -284,6 +284,28 @@ describe('coverage and overlap', () => {
     expectTiled(tiled, img.width, img.height)
   }, 30_000)
 
+  // #364: lines under a pixel wide are shapes of their own width (ridges.ts), level, slanted, curved, crossing, on two
+  // colors and beside an edge. Each still lies whole on the shape it is drawn on, or in a hole of its own outline.
+  it('hairlines: covered, nested or tiled', () => {
+    const lines = [0.5, 0.75, 1].map((sw, k) => `<path d="M20 ${30 + k * 22}H180M${230 + k * 30} 20L${250 + k * 30} 150M40 ${200 + k * 30}Q160 ${150 + k * 30} 290 ${215 + k * 30}" stroke="#1b1b28" stroke-width="${sw}" fill="none"/>`)
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320"><rect width="320" height="320" fill="#f4ecd8"/><rect x="60" y="100" width="130" height="80" fill="#3f8f5a"/><path d="M70 110L180 170M70 170L180 110M125 104V176" stroke="#cfe6a8" stroke-width="0.6" fill="none"/>${lines.join('')}</svg>`
+    const clean = render(svg, 320)
+    let found = 0
+    for (const img of [clean, lossy(clean)])
+      for (const preset of CUT) {
+        const nested = trace(img, { preset })
+        found += nested.paths.length
+        const c = coverage(nested)
+        expect({ preset, gap: c.gap, at: c.gapAt }).toEqual({ preset, gap: 0, at: [] })
+        expectNested(c, img.width, img.height)
+        const t = coverage(trace(img, { preset, wholeBackground: false }))
+        expect({ preset, gap: t.gap, at: t.gapAt }).toEqual({ preset, gap: 0, at: [] })
+        expectTiled(t, img.width, img.height)
+      }
+    // The lines are there to be checked: paper, the block, and most of the twelve lines, in each of six traces.
+    expect(found).toBeGreaterThan(6 * 8)
+  }, 30_000)
+
   // The checker itself: a gap, an overlap and a partial overlap are each seen, and a shape on another counts as nested.
   it('sees gaps and overlaps', () => {
     const at = (d: string[]) => coverage({ width: 10, height: 10, paths: d.map((d) => ({ d, fill: '#000000' })) })
