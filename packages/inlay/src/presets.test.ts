@@ -118,6 +118,27 @@ describe('trace(image, { preset }) (#162, #163)', () => {
   })
 })
 
+describe('an image enlarged before tracing (scale)', () => {
+  /** 80 × 80, white beside pale yellow, and a black 4 × 5 speck across where they meet: on two colors, so no mark. */
+  function speck() {
+    const width = 80
+    const height = 80
+    const data = new Uint8ClampedArray(width * height * 4)
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) data.set([...(x >= 38 && x < 42 && y >= 38 && y < 43 ? [0, 0, 0] : x < 40 ? [255, 255, 255] : [250, 240, 170]), 255], (y * width + x) * 4)
+    return { data, width, height }
+  }
+  const dark = (preset: string) => toSvg(trace(speck(), { preset, speckle: 4, scale: 2 })).match(/fill="#[0-3][0-9a-f]{5}"/g)?.length ?? 0
+
+  it('grows the speck size with it in flat art, but not in Poster or line art', () => {
+    // 20 px: a speck at a 4 × 4 speck size grown 2× (64 px), too small for Logo to keep it for its contrast (24 px
+    // at that size); not a speck at all at 4 × 4 as traced.
+    expect(dark('logo')).toBe(0)
+    expect(dark('poster')).toBe(1)
+    expect(dark('lineart')).toBe(1)
+  })
+})
+
 describe('grayscale (#196)', () => {
   it('traces in grays only, as many as asked, and keeps light and dark apart', () => {
     for (const preset of ['poster', 'illustration', 'logo'] as const) {
