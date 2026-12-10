@@ -244,7 +244,7 @@ function* solidBins(rgba: ArrayLike<number>, w: number, reach: number): Pauses<H
   return bins
 }
 
-/** Each pixel's OKLab from `from` to `to`, into `lab`: a run of one colour (most of flat art) is converted once. */
+/** Each pixel's OKLab from `from` to `to`, into `lab`: a run of one color (most of flat art) is converted once. */
 function labsInto(rgba: ArrayLike<number>, lab: Float32Array, from: number, to: number) {
   for (let p = from; p < to; p++) {
     const i = p * 4
@@ -262,7 +262,7 @@ function solidRow(rgba: ArrayLike<number>, lab: Float32Array, w: number, h: numb
   for (let x = reach; x < w - reach; x++) {
     const p = y * w + x
     if (!(rgba[p * 4 + 3] >= 128 && near(p, p - reach) && near(p, p + reach) && near(p, p - reach * w) && near(p, p + reach * w))) continue
-    // The same colour either side both ways (inside a flat fill): no slope, so no ramp.
+    // The same color either side both ways (inside a flat fill): no slope, so no ramp.
     if ((same(p + reach, p - reach) && same(p + reach * w, p - reach * w)) || !ramp(x, y)) bins.add(p * 4)
   }
 

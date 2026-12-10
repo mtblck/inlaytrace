@@ -193,7 +193,7 @@ function thinStart(ink: Uint8Array, w: number, h: number) {
   const edge = live.filter((i) => maskAt(img, off, i) !== 255)
   const member = new Uint8Array(img.length)
   for (const i of edge) member[i] = 1
-  // `checked`: the round a pixel was last kept in (plus one) and its neighbourhood then, as (round + 1) << 8 | mask.
+  // `checked`: the round a pixel was last kept in (plus one) and its neighborhood then, as (round + 1) << 8 | mask.
   return { W, img, off, edge, member, checked: new Int32Array(img.length), stamp: new Int32Array(img.length), gone: [] as number[], round: 0, quiet: 0 }
 }
 
@@ -218,8 +218,8 @@ function unframe({ img, W }: Thinning, w: number, h: number) {
 }
 
 /**
- * One Zhang–Suen sub-pass over the frontier. A pixel kept by both sub-passes with the same neighbours stays
- * until a neighbour goes, so it rests off the frontier until then (a line's finished pixels are most of it, round
+ * One Zhang–Suen sub-pass over the frontier. A pixel kept by both sub-passes with the same neighbors stays
+ * until a neighbor goes, so it rests off the frontier until then (a line's finished pixels are most of it, round
  * after round); the same pixels go as if it were checked every time.
  */
 function thinRound(t: Thinning) {

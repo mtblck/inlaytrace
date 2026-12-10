@@ -368,7 +368,7 @@ function firstRow(lo: number, m0: number) {
 
 /**
  * `poly`'s crossings, in `into` (grown as needed) or new arrays. Each edge is handed to the rows it crosses, so the work
- * is edges plus crossings, not rows times edges; counted first, then filled, so a try allocates nothing.
+ * is edges plus crossings, not rows times edges; counted first, then filled, so a try allocates little (a row's ends).
  */
 function crossings(poly: Pt[], into?: Crossings): Crossings {
   let y0 = Infinity
@@ -417,7 +417,7 @@ function crossings(poly: Pt[], into?: Crossings): Crossings {
   return into
 }
 
-/** The crossings of the outline tried last, reused for the next: `apartFrom`'s tries allocate nothing. */
+/** The crossings of the outline tried last, reused for the next: `apartFrom`'s tries allocate little. */
 const tried: Crossings = { m0: 0, rows: 0, at: new Int32Array(64), xs: new Float64Array(256) }
 
 /**
@@ -428,8 +428,10 @@ export function apartFrom(b: Pt[]): (a: Pt[]) => number {
   const B = crossings(b)
   return (a) => {
     const A = crossings(a, tried)
-    const from = Math.min(A.m0, B.m0)
-    const to = Math.max(A.m0 + A.rows, B.m0 + B.rows)
+    // Only the sides that have rows: an empty outline's m0 is Infinity.
+    if (!A.rows && !B.rows) return 0
+    const from = !A.rows ? B.m0 : !B.rows ? A.m0 : Math.min(A.m0, B.m0)
+    const to = !A.rows ? B.m0 + B.rows : !B.rows ? A.m0 + A.rows : Math.max(A.m0 + A.rows, B.m0 + B.rows)
     const { xs: xa } = A
     const { xs: xb } = B
     let sum = 0

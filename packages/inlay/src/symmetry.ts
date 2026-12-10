@@ -170,24 +170,24 @@ function* symmetrySteps(rgba: ArrayLike<number>, w: number, h: number, options: 
           return m >= 0 && m < h ? m * w + x : -1
         }
   /**
-   * Each foreground pixel's colour with a flag (1 << 24 | rgb), 0 for the background: a turned sample lands anywhere
+   * Each foreground pixel's color with a flag (1 << 24 | rgb), 0 for the background: a turned sample lands anywhere
    * in the image, so one read for both, not two, halves the cache misses that are most of a rotation's cost.
    */
   let packed: Int32Array | null = null
-  const colours = () => {
+  const colors = () => {
     if (packed) return packed
     packed = new Int32Array(n)
     for (let i = 0; i < n; i++) if (fg[i]) packed[i] = (1 << 24) | (rgba[i * 4] << 16) | (rgba[i * 4 + 1] << 8) | rgba[i * 4 + 2]
     return packed
   }
-  /** `score` for a turn by 1/order about (ox, oy), in a loop of its own (the same sums): the coarse search scores thousands of centres on a large image. */
+  /** `score` for a turn by 1/order about (ox, oy), in a loop of its own (the same sums): the coarse search scores thousands of centers on a large image. */
   const rotationScore = (order: number, ox: number, oy: number, step: number) => {
     const t = (2 * Math.PI) / order
     const cos = Math.cos(t)
     const sin = Math.sin(t)
     let match = 0
     let total = 0
-    const col = colours()
+    const col = colors()
     for (let y = 0; y < h; y += step) {
       const py = y + 0.5 - oy
       for (let x = 0; x < w; x += step) {

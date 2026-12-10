@@ -139,6 +139,10 @@ describe('exact shapes', () => {
     expect(areaApart(square(0, 0, 10), square(1, 0, 10))).toBeCloseTo(20)
     // One inside the other: the ring between them.
     expect(areaApart(square(0, 0, 10), square(2, 2, 6))).toBeCloseTo(64)
+    // An empty outline: the other's whole area, or nothing.
+    expect(areaApart(square(0, 0, 10), [])).toBeCloseTo(100)
+    expect(areaApart([], square(0, 0, 10))).toBeCloseTo(100)
+    expect(areaApart([], [])).toBe(0)
   })
 
   it('leave shapes that are only nearly one of these as fitted', () => {
