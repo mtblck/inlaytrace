@@ -60,6 +60,11 @@ color rather than taking the paper's.
   touches no transparency and isn't a blend of two of its neighbors, and a
   speck-sized group of specks is first gathered into its core's color: the
   glint in an eye is a core in a ring of blend, and went speck by speck.
+  Flat art gathers a small mark's core and its blends the same way (an eye
+  1–2 px wide, blurred by a JPEG or an enlargement into the palette's
+  mid-tones), and a mark is judged beside the outline or hair a pixel or two
+  away as if they weren't there; one labeled a mid-tone is drawn in the ink
+  it is a blend of.
 - **Shades of one color:** two palette colors that are nearly the same and
   blotched into each other, region by region, become whichever is nearer the
   region's mean (noise splits one shade between them). On photos (Poster)

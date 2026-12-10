@@ -375,6 +375,37 @@ describe('shared-edge tracer', () => {
     expect(pathsOf(traceInlay(enlarge2(px, 40, 40), 80, 80, { ...opts, ...pal, speckle: 10, scale: 2 }))).toHaveLength(2)
   })
 
+  // A small face: skin on yellow inside a navy outline 1.5 px wide, with a dark brown eye 2 px across.
+  const SKIN: [number, number, number] = [243, 194, 140]
+  const YELLOW: [number, number, number] = [237, 187, 60]
+  const NAVY: [number, number, number] = [20, 30, 70]
+  const BROWN: [number, number, number] = [35, 28, 18]
+  const face = (eye: { x: number; y: number }) => (x: number, y: number) => {
+    const r = Math.hypot(x - 20, y - 20)
+    return r > 13.5 ? YELLOW : r > 12 ? NAVY : Math.hypot(x - eye.x, y - eye.y) < 1 ? BROWN : SKIN
+  }
+  const facePalette = { mode: 'palette' as const, palette: [hex(SKIN), hex(YELLOW), hex(NAVY), hex(BROWN)] }
+
+  it("keeps a small face's eye that lies within reach of the face's outline", () => {
+    // A pixel of skin between the eye and the outline, which is in another dark ink: everything 2 px round the eye
+    // is no longer the one skin, but the outline is of the eye's kind, and the eye stays.
+    const px = raster(40, 40, face({ x: 20, y: 10 }))
+    const fills = pathsOf(traceInlay(px, 40, 40, { ...opts, ...facePalette })).map((p) => p.fill)
+    expect(fills).toContain(hex(BROWN))
+    // In the middle of the face it stayed before as well.
+    expect(pathsOf(traceInlay(raster(40, 40, face({ x: 20, y: 20 })), 40, 40, { ...opts, ...facePalette })).map((p) => p.fill)).toContain(hex(BROWN))
+  })
+
+  it('draws an eye blurred into a mid-tone in the dark ink it is a blend of', () => {
+    // Enlarged 2×, the eye's pixels are mostly the way from the skin to the brown, and an orange in the palette lies
+    // on that way: the eye was kept, or lost, as an orange speck. It is drawn in the brown.
+    const ORANGE: [number, number, number] = [164, 85, 30]
+    const px = enlarge2(raster(40, 40, face({ x: 20, y: 20 })), 40, 40)
+    const fills = pathsOf(traceInlay(px, 80, 80, { ...opts, ...facePalette, palette: [...facePalette.palette, hex(ORANGE)], scale: 2 })).map((p) => p.fill)
+    expect(fills).toContain(hex(BROWN))
+    expect(fills).not.toContain(hex(ORANGE))
+  })
+
   it('judges an anti-aliased drawing enlarged 2× as saved without loss, so a faint mark on it stays', () => {
     // A navy bar and a pale grey dot 3 px across on white, anti-aliased, then enlarged 2×: every edge a 2 px blend.
     const GREY: [number, number, number] = [226, 226, 234]
