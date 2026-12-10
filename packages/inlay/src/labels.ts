@@ -128,8 +128,109 @@ function mixOf(rgb: Rgb, lab: Rgb, pairs: Pair[], labs: Rgb[], solid: number): n
 
 /** Flag, above the label bits (room for 16M palette colors), on a pixel sitting between two of them. */
 const UNSURE = 0x1000000
+/** And on one of those further than MIX_FAR from every colour (read as a mix), and on a pixel within MIX_FAR of its colour. */
+const FAR = 0x2000000
+const NEAR = 0x4000000
 
-export function* labelPalette(rgba: ArrayLike<number>, w: number, h: number, palette: string[], flat: boolean) {
+/**
+ * How far round a blend (px, at 1×) the colours it may be a mix of are looked for (`localMixes`), and how much
+ * further for each time the drawing was enlarged past its own size (the enlargement spreads an edge's blend).
+ */
+const MIX_REACH = 2
+const MIX_REACH_GROWN = 1.5
+/** A blend `localMixes` reads lies on an edge: its colour differs by this much (OKLab) from a pixel `scale` px from it. Soft shading changes far less. */
+const MIX_EDGE = 0.2
+/** And the mix comes this many times nearer it than its nearest colour does: a colour of its own off the palette keeps what `mixOf` read. */
+const MIX_FIT = 0.5
+/** Up to this much of the colour seen beside it, a blend is the other colour's (a thin mark's ink), not half: see `localMixes`. */
+const MIX_INK = 0.6
+
+/**
+ * A blend at an edge is a mix of a colour seen beside it: one end of its pair is the colour of a pixel within
+ * MIX_REACH that is plainly that colour (`state` 1), the other any of the palette's. `mixOf` weighs every pair, and
+ * any pair of a palette of many colours mixes to nearly anything: a dark-brown brow's edge on peach skin, blurred by
+ * the enlargement, came as near a mix of a green and a rust as of the brow's ink and the skin, and came out green
+ * (the pumpkin poster's wagon riders and cider-stand man at 2×). With the skin it lies by fixed, only the brow's
+ * inks fit. Only a blend `mixOf` read (between two colours, further than MIX_FAR from each), on an edge (MIX_EDGE),
+ * that the pair explains (MIX_FIT); one labeled either end of the pair keeps it. It takes the end it holds more of,
+ * where the other end is a colour seen there too (an edge between two fills); where it isn't (a mark too thin to
+ * have a plain pixel of its own: an eye, a brow), the mark's ink up to MIX_INK of the colour round it, so a mark
+ * blurred to half its ink keeps its size.
+ */
+function* localMixes(rgba: ArrayLike<number>, w: number, h: number, pal: Rgb[], labs: Rgb[], labels: Int32Array, state: Uint8Array, scale: number) {
+  const r = MIX_REACH + Math.ceil(MIX_REACH_GROWN * Math.max(0, scale - 1))
+  const step = Math.max(1, Math.round(scale))
+  const lab: Rgb = [0, 0, 0]
+  const other: Rgb = [0, 0, 0]
+  const seen: number[] = []
+  const d = (p: Rgb, q: Rgb) => hypot3(p[0] - q[0], p[1] - q[1], p[2] - q[2])
+  const out = labels.slice()
+  // What a colour with these colours seen round it becomes (-1: stays): an edge repeats both, so most pixels are one lookup.
+  const decided = new Map<string, number>()
+  yield* rows(0, h, (y) => {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x
+      if (state[i] !== 2) continue
+      seen.length = 0
+      for (let yy = Math.max(0, y - r); yy <= Math.min(h - 1, y + r); yy++)
+        for (let xx = Math.max(0, x - r); xx <= Math.min(w - 1, x + r); xx++) {
+          const j = yy * w + xx
+          if (state[j] === 1 && !seen.includes(labels[j])) seen.push(labels[j])
+        }
+      if (!seen.length) continue
+      const rgb: Rgb = [rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]]
+      oklabInto(rgb[0], rgb[1], rgb[2], lab, 0)
+      let edge = 0
+      for (let dy = -step; dy <= step; dy += step)
+        for (let dx = -step; dx <= step; dx += step) {
+          const j = (y + dy) * w + x + dx
+          // A transparent neighbour's colour is whatever the file left there, not an edge.
+          if ((!dx && !dy) || x + dx < 0 || y + dy < 0 || x + dx >= w || y + dy >= h || rgba[j * 4 + 3] < 128) continue
+          oklabInto(rgba[j * 4], rgba[j * 4 + 1], rgba[j * 4 + 2], other, 0)
+          edge = Math.max(edge, d(other, lab))
+        }
+      if (edge < MIX_EDGE) continue
+      seen.sort((p, q) => p - q)
+      const key = `${(rgb[0] << 16) | (rgb[1] << 8) | rgb[2]}:${seen.join(',')}`
+      const known = decided.get(key)
+      if (known !== undefined) {
+        if (known >= 0) out[i] = known
+        continue
+      }
+      decided.set(key, -1)
+      // The best pair: `a` any colour, `b` one seen here, mixed `t` of the way from `a` to `b`.
+      let bd = Infinity
+      let pa = -1
+      let pb = -1
+      let pt = 0
+      for (const b of seen) {
+        const B = pal[b]
+        for (let a = 0; a < pal.length; a++) {
+          if (a === b) continue
+          const A = pal[a]
+          const d0 = B[0] - A[0]
+          const d1 = B[1] - A[1]
+          const d2 = B[2] - A[2]
+          const len = d0 * d0 + d1 * d1 + d2 * d2
+          if (!len) continue
+          const t = Math.min(1, Math.max(0, ((rgb[0] - A[0]) * d0 + (rgb[1] - A[1]) * d1 + (rgb[2] - A[2]) * d2) / len))
+          oklabInto(A[0] + t * d0, A[1] + t * d1, A[2] + t * d2, mixLab, 0)
+          const e = d(mixLab, lab)
+          if (e < bd) (bd = e), (pa = a), (pb = b), (pt = t)
+        }
+      }
+      if (pa < 0 || labels[i] === pa || labels[i] === pb) continue
+      let near = Infinity
+      for (const p of labs) near = Math.min(near, d(lab, p))
+      if (bd > MIX_FIT * near) continue
+      out[i] = pt <= (seen.includes(pa) ? 0.5 : MIX_INK) ? pa : pb
+      decided.set(key, out[i])
+    }
+  })
+  labels.set(out)
+}
+
+export function* labelPalette(rgba: ArrayLike<number>, w: number, h: number, palette: string[], flat: boolean, { local = false, scale = 1 }: { local?: boolean; scale?: number } = {}) {
   const pal = palette.map(hexToRgb)
   const labs = pal.map(oklab)
   const pairs = flat ? pairsOf(pal, labs) : null
@@ -139,6 +240,9 @@ export function* labelPalette(rgba: ArrayLike<number>, w: number, h: number, pal
   // decided afterwards from their neighbours.
   const unsure = new Uint8Array(n)
   const cache = new Map<number, number>()
+  // With `local`: 1 a pixel within MIX_FAR of its colour and nearer it than any other (a colour seen there), 2 a blend
+  // read as a mix (`localMixes`), 0 the rest.
+  const state = new Uint8Array(local ? n : 0)
   const transparent = pal.length
   const pixelLab: Rgb = [0, 0, 0]
   yield* spans(n, (from, to) => {
@@ -172,15 +276,17 @@ export function* labelPalette(rgba: ArrayLike<number>, w: number, h: number, pal
         // Clearly nearer one colour than any other: sure. Otherwise between two.
         const between = d2 < Infinity && d1 > 0.4 * d2
         if (between && pairs && d1 > MIX_FAR) best = mixOf([r, g, b], pixelLab, pairs, labs, d1) ?? best
-        hit = best | (between ? UNSURE : 0)
+        hit = best | (between ? UNSURE : 0) | (between && d1 > MIX_FAR ? FAR : 0) | (d1 <= MIX_FAR ? NEAR : 0)
         cache.set(key, hit)
       }
       lastKey = key
       lastHit = hit
       labels[i] = hit & (UNSURE - 1)
-      unsure[i] = hit >= UNSURE ? 1 : 0
+      unsure[i] = hit & UNSURE ? 1 : 0
+      if (local) state[i] = hit & FAR ? 2 : hit & NEAR && !(hit & UNSURE) ? 1 : 0
     }
   })
+  if (local && pairs) yield* localMixes(rgba, w, h, pal, labs, labels, state, scale)
   // An unsure pixel takes the neighbouring label whose colour is nearest its own.
   const fixed = labels.slice()
   yield* rows(0, h, (y) => {

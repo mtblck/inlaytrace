@@ -2829,3 +2829,64 @@ true }` in `lib/sample.ts`). In the full app it is applied like its Recognize
 text and doesn't follow to the next image; in the guide, `bestSettings`'s
 `own` turns it on as if by hand (`autoFine` off), so every look's card and any
 look picked after shows the poster at 2×. Every other image pays nothing.
+
+**A blend is labeled by the colors beside it (Dec 10, 2026).** On the
+pumpkin-patch sample at 2×, three brows and an eye came out green
+(`#455d3f`, `#4a6342`) in Illustration and Outline art: the wagon girl's and
+boy's right brows and the cider-stand man's right eye. The stage hook showed
+the green was already there at the first labeling, not made by a later merge.
+The edge of a dark-brown brow on peach skin, blurred by the enlargement (say
+`#765c35`), is about as far from every palette color, so `mixOf` reads it as a
+blend of two. It weighs every pair of the palette, and with a dozen colors
+nearly anything is a blend of some pair: green and rust explained that pixel
+three times better (0.006) than ink and skin (0.018), and its mix fraction put
+it at the green end. A blend of A and B labeled C.
+
+`localMixes` (`labels.ts`) reads such a pixel again, in flat art only (not
+Poster, not pixel art). One end of the pair must be a color that a pixel within
+2 px is plainly labeled (within 0.05 of it; 1.5 px further for each time the
+image was enlarged). The other end can be any palette color. It acts only on an
+edge (a step of 0.2 to a pixel `scale` px away; soft shading never steps that
+far), and only where the pair explains the pixel at least twice as well as the
+nearest single color, so a color of its own off the palette keeps what `mixOf`
+read. A pixel already labeled either end of the pair keeps its label. Otherwise
+it takes the end it holds more of, or, when the other end is no color seen
+nearby (a mark too thin to have a plain pixel of its own), the mark's color up
+to 0.6 of the way, so a brow blurred to half its ink keeps its width. Each rule
+has a test in `labels.test.ts` that fails without it.
+
+Not fixed: on the face sheets' brown skin (`#8d5a3b`), the features' JPEG edge
+pixels are *sure* hair (`#4e3831` is within 0.05 of the hair `#4a2c18`), and
+hair sits almost on the line from ink to skin, so the pixel is not even read as
+a blend. Widening the rule to sure pixels didn't help.
+
+Measured against main (0.17.1, the same tracer as #399's base). `score` and
+`score:photos` are unchanged (Poster doesn't run it).
+
+| Measure | main | this |
+| --- | --- | --- |
+| Marks, pumpkin, kept/right, Logo 1× / 2× | 45/45, 48/48 | 46/46, 50/50 |
+| Illustration 1× / 2× | 45/45, 44/41 | 45/45, 48/48 |
+| Outline art 1× / 2× | 43/43, 42/39 | 43/43, 46/46 |
+| Night-window marks | unchanged | unchanged |
+| Faces 1× Logo png / q72 / q45 | 440/426, 399/351, 364/264 | 445/431, 396/347, 369/269 |
+| Faces 1× Illustration | 466/451, 431/367, 395/279 | 470/455, 426/362, 393/280 |
+| Faces 1× Outline art | 466/451, 401/339, 375/265 | 470/455, 399/337, 377/268 |
+| Faces 2× Logo | 592/547, 431/381, 423/374 | 595/550, 434/386, 433/384 |
+| Faces 2× Illustration | 618/562, 452/394, 429/378 | 618/562, 454/398, 438/387 |
+| Faces 2× Outline art | 620/564, 447/389, 418/367 | 620/564, 449/393, 427/376 |
+| Card 1× Logo / Illustration | 189/156/148, 191/156/148 | 189/154/146, 192/160/154 |
+| Card 2× Logo / Illustration | 191/152/138, 190/158/140 | 191/156/141, 190/166/142 |
+| `score:bench` mean | 98.83 | 98.82 (still-life 98.50 → 98.46) |
+| Benchmark, `score:detail` 2× | 99.03, 2172 paths | 99.05, 2138 paths |
+
+Paths: the pumpkin within 1–2.5%; night-window up 1% at 1× in Illustration
+and Outline art, 3% in Logo, but 8% in Logo at 2× and 16% in Outline art at 2×
+(1549 to 1802). Its labels differ in 0.05% of pixels; the jump is the shading
+pass (`shadingSteps`) reading the string lights' glow as one more band of tan,
+which flips with any small change to the labels there. The face sheets' JPEG
+1× losses (2 to 5 at q72) are 10 px faces at the noise floor. In the
+cider-stand crop at 2× one cream sliver beside the man is now drawn as its
+pixels: removing the green fringe joined a small orange patch to the orange
+beside it, so it is no longer merged as a speck, and the chain beside it
+crosses another and falls back to its pixel outline (#375).

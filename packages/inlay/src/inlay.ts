@@ -238,7 +238,7 @@ export function run<T>(steps: Generator<TraceStep, T>): T {
 /** `traceRaw` as steps, pausing between stages (and every so many edges while fitting), so an async caller can report progress or stop. */
 export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: InlayOptions): Generator<TraceStep, InlayResult> {
   yield { stage: 'label', done: 0 }
-  const { labels, colors, drawn } = o.mode === 'palette' ? yield* within('label', 0, labelPalette(rgba, w, h, o.palette, !o.photo)) : labelBinary(rgba, w, h, o.threshold)
+  const { labels, colors, drawn } = o.mode === 'palette' ? yield* within('label', 0, labelPalette(rgba, w, h, o.palette, !o.photo, { local: !o.photo && !o.pixels, scale: o.scale })) : labelBinary(rgba, w, h, o.threshold)
   // Edges placed between pixels, from their anti-aliasing, and not for photos. An image saved without loss
   // (judged before merged inks and lines relabel pixels) is read exactly; a JPEG more warily (see `edgePoints`).
   const clean = o.mode === 'palette' && !o.pixels && !o.photo
