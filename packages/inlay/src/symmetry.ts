@@ -57,7 +57,7 @@ export function detectSymmetry(rgba: ArrayLike<number>, w: number, h: number, op
 /**
  * `detectSymmetry`, but it pauses every few milliseconds to let the thread get on with other work, and stops when
  * `signal` aborts: the promise rejects with the signal's reason. Same answer as `detectSymmetry`. It takes seconds
- * on a large image (5.8 s at 3200 × 3200), so a worker that may be asked for something newer meanwhile uses this.
+ * on a large image (2–9 s at 3200 px), so a worker that may be asked for something newer meanwhile uses this.
  */
 export function detectSymmetryAsync(rgba: ArrayLike<number>, w: number, h: number, options: SymmetryOptions & { signal?: AbortSignalLike } = {}): Promise<Symmetry[]> {
   const { signal, ...rest } = options
@@ -169,17 +169,47 @@ function* symmetrySteps(rgba: ArrayLike<number>, w: number, h: number, options: 
           const m = 2 * a - y - 1
           return m >= 0 && m < h ? m * w + x : -1
         }
-  const rotation = (order: number, ox: number, oy: number) => {
+  /**
+   * Each foreground pixel's colour with a flag (1 << 24 | rgb), 0 for the background: a turned sample lands anywhere
+   * in the image, so one read for both, not two, halves the cache misses that are most of a rotation's cost.
+   */
+  let packed: Int32Array | null = null
+  const colours = () => {
+    if (packed) return packed
+    packed = new Int32Array(n)
+    for (let i = 0; i < n; i++) if (fg[i]) packed[i] = (1 << 24) | (rgba[i * 4] << 16) | (rgba[i * 4 + 1] << 8) | rgba[i * 4 + 2]
+    return packed
+  }
+  /** `score` for a turn by 1/order about (ox, oy), in a loop of its own (the same sums): the coarse search scores thousands of centres on a large image. */
+  const rotationScore = (order: number, ox: number, oy: number, step: number) => {
     const t = (2 * Math.PI) / order
     const cos = Math.cos(t)
     const sin = Math.sin(t)
-    return (x: number, y: number) => {
-      const px = x + 0.5 - ox
+    let match = 0
+    let total = 0
+    const col = colours()
+    for (let y = 0; y < h; y += step) {
       const py = y + 0.5 - oy
-      const rx = Math.floor(ox + px * cos - py * sin)
-      const ry = Math.floor(oy + px * sin + py * cos)
-      return rx >= 0 && rx < w && ry >= 0 && ry < h ? ry * w + rx : -1
+      for (let x = 0; x < w; x += step) {
+        const a = col[y * w + x]
+        const px = x + 0.5 - ox
+        const rx = Math.floor(ox + px * cos - py * sin)
+        const ry = Math.floor(oy + px * sin + py * cos)
+        if (!(rx >= 0 && rx < w && ry >= 0 && ry < h)) {
+          if (a) total++
+          continue
+        }
+        const b = col[ry * w + rx]
+        if (!a && !b) continue
+        total++
+        if (!a || !b) continue
+        const dr = ((a >> 16) & 255) - ((b >> 16) & 255)
+        const dg = ((a >> 8) & 255) - ((b >> 8) & 255)
+        const db = (a & 255) - (b & 255)
+        if (dr * dr + dg * dg + db * db < tol2) match++
+      }
     }
+    return total ? match / total : 0
   }
 
   /** Coarse-score the candidates, then re-score the best few finely. */
@@ -213,7 +243,7 @@ function* symmetrySteps(rgba: ArrayLike<number>, w: number, h: number, options: 
     let top: RotationalSymmetry = { kind: 'rotation', order, cx, cy, score: -1 }
     for (let dy = -near; dy <= near; dy++)
       for (let dx = -near; dx <= near; dx++) {
-        const s = score(rotation(order, cx + dx, cy + dy), coarse)
+        const s = rotationScore(order, cx + dx, cy + dy, coarse)
         if (s > top.score) top = { kind: 'rotation', order, cx: cx + dx, cy: cy + dy, score: s }
         yield
       }
@@ -233,7 +263,7 @@ function* symmetrySteps(rgba: ArrayLike<number>, w: number, h: number, options: 
     for (const dy of [-0.5, 0, 0.5])
       for (const dx of [-0.5, 0, 0.5]) {
         const c: RotationalSymmetry = { ...g, cx: g.cx + dx, cy: g.cy + dy }
-        c.score = score(rotation(c.order, c.cx, c.cy), fine)
+        c.score = rotationScore(c.order, c.cx, c.cy, fine)
         if (c.score > top.score || top === g) top = c
         yield
       }
