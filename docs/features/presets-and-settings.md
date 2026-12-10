@@ -191,12 +191,17 @@ at most, are closed, so dashed lines and gaps drawn on purpose stay open; turn
 it off to keep every gap as drawn.
 
 **Ignore specks** (0–32 px): regions smaller than this many pixels squared merge
-into their surroundings. Raise it for noisy scans or JPEG speckle. In Logo,
-Illustration and Outline art, small shapes that stand out from everything around them (letters,
-dots) are kept from an eighth of that size up, so small text survives the
-default; raise it further to clear them too, or for dark dust on a scan.
-Poster keeps such spots too (the glint in an eye), unless they are a blend of
-the colors on either side.
+into their surroundings. Raise it for noisy scans or JPEG speckle. It is in the
+image's own pixels, so with *Fine detail* (which enlarges a small image) it
+clears the same specks. A small mark that clearly stands out from the one color
+around it (a dot, the eye in a small face, a hairline, a leaf's vein) is kept
+when it is as long as this, or, a dot, from a sixteenth of its area; a hairline
+thinner than a pixel is joined up first, so it is not cleaned away in dashes.
+In Logo, Illustration and Outline art, small shapes far from every color
+around them (letters) are also kept from an eighth of that size up, so small
+text survives the default; raise it further to clear them too, or for dark
+dust on a scan. Poster keeps such spots too (the glint in an eye), unless
+they are a blend of the colors on either side.
 
 **Smoothing** (0–3): how loosely the outline is followed. It sets the fitting
 tolerance: 0.25 + 0.5 × smoothing px, so the Logo default of 1.5 is 1 px, and
