@@ -20,6 +20,7 @@
  */
 import { hexToRgb, oklab, toHex, type Rgb } from './palette'
 import { findRoot } from './bulk'
+import { EVERY, finish, type Pauses } from './pause'
 
 export type GradientStop = { offset: number; color: string }
 /** Coordinates in the trace's pixels (gradientUnits="userSpaceOnUse"). */
@@ -110,11 +111,16 @@ export type Shading = { comps: number[]; gradient: Gradient; mean: string }
  * region's flat colour.
  */
 export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: Int32Array, regions: number, colorOf: (id: number) => Rgb): Shading[] {
+  return finish(shadingSteps(rgba, w, h, comp, regions, colorOf))
+}
+
+/** `shadings` as steps, pausing every few rows and after each group it fits (see pause.ts). */
+export function* shadingSteps(rgba: ArrayLike<number>, w: number, h: number, comp: Int32Array, regions: number, colorOf: (id: number) => Rgb): Pauses<Shading[]> {
   const rgb = (i: number): Rgb => [rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]]
   const d3 = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
   const colors = Array.from({ length: regions }, (_, id) => colorOf(id))
   const softStep = (a: number, b: number) => Math.max(Math.min(SOFT * d3(colors[a], colors[b]), SOFT_MOST), SOFT_NOISE)
-  const { step, count, soft } = steps(rgba, w, h, comp, regions, (a, b) => softStep(a, b))
+  const { step, count, soft } = yield* steps(rgba, w, h, comp, regions, (a, b) => softStep(a, b))
   // Two readings of "soft": the boundary's mean step, and a share of its cracks one by one. The mean is thrown
   // by cracks that run along the shade's rim or a letter's (two bands meeting in a notch at the edge step all
   // the way to the background there), which cut a pill's gradient in three; the count is thrown by a
@@ -135,7 +141,7 @@ export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: In
   const out: Shading[] = []
   const failed = new Set<string>()
   /** Fits each group of `find` among the regions `open`; the regions a gradient draws. */
-  const fit = (find: (i: number) => number, open: (id: number) => boolean): Set<number> => {
+  function* fit(find: (i: number) => number, open: (id: number) => boolean): Pauses<Set<number>> {
     const done = new Set<number>()
     const groups = new Map<number, number[]>()
     for (let id = 0; id < regions; id++) {
@@ -160,7 +166,7 @@ export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: In
     for (let id = 0; id < regions; id++) root[id] = open(id) && fresh.has(find(id)) ? find(id) : -1
     const inner = new Map<number, number[]>()
     const rootAt = (i: number) => (comp[i] >= 0 ? root[comp[i]] : -1)
-    for (let y = 1; y < h - 1; y++)
+    for (let y = 1; y < h - 1; y++, yield)
       for (let x = 1; x < w - 1; x++) {
         const i = y * w + x
         const r = rootAt(i)
@@ -170,6 +176,7 @@ export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: In
         else inner.set(r, [i])
       }
     for (const [r, all] of inner) {
+      yield
       if (all.length < MIN_AREA) continue
       // A large shade is fitted on an even sample of its pixels. A band the gradient draws worse than its own
       // flat colour is something lying on the shade (the shadow under a ball on a shaded tile): it is left out,
@@ -236,7 +243,7 @@ export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: In
   const taken = new Uint8Array(regions)
   for (const share of SHARES) {
     const find = links(share)
-    const drawn = fit(find, (id) => !taken[id])
+    const drawn = yield* fit(find, (id) => !taken[id])
     for (const id of drawn) taken[id] = 1
   }
   // A fade with no edge of its own (a shadow on the page, a lamp's glow) is softly joined to what it fades
@@ -245,6 +252,7 @@ export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: In
   const off = new Float64Array(regions)
   const size = new Float64Array(regions)
   for (let i = 0; i < w * h; i++) {
+    if ((i & EVERY) === EVERY) yield
     const id = comp[i]
     if (id < 0 || taken[id]) continue
     if (dist2(rgb(i), colors[id]) > OFF ** 2) off[id]++
@@ -253,7 +261,7 @@ export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: In
   const shadedRegion = (id: number) => !taken[id] && off[id] >= OFF_SHARE * size[id]
   for (const share of SHARES) {
     const find = links(share, shadedRegion)
-    const drawn = fit(find, shadedRegion)
+    const drawn = yield* fit(find, shadedRegion)
     for (const id of drawn) taken[id] = 1
   }
 
@@ -285,6 +293,7 @@ export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: In
     const gradErr = new Map<number, Float64Array>()
     for (const id of near.keys()) gradErr.set(id, new Float64Array(out.length))
     for (let i = 0; i < w * h; i++) {
+      if ((i & EVERY) === EVERY) yield
       const id = comp[i]
       const errs = id >= 0 ? gradErr.get(id) : undefined
       if (!errs) continue
@@ -306,6 +315,7 @@ export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: In
   // Each shade's flat colour, for whatever can't draw a gradient: the average of all its pixels.
   const sums = out.map(() => [0, 0, 0, 0])
   for (let i = 0; i < w * h; i++) {
+    if ((i & EVERY) === EVERY) yield
     const k = comp[i] >= 0 ? shadeOf[comp[i]] : -1
     if (k < 0) continue
     const s = sums[k]
@@ -323,7 +333,7 @@ export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: In
  * they share, and the image's summed step across them, measured between the
  * pixels SPAN either side of each crack.
  */
-function steps(rgba: ArrayLike<number>, w: number, h: number, comp: Int32Array, regions: number, limit?: (a: number, b: number) => number) {
+function* steps(rgba: ArrayLike<number>, w: number, h: number, comp: Int32Array, regions: number, limit?: (a: number, b: number) => number) {
   const step = new Map<number, number>()
   const count = new Map<number, number>()
   const soft = new Map<number, number>()
@@ -341,7 +351,7 @@ function steps(rgba: ArrayLike<number>, w: number, h: number, comp: Int32Array, 
     if (limit && Math.max(s, Math.hypot(rgba[a * 4] - rgba[b * 4], rgba[a * 4 + 1] - rgba[b * 4 + 1], rgba[a * 4 + 2] - rgba[b * 4 + 2])) < limit(ca, cb))
       soft.set(key, (soft.get(key) ?? 0) + 1)
   }
-  for (let y = 0; y < h; y++)
+  for (let y = 0; y < h; y++, yield)
     for (let x = 0; x < w; x++) {
       const i = y * w + x
       if (x + 1 < w) crack(i, i + 1, y * w + Math.max(0, x - SPAN), y * w + Math.min(w - 1, x + 1 + SPAN))
@@ -380,7 +390,7 @@ export function faintShades(rgba: ArrayLike<number>, w: number, h: number, comp:
     const lb = labelOf(b)
     return la !== lb && !!labs[la] && !!labs[lb] && !skip(a) && !skip(b) && d(labs[la]!, labs[lb]!) <= FAINT
   }
-  const { count, soft } = steps(rgba, w, h, comp, regions, (a, b) => (close(a, b) ? FAINT_SOFT * d(rgbs[labelOf(a)]!, rgbs[labelOf(b)]!) : -1))
+  const { count, soft } = finish(steps(rgba, w, h, comp, regions, (a, b) => (close(a, b) ? FAINT_SOFT * d(rgbs[labelOf(a)]!, rgbs[labelOf(b)]!) : -1)))
   for (const [key, n] of count) {
     const a = Math.floor(key / regions)
     const b = key % regions

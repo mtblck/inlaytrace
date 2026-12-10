@@ -18,7 +18,7 @@ function card() {
 describe('the public API', () => {
   it('exports only what docs/package/api.md documents (#161): anything added here is frozen at 1.0', () => {
     expect(Object.keys(inlay).sort()).toEqual(
-      ['backgroundsOf', 'boostLines', 'centerline', 'centerlineToSvg', 'deblur', 'detectSymmetry', 'edgeBlur', 'exactPalette', 'fitChain', 'isFlat', 'mapPoints', 'noiseLevel', 'oklab', 'parsePath', 'peakPalette', 'pointAt', 'presets', 'quantizePalette', 'serializePath', 'shadeLevel', 'smoothShading', 'sticker', 'stickerSvg', 'toSvg', 'trace', 'traceAsync', 'traceCenterline', 'traceInlay'].sort(),
+      ['backgroundsOf', 'boostLines', 'centerline', 'centerlineToSvg', 'deblur', 'detectSymmetry', 'detectSymmetryAsync', 'edgeBlur', 'exactPalette', 'fitChain', 'isFlat', 'mapPoints', 'noiseLevel', 'oklab', 'parsePath', 'peakPalette', 'pointAt', 'presets', 'quantizePalette', 'serializePath', 'shadeLevel', 'smoothShading', 'sticker', 'stickerSvg', 'toSvg', 'trace', 'traceAsync', 'traceCenterline', 'traceInlay'].sort(),
     )
   })
   it('traces to shapes as data, largest first, sharing their edge exactly', () => {
@@ -101,11 +101,11 @@ describe('traceAsync (#239)', () => {
     const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += 20))
     try {
       const controller = new AbortController()
-      // Queued before the trace starts: it runs at the first hand-back, as a Cancel click would.
-      const timer = setTimeout(() => controller.abort(new Error('cancelled')), 0)
+      // Queued before the trace starts: it runs at the first hand-back, as a Cancel click or a worker's message would.
+      const timer = setImmediate(() => controller.abort(new Error('cancelled')))
       const seen: string[] = []
       await expect(traceAsync(image(), { signal: controller.signal, onProgress: (s) => seen.push(s.stage) })).rejects.toThrow('cancelled')
-      clearTimeout(timer)
+      clearImmediate(timer)
       expect(seen).toEqual(['palette'])
       // Not aborted, every step hands back and it still finishes with trace's result.
       const r = await traceAsync(image(), { preset: 'poster' })

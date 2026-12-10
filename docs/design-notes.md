@@ -1897,3 +1897,27 @@ session). On the four-stop fixture Poster goes from 1,351 nodes and 29 paths
 to 46 and 5, and the shade is 0.5 to 0.6 levels off in every look, from 2.6
 to 3.2. Nothing else in `npm run score` moves but the glossy icon's shade
 (1.7 to 1.2 in Logo); photos go from 9.09 to 9.07.
+
+**A stale trace stops (Dec 2026, #371).** The worker ran each trace straight
+through, and the client only replaced the request waiting behind it, so every
+slider change at the 3200 px cap waited out a whole stale trace: 9 to 30 s.
+`traceAsync` could be aborted, but only between stages, and on a 3200 × 2133
+photo (Node, this sandbox) its stages ran unbroken for up to 14.2 s (finding
+regions, Illustration; 6.9 s in Poster), 7.0 s (labelling), 5.7 s (smoothing
+before the palette) and 2.6 s (building Pixel's 89,000 shapes). Now the long
+loops are generators that pause every row or so (`packages/inlay/src/pause.ts`),
+and the synchronous `trace` runs the same generators straight through, so the
+answers are byte for byte the same. Fitting pauses every 32 edges instead of
+256. Aborted at moments spread through each trace, Poster, Illustration and
+Pixel on that photo and Illustration on a 3200 px drawing stopped in a median
+of 8 to 18 ms; the longest wait was 290 ms. The longest stretches left without
+a pause are a few tenths of a second each (faint shades, fringe splitting,
+same-shade joins, a pass of speck merging). A pause hands the thread back with
+`setImmediate` or a message to itself, not `setTimeout(0)`, which browsers hold
+to 4 ms after five nested calls: a third of each 12 ms slice. The worker runs
+traces and symmetry searches (`detectSymmetryAsync`, 5.8 s at 3200 px) with an
+abort signal; the client sends `cancel` when a newer trace supersedes one
+running (or any trace a symmetry search), resolves the stale request with null
+at once, and starts the newer one when the worker says it has stopped. A worker
+that hasn't within 500 ms (`STOP_GRACE`) is replaced, which costs its cached
+smoothing and deblurring, so that is the fallback, not the way.

@@ -20,6 +20,7 @@
 import { fitChain, isFlat, type Cubic } from './fit'
 import type { PathNode, Pt, Subpath } from './path'
 import { hypot2 } from './hypot'
+import { finish, type Pauses } from './pause'
 
 /** The ink's skeleton as fitted subpaths (open, or closed for a loop), and the stroke width measured from the ink. `thinned` is the skeleton, if already thinned; it is pruned in place. */
 export function skeletonStrokes(ink: Uint8Array, w: number, h: number, o: { tolerance: number; cornerAngle: number }, thinned?: Uint8Array): { subs: Subpath[]; measured: number } {
@@ -64,7 +65,13 @@ export function strokeWidthOf(skel: Uint8Array, ink: Uint8Array, w: number) {
  * a single pixel, which no stroke can be drawn along).
  */
 export function regionWidths(ink: Uint8Array, w: number, h: number, comp: Int32Array, m: number): { width: Float64Array; length: Float64Array; skel: Uint8Array } {
-  const skel = thin(ink, w, h)
+  return finish(regionWidthSteps(ink, w, h, comp, m))
+}
+
+/** `regionWidths` as steps, pausing after each round of thinning (see pause.ts). */
+export function* regionWidthSteps(ink: Uint8Array, w: number, h: number, comp: Int32Array, m: number): Pauses<{ width: Float64Array; length: Float64Array; skel: Uint8Array }> {
+  const skel = yield* thinSteps(ink, w, h)
+  yield
   const area = new Float64Array(m)
   const length = new Float64Array(m)
   for (let i = 0; i < ink.length; i++) {
@@ -142,6 +149,11 @@ for (let m = 0; m < 256; m++) {
 }
 
 export function thin(ink: Uint8Array, w: number, h: number): Uint8Array {
+  return finish(thinSteps(ink, w, h))
+}
+
+/** `thin` as steps, pausing after each round (see pause.ts). */
+function* thinSteps(ink: Uint8Array, w: number, h: number): Pauses<Uint8Array> {
   // Work on a copy with a blank one-pixel border, so no neighbour is off the edge.
   const W = w + 2
   const img = new Uint8Array(W * (h + 2))
@@ -166,6 +178,7 @@ export function thin(ink: Uint8Array, w: number, h: number): Uint8Array {
   let edge = live.filter((i) => mask(i) !== 255)
   // Done when both sub-passes in a row remove nothing.
   for (let round = 0, quiet = 0; quiet < 2 && edge.length; round++) {
+    yield
     const table = round % 2 ? ZS2 : ZS1
     gone.length = 0
     for (const i of edge) if (img[i] && table[mask(i)]) gone.push(i)
@@ -188,6 +201,7 @@ export function thin(ink: Uint8Array, w: number, h: number): Uint8Array {
   // line pixel then has exactly two neighbours.
   edge.sort((a, b) => a - b) // in raster order, so the result doesn't depend on how thinning went
   for (let changed = true; changed; ) {
+    yield
     changed = false
     for (const i of edge)
       if (img[i] && SPARE[mask(i)]) {

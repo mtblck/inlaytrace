@@ -56,14 +56,18 @@ type TraceStage = 'deblur' | 'palette' | 'label' | 'clean' | 'regions' | 'fit' |
 ```
 
 `trace` that can be stopped and reports progress: it gives the same result,
-but pauses between its stages (and every few hundred edges while fitting),
-calling `onProgress`. With `deblur` on there is a `'deblur'` stage first,
-which pauses after each sweep of its search: about a tenth of a second apart
+but pauses between its stages, and inside them every row or so of each pass
+over the image (and every few dozen edges while fitting), calling `onProgress`.
+On a 3200 px photo no stretch between pauses takes more than a few tenths of a
+second, so an abort lands within a few tens of milliseconds as a rule. With
+`deblur` on there is a `'deblur'` stage first, which pauses after each sweep of its search: about a tenth of a second apart
 on a megapixel image, and `done` there is an estimate. The last deblurred
 image is remembered, so the same pixels traced again report the stage once,
 already done. About every 12 ms it lets the thread get on with other
-work, so a page that traces on its main thread can keep responding, and a
-Cancel button can abort it. When `signal` aborts, it rejects at the next pause
+work (by `setImmediate` where there is one, else a message to itself, not
+`setTimeout`, which browsers slow down), so a page that traces on its main
+thread can keep responding, and a Cancel button, or a newer request posted to
+a worker, can abort it. When `signal` aborts, it rejects at the next pause
 with the signal's `reason` (an `Error` named `AbortError` when there is none),
 and it doesn't start at all on a signal that has already aborted. Bad input
 rejects with the error `trace` would throw. The centerline preset reports only
@@ -365,6 +369,18 @@ every order. Returns `[]` when there's almost nothing but background.
 The background is the most common color around the border (or transparency).
 Only candidates near the foreground's centroid are scored, since that's where
 any axis or center of a symmetric drawing lies.
+
+### `detectSymmetryAsync(rgba, width, height, options?)`
+
+```ts
+function detectSymmetryAsync(rgba: ArrayLike<number>, width: number, height: number, options?: SymmetryOptions & { signal?: AbortSignalLike }): Promise<Symmetry[]>
+```
+
+`detectSymmetry`, the same answer, but it lets the thread get on with other
+work about every 12 ms, as `traceAsync` does, and stops when `signal` aborts,
+rejecting with the signal's `reason` (an `Error` named `AbortError` when there
+is none). It takes seconds on a large image (about 6 s at 3200 × 3200), so a
+worker that may be asked for something newer meanwhile uses this one.
 
 ## Curves
 

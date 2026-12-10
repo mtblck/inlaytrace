@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { TraceClient } from './client'
+import { STOP_GRACE, TraceClient } from './client'
 import type { WorkerRequest } from './worker'
 
 let made: FakeWorker[]
@@ -49,9 +49,9 @@ describe('TraceClient', () => {
 
   it('keeps one waiting request per channel: a newer one supersedes it with null', async () => {
     const c = new TraceClient()
-    const first = trace(c) // in flight
-    const second = trace(c) // waiting
-    const third = trace(c) // replaces the second
+    const first = c.optimize('<svg/>') // in flight
+    const second = c.optimize('<svg/>') // waiting
+    const third = c.optimize('<svg/>') // replaces the second
     expect(await second).toBeNull()
     made[0].reply({ type: 'error', id: made[0].posted[0].id, message: 'x' })
     expect(await first).not.toBeNull()
@@ -61,13 +61,65 @@ describe('TraceClient', () => {
     expect(await third).toMatchObject({ id: made[0].posted[1].id })
   })
 
+  it('stops a running trace that a newer one supersedes, and starts the newer once the worker has stopped (#371)', async () => {
+    const c = new TraceClient()
+    const first = trace(c) // in flight
+    const second = trace(c)
+    // The stale one resolves null at once, and the worker is told to drop it.
+    expect(await first).toBeNull()
+    expect(made[0].posted.map((r) => [r.type, r.id])).toEqual([
+      ['trace', 1],
+      ['cancel', 1],
+    ])
+    // Its late answer is ignored; the newer trace starts on the same worker.
+    made[0].reply({ type: 'cancelled', id: 1 })
+    expect(kinds(made[0])).toEqual(['trace', 'cancel', 'trace'])
+    made[0].reply({ type: 'error', id: 2, message: 'x' })
+    expect(await second).toMatchObject({ id: 2 })
+    expect(made).toHaveLength(1)
+  })
+
+  it('a trace stops a running symmetry search, but not an optimize', async () => {
+    const c = new TraceClient()
+    const symmetry = c.symmetry(px, 1, 1)
+    void trace(c)
+    expect(await symmetry).toBeNull()
+    expect(kinds(made[0])).toEqual(['symmetry', 'cancel'])
+    made[0].reply({ type: 'cancelled', id: 1 })
+    expect(kinds(made[0])).toEqual(['symmetry', 'cancel', 'trace'])
+    const d = new TraceClient()
+    const optimize = d.optimize('<svg/>')
+    void trace(d)
+    expect(kinds(made[1])).toEqual(['optimize'])
+    made[1].reply({ type: 'optimized', id: 1, svg: '<svg/>' })
+    expect(await optimize).toMatchObject({ type: 'optimized' })
+  })
+
+  it('replaces a worker that hasn’t stopped within STOP_GRACE', async () => {
+    vi.useFakeTimers()
+    try {
+      const c = new TraceClient()
+      void trace(c)
+      const second = trace(c)
+      vi.advanceTimersByTime(STOP_GRACE)
+      expect(made[0].terminated).toBe(true)
+      expect(kinds(made[1])).toEqual(['trace'])
+      // The old worker's answer, if one still comes, settles nothing.
+      made[0].reply({ type: 'traced', id: 1, svg: '', ms: 0, smoothed: false, shaded: false })
+      made[1].reply({ type: 'error', id: made[1].posted[0].id, message: 'x' })
+      expect(await second).toMatchObject({ id: made[1].posted[0].id })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('runs traces before optimizes', () => {
     const c = new TraceClient()
-    void c.symmetry(px, 1, 1) // in flight
+    void c.blur(px, 1, 1) // in flight
     void c.optimize('<svg/>')
     void trace(c)
     made[0].reply({ type: 'error', id: made[0].posted[0].id, message: 'x' })
-    expect(kinds(made[0])).toEqual(['symmetry', 'trace'])
+    expect(kinds(made[0])).toEqual(['blur', 'trace'])
   })
 
   it('dispose resolves the in-flight and every waiting request with null, and clears the queue', async () => {

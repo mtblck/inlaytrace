@@ -29,23 +29,27 @@
  * peaks raised mean error from 9.9 to 15.3), so they use `quantizePalette`.
  */
 import { hypot3 } from './hypot'
+import { EVERY, finish, type Pauses } from './pause'
 export type Rgb = [number, number, number]
 
-export function peakPalette(
+/** `peakPalette`'s options. */
+export type PeakOptions = { minDistance?: number; minShare?: number; minDetail?: number; width?: number; minTint?: number; minFlat?: number; scale?: number }
+
+export function peakPalette(rgba: ArrayLike<number>, maxColors: number, options: PeakOptions = {}): string[] {
+  return finish(peakPaletteSteps(rgba, maxColors, options))
+}
+
+/** `peakPalette` as steps, pausing every few rows of each pass over the image (see pause.ts). */
+export function* peakPaletteSteps(
   rgba: ArrayLike<number>,
   maxColors: number,
-  {
-    minDistance = 0.07,
-    minShare = 0.002,
-    minDetail = 0.0005,
-    width,
-    minTint = 0.02,
-    minFlat = 0.001,
-    scale = 1,
-  }: { minDistance?: number; minShare?: number; minDetail?: number; width?: number; minTint?: number; minFlat?: number; scale?: number } = {},
-): string[] {
+  { minDistance = 0.07, minShare = 0.002, minDetail = 0.0005, width, minTint = 0.02, minFlat = 0.001, scale = 1 }: PeakOptions = {},
+): Pauses<string[]> {
   const bins = histogram(rgba)
-  for (let i = 0; i < rgba.length; i += 4) if (rgba[i + 3] >= 128) bins.add(i)
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (((i >> 2) & EVERY) === EVERY) yield
+    if (rgba[i + 3] >= 128) bins.add(i)
+  }
   const opaque = bins.total
   // A colour's weight is every pixel within half the distinct-colour distance
   // of it, not just its own bin. A flat colour is one bin either way, but a
@@ -53,14 +57,16 @@ export function peakPalette(
   // that are each too small: by its own bin alone the walk stopped at the
   // greys, and a photo of a grey ship with red and yellow details got 6
   // colours (black, white, greys and one blue) at any cap.
-  const flat = width ? flatBins(rgba, width) : null
+  const flat = width ? yield* flatBins(rgba, width) : null
   const reach = Math.max(1, Math.round(scale))
-  const solid = width ? solidBins(rgba, width, reach) : null
+  const solid = width ? yield* solidBins(rgba, width, reach) : null
   const items = bins.keys.map((key) => {
     const rgb = bins.mean(key)
     return { n: bins.n[key], flat: flat?.n[key] ?? 0, solid: solid?.n[key] ?? 0, rgb, lab: oklab(rgb), weight: 0, flatWeight: 0, solidWeight: 0, peak: true }
   })
+  yield
   weigh(items, minDistance / 2)
+  yield
 
   // Only local peaks are candidates (no nearby bin has more pixels), so a flat
   // colour is its own bin, not a neighbour that borrowed its weight; heaviest first.
@@ -118,13 +124,14 @@ export function peakPalette(
   // The flat pass skips the outer ring of pixels, so a small icon's share is measured inside it.
   const inner = width ? Math.min(opaque, Math.max(0, width - 2) * Math.max(0, rgba.length / 4 / width - 2)) : 0
   if (flat && flat.total >= FLAT_ART * inner && picked.length < maxColors)
-    picked.push(...closeFills(flat, opaque, picked, maxColors - picked.length, minDistance / 2, Math.max(minShare, CLOSE_MIN_SHARE)))
+    picked.push(...(yield* closeFills(flat, opaque, picked, maxColors - picked.length, minDistance / 2, Math.max(minShare, CLOSE_MIN_SHARE))))
   // And closer ones still, where each is a peak of its own (see CLOSER).
   if (flat && flat.total >= FLAT_ART * inner && picked.length < maxColors)
-    picked.push(...closeFills(flat, opaque, picked, maxColors - picked.length, CLOSER, Math.max(minShare, CLOSE_MIN_SHARE), minDistance / 2))
+    picked.push(...(yield* closeFills(flat, opaque, picked, maxColors - picked.length, CLOSER, Math.max(minShare, CLOSE_MIN_SHARE), minDistance / 2)))
   // And small ones, with the same valley (see SMALL_SHARE).
   if (flat && flat.total >= FLAT_ART * inner && picked.length < maxColors)
-    picked.push(...closeFills(flat, opaque, picked, maxColors - picked.length, minDistance / 2, SMALL_SHARE, minDistance / 2, true))
+    picked.push(...(yield* closeFills(flat, opaque, picked, maxColors - picked.length, minDistance / 2, SMALL_SHARE, minDistance / 2, true)))
+  yield
   if (flat && picked.length < maxColors) picked.push(...flatTints(flat, opaque, picked, maxColors - picked.length, minTint, minFlat))
   return picked.map((p) => toHex(p.rgb))
 }
@@ -199,7 +206,7 @@ type Histogram = ReturnType<typeof histogram>
  * when its four neighbours are within 8 of it in every channel: inside a fill,
  * never on an anti-aliased edge or in JPEG ringing.
  */
-function flatBins(rgba: ArrayLike<number>, w: number) {
+function* flatBins(rgba: ArrayLike<number>, w: number): Pauses<Histogram> {
   const h = Math.floor(rgba.length / 4 / w)
   const bins = histogram(rgba)
   // Each neighbouring pair compared once: whether a pixel is near the one to
@@ -207,12 +214,12 @@ function flatBins(rgba: ArrayLike<number>, w: number) {
   const near = new Uint8Array(w * h)
   const close = (i: number, j: number) =>
     rgba[i + 3] >= 128 && rgba[j + 3] >= 128 && Math.abs(rgba[i] - rgba[j]) <= 8 && Math.abs(rgba[i + 1] - rgba[j + 1]) <= 8 && Math.abs(rgba[i + 2] - rgba[j + 2]) <= 8
-  for (let y = 0; y < h; y++)
+  for (let y = 0; y < h; y++, yield)
     for (let x = 0; x < w; x++) {
       const p = y * w + x
       near[p] = (x < w - 1 && close(p * 4, p * 4 + 4) ? 1 : 0) | (y < h - 1 && close(p * 4, (p + w) * 4) ? 2 : 0)
     }
-  for (let y = 1; y < h - 1; y++)
+  for (let y = 1; y < h - 1; y++, yield)
     for (let x = 1; x < w - 1; x++) {
       const p = y * w + x
       if ((near[p] & 3) === 3 && near[p - 1] & 1 && near[p - w] & 2) bins.add(p * 4)
@@ -227,15 +234,18 @@ function flatBins(rgba: ArrayLike<number>, w: number) {
  * fill there (8 levels a channel), but a 1-2 px anti-aliased edge, a step of
  * a tenth or more from each side, is never solid.
  */
-function solidBins(rgba: ArrayLike<number>, w: number, reach: number) {
+function* solidBins(rgba: ArrayLike<number>, w: number, reach: number): Pauses<Histogram> {
   const h = Math.floor(rgba.length / 4 / w)
   const lab = new Float32Array(w * h * 3)
-  for (let p = 0; p < w * h; p++) oklabInto(rgba[p * 4], rgba[p * 4 + 1], rgba[p * 4 + 2], lab, p * 3)
+  for (let p = 0; p < w * h; p++) {
+    if ((p & EVERY) === EVERY) yield
+    oklabInto(rgba[p * 4], rgba[p * 4 + 1], rgba[p * 4 + 2], lab, p * 3)
+  }
   const step2 = SOLID_STEP * SOLID_STEP
   const near = (p: number, q: number) =>
     rgba[q * 4 + 3] >= 128 && (lab[p * 3] - lab[q * 3]) ** 2 + (lab[p * 3 + 1] - lab[q * 3 + 1]) ** 2 + (lab[p * 3 + 2] - lab[q * 3 + 2]) ** 2 <= step2
   const bins = histogram(rgba)
-  for (let y = reach; y < h - reach; y++)
+  for (let y = reach; y < h - reach; y++, yield)
     for (let x = reach; x < w - reach; x++) {
       const p = y * w + x
       if (rgba[p * 4 + 3] >= 128 && near(p, p - reach) && near(p, p + reach) && near(p, p - reach * w) && near(p, p + reach * w) && !ramp(x, y)) bins.add(p * 4)
@@ -380,7 +390,7 @@ const CLOSER = 0.02
  */
 const SMALL_SHARE = 0.0005
 
-function closeFills(flat: Histogram, opaque: number, picked: { lab: Rgb; rgb: Rgb }[], room: number, radius: number, minShare: number, wider = 0, apart = false) {
+function* closeFills(flat: Histogram, opaque: number, picked: { lab: Rgb; rgb: Rgb }[], room: number, radius: number, minShare: number, wider = 0, apart = false): Pauses<{ lab: Rgb; rgb: Rgb }[]> {
   // A closer round (see CLOSER) looks for ramps as far as the round before it did.
   const parted = wider > 0
   const bins = flat.keys.map((key) => {
@@ -391,6 +401,7 @@ function closeFills(flat: Histogram, opaque: number, picked: { lab: Rgb; rgb: Rg
   const passed = new Set<number>()
   // Each round adds a colour or passes a spot over, so `left` shrinks every round.
   while (out.length < room) {
+    yield
     const all = [...picked, ...out]
     // Pale ones are left to flatTints, which picks them closer still.
     const left = bins.filter((b) => !passed.has(b.key) && b.lab[0] < TINT_LIGHTNESS && all.every((p) => distance(p.lab, b.lab) > radius))
@@ -539,9 +550,15 @@ function lin(c: number) {
  * least 1 (so 0 or NaN gives one colour); fewer come back when the image has
  * fewer distinct colours, and none when every pixel is transparent.
  */
-export function quantizePalette(rgba: ArrayLike<number>, maxColors: number, { iterations = 16 }: { iterations?: number } = {}): string[] {
+export function quantizePalette(rgba: ArrayLike<number>, maxColors: number, options: { iterations?: number } = {}): string[] {
+  return finish(quantizePaletteSteps(rgba, maxColors, options))
+}
+
+/** `quantizePalette` as steps (see pause.ts). */
+export function* quantizePaletteSteps(rgba: ArrayLike<number>, maxColors: number, { iterations = 16 }: { iterations?: number } = {}): Pauses<string[]> {
   const bins = new Map<number, { n: number; r: number; g: number; b: number }>()
   for (let i = 0; i < rgba.length; i += 4) {
+    if (((i >> 2) & EVERY) === EVERY) yield
     if (rgba[i + 3] < 128) continue
     const key = ((rgba[i] >> 3) << 10) | ((rgba[i + 1] >> 3) << 5) | (rgba[i + 2] >> 3)
     const bin = bins.get(key)
@@ -565,6 +582,7 @@ export function quantizePalette(rgba: ArrayLike<number>, maxColors: number, { it
   const centres: Rgb[] = [points[0].lab]
   const nearest = points.map((p) => distance2(p.lab, centres[0]))
   while (centres.length < k) {
+    yield
     let best = 0
     let bestScore = -1
     points.forEach((p, i) => {
@@ -582,6 +600,7 @@ export function quantizePalette(rgba: ArrayLike<number>, maxColors: number, { it
   // Lloyd iterations, weighted by count.
   const assign = new Int32Array(points.length)
   for (let it = 0; it < iterations; it++) {
+    yield
     let moved = false
     points.forEach((p, i) => {
       let best = 0
@@ -641,8 +660,14 @@ export const toHex = (rgb: Rgb) => `#${rgb.map((c) => Math.round(c).toString(16)
  * rarest ones take their nearest kept colour when pixels are labelled.
  */
 export function exactPalette(rgba: ArrayLike<number>, maxColors: number): string[] {
+  return finish(exactPaletteSteps(rgba, maxColors))
+}
+
+/** `exactPalette` as steps (see pause.ts). */
+export function* exactPaletteSteps(rgba: ArrayLike<number>, maxColors: number): Pauses<string[]> {
   const counts = new Map<number, number>()
   for (let i = 0; i < rgba.length; i += 4) {
+    if (((i >> 2) & EVERY) === EVERY) yield
     if (rgba[i + 3] < 128) continue
     const key = (rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2]
     counts.set(key, (counts.get(key) ?? 0) + 1)

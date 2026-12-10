@@ -14,6 +14,7 @@
  * (radius 6, three passes at sigma 25) began to wash out lines in the hair.
  */
 import { hypot2 } from './hypot'
+import { finish, type Pauses } from './pause'
 
 /** Neighbourhood radius, px. */
 const RADIUS = 4
@@ -31,6 +32,11 @@ const PASSES = 3
  * given: lower keeps paler edges, and evens out less.
  */
 export function smoothShading(rgba: ArrayLike<number>, width: number, height: number, keep?: ArrayLike<number>, strength = SIGMA_COLOR): Uint8ClampedArray {
+  return finish(smoothSteps(rgba, width, height, keep, strength))
+}
+
+/** `smoothShading` as steps, pausing after every row (see pause.ts). */
+export function* smoothSteps(rgba: ArrayLike<number>, width: number, height: number, keep?: ArrayLike<number>, strength = SIGMA_COLOR): Pauses<Uint8ClampedArray> {
   const dxs: number[] = []
   const dys: number[] = []
   const ws: number[] = []
@@ -57,7 +63,7 @@ export function smoothShading(rgba: ArrayLike<number>, width: number, height: nu
       }
   for (let pass = 0; pass < PASSES; pass++) {
     const out = new Uint8ClampedArray(src)
-    for (let y = 0; y < height; y++)
+    for (let y = 0; y < height; y++, yield)
       for (let x = 0; x < width; x++) {
         const i = (y * width + x) * 4
         if (src[i + 3] < 128) continue
