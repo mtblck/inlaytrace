@@ -3,13 +3,13 @@
  * runTrace), so a change to the option mapping that breaks a preset fails
  * here rather than in the browser.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import { runTrace } from './run'
 import { PRESETS, canOwnColors, gradientsOn, ownPaletteOf, settingsFor, smoothingOn, toTraceOptions, type TraceOptions } from './presets'
 import { parseTrace } from '../lib/svg'
 import { inksOf } from '../lib/doc'
 import { checkSettings } from '../lib/session'
-import { peakPalette } from 'inlaytrace'
+import { peakPalette, type ImageLike, type TraceOptions as PackageOptions } from 'inlaytrace'
 
 /** A 96×64 test card: background, a red disc, a blue bar, a dark outline, and noise. */
 function testCard() {
@@ -106,10 +106,10 @@ describe('exact shapes setting', () => {
     for (const p of PRESETS) {
       const on = p.id === 'logo' || p.id === 'illustration' || p.id === 'outline' || p.id === 'lineart'
       expect(settingsFor(p.id).exact).toBe(on)
-      expect(!!toTraceOptions(settingsFor(p.id)).shapes).toBe(on)
+      expect(!!toTraceOptions(settingsFor(p.id)).exactShapes).toBe(on)
       // Turned on by hand, Poster and Pixel art still don't use it.
-      expect(!!toTraceOptions({ ...settingsFor(p.id), exact: true }).shapes).toBe(on)
-      expect(toTraceOptions({ ...settingsFor(p.id), exact: false }).shapes).toBe(false)
+      expect(!!toTraceOptions({ ...settingsFor(p.id), exact: true }).exactShapes).toBe(on)
+      expect(toTraceOptions({ ...settingsFor(p.id), exact: false }).exactShapes).toBe(false)
     }
   })
 
@@ -128,14 +128,16 @@ describe('Outline art', () => {
   it('cuts every look but Poster out by default, so each edge is traced once and shared', () => {
     for (const p of PRESETS) {
       expect(settingsFor(p.id).shapes).toBe(p.id === 'photo' ? 'stacked' : 'cutout')
-      expect(!!toTraceOptions(settingsFor(p.id)).layers).toBe(p.id === 'photo')
+      expect(toTraceOptions(settingsFor(p.id)).shapes).toBe(p.id === 'photo' ? 'layers' : p.id === 'pixel' || p.id === 'lineart' || p.id === 'centerline' ? undefined : 'cutout')
+      // Only the package's own spelling: none of its deprecated ones.
+      expect(toTraceOptions(settingsFor(p.id))).not.toHaveProperty('layers')
     }
   })
 
   it('cuts every shape out to tile when Tiled, in the flat-art looks', () => {
     for (const id of ['logo', 'illustration', 'outline'] as const) {
-      expect(toTraceOptions(settingsFor(id)).wholeBackground).toBeUndefined()
-      expect(toTraceOptions({ ...settingsFor(id), shapes: 'tiled' })).toMatchObject({ layers: false, wholeBackground: false })
+      expect(toTraceOptions({ ...settingsFor(id), shapes: 'tiled' }).shapes).toBe('tiled')
+      expect(toTraceOptions({ ...settingsFor(id), shapes: 'tiled' })).not.toHaveProperty('wholeBackground')
     }
   })
 
@@ -326,5 +328,13 @@ describe('Gradients in Logo and Poster are left to the tracer until set by hand'
     expect(gradientsOn(settingsFor('illustration'), false)).toBe(true)
     expect(gradientsOn({ ...settingsFor('illustration'), gradients: false }, true)).toBe(false)
     expect(gradientsOn(settingsFor('lineart'), true)).toBe(false)
+  })
+})
+
+describe('the package API, as the browser sees it (#163)', () => {
+  it("takes the DOM's ImageData as it is, and the options the app sends", () => {
+    // Type-level: the package has no DOM types, so ImageData fits by its shape alone.
+    expectTypeOf<ImageData>().toExtend<ImageLike>()
+    expectTypeOf<ReturnType<typeof toTraceOptions>>().toExtend<PackageOptions>()
   })
 })

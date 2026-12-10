@@ -38,7 +38,7 @@ edge between two colors is traced once and shared by both shapes, so they fit
 together exactly, like inlaid wood: no gaps, no slivers when you recolor, cut
 or print one color at a time. A shape painted on another (a vein on a leaf, a
 logo on its background) is written whole underneath it, so no seam shows
-through; *Tiled* in the app, or `wholeBackground: false`, cuts every piece out
+through; *Tiled* in the app, or `shapes: 'tiled'`, cuts every piece out
 instead, with no overlaps.
 
 <p align="center">

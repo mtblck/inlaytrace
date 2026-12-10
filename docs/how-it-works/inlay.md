@@ -129,7 +129,7 @@ turning about its middle (or about the chain's end, which stays put so the
 edge is still shared), and the nodes beside it move to where the snapped lines
 meet.
 
-With `shapes` on, a closed chain (one neighbor all the way round) is first
+With `exactShapes` on, a closed chain (one neighbor all the way round) is first
 checked against exact shapes (`packages/inlay/src/shapes.ts`). The pixel
 region's area, centroid and second moments give the candidate directly: an
 ellipse with semi-axes a and b has variances a²/4 and b²/4 along its axes, a
@@ -148,8 +148,8 @@ turns left, which keeps diagonal neighbors as separate shapes. Holes are
 wound the opposite way, so the default fill rule cuts them. Each region is one
 `<path>`, largest first.
 
-Cut out (not `stacked`), each shape is then written whole under the shapes
-painted on it (`wholeBackground`, on in Logo, Illustration and Outline art).
+Cut out (`shapes: 'cutout'`, the default in Logo, Illustration and Outline
+art), each shape is then written whole under the shapes painted on it.
 Shapes are painted largest outline first, and each is painted on the neighbor
 it shares the most edge with among those painted before it. Its path is its
 own region plus everything painted on it, however deep, without the holes those
@@ -166,15 +166,15 @@ PerfectVector's benchmark (`npm run score:bench`) it took the mean match from
 98.61% to 98.83% and the still life from 97.72% to 98.51%, past PerfectVector's
 98.24%, with 12% smaller files ([ADR 0009](../adr/0009-shapes-whole-under-what-is-painted-on-them.md)).
 
-With `stacked` on (Illustration and Outline art by default), shapes become
-layers instead. Where the boundary between two shapes ends at a third, the
+With `shapes: 'layers'` (Poster's default, and *Stacked* in the app), shapes
+become layers instead. Where the boundary between two shapes ends at a third, the
 shape whose outline carries straight on is in front and the one whose outline
 turns there is behind. Each hidden run of a back shape's outline is completed
 as the circle or corner its visible part implies, or a smooth curve, and kept
 only if it stays under the shapes in front. Shapes are painted back to front.
 
 **Result:** neighboring shapes share the *same* fitted edge, with no gaps.
-A shape painted on another lies wholly on it; with `wholeBackground: false`
+A shape painted on another lies wholly on it; with `shapes: 'tiled'`
 every shape is cut out and they tile with no overlaps at all, which is what a
 cutter that cuts each piece on its own needs. A unit test traces a three-color
 image and checks the shapes' areas add up to the whole image to within 0.2%.

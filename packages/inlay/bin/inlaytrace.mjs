@@ -18,17 +18,17 @@ Writes to stdout without -o.
 
   -o, --output <file>     where to write the SVG
   -p, --preset <name>     ${Object.keys(presets).join(', ')} (default logo)
-  -c, --colors <n>        at most this many colours
-      --palette <list>    your own colours, comma-separated: '#111111,#e63946'
+  -c, --colors <n>        at most this many colors
+      --palette <list>    your own colors, comma-separated: '#111111,#e63946'
       --speckle <px>      merge regions smaller than this square
       --tolerance <px>    how far the outline may stray from the pixels
       --corner <deg>      turns sharper than this stay corners
-      --layers            shapes whole, in layers (--no-layers: cut out)
+      --shapes <mode>     color presets: cutout, tiled (no overlaps) or layers
       --exact-shapes      draw circles and rectangles exactly (--no-exact-shapes)
       --threshold <0-255> lineart and centerline: ink is darker than this
       --invert            lineart and centerline: light ink on a dark background
-      --deblur            colour presets: take the blur out of a soft image first
-      --grayscale         colour presets: greys only, --colors of them
+      --deblur            color presets: take the blur out of a soft image first
+      --grayscale         color presets: grays only, --colors of them
       --stroke-width <px> centerline: the stroke width
   -h, --help
   -v, --version`
@@ -44,7 +44,8 @@ const { values, positionals } = parseArgs({
     speckle: { type: 'string' },
     tolerance: { type: 'string' },
     corner: { type: 'string' },
-    layers: { type: 'boolean' },
+    shapes: { type: 'string' },
+    layers: { type: 'boolean' }, // before --shapes: --layers is --shapes layers, --no-layers --shapes cutout
     'exact-shapes': { type: 'boolean' },
     threshold: { type: 'string' },
     invert: { type: 'boolean' },
@@ -84,16 +85,17 @@ const options = {
   speckle: num('speckle', values.speckle),
   tolerance: num('tolerance', values.tolerance),
   cornerAngle: num('corner', values.corner),
-  layers: values.layers,
-  shapes: values['exact-shapes'],
+  shapes: values.shapes ?? (values.layers === undefined ? undefined : values.layers ? 'layers' : 'cutout'),
+  exactShapes: values['exact-shapes'],
   threshold: values.threshold === undefined ? undefined : values.threshold === 'auto' ? 'auto' : num('threshold', values.threshold),
   invert: values.invert,
   deblur: values.deblur,
   grayscale: values.grayscale,
   strokeWidth: num('stroke-width', values['stroke-width']),
 }
+if (options.shapes !== undefined && !['cutout', 'tiled', 'layers'].includes(options.shapes)) fail(`--shapes is cutout, tiled or layers, not "${options.shapes}"`)
 if (options.preset && !(options.preset in presets)) fail(`no preset "${options.preset}". Use one of: ${Object.keys(presets).join(', ')}`)
-for (const c of options.palette ?? []) if (!/^#[0-9a-f]{6}$/.test(c)) fail(`--palette colours are #rrggbb, not "${c}"`)
+for (const c of options.palette ?? []) if (!/^#[0-9a-f]{6}$/.test(c)) fail(`--palette colors are #rrggbb, not "${c}"`)
 
 const [input] = positionals
 let bytes

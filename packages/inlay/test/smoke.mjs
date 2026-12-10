@@ -30,6 +30,9 @@ assert.ok(nodes >= 4 && nodes <= 8, `the disc is ${nodes} nodes`)
 // The preset form (0.4): the same Logo trace from { data, width, height }.
 const viaPreset = trace({ data: rgba, width: w, height: h }, { preset: 'logo', speckle: 4 })
 assert.equal(viaPreset.paths.length, 2, 'the preset form traces the same two shapes')
+// ImageData as a browser gives it (0.17): a Uint8ClampedArray, and options in their 0.17 spelling.
+const imageData = { data: new Uint8ClampedArray(rgba), width: w, height: h, colorSpace: 'srgb' }
+assert.equal(toSvg(trace(imageData, { preset: 'logo', speckle: 4, shapes: 'tiled', exactShapes: true })), toSvg(trace({ data: rgba, width: w, height: h }, { preset: 'logo', speckle: 4, wholeBackground: false, shapes: true })), 'ImageData and the new option names trace as before')
 const svg = toSvg(result)
 assert.match(svg, /^<svg [^>]*viewBox="0 0 64 64"/)
 console.log(`  smoke ok: ${result.paths.length} shapes, the disc in ${nodes} nodes, ${svg.length} bytes of SVG`)
@@ -73,6 +76,10 @@ console.log(`  smoke ok: ${result.paths.length} shapes, the disc in ${nodes} nod
   execFileSync(process.execPath, [bin, join(dir, 'disc.png'), '-o', join(dir, 'disc.svg'), '--speckle', '4'], { stdio: 'pipe' })
   const out = readFileSync(join(dir, 'disc.svg'), 'utf8')
   assert.equal(out, toSvg(trace({ data: rgba, width: w, height: h }, { speckle: 4 })), 'the CLI writes the same SVG as trace()')
+  for (const [flags, options] of [[['--shapes', 'tiled', '--no-exact-shapes'], { shapes: 'tiled', exactShapes: false }], [['--layers'], { shapes: 'layers' }]]) {
+    const o = execFileSync(process.execPath, [bin, join(dir, 'disc.png'), '--speckle', '4', ...flags], { encoding: 'utf8' })
+    assert.equal(o, toSvg(trace({ data: rgba, width: w, height: h }, { speckle: 4, ...options })), `the CLI's ${flags.join(' ')}`)
+  }
   const help = execFileSync(process.execPath, [bin, '--help'], { encoding: 'utf8' })
   assert.match(help, /Usage: inlaytrace <image>/)
   console.log('  smoke ok: the CLI traced a PNG to the same SVG')

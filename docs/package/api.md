@@ -12,14 +12,22 @@ Everything `inlaytrace` exports. Types are TypeScript.
 
 ```ts
 function trace(image: ImageLike, options?: TraceOptions): InlayResult
-type ImageLike = { data: ArrayLike<number>; width: number; height: number } // ImageData, or sharp's raw data with its info's size
+type ImageLike = { readonly data: ArrayLike<number>; readonly width: number; readonly height: number }
 ```
+
+`image` is a browser's or a Worker's `ImageData` as it is (from a canvas's
+`getImageData`), or any `{ data, width, height }` whose `data` is the RGBA
+bytes: a `Uint8ClampedArray`, `Uint8Array`, Node `Buffer` or a plain array.
+With sharp, that is `{ data, width: info.width, height: info.height }` from
+`.ensureAlpha().raw()`. The package has no DOM types: `ImageData` fits by its
+shape.
 
 Traces RGBA pixels (4 bytes a pixel, row by row) into filled shapes that share
 their edges exactly, or with the `centerline` preset into strokes. The preset
 (default `logo`) picks the palette, any steps before tracing and every
 default; any option given overrides it. See [Options](options.md). Throws on
-an unknown preset, on a `width` or `height` that isn't a whole number of at
+an `image` that isn't an object with array-like `data`, on an unknown preset,
+on a `shapes` that isn't `'cutout'`, `'tiled'`, `'layers'` or a boolean, on a `width` or `height` that isn't a whole number of at
 least 1 (also in the 0.3 form), on a `scale` that isn't a number above 0, when
 `data` is shorter than `width × height × 4`, and on a `palette`
 or `merge` color that isn't hex (`'#rrggbb'` or `'#rgb'`, any case; `'red'` is
@@ -110,13 +118,16 @@ type PresetName = 'logo' | 'illustration' | 'outline' | 'lineart' | 'centerline'
 ```
 
 Each preset's defaults (`colors`, `speckle`, `tolerance`, `cornerAngle`,
-`shapes`, `layers`, `strokes`, `gradients`, `closeGaps`, `threshold`) and its
-`kind`: `'colour'`, `'ink'` or `'centerline'`. Read-only; to change one, pass
-the option to `trace`.
+`exactShapes`, `shapes`, `strokes`, `gradients`, `closeGaps`, `threshold`) and its
+`kind`: `'colour'`, `'ink'` or `'centerline'`. `shapes` is `'cutout'` or
+`'layers'` (Poster), and left out where it does nothing (Pixel art, the ink
+presets). Read-only; to change one, pass the option to `trace`. Before 0.17
+`shapes` here was what `exactShapes` is; `layers` is still there, deprecated. If you spread a preset into your options (`{ ...presets.logo, … }`), it now carries a `shapes` mode, which wins over `layers` and `wholeBackground`: set `shapes` instead.
 
 ### Types
 
 ```ts
+// The result types 1.0 keeps (#163). Text found in an image stays in the app: it adds nothing here.
 type InlayResult = { width: number; height: number; paths: InlayPath[]; measuredWidth?: number; smoothed?: boolean; shaded?: boolean } // measuredWidth: centerline only, the stroke width measured from the ink; smoothed: true when the image was smoothed first
 type InlayPath = { d: string; fill: string; stroke?: number; gradient?: Gradient } // absolute M/L/C/Z, nonzero fill; largest first. With `strokes`, lines come last: `stroke` is their width, `fill` their colour, unfilled. With `gradients`, a shaded shape has `gradient`, and `fill` is its average colour
 
@@ -136,9 +147,8 @@ type TraceOptions = {
   tolerance?: number
   cornerAngle?: number
   smoothing?: number
-  shapes?: boolean
-  layers?: boolean
-  wholeBackground?: boolean // logo, illustration, outline, cut out: each shape whole under the shapes painted on it; on unless false (false: every shape cut out, tiling)
+  shapes?: ShapeMode // color presets: how shapes lie on one another; 'cutout' but in Poster ('layers'). See Options
+  exactShapes?: boolean // circles, ellipses, rectangles and regular polygons drawn exactly
   strokes?: boolean
   gradients?: boolean // left out: illustration and outline always; logo and poster when the image has soft shading
   closeGaps?: boolean
@@ -150,8 +160,12 @@ type TraceOptions = {
   deblur?: boolean
   smoothShading?: boolean // left out: on by itself for a noisy image (logo, illustration, outline)
   keepOutlines?: boolean
-  grayscale?: boolean // greys only, `colors` of them
+  grayscale?: boolean // grays only, `colors` of them
 }
+type ShapeMode = 'cutout' | 'tiled' | 'layers'
+
+// Deprecated since 0.17, still accepted: `shapes: true | false` (now `exactShapes`), `layers` (now `shapes: 'layers'`
+// or `'cutout'`) and `wholeBackground` (false is now `shapes: 'tiled'`). A `shapes` mode wins over the last two.
 
 // The deprecated 0.3 form's options
 type InlayOptions = FitOptions & {

@@ -70,7 +70,7 @@ GIF and TIFF go through [sharp](https://sharp.pixelplumbing.com/) when it's
 installed beside inlaytrace (`npm install sharp`); without it the command says
 so. Without `-o`, the SVG goes to stdout. The flags follow the options below:
 `--preset`, `--colors`, `--palette '#111111,#e63946'`, `--speckle`,
-`--tolerance`, `--corner`, `--grayscale`, `--deblur`, `--layers` / `--no-layers`, `--exact-shapes` /
+`--tolerance`, `--corner`, `--grayscale`, `--deblur`, `--shapes cutout|tiled|layers`, `--exact-shapes` /
 `--no-exact-shapes`, `--threshold`, `--invert` and `--stroke-width`.
 `npx inlaytrace --help` lists them.
 
@@ -82,7 +82,7 @@ the fitting the Inlay app uses for it:
 | Preset | For |
 | --- | --- |
 | `logo` (the default) | Few flat colors, crisp corners, shapes cut out along shared edges |
-| `illustration` | More colors, smooth curves, layered shapes, soft shading as gradients |
+| `illustration` | More colors, smooth curves, shapes cut out along shared edges, soft shading as gradients |
 | `outline` | Illustration with its drawn outlines as stroked lines |
 | `lineart` | Ink drawings and scans: one ink, only the ink drawn |
 | `centerline` | Single strokes down the ink's middle, for plotters and engraving |
@@ -118,8 +118,8 @@ Each `d` is absolute `M`/`L`/`C`/`Z` path data, filled with the default nonzero
 rule (holes are wound the other way). Neighboring shapes share their edges
 exactly, so they fit with no gaps: you can recolor, remove or cut any of them
 separately. A shape painted on another is written whole beneath it, so removing
-the top one shows the one under it; `wholeBackground: false` cuts every shape
-out to tile with no overlaps.
+the top one shows the one under it; `shapes: 'tiled'` cuts every shape out to
+tile with no overlaps, and `shapes: 'layers'` stacks them, as Poster does.
 
 `toSvg(result)` wraps them in an `<svg>` with a `viewBox`. For smaller files,
 run that through [SVGO](https://svgo.dev/).

@@ -4,7 +4,7 @@ A raster-to-vector tracer whose shapes **share their edges exactly**, like
 inlaid wood: every boundary between two colors is traced and fitted once and
 used by both neighbors, so shapes never gap. Two shapes either meet along one
 shared edge or one is painted on the other, which runs on whole underneath, so
-no seam shows through (`wholeBackground: false` cuts every piece out to tile
+no seam shows through (`shapes: 'tiled'` cuts every piece out to tile
 instead). Straight edges come out
 as single lines, corners as single sharp points, and round things as smooth
 curves. Pixel art keeps its exact staircase.
@@ -41,7 +41,7 @@ says what counts as what.
 ```ts
 import { trace, toSvg } from 'inlaytrace'
 
-// Anything shaped like ImageData: { data: RGBA bytes, width, height }
+// A canvas's ImageData as it is, or anything shaped like it: { data: RGBA bytes, width, height }
 const result = trace(image, { preset: 'logo' })
 
 result.paths // [{ d: 'M…Z', fill: '#rrggbb' }, …] largest first, nonzero fill;
@@ -74,7 +74,7 @@ PNGs need nothing else. For JPEG, WebP, GIF or TIFF, install
 
 Any option overrides the preset: `colors`, `palette` (your own colors, as
 `#rrggbb`, or `#rgb`; anything else throws), `merge` (`{ '#from': '#into' }`), `speckle`, `tolerance`,
-`cornerAngle`, `layers`, `shapes`, `strokes`, `gradients`, `closeGaps`,
+`cornerAngle`, `shapes` (`'cutout'`, `'tiled'` or `'layers'`), `exactShapes`, `strokes`, `gradients`, `closeGaps`,
 `threshold`, `invert`, `linesOnly`, `strokeWidth`, `deblur`, `smoothShading`, `keepOutlines`, `grayscale` and
 `scale`. [Options](https://github.com/mtblck/inlaytrace/blob/main/docs/package/options.md)
 says what each does.
@@ -128,7 +128,7 @@ every export.
 ## Measured
 
 On a 640 px JPEG of a five-color badge, scored by rendering at 4× against the
-clean source art: 0.54% wrong pixels with 175 nodes with `shapes` on (0.70%
+clean source art: 0.54% wrong pixels with 175 nodes with `exactShapes` on (0.70%
 and 177 without), against 0.85% with 271 nodes for VTracer tracing each color
 on its own. At 2048 px it traces in about
 1.3 s (VTracer: 17.5 s, timed by hand). On pixel art both draw every pixel exactly; Inlay uses
