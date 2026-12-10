@@ -23,8 +23,10 @@ interface Props {
   schema?: Record<string, unknown>[]
   /** Where the header's app button goes: a use-case page's opens the guide set up for its job. */
   app?: string
+  /** Keep the page out of search (the 404): no canonical, and noindex. */
+  noindex?: boolean
 }
-const { title, description, floatingApp = false, mat = false, schema = [], app } = Astro.props
+const { title, description, floatingApp = false, mat = false, schema = [], app, noindex = false } = Astro.props
 const canonical = new URL(Astro.url.pathname, Astro.site).href
 /** The share card: the cutting-mat hero (public/og.png, 1200 × 630). */
 const image = new URL('/og.png', Astro.site).href
@@ -100,7 +102,7 @@ const FOOTER = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Inlay" />
     <meta property="og:title" content={title} />
@@ -114,6 +116,7 @@ const FOOTER = [
     {/* Data, not script: CSP's script-src doesn't apply to it, and check-hosting skips it. */}
     {structured.map((s) => <script type="application/ld+json" is:inline set:html={JSON.stringify(s)} />)}
     <meta name="color-scheme" content="light dark" />
+    {mat && <meta name="theme-color" content="#23443a" />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- The theme picked in the docs' menu (Starlight's key), before first paint. Its sha256 is in vercel.json's CSP. -->
@@ -129,6 +132,7 @@ const FOOTER = [
     <script is:inline src="/peepless.js" data-project="inlay" data-host="inlaytrace.com" data-routes="/ /app/* /docs/* /svg-editor/* /privacy/* /terms/* /cricut/* /laser-cutting/* /single-line-svg/* /screen-printing/* /blurry-logo-to-vector/* /compare/*" data-endpoint="/_mb/events" data-ignore-param="mb-ignore" defer></script>
   </head>
   <body>
+    <a class="skip" href="#main">Skip to content</a>
     <header class="top">
       <a class="wordmark" href="/" aria-label="Inlay, home">
         <!-- The mark from brand/mark-dark.svg; its square turns green on light pages (brand/mark.svg). -->
@@ -162,13 +166,23 @@ const FOOTER = [
       </div>
     </header>
 
-    <main>
+    <main id="main" tabindex="-1">
       <slot />
     </main>
+    {
+      mat && (
+        <aside class="last-sheet" aria-label="Start tracing">
+          <span class="reg tl" aria-hidden="true" />
+          <span class="reg tr" aria-hidden="true" />
+          <p>Image to SVG, ready to cut.</p>
+          <a class="button" href={app ?? GUIDED}>Start tracing</a>
+        </aside>
+      )
+    }
 
     <footer class="foot">
       <div class="foot-about">
-        <a class="wordmark" href="/">Inlay</a>
+        <a class="wordmark" href="/"><svg class="logo-mark" viewBox="0 0 128 128" aria-hidden="true"><path class="logo-mark-square" d="M0 0H128V56A72 72 0 0 0 56 128H0Z" /><path d="M128 56V128H56A72 72 0 0 1 128 56Z" fill="#f2c230" /></svg>Inlay</a>
         <p>Image to SVG in your browser, with shapes that fit together exactly. Free and open source.</p>
         <p class="foot-fine">MIT licensed. Made by <a href="https://mattblack.space">Matt Black</a>.</p>
       </div>
@@ -209,6 +223,8 @@ const FOOTER = [
       const float = document.querySelector<HTMLElement>('.float-app')
       const hero = document.querySelector('.hero .actions, .m-hero .actions')
       const foot = document.querySelector('footer.foot')
+      // The closing sheet has its own button: the floating one steps aside for it, as for the footer.
+      const last = document.querySelector('.last-sheet')
       if (float && hero && foot) {
         let pastHero = false
         let atFoot = false
@@ -218,10 +234,14 @@ const FOOTER = [
           pastHero = !e.isIntersecting && e.boundingClientRect.top < 0
           show()
         }).observe(hero)
-        new IntersectionObserver(([e]) => {
-          atFoot = e.isIntersecting
+        const ends = new Set<Element>()
+        const io = new IntersectionObserver((entries) => {
+          for (const e of entries) e.isIntersecting ? ends.add(e.target) : ends.delete(e.target)
+          atFoot = ends.size > 0
           show()
-        }).observe(foot)
+        })
+        io.observe(foot)
+        if (last) io.observe(last)
       }
     </script>
 

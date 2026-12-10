@@ -30,6 +30,24 @@ served by this site) are downloaded **from this site** the first time a step is
 used; the image is processed on your device and nothing about it is sent
 anywhere. The browser tests check that the steps contact no other site.
 
+## What the app contacts
+
+The site's privacy section shows this as a table; keep the two in step
+(`apps/site/src/components/Private.astro`).
+
+| What | Where | Carries your image? |
+| --- | --- | --- |
+| The app and the tracer, downloaded | inlaytrace.com | No |
+| The trace itself | this device (a Web Worker) | No |
+| Optional AI models, runtimes and fonts, downloaded once | inlaytrace.com | No |
+| Page views and daily counts, no cookies | inlaytrace.com, kept by Vercel and mattblack.space | No |
+| Any other site | blocked by the app's security policy (`connect-src 'self'`) | No |
+
+The counts go to this site's own address: Vercel Web Analytics answers under
+`/_vercel/insights/`, and `vercel.json` passes `/_mb/events` on to
+mattblack.space's counter. Links you choose to open (Ko-fi, GitHub) are
+ordinary links, not requests the app makes.
+
 ## What's kept in your browser
 
 So a reload or a closed tab doesn't lose work, the current session is kept in

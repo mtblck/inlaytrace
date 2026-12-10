@@ -4,19 +4,90 @@
  * AI in the tracer, the optional AI steps local, the app locked to its own
  * site. Every line is docs/features/privacy-and-security.md's; keep the two
  * in step.
+ *
+ * The network log lists everything the app contacts while you work (the
+ * app's CSP is connect-src 'self', vercel.json) and whether any of it carries
+ * your image. `trace` adds the airplane-mode demo (the landing page): a
+ * switch that replays the app's sample badge, Inlay's real 12 shapes over
+ * its 64 px pixels (src/data/sample.json), while "Your image sent" stays at
+ * 0 B. The switch is a demo: it doesn't touch the connection, and says so.
+ * Its script is scripts/airplane.ts, loaded by the landing page.
  */
+import sample from '../data/sample.json'
+
+interface Props {
+  /** Show the airplane-mode trace demo. */
+  trace?: boolean
+}
+const { trace = false } = Astro.props
+const size = sample.size
 ---
 
-<section class="private" aria-labelledby="private-title">
+<section class:list={['private', { 'private-trace': trace }]} aria-labelledby="private-title">
   <div class="private-head">
     <h2 id="private-title">Your image never leaves your device.</h2>
     <p class="sub">Not for tracing, not for AI, not for storage. The hosted tracers upload your picture to their servers. Inlay never sends it anywhere.</p>
   </div>
+  {
+    trace && (
+      <figure class="air" aria-labelledby="air-cap">
+        <div class="air-switch">
+          <button class="switch" type="button" role="switch" aria-checked="false" id="air" aria-label="Airplane mode" aria-describedby="air-note" />
+          <label id="air-label" for="air">Airplane mode</label>
+          <p id="air-note">A demo: it doesn't touch your connection. After your first visit, the real app traces the same way with Wi-Fi off.</p>
+        </div>
+        <div class="air-top">
+          <span id="air-mode">Online</span>
+          <span>badge.jpg · 640 px</span>
+        </div>
+        <div class="air-stage" id="air-stage" role="button" tabindex="0" aria-label="Trace again">
+          <img src={sample.coarse} alt="" width="64" height="64" />
+          <svg viewBox={`0 0 ${size} ${size}`} aria-hidden="true" id="air-badge">
+            {sample.inlay.map((p) => (
+              <path d={p.d} fill={p.fill} pathLength="1" />
+            ))}
+          </svg>
+          <span class="air-hint">Trace again</span>
+        </div>
+        <dl class="air-meter">
+          <div>
+            <dt>Shapes</dt>
+            <dd id="air-shapes">{sample.inlay.length}</dd>
+          </div>
+          <div>
+            <dt>Nodes</dt>
+            <dd id="air-nodes">{sample.nodes.inlay}</dd>
+          </div>
+          <div>
+            <dt>Your image sent</dt>
+            <dd class="zero">0 B</dd>
+          </div>
+        </dl>
+        <figcaption id="air-cap">The app's sample badge, traced by Inlay. Real output, replayed.</figcaption>
+      </figure>
+    )
+  }
   <ul class="private-points">
     <li><strong>Traced in your browser</strong>No upload and no server step. After your first visit it even works offline: try it with Wi-Fi off.</li>
     <li><strong>No AI in the tracer</strong>Tracing, Remove blur and the curve fitting are plain geometry, and the code is open for anyone to read.</li>
     <li><strong>Optional AI stays on your device</strong>Background removal, 4× upscaling and reading text use open models (U²-Net, Real-ESRGAN, Tesseract), downloaded once from this site and run on your device. Nothing you trace trains anything.</li>
     <li><strong>Locked to its own site</strong>The app's security policy lets it talk only to inlaytrace.com, and our browser tests check the AI steps contact no other site.</li>
   </ul>
+  <div class="netlog">
+    <table>
+      <caption>Everything the app contacts while you work</caption>
+      <thead>
+        <tr><th scope="col">What</th><th scope="col">Where</th><th scope="col">Your image?</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>The app and the tracer, downloaded</td><td>inlaytrace.com</td><td class="no">no</td></tr>
+        <tr><td>The trace itself</td><td>this device</td><td class="no">no</td></tr>
+        <tr><td>Optional AI models and fonts, downloaded once</td><td>inlaytrace.com</td><td class="no">no</td></tr>
+        <tr><td>Page views and daily counts, no cookies</td><td>inlaytrace.com, kept by Vercel and mattblack.space</td><td class="no">no</td></tr>
+        <tr><td>Any other site</td><td>blocked by the app's security policy</td><td class="no">no</td></tr>
+      </tbody>
+    </table>
+    <p class="netlog-total"><span>Requests carrying your image</span><strong>0</strong></p>
+  </div>
   <p class="fine">We count visits and finished actions (traces, downloads and so on) as daily totals, with no cookies and nothing about your images. <a href="/privacy/">Privacy policy</a></p>
 </section>

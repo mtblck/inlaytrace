@@ -18,5 +18,5 @@ const view = `${s.box.x - pad} ${s.box.y - pad} ${s.box.width + pad * 2} ${s.box
 <svg class={className} viewBox={view} role="img" aria-label="A roller skater traced by Inlay as a sticker: a white backing around the art, with a magenta cut line">
   <path d={s.backing.d} fill={s.backing.fill} />
   {s.art.map((p) => <path d={p.d} fill={p.fill} />)}
-  {s.cutLine && <path d={s.cutLine} fill="none" stroke="#ec008c" stroke-width="2" vector-effect="non-scaling-stroke" />}
+  {s.cutLine && <path class="cut-line" d={s.cutLine} fill="none" stroke="#ec008c" stroke-width="2" vector-effect="non-scaling-stroke" pathLength="1" />}
 </svg>

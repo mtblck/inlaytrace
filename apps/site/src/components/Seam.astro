@@ -6,7 +6,7 @@
  */
 ---
 
-<div class="seam">
+<div class="seam" id="seam">
   <div class="seam-text">
     <h2>Most tracers draw every edge twice.</h2>
     <p>
@@ -18,7 +18,7 @@
     <svg viewBox="0 0 300 180" role="img" aria-label="Two shapes, each with its own outline, a sliver of white between them">
       <rect width="300" height="180" fill="#fff" />
       <path d="M20 160 L120 30 L150 70 Z" fill="#c4532a" />
-      <path d="M158 74 L124 28 L210 20 L280 160 L28 162 Z" fill="#23443a" />
+      <path class="seam-apart" d="M158 74 L124 28 L210 20 L280 160 L28 162 Z" fill="#23443a" />
     </svg>
     <figcaption><strong>Traced twice</strong>Two copies of the edge, with room to disagree (exaggerated here).</figcaption>
   </figure>
@@ -27,7 +27,7 @@
       <rect width="300" height="180" fill="#fff" />
       <path d="M20 160 L120 30 L154 72 Z" fill="#c4532a" />
       <path d="M154 72 L120 30 L210 20 L280 160 L20 160 Z" fill="#23443a" />
-      <path d="M154 72 L120 30" stroke="#f2c230" stroke-width="4" fill="none" />
+      <path class="seam-edge" d="M154 72 L120 30" stroke="#f2c230" stroke-width="4" fill="none" pathLength="1" />
       <circle cx="154" cy="72" r="6" fill="#f2c230" /><circle cx="120" cy="30" r="6" fill="#f2c230" />
     </svg>
     <figcaption><strong>Traced once, by Inlay</strong>One edge, shared by both shapes.</figcaption>

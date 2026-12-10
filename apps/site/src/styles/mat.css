@@ -122,6 +122,23 @@
 .m-hero .alt {
   color: var(--text);
 }
+/* The hero's echo of the privacy section's meter: a status readout. */
+.m-hero .sent {
+  display: inline-flex;
+  gap: 12px;
+  align-items: baseline;
+  margin: 10px 0 0;
+  padding: 6px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 2px;
+  font: 500 0.84rem 'JetBrains Mono Variable', ui-monospace, monospace;
+  color: var(--text-soft);
+}
+.m-hero .sent b {
+  color: var(--mark);
+  font-size: 1.1rem;
+  font-weight: 750;
+}
 /* A print-then-cut sheet on the mat: registration marks in three corners, the sticker on it. */
 .sheet {
   position: relative;
@@ -708,9 +725,11 @@
 }
 
 /* ---- Privacy -------------------------------------------------------------------- */
+/* The promise, the network log beside it, and on the landing page the airplane-mode demo (components/Private.astro). */
 .private {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-areas: 'head points' 'log points' 'fine fine';
   gap: 24px 56px;
   margin-block: 0 96px;
   padding: 36px;
@@ -718,9 +737,14 @@
   border-radius: 4px;
   background: var(--sunk);
 }
+.private-head {
+  grid-area: head;
+}
 .private-points {
+  grid-area: points;
   display: grid;
   grid-template-columns: 1fr 1fr;
+  align-content: start;
   gap: 20px 28px;
   margin: 0;
   padding: 0;
@@ -734,17 +758,216 @@
   font-size: 1.05rem;
 }
 .private .fine {
-  grid-column: 1 / -1;
+  grid-area: fine;
   margin: 0;
 }
+.private-trace {
+  grid-template-areas: 'head head' 'air points' 'air log' 'fine fine';
+  grid-template-rows: auto auto 1fr auto;
+}
+.private-trace .private-head {
+  max-width: 44em;
+}
+
+/* Airplane mode: a demo switch replays the badge's real trace while nothing is sent. */
+.air {
+  grid-area: air;
+  align-self: start;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  margin: 0;
+  padding: 18px;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 4px;
+  box-shadow: 0 24px 40px rgb(0 0 0 / 0.3);
+}
+.air-switch {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  align-items: center;
+}
+.air-switch label {
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-stretch: 105%;
+  cursor: pointer;
+}
+.air-switch p {
+  grid-column: 2;
+  margin: 0;
+  color: #b9c4be;
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+.switch {
+  grid-row: span 2;
+  position: relative;
+  width: 64px;
+  height: 38px;
+  padding: 0;
+  border: 2px solid var(--paper);
+  border-radius: 999px;
+  background: #3a4842;
+  cursor: pointer;
+  transition:
+    background-color 0.18s,
+    transform 0.3s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--paper);
+  transition:
+    transform 0.3s cubic-bezier(0.3, 1.4, 0.5, 1),
+    box-shadow 0.2s;
+}
+.switch[aria-checked='true'] {
+  background: var(--mark);
+}
+.switch[aria-checked='true']::after {
+  transform: translateX(26px);
+  background: var(--ink);
+}
+.switch:hover {
+  transform: scale(1.05);
+}
+.switch:hover::after {
+  box-shadow: 0 0 0 7px rgb(245 246 242 / 0.18);
+}
+.switch:focus-visible {
+  outline: 3px solid var(--mark);
+  outline-offset: 3px;
+}
+.air-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid #3a4842;
+  color: #b9c4be;
+  font: 500 0.78rem 'JetBrains Mono Variable', ui-monospace, monospace;
+}
+.air-top span {
+  white-space: nowrap;
+}
+.air-top .on {
+  color: var(--mark);
+}
+.air-stage {
+  position: relative;
+  aspect-ratio: 1;
+  background: #0e1512;
+  cursor: pointer;
+}
+.air-stage:focus-visible {
+  outline: 3px solid var(--mark);
+  outline-offset: 3px;
+}
+.air-stage img,
+.air-stage svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.air-stage img {
+  image-rendering: pixelated;
+  opacity: 0;
+  transition: opacity 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+/* Rendered finished; the script turns on .tracing to play the trace. */
+.air-stage.tracing:not(.done) img {
+  opacity: 1;
+}
+.air-stage.tracing svg path {
+  fill-opacity: 0;
+  stroke: var(--mark);
+  /* Viewbox units (640 wide): pathLength is ignored under non-scaling-stroke, so the line draws in at this width. */
+  stroke-width: 6;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition:
+    stroke-dashoffset 0.5s cubic-bezier(0.2, 0.7, 0.2, 1),
+    fill-opacity 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.3s,
+    stroke-opacity 0.4s 0.5s;
+}
+.air-stage.tracing svg path.in {
+  stroke-dashoffset: 0;
+  fill-opacity: 1;
+  stroke-opacity: 0;
+}
+.air-hint {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 4px 8px;
+  background: rgb(14 21 18 / 0.85);
+  color: var(--paper);
+  font: 500 0.74rem 'JetBrains Mono Variable', ui-monospace, monospace;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.air-stage:hover .air-hint {
+  background: var(--mark);
+  color: var(--ink);
+}
+.air-meter {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr;
+  gap: 1px;
+  margin: 0;
+  background: #3a4842;
+  border: 1px solid #3a4842;
+  font-family: 'JetBrains Mono Variable', ui-monospace, monospace;
+}
+.air-meter div {
+  padding: 8px 12px;
+  background: var(--ink);
+}
+.air-meter dt {
+  color: #b9c4be;
+  font-size: 0.74rem;
+}
+.air-meter dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.air-meter .zero {
+  color: var(--mark);
+  font-size: 2rem;
+  font-weight: 750;
+  line-height: 1.1;
+}
+.air figcaption {
+  color: #b9c4be;
+  font-size: 0.82rem;
+}
 @media (max-width: 860px) {
-  .private {
+  .private,
+  .private-trace {
     grid-template-columns: 1fr;
+    grid-template-areas: 'head' 'air' 'points' 'log' 'fine';
+    grid-template-rows: none;
     padding: 22px;
     margin-bottom: 64px;
   }
   .private-points {
     grid-template-columns: 1fr;
+  }
+  .air {
+    padding: 14px;
   }
 }
 
@@ -899,4 +1122,441 @@
     font-size: 1.35rem;
     margin-top: 36px;
   }
+}
+
+/* ---- Not found (pages/404.astro) ------------------------------------------------- */
+.lost .kicker {
+  margin: 0 0 12px;
+  color: var(--mark);
+  font: 700 0.9rem 'JetBrains Mono Variable', ui-monospace, monospace;
+}
+.lost .sheet svg {
+  filter: none;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.lost-cut {
+  fill: none;
+  stroke: #ec008c;
+  stroke-width: 3;
+  stroke-dasharray: 10 8;
+  vector-effect: non-scaling-stroke;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lost-cut {
+    /* One 4 s lap, then still (WCAG 2.2.2: no motion past 5 s without a way to stop it). */
+    animation: lost-cut 4s ease-out 1;
+  }
+}
+@keyframes lost-cut {
+  to {
+    stroke-dashoffset: -180;
+  }
+}
+.lost .sheet text {
+  fill: #c9d0cc;
+  font: 800 72px 'Archivo Variable', system-ui, sans-serif;
+  letter-spacing: -0.03em;
+}
+
+/* ---- Hover: the cut line ----------------------------------------------------------- */
+/* Buttons lift and get a dashed magenta cut line around them, like the stickers; text links get a cut-line underline. */
+.mat-page .button {
+  transition:
+    transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 0.2s,
+    outline-color 0.2s,
+    background-color 0.2s;
+  outline: 2px dashed transparent;
+  outline-offset: 4px;
+}
+.mat-page .button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 16px rgb(0 0 0 / 0.28);
+  outline-color: #ff4fb3;
+}
+.mat-page .button:focus-visible {
+  outline: 3px dashed #ff4fb3;
+  outline-offset: 4px;
+}
+.mat-page .button:active {
+  transform: translateY(0);
+  box-shadow: none;
+}
+.mat-page main a:not(.button, .machine, .tipjar) {
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  transition:
+    text-underline-offset 0.2s,
+    text-decoration-color 0.2s;
+}
+.mat-page main a:not(.button, .machine, .tipjar):hover {
+  text-decoration-style: dashed;
+  text-decoration-color: #ff4fb3;
+  text-underline-offset: 6px;
+}
+.mat-page .copy {
+  padding: 0 10px;
+  border-radius: 4px;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    transform 0.15s;
+}
+.mat-page .copy:hover {
+  background: var(--mark);
+  color: var(--ink);
+}
+.mat-page .copy:active {
+  transform: scale(0.96);
+}
+.mat-page .machine {
+  transition:
+    transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1),
+    border-color 0.2s,
+    box-shadow 0.25s;
+}
+.mat-page .machine:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 24px rgb(0 0 0 / 0.3);
+}
+/* The logo's yellow corner turns a quarter, like a sheet squared on the mat. */
+.wordmark .logo-mark {
+  transition: transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.wordmark:hover .logo-mark {
+  transform: rotate(-90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mat-page .button:hover,
+  .mat-page .machine:hover {
+    transform: none;
+  }
+  .wordmark:hover .logo-mark {
+    transform: none;
+  }
+}
+
+/* ---- Skip link, tap targets, the closing sheet ------------------------------------- */
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 100;
+  padding: 10px 16px;
+  background: var(--mark);
+  color: var(--ink);
+  font-weight: 650;
+  border-radius: 4px;
+}
+.skip:focus {
+  top: 12px;
+}
+/* Footer and fine-print links reach 24 px tall. */
+/* Inline padding widens the hit area without changing how the text wraps. */
+.mat-page :is(.foot-cols a, .foot-fine a, .fine a, .band p > a) {
+  padding-block: 4px;
+}
+.foot-cols li + li {
+  margin-top: 2px;
+}
+/* The last thing on the mat: one more sheet, with the way in. */
+.last-sheet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 40px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 auto 64px;
+  max-width: 1072px;
+  width: calc(100% - 48px);
+  padding: 40px 44px;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 2px;
+  box-shadow: 0 24px 40px rgb(0 0 0 / 0.3);
+  transform: rotate(-0.6deg);
+  position: relative;
+}
+.last-sheet p {
+  margin: 0;
+  font-size: clamp(1.8rem, 4vw, 3rem);
+  font-weight: 820;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+.last-sheet .reg.tl {
+  left: 14px;
+  top: 14px;
+  width: 14px;
+  height: 14px;
+}
+.last-sheet .reg.tr {
+  right: 14px;
+  top: 14px;
+  width: 20px;
+  height: 20px;
+}
+.mat-page .last-sheet .button:hover {
+  outline-color: #ec008c;
+}
+/* The footer's top edge is the ruler again, closing the mat. */
+.mat-page .foot {
+  border-top: 0;
+  background-image: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 24px), repeating-linear-gradient(90deg, var(--text-soft) 0 1px, transparent 1px 120px);
+  background-size: 100% 6px, 100% 12px;
+  background-repeat: no-repeat;
+}
+@media (max-width: 860px) {
+  .last-sheet {
+    padding: 52px 28px 28px;
+    transform: none;
+  }
+}
+
+/* ---- Motion on the mat -------------------------------------------------------------- */
+/* The hero sticker's cut line draws itself once, as the cutter would follow it. */
+@media (prefers-reduced-motion: no-preference) {
+  /* pathLength is ignored under non-scaling-stroke, so the drawn line scales with the art instead (about the same width). */
+  .m-hero .cut-line {
+    vector-effect: none;
+    stroke-width: 3.2;
+    stroke-dasharray: 1;
+    animation: draw-line 1.4s 0.35s cubic-bezier(0.45, 0, 0.2, 1) both;
+  }
+  /* The seam diagram: the two copies close onto one edge as it comes into view (scripts/landing.ts adds .in). */
+  .seam.armed .seam-apart {
+    transform: translate(10px, -4px);
+    transition: transform 0.7s 0.2s cubic-bezier(0.3, 1.2, 0.5, 1);
+  }
+  .seam.armed.in .seam-apart {
+    transform: none;
+  }
+  .seam.armed .seam-edge {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    transition: stroke-dashoffset 0.6s 0.5s ease-out;
+  }
+  .seam.armed.in .seam-edge {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes draw-line {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+/* Between the landing page and a use page, the hero's sheet moves into the next one's place (wide screens; the opt-in is in Page.astro). */
+@media (min-width: 1041px) {
+  .m-hero > figure {
+    view-transition-name: hero-sheet;
+  }
+}
+/* The group's move is the browser's own (its default animation, which landing.css turns off for the rest). */
+::view-transition-group(hero-sheet) {
+  animation-name: revert;
+  animation-duration: 0.45s;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+/* The old sheet stays solid under the new one as it fades in, so the mat never shows through. */
+::view-transition-old(hero-sheet) {
+  animation: none;
+}
+::view-transition-new(hero-sheet) {
+  animation: sheet-in 0.3s ease-out both;
+}
+/* The header links, on both pages, swap at once, as before, instead of showing both copies while the sheet moves. */
+/* (Chromium doesn't match :not(:only-child) on these pseudos, so hide the old copy and bring it back when it's alone, going to the docs.) */
+::view-transition-old(site-links) {
+  display: none;
+}
+::view-transition-old(site-links):only-child {
+  display: block;
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- The proof sheet (Checked, not eyeballed) and the contacts spec sheet ----------- */
+.proof {
+  position: relative;
+  padding: 36px 28px 24px;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 2px;
+  box-shadow: 0 24px 40px rgb(0 0 0 / 0.3);
+  transform: rotate(1deg);
+}
+.proof .reg.tl {
+  left: 12px;
+  top: 12px;
+  width: 14px;
+  height: 14px;
+}
+.proof .reg.tr {
+  right: 12px;
+  top: 12px;
+  width: 18px;
+  height: 18px;
+}
+.proof-crops {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.proof-crops figure {
+  margin: 0;
+}
+.proof-crops svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  box-shadow: inset 0 0 0 1px #c9d0cc;
+}
+.proof-crops figcaption {
+  margin-top: 6px;
+  font: 500 0.8rem 'JetBrains Mono Variable', ui-monospace, monospace;
+  color: #3a4842;
+}
+.proof-crops figcaption b {
+  color: var(--ink);
+}
+.proof-note {
+  margin: 10px 0 0;
+  color: #3a4842;
+  font-size: 0.82rem;
+}
+.proof .stats {
+  margin-top: 18px;
+}
+.proof .stats div {
+  border-top-color: var(--ink);
+}
+.proof .stats dt,
+.proof .stats dd span {
+  color: #3a4842;
+}
+.proof .stats dd {
+  font-size: 2rem;
+}
+/* The network log, a spec sheet on the privacy panel: paper, the ruler along its top, and an
+   answer column for your image that only ever says no (components/Private.astro). */
+.netlog {
+  grid-area: log;
+  align-self: end;
+  position: relative;
+  padding-top: 14px;
+  border-radius: 2px;
+  background-color: var(--paper);
+  background-image: repeating-linear-gradient(90deg, #16201c 0 1px, transparent 1px 12px), repeating-linear-gradient(90deg, #16201c 0 1px, transparent 1px 60px);
+  background-size: 100% 5px, 100% 10px;
+  background-repeat: no-repeat;
+  color: var(--ink);
+  box-shadow: 0 18px 30px rgb(0 0 0 / 0.3);
+  font: 400 0.84rem/1.45 'JetBrains Mono Variable', ui-monospace, monospace;
+  font-variant-ligatures: none;
+}
+/* .private .netlog …: above the use pages' table rules (.mat-page table, tbody tr:first-child td). */
+.private .netlog table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+}
+.private .netlog caption {
+  padding: 10px 14px;
+  border-bottom: 1.5px solid #c9d0cc;
+  color: var(--ink);
+  font-weight: 600;
+  text-align: left;
+}
+.private .netlog th {
+  padding: 8px 14px;
+  border-bottom: 1px solid #c9d0cc;
+  color: #3a4842;
+  font-size: 0.76rem;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+.private .netlog tbody tr td {
+  padding: 8px 14px;
+  border-bottom: 1px solid #e2e6e3;
+  color: var(--ink);
+}
+.private .netlog tbody tr td.no {
+  color: #b8006d;
+  font-weight: 700;
+}
+.private .netlog tbody tr {
+  transition: background-color 0.2s;
+}
+.private .netlog tbody tr:hover {
+  background: rgb(236 0 140 / 0.06);
+}
+.netlog-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+  padding: 12px 14px;
+  border-top: 2px solid #ec008c;
+}
+.netlog-total strong {
+  color: #b8006d;
+  font-size: 2.2rem;
+  line-height: 1;
+}
+/* Phones: each row stacks what over where, with the answer on the right. */
+@media (max-width: 600px) {
+  .netlog {
+    font-size: 0.78rem;
+  }
+  .private .netlog thead {
+    display: none;
+  }
+  .private .netlog tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    border-bottom: 1px solid #e2e6e3;
+  }
+  .private .netlog tbody tr td {
+    border: 0;
+    padding: 0 12px;
+  }
+  .private .netlog tbody tr td:first-child {
+    padding-top: 8px;
+  }
+  .private .netlog tbody tr td:nth-child(2) {
+    grid-row: 2;
+    padding-bottom: 8px;
+    color: #3a4842;
+  }
+  .private .netlog tbody tr td.no {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    align-self: center;
+  }
+}
+
+/* ---- Phones: the floating button never covers the last of the page; code wraps --------- */
+@media (max-width: 860px) {
+  .mat-page:has(.float-app) .last-sheet {
+    margin-bottom: 96px;
+  }
+  .mat-page pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 0.8rem;
+  }
+}
+
+/* The skip link moves focus to main; main itself needs no ring. */
+main:focus {
+  outline: none;
 }

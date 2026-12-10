@@ -93,7 +93,7 @@ const dot = crop.w / 90
   <section class="notes" aria-labelledby="field-title">
     <h2 id="field-title">The tools people compare</h2>
     <p class="sub">Each tool's details come from its own site, checked October 17, 2026; some may have changed since.</p>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Comparison table, scrolls sideways">
       <table>
         <thead>
           <tr><th scope="col">Tool</th><th scope="col">Where it runs</th><th scope="col">Cost</th><th scope="col">Editing the result</th></tr>
@@ -127,7 +127,7 @@ const dot = crop.w / 90
       <button type="button" aria-pressed="false" aria-controls="trio-inlay">Inlay</button>
       <button type="button" aria-pressed="false" aria-controls="trio-vtracer">VTracer</button>
     </div>
-    <div class="trio" id="trio">
+    <div class="trio" id="trio" tabindex="0" role="region" aria-label="Close-ups, scroll sideways on phones">
       <figure id="trio-source">
         <svg viewBox={artView} role="img" aria-label="The clean source art"><Fragment set:html={art} /></svg>
         <figcaption><strong>The source art</strong><span>The clean art. Both tracers got it as a 640 px JPEG</span></figcaption>
@@ -151,7 +151,7 @@ const dot = crop.w / 90
     <table class="numbers">
       <caption>The whole badge, rendered at 4× and compared with the clean art</caption>
       <thead>
-        <tr><th scope="col"></th><th scope="col">Inlay</th><th scope="col">VTracer</th></tr>
+        <tr><th scope="col">Measure</th><th scope="col">Inlay</th><th scope="col">VTracer</th></tr>
       </thead>
       <tbody>
         <tr><th scope="row">Pixels wrong</th><td>{sample.wrongPct.inlay.toFixed(2)}%</td><td>{sample.wrongPct.percolour.toFixed(2)}%</td></tr>
