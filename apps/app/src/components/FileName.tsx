@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { fileTitle } from '../lib/image'
 
 const PencilIcon = () => (
@@ -14,8 +14,17 @@ const PencilIcon = () => (
  */
 export function FileName({ name, original, onRename }: { name: string; original: string; onRename: (title: string | null) => void }) {
   const [draft, setDraft] = useState<string | null>(null)
+  // Set once Enter or Escape has settled the edit, so the blur as the field goes doesn't settle it again.
+  const settled = useRef(false)
+  const start = () => {
+    settled.current = false
+    setDraft(name)
+  }
   const commit = () => {
-    if (draft === null) return
+    if (draft === null || settled.current) return
+    settled.current = true
+    // Unchanged: left as it is (a file's own name can hold what a typed one drops, such as a leading `-`).
+    if (draft === name) return setDraft(null)
     const next = fileTitle(draft)
     onRename(next === original ? null : next)
     setDraft(null)
@@ -36,6 +45,7 @@ export function FileName({ name, original, onRename }: { name: string; original:
           if (e.key === 'Enter') commit()
           else if (e.key === 'Escape') {
             e.stopPropagation()
+            settled.current = true
             setDraft(null)
           }
         }}
@@ -47,7 +57,7 @@ export function FileName({ name, original, onRename }: { name: string; original:
       className="group -mx-1 flex max-w-[calc(100%+0.5rem)] items-center gap-1.5 rounded-md px-1 text-left text-[13.5px] font-medium hover:bg-rule/40"
       aria-label={`Rename ${name}`}
       title="Rename: downloads are named after it"
-      onClick={() => setDraft(name)}
+      onClick={start}
     >
       <span className="truncate" data-file-name="">
         {name}
