@@ -44,7 +44,7 @@ import { findRoot, maxBy, minBy, pushAll } from './bulk'
 import { EVERY, finish, rows, spans, within, type Pauses } from './pause'
 
 export type InlayOptions = FitOptions & {
-  /** Regions smaller than speckle × speckle pixels are merged into their surroundings. */
+  /** Regions smaller than speckle × speckle pixels (times `scale`) are merged into their surroundings; in flat art, not one that stands out from them and is as long as that, or a dot a sixteenth of that area. */
   speckle: number
   /**
    * Pixel art: keep every pixel. No clean-up of single pixels, and no curve
@@ -108,9 +108,11 @@ export type InlayOptions = FitOptions & {
   strokes?: boolean
   /**
    * How many times the drawing was enlarged before tracing (an upscaled small
-   * image, or a full-size trace of one usually traced smaller). The widths
-   * `strokes` takes as lines (2.5–8 px) grow with it, and so do the gaps
-   * `closeGaps` closes. Default 1.
+   * image, or a full-size trace of one usually traced smaller). `speckle` and
+   * the clean-up's other sizes are in the image's own pixels and grow with it
+   * (`sizesAt`), as do the widths `strokes` takes as lines (2.5–8 px) and the
+   * gaps `closeGaps` closes; and whether it was saved without loss is judged
+   * as before it was enlarged. Default 1.
    */
   scale?: number
   /**
@@ -271,7 +273,7 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   // Edges placed between pixels, from their anti-aliasing, and not for photos. An image saved without loss
   // (judged before merged inks and lines relabel pixels) is read exactly; a JPEG more warily (see `edgePoints`).
   const clean = o.mode === 'palette' && !o.pixels && !o.photo
-  const exact = clean && lossless(rgba, labels, w, h, colors)
+  const exact = clean && lossless(rgba, labels, w, h, colors, o.scale)
   // The label each merged pixel had, for `ownShades`.
   let mergedFrom: Int32Array | null = null
   if (o.mode === 'palette' && o.merge) {
@@ -305,7 +307,10 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   const allLabs = o.mode === 'palette' ? colors.map((c, l) => (c && drawn[l] ? oklab(hexToRgb(c)) : null)) : undefined
   const labs = photo ? undefined : allLabs
   // Flat art: a small mark that stands out from what is around it is kept (see `standsOut`).
-  const marks: Marks | undefined = o.mode === 'palette' && !o.photo && !o.pixels ? { rgba, least: exact ? STAND_OUT : STAND_OUT_LOSSY } : undefined
+  // The clean-up's sizes, grown with the enlargement, and the speck size asked for (in the source's pixels) with them.
+  const sizes = sizesAt(o.scale)
+  const speck = Math.round(Math.max(0, o.speckle) * sizes.k) ** 2
+  const marks: Marks | undefined = o.mode === 'palette' && !o.photo && !o.pixels ? { rgba, least: exact ? STAND_OUT : STAND_OUT_LOSSY, sizes, labs: allLabs! } : undefined
   // A line labelled as dashes is joined up first, so it isn't cleaned away dash by dash. Not in a JPEG, whose
   // corner blends are as much its noise as a line's: there it cost the benchmark's badge 0.04 points.
   if (marks && exact) joinDashes(labels, w, h, rgba, colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null)))
@@ -316,13 +321,13 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   // Not photos: there it traded 2% less error for 5% more size (score:photos).
   if (!o.pixels && !(o.mode === 'palette' && o.photo)) joinDiagonals(labels, w, h, rgba, drawn)
   yield { stage: 'clean', done: 0.2 }
-  if (photo && allLabs) yield* within('clean', 0.2, keepGlints(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2, allLabs))
-  yield* within('clean', 0.3, mergeSpeckSteps(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2, allLabs, photo, marks))
+  if (photo && allLabs) yield* within('clean', 0.2, keepGlints(labels, w, h, speck, allLabs, sizes))
+  yield* within('clean', 0.3, mergeSpeckSteps(labels, w, h, speck, allLabs, photo, marks, sizes))
   stage('specks', labels, colors)
   // Joins can close off a pocket of paper too small to keep: specks again after.
-  if (o.mode === 'binary' && o.closeGaps && closeInkGaps(labels, w, h, o.scale)) yield* within('clean', 0.5, mergeSpeckSteps(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2))
+  if (o.mode === 'binary' && o.closeGaps && closeInkGaps(labels, w, h, o.scale)) yield* within('clean', 0.5, mergeSpeckSteps(labels, w, h, speck, undefined, false, undefined, sizes))
   yield { stage: 'clean', done: 0.6 }
-  if (labs && !o.pixels) yield* within('clean', 0.6, mergeSlivers(labels, w, h, labs, o.lines, marks))
+  if (labs && !o.pixels) yield* within('clean', 0.6, mergeSlivers(labels, w, h, labs, o.lines, marks, sizes))
   stage('slivers', labels, colors)
   yield { stage: 'clean', done: 0.8 }
   // A piece given the wrong one of two colours joins the region beside it that is the same shade.
@@ -1173,6 +1178,8 @@ function inkLevels(rgba: ArrayLike<number>, labels: Int32Array): [number, number
   return [level(counts[0], INK_LEVEL), level(counts[1], 0.5)]
 }
 
+/** How much further (px) an edge's blend reaches for each time a drawing was enlarged past its own size (`lossless`). */
+const ENLARGED_BLEND = 1.5
 /** The share of solid pixels within SOLID of their colour, from which an image counts as saved without loss. */
 const LOSSLESS = 0.99
 
@@ -1182,17 +1189,28 @@ const LOSSLESS = 0.99
  * score's drawings saved as PNG, 99.99% are; as JPEG q72, 84–97%. JPEG
  * spreads the blend at an edge over a few pixels and adds noise to it, so
  * its edges are read another way (`edgePoints`, lossy).
+ *
+ * Decided as on the image before it was enlarged: a smooth enlargement
+ * spreads an edge's blend over more pixels (ENLARGED_BLEND each way for each
+ * time it was enlarged past the first), and a pixel a pixel in from an edge
+ * was part blend. A clean drawing enlarged 2× counted 97.0% solid, and was read
+ * as a JPEG; three pixels in, 99.3%. So inside is then the same colour that far.
  */
-function lossless(rgba: ArrayLike<number>, labels: Int32Array, w: number, h: number, colors: string[]) {
+function lossless(rgba: ArrayLike<number>, labels: Int32Array, w: number, h: number, colors: string[], scale = 1) {
   const pal = colors.map((c) => (c ? hexToRgb(c) : null))
+  const r = 1 + Math.ceil(ENLARGED_BLEND * Math.max(0, scale - 1))
+  const same = (i: number, l: number, step: number) => {
+    for (let k = 1; k <= r; k++) if (labels[i - k * step] !== l || labels[i + k * step] !== l) return false
+    return true
+  }
   let inside = 0
   let exact = 0
-  for (let y = 1; y < h - 1; y++)
-    for (let x = 1; x < w - 1; x++) {
+  for (let y = r; y < h - r; y++)
+    for (let x = r; x < w - r; x++) {
       const i = y * w + x
       const l = labels[i]
       const c = pal[l]
-      if (!c || labels[i - 1] !== l || labels[i + 1] !== l || labels[i - w] !== l || labels[i + w] !== l) continue
+      if (!c || !same(i, l, 1) || !same(i, l, w)) continue
       inside++
       if (Math.abs(rgba[i * 4] - c[0]) <= SOLID && Math.abs(rgba[i * 4 + 1] - c[1]) <= SOLID && Math.abs(rgba[i * 4 + 2] - c[2]) <= SOLID) exact++
     }
@@ -1715,8 +1733,8 @@ function despur(labels: Int32Array, w: number, h: number, marks?: Marks, labs?: 
         if (bestCount < 7) continue
         if (kept?.[i]) continue
         if (marks && kept && labs?.[own] && labs[best]) {
-          const piece = smallPiece(src, w, h, i, PIECE_MOST)
-          if (piece && standsOut(src, marks, w, h, piece, best)) {
+          const piece = smallPiece(src, w, h, i, marks.sizes.pieceMost)
+          if (piece && standsOut(src, marks, w, h, piece, best) > 0) {
             for (const p of piece) kept[p] = 1
             continue
           }
@@ -1746,7 +1764,7 @@ function extent(piece: ArrayLike<number>, w: number) {
 /** A mark that stands out (`standsOut`) and is no longer than a speck is wide is a dot, kept from this share of the speck size… */
 const DOT_SHAPE = 1 / 16
 /** …and never under this many pixels. */
-const DOT_MIN = 2
+const DOT_MIN = 1.5
 
 /** A pixel between two dashes of a line joins them when it is this share of the way from its own colour to theirs… */
 const DASH_JOIN = 0.2
@@ -1846,7 +1864,7 @@ const STAND_OUT_LOSSY = 0.15
 /** And always this many times as far as what is around it varies (the noise of a JPEG's flat fill). */
 const STAND_NOISE = 4
 /** The pixels small marks are measured on (`standsOut`), and how far one must stand out (STAND_OUT or STAND_OUT_LOSSY). */
-type Marks = { rgba: ArrayLike<number>; least: number }
+type Marks = { rgba: ArrayLike<number>; least: number; sizes: CleanSizes; labs: (Rgb | null)[] }
 
 /** The pixels of `i`'s colour 8-connected to it, or null past `most`. */
 function smallPiece(labels: Int32Array, w: number, h: number, i: number, most: number): number[] | null {
@@ -1874,41 +1892,45 @@ function smallPiece(labels: Int32Array, w: number, h: number, i: number, most: n
 
 /**
  * Whether a small piece is a mark on what is around it (a dot, an eye, a dash
- * of a faint line), not noise: everything two pixels out is the one colour
- * `host` (or the piece's own, a next dash), and the piece's most different
- * pixel lies further from those pixels' mean than STAND_OUT and STAND_NOISE
- * times their spread. A JPEG's stray pixels lie by an edge, where two pixels
- * out is another colour, or in a fill whose noise they are part of.
+ * of a faint line), not noise: everything REACH pixels out (times the
+ * enlargement) is the one colour `host` (or the piece's own, a next dash), and
+ * the piece's most different pixel lies further from those pixels' mean than
+ * STAND_OUT and STAND_NOISE times their spread. A JPEG's stray pixels lie by
+ * an edge, where that far out is another colour, or in a fill whose noise they
+ * are part of. Its area if so (px, each pixel near it counted for its share of
+ * the mark's colour), else 0.
  */
-function standsOut(labels: Int32Array, { rgba, least }: Marks, w: number, h: number, piece: number[], host: number): boolean {
+function standsOut(labels: Int32Array, { rgba, least, sizes, labs }: Marks, w: number, h: number, piece: number[], host: number): number {
+  const r = sizes.reach
   const own = labels[piece[0]]
   const near = new Set<number>()
   for (const p of piece) {
     const x = p % w
     const y = (p - x) / w
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (x + dx >= 0 && y + dy >= 0 && x + dx < w && y + dy < h) near.add(p + dy * w + dx)
+    for (let dy = 1 - r; dy < r; dy++) for (let dx = 1 - r; dx < r; dx++) if (x + dx >= 0 && y + dy >= 0 && x + dx < w && y + dy < h) near.add(p + dy * w + dx)
   }
   const ring: number[] = []
   const seen = new Set<number>()
   for (const p of piece) {
     const x = p % w
     const y = (p - x) / w
-    for (let dy = -2; dy <= 2; dy++)
-      for (let dx = -2; dx <= 2; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) < 2) continue
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < r) continue
         const nx = x + dx
         const ny = y + dy
-        if (nx < 0 || ny < 0 || nx >= w || ny >= h) return false
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) return 0
         const q = ny * w + nx
         if (near.has(q) || seen.has(q)) continue
         seen.add(q)
         const l = labels[q]
         if (l === own) continue
-        if (l !== host) return false
+        if (l !== host) return 0
         ring.push(q)
       }
   }
-  if (ring.length < 8) return false
+  const full = labs[own]
+  if (ring.length < 8 || !full) return 0
   const lab = new Float64Array(3 * ring.length)
   const mean = [0, 0, 0]
   ring.forEach((q, k) => {
@@ -1924,7 +1946,19 @@ function standsOut(labels: Int32Array, { rgba, least }: Marks, w: number, h: num
     oklabInto(rgba[p * 4], rgba[p * 4 + 1], rgba[p * 4 + 2], px, 0)
     most = Math.max(most, hypot3(px[0] - mean[0], px[1] - mean[1], px[2] - mean[2]))
   }
-  return most >= least && most >= STAND_NOISE * spread
+  if (most < least || most < STAND_NOISE * spread) return 0
+  // Its area: each pixel near it counted by how far it is from the colour round it to its own, so the
+  // blends along its edge count for their share, and a dot is as large at any enlargement.
+  const d = [full[0] - mean[0], full[1] - mean[1], full[2] - mean[2]]
+  const len2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2
+  if (!len2) return 0
+  let area = 0
+  for (const p of near) {
+    if (labels[p] !== own && labels[p] !== host) continue
+    oklabInto(rgba[p * 4], rgba[p * 4 + 1], rgba[p * 4 + 2], px, 0)
+    area += Math.min(1, Math.max(0, ((px[0] - mean[0]) * d[0] + (px[1] - mean[1]) * d[1] + (px[2] - mean[2]) * d[2]) / len2))
+  }
+  return area
 }
 
 /**
@@ -3454,14 +3488,14 @@ function components(labels: Int32Array, w: number, h: number, keep: (label: numb
  * label they took and are stranded as a new speck. On photos that left
  * thousands of fragments, and a larger `speckle` left more, not fewer.
  */
-export function mergeSpecks(labels: Int32Array, w: number, h: number, minArea: number, labs?: (Rgb | null)[], photo = false, marks?: Marks) {
-  finish(mergeSpeckSteps(labels, w, h, minArea, labs, photo, marks))
+export function mergeSpecks(labels: Int32Array, w: number, h: number, minArea: number, labs?: (Rgb | null)[], photo = false, marks?: Marks, sizes = CLEAN_PX) {
+  finish(mergeSpeckSteps(labels, w, h, minArea, labs, photo, marks, sizes))
 }
 
 /** `mergeSpecks` as steps, pausing after each pass (see pause.ts). */
-function* mergeSpeckSteps(labels: Int32Array, w: number, h: number, minArea: number, labs?: (Rgb | null)[], photo = false, marks?: Marks): Pauses<void> {
+function* mergeSpeckSteps(labels: Int32Array, w: number, h: number, minArea: number, labs?: (Rgb | null)[], photo = false, marks?: Marks, sizes = CLEAN_PX): Pauses<void> {
   if (minArea <= 1) return
-  for (let pass = 0; pass < 8; pass++, yield) if (!mergeSpecksOnce(labels, w, h, minArea, labs, photo, marks)) return
+  for (let pass = 0; pass < 8; pass++, yield) if (!mergeSpecksOnce(labels, w, h, minArea, labs, photo, marks, sizes)) return
 }
 
 /**
@@ -3520,7 +3554,7 @@ const GLINT_CONTRAST = 0.2
  * larger region beside the group, when that is past GLINT_CONTRAST: one
  * region, which mergeSpecks then keeps as it keeps a letter on paper.
  */
-function* keepGlints(labels: Int32Array, w: number, h: number, minArea: number, labs: (Rgb | null)[]): Pauses<void> {
+function* keepGlints(labels: Int32Array, w: number, h: number, minArea: number, labs: (Rgb | null)[], sizes = CLEAN_PX): Pauses<void> {
   if (minArea <= 1) return
   const { comp, compLabel, compArea } = components(labels, w, h, () => true)
   yield
@@ -3573,12 +3607,12 @@ function* keepGlints(labels: Int32Array, w: number, h: number, minArea: number, 
     const to = new Int32Array(m).fill(-1)
     for (const [g, parts] of members) {
       const around = beside.get(g)
-      if (parts.length < 2 || !around || parts.some((c) => open.has(c)) || area[g] >= minArea || area[g] < Math.max(SPECK_MIN, minArea * SPECK_SHAPE)) continue
+      if (parts.length < 2 || !around || parts.some((c) => open.has(c)) || area[g] >= minArea || area[g] < Math.max(sizes.speckMin, minArea * SPECK_SHAPE)) continue
       let core = -1
       let most = GLINT_CONTRAST
       for (const c of parts) {
         const mine = labs[compLabel[c]]
-        if (!mine || compArea[c] < SPECK_MIN) continue
+        if (!mine || compArea[c] < sizes.speckMin) continue
         let near = Infinity
         for (const l of around) {
           const lab = labs[l]
@@ -3593,7 +3627,7 @@ function* keepGlints(labels: Int32Array, w: number, h: number, minArea: number, 
 }
 
 /** One pass of mergeSpecks; false when there was nothing left to merge. */
-function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: number, labs?: (Rgb | null)[], photo = false, marks?: Marks) {
+function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: number, labs?: (Rgb | null)[], photo = false, marks?: Marks, sizes = CLEAN_PX) {
   const { comp, compArea } = components(labels, w, h, () => true)
   const small = compArea.map((a, id) => ({ a, id })).filter((c) => c.a < minArea)
   if (!small.length) return false
@@ -3634,7 +3668,8 @@ function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: numb
     // is wide, or (a dot) from a share of the speck size, so raising Speckle still clears dust and small text.
     if (marks && votes.size === 1 && labs?.[own] && labs[votes.keys().next().value!]) {
       const piece = Array.from(pixels.subarray(begin, end))
-      if ((extent(piece, w) >= Math.sqrt(minArea) || piece.length >= Math.max(DOT_MIN, minArea * DOT_SHAPE)) && standsOut(labels, marks, w, h, piece, votes.keys().next().value!)) continue
+      const area = standsOut(labels, marks, w, h, piece, votes.keys().next().value!)
+      if (area > 0 && (extent(piece, w) >= Math.sqrt(minArea) || area >= Math.max(sizes.dotMin, minArea * DOT_SHAPE))) continue
     }
     let best = own
     let most = 0
@@ -3655,7 +3690,7 @@ function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: numb
       // (Not one with only transparency around it: that's dust on nothing.)
       // On photos too: the glint in an eye is a dozen pixels of pale on dark, and without it the eye is dead.
       // (There, not a spur on a cut-out's silhouette, nor a blend along an edge: see `between`.)
-      if (near > (photo ? GLINT_CONTRAST : SPECK_CONTRAST) && near < Infinity && end - begin >= Math.max(SPECK_MIN, minArea * SPECK_SHAPE) && !(photo && ([...votes.keys()].some((l) => !labs![l]) || between(mine, [...votes.keys()], labs!)))) continue
+      if (near > (photo ? GLINT_CONTRAST : SPECK_CONTRAST) && near < Infinity && end - begin >= Math.max(sizes.speckMin, minArea * SPECK_SHAPE) && !(photo && ([...votes.keys()].some((l) => !labs![l]) || between(mine, [...votes.keys()], labs!)))) continue
       if (photo) {
         // Photos: the most edge, among the colours about as near as the nearest. A speck whose
         // neighbour took its colour earlier in the pass has that as its near colour, so with nothing
@@ -3693,7 +3728,7 @@ const DRAWN_BESIDE = 6
  * Whether the host goes on DRAWN_BESIDE px either side of a sliver (left and right of it, or above and below) at half
  * its pixels or more: the sliver lies in the broad of the shape, whatever the shape's thin parts elsewhere.
  */
-function liesWithin(comp: Int32Array, w: number, h: number, id: number, host: number, x0: number, x1: number, y0: number, y1: number) {
+function liesWithin(comp: Int32Array, w: number, h: number, id: number, host: number, x0: number, x1: number, y0: number, y1: number, beside = DRAWN_BESIDE) {
   let all = 0
   let broad = 0
   for (let y = y0; y <= y1; y++)
@@ -3705,7 +3740,7 @@ function liesWithin(comp: Int32Array, w: number, h: number, id: number, host: nu
         let px = x + dx
         let py = y + dy
         while (px >= 0 && py >= 0 && px < w && py < h && comp[py * w + px] === id) (px += dx), (py += dy)
-        for (let k = 0; k < DRAWN_BESIDE; k++, px += dx, py += dy) if (px < 0 || py < 0 || px >= w || py >= h || comp[py * w + px] !== host) return false
+        for (let k = 0; k < beside; k++, px += dx, py += dy) if (px < 0 || py < 0 || px >= w || py >= h || comp[py * w + px] !== host) return false
         return true
       }
       if ((run(-1, 0) && run(1, 0)) || (run(0, -1) && run(0, 1))) broad++
@@ -3714,6 +3749,53 @@ function liesWithin(comp: Int32Array, w: number, h: number, id: number, host: nu
 }
 /** A painted line's piece spans this many px (bounding-box diagonal) before it is kept from folding into a shape. */
 const LINE_PIECE_SPAN = 16
+
+/** How far round a small mark `standsOut` looks for what it stands out from (px). */
+const REACH = 2
+
+/**
+ * The clean-up's sizes, in the source image's pixels: lengths, and areas
+ * (speckMin, dotMin, pieceMost, markMost). Each is described where it is
+ * defined. A drawing enlarged `scale` times before tracing (a small image
+ * the app enlarged for fine detail) has every one grown with it (`sizesAt`),
+ * so a speck, a sliver or a mark is the same thing in the picture whatever
+ * size it is traced at. The speck size asked for (`speckle`) grows with them.
+ */
+const CLEAN_PX = {
+  k: 1,
+  speckMin: SPECK_MIN,
+  dotMin: DOT_MIN,
+  pieceMost: PIECE_MOST,
+  markMost: MARK_MOST,
+  reach: REACH,
+  sliverWidth: SLIVER_WIDTH,
+  drawnSpan: DRAWN_SPAN,
+  drawnOn: DRAWN_ON,
+  drawnBeside: DRAWN_BESIDE,
+  linePieceSpan: LINE_PIECE_SPAN,
+}
+type CleanSizes = typeof CLEAN_PX
+
+/** The clean-up's sizes in the pixels of a drawing enlarged `scale` times. */
+function sizesAt(scale = 1): CleanSizes {
+  const k = Math.max(1, scale)
+  if (k === 1) return CLEAN_PX
+  const area = (a: number) => Math.round(a * k * k)
+  const length = (l: number) => l * k
+  return {
+    k,
+    speckMin: area(SPECK_MIN),
+    dotMin: area(DOT_MIN),
+    pieceMost: area(PIECE_MOST),
+    markMost: area(MARK_MOST),
+    reach: Math.round(REACH * k),
+    sliverWidth: length(SLIVER_WIDTH),
+    drawnSpan: length(DRAWN_SPAN),
+    drawnOn: length(DRAWN_ON),
+    drawnBeside: Math.round(length(DRAWN_BESIDE)),
+    linePieceSpan: length(LINE_PIECE_SPAN),
+  }
+}
 
 /**
  * Fold slivers into a neighbour of nearly the same colour. JPEG and WebP
@@ -3736,7 +3818,7 @@ const LINE_PIECE_SPAN = 16
  * painted film poster a third of its shapes. A line piece shorter than
  * LINE_PIECE_SPAN is too short to part anything, and folds as any sliver.
  */
-function* mergeSlivers(labels: Int32Array, w: number, h: number, labs: (Rgb | null)[], lines?: ArrayLike<number>, marks?: Marks): Pauses<void> {
+function* mergeSlivers(labels: Int32Array, w: number, h: number, labs: (Rgb | null)[], lines?: ArrayLike<number>, marks?: Marks, sizes = CLEAN_PX): Pauses<void> {
   for (let pass = 0; pass < 4; pass++) {
     yield
     const { comp, compArea } = components(labels, w, h, () => true)
@@ -3791,7 +3873,7 @@ function* mergeSlivers(labels: Int32Array, w: number, h: number, labs: (Rgb | nu
       // letter, not the letter the fleck.
       const onALine = (id: number) => 2 * onLine[id] > compArea[id]
       for (const [id, near] of [...around].sort((a, b) => compArea[a[0]] - compArea[b[0]])) {
-        const sliver = (2 * compArea[id]) / perimeter[id] < SLIVER_WIDTH
+        const sliver = (2 * compArea[id]) / perimeter[id] < sizes.sliverWidth
         const line = onALine(id)
         if (!sliver && !line) continue
         const mine = labs[label[id]]
@@ -3799,12 +3881,12 @@ function* mergeSlivers(labels: Int32Array, w: number, h: number, labs: (Rgb | nu
         // A long sliver inside one broad shape is a line drawn on it (a leaf's vein), not a smear of its edge.
         if (sliver && !line && near.size === 1) {
           const host = near.values().next().value!
-          if (hypot2(bx1[id] - bx0[id], by1[id] - by0[id]) >= DRAWN_SPAN && ((2 * compArea[host]) / perimeter[host] >= DRAWN_ON || liesWithin(comp, w, h, id, host, bx0[id], bx1[id], by0[id], by1[id]))) continue
+          if (hypot2(bx1[id] - bx0[id], by1[id] - by0[id]) >= sizes.drawnSpan && ((2 * compArea[host]) / perimeter[host] >= sizes.drawnOn || liesWithin(comp, w, h, id, host, bx0[id], bx1[id], by0[id], by1[id], sizes.drawnBeside))) continue
           // A small one that stands out from the one colour round it is a mark on it: a vein's end, a dot.
-          if (marks && compArea[id] <= MARK_MOST && labs[label[host]]) {
+          if (marks && compArea[id] <= sizes.markMost && labs[label[host]]) {
             const piece: number[] = []
             for (let y = by0[id]; y <= by1[id]; y++) for (let x = bx0[id]; x <= bx1[id]; x++) if (comp[y * w + x] === id) piece.push(y * w + x)
-            if (standsOut(labels, marks, w, h, piece, label[host])) continue
+            if (standsOut(labels, marks, w, h, piece, label[host]) > 0) continue
           }
         }
         // The neighbour of nearest colour that `ok` accepts, within SLIVER_DISTANCE.
@@ -3822,7 +3904,7 @@ function* mergeSlivers(labels: Int32Array, w: number, h: number, labs: (Rgb | nu
         // of a shape it touches: that would join the shapes it parts.
         const sides = new Set([...near].filter((n) => !onALine(n)).map((n) => label[n]))
         let best = nearest(line ? (n) => onALine(n) && !sides.has(label[n]) : () => true)
-        if (best < 0 && line && sliver && hypot2(x1[id] - x0[id], y1[id] - y0[id]) < LINE_PIECE_SPAN) best = nearest(() => true)
+        if (best < 0 && line && sliver && hypot2(x1[id] - x0[id], y1[id] - y0[id]) < sizes.linePieceSpan) best = nearest(() => true)
         if (best < 0) continue
         to[id] = best
         changed = true

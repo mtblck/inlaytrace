@@ -334,6 +334,17 @@ describe('shared-edge tracer', () => {
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(36)
   })
 
+  it('measures specks in the pixels of the image as given when it was enlarged', () => {
+    // A 3 × 3 blob barely off the paper: under a 4 × 4 speck at its own size.
+    const DIM: [number, number, number] = [CREAM[0] - 12, CREAM[1] - 12, CREAM[2] - 12]
+    const pal = { mode: 'palette' as const, palette: [hex(CREAM), hex(DIM)] }
+    const at = (k: number) => raster(40 * k, 40 * k, (x, y) => (x >= 20 * k && x < 23 * k && y >= 20 * k && y < 23 * k ? DIM : CREAM))
+    expect(pathsOf(traceInlay(at(1), 40, 40, { ...opts, ...pal, speckle: 4 }))).toHaveLength(1)
+    // Enlarged 2×, it is 36 px: past 16 px, but not past the 64 px a 4 × 4 speck is at that size.
+    expect(pathsOf(traceInlay(at(2), 80, 80, { ...opts, ...pal, speckle: 4 }))).toHaveLength(2)
+    expect(pathsOf(traceInlay(at(2), 80, 80, { ...opts, ...pal, speckle: 4, scale: 2 }))).toHaveLength(1)
+  })
+
   it('merges a speck no different from what is around it, however large the gap in the palette', () => {
     const w = 40
     const h = 40

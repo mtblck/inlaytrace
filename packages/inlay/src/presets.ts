@@ -35,7 +35,7 @@ export type TraceOptions = {
   palette?: string[]
   /** Fold colours together before tracing, so the edge between them disappears: { '#from': '#into' }, traced hex to traced hex. */
   merge?: Record<string, string>
-  /** Regions smaller than speckle × speckle px merge into their surroundings. */
+  /** Regions smaller than speckle × speckle px (of the image as given: times `scale`) merge into their surroundings, unless they stand out from them and are as long as that, or a dot a sixteenth of that area. */
   speckle?: number
   /** How far, in px, the fitted outline may stray from the pixels. */
   tolerance?: number
@@ -63,7 +63,7 @@ export type TraceOptions = {
   gradients?: boolean
   /** Join lines' ends across small breaks before tracing. */
   closeGaps?: boolean
-  /** How many times the image was enlarged before tracing: line widths and gap sizes grow with it. Default 1. */
+  /** How many times the image was enlarged before tracing: `speckle`, the clean-up's other sizes, line widths and gap sizes grow with it, so the trace keeps what the image's own size keeps. Default 1. */
   scale?: number
   /** Ink presets (lineart, centerline): ink is darker than this (0–255), the image's own split when 'auto', adaptive when null. */
   threshold?: number | 'auto' | null
