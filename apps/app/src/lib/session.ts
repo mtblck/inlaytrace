@@ -95,8 +95,11 @@ export async function loadSession(): Promise<{ image: SavedImage; settings: Sett
   if (!img || img.v !== VERSION || !(img.file instanceof Blob) || typeof img.name !== 'string' || typeof img.id !== 'string') return null
   const st = (await run('readonly', (s) => s.get('state') as IDBRequest<unknown>)).result as SavedState | undefined
   const usable = st && st.v === VERSION && st.id === img.id
-  return { image: img, settings: checkSettings(usable ? st.settings : null), edits: checkEdits(usable ? st.edits : null), title: usable && typeof st.title === 'string' ? fileTitle(st.title) : null }
+  return { image: img, settings: checkSettings(usable ? st.settings : null), edits: checkEdits(usable ? st.edits : null), title: usable ? checkTitle(st.title) : null }
 }
+
+/** A saved name for the image, made safe again (it becomes file names); null for anything else. */
+export const checkTitle = (x: unknown): string | null => (typeof x === 'string' ? fileTitle(x) : null)
 
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
 

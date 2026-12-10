@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkEdits, checkSettings } from './session'
+import { checkEdits, checkSettings, checkTitle } from './session'
 import { settingsFor } from '../engine/presets'
 import { buildSvg, flagIds, groupPaths, ownFill, reserveGroups, stylePath } from './doc'
 
@@ -137,5 +137,15 @@ describe('groups in a saved session', () => {
     expect(flagIds(doc, [], ['a'], true).sort()).toEqual(['a', 'b'])
     expect(flagIds(doc, ['a', 'b', 'c', 'gone'], ['b'], false)).toEqual(['c'])
     expect(flagIds(doc, ['gone'], ['c'], true)).toEqual(['c'])
+  })
+})
+
+describe('a saved name for the image', () => {
+  it('comes back made safe, or not at all', () => {
+    expect(checkTitle('Shop-sign-v2')).toBe('Shop-sign-v2')
+    expect(checkTitle('<script>x</script>.svg')).toBe('script-x-script')
+    expect(checkTitle('')).toBeNull()
+    expect(checkTitle(42)).toBeNull()
+    expect(checkTitle(undefined)).toBeNull()
   })
 })
