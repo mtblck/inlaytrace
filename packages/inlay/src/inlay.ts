@@ -32,6 +32,7 @@
  * another is also completed where it is hidden (layers.ts).
  */
 import { fitChain, isFlat, line, pointAt, type Cubic, type FitOptions } from './fit'
+import { crossings, splice } from './uncross'
 import { hexToRgb, oklab, oklabInto, toHex, type Rgb } from './palette'
 import { serializePath, type PathNode, type Pt, type Subpath } from './path'
 import { complete, endDir, sample, SHARP, SMOOTH, startDir, straightEnd, turn } from './layers'
@@ -479,15 +480,76 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   yield { stage: 'regions', done: 0.95 }
   // A JPEG's three-color blend where a stroke lands on a shape says little: the shape's outline carries on through.
   const { placed, coarse } = clean && !exact && !o.pixels ? bridgeFeet(chains, moved, read, w, h) : { placed: moved, coarse: new Set<number>() }
-  for (let k = 0; k < chains.length; k++) {
-    if (k % FIT_STEP === 0) yield { stage: 'fit', done: k / chains.length }
+  /**
+   * Chain k fitted. Points read from a JPEG are closer to the edge than the pixel grid was, and a curve allowed a
+   * whole pixel off them gave that back (a disc traced 0.8 px small at its nodes), so those chains are fitted more
+   * closely; a line's two edges closer still, since a stroke a few pixels wide shows every quarter pixel.
+   */
+  const fitOf = (k: number): Cubic[] => {
     const c = chains[k]
     const fine = placed[k]
-    // Points read from a JPEG are closer to the edge than the pixel grid was, and a curve allowed a whole pixel
-    // off them gave that back (a disc traced 0.8 px small at its nodes), so those chains are fitted more closely;
-    // a line's two edges closer still, since a stroke a few pixels wide shows every quarter pixel.
     const loop = thinLoop.get(k)
-    const cubics = loop ? turned(loop, c.pts) : o.pixels || alongFrame(c, w, h) ? staircase(c.pts, c.closed) : thinOf.size && thinEdge(c, thinOf) ? fitChain(c.pts, c.closed, { ...o, tolerance: Math.min(o.tolerance, THIN_FIT), shapes: false }, fine) : fitChain(coarse.has(k) ? fine! : c.pts, c.closed, read[k] && !exact ? { ...o, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT) } : o, coarse.has(k) ? undefined : fine)
+    if (loop) return turned(loop, c.pts)
+    if (o.pixels || alongFrame(c, w, h)) return staircase(c.pts, c.closed)
+    if (thinOf.size && thinEdge(c, thinOf)) return fitChain(c.pts, c.closed, { ...o, tolerance: Math.min(o.tolerance, THIN_FIT), shapes: false }, fine)
+    return fitChain(coarse.has(k) ? fine! : c.pts, c.closed, read[k] && !exact ? { ...o, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT) } : o, coarse.has(k) ? undefined : fine)
+  }
+  /** Chain k as its pixel outline, ending where its junctions were moved to, as the chains it meets there do. */
+  const pixelsOf = (k: number): Cubic[] => {
+    const c = chains[k]
+    const fine = placed[k]
+    return c.closed || !fine ? staircase(c.pts, c.closed) : staircase([fine[0], ...c.pts.slice(1, -1), fine[fine.length - 1]], false)
+  }
+  /**
+   * Chain k with its stretches near `near` (where it crossed another chain, see uncross.ts) fitted again: the
+   * `closer`th time more closely, with no exact shape and no corner reaching past its pixels; past UNCROSS, as its
+   * pixels, which cross nothing. The rest of it stays as it was.
+   */
+  const refit = (k: number, closer: number, near: Pt[]): Cubic[] => {
+    const c = chains[k]
+    const fine = placed[k]
+    const pixels = closer >= UNCROSS.length
+    const thin = thinLoop.has(k) || (thinOf.size && thinEdge(c, thinOf))
+    const tolerance = (thin ? Math.min(o.tolerance, THIN_FIT) : o.tolerance * (read[k] && !exact ? LOSSY_FIT : 1)) * UNCROSS[Math.min(closer, UNCROSS.length - 1)]
+    const opts: FitOptions = { ...o, tolerance, shapes: false, maxRounding: 0 }
+    // The points it was fitted to where they are the chain's own, one for one (or replace it, bridged).
+    const pts = !pixels && fine && (coarse.has(k) || fine.length === c.pts.length) ? fine : c.pts
+    const redraw = (run: Pt[]) => (pixels ? staircase(run, false) : fitChain(run, false, opts))
+    return splice(fits[k], c.closed, pts, near, UNCROSS_REACH, UNCROSS_WHOLE[Math.min(closer, UNCROSS_WHOLE.length - 1)], redraw) ?? (pixels ? pixelsOf(k) : fitChain(pts, c.closed, opts))
+  }
+  const fits: Cubic[][] = []
+  for (let k = 0; k < chains.length; k++) {
+    if (k % FIT_STEP === 0) yield { stage: 'fit', done: k / chains.length }
+    fits.push(fitOf(k))
+  }
+  // Two chains fitted apart can cross where they run a pixel or less apart (#375): each that crosses is fitted
+  // again there, more closely each round, then drawn as its pixels there; one that still crosses after that, as
+  // its pixels all along (in rounds too, as that can cross a neighbor's curve). Pixel art and the image's edge
+  // are their pixels already. Line art's ink is left: its loops lie on paper, which is no shape, and closing in
+  // on every touch of them cost the lemon 60% more nodes and some of its fine lines.
+  if (!ink && !o.pixels) {
+    const closer = new Uint8Array(chains.length)
+    let check: Set<number> | undefined
+    for (let round = 0; round < UNCROSS.length + UNCROSS_PIXELS + UNCROSS_LAST; round++) {
+      const crossed = crossings(fits, check)
+      check = new Set()
+      for (const [k, at] of crossed) {
+        if (alongFrame(chains[k], w, h) || closer[k] > UNCROSS.length) continue
+        if (round < UNCROSS.length + UNCROSS_PIXELS) {
+          closer[k] = Math.min(closer[k] + 1, UNCROSS.length)
+          fits[k] = refit(k, closer[k], at)
+        } else {
+          closer[k] = UNCROSS.length + 1
+          fits[k] = pixelsOf(k)
+        }
+        check.add(k)
+      }
+      if (!check.size) break
+    }
+  }
+  for (let k = 0; k < chains.length; k++) {
+    const c = chains[k]
+    const cubics = fits[k]
     if (!cubics.length) continue
     const i = fitted.push({ chain: c, cubics, back: reverse(cubics) }) - 1
     for (const id of new Set([c.left, c.right]))
@@ -636,6 +698,17 @@ const THIN_MOST = 4
 
 /** The edges of a thin line that meets another shape are fitted this closely (px) at most: they are its width apart. */
 const THIN_FIT = 0.3
+/**
+ * Where a chain crosses another (#375), the tolerance of each fit again, as a share of its first: each over the
+ * chain within UNCROSS_REACH px (along it) of where it crossed, and all of the cubic it crossed in up to
+ * UNCROSS_WHOLE px long (along its handles). Then as its pixels there, for up to UNCROSS_PIXELS rounds, and
+ * at last all along, for up to UNCROSS_LAST.
+ */
+const UNCROSS = [1, 0.5, 0.25]
+const UNCROSS_REACH = 6
+const UNCROSS_WHOLE = [0, 24, Infinity, 24]
+const UNCROSS_PIXELS = 4
+const UNCROSS_LAST = 4
 
 /** The regions that are one thin line's middle pixels and nothing else, each with its line. */
 function thinRegions(thin: ThinLine[], comp: Int32Array, compArea: number[]): Map<number, ThinLine> {

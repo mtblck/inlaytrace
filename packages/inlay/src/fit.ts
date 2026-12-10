@@ -52,6 +52,11 @@ export type FitOptions = {
    * `snapLines`). Default true; exact shapes are never snapped.
    */
   snap?: boolean
+  /**
+   * How rounded (px) a bend may be and still be drawn as a sharp corner where its sides meet (default 1.5).
+   * At 0 a corner goes no further than 3 px from the outline's pixels, so it can't reach into a neighbor (#375).
+   */
+  maxRounding?: number
 }
 
 /** A cubic Bézier: start, two handles, end. A straight line has handles on the chord. */
@@ -147,7 +152,7 @@ function fitOnce(points: Pt[], closed: boolean, o: FitOptions, smoothLoop: boole
 
   // An open chain's ends are junctions, already nodes: a corner within
   // MIN_GAP px of one would only add a stub segment beside it.
-  const corners = smoothLoop ? [] : findCorners(pts, closed, o.cornerAngle).filter((c) => closed || (dist(c.at, pts[0]) >= MIN_GAP && dist(c.at, pts[n - 1]) >= MIN_GAP))
+  const corners = smoothLoop ? [] : findCorners(pts, closed, o.cornerAngle, o.maxRounding).filter((c) => closed || (dist(c.at, pts[0]) >= MIN_GAP && dist(c.at, pts[n - 1]) >= MIN_GAP))
 
   if (closed && o.shapes) {
     const at = corners.map((c) => c.at)
@@ -432,6 +437,9 @@ function findCorners(pts: Pt[], closed: boolean, cornerAngle: number, maxRoundin
     // rule, two corners too close to measure apart) they meet hundreds of
     // pixels away. MAX_REACH_OUT still allows a 10° sliver its full reach.
     if (!x || dist(x, pts[i]) > Math.min(MAX_REACH_OUT, R / 2 + maxRounding * reachOut)) continue
+    // Sides nearly parallel can meet behind the point, out along both of them: the tip of a 1 px column drawn
+    // as a spike the other way, over the shape it stood on (#375).
+    if (dot(sub(x, a.at), a.dir) > 0 || dot(sub(x, b.at), b.dir) > 0) continue
     // How rounded is it? An outline that misses the meeting point by d at an
     // interior angle θ is rounded with radius d / (1/sin(θ/2) − 1). Anti-aliasing
     // rounds a real corner by about a pixel; a stroke's round end by its

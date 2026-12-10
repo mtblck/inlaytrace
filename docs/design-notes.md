@@ -876,6 +876,72 @@ Nesting gets more than either while keeping two paths nested or side by side.
 105 passed the 95% covered check and were completed, so almost every edge
 stayed a cut-out seam.
 
+**Chains that cross are fitted again where they cross (December 2026, #375).**
+Each edge between two colors is fitted once and shared, so the two shapes on
+it can't part. But two edges are fitted independently, each within its
+tolerance of its own pixels, and where they run a pixel or less apart one can
+pass over the other: the shapes either side then overlap in a sliver, and the
+one between them turns inside out there. The pixel outlines never cross, so
+the fitted ones can be checked. Measured with the coverage test of
+`invariants.test.ts` (area covered by two shapes that should share none) on
+every fixture with Logo, Illustration and Outline art, clean and as a JPEG
+(q72), at 320 px, and on three photos (chelsea, coffee, rocket) at 640 px:
+
+| | Traces | Sum px² | Worst trace | Worst pair |
+|---|---|---|---|---|
+| Flat art, nested | 120 | 93.1 → 0 | 21.1 → 0 | 20.0 → 0 |
+| Flat art, *Tiled* | 120 | 187.9 → 0 | 42.2 → 0 | 21.1 → 0 |
+| Photos, nested | 9 | 163.8 → 0 | 50.6 → 0 | 11.7 → 0 |
+| Photos, *Tiled* | 9 | 269.2 → 0 | 74.8 → 0 | 11.9 → 0 |
+
+On flat art it was the broken ring (each of its 6 traces 7 to 9 px² nested),
+the outline illustration as a JPEG (21 px² in Illustration and Outline art)
+and the hairline junctions; on photos 6 to 65 slivers a trace, most in the
+rocket (Illustration 43 nested, 65 *Tiled*). The causes, from the worst:
+
+- *A corner out past a thin end.* The two sides of a stroke's end, or of a
+  1 px spur, are nearly parallel, and where they meet is far out: the broken
+  ring's arcs each ended in a spike over the next arc, the outline
+  illustration's in a 20 px² one over a line.
+- *A corner behind a tip.* Sides that meet behind the point, out along both
+  of them, drew a 1 px column's tip as a spike the other way, over the shape
+  it stood on (chelsea, Logo).
+- *Edges crossing into a junction* at a narrow angle, along a thin line's two
+  edges, and either side of a gap in a stroke; and a fit pulling a 1 px
+  U-shaped edge onto its neighbor (the rocket).
+
+`findCorners` now skips a corner whose sides meet behind either of them (on
+its own it changed no card feature and no node count). The rest is a check
+after fitting: every fitted edge is flattened to a polyline (half a pixel a
+segment along curves) and tested against the others near it on a 4 px grid,
+touching at junctions not counted. An edge that crosses is fitted again only
+around the crossing (6 px either way, or the whole curve piece when it is
+short), at half the tolerance with no rounded corners and corners kept within
+3 px of the pixels (`maxRounding: 0`), then a quarter, then as its pixel steps;
+the pieces are cut from the curves already there so the rest of the edge stays
+exactly as it was. Of about 9,100 edges in the nested traces above, 224 were
+fitted again once, 14 twice, 12 needed their pixels, and none had to fall back
+to steps along its whole length (which was the first try: the outline
+illustration then took 1,540 nodes instead of 156). Line art is left alone:
+ink on paper has no shape either side to overlap, and the check took the lemon
+line art from 2,284 to 3,706 nodes. `OVERLAP` in `invariants.test.ts` is now
+0 px², every fixture × preset, nested and *Tiled* (`INLAY_SLOW=1`: 80 of 80).
+
+What it costs. `npm run score`: wrong pixels the same or 0.01 point better;
+nodes on the outline illustration Logo 143 → 146, Illustration 156 → 161,
+Outline art 166 → 171, Poster 919 → 933; the painted drawing's Illustration
+105 → 108 and Poster 445 → 447; the badge's Illustration and Outline art
+162 → 163; the rest unchanged. `score:detail`: the benchmark's
+match the same (98.83%, still life 98.51 → 98.50, fox 99.04 → 99.03; thin
+≤4 px 74.3 → 74.4, ≤2 px 66.1 → 66.0) with 1,025 → 1,039 nodes a trace (still
+life 3,938 → 4,028, wordmark 128 → 144, the most). The feature card keeps one
+fewer in Logo and Illustration on q72 (a blue line by a block, kept before only
+because an overshooting corner bridged a JPEG break) and in Poster on q45 (a red
+line), and one more in Poster on q45 (ink on paper). Time (the median of
+five, best of two runs, on a shared machine): 640 px photos in Logo and
+Illustration 6 to 14% slower, Outline art up to 14%, flat art and Poster within
+the noise (±10%); 4% over all of them.
+
 **Small marks kept by how they stand out, and the clean-up in source pixels (10 December 2026, #362, #354).**
 On the `score:detail` card, three clean-up steps lost most of what was lost at
 1× (Illustration's PNG: `despur` 52, `mergeSpecks` 23 of 117): a dot, an eye

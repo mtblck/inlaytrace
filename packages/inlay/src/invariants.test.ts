@@ -224,21 +224,20 @@ function coverage(r: InlayResult, depth = 24): Coverage {
 }
 
 /**
- * Overlap allowed where none is meant, in px² (#375). Each edge is fitted once and shared, so shared edges can't
- * part; but chains fitted independently can cross near a junction, and a shape drawn exactly (a circle, an arc of a
- * broken ring) can cross a neighbor's edge, so a few slivers remain where they meet. Measured at b8477fe + #378:
- * flat fixtures at 320 px up to 42 px² a trace and 21 px² between two shapes (outline.svg through a JPEG,
- * Illustration); the 640 px rocket photo 69 and 11. Allowed: a little over that, and never more than 0.1% of the
- * image. A shape not cut out of its neighbor, or a path partly over another, is hundreds of px² at the least.
+ * Overlap allowed where none is meant, in px²: none (#375). Each edge is fitted once and shared, so shared edges
+ * can't part; and where two chains fitted apart cross (into a junction at a narrow angle, along a thin line's two
+ * edges, either side of a break in a stroke), each is fitted again there until they don't (uncross.ts). Before
+ * that, flat fixtures at 320 px overlapped by up to 42 px² a trace and 21 px² between two shapes (outline.svg
+ * through a JPEG, Illustration), and photos at 640 px by up to 75 and 12.
  */
-const OVERLAP = { pair: 25, trace: 0.001 }
+const OVERLAP = { pair: 0, trace: 0 }
 
-const expectTiled = (c: Coverage, w: number, h: number) => {
-  expect(c.overlap).toBeLessThanOrEqual(Math.min(80, OVERLAP.trace * w * h))
+const expectTiled = (c: Coverage) => {
+  expect(c.overlap).toBeLessThanOrEqual(OVERLAP.trace)
   expect(c.worstPartial).toBeLessThanOrEqual(OVERLAP.pair)
 }
-const expectNested = (c: Coverage, w: number, h: number) => {
-  expect(c.partial).toBeLessThanOrEqual(Math.min(80, OVERLAP.trace * w * h))
+const expectNested = (c: Coverage) => {
+  expect(c.partial).toBeLessThanOrEqual(OVERLAP.trace)
   expect(c.worstPartial).toBeLessThanOrEqual(OVERLAP.pair)
 }
 
@@ -248,7 +247,7 @@ const FILLED: PresetName[] = ['logo', 'illustration', 'outline', 'poster', 'pixe
 const CUT: PresetName[] = ['logo', 'illustration', 'outline']
 
 describe('coverage and overlap', () => {
-  // Thin lines and junctions, a painted poster, soft gradients, and the arcs that overlap when tiled (see OVERLAP).
+  // Thin lines and junctions, a painted poster, soft gradients, and a broken ring whose arcs crossed (see OVERLAP).
   const SPREAD = ['broken', 'junctions-hair', 'painted', 'gradients-soft']
   describe.each(SLOW ? fixtures : fixtures.filter((f) => SPREAD.includes(f.name)))('$name', ({ svg }) => {
     // 320 px, half what `npm run score` traces at, and Tiled through the JPEG only (the clean image has no lossy-only
@@ -261,13 +260,13 @@ describe('coverage and overlap', () => {
         const c = coverage(trace(img, { preset }))
         expect({ preset, gap: c.gap, at: c.gapAt }).toEqual({ preset, gap: 0, at: [] })
         if (preset === 'pixel') expect(c.overlap).toBe(0)
-        if (CUT.includes(preset)) expectNested(c, img.width, img.height)
+        if (CUT.includes(preset)) expectNested(c)
       }
       if (kind === 'jpeg')
         for (const preset of CUT) {
           const c = coverage(trace(img, { preset, wholeBackground: false }))
           expect({ preset, gap: c.gap, at: c.gapAt }).toEqual({ preset, gap: 0, at: [] })
-          expectTiled(c, img.width, img.height)
+          expectTiled(c)
         }
     }, 30_000)
   })
@@ -278,10 +277,10 @@ describe('coverage and overlap', () => {
     expect([img.width, img.height]).toEqual([640, 427])
     const nested = coverage(trace(img, { preset: 'logo' }))
     expect(nested.gapAt).toEqual([])
-    expectNested(nested, img.width, img.height)
+    expectNested(nested)
     const tiled = coverage(trace(img, { preset: 'logo', wholeBackground: false }))
     expect(tiled.gapAt).toEqual([])
-    expectTiled(tiled, img.width, img.height)
+    expectTiled(tiled)
   }, 30_000)
 
   // #364: lines under a pixel wide are shapes of their own width (ridges.ts), level, slanted, curved, crossing, on two
@@ -297,10 +296,10 @@ describe('coverage and overlap', () => {
         found += nested.paths.length
         const c = coverage(nested)
         expect({ preset, gap: c.gap, at: c.gapAt }).toEqual({ preset, gap: 0, at: [] })
-        expectNested(c, img.width, img.height)
+        expectNested(c)
         const t = coverage(trace(img, { preset, wholeBackground: false }))
         expect({ preset, gap: t.gap, at: t.gapAt }).toEqual({ preset, gap: 0, at: [] })
-        expectTiled(t, img.width, img.height)
+        expectTiled(t)
       }
     // The lines are there to be checked: paper, the block, and most of the twelve lines, in each of six traces.
     expect(found).toBeGreaterThan(6 * 8)
@@ -316,10 +315,10 @@ describe('coverage and overlap', () => {
       const c = coverage(trace(img, { preset }))
       expect(c.gapAt).toEqual([])
       if (CUT.includes(preset)) {
-        expectNested(c, img.width, img.height)
+        expectNested(c)
         const tiled = coverage(trace(img, { preset, wholeBackground: false }))
         expect(tiled.gapAt).toEqual([])
-        expectTiled(tiled, img.width, img.height)
+        expectTiled(tiled)
       }
     }, 30_000)
   })
