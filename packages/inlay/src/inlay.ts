@@ -474,7 +474,7 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
     // off them gave that back (a disc traced 0.8 px small at its nodes), so those chains are fitted more closely;
     // a line's two edges closer still, since a stroke a few pixels wide shows every quarter pixel.
     const loop = thinLoop.get(k)
-    const cubics = loop ? turned(loop, c.pts) : o.pixels ? staircase(c.pts, c.closed) : thinOf.size && thinEdge(c, thinOf) ? fitChain(c.pts, c.closed, { ...o, tolerance: Math.min(o.tolerance, THIN_FIT), shapes: false }, fine) : fitChain(coarse.has(k) ? fine! : c.pts, c.closed, read[k] && !exact ? { ...o, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT) } : o, coarse.has(k) ? undefined : fine)
+    const cubics = loop ? turned(loop, c.pts) : o.pixels || alongFrame(c, w, h) ? staircase(c.pts, c.closed) : thinOf.size && thinEdge(c, thinOf) ? fitChain(c.pts, c.closed, { ...o, tolerance: Math.min(o.tolerance, THIN_FIT), shapes: false }, fine) : fitChain(coarse.has(k) ? fine! : c.pts, c.closed, read[k] && !exact ? { ...o, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT) } : o, coarse.has(k) ? undefined : fine)
     if (!cubics.length) continue
     const i = fitted.push({ chain: c, cubics, back: reverse(cubics) }) - 1
     for (const id of new Set([c.left, c.right]))
@@ -4444,6 +4444,13 @@ type Chain = {
   first: Pt
   last: Pt
 }
+
+/**
+ * Whether a chain runs along the image's edge, outside on one side: written as it is, straight through the image's
+ * corners (#381). Fitted, a corner with a side of a pixel or three (shorter than the fitter measures a corner on)
+ * was cut or rounded off, and the corner of the image was left in no shape.
+ */
+const alongFrame = (c: Chain, w: number, h: number) => (c.left === VOID || c.right === VOID) && c.pts.every((p) => p.x === 0 || p.y === 0 || p.x === w || p.y === h)
 
 /** How long a chain is, in pixel edges: its points are where it turns, and every step is along the grid. */
 const crackLength = (pts: Pt[]) => pts.reduce((n, p, k) => (k ? n + Math.abs(p.x - pts[k - 1].x) + Math.abs(p.y - pts[k - 1].y) : 0), 0)

@@ -3,7 +3,7 @@
  * tests pin one rule each on a synthetic image; these check the whole result:
  *
  * - Coverage: every pixel lies in some filled shape (no gaps), for every
- *   fixture × color preset, clean and through a JPEG, and on a photo.
+ *   fixture × color preset, clean and through a JPEG, and on photos at 640 px.
  * - Overlap: with `wholeBackground: false` (*Tiled*) shapes don't overlap; by
  *   default every two shapes are nested or apart, never partly overlapping
  *   (ADR 0009). Both within a small allowance, see OVERLAP.
@@ -305,6 +305,24 @@ describe('coverage and overlap', () => {
     // The lines are there to be checked: paper, the block, and most of the twelve lines, in each of six traces.
     expect(found).toBeGreaterThan(6 * 8)
   }, 30_000)
+
+  // #381: a chain along the image's edge turning a corner a pixel or three from its end was fitted round the corner,
+  // which no shape then covered (chelsea's bottom-left in every cut-out preset; Poster on all three photos). CI runs
+  // chelsea in Logo and Poster, INLAY_SLOW every photo in every filled preset.
+  const PHOTOS = SLOW ? ['chelsea', 'coffee', 'rocket'] : ['chelsea']
+  describe.each(PHOTOS)('photo %s at 640 px', (name) => {
+    const img = photo(join(FIXTURES, `photos/${name}.jpg`), 640)
+    it.each(SLOW ? FILLED : (['logo', 'poster'] as PresetName[]))('%s: no gaps; cut out, nested or tiled', (preset) => {
+      const c = coverage(trace(img, { preset }))
+      expect(c.gapAt).toEqual([])
+      if (CUT.includes(preset)) {
+        expectNested(c, img.width, img.height)
+        const tiled = coverage(trace(img, { preset, wholeBackground: false }))
+        expect(tiled.gapAt).toEqual([])
+        expectTiled(tiled, img.width, img.height)
+      }
+    }, 30_000)
+  })
 
   // The checker itself: a gap, an overlap and a partial overlap are each seen, and a shape on another counts as nested.
   it('sees gaps and overlaps', () => {
