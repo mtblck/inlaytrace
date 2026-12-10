@@ -383,10 +383,12 @@ it('many holes: a 1200 px halftone (10k dots) assembles its shapes in linear tim
   )
   took[stage] = (took[stage] ?? 0) + performance.now() - since
   expect(r.paths.length).toBeGreaterThan(10_000)
-  expect(took.shapes).toBeLessThan(1_000)
+  // As a share of the trace, so a slow runner doesn't fail it: about 3% now, a third when it grew with the square.
+  const all = Object.values(took).reduce((a, b) => a + b, 0)
+  expect(took.shapes / all).toBeLessThan(0.15)
   // Gaps only: which of 10k shapes overlap which is more than this needs.
   expect(coverage(r, 0).gapAt).toEqual([])
-}, 30_000)
+}, 120_000)
 
 // A 3200 px trace, timed, with the memory it took (resident, as typed arrays are most of it) and its gaps. Too slow
 // for every CI run (about 10 s for the trace alone):

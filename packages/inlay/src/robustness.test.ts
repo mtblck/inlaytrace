@@ -14,11 +14,13 @@ describe('large shapes', () => {
   // Diagonal hatching joined to a spine that runs off the left edge: one open outline with a very
   // long run of cubics and points, which used to be spread into push() and throw a RangeError.
   const hatching = scene(SIZE, SIZE, (x, y) => (y >= 10 && y < SIZE - 10 && x < SIZE - 10 && (x < 6 || (x + y) % 6 < 3) ? [0, 0, 0] : [255, 255, 255]))
-  for (const preset of ['logo', 'illustration', 'poster', 'pixel'] as PresetName[])
+  // Logo, Illustration, Poster and Pixel all threw. Logo runs the fitter's and assembly's long pushes, Pixel the
+  // assembly's alone; the other two repeat Logo's path at several times the time (25 s on a busy CI runner).
+  for (const preset of ['logo', 'pixel'] as PresetName[])
     it(`${preset} traces hatching joined to a spine off the edge`, () => {
       const out = toSvg(trace(hatching, { preset }))
       expect(out).toContain('<path')
-    })
+    }, 60_000)
 })
 
 describe('palettes past 256 colors', () => {
