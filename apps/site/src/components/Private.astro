@@ -33,7 +33,7 @@ const nodes = sample.nodes.inlay
     trace && (
       <figure class="air" aria-labelledby="air-cap">
         <div class="air-switch">
-          <button class="switch" type="button" role="switch" aria-checked="false" id="air" aria-labelledby="air-label" aria-describedby="air-note" />
+          <button class="switch" type="button" role="switch" aria-checked="false" id="air" aria-label="Airplane mode" aria-describedby="air-note" />
           <label id="air-label" for="air">Airplane mode</label>
           <p id="air-note">A demo: it doesn't touch your connection. The real app traces the same way with Wi-Fi off.</p>
         </div>
@@ -41,7 +41,7 @@ const nodes = sample.nodes.inlay
           <span id="air-mode">Online</span>
           <span>badge.png · 64 px</span>
         </div>
-        <div class="air-stage" id="air-stage" role="button" tabindex="0" aria-label="Trace the badge again">
+        <div class="air-stage" id="air-stage" role="button" tabindex="0" aria-label="Tap to trace again">
           <img src={sample.coarse} alt="" width="64" height="64" />
           <svg viewBox={`0 0 ${size} ${size}`} aria-hidden="true" id="air-badge">
             {sample.inlay.map((p) => (
