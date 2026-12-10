@@ -174,6 +174,12 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   const o = { ...p, ...defined(options) }
   const fit = { speckle: o.speckle ?? 0, tolerance: o.tolerance ?? 1, cornerAngle: o.cornerAngle ?? 45, ...(o.smoothing !== undefined ? { smoothing: o.smoothing } : {}) }
   const scale = o.scale ?? 1
+  // The caches below are keyed by hashes of the pixels; the image's own is taken once a trace, and only if wanted.
+  let imageHash: string | undefined
+  const hash = (a: ArrayLike<number>) => (a === image.data ? (imageHash ??= hashOf(a)) : hashOf(a))
+  const source = () => `${width}x${height}:${hash(image.data)}`
+  // What is kept for another image goes as soon as this one is traced (#370): each is a full copy of the pixels.
+  if (lastSmoothed.length || lastDeblurred) forget(source())
   let px: ArrayLike<number> = image.data
   if (p.kind !== 'colour') {
     // Ink is always the dark side: for light ink on dark, flip a copy first.
@@ -198,7 +204,7 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   // Greys only: each pixel becomes the grey of its own lightness, so every palette picked from it is grey.
   if (o.grayscale && name !== 'pixel' && !o.palette?.length) px = toGray(px)
   // The blur taken out first, so soft edges' ramps don't pick up a colour of their own (a halo).
-  if (o.deblur && name !== 'pixel') px = yield* deblurred(px, width, height, scale)
+  if (o.deblur && name !== 'pixel') px = yield* deblurred(px, width, height, scale, hash, source)
   // Painted outlines made plain first, and marked, so neither smoothing nor the clean-up after labelling takes them away.
   const lines = o.keepOutlines ? new Uint8Array(width * height) : undefined
   if (lines) {
@@ -212,7 +218,7 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   const strength = o.smoothShading ? SIGMA_COLOR : unasked ? UNASKED : 0
   const given = px
   if (strength) {
-    px = yield* within('palette', 0, smoothed(px, width, height, lines, strength, `${width}x${height}:${hashOf(image.data)}`))
+    px = yield* within('palette', 0, smoothed(px, width, height, lines, strength, hash, source))
     stage('smoothed', px, null)
   }
   yield { stage: 'palette', done: 0.5 }
@@ -240,7 +246,7 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   yield { stage: 'palette', done: 0.9 }
   // Gradients' stops are sampled from the image, so they'd bring back colours your own palette doesn't have.
   // Logo and Poster band a shade into flat tints unless asked; they look for shades by themselves when the image, as it came, has some.
-  const shaded = options.gradients === undefined && !own && !p.gradients && name !== 'pixel' && shadeOf(given, width, height) >= SHADED
+  const shaded = options.gradients === undefined && !own && !p.gradients && name !== 'pixel' && shadeOf(given, width, height, hash) >= SHADED
   const gradients = options.gradients ?? (!own && (!!p.gradients || shaded))
   const raw: InlayOptions = {
     ...fit,
@@ -271,29 +277,38 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   return result
 }
 
+/** Hashes of pixels (`hashOf`, the trace's image's taken once), and that image's key: what the caches are keyed by. */
+type Hash = (px: ArrayLike<number>) => string
+type Source = () => string
+
 /**
  * `smoothShading`, remembering its last answer for the same reason `deblurred` does: it costs a second or two per megapixel,
- * and the app traces the same pixels again on every slider change. Only answers for the image being traced (`image`, the
- * image as given, before deblurring or outlines change it) are kept: another image's are let go before this one is
- * smoothed (#370), each a full copy of the pixels (41 MB at 3200 × 3200).
+ * and the app traces the same pixels again on every slider change. Each answer notes the image it was for (`source`, the
+ * image as given, before deblurring or outlines change it), so a trace of another image lets it go (`forget`, #370): each is
+ * a full copy of the pixels (41 MB at 3200 × 3200).
  */
 const lastSmoothed: { image: string; key: string; out: Uint8ClampedArray }[] = []
-function* smoothed(px: ArrayLike<number>, width: number, height: number, keep: Uint8Array | undefined, strength: number, image: string): Pauses<Uint8ClampedArray> {
-  const key = `${width}x${height}@${strength}:${hashOf(px)}:${keep ? hashOf(keep) : ''}`
+function* smoothed(px: ArrayLike<number>, width: number, height: number, keep: Uint8Array | undefined, strength: number, hash: Hash, source: Source): Pauses<Uint8ClampedArray> {
+  const key = `${width}x${height}@${strength}:${hash(px)}:${keep ? hashOf(keep) : ''}`
   const found = lastSmoothed.find((s) => s.key === key)
   if (found) return found.out
-  for (let k = lastSmoothed.length - 1; k >= 0; k--) if (lastSmoothed[k]!.image !== image) lastSmoothed.splice(k, 1)
   const out = yield* smoothSteps(px, width, height, keep, strength)
   // The last two are kept, so switching between half strength and full on the same image doesn't smooth it again.
-  lastSmoothed.unshift({ image, key, out })
+  lastSmoothed.unshift({ image: source(), key, out })
   lastSmoothed.length = Math.min(lastSmoothed.length, 2)
   return out
 }
 
+/** Lets go of what `smoothed` and `deblurred` kept for any image but `image` (a `Source`'s key). */
+function forget(image: string) {
+  for (let k = lastSmoothed.length - 1; k >= 0; k--) if (lastSmoothed[k]!.image !== image) lastSmoothed.splice(k, 1)
+  if (lastDeblurred && lastDeblurred.image !== image) lastDeblurred = null
+}
+
 /** `shadeLevel`, remembering its last answer: the app traces the same pixels again on every slider change, and the measure takes up to a few tenths of a second. */
 let lastShade: { key: string; level: number } | null = null
-function shadeOf(px: ArrayLike<number>, width: number, height: number): number {
-  const key = `${width}x${height}:${hashOf(px)}`
+function shadeOf(px: ArrayLike<number>, width: number, height: number, hash: Hash): number {
+  const key = `${width}x${height}:${hash(px)}`
   if (lastShade?.key !== key) lastShade = { key, level: shadeLevel(px, width, height) }
   return lastShade.level
 }
@@ -314,14 +329,14 @@ function hashOf(px: ArrayLike<number>) {
  * again on every slider change (and the target-size search many times), and
  * deblurring costs seconds where the trace costs a fraction of that. Keyed by
  * two hashes of every byte, which take milliseconds; so the last deblurred
- * image stays in memory until another is deblurred, and is let go before that
- * one starts (#370), not after. As steps: a first one
+ * image stays in memory until another image is traced (`forget`, #370), or
+ * another deblurring of it starts. As steps: a first one
  * before it starts, then one at each of `deblurSteps`' pauses; a single one
  * when the answer was remembered.
  */
-let lastDeblurred: { key: string; out: Uint8ClampedArray } | null = null
-function* deblurred(px: ArrayLike<number>, width: number, height: number, scale: number): Generator<TraceStep, Uint8ClampedArray> {
-  const key = `${width}x${height}@${scale}:${hashOf(px)}`
+let lastDeblurred: { image: string; key: string; out: Uint8ClampedArray } | null = null
+function* deblurred(px: ArrayLike<number>, width: number, height: number, scale: number, hash: Hash, source: Source): Generator<TraceStep, Uint8ClampedArray> {
+  const key = `${width}x${height}@${scale}:${hash(px)}`
   if (lastDeblurred?.key === key) {
     yield { stage: 'deblur', done: 1 }
     return lastDeblurred.out
@@ -332,7 +347,7 @@ function* deblurred(px: ArrayLike<number>, width: number, height: number, scale:
   for (let pauses = 1; ; pauses++) {
     const r = steps.next()
     if (r.done) {
-      lastDeblurred = { key, out: r.value }
+      lastDeblurred = { image: source(), key, out: r.value }
       return r.value
     }
     // How many pauses there will be isn't known ahead: the search stops when it settles. About this many, usually.

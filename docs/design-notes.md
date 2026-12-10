@@ -1950,9 +1950,10 @@ dropped faster than the collector returns them, and how much of that RSS
 shows depends on when it runs. Pixel writes each shape's path as it builds it
 now, so its points can go sooner. Between traces, the smoothing and
 deblurring kept for the next trace of the same image (each a full copy of the
-pixels, 27 MB here, 41 MB at 3200 × 3200) are let go before another image is
-worked on, not after: tracing a second photo with both on left 113 MB held
-instead of 138. And the app copies the pixels for a request when it starts,
+pixels, 27 MB here, 41 MB at 3200 × 3200) are let go as soon as another image
+is traced, not after it has its own: tracing a second photo with both on left
+113 MB held instead of 138. The check hashes the image only when something is
+kept, and the hash is reused for the caches' own keys. And the app copies the pixels for a request when it starts,
 not when it is asked for, so a slider drag no longer copies the image for each
 request it replaces before the worker gets to it. A worker tracing at the cap
 still needs about half a gigabyte, a gigabyte for Pixel on a photo, so the
