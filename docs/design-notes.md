@@ -940,11 +940,13 @@ px² everywhere (before any of this, 40.7 nested and 62.6 *Tiled* on chelsea in
 Illustration), with 2 to 10 edges a trace drawn as steps where they crossed, 4
 to 15 junctions put back, and none drawn as steps all along.
 
-`OVERLAP` in `invariants.test.ts` is now 0 px²: every fixture × preset, the
+`OVERLAP` in `invariants.test.ts` is now 0 px²: every fixture in the presets that cut shapes out, the
 three photos, and chelsea enlarged smoothly (CI runs Logo and Illustration),
 nested and *Tiled* (`INLAY_SLOW=1`: 82 of 82). That is what is checked, not a
 proof: the check tests polylines half a pixel a segment, so two curves could
-still cross between its points by less than that.
+still cross between its points by less than that, and edges lying along one
+line are never counted as crossing. Ends the last round moves are checked once
+more, and any that cross are drawn as their pixels.
 
 The check pauses (#371). Its first version ran each round over the whole trace
 without a pause and entered a straight segment in every cell of its box: 60

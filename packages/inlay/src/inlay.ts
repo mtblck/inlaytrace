@@ -607,6 +607,14 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
       }
       if (!check.size) break
     }
+    // The last round's pins moved its neighbors' ends: any of them that cross now are drawn as their pixels,
+    // ending where their junctions are, which moves nothing else.
+    if (check?.size)
+      for (const [k] of yield* within('fit', 1, crossingSteps(grid, check))) {
+        if (alongFrame(chains[k], w, h)) continue
+        fits[k] = pixelsOf(k)
+        grid.set(k, fits[k])
+      }
   }
   for (let k = 0; k < chains.length; k++) {
     const c = chains[k]

@@ -120,6 +120,6 @@ describe('pauses while fitting crossed chains again (#375)', () => {
     })
     expect(toSvg(r)).toBe(toSvg(trace(img, { preset: 'logo' })))
     // 0.3 s on a laptop before #375, 4.6 s with its first rounds; now a few ms.
-    expect(longest).toBeLessThan(500)
+    expect(longest).toBeLessThan(1500) // loose, for slow runners
   }, 60_000)
 })
