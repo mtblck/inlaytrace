@@ -104,7 +104,8 @@ says what each does.
    colors (anti-aliasing) takes the nearest color *among its neighbors*, so
    a red/blue edge never grows a purple sliver.
 2. **Clean up**: a pixel whose neighbors nearly all disagree joins them;
-   regions smaller than `speckle`² merge into their surroundings.
+   regions smaller than `speckle`² merge into their surroundings, unless they
+   stand out clearly from the one color around them (a dot, a hairline).
 3. **Walk the cracks** between differently labeled pixels. Where three regions
    meet is a junction; each boundary between junctions is one chain, with one
    region on either side.

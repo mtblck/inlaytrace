@@ -69,6 +69,8 @@ type Box = { x0: number; y0: number; x1: number; y1: number }
 
 /** The backing for a trace, and optionally its cut line. */
 export function sticker(r: InlayResult, o: StickerOptions = {}): StickerResult {
+  for (const key of ['margin', 'roundOff', 'corners', 'bleed', 'cutOffset'] as const)
+    if (o[key] !== undefined && !Number.isFinite(o[key])) throw new Error(`Sticker \`${key}\` must be a finite number, not ${o[key]}.`)
   const shape = o.shape ?? 'contour'
   const color = o.color ?? '#ffffff'
   const behind = o.background === false ? null : backgroundsOf(r.paths, r.width, r.height)

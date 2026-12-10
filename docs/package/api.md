@@ -19,8 +19,10 @@ Traces RGBA pixels (4 bytes a pixel, row by row) into filled shapes that share
 their edges exactly, or with the `centerline` preset into strokes. The preset
 (default `logo`) picks the palette, any steps before tracing and every
 default; any option given overrides it. See [Options](options.md). Throws on
-an unknown preset, or when `data` is shorter than `width × height × 4`. The
-image's pixels are never changed.
+an unknown preset, on a `width` or `height` that isn't a whole number of at
+least 1, when `data` is shorter than `width × height × 4`, and on a `palette`
+or `merge` color that isn't hex (`'#rrggbb'` or `'#rgb'`, any case; `'red'` is
+an error, not a guess). The image's pixels are never changed.
 
 The 0.3 form, `trace(rgba, width, height, options)` with `mode: 'palette'` or
 `'binary'` and a palette you pick yourself, still works but is deprecated: it
@@ -84,6 +86,21 @@ const result = await traceAsync(imageData, {
 })
 ```
 
+### `clearCaches()`
+
+```ts
+function clearCaches(): void
+```
+
+Tracing keeps a few things between calls, module-wide: the last smoothed
+images, the last shade measure and the last deblurred image, each a full copy of
+the pixels (about 41 MB at 3200 × 3200). They save the app a second or two when
+it traces the same image again on each slider change, and they're let go as soon
+as a trace of another image needs the room, so a script that traces one image
+after another holds at most the last one. A long-running server that wants the
+memory back between requests calls `clearCaches()`. It never changes what a
+trace returns, and nothing else in the package keeps state.
+
 ### `presets`
 
 ```ts
@@ -114,7 +131,7 @@ type TraceOptions = {
   colors?: number
   palette?: string[] // your own colours: traced with only these
   merge?: Record<string, string>
-  speckle?: number
+  speckle?: number // in Logo, Illustration and Outline art, in the image's own pixels: times `scale` (up to 2) when it was enlarged
   tolerance?: number
   cornerAngle?: number
   smoothing?: number
@@ -124,7 +141,7 @@ type TraceOptions = {
   strokes?: boolean
   gradients?: boolean // left out: illustration and outline always; logo and poster when the image has soft shading
   closeGaps?: boolean
-  scale?: number
+  scale?: number // how many times the image was enlarged: line widths and gap sizes grow with it, and (Logo, Illustration, Outline art; up to 2×) `speckle` and the clean-up's sizes
   threshold?: number | 'auto' | null // lineart, centerline
   invert?: boolean // lineart, centerline
   linesOnly?: boolean // lineart, centerline
@@ -430,7 +447,7 @@ function sticker(result: InlayResult, options?: StickerOptions): StickerResult
 function stickerSvg(result: InlayResult, options?: StickerOptions): string
 ```
 
-A solid backing behind a trace, so it prints and cuts as one sticker. For a
+A solid backing behind a trace, so it prints and cuts as one sticker. Throws when `margin`, `roundOff`, `corners`, `bleed` or `cutOffset` is given but isn't a finite number. For a
 contour, the art's shapes (lines at their width) are drawn into a mask, their
 holes filled, the mask grown by `margin` and its tight inside corners rounded
 to `roundOff`, and the result traced, so the backing is one smooth path, one

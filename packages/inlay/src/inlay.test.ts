@@ -31,6 +31,24 @@ function raster(w: number, h: number, paint: Paint) {
   return px
 }
 
+/** Enlarged 2× with bilinear smoothing, as a browser draws an image at twice its size. */
+function enlarge2(px: Uint8Array, w: number, h: number) {
+  const out = new Uint8Array(4 * w * h * 4)
+  const at = (x: number, y: number, c: number) => px[(Math.max(0, Math.min(h - 1, y)) * w + Math.max(0, Math.min(w - 1, x))) * 4 + c]
+  for (let Y = 0; Y < 2 * h; Y++)
+    for (let X = 0; X < 2 * w; X++) {
+      const sx = (X + 0.5) / 2 - 0.5
+      const sy = (Y + 0.5) / 2 - 0.5
+      const x0 = Math.floor(sx)
+      const y0 = Math.floor(sy)
+      const fx = sx - x0
+      const fy = sy - y0
+      for (let c = 0; c < 4; c++)
+        out[(Y * 2 * w + X) * 4 + c] = Math.round((1 - fy) * ((1 - fx) * at(x0, y0, c) + fx * at(x0 + 1, y0, c)) + fy * ((1 - fx) * at(x0, y0 + 1, c) + fx * at(x0 + 1, y0 + 1, c)))
+    }
+  return out
+}
+
 const RED: [number, number, number] = [214, 64, 32]
 const BLUE: [number, number, number] = [32, 59, 78]
 const CREAM: [number, number, number] = [243, 237, 225]
@@ -309,8 +327,69 @@ describe('shared-edge tracer', () => {
     const h = 40
     const px = raster(w, h, (x, y) => (x >= 20 && x < 22 && y >= 20 && y < 22 ? BLUE : CREAM))
     const pal = { mode: 'palette' as const, palette: [hex(CREAM), hex(BLUE)] }
-    expect(pathsOf(traceInlay(px, w, h, { ...opts, ...pal, speckle: 3 }))).toHaveLength(1)
+    // A dot that stands out stays from a sixteenth of the speck size (here 100 px), and never under 2 px.
+    expect(pathsOf(traceInlay(px, w, h, { ...opts, ...pal, speckle: 10 }))).toHaveLength(1)
+    expect(pathsOf(traceInlay(px, w, h, { ...opts, ...pal, speckle: 3 }))).toHaveLength(2)
     expect(pathsOf(traceInlay(px, w, h, { ...opts, ...pal, speckle: 1 }))).toHaveLength(2)
+  })
+
+  it('keeps a hairline that labels as dashes as one line, at the default speck size', () => {
+    const w = 60
+    const h = 40
+    // 0.75 px wide at 30°: where it crosses a pixel's corner, the pixel stays nearer the paper.
+    const [ax, ay, bx, by] = [8, 8, 50, 8 + 42 * Math.tan(Math.PI / 6)]
+    const len = Math.hypot(bx - ax, by - ay)
+    const onLine = (x: number, y: number) => {
+      const t = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / len ** 2
+      return t >= 0 && t <= 1 && Math.abs((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / len < 0.375
+    }
+    const px = raster(w, h, (x, y) => (onLine(x, y) ? BLUE : CREAM))
+    const pal = { mode: 'palette' as const, palette: [hex(CREAM), hex(BLUE)] }
+    const ink = pathsOf(traceInlay(px, w, h, { ...opts, ...pal, speckle: 8 })).filter((p) => p.fill === hex(BLUE))
+    expect(ink).toHaveLength(1)
+    expect(parsePath(ink[0].d)).toHaveLength(1)
+    const xs = parsePath(ink[0].d)[0].nodes.map((n) => n.x)
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(36)
+  })
+
+  it('measures specks in the pixels of the image as given when it was enlarged', () => {
+    // A 3 × 3 blob barely off the paper: under a 4 × 4 speck at its own size.
+    const DIM: [number, number, number] = [CREAM[0] - 12, CREAM[1] - 12, CREAM[2] - 12]
+    const pal = { mode: 'palette' as const, palette: [hex(CREAM), hex(DIM)] }
+    const at = (k: number) => raster(40 * k, 40 * k, (x, y) => (x >= 20 * k && x < 23 * k && y >= 20 * k && y < 23 * k ? DIM : CREAM))
+    expect(pathsOf(traceInlay(at(1), 40, 40, { ...opts, ...pal, speckle: 4 }))).toHaveLength(1)
+    // Enlarged 2×, it is 36 px: past 16 px, but not past the 64 px a 4 × 4 speck is at that size.
+    expect(pathsOf(traceInlay(at(2), 80, 80, { ...opts, ...pal, speckle: 4 }))).toHaveLength(2)
+    expect(pathsOf(traceInlay(at(2), 80, 80, { ...opts, ...pal, speckle: 4, scale: 2 }))).toHaveLength(1)
+    // Past 2× (a small image the app enlarged and blurred) the sizes stay as traced.
+    expect(pathsOf(traceInlay(at(4), 160, 160, { ...opts, ...pal, speckle: 4, scale: 4 }))).toHaveLength(2)
+  })
+
+  it('keeps a dot that stands out when the same image is enlarged 2×', () => {
+    // A dark dot 3.6 px across on cream: under a 10 × 10 speck, but a mark, kept from a sixteenth of that.
+    const pal = { mode: 'palette' as const, palette: [hex(CREAM), hex(BLUE)] }
+    const px = raster(40, 40, (x, y) => ((x - 20.3) ** 2 + (y - 20.3) ** 2 < 1.8 ** 2 ? BLUE : CREAM))
+    expect(pathsOf(traceInlay(px, 40, 40, { ...opts, ...pal, speckle: 10 }))).toHaveLength(2)
+    // Enlarged, it is judged at the size it is traced at, not against a floor grown four times with the speck size.
+    expect(pathsOf(traceInlay(enlarge2(px, 40, 40), 80, 80, { ...opts, ...pal, speckle: 10, scale: 2 }))).toHaveLength(2)
+  })
+
+  it('judges an anti-aliased drawing enlarged 2× as saved without loss, so a faint mark on it stays', () => {
+    // A navy bar and a pale grey dot 3 px across on white, anti-aliased, then enlarged 2×: every edge a 2 px blend.
+    const GREY: [number, number, number] = [226, 226, 234]
+    const px = enlarge2(raster(60, 60, (x, y) => ((x - 45) ** 2 + (y - 45) ** 2 < 1.5 ** 2 ? GREY : x >= 10.3 && x < 30.7 && y >= 12.25 && y < 44.6 ? [30, 60, 140] : [255, 255, 255])), 60, 60)
+    const o = { ...opts, mode: 'palette' as const, palette: ['#ffffff', '#1e3c8c', hex(GREY)], speckle: 4, scale: 2 }
+    // The dot is 0.07 from the white (OKLab): a mark in a lossless image, noise in a JPEG (0.15).
+    expect(pathsOf(traceInlay(px, 120, 120, o)).map((p) => p.fill)).toContain(hex(GREY))
+  })
+
+  it('merges a speck no different from what is around it, however large the gap in the palette', () => {
+    const w = 40
+    const h = 40
+    // Labelled blue by the palette, but measured barely off the cream: noise, not a mark.
+    const px = raster(w, h, (x, y) => (x >= 20 && x < 22 && y >= 20 && y < 22 ? [CREAM[0] - 6, CREAM[1] - 6, CREAM[2] - 4] : CREAM))
+    const pal = { mode: 'palette' as const, palette: [hex(CREAM), hex([CREAM[0] - 6, CREAM[1] - 6, CREAM[2] - 4])] }
+    expect(pathsOf(traceInlay(px, w, h, { ...opts, ...pal, speckle: 3 }))).toHaveLength(1)
   })
 
   it('never draws transparent pixels', () => {

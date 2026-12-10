@@ -350,23 +350,39 @@ function withCorners(f: Frame, corners: Pt[], mids: Pt[], g: Gate): { kind: Shap
 export function areaApart(a: Pt[], b: Pt[]): number {
   let y0 = Infinity
   let y1 = -Infinity
-  for (const p of [...a, ...b]) {
-    if (p.y < y0) y0 = p.y
-    if (p.y > y1) y1 = p.y
-  }
+  for (const poly of [a, b])
+    for (const p of poly) {
+      if (p.y < y0) y0 = p.y
+      if (p.y > y1) y1 = p.y
+    }
   const ROWS = 4
-  let sum = 0
-  for (let y = Math.floor(y0 * ROWS) / ROWS + 0.5 / ROWS; y < y1; y += 1 / ROWS) {
-    const xs: { x: number; w: number }[] = []
-    for (const [poly, w] of [
-      [a, 1],
-      [b, 2],
-    ] as const)
-      for (let i = 0; i < poly.length; i++) {
-        const p = poly[i]
-        const q = poly[(i + 1) % poly.length]
-        if (p.y > y !== q.y > y) xs.push({ x: p.x + ((y - p.y) * (q.x - p.x)) / (q.y - p.y), w })
+  const start = Math.floor(y0 * ROWS) / ROWS + 0.5 / ROWS
+  const rowY = (k: number) => start + k / ROWS
+  let rows = 0
+  while (rowY(rows) < y1) rows++
+  // Each edge is handed to the rows it crosses, so the work is edges plus crossings, not rows times edges.
+  // (a's edges go in before b's, in order, so ties sort as they always have.)
+  const crossings: { x: number; w: number }[][] = Array.from({ length: rows }, () => [])
+  for (const [poly, w] of [
+    [a, 1],
+    [b, 2],
+  ] as const)
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i]
+      const q = poly[(i + 1) % poly.length]
+      if (p.y === q.y) continue
+      const lo = Math.min(p.y, q.y)
+      const hi = Math.max(p.y, q.y)
+      // The rows with lo <= y < hi: those where exactly one end is above the row.
+      let k = Math.max(0, Math.ceil((lo - start) * ROWS) - 1)
+      while (k < rows && rowY(k) < lo) k++
+      for (; k < rows && rowY(k) < hi; k++) {
+        const y = rowY(k)
+        crossings[k].push({ x: p.x + ((y - p.y) * (q.x - p.x)) / (q.y - p.y), w })
       }
+    }
+  let sum = 0
+  for (const xs of crossings) {
     xs.sort((m, n) => m.x - n.x)
     // Walk the row: inside a, inside b, and add the length where exactly one is.
     let inA = false

@@ -296,7 +296,8 @@ the package's API, and it changes no output).
 npm run score:detail                                  both parts, every preset and input (about 45 s)
 npm run score:detail -- --part card --preset logo --input q45
 npm run score:detail -- --only still-life,fox-mascot  some benchmark images
-npm run score:detail -- --scale 2                     trace at 2x as the app does (Chromium: CHROME_PATH)
+npm run score:detail -- --scale 2                     trace at 2x, as Fine detail does (Chromium: CHROME_PATH)
+npm run score:detail -- --small 128                   shrink to 128 px, then enlarge as the app does an image under 512 px
 npm run score:detail -- --json out.json               every number, per feature, for comparing runs
 npm run score:detail -- --save-card /tmp/card         write the card (SVG, PNG, JPEG q72 and q45) to look at
 ```

@@ -8,7 +8,7 @@
  */
 import { centerline } from './centerline'
 import { run, toSvg, traceRaw, traceSteps, type InlayOptions, type InlayResult, type TraceStep } from './inlay'
-import { exactPaletteSteps, oklab, peakPaletteSteps, quantizePaletteSteps } from './palette'
+import { exactPaletteSteps, normalizeHex, oklab, peakPaletteSteps, quantizePaletteSteps } from './palette'
 import { deblurSteps } from './deblur'
 import { boostLines, smoothSteps, SIGMA_COLOR } from './smooth'
 import { drive, within, type AbortSignalLike, type Pauses } from './pause'
@@ -35,7 +35,7 @@ export type TraceOptions = {
   palette?: string[]
   /** Fold colours together before tracing, so the edge between them disappears: { '#from': '#into' }, traced hex to traced hex. */
   merge?: Record<string, string>
-  /** Regions smaller than speckle × speckle px merge into their surroundings. */
+  /** Regions smaller than speckle × speckle px merge into their surroundings, unless they stand out from them and are as long as that, or a dot a sixteenth of that area. In Logo, Illustration and Outline art, of the image as given: times `scale`, up to 2. */
   speckle?: number
   /** How far, in px, the fitted outline may stray from the pixels. */
   tolerance?: number
@@ -63,7 +63,7 @@ export type TraceOptions = {
   gradients?: boolean
   /** Join lines' ends across small breaks before tracing. */
   closeGaps?: boolean
-  /** How many times the image was enlarged before tracing: line widths and gap sizes grow with it. Default 1. */
+  /** How many times the image was enlarged before tracing: line widths and gap sizes grow with it, and in Logo, Illustration and Outline art, up to 2×, `speckle` and the clean-up's other sizes, so the trace keeps what the image's own size keeps; whether it was saved without loss is judged as before it was enlarged. Default 1. */
   scale?: number
   /** Ink presets (lineart, centerline): ink is darker than this (0–255), the image's own split when 'auto', adaptive when null. */
   threshold?: number | 'auto' | null
@@ -170,8 +170,9 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   const p = Object.hasOwn(presets, name) ? presets[name] : undefined
   if (!p) throw new Error(`Unknown preset "${String(name)}". Use one of: ${Object.keys(presets).join(', ')}.`)
   const { width, height } = image
-  if (!(width > 0 && height > 0) || image.data.length < width * height * 4) throw new Error(`The image needs ${width} × ${height} × 4 bytes of RGBA, and has ${image.data.length}.`)
+  checkSize(width, height, image.data.length)
   const o = { ...p, ...defined(options) }
+  if (p.kind === 'colour') Object.assign(o, checkColors(o))
   const fit = { speckle: o.speckle ?? 0, tolerance: o.tolerance ?? 1, cornerAngle: o.cornerAngle ?? 45, ...(o.smoothing !== undefined ? { smoothing: o.smoothing } : {}) }
   const scale = o.scale ?? 1
   // The caches below are keyed by hashes of the pixels; the image's own is taken once a trace, and only if wanted.
@@ -224,7 +225,7 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   yield { stage: 'palette', done: 0.5 }
   const picker = PICKER[name]!
   const colors = o.colors ?? 8
-  const own = o.palette?.length ? o.palette : null
+  const own = o.palette?.length ? o.palette : null // already checked, in lower-case #rrggbb
   // Peaks are told the width, so they can find pale tints by their flatness.
   let palette =
     own ?? (yield* within('palette', 0.5, picker === 'exact' ? exactPaletteSteps(px, colors) : picker === 'quantize' ? quantizePaletteSteps(px, colors) : peakPaletteSteps(px, colors, { width, scale })))
@@ -313,6 +314,18 @@ function shadeOf(px: ArrayLike<number>, width: number, height: number, hash: Has
   return lastShade.level
 }
 
+/**
+ * Forget what traces remember between calls: the last smoothed images, the last shade measure and the last deblurred
+ * image (each a full copy of the pixels, tens of MB for a big photo). They only save time when the same pixels are
+ * traced again, as the app does on every slider change, and are let go by the next trace of another image anyway; call
+ * this to give the memory back sooner, for example from a server between requests. Never changes a trace's result.
+ */
+export function clearCaches(): void {
+  lastSmoothed.length = 0
+  lastShade = null
+  lastDeblurred = null
+}
+
 /** Two hashes of every byte, as one key: milliseconds for a megapixel. */
 function hashOf(px: ArrayLike<number>) {
   let h1 = 0x811c9dc5
@@ -376,6 +389,23 @@ function toGray(px: ArrayLike<number>): Uint8ClampedArray {
   return out
 }
 
+/** Throws unless `width` and `height` are whole numbers of at least 1 and `length` bytes hold that many RGBA pixels. */
+function checkSize(width: number, height: number, length: number) {
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) throw new Error(`The image's width and height must be whole numbers of at least 1, not ${width} × ${height}.`)
+  if (length < width * height * 4) throw new Error(`The image needs ${width} × ${height} × 4 bytes of RGBA, and has ${length}.`)
+}
+
+/** A palette and a merge map with every color checked (hex, '#rrggbb' or '#rgb') and written as lower-case '#rrggbb'. Throws a clear Error for one that isn't. */
+function checkColors<T extends { palette?: string[]; merge?: Record<string, string> }>(o: T): Pick<T, 'palette' | 'merge'> {
+  const out: Pick<T, 'palette' | 'merge'> = {} as T
+  if (o.palette) {
+    if (!Array.isArray(o.palette)) throw new Error('`palette` must be an array of hex colors.')
+    out.palette = o.palette.map(normalizeHex)
+  }
+  if (o.merge) out.merge = Object.fromEntries(Object.entries(o.merge).map(([from, to]) => [normalizeHex(from), normalizeHex(to)]))
+  return out
+}
+
 /** The options given, without the ones explicitly undefined (which would hide a preset's default). */
 function defined<T extends object>(o: T): Partial<T> {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>
@@ -392,7 +422,7 @@ export function trace(image: ImageLike, options?: TraceOptions): InlayResult
 /** @deprecated Since 0.4: use `trace({ data: rgba, width, height }, { preset, … })`. This form goes in 1.0. */
 export function trace(rgba: ArrayLike<number>, width: number, height: number, options: InlayOptions): InlayResult
 export function trace(a: ImageLike | ArrayLike<number>, b?: TraceOptions | number, c?: number, d?: InlayOptions): InlayResult {
-  if (typeof b === 'number') return traceRaw(a as ArrayLike<number>, b, c!, d!)
+  if (typeof b === 'number') return traceRaw(...checked(a as ArrayLike<number>, b, c!, d!))
   return tracePreset(a as ImageLike, b)
 }
 
@@ -401,7 +431,13 @@ export function traceInlay(image: ImageLike, options?: TraceOptions): string
 /** @deprecated Since 0.4: use `traceInlay({ data: rgba, width, height }, { preset, … })`. This form goes in 1.0. */
 export function traceInlay(rgba: ArrayLike<number>, width: number, height: number, options: InlayOptions): string
 export function traceInlay(a: ImageLike | ArrayLike<number>, b?: TraceOptions | number, c?: number, d?: InlayOptions): string {
-  return toSvg(typeof b === 'number' ? traceRaw(a as ArrayLike<number>, b, c!, d!) : tracePreset(a as ImageLike, b))
+  return toSvg(typeof b === 'number' ? traceRaw(...checked(a as ArrayLike<number>, b, c!, d!)) : tracePreset(a as ImageLike, b))
+}
+
+/** The positional form's arguments, checked as the image form's are. */
+function checked(rgba: ArrayLike<number>, width: number, height: number, options: InlayOptions): [ArrayLike<number>, number, number, InlayOptions] {
+  checkSize(width, height, rgba.length)
+  return [rgba, width, height, { ...options, ...checkColors(options as { palette?: string[]; merge?: Record<string, string> }) } as InlayOptions]
 }
 
 export type { AbortSignalLike }

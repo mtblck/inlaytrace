@@ -584,10 +584,11 @@ function refitCorners(c: Chain, width: number, ink: Uint8Array, w: number, h: nu
   return { ...c, pts: out }
 }
 
-/** The direction a chain leaves its start, measured a few pixels along it. */
-function leaving(pts: Pt[]): Pt {
-  const a = pts[0]
-  const b = pts[Math.min(pts.length - 1, 6)]
+/** The direction a chain leaves its start (or, `fromEnd`, its end), measured a few pixels along it. Reads the points in place: no copy of the chain. */
+function leaving(pts: Pt[], fromEnd = false): Pt {
+  const n = pts.length
+  const a = fromEnd ? pts[n - 1] : pts[0]
+  const b = fromEnd ? pts[Math.max(0, n - 7)] : pts[Math.min(n - 1, 6)]
   const l = hypot2(b.x - a.x, b.y - a.y) || 1
   return { x: (b.x - a.x) / l, y: (b.y - a.y) / l }
 }
@@ -611,7 +612,7 @@ function joinStraight(chains: Chain[]): Chain[] {
   }
   live.forEach(addEnds)
   const out = chains.filter((c) => c.closed)
-  const outward = (e: End) => leaving(e.atStart ? e.chain.pts : [...e.chain.pts].reverse())
+  const outward = (e: End) => leaving(e.chain.pts, !e.atStart)
   for (const [, list] of ends) {
     // Pair the ends here that point most nearly opposite ways.
     for (;;) {

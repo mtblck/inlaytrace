@@ -219,6 +219,9 @@ function* symmetrySteps(rgba: ArrayLike<number>, w: number, h: number, options: 
       }
     rotations.push(top)
   }
+  // Only the two leading orders are re-scored finely below; the rest keep their coarse score, so the scores
+  // returned are not all on one scale (on a big image the coarse ones read a little differently). Kept as it is:
+  // scoring them all finely would change which symmetry wins in close cases, and what `detectSymmetry` returns.
   rotations.sort((a, b) => b.score - a.score)
   for (let k = 0; k < rotations.length; k++) {
     const g = rotations[k]

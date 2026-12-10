@@ -192,11 +192,19 @@ it off to keep every gap as drawn.
 
 **Ignore specks** (0–32 px): regions smaller than this many pixels squared merge
 into their surroundings. Raise it for noisy scans or JPEG speckle. In Logo,
-Illustration and Outline art, small shapes that stand out from everything around them (letters,
-dots) are kept from an eighth of that size up, so small text survives the
-default; raise it further to clear them too, or for dark dust on a scan.
-Poster keeps such spots too (the glint in an eye), unless they are a blend of
-the colors on either side.
+Illustration and Outline art it is in the image's own pixels when *Fine detail*
+enlarges it (up to 2×, for an image 512 px and up), so it clears the same
+specks as at the image's own size; in Poster and Line art, and for an image
+under 512 px (always enlarged to 1024 px, up to 8×, and softened), it is in the
+pixels traced. A small mark that clearly stands out from the one color
+around it (a dot, the eye in a small face, a hairline, a leaf's vein) is kept
+when it is as long as this, or, a dot, from a sixteenth of its area; a hairline
+thinner than a pixel is joined up first, so it is not cleaned away in dashes.
+In Logo, Illustration and Outline art, small shapes far from every color
+around them (letters) are also kept from an eighth of that size up, so small
+text survives the default; raise it further to clear them too, or for dark
+dust on a scan. Poster keeps such spots too (the glint in an eye), unless
+they are a blend of the colors on either side.
 
 **Smoothing** (0–3): how loosely the outline is followed. It sets the fitting
 tolerance: 0.25 + 0.5 × smoothing px, so the Logo default of 1.5 is 1 px, and
@@ -285,7 +293,9 @@ it found.
 
 ## Small and large images
 
-Images under 512 px are upscaled to 1024 px before tracing, and images over
+Images under 512 px are always upscaled to 1024 px (up to 8×), smoothed and
+softened by a blur of half the factor, before tracing, whatever *Fine detail*
+says; *Fine detail* concerns larger images. Images over
 2048 px are traced at 2048 px. In between, *Trace at 2× for fine detail*
 enlarges them up to 2×, capped at 3200 px; with it on, images over 3200 px are
 traced at 3200 px instead of 2048. The panel says when it happens. See
