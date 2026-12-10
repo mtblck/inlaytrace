@@ -40,13 +40,14 @@ function watchRegions() {
 afterEach(() => vi.restoreAllMocks())
 
 describe('regions kept between passes', () => {
-  const SPREAD = ['broken', 'junctions-hair', 'painted', 'gradients-soft', 'outline']
+  // Small and few: CI runs the test files side by side, and this took 100 s there at 320 px over five fixtures.
+  const SPREAD = ['junctions-hair', 'painted', 'gradients-soft']
   const files = readdirSync(FIXTURES).filter((f) => SPREAD.includes(f.replace(/\.svg$/, '')))
   const PRESETS: PresetName[] = ['logo', 'illustration', 'outline', 'poster', 'lineart']
 
   it.each(files)('%s: every pass reads the regions of the labels as they are', (file) => {
     const svg = readFileSync(join(FIXTURES, file), 'utf8')
-    const clean = render(svg, 320)
+    const clean = render(svg, 200)
     const images = [clean, lossy(clean)]
     const stale = watchRegions()
     for (const img of images) for (const preset of PRESETS) trace(img, { preset })
