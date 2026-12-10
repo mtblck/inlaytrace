@@ -859,7 +859,11 @@ Chromium agrees: the still life renders 97.67 → 98.44 (A2 98.26). `npm run
 score` draws the same pixels (each figure within 0.01 point, the outline
 illustration's lines 0/2 → 2/2) with 9 to 42% fewer nodes (soft shading 117 →
 68, the emblem 49 → 31), the sample badge 147 → 134; `score:photos` is
-unchanged (Poster stacks, and its cut out still tiles).
+unchanged (Poster stacks, and its cut out still tiles). `npm run score:detail`
+(#353) gives the same thin match, and its feature card keeps 712 of 2,016
+features before and after (Logo on q45 one more, Illustration on the PNG one
+fewer, both a vein or brow at the edge of the 0.8 cover threshold), in files
+23 to 27% smaller for Logo and Illustration (Illustration's PNG 56.7 → 42.5 KB).
 
 A1 left most of the loss: a vein that runs to its leaf's rim isn't in a
 hole, it's a notch. A2 got there by letting side-by-side neighbors overlap.
