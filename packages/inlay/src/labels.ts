@@ -165,6 +165,8 @@ function* localMixes(rgba: ArrayLike<number>, w: number, h: number, pal: Rgb[], 
   const seen: number[] = []
   const d = (p: Rgb, q: Rgb) => hypot3(p[0] - q[0], p[1] - q[1], p[2] - q[2])
   const out = labels.slice()
+  // What a colour with these colours seen round it becomes (-1: stays): an edge repeats both, so most pixels are one lookup.
+  const decided = new Map<string, number>()
   yield* rows(0, h, (y) => {
     for (let x = 0; x < w; x++) {
       const i = y * w + x
@@ -182,11 +184,20 @@ function* localMixes(rgba: ArrayLike<number>, w: number, h: number, pal: Rgb[], 
       for (let dy = -step; dy <= step; dy += step)
         for (let dx = -step; dx <= step; dx += step) {
           const j = (y + dy) * w + x + dx
-          if ((!dx && !dy) || x + dx < 0 || y + dy < 0 || x + dx >= w || y + dy >= h) continue
+          // A transparent neighbour's colour is whatever the file left there, not an edge.
+          if ((!dx && !dy) || x + dx < 0 || y + dy < 0 || x + dx >= w || y + dy >= h || rgba[j * 4 + 3] < 128) continue
           oklabInto(rgba[j * 4], rgba[j * 4 + 1], rgba[j * 4 + 2], other, 0)
           edge = Math.max(edge, d(other, lab))
         }
       if (edge < MIX_EDGE) continue
+      seen.sort((p, q) => p - q)
+      const key = `${(rgb[0] << 16) | (rgb[1] << 8) | rgb[2]}:${seen.join(',')}`
+      const known = decided.get(key)
+      if (known !== undefined) {
+        if (known >= 0) out[i] = known
+        continue
+      }
+      decided.set(key, -1)
       // The best pair: `a` any colour, `b` one seen here, mixed `t` of the way from `a` to `b`.
       let bd = Infinity
       let pa = -1
@@ -213,6 +224,7 @@ function* localMixes(rgba: ArrayLike<number>, w: number, h: number, pal: Rgb[], 
       for (const p of labs) near = Math.min(near, d(lab, p))
       if (bd > MIX_FIT * near) continue
       out[i] = pt <= (seen.includes(pa) ? 0.5 : MIX_INK) ? pa : pb
+      decided.set(key, out[i])
     }
   })
   labels.set(out)

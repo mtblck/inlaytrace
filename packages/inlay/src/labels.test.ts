@@ -10,10 +10,13 @@ type Rgb = [number, number, number]
 const hex = (c: Rgb) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('')
 const mix = (a: Rgb, b: Rgb, t: number): Rgb => a.map((v, k) => Math.round(v + (b[k] - v) * t)) as Rgb
 
-/** A field of `back`, `w` × `h`, with `draw(x, y)` over it, labeled as flat art with `palette`; with `local: false`, by `mixOf` alone. */
-function label(palette: Rgb[], back: Rgb, draw: (x: number, y: number) => Rgb | undefined, { w = 16, h = 12, local = true } = {}) {
+/** A field of `back`, `w` × `h`, with `draw(x, y)` over it (null: transparent, left black), labeled as flat art with `palette`; with `local: false`, by `mixOf` alone. */
+function label(palette: Rgb[], back: Rgb, draw: (x: number, y: number) => Rgb | null | undefined, { w = 16, h = 12, local = true } = {}) {
   const rgba = new Uint8Array(w * h * 4)
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) rgba.set([...(draw(x, y) ?? back), 255], (y * w + x) * 4)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const c = draw(x, y)
+      rgba.set(c === null ? [0, 0, 0, 0] : [...(c ?? back), 255], (y * w + x) * 4)
+    }
   const { labels, colors } = finish(labelPalette(rgba, w, h, palette.map(hex), true, { local }))
   return (x: number, y: number) => colors[labels[y * w + x]]
 }
@@ -61,6 +64,27 @@ describe('a blend labeled as a mix of a colour seen beside it (localMixes)', () 
     const at = label(POSTER, SKIN, (x, y) => (x >= 7 && x < 10 && y >= 4 && y < 7 ? HALF : undefined))
     expect(at(7, 4)).toBe(hex(INK))
     expect(at(8, 5)).toBe(hex(RUST))
+  })
+
+  it('reads no edge against a transparent neighbour', () => {
+    // The patch above with its middle beside a hole: the hole's black is the file's filler, not a colour drawn there.
+    const HALF: Rgb = [147, 116, 70]
+    const at = label(POSTER, SKIN, (x, y) => (x === 9 && y === 5 ? null : x >= 7 && x < 10 && y >= 4 && y < 7 ? HALF : undefined))
+    expect(at(8, 5)).toBe(hex(RUST))
+  })
+
+  it('reads the same at an enlargement, and at the border', () => {
+    const at = (scale: number) => {
+      const w = 16
+      const h = 12
+      const rgba = new Uint8Array(w * h * 4)
+      for (let i = 0; i < w * h; i++) rgba.set([...(i % w === 0 ? [118, 92, 53] : SKIN), 255], i * 4)
+      const { labels, colors } = finish(labelPalette(rgba, w, h, POSTER.map(hex), true, { local: true, scale }))
+      return colors[labels[5 * w]]
+    }
+    // A brow's blurred edge down the left border: the ink, at 1× and 2×, as in the image's middle.
+    expect(at(1)).toBe(hex(INK))
+    expect(at(2)).toBe(hex(INK))
   })
 
   it("keeps mixOf's reading of a colour of its own off the palette (MIX_FIT)", () => {
