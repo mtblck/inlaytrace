@@ -24,7 +24,9 @@
  *   npm run score:detail -- --part bench                    just the benchmark's thin match
  *   npm run score:detail -- --part card --preset logo --input q45
  *   npm run score:detail -- --only still-life,fox-mascot    some benchmark images
- *   npm run score:detail -- --scale 2                       trace at 2× the way the app does (needs Chromium: CHROME_PATH)
+ *   npm run score:detail -- --scale 2                       trace at 2×, as the app's Fine detail does for a larger image (needs Chromium: CHROME_PATH)
+ *   npm run score:detail -- --small 128                     shrink each image to 128 px first, then enlarge it as the app does
+ *                                                           any image under 512 px: to 1024 px (8× at most), blurred (needs Chromium)
  *   npm run score:detail -- --json out.json                 the numbers, for comparing runs
  *   npm run score:detail -- --save-card /tmp/card           write the card as card.svg, card.png, card-q72.jpg, card-q45.jpg
  *
@@ -57,22 +59,38 @@ const inputs = list('input', ['png', 'q72', 'q45'])
 const cardPresets = list('preset', ['logo', 'illustration', 'poster'])
 const only = value('only')?.split(',')
 const scale = Number(value('scale') ?? 1)
-if (!(scale >= 1)) throw new Error('--scale is 1 or more (the app traces small images at 2).')
+if (!(scale >= 1)) throw new Error('--scale is 1 or more (Fine detail traces at 2).')
+const small = Number(value('small') ?? 0)
+if (small && !(small >= 16 && small < 512)) throw new Error('--small is a long side from 16 to 511 px (the app enlarges images under 512 px).')
+if (small && scale > 1) throw new Error('--small and --scale are two ways of enlarging: give one.')
+/** The app's enlargement of an image under 512 px (`traceScale`): to 1024 px, 8× at most. */
+const smallScale = small ? Math.min(8, 1024 / small) : 1
 const saveCard = value('save-card')
 /** JPEG qualities of the card's lossy inputs. */
 const QUALITY = { q72: 72, q45: 45 }
 
 const tracer = await startTracer()
-const { enlarge, closeBrowser } = scale > 1 ? await import('./lib/enlarge.mjs') : {}
+const { enlarge, closeBrowser } = scale > 1 || small ? await import('./lib/enlarge.mjs') : {}
 const timing = {}
-const out = { scale, bench: null, card: null }
+const out = { scale, small, bench: null, card: null }
+/** How the run enlarged its images, for the tables. */
+const at = small ? ` from ${small} px, enlarged ${+smallScale.toFixed(2)}×` : scale > 1 ? ` at ${scale}×` : ''
 const started = performance.now()
 
-/** Pixels as `trace` takes them: as decoded at 1×, drawn at `scale` times the size in Chromium otherwise. */
-async function pixelsFor(rgba, bytes, mime) {
+/**
+ * Pixels as `trace` takes them: as decoded at 1×, drawn at `scale` times the size in Chromium, or (`--small`) shrunk
+ * to `small` px, saved again as PNG or as a JPEG of `quality`, and enlarged as the app enlarges a small image.
+ */
+async function pixelsFor(rgba, bytes, mime, quality) {
+  if (small) {
+    const shrunk = await enlarge(bytes, mime, 1, { long: small })
+    const again = quality ? jpeg.encode({ data: shrunk.data, width: shrunk.width, height: shrunk.height }, quality).data : Buffer.from(encodePng({ data: shrunk.data, width: shrunk.width, height: shrunk.height, channels: 4 }))
+    return enlarge(again, quality ? 'image/jpeg' : 'image/png', smallScale, { blur: smallScale / 2 })
+  }
   return scale === 1 ? rgba : enlarge(bytes, mime, scale)
 }
-const traceOptions = (preset) => ({ preset, ...(scale > 1 ? { scale } : {}) })
+const traceScale = small ? smallScale : scale
+const traceOptions = (preset) => ({ preset, ...(traceScale > 1 ? { scale: traceScale } : {}) })
 
 // ---- 1. Thin match on the benchmark ----
 
@@ -84,7 +102,9 @@ if (parts.includes('bench')) {
     const clean = cleanOf(originals, sample)
     const masks = { thin4: thinMask(clean, 2), thin2: thinMask(clean, 1) }
     const count = (svg) => {
-      const ok = matchMask(renderOnWhite(svg, clean.width), clean)
+      // Shrunk (`--small`), its sides rounded apart: stretched back to the artwork's shape.
+      const fitted = small ? svg.replace(/ width="[^"]*" height="[^"]*"/, ` width="${clean.width}" height="${clean.height}" preserveAspectRatio="none"`) : svg
+      const ok = matchMask(renderOnWhite(fitted, clean.width), clean)
       const { anchors, bytes } = svgStats(svg)
       let all = 0
       for (let p = 0; p < ok.length; p++) all += ok[p]
@@ -93,7 +113,7 @@ if (parts.includes('bench')) {
     const theirs = count((await fetchFile(`${sample.id}/perfectvector.svg`, sample.results.perfectvector?.sha256)).toString('utf8'))
     const inputBytes = await fetchFile(`${sample.id}/input.jpg`, sample.inputSha256)
     const decoded = jpeg.decode(inputBytes, { useTArray: true, formatAsRGBA: true })
-    const px = await pixelsFor(decoded, inputBytes, 'image/jpeg')
+    const px = await pixelsFor(decoded, inputBytes, 'image/jpeg', 85)
     const look = LOOKS[sample.id] ?? 'logo'
     const t = performance.now()
     const svg = tracer.toSvg(tracer.trace({ data: px.data, width: px.width, height: px.height }, traceOptions(look)))
@@ -136,12 +156,15 @@ if (parts.includes('card')) {
   for (const preset of cardPresets) {
     for (const input of inputs) {
       const src = sources[input]
-      const px = await pixelsFor(src.rgba, src.bytes, src.mime)
+      // Small: shrunk from the clean card and saved again (as JPEG for q72 and q45), not shrunk from a JPEG.
+      const px = small ? await pixelsFor(sources.png.rgba, sources.png.bytes, sources.png.mime, QUALITY[input]) : await pixelsFor(src.rgba, src.bytes, src.mime)
+      /** How many times the card's size the traced pixels are. */
+      const cardScale = px.width / SIZE
       const stages = []
       /** Score every feature at this stage of the trace. */
       const record = (stage, colorAt) => stages.push({ stage, kept: feats.map((f) => isKept(f, scoreFeature(f, colorAt, cleanAt))) })
-      record('input', pixelColor(px.data, px.width, scale))
-      tracer.onStage((stage, data, colors) => record(stage, colors ? labelColor(data, colors, px.width, scale) : pixelColor(data, px.width, scale)))
+      record('input', pixelColor(px.data, px.width, cardScale))
+      tracer.onStage((stage, data, colors) => record(stage, colors ? labelColor(data, colors, px.width, cardScale) : pixelColor(data, px.width, cardScale)))
       const t = performance.now()
       let result
       try {
@@ -190,7 +213,7 @@ if (out.bench) {
   const f1 = (v) => v.toFixed(1)
   const cells = (r) => `${num(r.all.toFixed(2), 7)}${num(f1(r.thin4), 7)}${num(f1(r.thin2), 7)}${num(Math.round(r.nodes), 7)}${num(f1(r.kb), 7)}`
   const head = `${num('all%', 7)}${num('≤4px%', 7)}${num('≤2px%', 7)}${num('nodes', 7)}${num('KB', 7)}`
-  lines.push(`Thin match on PerfectVector's benchmark${scale > 1 ? `, Inlay at ${scale}×` : ''}: the share of pixels within 32 levels of the clean artwork,`, 'over all pixels, and over those of structures 4 px wide or less, and 2 px or less.', '')
+  lines.push(`Thin match on PerfectVector's benchmark${at ? `, Inlay${at}` : ''}: the share of pixels within 32 levels of the clean artwork,`, 'over all pixels, and over those of structures 4 px wide or less, and 2 px or less.', '')
   lines.push(`${pad('', 30)}${pad('Inlay', 35)}PerfectVector`, `${pad('image', 18)}${pad('look', 12)}${head}  ${head}`)
   for (const r of out.bench.images) lines.push(`${pad(r.id, 18)}${pad(r.look, 12)}${cells(r.inlay)}  ${cells(r.perfectvector)}`)
   lines.push(`${pad(`Mean of ${out.bench.images.length}`, 30)}${cells(out.bench.mean.inlay)}  ${cells(out.bench.mean.perfectvector)}`)
@@ -201,7 +224,7 @@ if (out.card) {
   const col = 9
   for (const preset of cardPresets) {
     const mine = runs.filter((r) => r.preset === preset)
-    lines.push(`Feature card, ${preset}${scale > 1 ? ` at ${scale}×` : ''}: features kept of ${out.card.features}`, pad('', 24) + mine.map((r) => num(r.input, col)).join(''))
+    lines.push(`Feature card, ${preset}${at}: features kept of ${out.card.features}`, pad('', 24) + mine.map((r) => num(r.input, col)).join(''))
     for (const [g, count] of Object.entries(out.card.groups)) lines.push(pad(`${g} (${count})`, 24) + mine.map((r) => num(`${r.byGroup[g]}/${count}`, col)).join(''))
     lines.push(pad('KEPT', 24) + mine.map((r) => num(r.keptTotal, col)).join(''))
     lines.push(pad('paths', 24) + mine.map((r) => num(r.paths, col)).join(''), pad('KB', 24) + mine.map((r) => num(r.kb, col)).join(''), pad('lost first at:', 24))
