@@ -35,7 +35,7 @@ export type TraceOptions = {
   palette?: string[]
   /** Fold colours together before tracing, so the edge between them disappears: { '#from': '#into' }, traced hex to traced hex. */
   merge?: Record<string, string>
-  /** Regions smaller than speckle × speckle px (of the image as given in Logo and Illustration: times `scale`) merge into their surroundings, unless they stand out from them and are as long as that, or a dot a sixteenth of that area. */
+  /** Regions smaller than speckle × speckle px merge into their surroundings, unless they stand out from them and are as long as that, or a dot a sixteenth of that area. In Logo, Illustration and Outline art, of the image as given: times `scale`, up to 2. */
   speckle?: number
   /** How far, in px, the fitted outline may stray from the pixels. */
   tolerance?: number
@@ -63,7 +63,7 @@ export type TraceOptions = {
   gradients?: boolean
   /** Join lines' ends across small breaks before tracing. */
   closeGaps?: boolean
-  /** How many times the image was enlarged before tracing: line widths, gap sizes and (in Logo and Illustration) `speckle` and the clean-up's other sizes grow with it, so the trace keeps what the image's own size keeps. Default 1. */
+  /** How many times the image was enlarged before tracing: line widths and gap sizes grow with it, and in Logo, Illustration and Outline art, up to 2×, `speckle` and the clean-up's other sizes, so the trace keeps what the image's own size keeps; whether it was saved without loss is judged as before it was enlarged. Default 1. */
   scale?: number
   /** Ink presets (lineart, centerline): ink is darker than this (0–255), the image's own split when 'auto', adaptive when null. */
   threshold?: number | 'auto' | null

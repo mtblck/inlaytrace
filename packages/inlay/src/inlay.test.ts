@@ -343,6 +343,8 @@ describe('shared-edge tracer', () => {
     // Enlarged 2×, it is 36 px: past 16 px, but not past the 64 px a 4 × 4 speck is at that size.
     expect(pathsOf(traceInlay(at(2), 80, 80, { ...opts, ...pal, speckle: 4 }))).toHaveLength(2)
     expect(pathsOf(traceInlay(at(2), 80, 80, { ...opts, ...pal, speckle: 4, scale: 2 }))).toHaveLength(1)
+    // Past 2× (a small image the app enlarged and blurred) the sizes stay as traced.
+    expect(pathsOf(traceInlay(at(4), 160, 160, { ...opts, ...pal, speckle: 4, scale: 4 }))).toHaveLength(2)
   })
 
   it('merges a speck no different from what is around it, however large the gap in the palette', () => {

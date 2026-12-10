@@ -44,7 +44,7 @@ import { findRoot, maxBy, minBy, pushAll } from './bulk'
 import { EVERY, finish, rows, spans, within, type Pauses } from './pause'
 
 export type InlayOptions = FitOptions & {
-  /** Regions smaller than speckle × speckle pixels (times `scale` in flat art) are merged into their surroundings; in flat art, not one that stands out from them and is as long as that, or a dot a sixteenth of that area. */
+  /** Regions smaller than speckle × speckle pixels (times `scale`, up to 2, in flat art) are merged into their surroundings; in flat art, not one that stands out from them and is as long as that, or a dot a sixteenth of that area. */
   speckle: number
   /**
    * Pixel art: keep every pixel. No clean-up of single pixels, and no curve
@@ -110,8 +110,9 @@ export type InlayOptions = FitOptions & {
    * How many times the drawing was enlarged before tracing (an upscaled small
    * image, or a full-size trace of one usually traced smaller). In flat art
    * (palette mode, not photos) `speckle` and the clean-up's other sizes are in
-   * the image's own pixels and grow with it (`sizesAt`); photos and line art
-   * keep them in the pixels traced. The widths `strokes` takes as lines
+   * the image's own pixels and grow with it (`sizesAt`), up to 2× (GROWN_MOST);
+   * photos and line art, and anything enlarged further, keep them in the
+   * pixels traced. The widths `strokes` takes as lines
    * (2.5–8 px) and the gaps `closeGaps` closes grow with it too; and whether
    * it was saved without loss is judged as before it was enlarged. Default 1.
    */
@@ -310,7 +311,8 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   // The clean-up's sizes, grown with the enlargement, and the speck size asked for (in the source's pixels) with them.
   // Flat art only. Photos (Poster) keep a spot by its size, and line art's ink has no gate for a mark that stands out
   // (`standsOut`): grown 2×, the card's Poster lost 31 of 336 features and the benchmark's lemon line art 0.24 points.
-  const sizes = sizesAt(photo || o.mode === 'binary' ? 1 : o.scale)
+  // And only up to GROWN_MOST: see there.
+  const sizes = sizesAt(photo || o.mode === 'binary' || (o.scale ?? 1) > GROWN_MOST ? 1 : o.scale)
   const speck = Math.round(Math.max(0, o.speckle) * sizes.k) ** 2
   // A small mark that stands out from what is around it is kept (see `standsOut`). Photos too: Poster's card kept
   // 15 more of 672 features, and its photos came 0.02 closer for 0.7% more bytes (`score:photos`).
@@ -3809,6 +3811,16 @@ const CLEAN_PX = {
   linePieceSpan: LINE_PIECE_SPAN,
 }
 type CleanSizes = typeof CLEAN_PX
+
+/**
+ * The clean-up's sizes grow with an enlargement up to this, Fine detail's 2×. Further is a small image (under 512 px)
+ * the app enlarged to 1024 px, up to 8×, and blurred by half the factor: its marks come out faint and soft, and sizes
+ * grown with it lost them. Traced from 400 px (2.56×) the card kept 41 / 32 / 31 features with Logo where it kept
+ * 46 / 32 / 33 before (49 / 34 / 33 with the sizes as traced), a 96 px icon lost a 3 × 2 mark across an edge, and 225
+ * letters from 128 px took 5.1 s against 2.5 (2.1 s as traced). Grown at most 2× still lost features (the card from
+ * 256 px: 5 / 6 / 7 against 10 / 8 / 6), so past 2× the sizes stay as traced.
+ */
+const GROWN_MOST = 2
 
 /** The clean-up's sizes in the pixels of a drawing enlarged `scale` times. */
 function sizesAt(scale = 1): CleanSizes {
