@@ -44,7 +44,7 @@
     "vitest": "5.1.0"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20.19"
   },
   "workspaces": [
     "apps/*",
@@ -60,6 +60,7 @@
     "postcss-nested": "^7.0.2",
     "@vercel/cli-config": {
       "zod": "^4.6.7"
-    }
+    },
+    "css-what": "^8.1.0"
   }
 }
