@@ -23,6 +23,8 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Inlay',
+      // The site's own 404 (src/pages/404.astro, on the mat) serves the docs too.
+      disable404Route: true,
       description: 'Trace images into vector shapes that fit together exactly.',
       favicon: '/favicon.svg',
       // Vercel Web Analytics (public/analytics.js), and counts for mattblack.space through peepless

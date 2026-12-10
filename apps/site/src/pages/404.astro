@@ -1,0 +1,33 @@
+---
+/**
+ * Not found, on the cutting mat: an empty sheet whose cut line goes around
+ * nothing, the way back to tracing, and the machine pages. Vercel serves
+ * dist/404.html for every missing path, the docs' too (Starlight's own 404
+ * is off in astro.config.mjs).
+ */
+import Page from '../layouts/Page.astro'
+import Machines from '../components/Machines.astro'
+---
+
+<Page title="Page not found · Inlay" description="This page isn't here. Trace an image, or pick your machine." mat>
+  <section class="m-hero lost" aria-labelledby="lost-title">
+    <div>
+      <p class="kicker">404</p>
+      <h1 id="lost-title">Nothing here to cut.</h1>
+      <p class="lede">This page isn't on the mat. It may have moved, or the link has a typo. Everything else is where you left it.</p>
+      <div class="actions">
+        <a class="button" href="/app/?guide">Trace an image</a>
+        <a class="alt" href="/">Back to the home page</a>
+      </div>
+    </div>
+    <figure class="sheet">
+      <span class="reg tl" aria-hidden="true"></span><span class="reg tr" aria-hidden="true"></span><span class="reg bl" aria-hidden="true"></span>
+      <svg viewBox="0 0 400 300" role="img" aria-label="An empty sheet with a magenta cut line around nothing">
+        <path class="lost-cut" d="M120 70C170 40 250 46 290 84C330 122 322 196 276 226C230 256 150 252 112 214C74 176 70 100 120 70Z" />
+        <text x="200" y="164" text-anchor="middle">404</text>
+      </svg>
+      <figcaption>The <b>cut line</b> is ready. The picture isn't.</figcaption>
+    </figure>
+  </section>
+  <Machines heading="Or pick your machine." />
+</Page>

@@ -114,6 +114,7 @@ const FOOTER = [
     {/* Data, not script: CSP's script-src doesn't apply to it, and check-hosting skips it. */}
     {structured.map((s) => <script type="application/ld+json" is:inline set:html={JSON.stringify(s)} />)}
     <meta name="color-scheme" content="light dark" />
+    {mat && <meta name="theme-color" content="#23443a" />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- The theme picked in the docs' menu (Starlight's key), before first paint. Its sha256 is in vercel.json's CSP. -->
@@ -129,6 +130,7 @@ const FOOTER = [
     <script is:inline src="/peepless.js" data-project="inlay" data-host="inlaytrace.com" data-routes="/ /app/* /docs/* /svg-editor/* /privacy/* /terms/* /cricut/* /laser-cutting/* /single-line-svg/* /screen-printing/* /blurry-logo-to-vector/* /compare/*" data-endpoint="/_mb/events" data-ignore-param="mb-ignore" defer></script>
   </head>
   <body>
+    <a class="skip" href="#main">Skip to content</a>
     <header class="top">
       <a class="wordmark" href="/" aria-label="Inlay, home">
         <!-- The mark from brand/mark-dark.svg; its square turns green on light pages (brand/mark.svg). -->
@@ -162,13 +164,23 @@ const FOOTER = [
       </div>
     </header>
 
-    <main>
+    <main id="main" tabindex="-1">
       <slot />
     </main>
+    {
+      mat && (
+        <aside class="last-sheet" aria-label="Start tracing">
+          <span class="reg tl" aria-hidden="true" />
+          <span class="reg tr" aria-hidden="true" />
+          <p>Image to SVG, ready to cut.</p>
+          <a class="button" href={app ?? GUIDED}>Trace an image</a>
+        </aside>
+      )
+    }
 
     <footer class="foot">
       <div class="foot-about">
-        <a class="wordmark" href="/">Inlay</a>
+        <a class="wordmark" href="/"><svg class="logo-mark" viewBox="0 0 128 128" aria-hidden="true"><path class="logo-mark-square" d="M0 0H128V56A72 72 0 0 0 56 128H0Z" /><path d="M128 56V128H56A72 72 0 0 1 128 56Z" fill="#f2c230" /></svg>Inlay</a>
         <p>Image to SVG in your browser, with shapes that fit together exactly. Free and open source.</p>
         <p class="foot-fine">MIT licensed. Made by <a href="https://mattblack.space">Matt Black</a>.</p>
       </div>

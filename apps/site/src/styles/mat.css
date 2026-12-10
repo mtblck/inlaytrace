@@ -1211,3 +1211,192 @@
     margin-top: 36px;
   }
 }
+
+/* ---- Not found (pages/404.astro) ------------------------------------------------- */
+.lost .kicker {
+  margin: 0 0 12px;
+  color: var(--mark);
+  font: 700 0.9rem 'JetBrains Mono Variable', ui-monospace, monospace;
+}
+.lost .sheet svg {
+  filter: none;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.lost-cut {
+  fill: none;
+  stroke: #ec008c;
+  stroke-width: 3;
+  stroke-dasharray: 10 8;
+  vector-effect: non-scaling-stroke;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lost-cut {
+    animation: lost-cut 14s linear infinite;
+  }
+}
+@keyframes lost-cut {
+  to {
+    stroke-dashoffset: -180;
+  }
+}
+.lost .sheet text {
+  fill: #c9d0cc;
+  font: 800 72px 'Archivo Variable', system-ui, sans-serif;
+  letter-spacing: -0.03em;
+}
+
+/* ---- Hover: the cut line ----------------------------------------------------------- */
+/* Buttons lift and get a dashed magenta cut line around them, like the stickers; text links get a cut-line underline. */
+.mat-page .button {
+  transition:
+    transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 0.2s,
+    outline-color 0.2s,
+    background-color 0.2s;
+  outline: 2px dashed transparent;
+  outline-offset: 4px;
+}
+.mat-page .button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 16px rgb(0 0 0 / 0.28);
+  outline-color: #ff4fb3;
+}
+.mat-page .button:active {
+  transform: translateY(0);
+  box-shadow: none;
+}
+.mat-page main a:not(.button, .machine, .tipjar) {
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  transition:
+    text-underline-offset 0.2s,
+    text-decoration-color 0.2s;
+}
+.mat-page main a:not(.button, .machine, .tipjar):hover {
+  text-decoration-style: dashed;
+  text-decoration-color: #ff4fb3;
+  text-underline-offset: 6px;
+}
+.mat-page .copy {
+  padding: 0 10px;
+  border-radius: 4px;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    transform 0.15s;
+}
+.mat-page .copy:hover {
+  background: var(--mark);
+  color: var(--ink);
+}
+.mat-page .copy:active {
+  transform: scale(0.96);
+}
+.mat-page .machine {
+  transition:
+    transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1),
+    border-color 0.2s,
+    box-shadow 0.25s;
+}
+.mat-page .machine:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 24px rgb(0 0 0 / 0.3);
+}
+/* The logo's yellow corner turns a quarter, like a sheet squared on the mat. */
+.wordmark .logo-mark {
+  transition: transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.wordmark:hover .logo-mark {
+  transform: rotate(-90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mat-page .button:hover,
+  .mat-page .machine:hover {
+    transform: none;
+  }
+  .wordmark:hover .logo-mark {
+    transform: none;
+  }
+}
+
+/* ---- Skip link, tap targets, the closing sheet ------------------------------------- */
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 100;
+  padding: 10px 16px;
+  background: var(--mark);
+  color: var(--ink);
+  font-weight: 650;
+  border-radius: 4px;
+}
+.skip:focus {
+  top: 12px;
+}
+/* Footer and fine-print links reach 24 px tall. */
+.foot-cols a,
+.foot-fine a,
+.fine a,
+.band p > a {
+  display: inline-block;
+  padding-block: 4px;
+}
+.foot-cols li + li {
+  margin-top: 2px;
+}
+/* The last thing on the mat: one more sheet, with the way in. */
+.last-sheet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 40px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 auto 64px;
+  max-width: 1072px;
+  width: calc(100% - 48px);
+  padding: 40px 44px;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 2px;
+  box-shadow: 0 24px 40px rgb(0 0 0 / 0.3);
+  transform: rotate(-0.6deg);
+  position: relative;
+}
+.last-sheet p {
+  margin: 0;
+  font-size: clamp(1.8rem, 4vw, 3rem);
+  font-weight: 820;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+.last-sheet .reg.tl {
+  left: 14px;
+  top: 14px;
+  width: 14px;
+  height: 14px;
+}
+.last-sheet .reg.tr {
+  right: 14px;
+  top: 14px;
+  width: 20px;
+  height: 20px;
+}
+.mat-page .last-sheet .button:hover {
+  outline-color: #ec008c;
+}
+/* The footer's top edge is the ruler again, closing the mat. */
+.mat-page .foot {
+  border-top: 0;
+  background-image: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 24px), repeating-linear-gradient(90deg, var(--text-soft) 0 1px, transparent 1px 120px);
+  background-size: 100% 6px, 100% 12px;
+  background-repeat: no-repeat;
+}
+@media (max-width: 860px) {
+  .last-sheet {
+    padding: 28px 24px;
+    transform: none;
+  }
+}
