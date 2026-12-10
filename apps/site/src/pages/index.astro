@@ -39,7 +39,8 @@ const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
         <a class="button" href={GUIDED}>Trace an image</a>
         <a class="alt" href={USE_PAGES.sticker.href}>Make a sticker</a>
       </div>
-      <p class="fine">Free and open source. No account, no watermark. Your image never leaves your device.</p>
+      <p class="fine">Free and open source. No account, no watermark.</p>
+      <p class="sent"><span>Your image sent</span> <b>0 B</b></p>
     </div>
     <figure class="sheet">
       <span class="reg tl" aria-hidden="true"></span><span class="reg tr" aria-hidden="true"></span><span class="reg bl" aria-hidden="true"></span>
@@ -52,14 +53,14 @@ const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
 
   <Machines />
 
-  <Private />
+  <Private trace />
 
   <section class="band" aria-labelledby="fix-title">
     <figure class="pair">
       <div><img src={art.softJpeg} alt="A blurry JPEG of a fox logo" width="480" height="480" /><span class="tag">Your photo</span></div>
       <div><Art name="softDeblurred" label="Inlay's trace of it with Remove blur: crisp flat shapes" /><span class="tag">The SVG</span></div>
       <figcaption>
-        The same blurry JPEG: {art.softPlain.paths.length} shapes and {kb(art.softPlain.bytes)} traced as it is, {art.softDeblurred.paths.length} shapes and {kb(art.softDeblurred.bytes)} with Remove blur.
+        The same blurry JPEG: {art.softPlain.paths.length} shapes and {kb(art.softPlain.bytes)} traced as it is, {art.softDeblurred.paths.length} shapes and {kb(art.softDeblurred.bytes)} with Remove blur. Sent: <b>0 B</b>.
       </figcaption>
     </figure>
     <div>
