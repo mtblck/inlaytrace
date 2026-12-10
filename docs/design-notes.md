@@ -1062,53 +1062,88 @@ first version cost 0.06 points:
 - A stretch that still shows 6 px past its end, over the same color, is a
   piece of something the profiles cannot follow, and is not drawn. The
   painted figure's 3.5 px outline between two near shades came out as 31
-  dashes before this; now its three clean stretches are found whole (10 to
-  13 paths, 1.87% to 1.80% wrong), which is what *Keep painted outlines* is
-  for, so `outlines.test.ts` now says the lit side is the background's
-  color, not the background's path.
+  dashes before this.
+- A line's strongest pixel is at least 0.45 of its width in its color (of
+  the whole color from 2 px up): half is the least a line gives the pixel
+  under its middle, lying evenly over two. A soft outline several pixels
+  wide sums like a narrower line in a stronger color (that outline, 3.5 px
+  of a faint shade, as 2.3 px of the leg's near-black) and has no pixel that
+  strong, so it is left to *Keep painted outlines*, and the painted figure
+  traces as before. What cannot be told apart is two pixels of a shade
+  exactly halfway to a palette color: that is, pixel for pixel, a 1 px line
+  of that color across two columns, and it is drawn as one. The synthetic
+  leg in `outlines.test.ts` had exactly that for its outline; it is 4 px
+  wide now, as a brush leaves it, and the test is otherwise as it was.
 - Saved without loss, a line whose pixels are wholly its color is one the
   labels had and the clean-up folded by choice (a near-black line between
   two dark shapes, `inlay.test.ts`); it is not brought back.
-- A line the labels draw as that line and no more, at a steady width, is
-  taken over and drawn at the width measured: a 1 px line is four nodes, not
-  a pixel outline fitted (the card's Logo PNG is 49 KB with this, 53
-  without). One they draw wider than 2.4 px, or tapering, is theirs.
+- A line the labels draw is theirs, at the pixel's width, and so is one they
+  draw in part that measures wider than 2.4 px. Taking over a line the
+  labels drew whole, to draw it at its measured width, made a smaller file
+  (the card's Logo PNG 49 KB against 53) and lost lines the labels had: the
+  red hairlines in Illustration at 2×, a 3 px vein at q45, a blue line from
+  400 px. Removed: against main no feature of the card is lost now, in any
+  preset, input or size below.
 
 | Card, kept of 224 (PNG / q72 / q45) | Logo | Illustration | Poster |
 |---|---|---|---|
 | 1×, before | 137 / 99 / 99 | 169 / 119 / 118 | 76 / 78 / 57 |
-| 1×, after | 159 / 129 / 109 | 187 / 149 / 133 | 76 / 78 / 57 |
-| 2×, before | 165 / 123 / 111 | 167 / 124 / 120 | 117 / 105 / 113 |
-| 2×, after | 184 / 153 / 126 | 184 / 154 / 132 | 117 / 105 / 113 |
+| 1×, after | 160 / 129 / 110 | 187 / 149 / 134 | 76 / 78 / 57 |
+| 2×, before | 166 / 123 / 111 | 167 / 124 / 120 | 117 / 105 / 113 |
+| 2×, after | 185 / 154 / 126 | 186 / 155 / 133 | 117 / 105 / 113 |
+| From 400 px (2.56×), before | 49 / 34 / 33 | 52 / 22 / 27 | 26 / 28 / 22 |
+| From 400 px, after | 87 / 65 / 62 | 88 / 35 / 38 | 26 / 28 / 22 |
+| From 256 px (4×), before | 10 / 8 / 6 | 7 / 4 / 1 | 4 / 2 / 2 |
+| From 256 px, after | 14 / 25 / 20 | 12 / 6 / 3 | 4 / 2 / 2 |
+| From 128 px (8×), before and after | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
 
 | Illustration at 1× (PNG / q72 / q45) | Before | After |
 |---|---|---|
 | Ink hairlines on paper (30) | 24 / 20 / 20 | 30 / 25 / 24 |
-| Veins on green (30) | 23 / 6 / 6 | 30 / 25 / 15 |
+| Veins on green (30) | 23 / 6 / 6 | 30 / 25 / 16 |
 | Blue lines (12) | 9 / 9 / 9 | 11 / 10 / 10 |
 | Leaf (11) | 10 / 1 / 1 | 11 / 6 / 2 |
 | Paths | 441 / 361 / 378 | 407 / 387 / 389 |
-| KB | 62.3 / 50.3 / 52.4 | 53.9 / 51.1 / 52.9 |
+| KB | 62.3 / 50.3 / 52.4 | 57.8 / 51.9 / 53.7 |
 
 | Benchmark (all / ≤4 px / ≤2 px, nodes) | Mean of 8 | Still life |
 |---|---|---|
 | 1×, before | 98.83 / 74.1 / 65.7, 1,007 | 98.51 / 79.6 / 58.1, 3,811 |
-| 1×, after | 98.83 / 74.2 / 66.0, 1,018 | 98.52 / 80.0 / 60.6, 3,884 |
+| 1×, after | 98.83 / 74.2 / 66.0, 1,018 | 98.52 / 80.0 / 60.5, 3,885 |
 | 2×, before | 99.03 / 75.6 / 68.3, 2,117 | 98.63 / 84.5 / 70.4, 7,084 |
-| 2×, after | 99.03 / 75.6 / 68.6, 2,138 | 98.64 / 85.2 / 72.6, 7,191 |
+| 2×, after | 99.03 / 75.6 / 68.6, 2,137 | 98.64 / 85.2 / 72.6, 7,191 |
+| From 400 px, before | 97.71 / 42.4 / 25.5, 1,777 | 95.73 / 46.8 / 16.4, 7,696 |
+| From 400 px, after | 97.72 / 42.7 / 25.9, 1,782 | 95.78 / 49.4 / 20.2, 7,737 |
+| From 256 px, before | 94.71 / 17.3 / 8.9, 2,372 | 88.98 / 24.7 / 12.6, 11,686 |
+| From 256 px, after | 94.72 / 17.6 / 9.4, 2,385 | 89.03 / 27.5 / 16.4, 11,789 |
+| From 128 px, before and after | 86.65 / 12.4 / 11.0, 2,748 | 72.09 / 11.8 / 10.9, 10,782 |
 
 The benchmark moves little because it has little to find: its thin
 structures are mostly 2 to 4 px wide, which the labels draw, and only the
-still life (veins, stems) and the lighthouse (13 nodes) change at all.
-`npm run score` is the same to the pixel but for the painted figure above,
-the hairline junctions (the same 87 nodes at their measured width, 1.8 to
-1.9 KB) and the PNG badge (0.38% to 0.39%). Poster and the photos do not run
-it. The pass costs about 5% of a trace at 1× and 8% at 2× (six images, with
-and without, alternating in one process: 7.6 s to 7.9 s and 27.1 s to
-29.1 s); most pixels are skipped by one comparison with the pixels either
-side.
+still life (veins, stems) and the lighthouse (9 nodes) change at all.
+`npm run score` is the same to the pixel but for the PNG badge (0.38% to
+0.39% wrong, the same 110 nodes). Poster and the photos do not run it. The
+pass costs about 5% of a trace at 1× and 8% at 2× (six images, with and
+without, alternating in one process: 7.6 s to 7.9 s and 27.1 s to 29.1 s);
+most pixels are skipped by one comparison with the pixels either side.
 
-What is still lost. In a JPEG at q45 half the veins on green (15 of 30): a
+Small images (`score:detail --small`, as #384 measures them). The app
+enlarges an image under 512 px to 1024 px, up to 8×, with a blur of half the
+factor, and the pass's sizes grow with that: the profile's core, a line's
+least length and its width are in source pixels. From 400 px and from 256 px
+that finds what the blur left of the hairlines (the tables above; Logo from
+400 px keeps 87 where it kept 49), in 5 to 6% more time (from 256 px, five
+images: Logo 9.2 s to 9.7 s, Illustration 13.1 s to 14.0 s). At 4× a row of
+5 px text is a gray smear in the pixels and comes out as a line, where it
+was nothing or blobs; no feature counts it either way. From 128 px (8×) a
+line is under a sixth of a source pixel, and what the pass found there was
+the blur's tails between two marks: it joined separate hairlines, and a row
+of faces, with hairs, for 3 features (Logo q45) and 4 to 10 paths. So it
+runs only up to 4× (`THIN_MOST`), and from 128 px a trace is main's, path
+for path, in main's time (Logo 14.6 s and 14.0 s, Illustration 25.2 s and
+25.2 s over the five).
+
+What is still lost. In a JPEG at q45 half the veins on green (16 of 30): a
 0.5 px vein there is under the noise. Dots, which have no length to link
 (vein dots on green, 0 to 3 of 18 in a JPEG). Lines on a gradient, on faint
 shading, or between two different colors (a hairline along an edge has no
@@ -1118,7 +1153,7 @@ right about the pixels.
 
 Does this retire the special cases the labels grew for thin lines? Measured
 by switching each off: `faintStrokes` still earns 4 features on the card's
-q45 (Illustration 133 against 129) and 0.4 points of the still life's thin
+q45 (Illustration 133 against 129, measured before the last changes) and 0.4 points of the still life's thin
 match, for 12 to 16 paths; it stays, and runs first (found first, a thin
 line gave it something to carry on from along a shape's edge, which cut
 single pixels off the shape). The others (`boostLines`, `lineInk`,

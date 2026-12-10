@@ -100,7 +100,9 @@ color rather than taking the paper's.
   palette has and stand clear of the ringing beside an edge; in an image saved
   without loss a line of a color with no shape of its own (a red hairline)
   is drawn one pixel wide in the blend that shows. Not with your own palette,
-  on gradients, or in Outline art, whose lines are strokes already.
+  on gradients, in Outline art, whose lines are strokes already, or in an
+  image enlarged more than 4× (a very small one), where the blur between
+  two marks reads as a line.
 
 ### 3. Walk the boundaries
 
