@@ -83,6 +83,9 @@ export class TraceClient {
     this.worker = undefined
     this.inFlight?.resolve(null)
     this.inFlight = undefined
+    // Waiting requests would otherwise stay unresolved, then be posted to the next worker.
+    for (const pending of this.waiting.values()) pending.resolve(null)
+    this.waiting.clear()
     this.busy = false
   }
 
