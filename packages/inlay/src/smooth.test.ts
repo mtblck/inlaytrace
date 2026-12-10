@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boostLines, smoothShading } from './smooth'
+import { boostLines, ridges, smoothShading } from './smooth'
 
 /** A w × h image, each pixel's colour from `f`. */
 function image(w: number, h: number, f: (x: number, y: number) => [number, number, number, number?]) {
@@ -59,6 +59,35 @@ describe('smoothShading', () => {
     const kept = smoothShading(lined, w, h, keep)
     for (let y = 0; y < h; y++) expect(kept[(y * w + 10) * 4]).toBe(0)
     expect(kept[(15 * w + 9) * 4]).toBeGreaterThan(200)
+  })
+})
+
+describe('thin lines through smoothing', () => {
+  // A faint vein 1 px wide, 20 levels lighter than the green round it, with ±4 levels of noise,
+  // a dark speck as faint, and a strong edge with a faint line of ringing 3 px from it.
+  const noise = (x: number, y: number) => (((x * 7919 + y * 104729) % 9) - 4)
+  const w = 60
+  const h = 40
+  const src = image(w, h, (x, y) => {
+    const speck = x >= 10 && x <= 11 && y >= 30 && y <= 31
+    const v = (x === 20 ? 120 : x === 47 ? 112 : x >= 50 ? 230 : speck ? 80 : 100) + noise(x, y)
+    return [v, v + 30, v - 40]
+  })
+  const lines = ridges(src, w, h, 1, 30)
+
+  it('finds a faint line that runs a long way, and not a speck or the ringing beside an edge', () => {
+    for (let y = 5; y < 35; y++) expect(lines[y * w + 20]).toBe(2)
+    expect(lines[30 * w + 10]).not.toBe(2)
+    for (let y = 5; y < 35; y++) expect(lines[y * w + 47]).not.toBe(2)
+  })
+
+  it('keeps the line when smoothing evens out the noise round it', () => {
+    const out = smoothShading(src, w, h, undefined, 15)
+    for (let y = 5; y < 35; y++) {
+      expect(out[(y * w + 20) * 4] - out[(y * w + 15) * 4]).toBeGreaterThan(14)
+      expect(Math.abs(out[(y * w + 19) * 4] - 100)).toBeLessThan(4)
+    }
+    expect(spread(out, w, 4, 16, 4, 26)).toBeLessThan(4)
   })
 })
 

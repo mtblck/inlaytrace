@@ -220,7 +220,7 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   const strength = o.smoothShading ? SIGMA_COLOR : unasked ? UNASKED : 0
   const given = px
   if (strength) {
-    px = yield* within('palette', 0, smoothed(px, width, height, lines, strength, hash, source))
+    px = yield* within('palette', 0, smoothed(px, width, height, lines, strength, scale, hash, source))
     stage('smoothed', px, null)
   }
   yield { stage: 'palette', done: 0.5 }
@@ -290,11 +290,11 @@ type Source = () => string
  * a full copy of the pixels (41 MB at 3200 × 3200).
  */
 const lastSmoothed: { image: string; key: string; out: Uint8ClampedArray }[] = []
-function* smoothed(px: ArrayLike<number>, width: number, height: number, keep: Uint8Array | undefined, strength: number, hash: Hash, source: Source): Pauses<Uint8ClampedArray> {
-  const key = `${width}x${height}@${strength}:${hash(px)}:${keep ? hashOf(keep) : ''}`
+function* smoothed(px: ArrayLike<number>, width: number, height: number, keep: Uint8Array | undefined, strength: number, scale: number, hash: Hash, source: Source): Pauses<Uint8ClampedArray> {
+  const key = `${width}x${height}@${strength}x${scale}:${hash(px)}:${keep ? hashOf(keep) : ''}`
   const found = lastSmoothed.find((s) => s.key === key)
   if (found) return found.out
-  const out = yield* smoothSteps(px, width, height, keep, strength)
+  const out = yield* smoothSteps(px, width, height, keep, strength, scale)
   // The last two are kept, so switching between half strength and full on the same image doesn't smooth it again.
   lastSmoothed.unshift({ image: source(), key, out })
   lastSmoothed.length = Math.min(lastSmoothed.length, 2)
