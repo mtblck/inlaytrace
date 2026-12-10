@@ -17,8 +17,13 @@ const still = matchMedia('(prefers-reduced-motion: reduce)')
 if (sw && stage && mode && shapesOut && nodesOut) {
   const paths = [...stage.querySelectorAll<SVGPathElement>('svg path')]
   const nodes = paths.map((p) => (p.getAttribute('d')?.match(/[MLCQ]/g) ?? []).length)
-  // Largest shapes first: the paper, then the sky and the mountains, then the details.
-  const order = [0, 3, 1, 2, 4, 8, 6, 9, 5, 11, 7, 10].filter((i) => i < paths.length)
+  // Largest shapes first: the paper, then the sky and the mountains, then the details. Measured, so a
+  // re-run of site:assets that changes the shapes keeps the order right.
+  const area = (p: SVGPathElement) => {
+    const b = p.getBBox()
+    return b.width * b.height
+  }
+  const order = paths.map((p, i) => ({ i, a: area(p) })).sort((x, y) => y.a - x.a).map((x) => x.i)
   let timers: number[] = []
 
   const show = (count: number) => {
@@ -57,14 +62,23 @@ if (sw && stage && mode && shapesOut && nodesOut) {
     sw.setAttribute('aria-checked', String(on))
     setMode()
     if (on) trace()
+    else {
+      // Off mid-trace: stop and show it finished, rather than keep tracing under "Online".
+      timers.forEach(clearTimeout)
+      timers = []
+      finish()
+    }
   }
+  const on = () => sw.getAttribute('aria-checked') === 'true'
+  // The demo only traces in airplane mode: a replay with the switch off turns it on first.
+  const replay = () => (on() ? trace() : flip(true))
 
-  sw.addEventListener('click', () => flip(sw.getAttribute('aria-checked') !== 'true'))
-  stage.addEventListener('click', trace)
+  sw.addEventListener('click', () => flip(!on()))
+  stage.addEventListener('click', replay)
   stage.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
-      trace()
+      replay()
     }
   })
   addEventListener('online', setMode)

@@ -204,7 +204,7 @@ const FOOTER = [
       </nav>
     </footer>
 
-    <Fragment set:html={tip} />
+    <aside class="tip-region" aria-label="Support Inlay"><Fragment set:html={tip} /></aside>
     {
       floatingApp && (
         <a class="button float-app" href={app ?? GUIDED} hidden>
@@ -223,6 +223,8 @@ const FOOTER = [
       const float = document.querySelector<HTMLElement>('.float-app')
       const hero = document.querySelector('.hero .actions, .m-hero .actions')
       const foot = document.querySelector('footer.foot')
+      // The closing sheet has its own button: the floating one steps aside for it, as for the footer.
+      const last = document.querySelector('.last-sheet')
       if (float && hero && foot) {
         let pastHero = false
         let atFoot = false
@@ -232,10 +234,14 @@ const FOOTER = [
           pastHero = !e.isIntersecting && e.boundingClientRect.top < 0
           show()
         }).observe(hero)
-        new IntersectionObserver(([e]) => {
-          atFoot = e.isIntersecting
+        const ends = new Set<Element>()
+        const io = new IntersectionObserver((entries) => {
+          for (const e of entries) e.isIntersecting ? ends.add(e.target) : ends.delete(e.target)
+          atFoot = ends.size > 0
           show()
-        }).observe(foot)
+        })
+        io.observe(foot)
+        if (last) io.observe(last)
       }
     </script>
 

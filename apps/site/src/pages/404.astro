@@ -7,6 +7,9 @@
  */
 import Page from '../layouts/Page.astro'
 import Machines from '../components/Machines.astro'
+
+/** The app with its guided trace open, as the landing page's button. */
+const GUIDED = '/app/?guide'
 ---
 
 <Page title="Page not found · Inlay" description="This page isn't here. Trace an image, or pick your machine." mat noindex>
@@ -16,7 +19,7 @@ import Machines from '../components/Machines.astro'
       <h1 id="lost-title">Nothing here to cut.</h1>
       <p class="lede">This page isn't on the mat. It may have moved, or the link has a typo. Everything else is where you left it.</p>
       <div class="actions">
-        <a class="button" href="/app/?guide">Trace an image</a>
+        <a class="button" href={GUIDED}>Trace an image</a>
         <a class="alt" href="/">Back to the home page</a>
       </div>
     </div>

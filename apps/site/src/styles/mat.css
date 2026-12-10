@@ -769,92 +769,6 @@
   max-width: 44em;
 }
 
-/* The network log: what the app contacts, and an empty column for your image. */
-.netlog {
-  grid-area: log;
-  align-self: end;
-  border: 1.5px solid var(--line);
-  font: 400 0.84rem/1.45 'JetBrains Mono Variable', ui-monospace, monospace;
-  font-variant-ligatures: none;
-}
-.private .netlog table {
-  margin: 0;
-  width: 100%;
-  border-collapse: collapse;
-}
-.private .netlog caption {
-  padding: 10px 14px;
-  border-bottom: 1.5px solid var(--line);
-  color: var(--text-soft);
-  font-weight: 600;
-  text-align: left;
-}
-.private .netlog th {
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--line);
-  color: var(--text-soft);
-  font-size: 0.76rem;
-  font-weight: 500;
-  text-align: left;
-}
-.private .netlog td {
-  padding: 8px 14px;
-  border-bottom: 1px solid rgb(58 100 85 / 0.5);
-  color: var(--text);
-}
-.netlog tbody tr {
-  transition: background-color 0.2s;
-}
-.netlog tbody tr:hover {
-  background: rgb(242 194 48 / 0.1);
-}
-.private .netlog td.no {
-  color: var(--mark);
-  font-weight: 700;
-}
-.netlog-total {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin: 0;
-  padding: 12px 14px;
-  border-top: 2px solid var(--mark);
-}
-.netlog-total strong {
-  color: var(--mark);
-  font-size: 2.2rem;
-  line-height: 1;
-}
-
-/* Phones: each row stacks what over where, with the answer on the right. */
-@media (max-width: 600px) {
-  .private .netlog thead {
-    display: none;
-  }
-  .private .netlog tbody tr {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    border-bottom: 1px solid rgb(58 100 85 / 0.5);
-  }
-  .private .netlog tbody td {
-    border: 0;
-    padding: 0 12px;
-  }
-  .private .netlog tbody td:first-child {
-    padding-top: 8px;
-  }
-  .private .netlog tbody td:nth-child(2) {
-    grid-row: 2;
-    padding-bottom: 8px;
-    color: var(--text-soft);
-  }
-  .private .netlog tbody td.no {
-    grid-row: 1 / span 2;
-    grid-column: 2;
-    align-self: center;
-  }
-}
-
 /* Airplane mode: a demo switch replays the badge's real trace while nothing is sent. */
 .air {
   grid-area: air;
@@ -934,11 +848,16 @@
 }
 .air-top {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
   justify-content: space-between;
   padding-top: 12px;
   border-top: 1px solid #3a4842;
   color: #b9c4be;
   font: 500 0.78rem 'JetBrains Mono Variable', ui-monospace, monospace;
+}
+.air-top span {
+  white-space: nowrap;
 }
 .air-top .on {
   color: var(--mark);
@@ -972,10 +891,10 @@
 .air-stage.tracing svg path {
   fill-opacity: 0;
   stroke: var(--mark);
-  stroke-width: 3;
+  /* Viewbox units (640 wide): pathLength is ignored under non-scaling-stroke, so the line draws in at this width. */
+  stroke-width: 6;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  vector-effect: non-scaling-stroke;
   transition:
     stroke-dashoffset 0.5s cubic-bezier(0.2, 0.7, 0.2, 1),
     fill-opacity 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.3s,
@@ -1049,13 +968,6 @@
   }
   .air {
     padding: 14px;
-  }
-  .netlog {
-    font-size: 0.78rem;
-  }
-  .netlog th,
-  .netlog td {
-    padding-inline: 10px;
   }
 }
 
@@ -1341,11 +1253,8 @@
   top: 12px;
 }
 /* Footer and fine-print links reach 24 px tall. */
-.foot-cols a,
-.foot-fine a,
-.fine a,
-.band p > a {
-  display: inline-block;
+/* Inline padding widens the hit area without changing how the text wraps. */
+.mat-page :is(.foot-cols a, .foot-fine a, .fine a, .band p > a) {
   padding-block: 4px;
 }
 .foot-cols li + li {
@@ -1400,7 +1309,7 @@
 }
 @media (max-width: 860px) {
   .last-sheet {
-    padding: 28px 24px;
+    padding: 52px 28px 28px;
     transform: none;
   }
 }
@@ -1416,19 +1325,19 @@
     animation: draw-line 1.4s 0.35s cubic-bezier(0.45, 0, 0.2, 1) both;
   }
   /* The seam diagram: the two copies close onto one edge as it comes into view (scripts/landing.ts adds .in). */
-  .seam .seam-apart {
+  .seam.armed .seam-apart {
     transform: translate(10px, -4px);
     transition: transform 0.7s 0.2s cubic-bezier(0.3, 1.2, 0.5, 1);
   }
-  .seam.in .seam-apart {
+  .seam.armed.in .seam-apart {
     transform: none;
   }
-  .seam .seam-edge {
+  .seam.armed .seam-edge {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
     transition: stroke-dashoffset 0.6s 0.5s ease-out;
   }
-  .seam.in .seam-edge {
+  .seam.armed.in .seam-edge {
     stroke-dashoffset: 0;
   }
 }
@@ -1446,19 +1355,26 @@
     view-transition-name: hero-sheet;
   }
 }
+/* The group's move is the browser's own (its default animation, which landing.css turns off for the rest). */
 ::view-transition-group(hero-sheet) {
-  animation: -ua-view-transition-group-anim-hero-sheet 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-name: revert;
+  animation-duration: 0.45s;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
+/* The old sheet stays solid under the new one as it fades in, so the mat never shows through. */
 ::view-transition-old(hero-sheet) {
-  animation: sheet-out 0.2s ease-in both;
+  animation: none;
 }
 ::view-transition-new(hero-sheet) {
-  animation: sheet-in 0.35s 0.1s ease-out both;
+  animation: sheet-in 0.3s ease-out both;
 }
-@keyframes sheet-out {
-  to {
-    opacity: 0;
-  }
+/* The header links, on both pages, swap at once, as before, instead of showing both copies while the sheet moves. */
+/* (Chromium doesn't match :not(:only-child) on these pseudos, so hide the old copy and bring it back when it's alone, going to the docs.) */
+::view-transition-old(site-links) {
+  display: none;
+}
+::view-transition-old(site-links):only-child {
+  display: block;
 }
 @keyframes sheet-in {
   from {
@@ -1528,11 +1444,13 @@
 .proof .stats dd {
   font-size: 2rem;
 }
-/* The network log as a spec sheet: paper, the ruler along its top, registration corners. */
-.private .netlog {
+/* The network log, a spec sheet on the privacy panel: paper, the ruler along its top, and an
+   answer column for your image that only ever says no (components/Private.astro). */
+.netlog {
+  grid-area: log;
+  align-self: end;
   position: relative;
   padding-top: 14px;
-  border: 0;
   border-radius: 2px;
   background-color: var(--paper);
   background-image: repeating-linear-gradient(90deg, #16201c 0 1px, transparent 1px 12px), repeating-linear-gradient(90deg, #16201c 0 1px, transparent 1px 60px);
@@ -1540,37 +1458,88 @@
   background-repeat: no-repeat;
   color: var(--ink);
   box-shadow: 0 18px 30px rgb(0 0 0 / 0.3);
+  font: 400 0.84rem/1.45 'JetBrains Mono Variable', ui-monospace, monospace;
+  font-variant-ligatures: none;
+}
+/* .private .netlog …: above the use pages' table rules (.mat-page table, tbody tr:first-child td). */
+.private .netlog table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
 }
 .private .netlog caption {
+  padding: 10px 14px;
+  border-bottom: 1.5px solid #c9d0cc;
   color: var(--ink);
-  border-bottom-color: #c9d0cc;
+  font-weight: 600;
+  text-align: left;
 }
 .private .netlog th {
+  padding: 8px 14px;
+  border-bottom: 1px solid #c9d0cc;
   color: #3a4842;
-  border-bottom-color: #c9d0cc;
+  font-size: 0.76rem;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
 }
 .private .netlog tbody tr td {
+  padding: 8px 14px;
+  border-bottom: 1px solid #e2e6e3;
   color: var(--ink);
-  border-bottom-color: #e2e6e3;
 }
 .private .netlog tbody tr td.no {
   color: #b8006d;
+  font-weight: 700;
+}
+.private .netlog tbody tr {
+  transition: background-color 0.2s;
 }
 .private .netlog tbody tr:hover {
   background: rgb(236 0 140 / 0.06);
 }
 .netlog-total {
-  border-top-color: #ec008c;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+  padding: 12px 14px;
+  border-top: 2px solid #ec008c;
 }
 .netlog-total strong {
   color: #b8006d;
+  font-size: 2.2rem;
+  line-height: 1;
 }
+/* Phones: each row stacks what over where, with the answer on the right. */
 @media (max-width: 600px) {
+  .netlog {
+    font-size: 0.78rem;
+  }
+  .private .netlog thead {
+    display: none;
+  }
   .private .netlog tbody tr {
-    border-bottom-color: #e2e6e3;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    border-bottom: 1px solid #e2e6e3;
+  }
+  .private .netlog tbody tr td {
+    border: 0;
+    padding: 0 12px;
+  }
+  .private .netlog tbody tr td:first-child {
+    padding-top: 8px;
   }
   .private .netlog tbody tr td:nth-child(2) {
+    grid-row: 2;
+    padding-bottom: 8px;
     color: #3a4842;
+  }
+  .private .netlog tbody tr td.no {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    align-self: center;
   }
 }
 
@@ -1584,4 +1553,9 @@
     overflow-wrap: anywhere;
     font-size: 0.8rem;
   }
+}
+
+/* The skip link moves focus to main; main itself needs no ring. */
+main:focus {
+  outline: none;
 }
