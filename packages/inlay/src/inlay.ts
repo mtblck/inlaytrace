@@ -38,6 +38,7 @@ import { regionWidths, skeletonStrokes } from './skeleton'
 import { faintShades, shadings, type Gradient } from './gradient'
 import { closeGaps } from './gaps'
 import { hypot2, hypot3 } from './hypot'
+import { stage } from './stages'
 
 export type InlayOptions = FitOptions & {
   /** Regions smaller than speckle × speckle pixels are merged into their surroundings. */
@@ -273,6 +274,7 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
       if (was.some((l) => l >= 0)) mergedFrom = was
     }
   }
+  stage('label', labels, colors)
   if (o.mode === 'palette' && !o.pixels) {
     // Photos: only clusters closer still, and regions more blotched (see PHOTO_CLOSE_PAIR).
     // Not your own palette (`faint: false`): its every colour was chosen, where a cluster is only a mean.
@@ -288,9 +290,11 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
     // A JPEG's blends between two fills, labelled as a third colour: each pixel to the side it is as bright as.
     if (clean && !exact) splitFringes(labels, rgba, w, h, colors, drawn, o.lines)
   }
+  stage('settle', labels, colors)
   yield { stage: 'clean', done: 0 }
   // A lone pixel in pixel art is deliberate, not a stray.
   if (!o.pixels) despur(labels, w, h)
+  stage('despur', labels, colors)
   // Not photos: there it traded 2% less error for 5% more size (score:photos).
   if (!o.pixels && !(o.mode === 'palette' && o.photo)) joinDiagonals(labels, w, h, rgba, drawn)
   const photo = o.mode === 'palette' && !!o.photo
@@ -298,13 +302,16 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   const labs = photo ? undefined : allLabs
   if (photo && allLabs) keepGlints(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2, allLabs)
   mergeSpecks(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2, allLabs, photo)
+  stage('specks', labels, colors)
   // Joins can close off a pocket of paper too small to keep: specks again after.
   if (o.mode === 'binary' && o.closeGaps && closeInkGaps(labels, w, h, o.scale)) mergeSpecks(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2)
   if (labs && !o.pixels) mergeSlivers(labels, w, h, labs, o.lines)
+  stage('slivers', labels, colors)
   // A piece given the wrong one of two colours joins the region beside it that is the same shade.
   if (clean) joinSameShade(labels, rgba, w, h, colors, drawn)
   // A JPEG's edge pixel that clean-up left on the wrong side: to the fill it is as bright as.
   if (clean && !exact) settleEdges(labels, rgba, w, h, colors, drawn, o.lines)
+  stage('cleaned', labels, colors)
   const lines = o.mode === 'palette' && o.strokes && labs && !o.pixels ? strokesOf(rgba, labels, w, h, colors, labs, drawn, o) : []
 
   yield { stage: 'regions', done: 0 }

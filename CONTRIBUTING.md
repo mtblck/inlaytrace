@@ -26,6 +26,7 @@ npm run verify       # end-to-end in a real browser (needs `preview` running)
 npm run score        # trace the sample, score each preset against the clean art
 npm run score:photos # score Poster on three photos, against VTracer
 npm run score:bench  # score Inlay on PerfectVector's public benchmark, counted their way
+npm run score:detail # fine detail: thin-structure match on that benchmark, and a card of 224 small features kept or lost
 npm run site:assets  # re-measure the landing page's evidence
 ```
 
@@ -52,15 +53,15 @@ The files behind each part, for finding your way around the code.
 | `apps/app/src/lib/doc.ts`, `history.ts`, `pathdata.ts` | The editable document, undo, path data |
 | `apps/app/src/lib/mirror.ts` | Mirroring and turning with paper.js booleans; picking the likeliest detected symmetry |
 | `apps/app/src/components/` | Canvas, controls, edit panel, colours |
-| `scripts/` | `verify` (browser E2E), `score` and `score:photos` (quality, against VTracer as a benchmark), `score:bench` (PerfectVector's public benchmark), hosting checks |
+| `scripts/` | `verify` (browser E2E), `score` and `score:photos` (quality, against VTracer as a benchmark), `score:bench` (PerfectVector's public benchmark), `score:detail` (fine detail), hosting checks |
 
 ## Changing the tracer
 
 Anything in `packages/inlay` that changes output, or a preset in
 `apps/app/src/engine/presets.ts`:
 
-1. `npm run score` before and after, and `npm run score:photos` if it could
-   touch Poster. Say what changed in the PR (wrong pixels or mean error,
+1. `npm run score` and `npm run score:detail` before and after, and
+   `npm run score:photos` if it could touch Poster. Say what changed in the PR (wrong pixels or mean error,
    nodes, size). A change that looks better on one image can be worse on the
    sample; the score is the referee.
 2. Check more than one JPEG quality. Encoders differ between browsers, and

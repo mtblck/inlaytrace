@@ -21,7 +21,8 @@
     "site:assets": "node scripts/site-assets.mjs && node scripts/site-art.mjs",
     "version-packages": "changeset version && node scripts/changelog.mjs && npm install --package-lock-only",
     "score:photos": "node scripts/score-photos.mjs",
-    "score:bench": "node scripts/score-bench.mjs"
+    "score:bench": "node scripts/score-bench.mjs",
+    "score:detail": "node scripts/score-detail.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "3.0.3",

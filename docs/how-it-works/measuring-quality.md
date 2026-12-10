@@ -249,6 +249,62 @@ differently. Two flaws Matt saw (a bump at a snow cap's tip, hooked stroke
 ends) didn't show in our browser until the sample was traced at JPEG qualities
 from 0.6 to 0.92. Sweeping quality is now part of checking a fitter change.
 
+## `npm run score:detail`: fine detail
+
+`score` and `score:bench` barely move when fine detail is lost: thin structures
+are under 2% of a drawing's pixels, so a face can lose its eyes with no change
+in the number. This measures detail directly, two ways, for any tracer, fitter
+or preset change (run it beside `score`, before and after):
+
+**Thin match on PerfectVector's benchmark.** The benchmark's own pixel match
+(every channel within 32 of the clean artwork), counted over the pixels of
+structures 4 px wide or less, and 2 px or less, in the clean artwork, beside
+the match over every pixel. A pixel is thin when, in any channel, closing or
+opening the clean art with a square of radius 2 (or 1) changes it by more than
+32 levels: a line or a gap too narrow to survive the filter. Each image gets
+the look `score:bench` gives it; PerfectVector's SVG is counted the same way.
+
+| Mean of 8 (all / ≤4 px / ≤2 px) | Inlay | PerfectVector |
+| --- | --- | --- |
+| Match % | 98.61 / 69.8 / 62.8 | 99.13 / 78.8 / 70.3 |
+| Still life | 97.72 / 71.4 / 53.3 | 98.24 / 82.7 / 72.1 |
+
+**The feature card.** A generated 800 × 800 image (no fixtures: an SVG built in
+`scripts/lib/detail-card.mjs`) of 224 fine features: hairlines 0.5 to 3 px wide
+at five angles (ink on paper, light on green), lines in a color used nowhere
+else and in one that also has a block, dots from 1 to 6 px, gaps 0.5 to 3 px
+wide, a leaf with its veins on a pot, faces 10 to 48 px wide with 1 px
+outlines, eyes, brows and a mouth, and text from 5 to 16 px (Roboto, unwrapped
+from the app's own font files, so it is the same on every machine). It is
+traced as PNG and as JPEG q72 and q45, by Logo, Illustration and Poster. Each
+feature is **kept** or **lost**: in the traced picture at 4×, the pixels nearer
+its color than its background's (within 3 px of it) hit at least half of the
+feature alone and spill by no more than its own area, and a line also covers
+at least 80% of its centerline in one piece. These cut-offs were tuned once and
+are fixed so runs compare.
+
+The tables give the features kept per group, and for each one lost, the stage
+where it was lost: `input` (the pixels as given, before any tracing: a 0.5 px
+line is already a faint smear), `smoothed`, `label` (palette and labelling),
+`settle` (the passes that settle close colors), `despur`, `specks`
+(`mergeSpecks`), `slivers` (`mergeSlivers`), or `fit` (fitting and shapes). The
+stage is the one after the last where the feature was still kept. It is read
+through an internal hook in the tracer (`packages/inlay/src/stages.ts`, not in
+the package's API, and it changes no output).
+
+```
+npm run score:detail                                  both parts, every preset and input (about 45 s)
+npm run score:detail -- --part card --preset logo --input q45
+npm run score:detail -- --only still-life,fox-mascot  some benchmark images
+npm run score:detail -- --scale 2                     trace at 2x as the app does (Chromium: CHROME_PATH)
+npm run score:detail -- --json out.json               every number, per feature, for comparing runs
+npm run score:detail -- --save-card /tmp/card         write the card (SVG, PNG, JPEG q72 and q45) to look at
+```
+
+The numbers are the same on every run; only the trace times vary. Kept, of
+224, at 1× (PNG / q72 / q45): Logo 88 / 76 / 75, Illustration 108 / 84 / 85,
+Poster 67 / 73 / 56. It can't see gradients or detail the card doesn't draw.
+
 ## `npm test`: properties that must hold
 
 Unit tests (Vitest) pin what the output must be, not just that it runs:
