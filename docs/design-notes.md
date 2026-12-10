@@ -932,7 +932,7 @@ Features kept of 224 on the card, png / q72 / q45, and the benchmark's mean
 | 1×, before | 88 / 76 / 76 | 107 / 84 / 85 | 67 / 73 / 56 | 98.83 / 74.1 / 65.7, 1,007 |
 | 1×, after | 135 / 99 / 99 | 165 / 118 / 118 | 76 / 78 / 57 | 98.83 / 74.1 / 65.7, 1,007 |
 | 2×, before | 144 / 120 / 113 | 159 / 130 / 123 | 113 / 105 / 113 | 98.92 / 74.3 / 66.0, 3,243 |
-| 2×, after | 126 / 103 / 98 | 155 / 122 / 120 | 82 / 76 / 88 | 99.00 / 75.2 / 67.8, 2,043 |
+| 2×, after | 126 / 103 / 98 | 155 / 122 / 120 | 90 / 80 / 98 | 99.00 / 75.2 / 67.8, 2,043 |
 
 `npm run score` is unchanged to the pixel, and so is the benchmark at 1×
 (the gate is 0.15 in a JPEG, and the benchmark's inputs are JPEGs). At 2×
