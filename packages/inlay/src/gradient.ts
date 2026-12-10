@@ -409,6 +409,11 @@ const FAINT_SHARE = 0.5
  * colour, and its edge steps by about the whole difference.
  */
 export function faintShades(rgba: ArrayLike<number>, w: number, h: number, comp: Int32Array, regions: number, labelOf: (id: number) => number, rgbs: (Rgb | null)[], areaOf: (id: number) => number, skip: (id: number) => boolean): Int32Array {
+  return finish(faintShadeSteps(rgba, w, h, comp, regions, labelOf, rgbs, areaOf, skip))
+}
+
+/** `faintShades` as steps, pausing every row while it reads the boundaries (see pause.ts). */
+export function* faintShadeSteps(rgba: ArrayLike<number>, w: number, h: number, comp: Int32Array, regions: number, labelOf: (id: number) => number, rgbs: (Rgb | null)[], areaOf: (id: number) => number, skip: (id: number) => boolean): Pauses<Int32Array> {
   const into = new Int32Array(regions).fill(-1)
   const labs = rgbs.map((c) => (c ? oklab(c) : null))
   const parent = Array.from({ length: regions }, (_, i) => i)
@@ -419,32 +424,38 @@ export function faintShades(rgba: ArrayLike<number>, w: number, h: number, comp:
     const lb = labelOf(b)
     return la !== lb && !!labs[la] && !!labs[lb] && !skip(a) && !skip(b) && d(labs[la]!, labs[lb]!) <= FAINT
   }
-  const { count, soft } = finish(steps(rgba, w, h, comp, regions, (a, b) => (close(a, b) ? FAINT_SOFT * d(rgbs[labelOf(a)]!, rgbs[labelOf(b)]!) : -1)))
-  for (const [key, n] of count) {
-    const a = Math.floor(key / regions)
-    const b = key % regions
-    const k = soft.get(key) ?? 0
-    if (k < SOFT_MIN || k < FAINT_SHARE * n) continue
-    parent[find(a)] = find(b)
+  const { count, soft } = yield* steps(rgba, w, h, comp, regions, (a, b) => (close(a, b) ? FAINT_SOFT * d(rgbs[labelOf(a)]!, rgbs[labelOf(b)]!) : -1))
+  yield
+  return join()
+
+  /** The faint boundaries' regions joined, and each run of them to its commonest colour. A plain function (see pause.ts). */
+  function join() {
+    for (const [key, n] of count) {
+      const a = Math.floor(key / regions)
+      const b = key % regions
+      const k = soft.get(key) ?? 0
+      if (k < SOFT_MIN || k < FAINT_SHARE * n) continue
+      parent[find(a)] = find(b)
+    }
+    const groups = new Map<number, number[]>()
+    for (let id = 0; id < regions; id++) {
+      const r = find(id)
+      const g = groups.get(r)
+      if (g) g.push(id)
+      else groups.set(r, [id])
+    }
+    for (const ids of groups.values()) {
+      if (ids.length < 2) continue
+      const shades = [...new Set(ids.map(labelOf))]
+      if (shades.length < 2) continue
+      if (spread(shades.map((l) => rgbs[l]!)) > FAINT_SPREAD) continue
+      const area = new Map<number, number>()
+      for (const id of ids) area.set(labelOf(id), (area.get(labelOf(id)) ?? 0) + areaOf(id))
+      const main = [...area].reduce((a, b) => (b[1] > a[1] ? b : a))[0]
+      for (const id of ids) into[id] = main
+    }
+    return into
   }
-  const groups = new Map<number, number[]>()
-  for (let id = 0; id < regions; id++) {
-    const r = find(id)
-    const g = groups.get(r)
-    if (g) g.push(id)
-    else groups.set(r, [id])
-  }
-  for (const ids of groups.values()) {
-    if (ids.length < 2) continue
-    const shades = [...new Set(ids.map(labelOf))]
-    if (shades.length < 2) continue
-    if (spread(shades.map((l) => rgbs[l]!)) > FAINT_SPREAD) continue
-    const area = new Map<number, number>()
-    for (const id of ids) area.set(labelOf(id), (area.get(labelOf(id)) ?? 0) + areaOf(id))
-    const main = [...area].reduce((a, b) => (b[1] > a[1] ? b : a))[0]
-    for (const id of ids) into[id] = main
-  }
-  return into
 }
 
 /** The widest OKLab distance between any two of these colours. */

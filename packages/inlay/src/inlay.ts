@@ -36,7 +36,7 @@ import { hexToRgb, oklab, oklabInto, toHex, type Rgb } from './palette'
 import { serializePath, type PathNode, type Pt, type Subpath } from './path'
 import { complete, endDir, sample, SHARP, SMOOTH, startDir, straightEnd, turn } from './layers'
 import { regionWidths, regionWidthSteps, skeletonStrokes } from './skeleton'
-import { faintShades, shadingSteps, type Gradient } from './gradient'
+import { faintShadeSteps, shadingSteps, type Gradient } from './gradient'
 import { closeGaps } from './gaps'
 import { hypot2, hypot3 } from './hypot'
 import { stage } from './stages'
@@ -297,7 +297,7 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
     if (!o.photo) yield* within('label', 0.7, settleStems(labels, rgba, w, h, colors, o.lines))
     yield { stage: 'label', done: 0.9 }
     // A JPEG's blends between two fills, labelled as a third colour: each pixel to the side it is as bright as.
-    if (clean && !exact) splitFringes(labels, rgba, w, h, colors, drawn, o.lines)
+    if (clean && !exact) yield* within('label', 0.9, splitFringes(labels, rgba, w, h, colors, drawn, o.lines))
   }
   stage('settle', labels, colors)
   yield { stage: 'clean', done: 0 }
@@ -355,7 +355,7 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   let faintPx: Uint8Array | null = null
   if (o.mode === 'palette' && !o.pixels && !o.photo && o.faint !== false) {
     const rgbs = colors.map((c, l) => (c && drawn[l] && !gradientOf.has(l) ? hexToRgb(c) : null))
-    const into = faintShades(o.given ?? rgba, w, h, comp, compLabel.length, (id) => compLabel[id], rgbs, (id) => compArea[id], (id) => gradientOf.has(compLabel[id]))
+    const into = yield* within('regions', 0.4, faintShadeSteps(o.given ?? rgba, w, h, comp, compLabel.length, (id) => compLabel[id], rgbs, (id) => compArea[id], (id) => gradientOf.has(compLabel[id])))
     if (into.some((l) => l >= 0)) {
       faintPx = new Uint8Array(labels.length)
       for (let i = 0; i < labels.length; i++)
@@ -369,7 +369,10 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   yield { stage: 'regions', done: 0.5 }
   // A faint stroke inside a flat shape (a vein's far end), which the labels gave to the shape (see `faintStrokes`).
   // Not where lines are drawn as strokes: there the fills run on under them.
-  if (clean && !exact && !o.strokes && o.faint !== false && (yield* within('regions', 0.5, faintStrokeSteps(labels, rgba, w, h, colors, drawn, (l) => gradientOf.has(l), faintPx)))) ({ comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l]))
+  if (clean && !exact && !o.strokes && o.faint !== false && (yield* within('regions', 0.5, faintStrokeSteps(labels, rgba, w, h, colors, drawn, (l) => gradientOf.has(l), faintPx)))) {
+    yield { stage: 'regions', done: 0.55 }
+    ;({ comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l]))
+  }
   yield { stage: 'regions', done: 0.6 }
   // Each shape in its own measured color, where the palette's nearest is off (see `ownShades`).
   if (clean && o.shades) {
@@ -1823,28 +1826,29 @@ function* settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: numbe
       let changed = false
       // Pieces that are their colour in the image, not a shade between the two, are fills of their own (flat art only: a photo's clusters are means).
       const real = fills ? yield* realPieces(labels, rgba, w, h, a, b, la, lb, of, inPair) : null
-      /**
-       * Settles the regions seeded from `seeds[from]` on, until it has walked about EVERY pixels; where it stopped.
-       * A plain function, called between pauses (see pause.ts).
-       */
+      const sum = [0, 0, 0]
+      // The region being walked, kept between calls so a large one pauses part way (see pause.ts).
+      const walking = { open: false, n: 0, k: 0, na: 0, edges: 0, loose: 0, along: 0, voters: 0 }
+      /** Settles the regions seeded from `seeds[from]` on, for about EVERY pixels; where it stopped. A plain function (see pause.ts). */
       const settleFrom = (seeds: Int32Array, from: number) => {
         const p = pair
-        let walked = 0
+        let budget = EVERY + 1
         let next = from
-        for (; next < seeds.length && walked <= EVERY; next++) {
-          const seed = seeds[next]
-          walked++
-          if (reached[seed] === p || lines?.[seed]) continue
-          let n = 0
-          region[n++] = seed
-          reached[seed] = p
-          let na = 0
-          let edges = 0
-          let loose = 0
-          const sum = [0, 0, 0]
-          let along = 0
-          let voters = 0
-          for (let k = 0; k < n; k++) {
+        let { open, n, k, na, edges, loose, along, voters } = walking
+        while (budget > 0) {
+          if (!open) {
+            if (next >= seeds.length) break
+            const seed = seeds[next++]
+            budget--
+            if (reached[seed] === p || lines?.[seed]) continue
+            n = 0
+            region[n++] = seed
+            reached[seed] = p
+            k = na = edges = loose = along = voters = 0
+            sum[0] = sum[1] = sum[2] = 0
+            open = true
+          }
+          for (; k < n && budget > 0; k++, budget--) {
             const i = region[k]
             const x = i % w
             if (labels[i] === a) na++
@@ -1870,7 +1874,8 @@ function* settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: numbe
             if (x > 0 && reached[i - 1] !== p && inPair(i - 1)) (reached[i - 1] = p), (region[n++] = i - 1)
             if (i >= w && reached[i - w] !== p && inPair(i - w)) (reached[i - w] = p), (region[n++] = i - w)
           }
-          walked += n
+          if (k < n) break
+          open = false
           const nb = n - na
           if (!na || !nb || !loose || edges <= interleaved * Math.min(na, nb)) continue
           let to: number
@@ -1879,22 +1884,25 @@ function* settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: numbe
             const mean = oklab([sum[0] / loose, sum[1] / loose, sum[2] / loose])
             to = dist(mean, la) <= dist(mean, lb) ? a : b
           }
-          for (let k = 0; k < n; k++) if (!real?.[region[k]]) labels[region[k]] = to
+          for (let j = 0; j < n; j++) if (!real?.[region[j]]) labels[region[j]] = to
           changed = true
         }
+        Object.assign(walking, { open, n, k, na, edges, loose, along, voters })
         return next
       }
       for (const seeds of [of[a], of[b]])
-        for (let k = 0; k < seeds.length; ) {
+        for (let k = 0; k < seeds.length || walking.open; ) {
           k = settleFrom(seeds, k)
           yield
         }
       if (changed) {
+        yield
         const all = new Int32Array(of[a].length + of[b].length)
         all.set(of[a])
         all.set(of[b], of[a].length)
-        of[a] = all.filter((i) => labels[i] === a)
-        of[b] = all.filter((i) => labels[i] === b)
+        of[a] = labelled(all, labels, a)
+        yield
+        of[b] = labelled(all, labels, b)
       }
     }
 }
@@ -1983,7 +1991,10 @@ function* faintStrokeSteps(labels: Int32Array, rgba: ArrayLike<number>, w: numbe
     strokeOf(c)
     yield
   }
-  return finishStrokes() ? found : 0
+  trim()
+  yield
+  yield* rows(0, h - 1, joinCorners)
+  return relabel() ? found : 0
 
   // The loops, in plain functions (see pause.ts).
 
@@ -2186,9 +2197,8 @@ function* faintStrokeSteps(labels: Int32Array, rgba: ArrayLike<number>, w: numbe
     }
   }
 
-  /** Trims what is left, then relabels: how many pixels changed. */
-  function finishStrokes() {
-    // What the trimming cut off a free-standing stroke goes: only its largest part stays.
+  /** What the trimming cut off a free-standing stroke goes: only its largest part stays. */
+  function trim() {
     const parts = components(piece, w, h, (v) => v >= 0)
     const largest = new Int32Array(np).fill(-1)
     for (let q = 0; q < parts.compArea.length; q++) {
@@ -2196,20 +2206,28 @@ function* faintStrokeSteps(labels: Int32Array, rgba: ArrayLike<number>, w: numbe
       if (largest[c] < 0 || parts.compArea[q] > parts.compArea[largest[c]]) largest[c] = q
     }
     for (let i = 0; i < n; i++) if (piece[i] >= 0 && parts.comp[i] !== largest[piece[i]]) to[i] = -1
-    // A stroke's pixels that touch only at a corner are joined through the stronger of the two pixels between
-    // them, or a diagonal stroke would be a row of single pixels.
-    for (let y = 0; y < h - 1; y++)
-      for (let x = 0; x < w - 1; x++) {
-        const i = y * w + x
-        for (const [a, b, c, d] of [
-          [i, i + w + 1, i + 1, i + w],
-          [i + 1, i + w, i, i + w + 1],
-        ]) {
-          if (to[a] < 0 || to[b] !== to[a] || to[c] >= 0 || to[d] >= 0) continue
-          const [first, second] = off[c] >= off[d] ? [c, d] : [d, c]
-          to[comp[first] === comp[a] || comp[first] === comp[b] ? first : second] = to[a]
-        }
+  }
+
+  /**
+   * A stroke's pixels that touch only at a corner are joined through the stronger of the two pixels between
+   * them, or a diagonal stroke would be a row of single pixels.
+   */
+  function joinCorners(y: number) {
+    for (let x = 0; x < w - 1; x++) {
+      const i = y * w + x
+      for (const [a, b, c, d] of [
+        [i, i + w + 1, i + 1, i + w],
+        [i + 1, i + w, i, i + w + 1],
+      ]) {
+        if (to[a] < 0 || to[b] !== to[a] || to[c] >= 0 || to[d] >= 0) continue
+        const [first, second] = off[c] >= off[d] ? [c, d] : [d, c]
+        to[comp[first] === comp[a] || comp[first] === comp[b] ? first : second] = to[a]
       }
+    }
+  }
+
+  /** The strokes' pixels relabelled: how many changed. */
+  function relabel() {
     let changed = 0
     for (let i = 0; i < n; i++)
       if (to[i] >= 0 && to[i] !== labels[i]) {
@@ -2689,51 +2707,66 @@ function* realPieces(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: 
   const d = [lb[0] - la[0], lb[1] - la[1], lb[2] - la[2]]
   const dd = d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
   const stack: number[] = []
+  const sum = [0, 0, 0]
+  // The piece being measured, kept between calls so a large one pauses part way (see pause.ts):
+  // walking it (1), going round its outline (2), or neither (0); how far through it, and what its outline holds so far.
+  const piece = { phase: 0, k: 0, o: 0, step: 0, edges: 0, around: 0 }
   for (const l of [a, b])
-    for (let k = 0; k < of[l].length; ) {
+    for (let k = 0; k < of[l].length || piece.phase; ) {
       k = piecesFrom(l, k)
       yield
     }
   return real
 
-  /** Measures the pieces of `l` seeded from `of[l][from]` on, until it has walked about EVERY pixels; where it stopped. A plain function (see pause.ts). */
+  /** How far along the way from colour `l` to the other the pixel `i` lies. */
+  function along(i: number, l: number) {
+    const q = oklab([rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]])
+    const v = ((q[0] - la[0]) * d[0] + (q[1] - la[1]) * d[1] + (q[2] - la[2]) * d[2]) / dd
+    return l === b ? 1 - v : v
+  }
+
+  /** Measures the pieces of `l` seeded from `of[l][from]` on, for about EVERY pixels; where it stopped. A plain function (see pause.ts). */
   function piecesFrom(l: number, from: number) {
-    let walked = 0
+    let budget = EVERY + 1
     let next = from
-    for (; next < of[l].length && walked <= EVERY; next++) {
-      const seed = of[l][next]
-      walked++
-      if (seen[seed] || !inPair(seed)) continue
-      stack.length = 0
-      stack.push(seed)
-      seen[seed] = 1
-      const sum = [0, 0, 0]
-      for (let k = 0; k < stack.length; k++) {
+    let { phase, k, o, step, edges, around } = piece
+    while (budget > 0) {
+      if (!phase) {
+        if (next >= of[l].length) break
+        const seed = of[l][next++]
+        budget--
+        if (seen[seed] || !inPair(seed)) continue
+        stack.length = 0
+        stack.push(seed)
+        seen[seed] = 1
+        sum[0] = sum[1] = sum[2] = 0
+        phase = 1
+        k = 0
+      }
+      if (phase === 1) {
+        for (; k < stack.length && budget > 0; k++, budget--) {
+          const i = stack[k]
+          const x = i % w
+          for (let c = 0; c < 3; c++) sum[c] += rgba[i * 4 + c]
+          for (const j of [x < w - 1 ? i + 1 : -1, i + w < w * h ? i + w : -1, x > 0 ? i - 1 : -1, i - w])
+            if (j >= 0 && !seen[j] && labels[j] === l && inPair(j)) (seen[j] = 1), stack.push(j)
+        }
+        if (k < stack.length) break
+        phase = 0
+        const n = stack.length
+        if (n < REAL_AREA) continue
+        const m = oklab([sum[0] / n, sum[1] / n, sum[2] / n])
+        // How far along the way from its own colour to the other the piece's mean lies.
+        let t = ((m[0] - la[0]) * d[0] + (m[1] - la[1]) * d[1] + (m[2] - la[2]) * d[2]) / dd
+        if (l === b) t = 1 - t
+        if (t > REAL_SHARE) continue
+        // And it meets the other colour at a step, where a fade's bands run into each other.
+        o = l === a ? b : a
+        phase = 2
+        k = step = edges = around = 0
+      }
+      for (; k < stack.length && budget > 0; k++, budget--) {
         const i = stack[k]
-        const x = i % w
-        for (let c = 0; c < 3; c++) sum[c] += rgba[i * 4 + c]
-        for (const j of [x < w - 1 ? i + 1 : -1, i + w < w * h ? i + w : -1, x > 0 ? i - 1 : -1, i - w])
-          if (j >= 0 && !seen[j] && labels[j] === l && inPair(j)) (seen[j] = 1), stack.push(j)
-      }
-      const n = stack.length
-      walked += n
-      if (n < REAL_AREA) continue
-      const m = oklab([sum[0] / n, sum[1] / n, sum[2] / n])
-      // How far along the way from its own colour to the other the piece's mean lies.
-      let t = ((m[0] - la[0]) * d[0] + (m[1] - la[1]) * d[1] + (m[2] - la[2]) * d[2]) / dd
-      if (l === b) t = 1 - t
-      if (t > REAL_SHARE) continue
-      // And it meets the other colour at a step, where a fade's bands run into each other.
-      const o = l === a ? b : a
-      const along = (i: number) => {
-        const q = oklab([rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]])
-        const v = ((q[0] - la[0]) * d[0] + (q[1] - la[1]) * d[1] + (q[2] - la[2]) * d[2]) / dd
-        return l === b ? 1 - v : v
-      }
-      let step = 0
-      let edges = 0
-      let around = 0
-      for (const i of stack) {
         const x = i % w
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
           const nx = x + dx
@@ -2748,13 +2781,16 @@ function* realPieces(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: 
           const x3 = nx + dx
           const j2 = j + dx + dy * w
           const outer = x3 >= 0 && x3 < w && j2 >= 0 && j2 < w * h && labels[j2] === o ? j2 : j
-          step += along(outer) - along(inner)
+          step += along(outer, l) - along(inner, l)
           edges++
         }
       }
+      if (k < stack.length) break
+      phase = 0
       if (edges && step / edges < (edges <= REAL_BESIDE * around ? REAL_SOFT : REAL_STEP)) continue
       for (const i of stack) real[i] = 1
     }
+    Object.assign(piece, { phase, k, o, step, edges, around })
     return next
   }
 }
@@ -2788,13 +2824,14 @@ const FRINGE_DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]] as const
  * longer steps by the fringe's width. Of several such pairs around it, the one with most contrast.
  * Not painted lines marked in `lines`, and not images saved without loss, whose blends `labelPalette` reads exactly.
  */
-function splitFringes(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], lines?: ArrayLike<number>) {
+function* splitFringes(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], lines?: ArrayLike<number>): Pauses<void> {
   // Each colour as brightness and the two chroma channels a JPEG stores.
   const ycc = (r: number, g: number, b: number): Rgb => [0.299 * r + 0.587 * g + 0.114 * b, -0.169 * r - 0.331 * g + 0.5 * b, 0.5 * r - 0.419 * g - 0.081 * b]
   const of = colors.map((c, l) => (c && drawn[l] ? ycc(...hexToRgb(c)) : null))
   const rgbs = colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null))
   const from = labels.slice()
-  for (let y = 0; y < h; y++)
+  // Row by row, in a plain function (see pause.ts).
+  yield* rows(0, h, (y) => {
     for (let x = 0; x < w; x++) {
       const i = y * w + x
       const c = from[i]
@@ -2848,6 +2885,7 @@ function splitFringes(labels: Int32Array, rgba: ArrayLike<number>, w: number, h:
       }
       if (best >= 0) labels[i] = best
     }
+  })
 }
 
 /** An edge pixel moves across when it lies no further than this (0–1) of the way in brightness from the fill beside it to its own. */
@@ -2979,21 +3017,27 @@ function* settleLines(labels: Int32Array, rgba: ArrayLike<number>, w: number, h:
       pair++
       const inPair = (j: number) => (labels[j] === a || labels[j] === b) && !lines?.[j]
       const region = new Int32Array(of[a].length + of[b].length)
-      /** Joins the regions seeded from `seeds[from]` on, until it has walked about EVERY pixels; where it stopped. A plain function (see pause.ts). */
+      // The region being walked, kept between calls so a large one pauses part way (see pause.ts).
+      const walking = { open: false, n: 0, k: 0, na: 0, edges: 0 }
+      /** Joins the regions seeded from `seeds[from]` on, for about EVERY pixels; where it stopped. A plain function (see pause.ts). */
       const joinFrom = (seeds: Int32Array, from: number) => {
         const p = pair
-        let walked = 0
+        let budget = EVERY + 1
         let next = from
-        for (; next < seeds.length && walked <= EVERY; next++) {
-          const seed = seeds[next]
-          walked++
-          if (reached[seed] === p || lines?.[seed]) continue
-          let n = 0
-          region[n++] = seed
-          reached[seed] = p
-          let na = 0
-          let edges = 0
-          for (let k = 0; k < n; k++) {
+        let { open, n, k, na, edges } = walking
+        while (budget > 0) {
+          if (!open) {
+            if (next >= seeds.length) break
+            const seed = seeds[next++]
+            budget--
+            if (reached[seed] === p || lines?.[seed]) continue
+            n = 0
+            region[n++] = seed
+            reached[seed] = p
+            k = na = edges = 0
+            open = true
+          }
+          for (; k < n && budget > 0; k++, budget--) {
             const i = region[k]
             const x = i % w
             if (labels[i] === a) na++
@@ -3006,13 +3050,14 @@ function* settleLines(labels: Int32Array, rgba: ArrayLike<number>, w: number, h:
             if (x > 0 && reached[i - 1] !== p && inPair(i - 1)) (reached[i - 1] = p), (region[n++] = i - 1)
             if (i >= w && reached[i - w] !== p && inPair(i - w)) (reached[i - w] = p), (region[n++] = i - w)
           }
-          walked += n
+          if (k < n) break
+          open = false
           const nb = n - na
           if (!na || !nb || edges <= PHOTO_INTERLEAVED * Math.min(na, nb)) continue
           any = true
           let root = -1
-          for (let k = 0; k < n; k++) {
-            const i = region[k]
+          for (let j = 0; j < n; j++) {
+            const i = region[j]
             if (parent[i] < 0) parent[i] = root < 0 ? (root = i) : root
             else {
               const r = find(i)
@@ -3021,10 +3066,11 @@ function* settleLines(labels: Int32Array, rgba: ArrayLike<number>, w: number, h:
             }
           }
         }
+        Object.assign(walking, { open, n, k, na, edges })
         return next
       }
       for (const seeds of [of[a], of[b]])
-        for (let k = 0; k < seeds.length; ) {
+        for (let k = 0; k < seeds.length || walking.open; ) {
           k = joinFrom(seeds, k)
           yield
         }
@@ -3096,6 +3142,15 @@ function* settleLines(labels: Int32Array, rgba: ArrayLike<number>, w: number, h:
       if (c >= 0 && to[c] >= 0) labels[i] = to[c]
     }
   }
+}
+
+/** The pixels among `all` labelled `l`, in order. */
+function labelled(all: Int32Array, labels: Int32Array, l: number) {
+  let n = 0
+  for (let k = 0; k < all.length; k++) if (labels[all[k]] === l) n++
+  const out = new Int32Array(n)
+  for (let k = 0, m = 0; k < all.length; k++) if (labels[all[k]] === l) out[m++] = all[k]
+  return out
 }
 
 /** Each label's pixels, in order. */

@@ -1915,9 +1915,12 @@ themselves, a review measured Logo 18% slower, `quantizePalette` 50%), and with
 the loops moved out the synchronous presets are as fast as before. Fitting pauses every 32 edges instead of
 256. Aborted at moments spread through each trace, Poster, Illustration and
 Pixel on that photo and Illustration on a 3200 px drawing stopped in a median
-of 8 to 18 ms; the longest wait was 290 ms. The longest stretches left without
-a pause are a few tenths of a second each (faint shades, fringe splitting,
-same-shade joins, a pass of speck merging). A pause hands the thread back with
+of 10 to 13 ms; the longest wait was 216 ms. A flood fill (settling close
+pairs, measuring a pair's real pieces, joining a photo's lines) keeps its place
+between calls, so a large region pauses part way through, and faint shades,
+fringe splitting and the end of faint strokes pause too. The longest stretches
+left without a pause are about 0.2 to 0.3 s each (same-shade joins, a pass of
+speck merging, a stem's settling). A pause hands the thread back with
 `setImmediate` or a message to itself, not `setTimeout(0)`, which browsers hold
 to 4 ms after five nested calls: a third of each 12 ms slice. The worker runs
 traces and symmetry searches (`detectSymmetryAsync`, 5.8 s at 3200 px) with an
