@@ -11,7 +11,13 @@
  *   gives what `trace` does.
  * - Degenerate images (1 px, transparent, one color, 1 px strips, noise) in
  *   every preset with a spread of options: no throw, no NaN.
- * - Size: a 3200 px trace, timed (only with INLAY_SLOW=1, see the end).
+ * - Size: a 3200 px trace, timed.
+ *
+ * CI runs a spread of four fixtures and one image for determinism (the rest took
+ * CI's test job from 1.5 to 8 minutes). INLAY_SLOW=1 runs every fixture, all
+ * three determinism images and the 3200 px trace; run it before shipping a
+ * tracer change:
+ * INLAY_SLOW=1 npx vitest run packages/inlay/src/invariants.test.ts
  *
  * Coverage is counted on a grid of SUB × SUB samples a pixel, each path filled
  * by the nonzero rule (as `toSvg` writes it) with its curves cut into pieces
@@ -68,6 +74,8 @@ function photo(file: string, width: number): ImageLike {
     }
   return { data: out, width, height }
 }
+
+const SLOW = !!process.env.INLAY_SLOW
 
 const fixtures = readdirSync(FIXTURES)
   .filter((f) => f.endsWith('.svg'))
@@ -240,7 +248,9 @@ const FILLED: PresetName[] = ['logo', 'illustration', 'outline', 'poster', 'pixe
 const CUT: PresetName[] = ['logo', 'illustration', 'outline']
 
 describe('coverage and overlap', () => {
-  describe.each(fixtures)('$name', ({ svg }) => {
+  // Thin lines and junctions, a painted poster, soft gradients, and the arcs that overlap when tiled (see OVERLAP).
+  const SPREAD = ['broken', 'junctions-hair', 'painted', 'gradients-soft']
+  describe.each(SLOW ? fixtures : fixtures.filter((f) => SPREAD.includes(f.name)))('$name', ({ svg }) => {
     // 320 px, half what `npm run score` traces at, and Tiled through the JPEG only (the clean image has no lossy-only
     // steps to tell the two apart), keep 20 fixtures × 13 traces within CI's time.
     const clean = render(svg, 320)
@@ -287,7 +297,7 @@ describe('coverage and overlap', () => {
 })
 
 describe('determinism', () => {
-  const pick = ['painted', 'junctions', 'gradients-soft'].map((name) => {
+  const pick = (SLOW ? ['painted', 'junctions', 'gradients-soft'] : ['junctions']).map((name) => {
     const clean = render(fixtures.find((f) => f.name === name)!.svg, 240)
     return { name, img: lossy(clean) }
   })
