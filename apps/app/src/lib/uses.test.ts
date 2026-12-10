@@ -51,6 +51,23 @@ describe('uses (the guide set up for a job)', () => {
       }
   })
 
+  it('a laser or a plotter gets pieces that tile; vinyl and screens keep each shape whole under what is on it', () => {
+    for (const id of ['laser', 'plotter'] as const) {
+      const use = findUse(id)!
+      for (const preset of ['logo', 'illustration', 'outline'] as const) {
+        expect(use.settings(preset).shapes, `${id} ${preset}`).toBe('tiled')
+        expect(toTraceOptions({ ...settingsFor(preset), ...use.settings(preset) }).wholeBackground).toBe(false)
+      }
+      // Looks without Tiled keep their own shapes.
+      for (const preset of ['photo', 'lineart', 'centerline', 'pixel'] as const) expect(use.settings(preset).shapes, `${id} ${preset}`).toBeUndefined()
+    }
+    for (const id of ['cricut', 'screen-print', 'sticker', 'blurry-logo'] as const)
+      for (const preset of ['logo', 'illustration', 'outline'] as const) {
+        expect(findUse(id)!.settings(preset).shapes, `${id} ${preset}`).toBeUndefined()
+        expect(toTraceOptions({ ...settingsFor(preset), ...findUse(id)!.settings(preset) }).wholeBackground).toBeUndefined()
+      }
+  })
+
   it('a sticker starts with a cut line; the blurry logo with Remove blur', () => {
     expect(findUse('sticker')!.sticker?.cutLine).toBe(true)
     expect(findUse('blurry-logo')!.settings('logo').deblur).toBe(true)
