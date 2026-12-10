@@ -2515,6 +2515,7 @@ step lives in a module of its own:
 | `recolor.ts` | 2. Clean-up by measured shade (`joinSameShade`, `ownShades`). |
 | `veins.ts` | 2. A faint stroke inside a flat shape (`faintStrokes`). |
 | `regions.ts` | The regions the passes, strokes and fitting read: `components`, each label's pixels, and `thinParts`. |
+| `passes.ts` | The clean-up passes in the order they run, with their gates (below). |
 | `strokes.ts` | Outline art's lines, as strokes. |
 | `chains.ts` | 3. The chains between regions, junction to junction (`findChains`). |
 | `subpixel.ts`, `junctions.ts` | Edges read between pixels (`edgePoints`, `staircase`); junctions moved (`moveJunctions`, `bridgeFeet`). |
@@ -2526,3 +2527,54 @@ Only code moved: every fixture × preset (and *Tiled*), clean, through a JPEG,
 at 320 and 640 px, and three photos trace to the same bytes as before, and
 `traceAsync` pauses at the same steps. Everything that was exported from
 `inlay.ts` still is, so the package's index and the tests import as before.
+
+**The clean-up passes in one list, and regions found once (Dec 2026, #361).**
+Every clean-up pass rewrites the labels, and their order and gates (`clean`,
+`exact`, `photo`, `strokes`, `faint`) were inline in `traceSteps`, where each
+fix of December's (`splitFringes`, `settleEdges`, `settleStems`,
+`joinSameShade`, …) went in beside the one it exposed. They are now declared in
+order in `passes.ts`, each with when it runs, what it needs from the passes
+before it and what it leaves for the ones after, and run by one loop:
+
+| Stage | Pass | Runs when |
+| --- | --- | --- |
+| label | `settleLines`, then `settleClosePairs` (a photo's pairs) | a photo, not your own palette |
+| label | `settleClosePairs`, then `settleStems` | flat art |
+| label | `splitFringes` | flat art from a JPEG |
+| clean | `joinDashes` | saved without loss |
+| clean | `despur` | not pixel art |
+| clean | `joinDiagonals` | not pixel art or a photo |
+| clean | `keepGlints` | a photo |
+| clean | `mergeSpecks` (then `closeInkGaps` and specks again, line art closing gaps) | always |
+| clean | `mergeSlivers` | flat art (palette mode, not a photo or pixel art) |
+| clean | `joinSameShade` | flat art |
+| clean | `settleEdges` | flat art from a JPEG |
+| clean | `strokesOf` | Outline art |
+| regions | gradients (`shadingSteps`) | gradients on |
+| regions | faint shading (`faintShadeSteps`) | flat art, `faint` on |
+| regions | `faintStrokes` | flat art from a JPEG, not Outline art, `faint` on |
+| regions | thin lines (ridges.ts) | flat art, not Outline art, `faint` on, enlarged at most 4× |
+| regions | `ownShades` | flat art, `shades` set |
+
+The label passes run only in palette mode and not on pixel art. Each pass
+keeps its pauses (`traceAsync` reports the same steps) and its place for the
+stage hook (`score:detail`).
+
+`components()` is 6–18% of a trace (#372), and passes found the same regions
+again. They are now kept in a `RegionMap` until a pass changes a label, and a
+pass says whether it did (`mergeSpecks`, `keepGlints`, `mergeSlivers`,
+`joinSameShade`, `settleEdges`, `faintStrokes` and `ownShades` return it). So a
+pass that changed nothing hands its regions on: the last round of `mergeSpecks`
+to `mergeSlivers`, `joinSameShade` to the regions stage, and the regions
+stage's to `faintStrokes` and `ownShades`. On the fixtures at 640 px (clean and
+through a JPEG) and the three photos, `components()` runs per trace: Logo 8.4
+to 5.4 times, Illustration 9.3 to 5.9, Outline art 10.4 to 8.4, Poster 7.9 to
+7.0 (Line art 2.5 and Pixel art 1, as before). Same bytes out.
+
+Not done: a region adjacency graph kept up to date as pixels change label.
+The passes rewrite single pixels (a spur, a fringe pixel, part of a speck), so
+a region's area, neighbors and shared edges would have to follow every write,
+splitting and joining regions; and the passes that count shared edges break
+ties in the order they meet them (Map order), so a graph shared between them
+would have to keep each one's order to give the same bytes. The regions that
+are still found again are found because a label changed.

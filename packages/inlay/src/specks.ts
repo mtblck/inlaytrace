@@ -7,7 +7,7 @@ import { oklabInto, type Rgb } from './palette'
 import { hypot2, hypot3 } from './hypot'
 import { findRoot } from './bulk'
 import { finish, rows, spans, type Pauses } from './pause'
-import { VOID, components } from './regions'
+import { RegionMap, VOID, type Regions } from './regions'
 
 // ---- 2. Spurs and specks ------------------------------------------------------------
 
@@ -369,10 +369,19 @@ export function mergeSpecks(labels: Int32Array, w: number, h: number, minArea: n
   finish(mergeSpeckSteps(labels, w, h, minArea, labs, photo, marks, sizes))
 }
 
-/** `mergeSpecks` as steps, pausing after each pass (see pause.ts). */
-export function* mergeSpeckSteps(labels: Int32Array, w: number, h: number, minArea: number, labs?: (Rgb | null)[], photo = false, marks?: Marks, sizes = CLEAN_PX): Pauses<void> {
-  if (minArea <= 1) return
-  for (let pass = 0; pass < 8; pass++, yield) if (!mergeSpecksOnce(labels, w, h, minArea, labs, photo, marks, sizes)) return
+/**
+ * `mergeSpecks` as steps, pausing after each pass (see pause.ts): whether it changed any label. `pieces` holds the
+ * regions of every label, kept current (the last pass's, when it merged nothing, are the next pass's).
+ */
+export function* mergeSpeckSteps(labels: Int32Array, w: number, h: number, minArea: number, labs?: (Rgb | null)[], photo = false, marks?: Marks, sizes = CLEAN_PX, pieces = new RegionMap(labels, w, h, () => true)): Pauses<boolean> {
+  if (minArea <= 1) return false
+  let changed = false
+  for (let pass = 0; pass < 8; pass++, yield) {
+    if (!mergeSpecksOnce(labels, w, h, minArea, pieces.get(), labs, photo, marks, sizes)) return changed
+    pieces.changed()
+    changed = true
+  }
+  return changed
 }
 
 /**
@@ -431,9 +440,9 @@ const GLINT_CONTRAST = 0.2
  * larger region beside the group, when that is past GLINT_CONTRAST: one
  * region, which mergeSpecks then keeps as it keeps a letter on paper.
  */
-export function* keepGlints(labels: Int32Array, w: number, h: number, minArea: number, labs: (Rgb | null)[], sizes = CLEAN_PX): Pauses<void> {
-  if (minArea <= 1) return
-  const { comp, compLabel, compArea } = components(labels, w, h, () => true)
+export function* keepGlints(labels: Int32Array, w: number, h: number, minArea: number, labs: (Rgb | null)[], sizes = CLEAN_PX, pieces = new RegionMap(labels, w, h, () => true)): Pauses<boolean> {
+  if (minArea <= 1) return false
+  const { comp, compLabel, compArea } = pieces.get()
   yield
   const m = compArea.length
   const small = (c: number) => c !== VOID && compArea[c] < minArea
@@ -462,10 +471,13 @@ export function* keepGlints(labels: Int32Array, w: number, h: number, minArea: n
     }
   })
   yield
-  settle()
+  if (!settle()) return false
+  pieces.changed()
+  return true
 
   // The loops, in plain functions (see pause.ts).
 
+  /** Gives each glint its core's color: whether there was one. */
   function settle() {
     for (const [c, big] of pairs) {
       const g = find(c)
@@ -499,13 +511,14 @@ export function* keepGlints(labels: Int32Array, w: number, h: number, minArea: n
       }
       if (core >= 0) for (const c of parts) to[c] = compLabel[core]
     }
+    if (!to.some((l) => l >= 0)) return false
     for (let i = 0; i < w * h; i++) if (comp[i] !== VOID && to[comp[i]] >= 0) labels[i] = to[comp[i]]
+    return true
   }
 }
 
-/** One pass of mergeSpecks; false when there was nothing left to merge. */
-function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: number, labs?: (Rgb | null)[], photo = false, marks?: Marks, sizes = CLEAN_PX) {
-  const { comp, compArea } = components(labels, w, h, () => true)
+/** One pass of mergeSpecks over the regions of every label as they are now; false when there was nothing left to merge. */
+function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: number, { comp, compArea }: Regions, labs?: (Rgb | null)[], photo = false, marks?: Marks, sizes = CLEAN_PX) {
   const small = compArea.map((a, id) => ({ a, id })).filter((c) => c.a < minArea)
   if (!small.length) return false
   let changed = false
@@ -654,7 +667,7 @@ const CLEAN_PX = {
   drawnBeside: DRAWN_BESIDE,
   linePieceSpan: LINE_PIECE_SPAN,
 }
-type CleanSizes = typeof CLEAN_PX
+export type CleanSizes = typeof CLEAN_PX
 
 /**
  * The clean-up's sizes grow with an enlargement up to this, Fine detail's 2×. Further is a small image (under 512 px)
@@ -707,10 +720,11 @@ export function sizesAt(scale = 1): CleanSizes {
  * painted film poster a third of its shapes. A line piece shorter than
  * LINE_PIECE_SPAN is too short to part anything, and folds as any sliver.
  */
-export function* mergeSlivers(labels: Int32Array, w: number, h: number, labs: (Rgb | null)[], lines?: ArrayLike<number>, marks?: Marks, sizes = CLEAN_PX): Pauses<void> {
+export function* mergeSlivers(labels: Int32Array, w: number, h: number, labs: (Rgb | null)[], lines?: ArrayLike<number>, marks?: Marks, sizes = CLEAN_PX, pieces = new RegionMap(labels, w, h, () => true)): Pauses<boolean> {
+  let changed = false
   for (let pass = 0; pass < 4; pass++) {
     yield
-    const { comp, compArea } = components(labels, w, h, () => true)
+    const { comp, compArea } = pieces.get()
     yield
     const m = compArea.length
     const perimeter = new Int32Array(m)
@@ -802,6 +816,9 @@ export function* mergeSlivers(labels: Int32Array, w: number, h: number, labs: (R
       for (let i = 0; i < w * h; i++) if (to[comp[i]] >= 0) labels[i] = to[comp[i]]
       return true
     }
-    if (!merge()) return
+    if (!merge()) return changed
+    pieces.changed()
+    changed = true
   }
+  return changed
 }

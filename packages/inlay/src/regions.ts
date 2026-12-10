@@ -90,6 +90,35 @@ export function components(labels: Int32Array, w: number, h: number, keep: (labe
   return { comp, compLabel, compArea }
 }
 
+/** A label raster's regions: each pixel's region (VOID outside them), and each region's label and area. */
+export type Regions = ReturnType<typeof components>
+
+/**
+ * The regions of a label raster, found when a pass asks for them and kept until the labels change (#361), so a pass
+ * that changed nothing hands the next one the regions it found. Whatever writes the labels says so (`changed`):
+ * the clean-up passes (passes.ts) do it for each pass that may have, and the passes that find regions again
+ * between their own rounds (`mergeSpecks`, `mergeSlivers`) do it for each round that changed a label.
+ */
+export class RegionMap {
+  private found: Regions | null = null
+  private readonly find: () => Regions
+
+  /** The regions of `labels`' `keep` labels (as `components`). */
+  constructor(labels: Int32Array, w: number, h: number, keep: (label: number) => boolean) {
+    this.find = () => components(labels, w, h, keep)
+  }
+
+  /** The regions of the labels as they are now. Callers only read them. */
+  get(): Regions {
+    return (this.found ??= this.find())
+  }
+
+  /** The labels changed: the regions are found again when next asked for. */
+  changed(): void {
+    this.found = null
+  }
+}
+
 /** A thin part is at least this many times as long as it is wide (strokes.ts, and `thinParts`'s other callers), so a dot stays a shape. */
 const LINE_LENGTH = 3
 

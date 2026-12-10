@@ -5,7 +5,7 @@
 import { hexToRgb, oklab, toHex, type Rgb } from './palette'
 import { hypot3 } from './hypot'
 import { finish, rows, type Pauses } from './pause'
-import { VOID, components } from './regions'
+import { components, RegionMap, VOID } from './regions'
 
 /** A region's own shade is read from this many pixels or more. */
 const SHADE_AREA = 16
@@ -28,13 +28,14 @@ const SHADE_EDGE = 4
  * tan length beside it) agree less closely, each being a small sample: they join within SHADE_BOTH when each is
  * nearer the other's shade than its own color. Joined regions take the one of their colors that their shades lie
  * nearest, each weighed by its area (the red end was the larger piece, and tan the nearer color to both). A ramp's
- * bands each lie near their own color, so they stay. Flat art only.
+ * bands each lie near their own color, so they stay. Flat art only. Whether any region joined another; `regions`
+ * holds the drawn labels' regions as they are.
  */
-export function joinSameShade(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[]) {
+export function joinSameShade(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], regions = new RegionMap(labels, w, h, (l) => drawn[l])): boolean {
   const n = w * h
-  const { comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l])
+  const { comp, compLabel, compArea } = regions.get()
   const nc = compLabel.length
-  if (nc < 2) return
+  if (nc < 2) return false
   // Each region's shade: the mean of its pixels with no other region beside them, or of all of them where it is too thin to have enough.
   const inner = new Float64Array(nc * 3)
   const inners = new Int32Array(nc)
@@ -71,7 +72,7 @@ export function joinSameShade(labels: Int32Array, rgba: ArrayLike<number>, w: nu
     const s = shade[c]
     if (own && s && dist(s, own) >= SHADE_OFF) off[c] = 1, (any = true)
   }
-  if (!any) return
+  if (!any) return false
   const edges = new Map<number, number>()
   const meet = (a: number, b: number) => {
     if (a === VOID || b === VOID || a === b || (!off[a] && !off[b])) return
@@ -133,12 +134,13 @@ export function joinSameShade(labels: Int32Array, rgba: ArrayLike<number>, w: nu
       if (cost < best) (best = cost), takes.set(r, compLabel[m])
     }
   }
-  if (!takes.size) return
+  if (!takes.size) return false
   for (let i = 0; i < n; i++) {
     if (comp[i] === VOID) continue
     const to = takes.get(root(comp[i]))
     if (to !== undefined) labels[i] = to
   }
+  return true
 }
 
 /** A region is measured where it is this deep: pixels with nothing but the region for 2 pixels around, clear of the blend at its edge. */
@@ -175,11 +177,11 @@ export function ownShades(labels: Int32Array, rgba: ArrayLike<number>, w: number
   return finish(ownShadeSteps(labels, rgba, w, h, colors, drawn, most, skip, faint, mergedFrom))
 }
 
-/** `ownShades` as steps, pausing every row while it measures (see pause.ts). */
-export function* ownShadeSteps(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], most: number, skip?: (label: number) => boolean, faint?: Uint8Array | null, mergedFrom?: Int32Array | null): Pauses<number> {
+/** `ownShades` as steps, pausing every row while it measures (see pause.ts). `regions` holds the drawn labels' regions as they are. */
+export function* ownShadeSteps(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], most: number, skip?: (label: number) => boolean, faint?: Uint8Array | null, mergedFrom?: Int32Array | null, regions = new RegionMap(labels, w, h, (l) => drawn[l])): Pauses<number> {
   const n = w * h
   // Regions as they were before any merge of yours: a merged color's pixels are measured as the shapes they were, against the color they had.
-  const { comp, compLabel: home, compArea } = components(mergedFrom ? labels.map((l, i) => (mergedFrom[i] >= 0 && !skip?.(l) ? mergedFrom[i] : l)) : labels, w, h, (l) => drawn[l])
+  const { comp, compLabel: home, compArea } = mergedFrom ? components(labels.map((l, i) => (mergedFrom[i] >= 0 && !skip?.(l) ? mergedFrom[i] : l)), w, h, (l) => drawn[l]) : regions.get()
   const nc = home.length
   const left = new Uint8Array(nc)
   for (let c = 0; c < nc; c++) if (skip?.(home[c])) left[c] = 1

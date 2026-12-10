@@ -537,9 +537,10 @@ const EDGE_AROUND = 5
  * that goes on EDGE_INTO pixels and its own goes on EDGE_OWN past it, the two FRINGE_CONTRAST apart in brightness,
  * and the pixel lies within EDGE_NEAR of the way from the other fill to its own, it is the other's. One pixel, once:
  * the fitted edge is then read between pixels as before.
- * Not painted lines marked in `lines`, and not images saved without loss.
+ * Not painted lines marked in `lines`, and not images saved without loss. Whether any pixel moved.
  */
-export function settleEdges(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], lines?: ArrayLike<number>) {
+export function settleEdges(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], lines?: ArrayLike<number>): boolean {
+  let moved = false
   const light = colors.map((c, l) => {
     if (!c || !drawn[l]) return -1
     const [r, g, b] = hexToRgb(c)
@@ -580,10 +581,12 @@ export function settleEdges(labels: Int32Array, rgba: ArrayLike<number>, w: numb
         const p = 0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2]
         if ((p - light[other]) / (light[own] - light[other]) < EDGE_NEAR) {
           labels[i] = other
+          moved = true
           break
         }
       }
     }
+  return moved
 }
 
 /** A line of ink in a photo is no wider than this, in pixels (a 2048 px drawing's outline was 9–11); more in a larger image, in step with its long edge. */

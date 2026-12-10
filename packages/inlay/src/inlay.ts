@@ -33,25 +33,20 @@
  *
  * This file holds the options and `traceSteps`, which runs the steps in order;
  * each step lives in its own module: labels.ts (1); settle.ts, specks.ts,
- * recolor.ts and veins.ts, the clean-up passes (2), on regions.ts; chains.ts
+ * recolor.ts and veins.ts, the clean-up passes (2), run in the order
+ * passes.ts declares, on regions.ts; chains.ts
  * (3); subpixel.ts, junctions.ts and fitting.ts (4); assembly.ts (5); and
  * svg.ts, the SVG document. strokes.ts draws Outline art's lines. Everything
  * the package and its tests import from here is still exported here.
  */
 import { type FitOptions } from './fit'
-import { hexToRgb, oklab } from './palette'
-import { faintShadeSteps, shadingSteps, type Gradient } from './gradient'
+import { type Gradient } from './gradient'
 import { stage } from './stages'
 import { within } from './pause'
-import { thinLineSteps, type ThinLine } from './ridges'
-import { VOID, components } from './regions'
+import { RegionMap } from './regions'
 import { toSvg } from './svg'
-import { lossless, mergedInto, mergeLabels, labelPalette, closeInkGaps, labelBinary } from './labels'
-import { despur, joinDashes, STAND_OUT, STAND_OUT_LOSSY, type Marks, joinDiagonals, mergeSpeckSteps, keepGlints, GROWN_MOST, sizesAt, mergeSlivers } from './specks'
-import { PHOTO_CLOSE_PAIR, PHOTO_INTERLEAVED, settleClosePairs, settleStems, splitFringes, settleEdges, settleLines } from './settle'
-import { faintStrokeSteps } from './veins'
-import { joinSameShade, ownShadeSteps } from './recolor'
-import { strokesOf } from './strokes'
+import { lossless, mergeLabels, labelPalette, labelBinary } from './labels'
+import { cleanSteps } from './passes'
 import { fitSteps } from './fitting'
 import { shapeSteps } from './assembly'
 export { attr, toSvg } from './svg'
@@ -257,161 +252,14 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
     if (was.some((l) => l >= 0)) mergedFrom = was
   }
   stage('label', labels, colors)
-  if (o.mode === 'palette' && !o.pixels) {
-    // Photos: only clusters closer still, and regions more blotched (see PHOTO_CLOSE_PAIR).
-    // Not your own palette (`faint: false`): its every colour was chosen, where a cluster is only a mean.
-    if (o.photo) {
-      if (o.faint !== false) {
-        yield* within('label', 0.4, settleLines(labels, rgba, w, h, colors, o.lines))
-        yield* within('label', 0.6, settleClosePairs(labels, rgba, w, h, colors, o.lines, PHOTO_CLOSE_PAIR, PHOTO_INTERLEAVED))
-      }
-    }
-    else yield* within('label', 0.4, settleClosePairs(labels, rgba, w, h, colors, o.lines))
-    // A stem drawn in a shade between two of the palette's takes one of them, end to end.
-    if (!o.photo) yield* within('label', 0.7, settleStems(labels, rgba, w, h, colors, o.lines))
-    yield { stage: 'label', done: 0.9 }
-    // A JPEG's blends between two fills, labelled as a third colour: each pixel to the side it is as bright as.
-    if (clean && !exact) yield* within('label', 0.9, splitFringes(labels, rgba, w, h, colors, drawn, o.lines))
-  }
-  stage('settle', labels, colors)
-  yield { stage: 'clean', done: 0 }
-  const photo = o.mode === 'palette' && !!o.photo
-  const allLabs = o.mode === 'palette' ? colors.map((c, l) => (c && drawn[l] ? oklab(hexToRgb(c)) : null)) : undefined
-  const labs = photo ? undefined : allLabs
-  // The clean-up's sizes, grown with the enlargement, and the speck size asked for (in the source's pixels) with them.
-  // Flat art only. Photos (Poster) keep a spot by its size, and line art's ink has no gate for a mark that stands out
-  // (`standsOut`): grown 2×, the card's Poster lost 31 of 336 features and the benchmark's lemon line art 0.24 points.
-  // And only up to GROWN_MOST: see there.
-  const sizes = sizesAt(photo || o.mode === 'binary' || (o.scale ?? 1) > GROWN_MOST ? 1 : o.scale)
-  const speck = Math.round(Math.max(0, o.speckle) * sizes.k) ** 2
-  // A small mark that stands out from what is around it is kept (see `standsOut`). Photos too: Poster's card kept
-  // 15 more of 672 features, and its photos came 0.02 closer for 0.7% more bytes (`score:photos`).
-  const marks: Marks | undefined = o.mode === 'palette' && !o.pixels ? { rgba, least: exact ? STAND_OUT : STAND_OUT_LOSSY, sizes, labs: allLabs!, at: { stamp: null, n: 0 } } : undefined
-  // A line labelled as dashes is joined up first, so it isn't cleaned away dash by dash. Not in a JPEG, whose
-  // corner blends are as much its noise as a line's: there it cost the benchmark's badge 0.04 points.
-  if (marks && exact) joinDashes(labels, w, h, rgba, colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null)), sizes)
-  // A lone pixel in pixel art is deliberate, not a stray.
-  if (!o.pixels) despur(labels, w, h, marks, labs)
-  stage('despur', labels, colors)
-  yield { stage: 'clean', done: 0.1 }
-  // Not photos: there it traded 2% less error for 5% more size (score:photos).
-  if (!o.pixels && !(o.mode === 'palette' && o.photo)) joinDiagonals(labels, w, h, rgba, drawn)
-  yield { stage: 'clean', done: 0.2 }
-  if (photo && allLabs) yield* within('clean', 0.2, keepGlints(labels, w, h, speck, allLabs, sizes))
-  yield* within('clean', 0.3, mergeSpeckSteps(labels, w, h, speck, allLabs, photo, marks, sizes))
-  stage('specks', labels, colors)
-  // Joins can close off a pocket of paper too small to keep: specks again after.
-  if (o.mode === 'binary' && o.closeGaps && closeInkGaps(labels, w, h, o.scale)) yield* within('clean', 0.5, mergeSpeckSteps(labels, w, h, speck, undefined, false, undefined, sizes))
-  yield { stage: 'clean', done: 0.6 }
-  if (labs && !o.pixels) yield* within('clean', 0.6, mergeSlivers(labels, w, h, labs, o.lines, marks, sizes))
-  stage('slivers', labels, colors)
-  yield { stage: 'clean', done: 0.8 }
-  // A piece given the wrong one of two colours joins the region beside it that is the same shade.
-  if (clean) joinSameShade(labels, rgba, w, h, colors, drawn)
-  yield { stage: 'clean', done: 0.9 }
-  // A JPEG's edge pixel that clean-up left on the wrong side: to the fill it is as bright as.
-  if (clean && !exact) settleEdges(labels, rgba, w, h, colors, drawn, o.lines)
-  stage('cleaned', labels, colors)
-  yield { stage: 'clean', done: 0.95 }
-  const lines = o.mode === 'palette' && o.strokes && labs && !o.pixels ? strokesOf(rgba, labels, w, h, colors, labs, drawn, o) : []
-
-  yield { stage: 'regions', done: 0 }
-  // Final regions: 4-connected components of drawn labels. Everything else is VOID.
-  let { comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l])
-  // Soft shading: each run of bands that one gradient draws becomes one region, with a label of its own.
-  const gradientOf = new Map<number, Gradient>()
-  if (o.gradients && o.mode === 'palette' && !o.pixels) {
-    const found = yield* within('regions', 0.1, shadingSteps(rgba, w, h, comp, compLabel.length, (id) => hexToRgb(colors[compLabel[id]])))
-    if (found.length) {
-      const relabel = new Int32Array(compLabel.length).fill(-1)
-      for (const s of found) {
-        const l = colors.length
-        colors.push(s.mean)
-        drawn.push(true)
-        gradientOf.set(l, s.gradient)
-        for (const id of s.comps) relabel[id] = l
-      }
-      for (let i = 0; i < labels.length; i++) if (comp[i] !== VOID && relabel[comp[i]] >= 0) labels[i] = relabel[comp[i]]
-      ;({ comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l]))
-    }
-  }
-  yield { stage: 'regions', done: 0.4 }
-  // Faint shading (a barely-there gradient in a background, banded by close tints) as one flat colour.
-  // Its regions' pixels, so sub-pixel edges (which read a blend of two flat colours) skip them too.
-  let faintPx: Uint8Array | null = null
-  if (o.mode === 'palette' && !o.pixels && !o.photo && o.faint !== false) {
-    const rgbs = colors.map((c, l) => (c && drawn[l] && !gradientOf.has(l) ? hexToRgb(c) : null))
-    const into = yield* within('regions', 0.4, faintShadeSteps(o.given ?? rgba, w, h, comp, compLabel.length, (id) => compLabel[id], rgbs, (id) => compArea[id], (id) => gradientOf.has(compLabel[id])))
-    if (into.some((l) => l >= 0)) {
-      faintPx = new Uint8Array(labels.length)
-      for (let i = 0; i < labels.length; i++)
-        if (comp[i] !== VOID && into[comp[i]] >= 0) {
-          labels[i] = into[comp[i]]
-          faintPx[i] = 1
-        }
-      ;({ comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l]))
-    }
-  }
-  yield { stage: 'regions', done: 0.5 }
-  // A faint stroke inside a flat shape (a vein's far end), which the labels gave to the shape (see `faintStrokes`).
-  // Not where lines are drawn as strokes: there the fills run on under them.
-  if (clean && !exact && !o.strokes && o.faint !== false && (yield* within('regions', 0.5, faintStrokeSteps(labels, rgba, w, h, colors, drawn, (l) => gradientOf.has(l), faintPx)))) {
-    yield { stage: 'regions', done: 0.55 }
-    ;({ comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l]))
-  }
-  // Thin lines the labels miss (ridges.ts), read from the image as it was given: smoothing takes them out first.
-  // After the faint strokes, which a line found first would carry on into the pixels beside a shape's edge.
-  // Not in an image enlarged past THIN_MOST: see there.
-  let thin: ThinLine[] = []
-  if (clean && !o.strokes && o.faint !== false && (o.scale ?? 1) <= THIN_MOST) {
-    const before = mergedFrom && labels.slice()
-    thin = yield* within('regions', 0.55, thinLineSteps(labels, o.given ?? rgba, w, h, colors, drawn, { exact: exact && !o.given, scale: o.scale, skip: (l) => gradientOf.has(l), faint: faintPx }))
-    const found = thin.length > 0
-    if (found && o.merge) {
-      // Merged as you asked. A line drawn over pixels whose color you merged away is that color again, measured
-      // anew: it stays merged. A line in a color you merged goes where that color went.
-      if (mergedFrom && before)
-        thin = thin.filter((line) => {
-          let away = 0
-          for (const i of line.pixels) if (mergedFrom[i] >= 0) away++
-          if (away * 2 <= line.pixels.length) return true
-          for (const i of line.pixels) labels[i] = before[i]
-          return false
-        })
-      mergeLabels(labels, colors, o.merge)
-    }
-    if (found) ({ comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l]))
-  }
-  yield { stage: 'regions', done: 0.6 }
-  // Each shape in its own measured color, where the palette's nearest is off (see `ownShades`).
-  if (clean && o.shades) {
-    const first = colors.length
-    if (yield* within('regions', 0.6, ownShadeSteps(labels, rgba, w, h, colors, drawn, o.shades, (l) => gradientOf.has(l), faintPx, mergedFrom))) {
-      // A merge you made of one of the new colors, which the palette did not have when merges were applied.
-      if (o.merge) {
-        const index = new Map<string, number>()
-        colors.forEach((c, l) => c && drawn[l] && !gradientOf.has(l) && !index.has(c) && index.set(c, l))
-        const remap = new Map<number, number>()
-        for (let l = first; l < colors.length; l++) {
-          const to = mergedInto(colors[l], l, o.merge, index)
-          if (to !== l) remap.set(l, to)
-        }
-        if (remap.size) for (let i = 0; i < labels.length; i++) if (remap.has(labels[i])) labels[i] = remap.get(labels[i])!
-      }
-      ;({ comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l]))
-    }
-  }
+  // The passes over the labels, in order (passes.ts), to the final regions.
+  const regions = new RegionMap(labels, w, h, (l) => drawn[l])
+  const pieces = new RegionMap(labels, w, h, () => true)
+  const { lines, gradientOf, faintPx, thin } = yield* cleanSteps({ rgba, w, h, o, labels, colors, drawn, clean, exact, mergedFrom, regions, pieces })
   yield { stage: 'regions', done: 0.7 }
+  const { comp, compLabel, compArea } = regions.get()
   const { chains, fits } = yield* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, compArea, gradientOf, faintPx, thin, clean, exact })
   const shapes = yield* shapeSteps(chains, fits, comp, compLabel, compArea, colors, gradientOf, w, h, o)
   // Lines on top, over the seams of the shapes that meet under them.
   return { width: w, height: h, paths: [...shapes, ...lines] }
 }
-
-/**
- * Thin lines are looked for in an image enlarged up to this many times. The app enlarges a small image up to 8×, with
- * a blur of half the factor: from 256 px (4×) the pass still finds the hairlines the blur left (the card's Logo
- * 10 / 8 / 6 to 14 / 25 / 20), but from 128 px (8×) a line there is under a sixth of a source pixel, the blur's
- * tails between two marks read as one, and it joined separate marks with hairs for 3 features.
- */
-const THIN_MOST = 4

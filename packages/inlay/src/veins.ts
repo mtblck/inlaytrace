@@ -3,7 +3,7 @@ import { hexToRgb, oklab, oklabInto, toHex, type Rgb } from './palette'
 import { regionWidthSteps } from './skeleton'
 import { hypot3 } from './hypot'
 import { finish, rows, spans, type Pauses } from './pause'
-import { VOID, components, chamfer } from './regions'
+import { chamfer, components, RegionMap, VOID } from './regions'
 
 /** A region smaller than this has no shade to measure a faint stroke against. */
 const VEIN_REGION = 400
@@ -53,10 +53,10 @@ export function faintStrokes(labels: Int32Array, rgba: ArrayLike<number>, w: num
   return finish(faintStrokeSteps(labels, rgba, w, h, colors, drawn, skip, faint))
 }
 
-/** `faintStrokes` as steps, pausing between its passes over the image (see pause.ts). */
-export function* faintStrokeSteps(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], skip?: (label: number) => boolean, faint?: Uint8Array | null): Pauses<number> {
+/** `faintStrokes` as steps, pausing between its passes over the image (see pause.ts). `regions` holds the drawn labels' regions as they are. */
+export function* faintStrokeSteps(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], skip?: (label: number) => boolean, faint?: Uint8Array | null, regions = new RegionMap(labels, w, h, (l) => drawn[l])): Pauses<number> {
   const n = w * h
-  const { comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l])
+  const { comp, compLabel, compArea } = regions.get()
   yield
   const nc = compLabel.length
   const depth = chamfer(comp, w, h, 1)
