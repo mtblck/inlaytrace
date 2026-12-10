@@ -309,8 +309,38 @@ describe('shared-edge tracer', () => {
     const h = 40
     const px = raster(w, h, (x, y) => (x >= 20 && x < 22 && y >= 20 && y < 22 ? BLUE : CREAM))
     const pal = { mode: 'palette' as const, palette: [hex(CREAM), hex(BLUE)] }
-    expect(pathsOf(traceInlay(px, w, h, { ...opts, ...pal, speckle: 3 }))).toHaveLength(1)
+    // A dot that stands out stays from a sixteenth of the speck size (here 100 px), and never under 2 px.
+    expect(pathsOf(traceInlay(px, w, h, { ...opts, ...pal, speckle: 10 }))).toHaveLength(1)
+    expect(pathsOf(traceInlay(px, w, h, { ...opts, ...pal, speckle: 3 }))).toHaveLength(2)
     expect(pathsOf(traceInlay(px, w, h, { ...opts, ...pal, speckle: 1 }))).toHaveLength(2)
+  })
+
+  it('keeps a hairline that labels as dashes as one line, at the default speck size', () => {
+    const w = 60
+    const h = 40
+    // 0.75 px wide at 30°: where it crosses a pixel's corner, the pixel stays nearer the paper.
+    const [ax, ay, bx, by] = [8, 8, 50, 8 + 42 * Math.tan(Math.PI / 6)]
+    const len = Math.hypot(bx - ax, by - ay)
+    const onLine = (x: number, y: number) => {
+      const t = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / len ** 2
+      return t >= 0 && t <= 1 && Math.abs((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / len < 0.375
+    }
+    const px = raster(w, h, (x, y) => (onLine(x, y) ? BLUE : CREAM))
+    const pal = { mode: 'palette' as const, palette: [hex(CREAM), hex(BLUE)] }
+    const ink = pathsOf(traceInlay(px, w, h, { ...opts, ...pal, speckle: 8 })).filter((p) => p.fill === hex(BLUE))
+    expect(ink).toHaveLength(1)
+    expect(parsePath(ink[0].d)).toHaveLength(1)
+    const xs = parsePath(ink[0].d)[0].nodes.map((n) => n.x)
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(36)
+  })
+
+  it('merges a speck no different from what is around it, however large the gap in the palette', () => {
+    const w = 40
+    const h = 40
+    // Labelled blue by the palette, but measured barely off the cream: noise, not a mark.
+    const px = raster(w, h, (x, y) => (x >= 20 && x < 22 && y >= 20 && y < 22 ? [CREAM[0] - 6, CREAM[1] - 6, CREAM[2] - 4] : CREAM))
+    const pal = { mode: 'palette' as const, palette: [hex(CREAM), hex([CREAM[0] - 6, CREAM[1] - 6, CREAM[2] - 4])] }
+    expect(pathsOf(traceInlay(px, w, h, { ...opts, ...pal, speckle: 3 }))).toHaveLength(1)
   })
 
   it('never draws transparent pixels', () => {
