@@ -24,6 +24,9 @@ const GUIDED = '/app/?guide'
 const title = 'Free image to SVG converter for cutting and printing · Inlay'
 const description =
   'Turn a PNG or JPG into an SVG ready for Cricut, laser cutters, plotters and screen printing: shapes that fit together exactly, stickers with a cut line, DXF and layers. Free, and your image is never uploaded.'
+type Shape = { d: string; fill: string; transform?: string }
+/** The close-up square the score script picked (scripts/site-assets.mjs), as on /compare/. */
+const view = `${sample.crop.x} ${sample.crop.y} ${sample.crop.w} ${sample.crop.h}`
 const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
 ---
 
@@ -96,11 +99,29 @@ const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
       </p>
       <p><a href="/compare/">How Inlay compares</a> · <a href="/docs/how-it-works/measuring-quality/">How we test</a></p>
     </div>
+    <div class="proof">
+      <span class="reg tl" aria-hidden="true"></span><span class="reg tr" aria-hidden="true"></span>
+      <div class="proof-crops">
+        <figure>
+          <svg viewBox={view} role="img" aria-label="A close-up of Inlay's trace of the badge">
+            {(sample.inlay as Shape[]).map((p) => <path d={p.d} fill={p.fill} />)}
+          </svg>
+          <figcaption><b>Inlay</b> {sample.wrongInWindow.inlay} px off</figcaption>
+        </figure>
+        <figure>
+          <svg viewBox={view} role="img" aria-label="The same close-up of VTracer's trace">
+            {(sample.percolour as Shape[]).map((p) => <path d={p.d} fill={p.fill} transform={p.transform} />)}
+          </svg>
+          <figcaption><b>VTracer</b> {sample.wrongInWindow.percolour} px off</figcaption>
+        </figure>
+      </div>
+      <p class="proof-note">The same {sample.crop.w} px square of the badge, traced from the JPEG.</p>
     <dl class="stats">
       <div><dt>Pixels wrong</dt><dd>{sample.wrongPct.inlay.toFixed(2)}%<span>VTracer {sample.wrongPct.percolour.toFixed(2)}%</span></dd></div>
       <div><dt>Nodes</dt><dd>{sample.nodes.inlay}<span>VTracer {sample.nodes.percolour}</span></dd></div>
       <div><dt>A 2048 px image</dt><dd>1.3 s<span>VTracer 17.5 s</span></dd></div>
     </dl>
+    </div>
   </section>
 
   <section class="band" aria-labelledby="code-title">

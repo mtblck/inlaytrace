@@ -82,3 +82,17 @@ if (trio && tabs.length) {
     })
   })
 }
+
+/** The seam diagram's two copies close onto one shared edge the first time it scrolls into view (styles/mat.css). */
+const seam = document.getElementById('seam')
+if (seam) {
+  const io = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return
+      seam.classList.add('in')
+      io.disconnect()
+    },
+    { threshold: 0.4 },
+  )
+  io.observe(seam)
+}
