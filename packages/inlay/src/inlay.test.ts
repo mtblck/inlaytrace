@@ -380,9 +380,9 @@ describe('shared-edge tracer', () => {
   const YELLOW: [number, number, number] = [237, 187, 60]
   const NAVY: [number, number, number] = [20, 30, 70]
   const BROWN: [number, number, number] = [35, 28, 18]
-  const face = (eye: { x: number; y: number }) => (x: number, y: number) => {
+  const face = (eye: { x: number; y: number; r?: number }) => (x: number, y: number) => {
     const r = Math.hypot(x - 20, y - 20)
-    return r > 13.5 ? YELLOW : r > 12 ? NAVY : Math.hypot(x - eye.x, y - eye.y) < 1 ? BROWN : SKIN
+    return r > 13.5 ? YELLOW : r > 12 ? NAVY : Math.hypot(x - eye.x, y - eye.y) < (eye.r ?? 1) ? BROWN : SKIN
   }
   const facePalette = { mode: 'palette' as const, palette: [hex(SKIN), hex(YELLOW), hex(NAVY), hex(BROWN)] }
 
@@ -404,6 +404,33 @@ describe('shared-edge tracer', () => {
     const fills = pathsOf(traceInlay(px, 80, 80, { ...opts, ...facePalette, palette: [...facePalette.palette, hex(ORANGE)], scale: 2 })).map((p) => p.fill)
     expect(fills).toContain(hex(BROWN))
     expect(fills).not.toContain(hex(ORANGE))
+    // Smaller and off the pixel grid, its core is a speck of brown among specks of orange: one eye (`keepGlints`).
+    const off = enlarge2(raster(40, 40, face({ x: 20.25, y: 20.25, r: 0.8 })), 40, 40)
+    const offFills = pathsOf(traceInlay(off, 80, 80, { ...opts, ...facePalette, palette: [...facePalette.palette, hex(ORANGE)], scale: 2 })).map((p) => p.fill)
+    expect(offFills).toContain(hex(BROWN))
+    expect(offFills).not.toContain(hex(ORANGE))
+  })
+
+  it("keeps an eye beside a stray pixel of another colour that merges into the skin", () => {
+    // The green pixel is noise: it merges into the skin, and once it has, the ring round the eye is all skin.
+    const GREEN: [number, number, number] = [150, 200, 150]
+    const paint = face({ x: 20, y: 20 })
+    const px = raster(40, 40, (x, y) => (x >= 20 && x < 21 && y >= 22 && y < 23 ? GREEN : paint(x, y)))
+    for (const speckle of [2, 3, 4]) {
+      const fills = pathsOf(traceInlay(px, 40, 40, { ...opts, ...facePalette, palette: [...facePalette.palette, hex(GREEN)], speckle })).map((p) => p.fill)
+      expect(fills, `speckle ${speckle}`).toContain(hex(BROWN))
+      expect(fills, `speckle ${speckle}`).not.toContain(hex(GREEN))
+    }
+  })
+
+  it('still clears a blend of a line that lies beside the line, however dark', () => {
+    // A 2 × 2 blob of a mid-tone 1 px below a navy bar on white: a smudge of the bar, not a mark beside it.
+    const MID: [number, number, number] = [137, 142, 162]
+    const px = raster(40, 40, (x, y) => (x >= 8 && x < 32 && y >= 10 && y < 14 ? NAVY : x >= 19 && x < 21 && y >= 15 && y < 17 ? MID : [255, 255, 255]))
+    for (const speckle of [4, 8]) {
+      const fills = pathsOf(traceInlay(px, 40, 40, { ...opts, mode: 'palette', palette: ['#ffffff', hex(NAVY), hex(MID)], speckle })).map((p) => p.fill)
+      expect(fills, `speckle ${speckle}`).not.toContain(hex(MID))
+    }
   })
 
   it('judges an anti-aliased drawing enlarged 2× as saved without loss, so a faint mark on it stays', () => {

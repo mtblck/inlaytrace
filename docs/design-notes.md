@@ -1115,7 +1115,15 @@ each speck's decision logged) found four causes, all in `mergeSpecks`:
   over, while the host is most of the ring and that color touches the mark
   nowhere, not even at a corner. The corner rule came from the snow-caps
   test: a blend at the tip of a cream wedge in orange was kept as a mark and
-  fitted to nothing.
+  fitted to nothing. Nor is a mark passed over beside an ink it is a smudge
+  of: less than 0.7 of the way from the host to it (`SMUDGE`), within
+  `between`'s tenth, with no pixel 1.2 times as far from the host as its own
+  color (`DEEPER`, a blurred eye's core). A 2 × 2 gray 1 px under a navy bar
+  was kept at Speckle 4 and 8 without it; at 0.6 or 0.8 the pumpkin lost an
+  eye, and without the core the stand man's left eye at 2× (`#231c12`, 0.77
+  of the way to black) went. `despur` and `mergeSlivers` judge marks by the
+  same rules: `despur` took the right-hand rider's 1 px left eye at 1×
+  without them.
 - *A core and its blends.* Blurred, an eye is a dark core of a few pixels in
   a ring of mid-tones the palette has for hair and shirts (`#a4551e`,
   `#be722e`, `#455d3f`, `#aab59d`, each a blend of the dark and the skin
@@ -1129,12 +1137,16 @@ each speck's decision logged) found four causes, all in `mergeSpecks`:
 - *The wrong color.* A mark kept in a mid-tone is drawn in the ink nearest its
   most different pixel, when that ink is further from the color round it
   (`toInk`); its pixels at least halfway to the ink take the ink, the rest the
-  host's. Not when the ink's pixels would be under 1.5 or touch a shape in
-  that ink.
+  host's. Not when the ink's pixels would be under 1.5, nor, for a line kept
+  for its length rather than as a dot, shorter than that length: at Speckle
+  25 a 30 px line with a 2 px dark end became a 2 px dot, merged the next
+  pass. (A shape in that ink touching it is ruled out by the corner rule.)
 - *Judged again.* An eye kept in one pass was lost in the next: blends round
   it had merged into the skin since, and its ring varied more (the boy's right
   eye 0.398 from the ring against 4 × 0.101), or held a new color. The ring is
-  now read from the labels as they were before the first pass. Keeping a
+  now read from the labels as they were before the first pass, except that
+  a color of no kind above that has merged into the host since is the host:
+  a stray green pixel beside an eye had stopped it at every pass. Keeping a
   mark once found, instead, kept the pale dashes of hairlines too, and the
   thin-line pass then drew Logo's 0.5 and 0.75 px lines in their paler color
   at 2× (q72 29 to 22 lines).
@@ -1146,13 +1158,13 @@ The pumpkin's 19 features (dark: drawn darker than L 0.45 within 1.5 px):
 | before | 15 | 10 | 16 | 10 | 11 |
 | after | 17 | 19 | 18 | 19 | 19 |
 
-Paths and bytes there: Illustration 3,208 to 3,253 and 731 to 737 KB at 1×,
-3,209 to 3,283 and 1,296 to 1,307 KB at 2×; Outline art 2,201 to 2,239 (556 to
-560 KB) and 2,208 to 2,303 (945 to 964 KB); Logo at 2× 1,818 to 1,920 (832 to
+Paths and bytes there: Illustration 3,208 to 3,256 and 731 to 738 KB at 1×,
+3,209 to 3,285 and 1,296 to 1,307 KB at 2×; Outline art 2,201 to 2,247 (556 to
+561 KB) and 2,208 to 2,305 (945 to 965 KB); Logo at 2× 1,818 to 1,919 (832 to
 845 KB). The card keeps, png / q72 / q45: Logo 179 / 144 / 139 to
-189 / 156 / 146 at 1× and 185 / 144 / 126 to 191 / 152 / 137 at 2×,
-Illustration 187 / 148 / 138 to 191 / 156 / 150 and 186 / 154 / 134 to
-190 / 158 / 140 (17 px faces 14 / 9 / 9 to 18 / 14 / 12 at 1×), for 1–11%
+189 / 156 / 148 at 1× and 185 / 144 / 126 to 191 / 152 / 138 at 2×,
+Illustration 187 / 148 / 138 to 191 / 156 / 148 and 186 / 154 / 134 to
+190 / 158 / 140 (17 px faces 14 / 9 / 9 to 18 / 14 / 10 at 1×), for 1–12%
 more paths and 2–8% more bytes; Poster is as it was (photos keep the old
 rules). `score` moves by 1–2 nodes, `score:photos` not at all, and the
 benchmark's mean stays 98.83% (lighthouse 99.51 to 99.50 and 445 to 459

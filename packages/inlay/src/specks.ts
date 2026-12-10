@@ -250,13 +250,19 @@ function smallPiece(labels: Int32Array, w: number, h: number, i: number, most: n
  * In flat art that far out may also be a shade of the host (HOST_NEAR), which
  * counts as the host, or the mark's own kind of ink (INK_SIDE: hair, a brow or
  * the face's outline beside an eye, or their blends with the skin), which is
- * passed over as long as the host is most of the ring. A small face's eye lies
+ * passed over as long as the host is most of the ring (more pixels of it than
+ * of such inks), unless the mark is a mid-tone of that ink with no darker core
+ * (SMUDGE, DEEPER): a smudge beside a line goes. A small face's eye lies
  * within REACH of those: at 2× nearly every eye of the pumpkin poster's
- * 17 px faces did. `around` is the labels it reads that far out:
- * mergeSpecks gives them as they were before its first pass, so a mark found
- * in one pass isn't lost in the next as the blends round it merge into the host.
+ * 17 px faces did. Despur and mergeSlivers judge by these rules too: despur
+ * took the right-hand pumpkin-wagon rider's 1 px eye at 1× without them.
+ *
+ * `around`, given by mergeSpecks, is the labels as they were before its first
+ * pass, read that far out, so a mark found in one pass isn't lost in the next
+ * as the blends round it merge into the host; a colour of another kind that
+ * has merged into the host since (noise) counts as the host.
  */
-function standsOut(labels: Int32Array, { rgba, least, sizes, labs, at, flat }: Marks, w: number, h: number, piece: number[], host: number, around = labels): number {
+function standsOut(labels: Int32Array, { rgba, least, sizes, labs, at, flat }: Marks, w: number, h: number, piece: number[], host: number, around?: Int32Array): number {
   const r = sizes.reach
   const own = labels[piece[0]]
   const stamp = (at.stamp ??= new Int32Array(w * h))
@@ -277,21 +283,50 @@ function standsOut(labels: Int32Array, { rgba, least, sizes, labs, at, flat }: M
   // outline or hair beside an eye, or its blend with the host), and is passed over. Anything else, and it is no mark.
   const mine = labs[own]
   const back = labs[host]
-  const kinds = new Map<number, number>()
+  const kinds = flat ? new Map<number, number>() : null
+  // How far its darkest (or lightest) pixel goes past its own colour, from the host's: a blurred dot's core goes on to the ink.
+  let deep = -1
+  const deeper = () => {
+    if (deep < 0 && mine && back) {
+      const px = [0, 0, 0]
+      const d0 = mine[0] - back[0]
+      const d1 = mine[1] - back[1]
+      const d2 = mine[2] - back[2]
+      const len2 = d0 * d0 + d1 * d1 + d2 * d2
+      deep = 0
+      for (const p of piece) {
+        oklabInto(rgba[p * 4], rgba[p * 4 + 1], rgba[p * 4 + 2], px, 0)
+        deep = Math.max(deep, ((px[0] - back[0]) * d0 + (px[1] - back[1]) * d1 + (px[2] - back[2]) * d2) / len2)
+      }
+    }
+    return deep
+  }
+  // A mid-tone of the host and that ink (as `between`), less than SMUDGE of the way to it and with no darker core: a smudge of
+  // the ink beside it, not a mark (a blurred eye's core goes on past the blend it is labeled).
+  const smudge = (c: Rgb) => {
+    const d = (p: Rgb, q: Rgb) => hypot3(p[0] - q[0], p[1] - q[1], p[2] - q[2])
+    if (!mine || !back || d(mine, back) + d(mine, c) >= 1.1 * d(back, c)) return false
+    const e0 = c[0] - back[0]
+    const e1 = c[1] - back[1]
+    const e2 = c[2] - back[2]
+    const t = ((mine[0] - back[0]) * e0 + (mine[1] - back[1]) * e1 + (mine[2] - back[2]) * e2) / (e0 * e0 + e1 * e1 + e2 * e2)
+    return t < SMUDGE && deeper() < DEEPER
+  }
   const kind = (l: number) => {
-    let k = kinds.get(l)
+    let k = kinds?.get(l)
     if (k === undefined) {
       const c = labs[l]
       k = 0
-      if (flat && c && mine && back) {
+      if (kinds && c && mine && back) {
+        const d = (p: Rgb, q: Rgb) => hypot3(p[0] - q[0], p[1] - q[1], p[2] - q[2])
         const d0 = mine[0] - back[0]
         const d1 = mine[1] - back[1]
         const d2 = mine[2] - back[2]
         const len2 = d0 * d0 + d1 * d1 + d2 * d2
-        if (hypot3(c[0] - back[0], c[1] - back[1], c[2] - back[2]) <= HOST_NEAR) k = 1
-        else if (len2 > 0 && ((c[0] - back[0]) * d0 + (c[1] - back[1]) * d1 + (c[2] - back[2]) * d2) / len2 >= INK_SIDE) k = 2
+        if (d(c, back) <= HOST_NEAR) k = 1
+        else if (len2 > 0 && ((c[0] - back[0]) * d0 + (c[1] - back[1]) * d1 + (c[2] - back[2]) * d2) / len2 >= INK_SIDE && !smudge(c)) k = 2
+        kinds.set(l, k)
       }
-      kinds.set(l, k)
     }
     return k
   }
@@ -320,7 +355,9 @@ function standsOut(labels: Int32Array, { rgba, least, sizes, labs, at, flat }: M
         const q = ny * w + nx
         if (stamp[q] === n || stamp[q] === n + 1) continue
         stamp[q] = n + 1
-        const l = around[q]
+        // A colour that was there before the passes and has merged into the host since (noise) is the host now.
+        let l = (around ?? labels)[q]
+        if (around && l !== own && l !== host && labels[q] === host && kind(l) !== 2) l = host
         if (l === own) continue
         if (l !== host) {
           const k = kind(l)
@@ -334,7 +371,7 @@ function standsOut(labels: Int32Array, { rgba, least, sizes, labs, at, flat }: M
       }
   }
   const full = labs[own]
-  if (ring.length < 8 || !full || beside > ring.length) return 0
+  if (ring.length < 8 || !full || beside >= ring.length) return 0
   const lab = new Float64Array(3 * ring.length)
   const mean = [0, 0, 0]
   ring.forEach((q, k) => {
@@ -371,9 +408,10 @@ function standsOut(labels: Int32Array, { rgba, least, sizes, labs, at, flat }: M
  * A mark kept in a colour between the host's and an ink of the palette further from it: a dark eye on skin, blended by
  * the enlargement and labeled a mid-tone (a green, an orange), is drawn in the ink. The ink is the palette's colour
  * nearest the mark's most different pixel, when that is further from the colour round the mark than the mark's own;
- * each of its pixels at least halfway from that colour to the ink takes the ink, the rest the host's. Whether it did.
+ * each of its pixels at least halfway from that colour to the ink takes the ink, the rest the host's. Not when that
+ * is under DOT_MIN px, nor, for a line kept for its length, shorter than `long`. Whether it did.
  */
-function toInk(labels: Int32Array, w: number, h: number, { rgba, labs, at }: Marks, piece: number[], own: number, host: number) {
+function toInk(labels: Int32Array, w: number, { rgba, labs, at }: Marks, piece: number[], own: number, host: number, long = 0) {
   const { tip, mean } = at
   const d = (p: ArrayLike<number>, q: ArrayLike<number>) => hypot3(p[0] - q[0], p[1] - q[1], p[2] - q[2])
   const mine = labs[own]
@@ -394,17 +432,9 @@ function toInk(labels: Int32Array, w: number, h: number, { rgba, labs, at }: Mar
     oklabInto(rgba[p * 4], rgba[p * 4 + 1], rgba[p * 4 + 2], px, 0)
     return ((px[0] - mean[0]) * v0 + (px[1] - mean[1]) * v1 + (px[2] - mean[2]) * v2) / len2 >= 0.5
   })
-  // Not a pixel or two of it, nor where it meets a shape in that ink at a corner: the tip of a shape, not a mark.
-  if (inked.length < DOT_MIN) return false
-  for (const p of inked) {
-    const x = p % w
-    const y = (p - x) / w
-    for (const [dx, dy] of NEIGHBOURS) {
-      const nx = x + dx
-      const ny = y + dy
-      if (nx >= 0 && ny >= 0 && nx < w && ny < h && labels[ny * w + nx] === ink && !piece.includes(ny * w + nx)) return false
-    }
-  }
+  // Not a pixel or two of it; nor less of a line than was kept, which the next pass would merge. (Where it meets a
+  // shape in that ink, even at a corner, `standsOut` didn't keep it: the tip of a shape, not a mark.)
+  if (inked.length < DOT_MIN || (long && extent(inked, w) < long)) return false
   for (const p of piece) labels[p] = host
   for (const p of inked) labels[p] = ink
   return true
@@ -691,11 +721,14 @@ function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: numb
     // In flat art, drawn in the ink it is a blend of (`toInk`).
     if (marks && votes.size === 1 && labs?.[own] && labs[votes.keys().next().value!]) {
       const piece = Array.from(pixels.subarray(begin, end))
-      const area = standsOut(labels, marks, w, h, piece, votes.keys().next().value!, before)
+      const host = votes.keys().next().value!
+      const area = standsOut(labels, marks, w, h, piece, host, marks.flat ? before : undefined)
       // Measured at the size it is traced at, not grown with the enlargement: enlarging must never lose a mark.
       const traced = minArea / sizes.k ** 2
-      if (area > 0 && (extent(piece, w) >= Math.sqrt(traced) || area >= Math.max(DOT_MIN, traced ** 1.25 / DOT_SHAPE))) {
-        if (marks.flat && toInk(labels, w, h, marks, piece, own, votes.keys().next().value!)) changed = true
+      const dot = area >= Math.max(DOT_MIN, traced ** 1.25 / DOT_SHAPE)
+      if (area > 0 && (dot || extent(piece, w) >= Math.sqrt(traced))) {
+        // Inked, a line kept for its length must still be as long, or the next pass merges what is left of it.
+        if (marks.flat && toInk(labels, w, marks, piece, own, host, dot ? 0 : Math.sqrt(traced))) changed = true
         continue
       }
     }
@@ -782,6 +815,10 @@ const LINE_PIECE_SPAN = 16
 const INK_SIDE = 0.25
 /** …and of the host's when it is this near the host's colour (OKLab; as SLIVER_DISTANCE, two shades of one ink). */
 const HOST_NEAR = 0.12
+/** …nor a mid-tone less than this far from the host to an ink beside it (`standsOut`): a smudge of that ink. */
+const SMUDGE = 0.7
+/** …unless its pixels go on this far past its colour, from the host's: a blurred dot's core. */
+const DEEPER = 1.2
 
 /** How far round a small mark `standsOut` looks for what it stands out from (px). */
 const REACH = 2
