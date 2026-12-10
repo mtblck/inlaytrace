@@ -2502,3 +2502,27 @@ a band out changes which pixels are sampled). Pruning rotation centers by a
 bound on their score was exact but gave up only 5% of the work. Still large:
 `components()` (6–18% of a trace, #361), smoothing before the palette (up to a
 third of Logo on a photo), and the shade groups' fitting in Poster.
+
+**Inlay in modules (Dec 2026, #373).** `inlay.ts` had grown to 4,860 lines. It
+now holds the options and `traceSteps`, which runs the steps in order, and each
+step lives in a module of its own:
+
+| Module | What it does |
+| --- | --- |
+| `labels.ts` | 1. Label every pixel (`labelPalette`, `labelBinary`, `otsu`), apply your merges, and judge whether the image was saved without loss (`lossless`). |
+| `settle.ts` | 2. Clean-up: one shade split between two close colors settles into one (`settleClosePairs`, `settleStems`, `settleLines`), and a JPEG's blended edge pixels go to a side (`splitFringes`, `settleEdges`). |
+| `specks.ts` | 2. Clean-up of small pieces: spurs, dashes, diagonal joins, specks and glints, slivers, and the test for a mark that stands out (`standsOut`), with the clean-up's sizes (`sizesAt`). |
+| `recolor.ts` | 2. Clean-up by measured shade (`joinSameShade`, `ownShades`). |
+| `veins.ts` | 2. A faint stroke inside a flat shape (`faintStrokes`). |
+| `regions.ts` | The regions the passes, strokes and fitting read: `components`, each label's pixels, and `thinParts`. |
+| `strokes.ts` | Outline art's lines, as strokes. |
+| `chains.ts` | 3. The chains between regions, junction to junction (`findChains`). |
+| `subpixel.ts`, `junctions.ts` | Edges read between pixels (`edgePoints`, `staircase`); junctions moved (`moveJunctions`, `bridgeFeet`). |
+| `fitting.ts` | 4. Each chain read, fitted once, and fitted again where two cross (`fitSteps`). |
+| `assembly.ts` | 5. Outlines from the shared chains, and the shapes cut out, nested or stacked (`shapeSteps`, `layerShapes`). |
+| `svg.ts` | The SVG document (`toSvg`). |
+
+Only code moved: every fixture × preset (and *Tiled*), clean, through a JPEG,
+at 320 and 640 px, and three photos trace to the same bytes as before, and
+`traceAsync` pauses at the same steps. Everything that was exported from
+`inlay.ts` still is, so the package's index and the tests import as before.

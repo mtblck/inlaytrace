@@ -1,0 +1,296 @@
+/** Outline art's lines (`strokes`): thin, long parts of a line color traced down their middle as round-capped strokes. */
+import { pointAt, type Cubic, type FitOptions } from './fit'
+import { oklab, type Rgb } from './palette'
+import { serializePath, type Pt, type Subpath } from './path'
+import { regionWidths, skeletonStrokes } from './skeleton'
+import { closeGaps } from './gaps'
+import { hypot2, hypot3 } from './hypot'
+import { type InlayPath } from './inlay'
+import { components, thinParts } from './regions'
+
+/** A part of a region is thin enough to be a line up to this wide (px), times `scale`. */
+const LINE_WIDEST = 8
+/** A colour is drawn as lines when at least this share of it is in thin, long parts. */
+const LINE_SHARE = 0.3
+/** A line colour is at least this far (OKLab) from the paper. */
+const LINE_CONTRAST = 0.25
+/** Lines measured thinner than this (px, times `scale`) stay shapes: a centreline can't follow small lettering. */
+const LINE_WIDTH = 2.5
+/** Pieces of a colour's ink more than this many times wider or thinner than its usual width stay shapes. */
+const LINE_SPREAD = 1.2
+/** And pieces shorter than this many times their width stay shapes: a letter's skeleton is all branches. */
+const LINE_PIECE = 8
+/** How far off the line–paper blend (a share of the distance between them) its shades and edges may stray. */
+const LINE_OFF = 0.15
+
+/**
+ * Outline art's lines. Finds the colours that are mostly thin, long parts (an
+ * outline 3 px wide), traces those parts down their middle as strokes (one
+ * path a colour, at the width measured from its ink), and hands their pixels
+ * to the shapes either side, which meet under the line's middle. The paper is
+ * never a line, however thin its gaps.
+ */
+export function strokesOf(rgba: ArrayLike<number>, labels: Int32Array, w: number, h: number, colors: string[], labs: (Rgb | null)[], drawn: boolean[], o: FitOptions & { scale?: number; closeGaps?: boolean }): InlayPath[] {
+  const n = w * h
+  const k = Math.max(1, o.scale ?? 1)
+  const widest = LINE_WIDEST * k
+  const { thin } = thinParts(labels, w, h, (l) => drawn[l], widest)
+  // Colours that are mostly lines, but never the paper: the commonest colour,
+  // unless more of the image is transparent than that.
+  const total = new Map<number, number>()
+  const inLines = new Map<number, number>()
+  let clear = 0
+  for (let i = 0; i < n; i++) {
+    const l = labels[i]
+    if (!drawn[l]) {
+      clear++
+      continue
+    }
+    total.set(l, (total.get(l) ?? 0) + 1)
+    if (thin[i]) inLines.set(l, (inLines.get(l) ?? 0) + 1)
+  }
+  const [commonest, most] = [...total].reduce((a, b) => (b[1] > a[1] ? b : a), [-1, -1])
+  const paper = most >= clear ? commonest : -1
+  // A line stands out from the paper; a pale fill squeezed between two lines doesn't.
+  const contrasts = (l: number) => paper < 0 || dist(labs[l]!, labs[paper]!) >= LINE_CONTRAST
+  const lineColours = [...inLines].filter(([l, a]) => l !== paper && contrasts(l) && a >= LINE_SHARE * total.get(l)!).map(([l]) => l)
+  if (!lineColours.length) return []
+
+  const line = new Uint8Array(n)
+  const out: InlayPath[] = []
+  const lab = labCache(rgba)
+  // Most line first: a shade of it (lossy compression leaves two) goes into
+  // its ink, and has little of its own left after.
+  for (const l of lineColours.sort((a, b) => inLines.get(b)! - inLines.get(a)!)) {
+    // On transparency there's no paper to blend with: blends are taken from white (or, for a pale line, black).
+    const ground: Rgb = paper >= 0 ? labs[paper]! : labs[l]![0] > 0.5 ? [0, 0, 0] : [1, 0, 0]
+    const inky = blendTest(labs[l]!, ground)
+    const like = labs.map((c, j) => j === l || (j !== paper && drawn[j] && !!c && inky(c)))
+    // The line's ink: the thin parts of its colour and its shades taken
+    // together, which a lossy save can cut into pieces too short to count alone.
+    const mask = new Int32Array(n)
+    for (let i = 0; i < n; i++) mask[i] = like[labels[i]] && !line[i] ? 1 : 0
+    const parts = thinParts(mask, w, h, (v) => v === 1, widest)
+    const ink = new Uint8Array(n)
+    for (let i = 0; i < n; i++) if (!line[i] && ((thin[i] && like[labels[i]]) || parts.thin[i])) ink[i] = 1
+    // Then its anti-aliased edges, and blots where it bends, short of solid
+    // areas of its colour and of lines already drawn.
+    edgesOf(ink, (i) => line[i] === 1 || parts.thick[i] === 1, w, (i) => rgba[i * 4 + 3] >= 128 && inky(lab(i)))
+    // Each piece of ink is measured on its own, and only long pieces near
+    // the colour's usual width are drawn as lines: lettering too small to
+    // follow, specks that thin to a point, short marks and heavier strokes (a
+    // heading in the same ink, whose letters' skeletons would branch) stay
+    // shapes. And unless most of the ink is lines, none of it is.
+    const pieces = components(Int32Array.from(ink), w, h, (v) => v === 1)
+    const { width, length, skel } = regionWidths(ink, w, h, pieces.comp, pieces.compArea.length)
+    const long = (c: number) => width[c] >= LINE_WIDTH * k && length[c] >= LINE_PIECE * width[c]
+    const usual = weightedMedian(width, pieces.compArea, (c) => long(c))
+    const fits = (c: number) => long(c) && width[c] >= usual / LINE_SPREAD && width[c] <= usual * LINE_SPREAD
+    let kept = 0
+    let all = 0
+    for (let c = 0; c < pieces.compArea.length; c++) {
+      all += pieces.compArea[c]
+      if (fits(c)) kept += pieces.compArea[c]
+    }
+    if (kept < LINE_SHARE * all) continue
+    for (let i = 0; i < n; i++) if (ink[i] && !fits(pieces.comp[i])) ink[i] = skel[i] = 0
+    // Breaks in the line joined, and the skeleton thinned again to run through them.
+    // Other colours' lines, already drawn, are in the way: a join doesn't cross them.
+    const joined = o.closeGaps && closeGaps(ink, w, h, { scale: k, blocked: line, skel }) > 0
+    const { subs, measured } = skeletonStrokes(ink, w, h, o, joined ? undefined : skel)
+    if (!subs.length) continue
+    // Ink past a line's end that the stroke doesn't reach stays a shape of the
+    // line's colour: a dot drawn on the end, like a flagpole's knob.
+    for (const i of beyondStroke(ink, w, h, subs, measured)) {
+      ink[i] = 0
+      labels[i] = l
+    }
+    out.push({ d: serializePath(subs), fill: colors[l], stroke: Math.round(measured * 100) / 100 })
+    for (let i = 0; i < n; i++) if (ink[i]) line[i] = 1
+  }
+  if (!out.length) return out
+  // The shapes either side grow into the line, a pixel a step, so they meet
+  // under its middle.
+  const taken = new Uint8Array(n)
+  const queued = new Uint8Array(n)
+  for (let i = 0; i < n; i++) if (!line[i]) taken[i] = 1
+  let front: number[] = []
+  const push = (j: number, to: number[]) => {
+    if (taken[j] || queued[j]) return
+    queued[j] = 1
+    to.push(j)
+  }
+  for (let i = 0; i < n; i++) {
+    if (!taken[i]) continue
+    const x = i % w
+    if (x > 0) push(i - 1, front)
+    if (x < w - 1) push(i + 1, front)
+    if (i >= w) push(i - w, front)
+    if (i + w < n) push(i + w, front)
+  }
+  while (front.length) {
+    const grown: number[] = []
+    for (const i of front) {
+      const x = i % w
+      const from = x > 0 && taken[i - 1] ? i - 1 : x < w - 1 && taken[i + 1] ? i + 1 : i >= w && taken[i - w] ? i - w : i + w < n && taken[i + w] ? i + w : -1
+      if (from < 0) continue
+      labels[i] = labels[from]
+      grown.push(i)
+    }
+    const next: number[] = []
+    for (const i of grown) taken[i] = 1
+    for (const i of grown) {
+      const x = i % w
+      if (x > 0) push(i - 1, next)
+      if (x < w - 1) push(i + 1, next)
+      if (i >= w) push(i - w, next)
+      if (i + w < n) push(i + w, next)
+    }
+    front = next
+  }
+  return out
+}
+
+/** Ink past a stroke's edge (px) before it counts as ink the stroke misses: anti-aliasing and fitting stay within it. */
+const BEYOND = 0.75
+/** A piece of missed ink is kept only if this many pixels or more; less is the edge's noise. */
+const BEYOND_AREA = 6
+
+/**
+ * The ink a stroke of `width` along `subs` doesn't cover at the stroke's open
+ * ends, in pieces of at least BEYOND_AREA pixels, each with the ink within
+ * half the width of it so it comes out solid: a dot drawn on a line's end.
+ * Missed ink elsewhere (the tip of a sharp corner, which a centreline turns
+ * inside) is left to the line: as a shape it reads as a blob, not a point.
+ */
+function beyondStroke(ink: Uint8Array, w: number, h: number, subs: Subpath[], width: number): number[] {
+  const n = w * h
+  const covered = new Uint8Array(n)
+  const r = width / 2 + BEYOND
+  const stamp = (p: Pt) => {
+    for (let y = Math.max(0, Math.floor(p.y - r)); y <= Math.min(h - 1, Math.ceil(p.y + r)); y++)
+      for (let x = Math.max(0, Math.floor(p.x - r)); x <= Math.min(w - 1, Math.ceil(p.x + r)); x++)
+        if ((x + 0.5 - p.x) ** 2 + (y + 0.5 - p.y) ** 2 <= r * r) covered[y * w + x] = 1
+  }
+  for (const sp of subs) {
+    const m = sp.nodes.length
+    if (m === 1) stamp(sp.nodes[0])
+    for (let i = 0; i < (sp.closed ? m : m - 1); i++) {
+      const a = sp.nodes[i]
+      const b = sp.nodes[(i + 1) % m]
+      const c: Cubic = [a, a.out ?? a, b.in ?? b, b]
+      const steps = Math.max(2, Math.ceil(2 * (hypot2(c[1].x - c[0].x, c[1].y - c[0].y) + hypot2(c[2].x - c[1].x, c[2].y - c[1].y) + hypot2(c[3].x - c[2].x, c[3].y - c[2].y))))
+      for (let k = 0; k <= steps; k++) stamp(pointAt(c, k / steps))
+    }
+  }
+  const missed = new Int32Array(n)
+  for (let i = 0; i < n; i++) missed[i] = ink[i] && !covered[i] ? 1 : 0
+  const pieces = components(missed, w, h, (v) => v === 1)
+  // Pieces touching a disc round an open end.
+  const ends: Pt[] = subs.filter((sp) => !sp.closed && sp.nodes.length > 1).flatMap((sp) => [sp.nodes[0], sp.nodes[sp.nodes.length - 1]])
+  const atEnd = new Uint8Array(pieces.compArea.length)
+  const near = width + 1
+  for (let i = 0; i < n; i++)
+    if (missed[i] && !atEnd[pieces.comp[i]]) {
+      const x = (i % w) + 0.5
+      const y = Math.floor(i / w) + 0.5
+      if (ends.some((e) => (e.x - x) ** 2 + (e.y - y) ** 2 <= near * near)) atEnd[pieces.comp[i]] = 1
+    }
+  const out: number[] = []
+  const taken = new Uint8Array(n)
+  for (let i = 0; i < n; i++)
+    if (missed[i] && atEnd[pieces.comp[i]] && pieces.compArea[pieces.comp[i]] >= BEYOND_AREA) {
+      taken[i] = 1
+      out.push(i)
+    }
+  // Solid: the ink within half the width of what was missed, a step at a time.
+  let front = out.slice()
+  for (let step = 0; step < Math.round(width / 2) && front.length; step++) {
+    const next: number[] = []
+    for (const i of front) {
+      const x = i % w
+      for (let k = 0; k < 4; k++) {
+        const j = k === 0 ? (x > 0 ? i - 1 : -1) : k === 1 ? (x < w - 1 ? i + 1 : -1) : k === 2 ? i - w : i + w
+        if (j >= 0 && j < n && ink[j] && !taken[j]) {
+          taken[j] = 1
+          next.push(j)
+          out.push(j)
+        }
+      }
+    }
+    front = next
+  }
+  return out
+}
+
+/** The median of `values` weighted by `weights`, over the indices `ok` takes; 0 if none. */
+function weightedMedian(values: ArrayLike<number>, weights: ArrayLike<number>, ok: (i: number) => boolean): number {
+  const order: number[] = []
+  let total = 0
+  for (let i = 0; i < values.length; i++)
+    if (ok(i)) {
+      order.push(i)
+      total += weights[i]
+    }
+  order.sort((a, b) => values[a] - values[b])
+  let run = 0
+  for (const i of order) if ((run += weights[i]) >= total / 2) return values[i]
+  return 0
+}
+
+const dist = (a: Rgb, b: Rgb) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+/** OKLab of each pixel, cached by its colour (a drawing has few). */
+function labCache(rgba: ArrayLike<number>): (i: number) => Rgb {
+  const cache = new Map<number, Rgb>()
+  return (i) => {
+    const key = (rgba[i * 4] << 16) | (rgba[i * 4 + 1] << 8) | rgba[i * 4 + 2]
+    let v = cache.get(key)
+    if (!v) cache.set(key, (v = oklab([rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]])))
+    return v
+  }
+}
+
+/** Whether a colour lies between the paper and the line (or beyond, darker), nearer the line. */
+function blendTest(line: Rgb, paper: Rgb): (lab: Rgb) => boolean {
+  const span = [line[0] - paper[0], line[1] - paper[1], line[2] - paper[2]]
+  const len2 = span[0] ** 2 + span[1] ** 2 + span[2] ** 2
+  return (lab) => {
+    if (!len2) return false
+    const d = [lab[0] - paper[0], lab[1] - paper[1], lab[2] - paper[2]]
+    const t = (d[0] * span[0] + d[1] * span[1] + d[2] * span[2]) / len2
+    const off = (d[0] - t * span[0]) ** 2 + (d[1] - t * span[1]) ** 2 + (d[2] - t * span[2]) ** 2
+    return t >= 0.5 && t <= 2 && off <= LINE_OFF ** 2 * len2
+  }
+}
+
+/**
+ * Grows a line's ink into every touching opaque pixel that passes `inky`,
+ * short of `blocked` ones: its anti-aliased edges, and stretches the palette
+ * gave a darker shade. Without them a line comes out broken and thinner than
+ * drawn.
+ */
+function edgesOf(ink: Uint8Array, blocked: (i: number) => boolean, w: number, inky: (i: number) => boolean) {
+  const n = ink.length
+  const seen = ink.slice()
+  let front: number[] = []
+  for (let i = 0; i < n; i++) if (ink[i]) front.push(i)
+  const visit = (j: number, to: number[]) => {
+    if (seen[j]) return
+    seen[j] = 1
+    if (blocked(j) || !inky(j)) return
+    ink[j] = 1
+    to.push(j)
+  }
+  while (front.length) {
+    const next: number[] = []
+    for (const i of front) {
+      const x = i % w
+      if (x > 0) visit(i - 1, next)
+      if (x < w - 1) visit(i + 1, next)
+      if (i >= w) visit(i - w, next)
+      if (i + w < n) visit(i + w, next)
+    }
+    front = next
+  }
+}
