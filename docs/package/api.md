@@ -131,7 +131,7 @@ type TraceOptions = {
   colors?: number
   palette?: string[] // your own colours: traced with only these
   merge?: Record<string, string>
-  speckle?: number // in Logo and Illustration, in the image's own pixels: times `scale` when it was enlarged
+  speckle?: number // in Logo, Illustration and Outline art, in the image's own pixels: times `scale` (up to 2) when it was enlarged
   tolerance?: number
   cornerAngle?: number
   smoothing?: number
@@ -141,7 +141,7 @@ type TraceOptions = {
   strokes?: boolean
   gradients?: boolean // left out: illustration and outline always; logo and poster when the image has soft shading
   closeGaps?: boolean
-  scale?: number // how many times the image was enlarged: line widths, gap sizes and (Logo, Illustration) `speckle` and the clean-up's sizes grow with it
+  scale?: number // how many times the image was enlarged: line widths and gap sizes grow with it, and (Logo, Illustration, Outline art; up to 2×) `speckle` and the clean-up's sizes
   threshold?: number | 'auto' | null // lineart, centerline
   invert?: boolean // lineart, centerline
   linesOnly?: boolean // lineart, centerline
