@@ -31,7 +31,7 @@
  * points. That is what lets two shapes share one fitted edge exactly.
  */
 import type { Pt } from './path'
-import { areaApart, fitShape } from './shapes'
+import { apartFrom, fitShape } from './shapes'
 import { hypot2 } from './hypot'
 import { maxBy, pushAll } from './bulk'
 
@@ -157,7 +157,8 @@ function fitOnce(points: Pt[], closed: boolean, o: FitOptions, smoothLoop: boole
     const loose = fitShape(fine ?? points, at, 'loose')
     if (loose) {
       const free = fitOnce(points, closed, { ...o, shapes: false }, smoothLoop, fine)
-      return areaApart(dense(loose.cubics), fine ?? points) <= LOOSE_WINS * areaApart(dense(free), fine ?? points) ? loose.cubics : free
+      const apart = apartFrom(fine ?? points)
+      return apart(dense(loose.cubics)) <= LOOSE_WINS * apart(dense(free)) ? loose.cubics : free
     }
   }
 
