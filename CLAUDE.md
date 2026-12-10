@@ -34,7 +34,7 @@ Marking it ready also triggers the Claude review workflow.
 - **Inlay, our shared-edge tracer, does every preset** (`packages/inlay/src/inlay.ts`,
   fitting in `packages/inlay/src/fit.ts`): each colour boundary traced and fitted once and shared by both shapes,
   so visible shapes tile exactly. Cut out, a shape is written whole under the shapes painted on it (nested, never
-  partly overlapping, ADR 0009); `wholeBackground: false` (the app's *Tiled*) cuts every shape out. Run `npm run score`
+  partly overlapping, ADR 0009); `shapes: 'tiled'` (the app's *Tiled*; formerly `wholeBackground: false`) cuts every shape out. Run `npm run score`
   and `npm run score:detail` before shipping any tracer, fitter or preset change (`score` barely moves when a face loses its eyes; `score:detail` does), and `INLAY_SLOW=1 npx vitest run packages/inlay/src/invariants.test.ts` (no gaps or partial overlaps on every fixture × preset; CI runs only a spread).
 - **Inlay is a workspace package** (`packages/inlay`, published to npm as `inlaytrace`; #55). Keep it free
   of DOM and app imports. The app and the site import it by name, aliased to its `src/` (app Vite config +
@@ -48,7 +48,7 @@ Marking it ready also triggers the Claude review workflow.
 - **Logo/Illustration palettes come from histogram peaks** (`packages/inlay/src/palette.ts`)
   (VTracer's quantizer drifted flat colours). Poster quantizes (`quantizePalette`, k-means in OKLab) and stacks
   shapes (`layers`). The presets' recipes live in the package (`packages/inlay/src/presets.ts`, `trace(image, { preset })`);
-  the app reads its defaults from there and must pass `shapes` and `closeGaps` explicitly, or the preset's default wins.
+  the app reads its defaults from there and must pass `shapes`, `exactShapes` and `closeGaps` explicitly, or the preset's default wins.
   Re-score any preset change (`score`, `score:detail`, and `score:photos` for Poster) before shipping.
 - **No GPL/AGPL in the bundle** (no Potrace, no `@imgly/*`); AI weights must be
   MIT/BSD/Apache (`apps/app/public/models/NOTICE.txt`: U²-Net Apache, Real-ESRGAN BSD). Repo is MIT, except `brand/` (the name and logos), which is all rights reserved (ADR 0007).
