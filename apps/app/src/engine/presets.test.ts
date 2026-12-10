@@ -336,6 +336,5 @@ describe('the package API, as the browser sees it (#163)', () => {
     // Type-level: the package has no DOM types, so ImageData fits by its shape alone.
     expectTypeOf<ImageData>().toExtend<ImageLike>()
     expectTypeOf<ReturnType<typeof toTraceOptions>>().toExtend<PackageOptions>()
-    expect(true).toBe(true)
   })
 })

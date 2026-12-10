@@ -129,7 +129,7 @@ turning about its middle (or about the chain's end, which stays put so the
 edge is still shared), and the nodes beside it move to where the snapped lines
 meet.
 
-With `shapes` on, a closed chain (one neighbor all the way round) is first
+With `exactShapes` on, a closed chain (one neighbor all the way round) is first
 checked against exact shapes (`packages/inlay/src/shapes.ts`). The pixel
 region's area, centroid and second moments give the candidate directly: an
 ellipse with semi-axes a and b has variances a²/4 and b²/4 along its axes, a

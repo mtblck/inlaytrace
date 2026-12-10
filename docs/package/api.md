@@ -122,7 +122,7 @@ Each preset's defaults (`colors`, `speckle`, `tolerance`, `cornerAngle`,
 `kind`: `'colour'`, `'ink'` or `'centerline'`. `shapes` is `'cutout'` or
 `'layers'` (Poster), and left out where it does nothing (Pixel art, the ink
 presets). Read-only; to change one, pass the option to `trace`. Before 0.17
-`shapes` here was what `exactShapes` is; `layers` is still there, deprecated.
+`shapes` here was what `exactShapes` is; `layers` is still there, deprecated. If you spread a preset into your options (`{ ...presets.logo, … }`), it now carries a `shapes` mode, which wins over `layers` and `wholeBackground`: set `shapes` instead.
 
 ### Types
 

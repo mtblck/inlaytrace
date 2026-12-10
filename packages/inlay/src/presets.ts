@@ -445,10 +445,12 @@ function checkColors<T extends { palette?: string[]; merge?: Record<string, stri
  * `wholeBackground`; `exactShapes` wins over `shapes: true` or `false`. Throws on a `shapes` that is neither.
  */
 function settled(p: PresetDefaults, o: TraceOptions): { shapes: ShapeMode; exactShapes?: boolean } {
-  const { shapes, layers, wholeBackground, exactShapes } = o
+  const { layers, wholeBackground, exactShapes } = o
+  // null as unset, as JSON configs give it (before 0.17 a null `shapes` or `layers` read as false).
+  const shapes = o.shapes ?? undefined
   if (shapes !== undefined && typeof shapes !== 'boolean' && !SHAPE_MODES.includes(shapes)) throw new Error(`\`shapes\` must be one of ${SHAPE_MODES.map((m) => `'${m}'`).join(', ')}, not ${JSON.stringify(shapes)}.`)
   const exact = exactShapes ?? (typeof shapes === 'boolean' ? shapes : undefined)
-  const inLayers = layers ?? p.shapes === 'layers'
+  const inLayers = layers === undefined ? p.shapes === 'layers' : !!layers
   const mode: ShapeMode = typeof shapes === 'string' ? shapes : inLayers ? 'layers' : wholeBackground === false ? 'tiled' : 'cutout'
   return { shapes: mode, ...(exact !== undefined ? { exactShapes: exact } : {}) }
 }

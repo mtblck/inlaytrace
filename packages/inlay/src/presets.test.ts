@@ -159,6 +159,11 @@ describe('shapes and exactShapes (#163)', () => {
     expect(svg({ preset: 'logo', exactShapes: true, shapes: false })).toBe(svg({ preset: 'logo' }))
   })
 
+  it('reads null as JSON configs give it: shapes unset, layers off', () => {
+    expect(svg({ preset: 'logo', shapes: null as unknown as undefined })).toBe(svg({ preset: 'logo' }))
+    expect(svg({ preset: 'poster', layers: null as unknown as boolean })).toBe(svg({ preset: 'poster', layers: false }))
+  })
+
   it('says which modes there are', () => {
     expect(() => trace(nested(), { shapes: 'stacked' as 'layers' })).toThrow(/`shapes` must be one of 'cutout', 'tiled', 'layers', not "stacked"/)
   })

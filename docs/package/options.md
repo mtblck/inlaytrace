@@ -46,7 +46,7 @@ override it. Left out, each comes from the preset (`presets` lists them).
 
 `shapes` picks one of three ways for a color trace's shapes to lie:
 
-- **`'cutout'`**, the default: every edge between two colors is traced once
+- **`'cutout'`**, the default in every color preset but Poster: every edge between two colors is traced once
   and both shapes use it. In Logo, Illustration and Outline art each shape is
   also written whole under the shapes painted on it, without the holes they sit
   in: each is painted on the neighbor it shares the most edge with among those
