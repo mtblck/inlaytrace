@@ -10,8 +10,8 @@
  * A trace or a symmetry search already running when a newer one arrives (or,
  * for symmetry, a trace) is stopped, not waited out (#371): the worker runs
  * them with an abort signal and pauses often enough that a stop lands within
- * tens of milliseconds. One that hasn't stopped by STOP_GRACE has its worker
- * replaced, as an error would.
+ * tens of milliseconds. One that hasn't stopped STOP_GRACE after it started
+ * has its worker replaced, as an error would.
  */
 import type { StickerOptions } from 'inlaytrace'
 import type { Settings, TraceOptions } from './presets'
@@ -23,10 +23,15 @@ type Channel = 'trace' | 'optimize' | 'symmetry' | 'blur' | 'candidate' | 'stick
  * are copied only for the requests the worker actually runs, not for each one
  * a slider drag supersedes while it waits (#370).
  */
-type Pending = { channel: Channel; id: number; make: () => WorkerRequest; resolve: (r: WorkerResponse | null) => void; stopped?: boolean }
+type Pending = { channel: Channel; id: number; make: () => WorkerRequest; resolve: (r: WorkerResponse | null) => void; stopped?: boolean; started?: boolean }
 
-/** How long a stopped request may keep its worker busy before the worker is replaced, in ms. */
-export const STOP_GRACE = 500
+/**
+ * How long a stopped request may keep its worker busy before the worker is replaced, in ms, counted from when the
+ * worker said it started it (a fresh worker may still be loading before then). Its caches (smoothing, deblurring) go
+ * with it, so this is well past the longest stretch a trace runs without a pause: a few tenths of a second here, and
+ * a slower phone's two or three times that.
+ */
+export const STOP_GRACE = 1500
 
 /** Which running requests a newer one on `channel` stops: its own kind, and symmetry (only needed once Mirror opens) for a trace. */
 const stops = (running: Channel, channel: Channel) => (running === 'trace' || running === 'symmetry') && (running === channel || (running === 'symmetry' && channel === 'trace'))
@@ -49,7 +54,8 @@ export class TraceClient {
     const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = (e: MessageEvent<WorkerResponse>) => {
       if (this.worker !== worker) return
-      this.settle(e.data)
+      if (e.data.type === 'started') this.started(e.data.id)
+      else this.settle(e.data)
     }
     worker.onerror = (e) => {
       // A worker that failed (to start, or ran out of memory) may never answer again: the next request gets a new one.
@@ -130,7 +136,7 @@ export class TraceClient {
   /**
    * Stop the running request: it resolves null now, and the worker is asked to
    * drop it. The next request starts once the worker says it has, or on a new
-   * worker if it hasn't within STOP_GRACE (a stretch with no pause in it).
+   * worker if it hasn't within STOP_GRACE of starting it (a stretch with no pause in it).
    */
   private stop(running: Pending) {
     running.stopped = true
@@ -138,6 +144,21 @@ export class TraceClient {
     const worker = this.worker
     if (!worker) return
     worker.postMessage({ type: 'cancel', id: running.id } satisfies WorkerRequest)
+    if (running.started) this.wait(running)
+  }
+
+  /** The worker has started request `id`: if it was stopped before then, the grace starts now. */
+  private started(id: number) {
+    const running = this.inFlight
+    if (running?.id !== id) return
+    running.started = true
+    if (running.stopped) this.wait(running)
+  }
+
+  /** Give the worker STOP_GRACE to drop `running`, then replace it. */
+  private wait(running: Pending) {
+    const worker = this.worker
+    if (!worker || this.grace) return
     this.grace = setTimeout(() => {
       if (this.worker !== worker || this.inFlight !== running) return
       worker.terminate()

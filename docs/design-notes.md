@@ -1924,8 +1924,11 @@ traces and symmetry searches (`detectSymmetryAsync`, 5.8 s at 3200 px) with an
 abort signal; the client sends `cancel` when a newer trace supersedes one
 running (or any trace a symmetry search), resolves the stale request with null
 at once, and starts the newer one when the worker says it has stopped. A worker
-that hasn't within 500 ms (`STOP_GRACE`) is replaced, which costs its cached
-smoothing and deblurring, so that is the fallback, not the way.
+that hasn't within 1.5 s (`STOP_GRACE`) of saying it started the trace is
+replaced, which costs its cached smoothing and deblurring, so that is the
+fallback, not the way. The grace counts from the worker's `started` message,
+not from the request: a fresh worker may still be loading its code, and a phone
+runs the unpaused stretches two or three times slower than this sandbox.
 
 **Memory at the 3200 px cap (Dec 2026, #370).** Peak RSS in Node 22, this
 sandbox, three runs each, on a 3200 × 2133 enlargement of

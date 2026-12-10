@@ -95,19 +95,48 @@ describe('TraceClient', () => {
     expect(await optimize).toMatchObject({ type: 'optimized' })
   })
 
-  it('replaces a worker that hasn’t stopped within STOP_GRACE', async () => {
+  it('replaces a worker that hasn’t stopped within STOP_GRACE of starting the trace', async () => {
     vi.useFakeTimers()
     try {
       const c = new TraceClient()
       void trace(c)
+      made[0].reply({ type: 'started', id: 1 })
       const second = trace(c)
-      vi.advanceTimersByTime(STOP_GRACE)
+      vi.advanceTimersByTime(STOP_GRACE - 1)
+      expect(made[0].terminated).toBe(false)
+      vi.advanceTimersByTime(1)
       expect(made[0].terminated).toBe(true)
       expect(kinds(made[1])).toEqual(['trace'])
       // The old worker's answer, if one still comes, settles nothing.
       made[0].reply({ type: 'traced', id: 1, svg: '', ms: 0, smoothed: false, shaded: false })
       made[1].reply({ type: 'error', id: made[1].posted[0].id, message: 'x' })
       expect(await second).toMatchObject({ id: made[1].posted[0].id })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('counts the grace from when the worker starts the trace, not from the cancel: a fresh worker may still be loading', () => {
+    vi.useFakeTimers()
+    try {
+      const c = new TraceClient()
+      void trace(c)
+      void trace(c) // stops the first before the worker has said it started it
+      vi.advanceTimersByTime(10 * STOP_GRACE)
+      expect(made[0].terminated).toBe(false)
+      // A started message for anything but the trace running counts for nothing.
+      made[0].reply({ type: 'started', id: 7 })
+      vi.advanceTimersByTime(STOP_GRACE)
+      expect(made[0].terminated).toBe(false)
+      made[0].reply({ type: 'started', id: 1 })
+      vi.advanceTimersByTime(STOP_GRACE - 1)
+      expect(made[0].terminated).toBe(false)
+      // Stopped in time: the newer trace starts on the same worker, and nothing is replaced later.
+      made[0].reply({ type: 'cancelled', id: 1 })
+      expect(kinds(made[0])).toEqual(['trace', 'cancel', 'trace'])
+      vi.advanceTimersByTime(10 * STOP_GRACE)
+      expect(made[0].terminated).toBe(false)
+      expect(made).toHaveLength(1)
     } finally {
       vi.useRealTimers()
     }

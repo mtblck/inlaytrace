@@ -36,6 +36,8 @@ export type WorkerResponse =
   | { type: 'error'; id: number; message: string }
   /** Stopped by a `cancel` before it finished. */
   | { type: 'cancelled'; id: number }
+  /** A trace or symmetry search has started (the client counts its grace for a `cancel` from here). Not an answer. */
+  | { type: 'started'; id: number }
 
 declare const self: DedicatedWorkerGlobalScope
 
@@ -54,6 +56,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     if (req.type === 'trace') {
       const start = performance.now()
       running.set(req.id, controller)
+      post({ type: 'started', id: req.id })
       const { svg, smoothed, shaded } = await runTraceAsync(new Uint8Array(req.rgba), req.width, req.height, req.options, controller.signal)
       post({ type: 'traced', id: req.id, svg, smoothed, shaded, ms: Math.round(performance.now() - start) })
     } else if (req.type === 'candidate') {
@@ -63,6 +66,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       post({ type: 'candidate', id: req.id, measured: measureCandidate(new Uint8Array(req.rgba), req.width, req.height, req.settings, measure, req.scale) })
     } else if (req.type === 'symmetry') {
       running.set(req.id, controller)
+      post({ type: 'started', id: req.id })
       post({ type: 'symmetry', id: req.id, found: await detectSymmetryAsync(new Uint8Array(req.rgba), req.width, req.height, { signal: controller.signal }) })
     } else if (req.type === 'sticker') {
       const s = sticker({ width: req.width, height: req.height, paths: req.paths }, req.options)

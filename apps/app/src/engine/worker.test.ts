@@ -39,7 +39,10 @@ describe('the worker stops a trace on cancel (#371)', () => {
     await done
     // A second cancel for it finds nothing running.
     await send({ type: 'cancel', id: 1 })
-    expect(posted()).toEqual([{ type: 'cancelled', id: 1 }])
+    expect(posted()).toEqual([
+      { type: 'started', id: 1 },
+      { type: 'cancelled', id: 1 },
+    ])
   })
 
   it('posts nothing for a cancel that comes after the trace finished', async () => {
@@ -47,8 +50,8 @@ describe('the worker stops a trace on cancel (#371)', () => {
     traces[0].finish()
     await done
     await send({ type: 'cancel', id: 2 })
-    expect(posted()).toHaveLength(1)
-    expect(posted()[0]).toMatchObject({ type: 'traced', id: 2, svg: '<svg/>' })
+    expect(posted()).toHaveLength(2)
+    expect(posted()[1]).toMatchObject({ type: 'traced', id: 2, svg: '<svg/>' })
     expect(traces[0].signal?.aborted).toBe(false)
   })
 
@@ -59,6 +62,6 @@ describe('the worker stops a trace on cancel (#371)', () => {
     await first
     traces[1].finish()
     await second
-    expect(posted()).toEqual([{ type: 'cancelled', id: 3 }, expect.objectContaining({ type: 'traced', id: 4 })])
+    expect(posted().filter((m) => m.type !== 'started')).toEqual([{ type: 'cancelled', id: 3 }, expect.objectContaining({ type: 'traced', id: 4 })])
   })
 })
