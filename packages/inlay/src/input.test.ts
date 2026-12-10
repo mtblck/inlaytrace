@@ -59,6 +59,18 @@ describe('sizes are checked (#374)', () => {
   })
 })
 
+describe('scale is checked', () => {
+  it.each([NaN, 0, -2, Infinity])('refuses %d', (scale) => {
+    const { data, width, height } = tiny()
+    expect(() => trace(tiny(), { scale })).toThrow(/`scale` must be a number above 0/)
+    expect(() => trace(data, width, height, { mode: 'binary', scale })).toThrow(/`scale` must be a number above 0/)
+  })
+  it('accepts a number, or none', () => {
+    expect(() => trace(tiny(), { scale: 2 })).not.toThrow()
+    expect(() => trace(tiny(), { scale: undefined })).not.toThrow()
+  })
+})
+
 describe('sticker numbers are checked (#374)', () => {
   const r: InlayResult = { width: 20, height: 20, paths: [{ d: 'M5 5L15 5L15 15L5 15Z', fill: '#000000' }] }
   it.each(['margin', 'roundOff', 'corners', 'bleed', 'cutOffset'] as const)('refuses a NaN or infinite %s', (key) => {

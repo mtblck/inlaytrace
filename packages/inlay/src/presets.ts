@@ -171,6 +171,7 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   if (!p) throw new Error(`Unknown preset "${String(name)}". Use one of: ${Object.keys(presets).join(', ')}.`)
   const { width, height } = image
   checkSize(width, height, image.data.length)
+  checkScale(options.scale)
   const o = { ...p, ...defined(options) }
   if (p.kind === 'colour') Object.assign(o, checkColors(o))
   const fit = { speckle: o.speckle ?? 0, tolerance: o.tolerance ?? 1, cornerAngle: o.cornerAngle ?? 45, ...(o.smoothing !== undefined ? { smoothing: o.smoothing } : {}) }
@@ -395,6 +396,11 @@ function checkSize(width: number, height: number, length: number) {
   if (length < width * height * 4) throw new Error(`The image needs ${width} × ${height} × 4 bytes of RGBA, and has ${length}.`)
 }
 
+/** Throws unless `scale` is left out or a finite number above 0 (NaN would switch the clean-up off without a word). */
+function checkScale(scale: number | undefined) {
+  if (scale !== undefined && !(Number.isFinite(scale) && scale > 0)) throw new Error(`\`scale\` must be a number above 0, not ${scale}.`)
+}
+
 /** A palette and a merge map with every color checked (hex, '#rrggbb' or '#rgb') and written as lower-case '#rrggbb'. Throws a clear Error for one that isn't. */
 function checkColors<T extends { palette?: string[]; merge?: Record<string, string> }>(o: T): Pick<T, 'palette' | 'merge'> {
   const out: Pick<T, 'palette' | 'merge'> = {} as T
@@ -437,6 +443,7 @@ export function traceInlay(a: ImageLike | ArrayLike<number>, b?: TraceOptions | 
 /** The positional form's arguments, checked as the image form's are. */
 function checked(rgba: ArrayLike<number>, width: number, height: number, options: InlayOptions): [ArrayLike<number>, number, number, InlayOptions] {
   checkSize(width, height, rgba.length)
+  checkScale(options.scale)
   return [rgba, width, height, { ...options, ...checkColors(options as { palette?: string[]; merge?: Record<string, string> }) } as InlayOptions]
 }
 
