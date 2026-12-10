@@ -1155,7 +1155,8 @@ if (process.env.FIXTURE) {
   const one = await pointOn(gp, ids[1])
   await gp.mouse.click(one.x, one.y)
   check((await gp.locator('[data-selection-box]').getAttribute('data-selection-box')) === '2', 'after grouping, clicking one shape selects the group')
-  check(/<g id="g\d+">/.test(await exportSvg(gp)), 'the group exports as a <g>')
+  // A group whose shapes share a color carries the fill itself (<g id="g1" fill="…">): any attributes after the id.
+  check(/<g id="g\d+"[\s>]/.test(await exportSvg(gp)), 'the group exports as a <g>')
   const before = await gp.locator(`${VECTOR}`).evaluateAll((els) => els.map((e) => e.getAttribute('d')))
   await gp.getByRole('button', { name: 'To front' }).click()
   const after = await gp.locator(`${VECTOR}`).evaluateAll((els) => els.map((e) => e.getAttribute('d')))
