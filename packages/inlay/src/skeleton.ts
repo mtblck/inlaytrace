@@ -168,7 +168,7 @@ function* thinSteps(ink: Uint8Array, w: number, h: number): Pauses<Uint8Array> {
   // corners of turns). Remove any pixel whose neighbours stay 8-connected to
   // each other without it, except a line's ends, until none is left: every
   // line pixel then has exactly two neighbours.
-  t.edge.sort((a, b) => a - b) // in raster order, so the result doesn't depend on how thinning went
+  t.edge = frontier(t) // in raster order, so the result doesn't depend on how thinning went
   while (spareRound(t)) yield
   return unframe(t, w, h)
 }
@@ -191,7 +191,17 @@ function thinStart(ink: Uint8Array, w: number, h: number) {
   // just went can become an edge: keep that frontier rather than rescanning
   // all the ink each pass (thick strokes take dozens of passes).
   const edge = live.filter((i) => maskAt(img, off, i) !== 255)
-  return { W, img, off, edge, stamp: new Int32Array(img.length), gone: [] as number[], round: 0, quiet: 0 }
+  const member = new Uint8Array(img.length)
+  for (const i of edge) member[i] = 1
+  // `checked`: the round a pixel was last kept in (plus one) and its neighborhood then, as (round + 1) << 8 | mask.
+  return { W, img, off, edge, member, checked: new Int32Array(img.length), stamp: new Int32Array(img.length), gone: [] as number[], round: 0, quiet: 0 }
+}
+
+/** Every pixel that has been on the frontier and is still ink, in raster order: the frontier as it would be had none rested. */
+function frontier({ img, member }: Thinning) {
+  const out: number[] = []
+  for (let i = 0; i < img.length; i++) if (member[i] && img[i]) out.push(i)
+  return out
 }
 
 function maskAt(img: Uint8Array, off: number[], i: number) {
@@ -207,23 +217,38 @@ function unframe({ img, W }: Thinning, w: number, h: number) {
   return out
 }
 
-/** One Zhang–Suen sub-pass over the frontier. */
+/**
+ * One Zhang–Suen sub-pass over the frontier. A pixel kept by both sub-passes with the same neighbors stays
+ * until a neighbor goes, so it rests off the frontier until then (a line's finished pixels are most of it, round
+ * after round); the same pixels go as if it were checked every time.
+ */
 function thinRound(t: Thinning) {
-  const { img, off, stamp, gone, edge, round } = t
+  const { img, off, stamp, checked, member, gone, edge, round } = t
   const table = round % 2 ? ZS2 : ZS1
+  const before = round > 0 ? round << 8 : -1
   gone.length = 0
-  for (const i of edge) if (img[i] && table[maskAt(img, off, i)]) gone.push(i)
-  for (const i of gone) img[i] = 0
-  t.quiet = gone.length ? 0 : t.quiet + 1
   const next: number[] = []
-  const add = (i: number) => {
-    if (img[i] && stamp[i] !== round + 1) {
+  for (const i of edge) {
+    if (!img[i]) continue
+    const m = maskAt(img, off, i)
+    if (table[m]) gone.push(i)
+    else if (checked[i] !== (before | m)) {
+      checked[i] = ((round + 1) << 8) | m
       stamp[i] = round + 1
       next.push(i)
     }
   }
-  for (const i of edge) add(i)
-  for (const i of gone) for (let k = 0; k < 8; k++) add(i + off[k])
+  for (const i of gone) img[i] = 0
+  t.quiet = gone.length ? 0 : t.quiet + 1
+  for (const i of gone)
+    for (let k = 0; k < 8; k++) {
+      const j = i + off[k]
+      if (img[j] && stamp[j] !== round + 1) {
+        stamp[j] = round + 1
+        member[j] = 1
+        next.push(j)
+      }
+    }
   t.edge = next
   t.round = round + 1
 }

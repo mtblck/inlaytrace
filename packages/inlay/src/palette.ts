@@ -238,20 +238,33 @@ function* flatBins(rgba: ArrayLike<number>, w: number): Pauses<Histogram> {
 function* solidBins(rgba: ArrayLike<number>, w: number, reach: number): Pauses<Histogram> {
   const h = Math.floor(rgba.length / 4 / w)
   const lab = new Float32Array(w * h * 3)
-  yield* spans(w * h, (from, to) => {
-    for (let p = from; p < to; p++) oklabInto(rgba[p * 4], rgba[p * 4 + 1], rgba[p * 4 + 2], lab, p * 3)
-  })
+  yield* spans(w * h, (from, to) => labsInto(rgba, lab, from, to))
+  const bins = histogram(rgba)
+  yield* rows(reach, h - reach, (y) => solidRow(rgba, lab, w, h, reach, y, bins))
+  return bins
+}
+
+/** Each pixel's OKLab from `from` to `to`, into `lab`: a run of one color (most of flat art) is converted once. */
+function labsInto(rgba: ArrayLike<number>, lab: Float32Array, from: number, to: number) {
+  for (let p = from; p < to; p++) {
+    const i = p * 4
+    if (p > from && rgba[i] === rgba[i - 4] && rgba[i + 1] === rgba[i - 3] && rgba[i + 2] === rgba[i - 2]) lab.copyWithin(p * 3, p * 3 - 3, p * 3)
+    else oklabInto(rgba[i], rgba[i + 1], rgba[i + 2], lab, p * 3)
+  }
+}
+
+/** Row `y`'s solid pixels, into `bins` (see `solidBins`). A plain function (see pause.ts). */
+function solidRow(rgba: ArrayLike<number>, lab: Float32Array, w: number, h: number, reach: number, y: number, bins: Histogram) {
   const step2 = SOLID_STEP * SOLID_STEP
   const near = (p: number, q: number) =>
     rgba[q * 4 + 3] >= 128 && (lab[p * 3] - lab[q * 3]) ** 2 + (lab[p * 3 + 1] - lab[q * 3 + 1]) ** 2 + (lab[p * 3 + 2] - lab[q * 3 + 2]) ** 2 <= step2
-  const bins = histogram(rgba)
-  yield* rows(reach, h - reach, (y) => {
-    for (let x = reach; x < w - reach; x++) {
-      const p = y * w + x
-      if (rgba[p * 4 + 3] >= 128 && near(p, p - reach) && near(p, p + reach) && near(p, p - reach * w) && near(p, p + reach * w) && !ramp(x, y)) bins.add(p * 4)
-    }
-  })
-  return bins
+  const same = (q: number, r: number) => lab[q * 3] === lab[r * 3] && lab[q * 3 + 1] === lab[r * 3 + 1] && lab[q * 3 + 2] === lab[r * 3 + 2]
+  for (let x = reach; x < w - reach; x++) {
+    const p = y * w + x
+    if (!(rgba[p * 4 + 3] >= 128 && near(p, p - reach) && near(p, p + reach) && near(p, p - reach * w) && near(p, p + reach * w))) continue
+    // The same color either side both ways (inside a flat fill): no slope, so no ramp.
+    if ((same(p + reach, p - reach) && same(p + reach * w, p - reach * w)) || !ramp(x, y)) bins.add(p * 4)
+  }
 
   /**
    * On a slope: the colour keeps changing the same way over five samples (two each side, `reach` apart)
@@ -265,11 +278,13 @@ function* solidBins(rgba: ArrayLike<number>, w: number, reach: number): Pauses<H
     const alongX = span(reach) >= span(reach * w)
     if (alongX ? x < 2 * reach || x >= w - 2 * reach : y < 2 * reach || y >= h - 2 * reach) return false
     const o = alongX ? reach : reach * w
-    const d = [diff(p + o, p - o, 0), diff(p + o, p - o, 1), diff(p + o, p - o, 2)]
-    const least = RAMP_STEP * hypot3(d[0], d[1], d[2])
+    const d0 = diff(p + o, p - o, 0)
+    const d1 = diff(p + o, p - o, 1)
+    const d2 = diff(p + o, p - o, 2)
+    const least = RAMP_STEP * hypot3(d0, d1, d2)
     for (let k = -2; k < 2; k++) {
       const a = p + k * o
-      if (diff(a + o, a, 0) * d[0] + diff(a + o, a, 1) * d[1] + diff(a + o, a, 2) * d[2] <= least) return false
+      if (diff(a + o, a, 0) * d0 + diff(a + o, a, 1) * d1 + diff(a + o, a, 2) * d2 <= least) return false
     }
     return true
   }

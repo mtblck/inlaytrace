@@ -148,8 +148,9 @@ export function fitShape(pts: Pt[], corners: Pt[], gate: 'strict' | 'loose' = 's
   // a circle. Draw it as each polygon too, and keep the one that covers the
   // region clearly better (#147).
   if (shape.kind === 'circle' && f.area < Math.PI * POLYGON_MAX_R ** 2) {
-    const poly = regularByArea(f, pts)
-    if (poly && poly.apart < POLYGON_WINS * areaApart(circlePoints(shape.cubics), pts)) shape.kind = 'polygon', (shape.cubics = poly.vertices.map((a, i) => lineTo(a, poly.vertices[(i + 1) % poly.vertices.length])))
+    const apart = apartFrom(pts)
+    const poly = regularByArea(f, apart)
+    if (poly && poly.apart < POLYGON_WINS * apart(circlePoints(shape.cubics))) shape.kind = 'polygon', (shape.cubics = poly.vertices.map((a, i) => lineTo(a, poly.vertices[(i + 1) % poly.vertices.length])))
   }
   // Same direction round as the outline, so holes stay holes.
   let area = 0
@@ -178,9 +179,9 @@ const circlePoints = (cubics: Cubic[]) =>
 /**
  * The regular polygon (3 to 8 sides) of the region's area and centroid that
  * covers it best, turned to fit by trying its angle in steps; and how far
- * apart it is from the region, in px².
+ * apart it is from the region, in px² (`apart`, the region's `apartFrom`).
  */
-function regularByArea(f: Frame, pts: Pt[]): { vertices: Pt[]; apart: number } | null {
+function regularByArea(f: Frame, apart: (a: Pt[]) => number): { vertices: Pt[]; apart: number } | null {
   let best: { vertices: Pt[]; apart: number } | null = null
   for (let k = 3; k <= 8; k++) {
     const step = (2 * Math.PI) / k
@@ -189,7 +190,7 @@ function regularByArea(f: Frame, pts: Pt[]): { vertices: Pt[]; apart: number } |
     const at = (phase: number) => Array.from({ length: k }, (_, i) => ({ x: f.cx + R * Math.cos(phase + i * step), y: f.cy + R * Math.sin(phase + i * step) }))
     // Coarse turns, then finer round the best.
     let phase = 0
-    let apart = Infinity
+    let least = Infinity
     for (const [from, span, n] of [
       [0, step, 24],
       [-step / 24, step / 12, 12],
@@ -197,14 +198,14 @@ function regularByArea(f: Frame, pts: Pt[]): { vertices: Pt[]; apart: number } |
       const base = phase
       for (let j = 0; j < n; j++) {
         const t = (from === 0 ? 0 : base) + from + (span * j) / n
-        const e = areaApart(at(t), pts)
-        if (e < apart) {
-          apart = e
+        const e = apart(at(t))
+        if (e < least) {
+          least = e
           phase = t
         }
       }
     }
-    if (!best || apart < best.apart) best = { vertices: at(phase), apart }
+    if (!best || least < best.apart) best = { vertices: at(phase), apart: least }
   }
   return best
 }
@@ -348,50 +349,114 @@ function withCorners(f: Frame, corners: Pt[], mids: Pt[], g: Gate): { kind: Shap
  * way it will be seen.
  */
 export function areaApart(a: Pt[], b: Pt[]): number {
+  return apartFrom(b)(a)
+}
+
+/** Rows a quarter of a pixel apart: row m runs at y = (m + 0.5) / ROWS. */
+const ROWS = 4
+const rowY = (m: number) => (m + 0.5) / ROWS
+
+/** Where a closed outline's edges cross each row: row m0 + j's crossings are `xs[at[j]]` up to `xs[at[j + 1]]`, sorted. */
+type Crossings = { m0: number; rows: number; at: Int32Array; xs: Float64Array }
+
+/** The rows with lo <= y < hi, the edge from p to q's: those where exactly one end is above the row. From the first, or m0 if later. */
+function firstRow(lo: number, m0: number) {
+  let m = Math.max(m0, Math.ceil(lo * ROWS - 0.5) - 1)
+  while (rowY(m) < lo) m++
+  return m
+}
+
+/**
+ * `poly`'s crossings, in `into` (grown as needed) or new arrays. Each edge is handed to the rows it crosses, so the work
+ * is edges plus crossings, not rows times edges; counted first, then filled, so a try allocates little (a row's ends).
+ */
+function crossings(poly: Pt[], into?: Crossings): Crossings {
   let y0 = Infinity
   let y1 = -Infinity
-  for (const poly of [a, b])
-    for (const p of poly) {
-      if (p.y < y0) y0 = p.y
-      if (p.y > y1) y1 = p.y
+  for (const p of poly) {
+    if (p.y < y0) y0 = p.y
+    if (p.y > y1) y1 = p.y
+  }
+  const m0 = Math.floor(y0 * ROWS)
+  const rows = y1 > y0 ? Math.floor(y1 * ROWS) - m0 + 1 : 0
+  let at = into?.at
+  if (!at || at.length < rows + 1) at = new Int32Array(rows + 1)
+  at.fill(0, 0, rows + 1)
+  let total = 0
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i]
+    const q = poly[(i + 1) % poly.length]
+    if (p.y === q.y) continue
+    const hi = Math.max(p.y, q.y)
+    for (let m = firstRow(Math.min(p.y, q.y), m0); rowY(m) < hi; m++) at[m - m0 + 1]++, total++
+  }
+  for (let j = 0; j < rows; j++) at[j + 1] += at[j]
+  let xs = into?.xs
+  if (!xs || xs.length < total) xs = new Float64Array(Math.max(total, 2 * (xs?.length ?? 0)))
+  // Filled from each row's end down, then each row put in order (a handful each: insertion sort).
+  const end = at.slice(1, rows + 1)
+  for (let i = poly.length - 1; i >= 0; i--) {
+    const p = poly[i]
+    const q = poly[(i + 1) % poly.length]
+    if (p.y === q.y) continue
+    const hi = Math.max(p.y, q.y)
+    for (let m = firstRow(Math.min(p.y, q.y), m0); rowY(m) < hi; m++) xs[--end[m - m0]] = p.x + ((rowY(m) - p.y) * (q.x - p.x)) / (q.y - p.y)
+  }
+  for (let j = 0; j < rows; j++)
+    for (let k = at[j] + 1; k < at[j + 1]; k++) {
+      const x = xs[k]
+      let l = k - 1
+      for (; l >= at[j] && xs[l] > x; l--) xs[l + 1] = xs[l]
+      xs[l + 1] = x
     }
-  const ROWS = 4
-  const start = Math.floor(y0 * ROWS) / ROWS + 0.5 / ROWS
-  const rowY = (k: number) => start + k / ROWS
-  let rows = 0
-  while (rowY(rows) < y1) rows++
-  // Each edge is handed to the rows it crosses, so the work is edges plus crossings, not rows times edges.
-  // (a's edges go in before b's, in order, so ties sort as they always have.)
-  const crossings: { x: number; w: number }[][] = Array.from({ length: rows }, () => [])
-  for (const [poly, w] of [
-    [a, 1],
-    [b, 2],
-  ] as const)
-    for (let i = 0; i < poly.length; i++) {
-      const p = poly[i]
-      const q = poly[(i + 1) % poly.length]
-      if (p.y === q.y) continue
-      const lo = Math.min(p.y, q.y)
-      const hi = Math.max(p.y, q.y)
-      // The rows with lo <= y < hi: those where exactly one end is above the row.
-      let k = Math.max(0, Math.ceil((lo - start) * ROWS) - 1)
-      while (k < rows && rowY(k) < lo) k++
-      for (; k < rows && rowY(k) < hi; k++) {
-        const y = rowY(k)
-        crossings[k].push({ x: p.x + ((y - p.y) * (q.x - p.x)) / (q.y - p.y), w })
+  if (!into) return { m0, rows, at, xs }
+  into.m0 = m0
+  into.rows = rows
+  into.at = at
+  into.xs = xs
+  return into
+}
+
+/** The crossings of the outline tried last, reused for the next: `apartFrom`'s tries allocate little. */
+const tried: Crossings = { m0: 0, rows: 0, at: new Int32Array(64), xs: new Float64Array(256) }
+
+/**
+ * `areaApart(a, b)` as a function of `a`, `b` scanned once: a fit tried at many turns against one region
+ * (`regularByArea`, 200-odd tries a dot) scans the region once, not once a try.
+ */
+export function apartFrom(b: Pt[]): (a: Pt[]) => number {
+  const B = crossings(b)
+  return (a) => {
+    const A = crossings(a, tried)
+    // Only the sides that have rows: an empty outline's m0 is Infinity.
+    if (!A.rows && !B.rows) return 0
+    const from = !A.rows ? B.m0 : !B.rows ? A.m0 : Math.min(A.m0, B.m0)
+    const to = !A.rows ? B.m0 + B.rows : !B.rows ? A.m0 + A.rows : Math.max(A.m0 + A.rows, B.m0 + B.rows)
+    const { xs: xa } = A
+    const { xs: xb } = B
+    let sum = 0
+    for (let m = from; m < to; m++) {
+      const ja = m - A.m0
+      const jb = m - B.m0
+      let i = ja >= 0 && ja < A.rows ? A.at[ja] : 0
+      const ia = ja >= 0 && ja < A.rows ? A.at[ja + 1] : 0
+      let j = jb >= 0 && jb < B.rows ? B.at[jb] : 0
+      const ib = jb >= 0 && jb < B.rows ? B.at[jb + 1] : 0
+      // Walk the row, a's crossings first where the two meet: inside a, inside b, and add the length where exactly one is.
+      let inA = false
+      let inB = false
+      while (i < ia || j < ib) {
+        let x: number
+        if (j >= ib || (i < ia && xa[i] <= xb[j])) {
+          x = xa[i++]
+          inA = !inA
+        } else {
+          x = xb[j++]
+          inB = !inB
+        }
+        if (inA !== inB && (i < ia || j < ib)) sum += (j >= ib || (i < ia && xa[i] <= xb[j]) ? xa[i] : xb[j]) - x
       }
     }
-  let sum = 0
-  for (const xs of crossings) {
-    xs.sort((m, n) => m.x - n.x)
-    // Walk the row: inside a, inside b, and add the length where exactly one is.
-    let inA = false
-    let inB = false
-    for (let k = 0; k < xs.length; k++) {
-      if (xs[k].w === 1) inA = !inA
-      else inB = !inB
-      if (inA !== inB && k + 1 < xs.length) sum += xs[k + 1].x - xs[k].x
-    }
+    return sum / ROWS
   }
-  return sum / ROWS
 }
