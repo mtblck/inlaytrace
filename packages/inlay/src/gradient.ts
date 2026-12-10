@@ -168,7 +168,12 @@ export function* shadingSteps(rgba: ArrayLike<number>, w: number, h: number, com
     // Lists of pixel indices, one per group, in one typed array (#370): a 3200 px photo has millions.
     // Counted first, then filled; each group's list, and the order the groups come in, are first-pixel order.
     const rootAt = (i: number) => (comp[i] >= 0 ? root[comp[i]] : -1)
-    const isInner = (i: number, r: number) => r >= 0 && rootAt(i - 1) === r && rootAt(i + 1) === r && rootAt(i - w) === r && rootAt(i + w) === r
+    // A neighbour in the same region (most are) is in the same group without looking its group up.
+    const sameGroup = (j: number, c: number, r: number) => comp[j] === c || (comp[j] >= 0 && root[comp[j]] === r)
+    const isInner = (i: number, r: number) => {
+      const c = comp[i]
+      return r >= 0 && sameGroup(i - 1, c, r) && sameGroup(i + 1, c, r) && sameGroup(i - w, c, r) && sameGroup(i + w, c, r)
+    }
     const size = new Int32Array(regions)
     const order: number[] = []
     yield* rows(1, h - 1, (y) => {
