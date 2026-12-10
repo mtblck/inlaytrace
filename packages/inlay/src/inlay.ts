@@ -2345,8 +2345,12 @@ function* faintStrokeSteps(labels: Int32Array, rgba: ArrayLike<number>, w: numbe
   const np = pieces.compArea.length
   if (!np) return 0
   yield
-  const { width, length } = yield* regionWidthSteps(Uint8Array.from(mask), w, h, pieces.comp, np)
-  const { pixels, kept } = measure()
+  const { pixels, deep } = gather()
+  if (!deep.length) return 0
+  // Only the pieces deep and strong enough are thinned to measure: thinning is local to each 8-connected group of the
+  // mask's pixels, so thinning just their groups measures them as thinning the whole mask did, at a fraction of the cost.
+  const { width, length } = yield* regionWidthSteps(around(deep), w, h, pieces.comp, np)
+  const kept = measure()
   if (!kept.length) return 0
   const labs = colors.map((c, l) => (c && drawn[l] && !skip?.(l) ? oklab(hexToRgb(c)) : null))
   const to = new Int32Array(n).fill(-1)
@@ -2423,8 +2427,8 @@ function* faintStrokeSteps(labels: Int32Array, rgba: ArrayLike<number>, w: numbe
     }
   }
 
-  /** Each piece's pixels, and the pieces that are long, thin and inside their region. */
-  function measure() {
+  /** Each piece's pixels, and the pieces that reach deep into their region and are strong enough. */
+  function gather() {
     const deepest = new Int32Array(np)
     const peak = new Float32Array(np)
     const strong = new Int32Array(np)
@@ -2437,12 +2441,41 @@ function* faintStrokeSteps(labels: Int32Array, rgba: ArrayLike<number>, w: numbe
       if (off[i] > peak[c]) peak[c] = off[i]
       if (off[i] >= VEIN_SURE) strong[c]++
     }
+    const deep: number[] = []
+    for (let c = 0; c < np; c++) if (deepest[c] >= VEIN_DEEP && peak[c] >= VEIN_PEAK && strong[c] >= VEIN_STRONG * pieces.compArea[c]) deep.push(c)
+    return { pixels, deep }
+  }
+
+  /** The mask's pixels 8-connected to those of pieces `some`. */
+  function around(some: number[]) {
+    const ink = new Uint8Array(n)
+    const stack: number[] = []
+    for (const c of some)
+      for (const i of pixels[c]) {
+        ink[i] = 1
+        stack.push(i)
+      }
+    while (stack.length) {
+      const i = stack.pop()!
+      const x = i % w
+      for (let dy = -w; dy <= w; dy += w)
+        for (let dx = x > 0 ? -1 : 0; dx <= (x < w - 1 ? 1 : 0); dx++) {
+          const j = i + dy + dx
+          if (j >= 0 && j < n && mask[j] && !ink[j]) {
+            ink[j] = 1
+            stack.push(j)
+          }
+        }
+    }
+    return ink
+  }
+
+  /** Of the pieces `deep`, those that are long, thin and inside their region. */
+  function measure() {
     const stamp = new Int32Array(n)
     const kept: number[] = []
-    for (let c = 0; c < np; c++) {
-      const area = pieces.compArea[c]
+    for (const c of deep) {
       if (!(width[c] > 0 && width[c] <= VEIN_WIDEST && length[c] >= Math.max(VEIN_LONG, VEIN_SLIM * width[c]))) continue
-      if (deepest[c] < VEIN_DEEP || peak[c] < VEIN_PEAK || strong[c] < VEIN_STRONG * area) continue
       let ring = 0
       let inside = 0
       for (const i of pixels[c]) {
@@ -2462,7 +2495,7 @@ function* faintStrokeSteps(labels: Int32Array, rgba: ArrayLike<number>, w: numbe
       }
       if (inside >= VEIN_INSIDE * ring) kept.push(c)
     }
-    return { pixels, kept }
+    return kept
   }
 
   /** Stroke `c`'s color, and its pixels in `to` (and in `piece`, standing alone). */
