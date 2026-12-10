@@ -11,7 +11,7 @@ import { bestSettings, chosenEdge, FINE_BY_DEFAULT, chosenInk, chosenSpeck, COLO
 import { hasColor, hasDarkBackground, looksLikePhoto, pixelsOf, type Source } from '../lib/image'
 import { MARGINS, STICKER_DEFAULTS, type StickerSettings } from '../lib/sticker'
 import { formatBytes } from '../lib/svg'
-import { guessWith, type Sample } from '../lib/sample'
+import { guessWith, sampleNamed, type Sample } from '../lib/sample'
 import { type Use } from '../lib/uses'
 import { SamplePicker } from './SamplePicker'
 import { ColourPicker, ShapePicker } from './Sticker'
@@ -393,7 +393,7 @@ function LookStep(props: Props & { source: Source; guessable: boolean }) {
   // A sample's own look is the guess (a job still has its say over it).
   const { sampleLook, useCase } = props
   const pick = guessWith(sampleLook, useCase?.look)
-  const previews = usePreviews(props.source, props.guessable && !props.presetPicked ? bestSettings(long, props.settings.preset) : props.settings, pick)
+  const previews = usePreviews(props.source, props.guessable && !props.presetPicked ? bestSettings(long, props.settings.preset, sampleNamed(props.source.name)?.settings) : props.settings, pick)
   const chosen = lookOf(props.settings.preset).id
   const [more, setMore] = useState(MORE_LOOKS.some((l) => l.id === chosen))
   // An image opened here starts on the best guess, until a look is chosen for it.

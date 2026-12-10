@@ -40,6 +40,8 @@
  *   npm run score:detail -- --part marks --scale 1          the marks at one scale only
  *   npm run score:detail -- --set deblur=true,keepOutlines=true   trace options over the preset's, for faces and marks
  *   npm run score:detail -- --part card --preset logo --input q45
+ *   npm run score:detail -- --preset outline --look outline   the card in Outline art (not in the default three), and every
+ *                                                           benchmark image in one look instead of its own
  *   npm run score:detail -- --only still-life,fox-mascot    some benchmark images
  *   npm run score:detail -- --scale 2                       trace at 2×, as the app's Fine detail does for a larger image (needs Chromium: CHROME_PATH)
  *   npm run score:detail -- --small 128                     shrink each image to 128 px first, then enlarge it as the app does
@@ -79,6 +81,8 @@ const PRESETS = ['logo', 'illustration', 'outline', 'poster']
 const cardPresets = list('preset', PRESETS, ['logo', 'illustration', 'poster'])
 /** Faces and marks: the presets for flat art with faces in it. */
 const facePresets = list('preset', PRESETS, ['logo', 'illustration', 'outline'])
+/** One look for every benchmark image, in place of the look each kind of art gets (LOOKS). */
+const benchLook = list('look', ['logo', 'illustration', 'outline', 'lineart'], [])[0]
 const only = value('only')?.split(',')
 /** Trace options over the preset's, for the faces and the marks (`--set deblur=true,keepOutlines=true`). */
 const extra = Object.fromEntries(
@@ -198,7 +202,7 @@ if (parts.includes('bench')) {
     const inputBytes = await fetchFile(`${sample.id}/input.jpg`, sample.inputSha256)
     const decoded = jpeg.decode(inputBytes, { useTArray: true, formatAsRGBA: true })
     const px = await pixelsFor(decoded, inputBytes, 'image/jpeg', 85)
-    const look = LOOKS[sample.id] ?? 'logo'
+    const look = benchLook ?? LOOKS[sample.id] ?? 'logo'
     const t = performance.now()
     const svg = tracer.toSvg(tracer.trace({ data: px.data, width: px.width, height: px.height }, traceOptions(look)))
     timing.bench[sample.id] = Math.round(performance.now() - t)

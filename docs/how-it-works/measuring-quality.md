@@ -327,6 +327,7 @@ npm run score:detail -- --part faces --preset logo    the face sheets, one prese
 npm run score:detail -- --part marks                  the samples' marks at 1x and 2x (Chromium: CHROME_PATH)
 npm run score:detail -- --part marks --scale 1        the marks at one scale
 npm run score:detail -- --set deblur=true,keepOutlines=true   options over the preset's, for faces and marks
+npm run score:detail -- --preset outline --look outline  the card in Outline art, and every benchmark image in one look
 npm run score:detail -- --only still-life,fox-mascot  some benchmark images
 npm run score:detail -- --scale 2                     trace at 2x, as Fine detail does (Chromium: CHROME_PATH)
 npm run score:detail -- --small 128                   shrink to 128 px, then enlarge as the app does an image under 512 px

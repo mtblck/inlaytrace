@@ -55,7 +55,9 @@ Optional steps run before tracing, in your browser:
   the full app; the guided trace turns it on for Logo and Line art, where it
   pays most, and leaves it off for Illustration, Outline art and Poster until
   you turn it on (picking another look in the guide follows that look's
-  default, until you touch the switch).
+  default, until you touch the switch). The pumpkin-patch sample opens with
+  it on, in the guide and the full app: in Outline art at 1× the smallest
+  faces' eyes, about 1.2 px, are lost.
 - **Remove blur** (Logo, Illustration, Outline art): for a soft photo,
   screenshot or enlarged copy of a logo. Blurred, each edge is a ramp, and the
   ramp's middle traces as a band of an in-between color around every shape (a

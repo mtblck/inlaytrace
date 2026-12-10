@@ -32,8 +32,8 @@ Everything the tool does, how to use it, and how it works underneath.
    preset. Or *Try a sample* and pick one of four: a cardinal photo (Poster),
    a flat blue jay (Logo), a night window with soft gradients (Illustration),
    and a pumpkin patch poster with fine detail and text (Outline art, with
-   *Recognize text* on), each opening on the preset that suits it. *Simple
-   badge* is the quick one.
+   *Recognize text* and *Trace at 2× for fine detail* on), each opening on
+   the preset that suits it. *Simple badge* is the quick one.
 2. Pick the preset that matches the image and adjust colors, specks,
    smoothing and corners. Check the result in Split and Difference.
 3. Switch to Edit mode (above the canvas). The view switches to the SVG on its own. Remove a

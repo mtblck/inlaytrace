@@ -2793,3 +2793,39 @@ by the guide, it is `autoFine`, like `autoSmooth` and `autoGradients`:
 picking another look follows that look's default, until the switch is
 touched; the full app's own default stays off. Each look's card traces at the
 scale choosing it would, from one set of pixels per scale.
+
+**Outline art at 2×, measured (Dec 10, 2026).** Outline art wasn't in the
+table above. The same method (the guide's Remove blur and Keep painted
+outlines on, Node, one run each; the Logo row for fox-mascot came out at 3.1 s,
+29 KB against 10.6 s, 60 KB, matching the table):
+
+| Image | Look | 1× | 2× | Time | Size |
+| --- | --- | --- | --- | --- | --- |
+| blue-jay (1600 × 893) | Outline art | 3.1 s, 43 KB | 9.7 s, 92 KB | 3.1× | 2.1× |
+| cardinal (1600 × 893) | Outline art | 17.1 s, 634 KB | 17.2 s, 1027 KB | 1.0× | 1.6× |
+| night-window (1400 × 1400) | Outline art | 11.8 s, 643 KB | 41.5 s, 1150 KB | 3.5× | 1.8× |
+| pumpkin-patch (1073 × 1600) | Outline art | 8.3 s, 561 KB | 29.7 s, 965 KB | 3.6× | 1.7× |
+| fox-mascot (1000 × 1000) | Outline art | 2.9 s, 38 KB | 10.2 s, 81 KB | 3.5× | 2.1× |
+| bakery-badge (1000 × 1000) | Outline art | 2.4 s, 34 KB | 10.0 s, 78 KB | 4.2× | 2.3× |
+| still-life (1000 × 1000) | Outline art | 4.1 s, 126 KB | 18.5 s, 342 KB | 4.5× | 2.7× |
+| lighthouse-scene (1000 × 1000) | Outline art | 2.4 s, 14 KB | 6.6 s, 37 KB | 2.8× | 2.8× |
+
+The cost is Logo's or a little more: 3–4.5 times the time (the cardinal again
+about the same) and 1.6–2.8 times the bytes. The gain isn't there.
+`score:detail --preset outline --look outline` (every benchmark image in
+Outline art; `--look` is new for this) against the same with `--scale 2`: the
+benchmark's mean match 98.62 to 98.60%, thin structures 71.7 to 71.9% (≤4 px)
+and 63.7 to 64.3% (≤2 px), for 2.6 times the KB (44.8 to 116.4); the card keeps
+171 / 134 / 128 of 224 at 1× and 169 / 135 / 127 at 2× (dots and the leaf gain,
+lines, text and the 17 px faces lose about as much). Outline art is built on
+Illustration, whose card barely moved either.
+
+So Outline art stays out of `FINE_BY_DEFAULT`. The one image where its 1× is
+visibly worse is the pumpkin-patch sample, which opens in Outline art: at 1×
+the cider-stand man's eyes are about 1.2 px, under the tracer's 1.5 px dot
+floor, and are lost; at 2× all 19 tracked face marks are kept (0.17.1). So
+that sample asks for 2× itself (`settings: { recogniseText: true, fineDetail:
+true }` in `lib/sample.ts`). In the full app it is applied like its Recognize
+text and doesn't follow to the next image; in the guide, `bestSettings`'s
+`own` turns it on as if by hand (`autoFine` off), so every look's card and any
+look picked after shows the poster at 2×. Every other image pays nothing.
