@@ -876,6 +876,111 @@ Nesting gets more than either while keeping two paths nested or side by side.
 105 passed the 95% covered check and were completed, so almost every edge
 stayed a cut-out seam.
 
+**Chains that cross are fitted again where they cross (December 2026, #375).**
+Each edge between two colors is fitted once and shared, so the two shapes on
+it can't part. But two edges are fitted independently, each within its
+tolerance of its own pixels, and where they run a pixel or less apart one can
+pass over the other: the shapes either side then overlap in a sliver, and the
+one between them turns inside out there. The pixel outlines never cross, so
+the fitted ones can be checked. Measured with the coverage test of
+`invariants.test.ts` (area covered by two shapes that should share none) on
+every fixture with Logo, Illustration and Outline art, clean and as a JPEG
+(q72), at 320 px, and on three photos (chelsea, coffee, rocket) at 640 px:
+
+| | Traces | Sum px² | Worst trace | Worst pair |
+|---|---|---|---|---|
+| Flat art, nested | 120 | 93.1 → 0 | 21.1 → 0 | 20.0 → 0 |
+| Flat art, *Tiled* | 120 | 187.9 → 0 | 42.2 → 0 | 21.1 → 0 |
+| Photos, nested | 9 | 163.8 → 0 | 50.6 → 0 | 11.7 → 0 |
+| Photos, *Tiled* | 9 | 269.2 → 0 | 74.8 → 0 | 11.9 → 0 |
+
+On flat art it was the broken ring (each of its 6 traces 7 to 9 px² nested),
+the outline illustration as a JPEG (21 px² in Illustration and Outline art)
+and the hairline junctions; on photos 6 to 65 slivers a trace, most in the
+rocket (Illustration 43 nested, 65 *Tiled*). The causes, from the worst:
+
+- *A corner out past a thin end.* The two sides of a stroke's end, or of a
+  1 px spur, are nearly parallel, and where they meet is far out: the broken
+  ring's arcs each ended in a spike over the next arc, the outline
+  illustration's in a 20 px² one over a line.
+- *A corner behind a tip.* Sides that meet behind the point, out along both
+  of them, drew a 1 px column's tip as a spike the other way, over the shape
+  it stood on (chelsea, Logo).
+- *Edges crossing into a junction* at a narrow angle, along a thin line's two
+  edges, and either side of a gap in a stroke; and a fit pulling a 1 px
+  U-shaped edge onto its neighbor (the rocket).
+
+`findCorners` now skips a corner whose sides meet behind either of them (on
+its own it changed no card feature and no node count). The rest is a check
+after fitting: every fitted edge is flattened to a polyline (half a pixel a
+segment along curves) and tested against the others near it on a 4 px grid,
+touching at junctions not counted. An edge that crosses is fitted again only
+around the crossing (6 px either way, or the whole curve piece when it is
+short), at half the tolerance with no rounded corners and corners kept within
+3 px of the pixels (`maxRounding: 0`), then a quarter, then as its pixel steps;
+the pieces are cut from the curves already there so the rest of the edge stays
+exactly as it was. Of about 9,100 edges in the nested traces above, 224 were
+fitted again once, 14 twice, 12 needed their pixels, and none had to fall back
+to steps along its whole length (which was the first try: the outline
+illustration then took 1,540 nodes instead of 156). Line art is left alone:
+ink on paper has no shape either side to overlap, and the check took the lemon
+line art from 2,284 to 3,706 nodes.
+
+Pixel steps cross nothing only where every edge ends on its pixel corner, and
+`moveJunctions` and `bridgeFeet` move junctions off them (up to 3 px). The
+photos above are enlarged by repeating pixels; enlarged smoothly (bilinear, as a
+canvas draws), chelsea still overlapped by 12.4 px² in Illustration and 0.1 in
+Logo *Tiled*: an edge drawn as its steps ran from the moved junction straight
+back across its own steps, and a junction moved by exactly a pixel sat on a
+neighbor's step. Now, before an edge is drawn as its pixels, its junctions go
+back to their pixel corners and every edge ending there is moved with them (its
+end node and handle, then checked again). On the three photos enlarged
+smoothly, in Logo, Illustration and Outline art, nested and *Tiled*, that is 0
+px² everywhere (before any of this, 40.7 nested and 62.6 *Tiled* on chelsea in
+Illustration), with 2 to 10 edges a trace drawn as steps where they crossed, 4
+to 15 junctions put back, and none drawn as steps all along.
+
+`OVERLAP` in `invariants.test.ts` is now 0 px²: every fixture in the presets that cut shapes out, the
+three photos, and chelsea enlarged smoothly (CI runs Logo and Illustration),
+nested and *Tiled* (`INLAY_SLOW=1`: 82 of 82). That is what is checked, not a
+proof: the check tests polylines half a pixel a segment, so two curves could
+still cross between its points by less than that, and edges lying along one
+line are never counted as crossing. Ends the last round moves are checked once
+more, and any that cross are drawn as their pixels.
+
+The check pauses (#371). Its first version ran each round over the whole trace
+without a pause and entered a straight segment in every cell of its box: 60
+diagonal stripes at 3200 px waited 3.1 s at a time in it (0.16 s before) and
+took 7.4 s instead of 4.2. Now a segment goes in the cells along it (a run of
+a chain's segments a cell), the grid is built once after fitting and kept
+between rounds, each round looks only in the cells of edges fitted again, and
+it all pauses every 65,536 segment pairs, 512 edges entered or 32 fitted
+again. The longest wait in the fit is 0.2 s on the stripes, at most 0.55 s on
+the halftones below (main 0.24 s), and the 3200 px stripes test in
+`pause.test.ts` holds it under 0.5 s.
+
+What it costs. `npm run score`: wrong pixels the same or 0.01 point better;
+nodes on the outline illustration Logo 143 → 146, Illustration 156 → 161,
+Outline art 166 → 171, Poster 919 → 933; the painted drawing's Illustration
+105 → 108 and Poster 445 → 447; the badge's Illustration and Outline art
+162 → 163; the rest unchanged. `score:detail`: the benchmark's
+match the same (98.83%, still life 98.51 → 98.50, fox 99.04 → 99.03; thin
+≤4 px 74.3 → 74.4, ≤2 px 66.1 → 66.0) with 1,025 → 1,039 nodes a trace (still
+life 3,938 → 4,028, wordmark 128 → 144, the most). The feature card keeps one
+fewer in Logo and Illustration on q72 (a blue line by a block, kept before only
+because an overshooting corner bridged a JPEG break) and in Poster on q45 (a red
+line), and one more in Poster on q45 (ink on paper). Time, on a shared
+machine (best of two runs of the median of five): 24 traces at 640 px, the
+three photos and three fixtures through a JPEG in Logo, Illustration, Outline
+art and Poster, took 1% longer over all, each between 9% faster and 15% slower,
+the spread of repeat runs. At 3200 px (two runs each), a halftone of 8 px dots
+through a JPEG in Logo 69.0 and 67.5 s → 68.4 and 68.5, one of 12 px dots in
+Illustration 59.6 and 57.4 → 60.9 and 57.5, the stripes 4.2 → 4.4; peak memory
+the same within the noise (1.3 to 1.5 GB for the 8 px halftone either way,
+1.1 GB for the 12 px one).
+Those halftones wait up to 4 s at a time in finding regions, before and
+after: that is not this, and is left for another issue.
+
 **Small marks kept by how they stand out, and the clean-up in source pixels (10 December 2026, #362, #354).**
 On the `score:detail` card, three clean-up steps lost most of what was lost at
 1× (Illustration's PNG: `despur` 52, `mergeSpecks` 23 of 117): a dot, an eye
