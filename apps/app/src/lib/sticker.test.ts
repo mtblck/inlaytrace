@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { artSide, checkSticker, marginLabel, pageSize, STICKER_DEFAULTS, stickerOptions, withoutBackground, withoutCutLine } from './sticker'
+import { checkSticker, marginLabel, pageSize, sideOf, STICKER_DEFAULTS, stickerOptions, withoutBackground, withoutCutLine } from './sticker'
+
+/** The art's longer side, as the app measures it: the shapes less the background. */
+const artSide = (paths: { d: string; stroke?: number }[], w: number, h: number) => sideOf(withoutBackground(paths, w, h))
 import { buildSvg } from './doc'
 
 const rect = (x0: number, y0: number, x1: number, y1: number) => `M${x0} ${y0}L${x1} ${y0}L${x1} ${y1}L${x0} ${y1}Z`

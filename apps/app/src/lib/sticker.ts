@@ -5,10 +5,9 @@
  * worker (a contour takes a few hundred ms) and drawn behind the shapes, on
  * the canvas and in every export.
  */
-import { parsePath, type StickerOptions, type StickerShape } from 'inlaytrace'
+import { backgroundsOf, parsePath, type StickerOptions, type StickerShape } from 'inlaytrace'
 import { normalizeHex } from './svg'
 import { convert, type ExportSize } from './vectorExport'
-import { backgroundsOf } from 'inlaytrace'
 
 export type { StickerShape }
 
@@ -91,9 +90,6 @@ export function withoutBackground<P extends { d: string; stroke?: number; opacit
   const behind = backgroundsOf(paths, width, height)
   return behind.size ? paths.filter((_, i) => !behind.has(i)) : paths
 }
-
-/** The art's longer side in px (the shapes the backing goes round: not the background), or 0 with nothing drawn. */
-export const artSide = (paths: { d: string; stroke?: number; opacity?: number }[], width: number, height: number) => sideOf(withoutBackground(paths, width, height))
 
 /** The longer side of these shapes' bounds in px, or 0 with none. */
 export function sideOf(art: { d: string; stroke?: number }[]): number {
