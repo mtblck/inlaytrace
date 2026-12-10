@@ -1230,6 +1230,32 @@ Still lost at `smoothed`: the vein-colored dots of 2 to 4 px (dots are not
 lines, and letting short pieces through cost the benchmark), the eye of a
 14 px face, and 8 px text on green.
 
+Small images. The app enlarges an image under 512 px up to 8×, blurred by
+half the factor, and the test's distances grew with `scale`. Smoothing by
+itself never starts there: `score:detail --small 256` and `--small 128`
+(4× and 8×) gave the same output as main for every image, since the blur
+leaves nothing that `noiseLevel` counts as noise (twelve inputs measured, all
+under `NOISY`). Asked for (*Smooth painted shading*), on the card and five
+benchmark images shrunk to 256 and 128 px, saved as JPEG q72 and enlarged as
+the app does:
+
+- at 8× (measured before #384's fixes), the test with its distances grown 8× found the blur's shapes: the
+  weather icons went from 23 to 58 paths (97.51 → 96.49), the still life
+  66.08 → 63.60, and finding the lines took 1.6 s a megapixel (a quarter of
+  the trace). Distances grown at most 2× did worse (the still life 60.61, the
+  badge 84.49 → 80.97 in 114 paths from 65), and at most 4× was mixed (the
+  lighthouse 94.32 → 93.06, the fox 88.08 → 89.03);
+- at 4× (on main after them), the card kept 2 or 3 more features and the still life matched 84.70
+  → 85.43, but in 833 paths from 686, and the five traces took 14 to 15%
+  longer on two alternating runs (18.1 → 20.8 s, 18.8 → 21.3 s).
+
+So lines are looked for only up to 2× (`RIDGE_SCALE`, as `GROWN_MOST`): past
+it a line a pixel of the original wide is enlarged and blurred wider than the
+filter's 4 px reach, and the filter keeps it. Every small-image trace is now
+the same as main's, asked-for smoothing included, and the numbers above (1×
+and Fine detail's 2×) are unchanged. They were run again on main after #384's
+fixes, with the same results.
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside
