@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { traceRaw as trace, type InlayOptions } from './inlay'
 import { pointAt, type Cubic } from './fit'
 import { parsePath } from './path'
-import { areaApart } from './shapes'
+import { apartFrom, areaApart } from './shapes'
 
 /** A two-colour picture of a shape, anti-aliased like a real render (4×4 samples a pixel). */
 function paint(inside: (x: number, y: number) => boolean, w = 100, h = 100) {
@@ -143,6 +143,24 @@ describe('exact shapes', () => {
     expect(areaApart(square(0, 0, 10), [])).toBeCloseTo(100)
     expect(areaApart([], square(0, 0, 10))).toBeCloseTo(100)
     expect(areaApart([], [])).toBe(0)
+  })
+
+  it('measure the same with one region reused for outlines of every size (apartFrom)', () => {
+    // A star of `n` points `r` across, turned by `t`: outlines of very different lengths, so the reused buffer grows and shrinks.
+    const star = (n: number, r: number, t: number, cx = 40, cy = 40) =>
+      Array.from({ length: 2 * n }, (_, k) => {
+        const a = t + (k * Math.PI) / n
+        const d = k % 2 ? r * 0.55 : r
+        return { x: cx + d * Math.cos(a), y: cy + d * Math.sin(a) }
+      })
+    const region = star(7, 30, 0.1)
+    const tries = [star(3, 5, 0.2), star(40, 32, 0.7), star(5, 28, 1.1), star(120, 25, 0.3), star(4, 2, 0), star(9, 31, 2.2, 45, 38)]
+    const apart = apartFrom(region)
+    const up = tries.map((a) => apart(a))
+    const down = [...tries].reverse().map((a) => apart(a)).reverse()
+    expect(down).toEqual(up)
+    tries.forEach((a, k) => expect(apartFrom(region)(a)).toBe(up[k]))
+    tries.forEach((a, k) => expect(areaApart(a, region)).toBe(up[k]))
   })
 
   it('leave shapes that are only nearly one of these as fitted', () => {
