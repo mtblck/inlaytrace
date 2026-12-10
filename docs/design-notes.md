@@ -1001,6 +1001,134 @@ against 4.3). The card's small traces took 17.0 s against main's 18.3 from
 128 px and 19.4 against 18.4 from 400 px (median of three, within the runs'
 spread).
 
+**Lines thinner than a pixel, from the profile across them (10 December 2026, #364).**
+A pixel is labelled with the color that covers most of it. A line under a
+pixel wide covers most of none, so the labels have it in dashes or not at
+all, and everything after the labels (the marks that stand out, above, and
+`faintStrokes`) could only rescue what they had: on the card a 0.5 px ink
+line was lost at `label` in a PNG, and a kept line was a whole pixel wide
+whatever it was drawn at. But the pixels still hold the line. Across a line
+of width *w* and color *C* on a flat color *B*, the pixels' differences from
+*B* sum to *w* × (*C* − *B*): a 0.5 px line through the middle of a row
+makes that row half ink, and one across two rows makes each a quarter. Taken
+down a column, the same sum holds at any slant once it is added along the
+line (the column crosses 1/cos more of it, and the line passes 1/cos fewer
+columns per pixel of its length).
+
+So after the clean-up, and after the faint strokes, the tracer reads the
+image once more (`packages/inlay/src/ridges.ts`), as it was given: smoothing
+is what took these lines out of the JPEGs. Each pixel is tried as the middle
+of a profile down its column and along its row: a core of a few pixels
+between two pairs of pixels with one label and one flat color. The core's sum
+less that color is the profile's integral, and its centroid the line's
+middle, between pixels. Profiles in step from column to column link into a
+line; pieces end to end join, and further apart (16 px) when the line still
+shows in every pixel between, which is how a slanted line gets past a JPEG's
+8 px blocks. A line must be long (5 px, 9 in a JPEG), steady, and not
+wander. Its color is the palette's that the integral points toward; of
+several that way, the nearest to what it lies on, which draws it widest (a
+pale wide line and a strong thin one sum the same, and the strong thin one
+is the rarer drawing), so long as the line's strongest pixel is one that
+color could give. The width follows: sum ÷ length ÷ the colors' distance.
+The pixels down the middle take the label, 4-connected and one pixel wide,
+so the regions, junctions and nesting are all as for any shape; then a
+region that is one thin line's pixels and nothing else gets the line's own
+edges: its middle fitted once and moved half the width to each side, as one
+closed loop when nothing else touches it, or each edge set onto that offset
+where another shape does.
+
+It stays a filled shape. The issue's idea was strokes on top, and that is a
+second output model: ADR 0009 has every shape whole on its host and each
+edge shared, *Tiled* has to cut each one out, and the app's edits, cutters
+and stickers all take filled paths. A line that is a region with a
+measured width is none of that: one more shape, nested on what it crosses,
+its outline the one chain both it and its host (in *Tiled*, the hole) use.
+`invariants.test.ts` has a hairline card for it (level, slanted, curved,
+crossing, on two colors; clean and through a JPEG; nested and tiled). So no
+new ADR. Labelling by coverage (splitting a pixel between two labels) was
+the other candidate, and fails for the same reason the labels do: there is
+no region to cover.
+
+What a JPEG needed, each found on the benchmark's still life, where the
+first version cost 0.06 points:
+
+- No new colors. Ringing beside an edge is a faint line of no color the
+  picture has; without loss a line toward no palette color is drawn (a red
+  hairline, 1 px in the blend that shows), in a JPEG it is not.
+- A profile's peak is at least a quarter of the strongest step within 8 px
+  across from it: ringing is a few percent of its edge.
+- The nearest color that fits, not the best fit: scoring the fit drew a
+  green vein in cream and red lines in skin.
+- A stretch that still shows 6 px past its end, over the same color, is a
+  piece of something the profiles cannot follow, and is not drawn. The
+  painted figure's 3.5 px outline between two near shades came out as 31
+  dashes before this; now its three clean stretches are found whole (10 to
+  13 paths, 1.87% to 1.80% wrong), which is what *Keep painted outlines* is
+  for, so `outlines.test.ts` now says the lit side is the background's
+  color, not the background's path.
+- Saved without loss, a line whose pixels are wholly its color is one the
+  labels had and the clean-up folded by choice (a near-black line between
+  two dark shapes, `inlay.test.ts`); it is not brought back.
+- A line the labels draw as that line and no more, at a steady width, is
+  taken over and drawn at the width measured: a 1 px line is four nodes, not
+  a pixel outline fitted (the card's Logo PNG is 49 KB with this, 53
+  without). One they draw wider than 2.4 px, or tapering, is theirs.
+
+| Card, kept of 224 (PNG / q72 / q45) | Logo | Illustration | Poster |
+|---|---|---|---|
+| 1×, before | 137 / 99 / 99 | 169 / 119 / 118 | 76 / 78 / 57 |
+| 1×, after | 159 / 129 / 109 | 187 / 149 / 133 | 76 / 78 / 57 |
+| 2×, before | 165 / 123 / 111 | 167 / 124 / 120 | 117 / 105 / 113 |
+| 2×, after | 184 / 153 / 126 | 184 / 154 / 132 | 117 / 105 / 113 |
+
+| Illustration at 1× (PNG / q72 / q45) | Before | After |
+|---|---|---|
+| Ink hairlines on paper (30) | 24 / 20 / 20 | 30 / 25 / 24 |
+| Veins on green (30) | 23 / 6 / 6 | 30 / 25 / 15 |
+| Blue lines (12) | 9 / 9 / 9 | 11 / 10 / 10 |
+| Leaf (11) | 10 / 1 / 1 | 11 / 6 / 2 |
+| Paths | 441 / 361 / 378 | 407 / 387 / 389 |
+| KB | 62.3 / 50.3 / 52.4 | 53.9 / 51.1 / 52.9 |
+
+| Benchmark (all / ≤4 px / ≤2 px, nodes) | Mean of 8 | Still life |
+|---|---|---|
+| 1×, before | 98.83 / 74.1 / 65.7, 1,007 | 98.51 / 79.6 / 58.1, 3,811 |
+| 1×, after | 98.83 / 74.2 / 66.0, 1,018 | 98.52 / 80.0 / 60.6, 3,884 |
+| 2×, before | 99.03 / 75.6 / 68.3, 2,117 | 98.63 / 84.5 / 70.4, 7,084 |
+| 2×, after | 99.03 / 75.6 / 68.6, 2,138 | 98.64 / 85.2 / 72.6, 7,191 |
+
+The benchmark moves little because it has little to find: its thin
+structures are mostly 2 to 4 px wide, which the labels draw, and only the
+still life (veins, stems) and the lighthouse (13 nodes) change at all.
+`npm run score` is the same to the pixel but for the painted figure above,
+the hairline junctions (the same 87 nodes at their measured width, 1.8 to
+1.9 KB) and the PNG badge (0.38% to 0.39%). Poster and the photos do not run
+it. The pass costs about 5% of a trace at 1× and 8% at 2× (six images, with
+and without, alternating in one process: 7.6 s to 7.9 s and 27.1 s to
+29.1 s); most pixels are skipped by one comparison with the pixels either
+side.
+
+What is still lost. In a JPEG at q45 half the veins on green (15 of 30): a
+0.5 px vein there is under the noise. Dots, which have no length to link
+(vein dots on green, 0 to 3 of 18 in a JPEG). Lines on a gradient, on faint
+shading, or between two different colors (a hairline along an edge has no
+flat sides). And a 0.5 px slanted line measures 0.35 to 0.42 px here because
+resvg draws it so (a hairline's coverage, not its area): the estimate is
+right about the pixels.
+
+Does this retire the special cases the labels grew for thin lines? Measured
+by switching each off: `faintStrokes` still earns 4 features on the card's
+q45 (Illustration 133 against 129) and 0.4 points of the still life's thin
+match, for 12 to 16 paths; it stays, and runs first (found first, a thin
+line gave it something to carry on from along a shape's edge, which cut
+single pixels off the shape). The others (`boostLines`, `lineInk`,
+`keepGlints`, `joinDiagonals`, the drawn-span exemption for slivers, the
+contrast exemption for specks, the one-kind label rule) all act on lines
+the labels have, a pixel wide or more, or on dots, and this pass is given
+the labels after them; none was removed here. The exemption for long slivers
+is the likeliest to go next: a line it saves is now found again from the
+pixels when it is under 2.4 px wide.
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside
