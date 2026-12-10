@@ -132,6 +132,13 @@ describe('Outline art', () => {
     }
   })
 
+  it('cuts every shape out to tile when Tiled, in the flat-art looks', () => {
+    for (const id of ['logo', 'illustration', 'outline'] as const) {
+      expect(toTraceOptions(settingsFor(id)).wholeBackground).toBeUndefined()
+      expect(toTraceOptions({ ...settingsFor(id), shapes: 'tiled' })).toMatchObject({ layers: false, wholeBackground: false })
+    }
+  })
+
   it('draws gradients in Illustration and Outline art, cut out or stacked, until turned off', () => {
     for (const id of ['illustration', 'outline'] as const) {
       expect(toTraceOptions(settingsFor(id)).gradients).toBe(true)

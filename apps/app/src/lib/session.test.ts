@@ -20,6 +20,10 @@ describe('restoring a saved session', () => {
     expect(checkSettings({ preset: 'logo', autoSmooth: 'no' }).autoSmooth).toBe(true)
     expect(checkSettings({ preset: 'logo', recogniseText: 'yes' }).recogniseText).toBe(false)
   })
+  it('keeps Tiled for the flat-art looks, which are the ones that offer it', () => {
+    expect(checkSettings({ preset: 'logo', shapes: 'tiled' }).shapes).toBe('tiled')
+    expect(checkSettings({ preset: 'photo', shapes: 'tiled' }).shapes).toBe('stacked')
+  })
   it('keeps Gradients, and turns them off for a cut-out session saved before they were a setting', () => {
     expect(checkSettings({ preset: 'illustration', shapes: 'cutout' }).gradients).toBe(false)
     expect(checkSettings({ preset: 'illustration', shapes: 'cutout', gradients: true }).gradients).toBe(true)

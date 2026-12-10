@@ -272,12 +272,12 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, shaded =
             </div>
           )}
 
-          {/* Cut out (the default but in Poster) traces each edge once, shared by the shapes either side, which is what vinyl and screen print want. Stacked draws shapes whole, one on another. */}
+          {/* Cut out (the default but in Poster) traces each edge once, shared by the shapes either side; in flat art a shape is also drawn whole under the shapes on it. Tiled (flat art) cuts every shape out, for cutting each piece on its own. Stacked draws shapes whole, one on another. */}
           {(p === 'photo' || p === 'logo' || p === 'illustration' || p === 'outline') && (
             <div className="space-y-1.5">
               <span className="field-label">Shapes</span>
-              <div role="radiogroup" aria-label="Shapes" className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-rule bg-rule">
-                {(['cutout', 'stacked'] as const).map((v) => (
+              <div role="radiogroup" aria-label="Shapes" className={`grid ${p === 'photo' ? 'grid-cols-2' : 'grid-cols-3'} gap-px overflow-hidden rounded-md border border-rule bg-rule`}>
+                {(p === 'photo' ? (['cutout', 'stacked'] as const) : (['cutout', 'tiled', 'stacked'] as const)).map((v) => (
                   <button
                     key={v}
                     role="radio"
@@ -285,7 +285,7 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, shaded =
                     onClick={() => set('shapes', v)}
                     className={`py-1.5 text-[13px] ${settings.shapes === v ? 'bg-paper font-medium text-accent' : 'bg-paper-sunk text-ink hover:bg-paper'}`}
                   >
-                    {v === 'stacked' ? 'Stacked' : 'Cut out'}
+                    {v === 'stacked' ? 'Stacked' : v === 'tiled' ? 'Tiled' : 'Cut out'}
                   </button>
                 ))}
               </div>
@@ -294,9 +294,9 @@ export function Controls({ settings, onChange, onPreset, suggestPoster, shaded =
                   ? p === 'photo'
                     ? 'Shapes sit on top of each other, which hides the seams between a photo’s bands.'
                     : 'Shapes sit on top of each other, each drawn whole, even where another hides it.'
-                  : p === 'photo'
-                    ? 'Neighbors share one edge, traced once, and no shape overlaps another. Use for vinyl cutting and screen print layers.'
-                    : 'Neighbors share one edge, traced once, and no shape overlaps another. The background is one whole shape underneath. Use for vinyl cutting and screen print layers.'}
+                  : p === 'photo' || settings.shapes === 'tiled'
+                    ? 'Neighbors share one edge, traced once, and no shape overlaps another, like inlaid wood. Use when each piece is cut on its own: inlay, marquetry, knockout screen print.'
+                    : 'Neighbors share one edge, traced once. A shape runs on whole under the shapes on it (the background under everything), so no seam shows through. Use for layered vinyl and print.'}
               </p>
             </div>
           )}

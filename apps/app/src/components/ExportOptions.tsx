@@ -141,7 +141,7 @@ export function ExportOptions(p: Props) {
           <button className="btn" disabled={p.disabled} onClick={p.onEps} title="Encapsulated PostScript, for print and cutting software">
             EPS
           </button>
-          <button className="btn" disabled={p.disabled} onClick={p.onDxf} title="DXF for CAD, CNC and laser cutting: one layer per color, curves as polylines">
+          <button className="btn" disabled={p.disabled} onClick={p.onDxf} title="DXF for CAD, CNC and laser cutting: one layer per color, curves as polylines. For pieces that fit together edge to edge, trace with Shapes: Tiled">
             DXF
           </button>
         </div>
