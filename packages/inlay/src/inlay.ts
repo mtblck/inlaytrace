@@ -314,7 +314,7 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   const speck = Math.round(Math.max(0, o.speckle) * sizes.k) ** 2
   // A small mark that stands out from what is around it is kept (see `standsOut`). Photos too: Poster's card kept
   // 15 more of 672 features, and its photos came 0.02 closer for 0.7% more bytes (`score:photos`).
-  const marks: Marks | undefined = o.mode === 'palette' && !o.pixels ? { rgba, least: exact ? STAND_OUT : STAND_OUT_LOSSY, sizes, labs: allLabs! } : undefined
+  const marks: Marks | undefined = o.mode === 'palette' && !o.pixels ? { rgba, least: exact ? STAND_OUT : STAND_OUT_LOSSY, sizes, labs: allLabs!, at: { stamp: null, n: 0 } } : undefined
   // A line labelled as dashes is joined up first, so it isn't cleaned away dash by dash. Not in a JPEG, whose
   // corner blends are as much its noise as a line's: there it cost the benchmark's badge 0.04 points.
   if (marks && exact) joinDashes(labels, w, h, rgba, colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null)))
@@ -1812,24 +1812,32 @@ function joinDashes(labels: Int32Array, w: number, h: number, rgba: ArrayLike<nu
     for (let x = 1; x < w - 1; x++) {
       const i = y * w + x
       const own = labels[i]
+      // Two separate pieces of another colour need two of the eight that are not its own, and mostly paper: 4 to 6 its own.
+      const up = i - w
+      const down = i + w
+      const mine = +(labels[up - 1] === own) + +(labels[up] === own) + +(labels[up + 1] === own) + +(labels[i - 1] === own) +
+        +(labels[i + 1] === own) + +(labels[down - 1] === own) + +(labels[down] === own) + +(labels[down + 1] === own)
+      if (mine < 4 || mine > 6) continue
       const H = rgbs[own]
       if (!H) continue
-      let mine = 0
-      for (let k = 0; k < 8; k++) if (labels[i + offsets[k]] === own) mine++
-      if (mine < 4) continue
+      const p0 = rgba[i * 4] - H[0]
+      const p1 = rgba[i * 4 + 1] - H[1]
+      const p2 = rgba[i * 4 + 2] - H[2]
       let best = -1
       let bestT = DASH_JOIN
       for (let k = 0; k < 8; k++) {
         const l = labels[i + offsets[k]]
-        const L = rgbs[l]
-        if (l === own || l === best || !L) continue
-        const d = [L[0] - H[0], L[1] - H[1], L[2] - H[2]]
-        const len2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2
+        const L = l === own || l === best ? null : rgbs[l]
+        if (!L) continue
+        const d0 = L[0] - H[0]
+        const d1 = L[1] - H[1]
+        const d2 = L[2] - H[2]
+        const len2 = d0 * d0 + d1 * d1 + d2 * d2
         if (!len2) continue
-        const p = [rgba[i * 4] - H[0], rgba[i * 4 + 1] - H[1], rgba[i * 4 + 2] - H[2]]
-        const t = (p[0] * d[0] + p[1] * d[1] + p[2] * d[2]) / len2
-        const off = hypot3(p[0] - t * d[0], p[1] - t * d[1], p[2] - t * d[2]) / Math.sqrt(len2)
-        if (t > bestT && t < 1 && off <= DASH_OFF && groups(i, l) >= 2) (best = l), (bestT = t)
+        const t = (p0 * d0 + p1 * d1 + p2 * d2) / len2
+        if (t <= bestT || t >= 1) continue
+        const off = hypot3(p0 - t * d0, p1 - t * d1, p2 - t * d2) / Math.sqrt(len2)
+        if (off <= DASH_OFF && groups(i, l) >= 2) (best = l), (bestT = t)
       }
       if (best >= 0) found.push({ i, l: best, t: bestT })
     }
@@ -1871,7 +1879,14 @@ const STAND_OUT_LOSSY = 0.15
 /** And always this many times as far as what is around it varies (the noise of a JPEG's flat fill). */
 const STAND_NOISE = 4
 /** The pixels small marks are measured on (`standsOut`), and how far one must stand out (STAND_OUT or STAND_OUT_LOSSY). */
-type Marks = { rgba: ArrayLike<number>; least: number; sizes: CleanSizes; labs: (Rgb | null)[] }
+type Marks = {
+  rgba: ArrayLike<number>
+  least: number
+  sizes: CleanSizes
+  labs: (Rgb | null)[]
+  /** Scratch for `standsOut`, which runs thousands of times: a pixel near the piece holds `n`, one in its ring `n + 1`. */
+  at: { stamp: Int32Array | null; n: number }
+}
 
 /** The pixels of `i`'s colour 8-connected to it, or null past `most`. */
 function smallPiece(labels: Int32Array, w: number, h: number, i: number, most: number): number[] | null {
@@ -1907,17 +1922,22 @@ function smallPiece(labels: Int32Array, w: number, h: number, i: number, most: n
  * are part of. Its area if so (px, each pixel near it counted for its share of
  * the mark's colour), else 0.
  */
-function standsOut(labels: Int32Array, { rgba, least, sizes, labs }: Marks, w: number, h: number, piece: number[], host: number): number {
+function standsOut(labels: Int32Array, { rgba, least, sizes, labs, at }: Marks, w: number, h: number, piece: number[], host: number): number {
   const r = sizes.reach
   const own = labels[piece[0]]
-  const near = new Set<number>()
+  const stamp = (at.stamp ??= new Int32Array(w * h))
+  const n = (at.n += 2)
+  const near: number[] = []
   for (const p of piece) {
     const x = p % w
     const y = (p - x) / w
-    for (let dy = 1 - r; dy < r; dy++) for (let dx = 1 - r; dx < r; dx++) if (x + dx >= 0 && y + dy >= 0 && x + dx < w && y + dy < h) near.add(p + dy * w + dx)
+    for (let dy = 1 - r; dy < r; dy++)
+      for (let dx = 1 - r; dx < r; dx++) {
+        const q = p + dy * w + dx
+        if (x + dx >= 0 && y + dy >= 0 && x + dx < w && y + dy < h && stamp[q] !== n) (stamp[q] = n), near.push(q)
+      }
   }
   const ring: number[] = []
-  const seen = new Set<number>()
   for (const p of piece) {
     const x = p % w
     const y = (p - x) / w
@@ -1928,8 +1948,8 @@ function standsOut(labels: Int32Array, { rgba, least, sizes, labs }: Marks, w: n
         const ny = y + dy
         if (nx < 0 || ny < 0 || nx >= w || ny >= h) return 0
         const q = ny * w + nx
-        if (near.has(q) || seen.has(q)) continue
-        seen.add(q)
+        if (stamp[q] === n || stamp[q] === n + 1) continue
+        stamp[q] = n + 1
         const l = labels[q]
         if (l === own) continue
         if (l !== host) return 0
