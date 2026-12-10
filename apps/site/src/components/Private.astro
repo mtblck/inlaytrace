@@ -20,8 +20,6 @@ interface Props {
 }
 const { trace = false } = Astro.props
 const size = sample.size
-const shapes = sample.inlay.length
-const nodes = sample.nodes.inlay
 ---
 
 <section class:list={['private', { 'private-trace': trace }]} aria-labelledby="private-title">
@@ -53,18 +51,18 @@ const nodes = sample.nodes.inlay
         <dl class="air-meter">
           <div>
             <dt>Shapes</dt>
-            <dd id="air-shapes">{shapes}</dd>
+            <dd id="air-shapes">{sample.inlay.length}</dd>
           </div>
           <div>
             <dt>Nodes</dt>
-            <dd id="air-nodes">{nodes}</dd>
+            <dd id="air-nodes">{sample.nodes.inlay}</dd>
           </div>
           <div>
             <dt>Your image sent</dt>
             <dd class="zero">0 B</dd>
           </div>
         </dl>
-        <figcaption id="air-cap">The app's sample badge, traced by Inlay into {shapes} shapes and {nodes} nodes. Real output, replayed.</figcaption>
+        <figcaption id="air-cap">The app's sample badge, traced by Inlay. Real output, replayed.</figcaption>
       </figure>
     )
   }
