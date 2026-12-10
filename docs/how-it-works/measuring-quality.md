@@ -253,7 +253,7 @@ from 0.6 to 0.92. Sweeping quality is now part of checking a fitter change.
 
 `score` and `score:bench` barely move when fine detail is lost: thin structures
 are under 2% of a drawing's pixels, so a face can lose its eyes with no change
-in the number. This measures detail directly, two ways, for any tracer, fitter
+in the number. This measures detail directly, in four parts, for any tracer, fitter
 or preset change (run it beside `score`, before and after):
 
 **Thin match on PerfectVector's benchmark.** The benchmark's own pixel match
@@ -292,19 +292,56 @@ stage is the one after the last where the feature was still kept. It is read
 through an internal hook in the tracer (`packages/inlay/src/stages.ts`, not in
 the package's API, and it changes no output).
 
+**Faces.** Five generated sheets (`scripts/lib/faces.mjs`), one per skin from
+light to deep, each with four backgrounds (paper, navy, a saturated green,
+and a mid-tone near the skin) and in each two rows of faces 10, 14, 18, 26 and
+38 px wide: outlined, and with hair instead. Eyes are 1 to 3 px; on the 14 and
+26 px faces they touch the outline's inside or the fringe (those with hair
+then have no brows). Brows are 0.9 to 1.6 px, mouths 0.9 to 1.8 px, all in one
+dark ink: 920 features, traced as PNG and as JPEG q72 and q45 by Logo,
+Illustration and Outline art. Each is kept or lost as on the card (its ink
+against the skin it sits on), and a kept one is also judged for its **color**:
+right when the color most of its traced pixels take (of those nearer its ink
+than the skin) is within 0.1 of the ink in OKLab, wrong when it came out in a
+third color, such as the hair's brown or a green a blend of the ink and the skin
+landed on. Two picks of one dark differ by a few hundredths; a blend on a green
+is 0.15 or more away. The tables give kept / right by kind (eye, eye at the
+outline, eye at the hair, brow, mouth), size, skin, background and variant,
+where features were first lost, and the commonest wrong colors.
+
+**Marks on the samples.** The eyes, brows, noses and mouths of the small faces
+in the app's own sample images, placed by hand
+(`scripts/fixtures/face-marks.json`): the pumpkin poster's five hay-wagon
+riders (faces about 17 px wide), its tractor driver, cider-stand man (14 px)
+and family, and the night window's reader and teddy bear, 58 marks. Each is a
+box in the image's pixels with its face's skin and ink; the mark is the pixels
+of the box nearer the ink than the skin, judged kept and right in color as
+above, at 1× and 2× (Fine detail) by Logo, Illustration and Outline art. The
+WebP is decoded and enlarged by Chromium, as the app does it, so this part
+needs `CHROME_PATH`; it takes about 4 minutes, most of it the 2× traces.
+
 ```
-npm run score:detail                                  both parts, every preset and input (about 45 s)
+npm run score:detail                                  bench, card and faces, every preset and input (about 70 s)
 npm run score:detail -- --part card --preset logo --input q45
+npm run score:detail -- --part faces --preset logo    the face sheets, one preset (about 3 s an input)
+npm run score:detail -- --part marks                  the samples' marks at 1x and 2x (Chromium: CHROME_PATH)
+npm run score:detail -- --part marks --scale 1        the marks at one scale
+npm run score:detail -- --set deblur=true,keepOutlines=true   options over the preset's, for faces and marks
 npm run score:detail -- --only still-life,fox-mascot  some benchmark images
 npm run score:detail -- --scale 2                     trace at 2x, as Fine detail does (Chromium: CHROME_PATH)
 npm run score:detail -- --small 128                   shrink to 128 px, then enlarge as the app does an image under 512 px
 npm run score:detail -- --json out.json               every number, per feature, for comparing runs
-npm run score:detail -- --save-card /tmp/card         write the card (SVG, PNG, JPEG q72 and q45) to look at
+npm run score:detail -- --save-card /tmp/card         write the card (SVG, PNG, JPEG q72 and q45) and the face sheets to look at
 ```
 
 The numbers are the same on every run; only the trace times vary. Kept, of
-224, at 1× (PNG / q72 / q45): Logo 88 / 76 / 75, Illustration 108 / 84 / 85,
-Poster 67 / 73 / 56. It can't see gradients or detail the card doesn't draw.
+224, at 1× (PNG / q72 / q45): Logo 189 / 156 / 148, Illustration 191 / 156 / 148,
+Poster 78 / 78 / 57. Faces kept / right color, of 920, at 1×: Logo 440 / 426,
+399 / 351, 364 / 264; Illustration 466 / 451, 431 / 367, 395 / 279; Outline
+art 466 / 451, 401 / 339, 375 / 265. The pumpkin's 52 marks, kept / right, at
+1× and 2×: Logo 45 / 45 and 48 / 48, Illustration 45 / 45 and 44 / 41,
+Outline art 43 / 43 and 42 / 39 (the design notes, "A wider face test", have
+the rest). It can't see gradients or detail the card and the sheets don't draw.
 
 ## `npm test`: properties that must hold
 
