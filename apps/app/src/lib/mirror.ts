@@ -19,7 +19,7 @@
  */
 import type PaperNS from 'paper/dist/paper-core'
 import { newId, type Doc, type DocPath } from './doc'
-import type { Symmetry } from 'inlaytrace'
+import type { Symmetry } from 'inlaytrace/experimental'
 import { parsePath, serializePath } from './pathdata'
 import { moveGradient } from './svg'
 import { rotateAbout } from './transform'

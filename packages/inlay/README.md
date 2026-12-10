@@ -21,7 +21,7 @@ from logos and pixel art to photos.
 npm install inlaytrace
 ```
 
-ESM only, with type declarations. Node 20 or newer, any current browser, and
+ESM only, with type declarations. Node 22 or newer, any current browser, and
 Web Workers. No dependencies and no install scripts. Each release is published
 from this repo's release workflow with
 [provenance](https://docs.npmjs.com/generating-provenance-statements), so npm
@@ -31,7 +31,7 @@ Versions are 0.x while the API settles: a minor version (0.1 → 0.2) may change
 it, and the [changelog](https://github.com/mtblck/inlaytrace/blob/main/packages/inlay/CHANGELOG.md)
 says how.
 From 1.0, a minor version can change the traced output (different paths or
-colors) but not the API, and never makes the measured quality worse; a major
+colors) but not the main entry's API (`inlaytrace/experimental` may change), and never makes the measured quality worse; a major
 version is any change to an export, option, preset or result type. Pin an exact
 version if you need byte-identical SVGs. The [full policy](https://github.com/mtblck/inlaytrace/blob/main/docs/package.md#versions)
 says what counts as what.
@@ -81,22 +81,36 @@ says what each does.
 
 ### Also exported
 
-- `fitChain(points, closed, options)`: the curve fitter on its own, for any
-  chain of points about a pixel apart (corners, straight runs, Schneider
-  Béziers between them).
-- `parsePath(d)` / `serializePath(subpaths)`: path data as editable nodes with
-  absolute handles, and back. Round trips are idempotent after the first pass.
 - `centerline(rgba, width, height, options)` / `traceCenterline(…)`: single
   strokes down the middle of the ink, for pen plotters and engraving, with the
   stroke width measured from the ink (or set).
-- `detectSymmetry(rgba, width, height)`: the likeliest mirror axes and
-  rotational orders in an image, each scored by how much of the drawing
-  matches (the app offers to enforce one at 95% or more).
 - `oklab(rgb)`: the perceptual color space the palette and labeling use.
 - `sticker(result, options)` / `stickerSvg(…)`: a solid backing behind a trace,
   so it prints and cuts as one sticker: the art's outline grown by a margin,
   or a circle, oval, square or rectangle around it, with an optional cut line
   and bleed.
+
+### Experimental
+
+The building blocks under the tracer are in a second entry,
+`inlaytrace/experimental`, which may change in a minor release (pin the
+version if you use them):
+
+```ts
+import { fitChain, parsePath, detectSymmetry } from 'inlaytrace/experimental'
+```
+
+- `fitChain(points, closed, options)`: the curve fitter on its own, for any
+  chain of points about a pixel apart (corners, straight runs, Schneider
+  Béziers between them).
+- `parsePath(d)` / `serializePath(subpaths)`: path data as editable nodes with
+  absolute handles, and back. Round trips are idempotent after the first pass.
+- `detectSymmetry(rgba, width, height)`: the likeliest mirror axes and
+  rotational orders in an image, each scored by how much of the drawing
+  matches (the app offers to enforce one at 95% or more).
+- The image filters `trace` runs through its options (`smoothShading`,
+  `deblur`, `boostLines`, with `noiseLevel`, `shadeLevel` and `edgeBlur`
+  measuring), and `backgroundsOf`, which finds a trace's background shapes.
 
 ## How it works
 

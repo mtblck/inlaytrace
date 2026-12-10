@@ -14,7 +14,7 @@
     "noEmit": true,
     "isolatedModules": true,
     "types": ["vite/client", "node"],
-    "paths": { "inlaytrace": ["../../packages/inlay/src/index.ts"] }
+    "paths": { "inlaytrace/experimental": ["../../packages/inlay/src/experimental.ts"], "inlaytrace": ["../../packages/inlay/src/index.ts"] }
   },
   "include": ["src", "vite.config.ts"]
 }

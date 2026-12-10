@@ -13,7 +13,7 @@ import art from '../data/art.json'
 import { USE_PAGES } from '../data/uses'
 import truck from '../art/truck.jpg'
 import truckSvg from '../art/truck.svg?raw'
-import { parsePath } from 'inlaytrace'
+import { parsePath } from 'inlaytrace/experimental'
 
 /** Matt's SVG of the truck, as shapes. */
 const truckPaths = [...truckSvg.matchAll(/<path\b[^>]*>/g)].map(([tag]) => ({

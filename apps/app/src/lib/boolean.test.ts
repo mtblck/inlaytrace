@@ -109,7 +109,7 @@ describe('boolean ops', () => {
         const c = x >= 30 && x < 74 && y >= 28 && y < 32 ? [20, 70, 30] : x >= 10 && x < 70 && y >= 10 && y < 50 ? [90, 180, 90] : [255, 255, 255]
         data.set([...c, 255], (y * width + x) * 4)
       }
-    const traced = docFromTrace(trace({ data, width, height }, { palette: ['#ffffff', '#5ab45a', '#14461e'], shapes: false }))
+    const traced = docFromTrace(trace({ data, width, height }, { palette: ['#ffffff', '#5ab45a', '#14461e'], exactShapes: false }))
     const leaf = traced.paths.find((p) => p.fill === '#5ab45a')!
     const vein = traced.paths.find((p) => p.fill === '#14461e')!
     // Whole under its vein: the leaf's own 60 × 40, and the vein's end past it.

@@ -37,7 +37,8 @@ const CROP = { x: 200, y: 240 } // the left peak and its snowcap
 const vite = await createServer({ root: join(root, 'apps/app'), logLevel: 'error', server: { middlewareMode: true }, appType: 'custom' })
 const { runTrace } = await vite.ssrLoadModule('/src/engine/run.ts')
 const { settingsFor, toTraceOptions } = await vite.ssrLoadModule('/src/engine/presets.ts')
-const { parsePath, peakPalette } = await vite.ssrLoadModule('inlaytrace')
+const { peakPalette } = await vite.ssrLoadModule('inlaytrace')
+const { parsePath } = await vite.ssrLoadModule('inlaytrace/experimental')
 const ART = readFileSync(join(root, 'apps/app/src/lib/sample.ts'), 'utf8').match(/const ART = `([\s\S]*?)`/)[1]
 
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {})

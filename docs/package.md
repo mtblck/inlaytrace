@@ -33,12 +33,29 @@ that the traces don't get worse.
   Node version or dropping a browser.
 - **Minor (1.1):** a new option, preset or export; changes to the traced
   output, such as different paths, colors or shape counts, as long as the
-  measured quality (`npm run score`, error against the source and node count)
-  doesn't get worse.
+  measured quality doesn't get worse. "Worse" is what the three scores in
+  [Measuring quality](how-it-works/measuring-quality.md) say, run before and
+  after the change:
+  - `npm run score`: no wrong-pixels figure at 4× (each preset on each
+    fixture) rises by more than 0.05 of a percentage point: 0.54% may become
+    0.59%, not 0.60%;
+  - `npm run score:bench`: Inlay's average pixel match over the eight images
+    falls by no more than 0.05 of a point: 98.60% may become 98.55%;
+  - `npm run score:detail`: the features kept, added up over the card, the
+    faces and the marks, every preset and input, don't drop. A feature lost
+    in one place and another kept elsewhere is fine; fewer kept in all is not.
+
+  Moves inside those bounds are noise (a curve fitted a hair differently, a
+  pixel rendered on the other side of a threshold), not a change in quality.
 - **Patch (1.0.1):** bug fixes. A fix that changes output on the images it
   was broken for is a patch.
 
-Supported: Node 20 or newer, current browsers and Web Workers, ESM only. An
-export the [API reference](package/api.md) doesn't list isn't part of the API.
+The promise covers the main entry, `inlaytrace`. The building blocks in
+`inlaytrace/experimental` (image filters, curve fitting, path data, symmetry,
+`backgroundsOf`) may change in a minor version, before and after 1.0; the
+changelog says how. Pin an exact version if you use them. An export the
+[API reference](package/api.md) doesn't list isn't part of the API.
+
+Supported: Node 22 or newer, current browsers and Web Workers, ESM only.
 If you need byte-identical output, pin an exact version.
 

@@ -3,7 +3,7 @@
  * list itself so it loads only once Clean up is used: the session check and
  * the mode's glue need the list, not the pixel loops.
  */
-import { smoothShading } from 'inlaytrace'
+import { smoothShading } from 'inlaytrace/experimental'
 import { clamp, isQuarter, normDegrees, type CleanupOp, type Crop, type Fill, type Flip, type Img, type Levels, type MaskStroke, type Paint } from './cleanup'
 
 // ---- Replay -----------------------------------------------------------------

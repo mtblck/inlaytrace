@@ -10,7 +10,7 @@ order: 1
 npm install inlaytrace
 ```
 
-The package is ES modules only, with type declarations. Node 20 or newer, any
+The package is ES modules only, with type declarations. Node 22 or newer, any
 current browser, and Web Workers.
 
 ## Trace in the browser
@@ -148,5 +148,8 @@ every option.
 
 - [Options](options.md) for each kind of image.
 - [How Inlay works](../how-it-works/inlay.md).
+- [`inlaytrace/experimental`](api.md#experimental-inlaytraceexperimental): the
+  building blocks under the tracer (curve fitting, path data, symmetry, image
+  filters), which may change in a minor release.
 - [Try it in the app](https://inlaytrace.com/app/), which uses
   the same tracer.

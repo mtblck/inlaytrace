@@ -52,7 +52,7 @@ where every piece is cut to fit its neighbors:
 5. Build each region from its chains. Neighbors share the same fitted edge
    exactly: no gaps, never partly overlapping. Each shape is written whole under the shapes
    painted on it, so no edge shows what lies beneath, which is what vinyl and
-   screens want; `wholeBackground: false` (Tiled) cuts every shape out to tile
+   screens want; `shapes: 'tiled'` (Tiled; `wholeBackground: false` until 0.18) cuts every shape out to tile
    with no overlaps, for pieces cut separately.
 
 Scored with `npm run score` (rendered back at 4× against the clean art, where
@@ -840,7 +840,7 @@ whose outline loops undercount it) is painted, with what is on it, on what
 those lie on; left in a hole of its own, the sample badge took 192 nodes
 instead of 146. This replaces "the background is written whole" below, which
 was the case of one host; the nested letters it kept cut out for weeding are
-now whole under them, and *Tiled* (`wholeBackground: false`) brings the holes
+now whole under them, and *Tiled* (then `wholeBackground: false`, now `shapes: 'tiled'`) brings the holes
 back.
 
 On PerfectVector's benchmark at 1× (match %, mean / still life / thin ≤4 px
@@ -2302,7 +2302,7 @@ of it: a path with a hole for every shape on it. Now, in Logo, Illustration and
 Outline art, the one shape whose outline holds all the others is written
 without those holes and painted first; the others are cut out as before and
 still tile, so nothing shows through and nothing else overlaps. A hole with
-transparency in it stays. `wholeBackground: false` cuts the background out
+transparency in it stays. `wholeBackground: false` (now `shapes: 'tiled'`) cut the background out
 too, for a base layer that must have the holes.
 
 On the benchmark that is 10,432 to 9,785 anchor points at the same 98.04%.

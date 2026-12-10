@@ -6,6 +6,13 @@ order: 3
 
 Everything `inlaytrace` exports. Types are TypeScript.
 
+The main entry, `inlaytrace`, is the API that [versions](../package.md#versions)
+cover: tracing, the presets, `toSvg`, the palettes, centerline and stickers.
+The building blocks under it (image filters, curve fitting, path data, symmetry
+and `backgroundsOf`) are in a second entry, `inlaytrace/experimental`, listed
+[at the end](#experimental-inlaytraceexperimental); they may change in a minor
+release.
+
 ## Tracing
 
 ### `trace(image, options?)`
@@ -27,15 +34,22 @@ their edges exactly, or with the `centerline` preset into strokes. The preset
 (default `logo`) picks the palette, any steps before tracing and every
 default; any option given overrides it. See [Options](options.md). Throws on
 an `image` that isn't an object with array-like `data`, on an unknown preset,
-on a `shapes` that isn't `'cutout'`, `'tiled'`, `'layers'` or a boolean, on a `width` or `height` that isn't a whole number of at
-least 1 (also in the 0.3 form), on a `scale` that isn't a number above 0, when
+on a `shapes` that isn't `'cutout'`, `'tiled'` or `'layers'`, on an option
+removed in 0.18 (see below), on a `width` or `height` that isn't a whole number of at
+least 1, on a `scale` that isn't a number above 0, when
 `data` is shorter than `width × height × 4`, and on a `palette`
 or `merge` color that isn't hex (`'#rrggbb'` or `'#rgb'`, any case; `'red'` is
 an error, not a guess). The image's pixels are never changed.
 
-The 0.3 form, `trace(rgba, width, height, options)` with `mode: 'palette'` or
-`'binary'` and a palette you pick yourself, still works but is deprecated: it
-goes in 1.0. Its options are below as `InlayOptions`.
+Removed in 0.18, each of these throws an error that names its replacement:
+
+| Removed | Use instead |
+| --- | --- |
+| `trace(rgba, width, height, options)`, the 0.3 form | `trace({ data: rgba, width, height }, { preset, … })`; for your own palette, `palette` |
+| `layers: true` / `false` | `shapes: 'layers'` / `'cutout'` |
+| `wholeBackground: false` / `true` | `shapes: 'tiled'` / `'cutout'` |
+| `shapes: true` / `false` | `exactShapes: true` / `false` |
+| `presets.poster.layers` and the like | `presets.poster.shapes === 'layers'` |
 
 ### `toSvg(result)`
 
@@ -51,7 +65,7 @@ The result as an SVG document, with `width`, `height` and a `viewBox`.
 function traceInlay(image: ImageLike, options?: TraceOptions): string
 ```
 
-`toSvg(trace(…))` in one call. Also takes the deprecated 0.3 form.
+`toSvg(trace(…))` in one call.
 
 ### `traceAsync(image, options?)`
 
@@ -122,7 +136,7 @@ Each preset's defaults (`colors`, `speckle`, `tolerance`, `cornerAngle`,
 `kind`: `'colour'`, `'ink'` or `'centerline'`. `shapes` is `'cutout'` or
 `'layers'` (Poster), and left out where it does nothing (Pixel art, the ink
 presets). Read-only; to change one, pass the option to `trace`. Before 0.17
-`shapes` here was what `exactShapes` is; `layers` is still there, deprecated. If you spread a preset into your options (`{ ...presets.logo, … }`), it now carries a `shapes` mode, which wins over `layers` and `wholeBackground`: set `shapes` instead.
+`shapes` here was what `exactShapes` is; `layers`, its other name, went in 0.18.
 
 ### Types
 
@@ -163,28 +177,6 @@ type TraceOptions = {
   grayscale?: boolean // grays only, `colors` of them
 }
 type ShapeMode = 'cutout' | 'tiled' | 'layers'
-
-// Deprecated since 0.17, still accepted: `shapes: true | false` (now `exactShapes`), `layers` (now `shapes: 'layers'`
-// or `'cutout'`) and `wholeBackground` (false is now `shapes: 'tiled'`). A `shapes` mode wins over the last two.
-
-// The deprecated 0.3 form's options
-type InlayOptions = FitOptions & {
-  speckle: number
-  pixels?: boolean
-  stacked?: boolean
-  wholeBackground?: boolean
-  photo?: boolean
-  strokes?: boolean
-  scale?: number
-  gradients?: boolean
-  closeGaps?: boolean // join lines' ends across small breaks before tracing: line art's ink (binary), and Outline art's lines (strokes)
-  lines?: ArrayLike<number> // painted lines, one entry per pixel (from boostLines): a region mostly on them folds only into another such region (not one in the colour of a shape it touches), unless it is a sliver under 16 px across
-} & (
-    | { mode: 'palette'; palette: string[]; merge?: Record<string, string> }
-    | { mode: 'binary'; threshold: number | 'auto' | null }
-  )
-
-type FitOptions = { tolerance: number; cornerAngle: number; smoothing?: number }
 ```
 
 ## Palettes
@@ -244,101 +236,6 @@ function oklab(rgb: [number, number, number]): [number, number, number]
 sRGB (0–255) to OKLab, the perceptual color space the palettes and labeling
 use.
 
-### `smoothShading(rgba, width, height, keep?, strength?)`
-
-```ts
-function smoothShading(rgba: ArrayLike<number>, width: number, height: number, keep?: ArrayLike<number>, strength?: number): Uint8ClampedArray
-```
-
-A smoothed copy of the image for tracing painted art: a bilateral filter
-(radius 4 px, three passes) that averages each pixel only with neighbors of
-a similar color. Brush and JPEG noise inside a shadow evens out, so the shadow
-labels as one color instead of flecks of two; edges between colors stay put.
-Thin lines up to about 2 px wide that are lighter or darker than both their
-sides, but too faint for the filter to keep (a leaf's veins in a JPEG), are
-found first and averaged only along themselves, so they survive.
-Transparent pixels, and any non-zero in `keep` (one entry per pixel), are left
-alone and never averaged in. `strength` is how far apart two colors may be
-(RGB distance) and still be averaged: 30 unless given, and lower keeps paler
-edges. Run it before picking the palette and pass the result to `trace`.
-
-`trace` does this for you: always with `smoothShading: true`, and with the
-option left out, at a strength of 15 when `noiseLevel` finds the image noisy
-(Logo, Illustration and Outline art only). `smoothShading: false` never
-smooths. The result's `smoothed` says whether it did.
-
-### `noiseLevel(rgba, width, height)`
-
-```ts
-function noiseLevel(rgba: ArrayLike<number>, width: number, height: number): number
-```
-
-The share (0 to 1) of the image's flat areas that is noisy: JPEG artifacts, or
-the grain an image generator leaves. It looks only where a 5 × 5 px window is
-nearly flat, and counts the pixels there that stand off from their neighbors
-in every direction, so smooth gradients and the edges of pale fills don't
-count. Art rendered from vectors measures 0.0014 at most; the same art as a
-JPEG 0.002 to 0.013; generated images saved as JPEG 0.01 to 0.04; photos 0.04
-and up. `trace` smooths at 0.005 or more.
-
-### `shadeLevel(rgba, width, height)`
-
-```ts
-function shadeLevel(rgba: ArrayLike<number>, width: number, height: number): number
-```
-
-The share (0 to 1) of the image that is softly shaded: color that climbs by a
-fraction of a level per pixel, evenly and in one direction, as a gradient, a
-highlight or a glow does. Flat art measures 0.0003 at most, saved as a JPEG or
-not; drawings with gradients 0.1 to 0.5; photos 0.03 and up. With `gradients`
-left out, `trace` draws gradients in Logo and Poster at 0.01 or more, and the
-result's `shaded` says that it did. Illustration and Outline art always look
-for shades.
-
-### `deblur(rgba, width, height, blur?, scale?)` and `edgeBlur(rgba, width, height)`
-
-```ts
-function deblur(rgba: ArrayLike<number>, width: number, height: number, blur?: number, scale?: number): Uint8ClampedArray
-function edgeBlur(rgba: ArrayLike<number>, width: number, height: number): number
-```
-
-`edgeBlur` measures how soft the image's edges are, in px: the Gaussian blur a
-hard edge would need to look like the image's bold edges (the median over
-them; 0 with none). Crisp art reads under 1 px, JPEG or not; the same art
-blurred by 2 px reads about 2.
-
-`deblur` returns a copy with the blur taken out, for tracing a soft photo,
-screenshot or enlargement of flat art. It measures the blur place by place,
-finds the flat colors the image is made of, and searches for the map of those
-colors that, blurred the same way, best matches the image with the least
-boundary. That map's boundaries are then smoothed along their length, as far
-as the blur leaves their place open, a stretch that a line fits is drawn as
-that line, and corners stay corners; then it is drawn with clean anti-aliased edges. It works out
-whether the blur was a lens's (of light) or a resize's (of the stored values),
-which decides where each edge sits, and undoes a color fringe first. `blur`
-is `edgeBlur`'s reading, measured when left out; under 1.5 px the image is
-only copied. For an image enlarged `scale` times first, that threshold grows
-with it. Alpha is kept, and the color under transparent pixels isn't blurred
-in. An image with fewer than two flat colors (a line drawing, a photo) is
-only copied. Shading comes out flat. About 4 s for a megapixel image.
-
-### `boostLines(rgba, width, height, radius?, lines?)`
-
-```ts
-function boostLines(rgba: ArrayLike<number>, width: number, height: number, radius?: number, lines?: Uint8Array): Uint8ClampedArray
-```
-
-A copy of the image with faint painted outlines darkened, so they label apart
-from the colors on either side: a black-hat filter over `radius` px (default
-2; 3 for an image enlarged 2×) finds lines up to about twice that wide that are
-darker than both sides, and each is darkened by twice its depth, at most 30
-levels, keeping its color. Lines shorter than four times the radius are left
-alone as texture. Each pixel darkened is set to 1 in `lines` when it's given
-(one entry per pixel): pass that to `smoothShading` as `keep` and to `trace`
-as `lines`, or smoothing blurs a dark line back into its sides and the
-clean-up after labeling folds it into a near-black neighbor. Run it before
-`smoothShading`.
-
 ## Centerline
 
 ### `centerline(rgba, width, height, options)`
@@ -375,66 +272,6 @@ fitter as outlines. The width is the ink's area over the skeleton's length.
 Deprecated since 0.4, going in 1.0: use `traceInlay(image, { preset: 'centerline' })`
 and `toSvg`, which draw the same `<path>` (`fill="none"`, the stroke color and
 width, round caps and joins).
-
-## Symmetry
-
-### `detectSymmetry(rgba, width, height, options?)`
-
-```ts
-function detectSymmetry(rgba: ArrayLike<number>, width: number, height: number, options?: SymmetryOptions): Symmetry[]
-
-type Symmetry =
-  | { kind: 'mirror'; orientation: 'vertical' | 'horizontal'; position: number; score: number }
-  | { kind: 'rotation'; order: number; cx: number; cy: number; score: number }
-
-type SymmetryOptions = {
-  tolerance?: number // RGB distance counted as the same colour; default 60
-  orders?: number[] // rotational orders to try; default 2–8
-}
-```
-
-Scores the best vertical and horizontal mirror axis and the best center for
-each rotational order, highest score first. `score` is the share of the drawing
-(every pixel that isn't background, on either side) whose reflection or turn
-has the same color, 0–1. A clean symmetric drawing scores close to 1; about
-0.95 is a sensible bar for "likely". Positions are in pixels: a vertical axis at
-`position` 50 lies between pixels 49 and 50. A round drawing scores well for
-every order. Returns `[]` when there's almost nothing but background.
-
-The background is the most common color around the border (or transparency).
-Only candidates near the foreground's centroid are scored, since that's where
-any axis or center of a symmetric drawing lies.
-
-### `detectSymmetryAsync(rgba, width, height, options?)`
-
-```ts
-function detectSymmetryAsync(rgba: ArrayLike<number>, width: number, height: number, options?: SymmetryOptions & { signal?: AbortSignalLike }): Promise<Symmetry[]>
-```
-
-`detectSymmetry`, the same answer, but it lets the thread get on with other
-work about every 12 ms, as `traceAsync` does, and stops when `signal` aborts,
-rejecting with the signal's `reason` (an `Error` named `AbortError` when there
-is none). It takes seconds on a large image (about 6 s at 3200 × 3200), so a
-worker that may be asked for something newer meanwhile uses this one.
-
-## Curves
-
-### `fitChain(points, closed, options)`
-
-```ts
-function fitChain(points: Pt[], closed: boolean, options: FitOptions): Cubic[]
-```
-
-The fitter on its own: a chain of points about a pixel apart (an open run
-whose ends stay fixed, or a closed loop) to the fewest lines and cubic
-Béziers that follow it within `tolerance`, with corners kept sharp. Each
-`Cubic` is `[start, handle1, handle2, end]`; straight ones have their handles
-on the line. See [Curve fitting](../how-it-works/curve-fitting.md).
-
-### `isFlat(cubic)`, `pointAt(cubic, t)`
-
-Whether a cubic is a straight line (its handles within 0.15 px of the chord),
-and the point at parameter `t` (0–1).
 
 ## Stickers
 
@@ -477,13 +314,187 @@ out (never past the margin) and its inside corners rounded by half that: a kiss 
 backing, a loop for each separate piece of the art.
 
 A background (a filled shape that shows across at least 95% of the drawing's
-width and height; see `backgroundsOf`) isn't art, so it is left out of both the
+width and height; see [`backgroundsOf`](#backgroundsofpaths-width-height)) isn't art, so it is left out of both the
 backing and `art`. The backing can
 reach past the drawing's edges: `box` is its bounds, and `stickerSvg` uses it
 as the page, with the backing (`id="sticker-backing"`) first, the art, and the
 cut line (`id="cut-line"`, an unfilled hairline) on top.
 
-### `backgroundsOf(paths, width, height)`
+## Experimental: `inlaytrace/experimental`
+
+```ts
+import { fitChain, parsePath, smoothShading } from 'inlaytrace/experimental'
+```
+
+The building blocks under the tracer, which the app uses too. They are a
+second entry so the main one can keep its promise: unlike everything above,
+these **may change in a minor release** (see
+[Versions](../package.md#versions)), so pin an exact version if you depend on
+one. `trace` already runs the image filters for you through its options
+(`smoothShading`, `deblur`, `keepOutlines`, `gradients`).
+
+### Image filters
+
+#### `smoothShading(rgba, width, height, keep?, strength?)`
+
+```ts
+function smoothShading(rgba: ArrayLike<number>, width: number, height: number, keep?: ArrayLike<number>, strength?: number): Uint8ClampedArray
+```
+
+A smoothed copy of the image for tracing painted art: a bilateral filter
+(radius 4 px, three passes) that averages each pixel only with neighbors of
+a similar color. Brush and JPEG noise inside a shadow evens out, so the shadow
+labels as one color instead of flecks of two; edges between colors stay put.
+Thin lines up to about 2 px wide that are lighter or darker than both their
+sides, but too faint for the filter to keep (a leaf's veins in a JPEG), are
+found first and averaged only along themselves, so they survive.
+Transparent pixels, and any non-zero in `keep` (one entry per pixel), are left
+alone and never averaged in. `strength` is how far apart two colors may be
+(RGB distance) and still be averaged: 30 unless given, and lower keeps paler
+edges. Run it before picking the palette.
+
+`trace` does this for you: always with `smoothShading: true`, and with the
+option left out, at a strength of 15 when `noiseLevel` finds the image noisy
+(Logo, Illustration and Outline art only). `smoothShading: false` never
+smooths. The result's `smoothed` says whether it did.
+
+#### `noiseLevel(rgba, width, height)`
+
+```ts
+function noiseLevel(rgba: ArrayLike<number>, width: number, height: number): number
+```
+
+The share (0 to 1) of the image's flat areas that is noisy: JPEG artifacts, or
+the grain an image generator leaves. It looks only where a 5 × 5 px window is
+nearly flat, and counts the pixels there that stand off from their neighbors
+in every direction, so smooth gradients and the edges of pale fills don't
+count. Art rendered from vectors measures 0.0014 at most; the same art as a
+JPEG 0.002 to 0.013; generated images saved as JPEG 0.01 to 0.04; photos 0.04
+and up. `trace` smooths at 0.005 or more.
+
+#### `shadeLevel(rgba, width, height)`
+
+```ts
+function shadeLevel(rgba: ArrayLike<number>, width: number, height: number): number
+```
+
+The share (0 to 1) of the image that is softly shaded: color that climbs by a
+fraction of a level per pixel, evenly and in one direction, as a gradient, a
+highlight or a glow does. Flat art measures 0.0003 at most, saved as a JPEG or
+not; drawings with gradients 0.1 to 0.5; photos 0.03 and up. With `gradients`
+left out, `trace` draws gradients in Logo and Poster at 0.01 or more, and the
+result's `shaded` says that it did. Illustration and Outline art always look
+for shades.
+
+#### `deblur(rgba, width, height, blur?, scale?)` and `edgeBlur(rgba, width, height)`
+
+```ts
+function deblur(rgba: ArrayLike<number>, width: number, height: number, blur?: number, scale?: number): Uint8ClampedArray
+function edgeBlur(rgba: ArrayLike<number>, width: number, height: number): number
+```
+
+`edgeBlur` measures how soft the image's edges are, in px: the Gaussian blur a
+hard edge would need to look like the image's bold edges (the median over
+them; 0 with none). Crisp art reads under 1 px, JPEG or not; the same art
+blurred by 2 px reads about 2.
+
+`deblur` returns a copy with the blur taken out, for tracing a soft photo,
+screenshot or enlargement of flat art. It measures the blur place by place,
+finds the flat colors the image is made of, and searches for the map of those
+colors that, blurred the same way, best matches the image with the least
+boundary. That map's boundaries are then smoothed along their length, as far
+as the blur leaves their place open, a stretch that a line fits is drawn as
+that line, and corners stay corners; then it is drawn with clean anti-aliased edges. It works out
+whether the blur was a lens's (of light) or a resize's (of the stored values),
+which decides where each edge sits, and undoes a color fringe first. `blur`
+is `edgeBlur`'s reading, measured when left out; under 1.5 px the image is
+only copied. For an image enlarged `scale` times first, that threshold grows
+with it. Alpha is kept, and the color under transparent pixels isn't blurred
+in. An image with fewer than two flat colors (a line drawing, a photo) is
+only copied. Shading comes out flat. About 4 s for a megapixel image.
+
+#### `boostLines(rgba, width, height, radius?, lines?)`
+
+```ts
+function boostLines(rgba: ArrayLike<number>, width: number, height: number, radius?: number, lines?: Uint8Array): Uint8ClampedArray
+```
+
+A copy of the image with faint painted outlines darkened, so they label apart
+from the colors on either side: a black-hat filter over `radius` px (default
+2; 3 for an image enlarged 2×) finds lines up to about twice that wide that are
+darker than both sides, and each is darkened by twice its depth, at most 30
+levels, keeping its color. Lines shorter than four times the radius are left
+alone as texture. Each pixel darkened is set to 1 in `lines` when it's given
+(one entry per pixel): pass that to `smoothShading` as `keep` and to `trace`
+as `lines`, or smoothing blurs a dark line back into its sides and the
+clean-up after labeling folds it into a near-black neighbor. Run it before
+`smoothShading`. (`trace` with `keepOutlines` does all this for you.)
+
+### Symmetry
+
+#### `detectSymmetry(rgba, width, height, options?)`
+
+```ts
+function detectSymmetry(rgba: ArrayLike<number>, width: number, height: number, options?: SymmetryOptions): Symmetry[]
+
+type Symmetry =
+  | { kind: 'mirror'; orientation: 'vertical' | 'horizontal'; position: number; score: number }
+  | { kind: 'rotation'; order: number; cx: number; cy: number; score: number }
+
+type SymmetryOptions = {
+  tolerance?: number // RGB distance counted as the same colour; default 60
+  orders?: number[] // rotational orders to try; default 2–8
+}
+```
+
+Scores the best vertical and horizontal mirror axis and the best center for
+each rotational order, highest score first. `score` is the share of the drawing
+(every pixel that isn't background, on either side) whose reflection or turn
+has the same color, 0–1. A clean symmetric drawing scores close to 1; about
+0.95 is a sensible bar for "likely". Positions are in pixels: a vertical axis at
+`position` 50 lies between pixels 49 and 50. A round drawing scores well for
+every order. Returns `[]` when there's almost nothing but background.
+
+The background is the most common color around the border (or transparency).
+Only candidates near the foreground's centroid are scored, since that's where
+any axis or center of a symmetric drawing lies.
+
+#### `detectSymmetryAsync(rgba, width, height, options?)`
+
+```ts
+function detectSymmetryAsync(rgba: ArrayLike<number>, width: number, height: number, options?: SymmetryOptions & { signal?: AbortSignalLike }): Promise<Symmetry[]>
+```
+
+`detectSymmetry`, the same answer, but it lets the thread get on with other
+work about every 12 ms, as `traceAsync` does, and stops when `signal` aborts,
+rejecting with the signal's `reason` (an `Error` named `AbortError` when there
+is none). It takes seconds on a large image (about 6 s at 3200 × 3200), so a
+worker that may be asked for something newer meanwhile uses this one.
+
+### Curves
+
+#### `fitChain(points, closed, options)`
+
+```ts
+function fitChain(points: Pt[], closed: boolean, options: FitOptions): Cubic[]
+type FitOptions = { tolerance: number; cornerAngle: number; smoothing?: number }
+type Cubic = [Pt, Pt, Pt, Pt]
+```
+
+The fitter on its own: a chain of points about a pixel apart (an open run
+whose ends stay fixed, or a closed loop) to the fewest lines and cubic
+Béziers that follow it within `tolerance`, with corners kept sharp. Each
+`Cubic` is `[start, handle1, handle2, end]`; straight ones have their handles
+on the line. See [Curve fitting](../how-it-works/curve-fitting.md).
+
+#### `isFlat(cubic)`, `pointAt(cubic, t)`
+
+Whether a cubic is a straight line (its handles within 0.15 px of the chord),
+and the point at parameter `t` (0–1).
+
+### Background
+
+#### `backgroundsOf(paths, width, height)`
 
 ```ts
 type BackgroundShape = { d: string; stroke?: number; opacity?: number }
@@ -500,9 +511,9 @@ Strokes and shapes with `opacity` under 1 don't cover. Coverage is sampled on
 256 rows, and pieces narrower than half a pixel don't count. Works on edited
 paths too: `InlayPath`s, or any `{ d }` in the same coordinates.
 
-## Path data
+### Path data
 
-### `parsePath(d)`, `serializePath(subpaths)`
+#### `parsePath(d)`, `serializePath(subpaths)`
 
 ```ts
 type Pt = { x: number; y: number }
@@ -518,6 +529,6 @@ and back as `M`/`L`/`C`/`Z`. Relative commands, `H`, `V`, `S`, `Q` and `T` are
 read; arcs become straight lines. Writing rounds to three decimals and is
 idempotent after the first pass, so editing one node never nudges the rest.
 
-### `mapPoints(subpaths, f)`
+#### `mapPoints(subpaths, f)`
 
 Applies `f` to every node and handle, for transforms.

@@ -13,7 +13,7 @@
 import { buildSvgOf, groupPaths, visiblePaths, type Doc, type InkEdits } from './doc'
 import { parsePath, type PathNode, type Pt, type Subpath } from './pathdata'
 import { subsBounds, type Box } from './transform'
-import { backgroundsOf } from 'inlaytrace'
+import { backgroundsOf } from 'inlaytrace/experimental'
 
 /** Pieces closer than this share of the smaller one's size are one object. */
 export const NEAR = 0.25

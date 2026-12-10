@@ -16,8 +16,8 @@ vi.mock('./run', () => ({
 }))
 // The symmetry search, stubbed the same way.
 const searches: { signal?: AbortSignal; finish: () => void }[] = []
-vi.mock('inlaytrace', async (actual) => ({
-  ...(await actual<typeof import('inlaytrace')>()),
+vi.mock('inlaytrace/experimental', async (actual) => ({
+  ...(await actual<typeof import('inlaytrace/experimental')>()),
   detectSymmetryAsync: (_px: Uint8Array, _w: number, _h: number, o?: { signal?: AbortSignal }) =>
     new Promise((resolve, reject) => {
       o?.signal?.addEventListener('abort', () => reject(aborted()))
