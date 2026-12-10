@@ -29,7 +29,7 @@
  * peaks raised mean error from 9.9 to 15.3), so they use `quantizePalette`.
  */
 import { hypot3 } from './hypot'
-import { EVERY, finish, type Pauses } from './pause'
+import { finish, rows, spans, type Pauses } from './pause'
 export type Rgb = [number, number, number]
 
 /** `peakPalette`'s options. */
@@ -46,10 +46,9 @@ export function* peakPaletteSteps(
   { minDistance = 0.07, minShare = 0.002, minDetail = 0.0005, width, minTint = 0.02, minFlat = 0.001, scale = 1 }: PeakOptions = {},
 ): Pauses<string[]> {
   const bins = histogram(rgba)
-  for (let i = 0; i < rgba.length; i += 4) {
-    if (((i >> 2) & EVERY) === EVERY) yield
-    if (rgba[i + 3] >= 128) bins.add(i)
-  }
+  yield* spans(rgba.length >> 2, (from, to) => {
+    for (let p = from; p < to; p++) if (rgba[p * 4 + 3] >= 128) bins.add(p * 4)
+  })
   const opaque = bins.total
   // A colour's weight is every pixel within half the distinct-colour distance
   // of it, not just its own bin. A flat colour is one bin either way, but a
@@ -214,16 +213,18 @@ function* flatBins(rgba: ArrayLike<number>, w: number): Pauses<Histogram> {
   const near = new Uint8Array(w * h)
   const close = (i: number, j: number) =>
     rgba[i + 3] >= 128 && rgba[j + 3] >= 128 && Math.abs(rgba[i] - rgba[j]) <= 8 && Math.abs(rgba[i + 1] - rgba[j + 1]) <= 8 && Math.abs(rgba[i + 2] - rgba[j + 2]) <= 8
-  for (let y = 0; y < h; y++, yield)
+  yield* rows(0, h, (y) => {
     for (let x = 0; x < w; x++) {
       const p = y * w + x
       near[p] = (x < w - 1 && close(p * 4, p * 4 + 4) ? 1 : 0) | (y < h - 1 && close(p * 4, (p + w) * 4) ? 2 : 0)
     }
-  for (let y = 1; y < h - 1; y++, yield)
+  })
+  yield* rows(1, h - 1, (y) => {
     for (let x = 1; x < w - 1; x++) {
       const p = y * w + x
       if ((near[p] & 3) === 3 && near[p - 1] & 1 && near[p - w] & 2) bins.add(p * 4)
     }
+  })
   return bins
 }
 
@@ -237,19 +238,19 @@ function* flatBins(rgba: ArrayLike<number>, w: number): Pauses<Histogram> {
 function* solidBins(rgba: ArrayLike<number>, w: number, reach: number): Pauses<Histogram> {
   const h = Math.floor(rgba.length / 4 / w)
   const lab = new Float32Array(w * h * 3)
-  for (let p = 0; p < w * h; p++) {
-    if ((p & EVERY) === EVERY) yield
-    oklabInto(rgba[p * 4], rgba[p * 4 + 1], rgba[p * 4 + 2], lab, p * 3)
-  }
+  yield* spans(w * h, (from, to) => {
+    for (let p = from; p < to; p++) oklabInto(rgba[p * 4], rgba[p * 4 + 1], rgba[p * 4 + 2], lab, p * 3)
+  })
   const step2 = SOLID_STEP * SOLID_STEP
   const near = (p: number, q: number) =>
     rgba[q * 4 + 3] >= 128 && (lab[p * 3] - lab[q * 3]) ** 2 + (lab[p * 3 + 1] - lab[q * 3 + 1]) ** 2 + (lab[p * 3 + 2] - lab[q * 3 + 2]) ** 2 <= step2
   const bins = histogram(rgba)
-  for (let y = reach; y < h - reach; y++, yield)
+  yield* rows(reach, h - reach, (y) => {
     for (let x = reach; x < w - reach; x++) {
       const p = y * w + x
       if (rgba[p * 4 + 3] >= 128 && near(p, p - reach) && near(p, p + reach) && near(p, p - reach * w) && near(p, p + reach * w) && !ramp(x, y)) bins.add(p * 4)
     }
+  })
   return bins
 
   /**
@@ -557,18 +558,19 @@ export function quantizePalette(rgba: ArrayLike<number>, maxColors: number, opti
 /** `quantizePalette` as steps (see pause.ts). */
 export function* quantizePaletteSteps(rgba: ArrayLike<number>, maxColors: number, { iterations = 16 }: { iterations?: number } = {}): Pauses<string[]> {
   const bins = new Map<number, { n: number; r: number; g: number; b: number }>()
-  for (let i = 0; i < rgba.length; i += 4) {
-    if (((i >> 2) & EVERY) === EVERY) yield
-    if (rgba[i + 3] < 128) continue
-    const key = ((rgba[i] >> 3) << 10) | ((rgba[i + 1] >> 3) << 5) | (rgba[i + 2] >> 3)
-    const bin = bins.get(key)
-    if (bin) {
-      bin.n++
-      bin.r += rgba[i]
-      bin.g += rgba[i + 1]
-      bin.b += rgba[i + 2]
-    } else bins.set(key, { n: 1, r: rgba[i], g: rgba[i + 1], b: rgba[i + 2] })
-  }
+  yield* spans(rgba.length >> 2, (from, to) => {
+    for (let i = from * 4; i < to * 4; i += 4) {
+      if (rgba[i + 3] < 128) continue
+      const key = ((rgba[i] >> 3) << 10) | ((rgba[i + 1] >> 3) << 5) | (rgba[i + 2] >> 3)
+      const bin = bins.get(key)
+      if (bin) {
+        bin.n++
+        bin.r += rgba[i]
+        bin.g += rgba[i + 1]
+        bin.b += rgba[i + 2]
+      } else bins.set(key, { n: 1, r: rgba[i], g: rgba[i + 1], b: rgba[i + 2] })
+    }
+  })
   const points = [...bins.values()]
     .sort((a, b) => b.n - a.n)
     .map((bin) => {
@@ -666,12 +668,13 @@ export function exactPalette(rgba: ArrayLike<number>, maxColors: number): string
 /** `exactPalette` as steps (see pause.ts). */
 export function* exactPaletteSteps(rgba: ArrayLike<number>, maxColors: number): Pauses<string[]> {
   const counts = new Map<number, number>()
-  for (let i = 0; i < rgba.length; i += 4) {
-    if (((i >> 2) & EVERY) === EVERY) yield
-    if (rgba[i + 3] < 128) continue
-    const key = (rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2]
-    counts.set(key, (counts.get(key) ?? 0) + 1)
-  }
+  yield* spans(rgba.length >> 2, (from, to) => {
+    for (let i = from * 4; i < to * 4; i += 4) {
+      if (rgba[i + 3] < 128) continue
+      const key = (rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2]
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+  })
   return [...counts]
     .sort((a, b) => b[1] - a[1] || a[0] - b[0])
     .slice(0, Math.max(1, maxColors))

@@ -10,7 +10,7 @@
  * has the same colour. A coarse pass over a sample of pixels picks the
  * candidates; a finer one settles them.
  */
-import { drive, EVERY, finish, type AbortSignalLike, type Pauses } from './pause'
+import { drive, finish, spans, type AbortSignalLike, type Pauses } from './pause'
 
 export type MirrorSymmetry = {
   kind: 'mirror'
@@ -99,21 +99,29 @@ function* symmetrySteps(rgba: ArrayLike<number>, w: number, h: number, options: 
   let sx = 0
   let sy = 0
   let count = 0
-  for (let i = 0; i < n; i++) {
-    if ((i & EVERY) === EVERY) yield
-    const o = i * 4
-    if (rgba[o + 3] < 128) continue
-    if (bg) {
-      const dr = rgba[o] - bg[0]
-      const dg = rgba[o + 1] - bg[1]
-      const db = rgba[o + 2] - bg[2]
-      if (dr * dr + dg * dg + db * db < tol2) continue
+  // Whole numbers, so summed a span at a time they come to the same.
+  yield* spans(n, (from, to) => {
+    let x = 0
+    let y = 0
+    let k = 0
+    for (let i = from; i < to; i++) {
+      const o = i * 4
+      if (rgba[o + 3] < 128) continue
+      if (bg) {
+        const dr = rgba[o] - bg[0]
+        const dg = rgba[o + 1] - bg[1]
+        const db = rgba[o + 2] - bg[2]
+        if (dr * dr + dg * dg + db * db < tol2) continue
+      }
+      fg[i] = 1
+      x += i % w
+      y += (i / w) | 0
+      k++
     }
-    fg[i] = 1
-    sx += i % w
-    sy += (i / w) | 0
-    count++
-  }
+    sx += x
+    sy += y
+    count += k
+  })
   if (count < 16) return []
   // The centroid in pixel-centre coordinates (pixel x covers x to x + 1).
   const cx = sx / count + 0.5

@@ -30,6 +30,28 @@ export function* within<T>(stage: TraceStage, done: number, steps: Pauses<T>): G
 /** A loop over pixels pauses once each this many (a power of two minus one, for a mask): about a millisecond's work. */
 export const EVERY = 0xffff
 
+/*
+ * Keep generators thin. V8 runs a long loop in a generator slower than the same loop in a plain function
+ * (10–40% here), so the loops over pixels live in plain functions, and a generator only calls them a span or a
+ * row at a time and pauses in between. `spans` and `rows` do that for a closure.
+ */
+
+/** `body(from, to)` over 0 to `n`, EVERY + 1 at a time, pausing after each. */
+export function* spans(n: number, body: (from: number, to: number) => void): Pauses<void> {
+  for (let from = 0; from < n; from += EVERY + 1) {
+    body(from, Math.min(n, from + EVERY + 1))
+    yield
+  }
+}
+
+/** `body(y)` for each row from `from` up to `to`, pausing after each. */
+export function* rows(from: number, to: number, body: (y: number) => void): Pauses<void> {
+  for (let y = from; y < to; y++) {
+    body(y)
+    yield
+  }
+}
+
 /** Anything shaped like an AbortSignal (an AbortController's `signal`). */
 export type AbortSignalLike = { readonly aborted: boolean; readonly reason?: unknown }
 

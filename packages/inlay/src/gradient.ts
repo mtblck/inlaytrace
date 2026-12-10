@@ -20,7 +20,7 @@
  */
 import { hexToRgb, oklab, toHex, type Rgb } from './palette'
 import { findRoot } from './bulk'
-import { EVERY, finish, type Pauses } from './pause'
+import { finish, rows, spans, type Pauses } from './pause'
 
 export type GradientStop = { offset: number; color: string }
 /** Coordinates in the trace's pixels (gradientUnits="userSpaceOnUse"). */
@@ -171,27 +171,34 @@ export function* shadingSteps(rgba: ArrayLike<number>, w: number, h: number, com
     const isInner = (i: number, r: number) => r >= 0 && rootAt(i - 1) === r && rootAt(i + 1) === r && rootAt(i - w) === r && rootAt(i + w) === r
     const size = new Int32Array(regions)
     const order: number[] = []
-    for (let y = 1; y < h - 1; y++, yield)
+    yield* rows(1, h - 1, (y) => {
       for (let x = 1; x < w - 1; x++) {
         const i = y * w + x
         const r = rootAt(i)
         if (!isInner(i, r)) continue
         if (!size[r]++) order.push(r)
       }
+    })
     const start = new Int32Array(regions + 1)
     for (let r = 0; r < regions; r++) start[r + 1] = start[r] + size[r]
     const lists = new Int32Array(start[regions])
     const at = start.slice(0, regions)
-    for (let y = 1; y < h - 1; y++, yield)
+    yield* rows(1, h - 1, (y) => {
       for (let x = 1; x < w - 1; x++) {
         const i = y * w + x
         const r = rootAt(i)
         if (isInner(i, r)) lists[at[r]++] = i
       }
+    })
     for (const r of order) {
-      const all = lists.subarray(start[r], start[r + 1])
+      fitGroup(r, lists.subarray(start[r], start[r + 1]))
       yield
-      if (all.length < MIN_AREA) continue
+    }
+    return done
+
+    /** Fits group `r` on its inner pixels `all`, adding to `out` and `done` what a gradient draws. */
+    function fitGroup(r: number, all: Int32Array) {
+      if (all.length < MIN_AREA) return
       // A large shade is fitted on an even sample of its pixels. A band the gradient draws worse than its own
       // flat colour is something lying on the shade (the shadow under a ball on a shaded tile): it is left out,
       // and the rest fitted again.
@@ -257,7 +264,6 @@ export function* shadingSteps(rgba: ArrayLike<number>, w: number, h: number, com
         break
       }
     }
-    return done
   }
   const taken = new Uint8Array(regions)
   for (const share of SHARES) {
@@ -270,13 +276,14 @@ export function* shadingSteps(rgba: ArrayLike<number>, w: number, h: number, com
   // those with nearly all their pixels at their own color, which a band of a shade never has.
   const off = new Float64Array(regions)
   const size = new Float64Array(regions)
-  for (let i = 0; i < w * h; i++) {
-    if ((i & EVERY) === EVERY) yield
-    const id = comp[i]
-    if (id < 0 || taken[id]) continue
-    if (dist2(rgb(i), colors[id]) > OFF ** 2) off[id]++
-    size[id]++
-  }
+  yield* spans(w * h, (from, to) => {
+    for (let i = from; i < to; i++) {
+      const id = comp[i]
+      if (id < 0 || taken[id]) continue
+      if (dist2(rgb(i), colors[id]) > OFF ** 2) off[id]++
+      size[id]++
+    }
+  })
   const shadedRegion = (id: number) => !taken[id] && off[id] >= OFF_SHARE * size[id]
   for (const share of SHARES) {
     const find = links(share, shadedRegion)
@@ -311,16 +318,17 @@ export function* shadingSteps(rgba: ArrayLike<number>, w: number, h: number, com
     const area = new Float64Array(regions)
     const gradErr = new Map<number, Float64Array>()
     for (const id of near.keys()) gradErr.set(id, new Float64Array(out.length))
-    for (let i = 0; i < w * h; i++) {
-      if ((i & EVERY) === EVERY) yield
-      const id = comp[i]
-      const errs = id >= 0 ? gradErr.get(id) : undefined
-      if (!errs) continue
-      const c = rgb(i)
-      area[id]++
-      flatErr[id] += dist2(c, colors[id])
-      for (const k of near.get(id)!) errs[k] += dist2(c, ramps[k]((i % w) + 0.5, Math.floor(i / w) + 0.5))
-    }
+    yield* spans(w * h, (from, to) => {
+      for (let i = from; i < to; i++) {
+        const id = comp[i]
+        const errs = id >= 0 ? gradErr.get(id) : undefined
+        if (!errs) continue
+        const c = rgb(i)
+        area[id]++
+        flatErr[id] += dist2(c, colors[id])
+        for (const k of near.get(id)!) errs[k] += dist2(c, ramps[k]((i % w) + 0.5, Math.floor(i / w) + 0.5))
+      }
+    })
     for (const [id, ks] of near) {
       const errs = gradErr.get(id)!
       const k = [...ks].reduce((a, b) => (errs[b] < errs[a] ? b : a))
@@ -333,16 +341,17 @@ export function* shadingSteps(rgba: ArrayLike<number>, w: number, h: number, com
   }
   // Each shade's flat colour, for whatever can't draw a gradient: the average of all its pixels.
   const sums = out.map(() => [0, 0, 0, 0])
-  for (let i = 0; i < w * h; i++) {
-    if ((i & EVERY) === EVERY) yield
-    const k = comp[i] >= 0 ? shadeOf[comp[i]] : -1
-    if (k < 0) continue
-    const s = sums[k]
-    s[0] += rgba[i * 4]
-    s[1] += rgba[i * 4 + 1]
-    s[2] += rgba[i * 4 + 2]
-    s[3]++
-  }
+  yield* spans(w * h, (from, to) => {
+    for (let i = from; i < to; i++) {
+      const k = comp[i] >= 0 ? shadeOf[comp[i]] : -1
+      if (k < 0) continue
+      const s = sums[k]
+      s[0] += rgba[i * 4]
+      s[1] += rgba[i * 4 + 1]
+      s[2] += rgba[i * 4 + 2]
+      s[3]++
+    }
+  })
   out.forEach((s, k) => (s.mean = toHex([sums[k][0] / sums[k][3], sums[k][1] / sums[k][3], sums[k][2] / sums[k][3]])))
   return out
 }
@@ -370,12 +379,13 @@ function* steps(rgba: ArrayLike<number>, w: number, h: number, comp: Int32Array,
     if (limit && Math.max(s, Math.hypot(rgba[a * 4] - rgba[b * 4], rgba[a * 4 + 1] - rgba[b * 4 + 1], rgba[a * 4 + 2] - rgba[b * 4 + 2])) < limit(ca, cb))
       soft.set(key, (soft.get(key) ?? 0) + 1)
   }
-  for (let y = 0; y < h; y++, yield)
+  yield* rows(0, h, (y) => {
     for (let x = 0; x < w; x++) {
       const i = y * w + x
       if (x + 1 < w) crack(i, i + 1, y * w + Math.max(0, x - SPAN), y * w + Math.min(w - 1, x + 1 + SPAN))
       if (y + 1 < h) crack(i, i + w, Math.max(0, y - SPAN) * w + x, Math.min(h - 1, y + 1 + SPAN) * w + x)
     }
+  })
   return { step, count, soft }
 }
 

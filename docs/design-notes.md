@@ -1905,9 +1905,14 @@ slider change at the 3200 px cap waited out a whole stale trace: 9 to 30 s.
 photo (Node, this sandbox) its stages ran unbroken for up to 14.2 s (finding
 regions, Illustration; 6.9 s in Poster), 7.0 s (labelling), 5.7 s (smoothing
 before the palette) and 2.6 s (building Pixel's 89,000 shapes). Now the long
-loops are generators that pause every row or so (`packages/inlay/src/pause.ts`),
+stages are generators that pause every row or so (`packages/inlay/src/pause.ts`),
 and the synchronous `trace` runs the same generators straight through, so the
-answers are byte for byte the same. Fitting pauses every 32 edges instead of
+answers are byte for byte the same. The generators are kept thin: the loops
+over pixels are plain functions they call a row or a span of 65,536 pixels at a
+time. V8 runs a long loop inside a generator slower than the same loop in a
+plain function (10–40% in a micro-benchmark; with the loops in the generators
+themselves, a review measured Logo 18% slower, `quantizePalette` 50%), and with
+the loops moved out the synchronous presets are as fast as before. Fitting pauses every 32 edges instead of
 256. Aborted at moments spread through each trace, Poster, Illustration and
 Pixel on that photo and Illustration on a 3200 px drawing stopped in a median
 of 8 to 18 ms; the longest wait was 290 ms. The longest stretches left without
