@@ -42,7 +42,7 @@ through; *Tiled* in the app, or `wholeBackground: false`, cuts every piece out
 instead, with no overlaps.
 
 <p align="center">
-  <img src=".github/readme/shared-edges.gif" alt="Recoloring the traced Blue jay's navy and two blues to yellow, green and orange: every shape keeps meeting its neighbors exactly, with no gaps or slivers, and the path outlines show each edge drawn once" width="720">
+  <img src=".github/readme/shared-edges.gif" alt="Recoloring the traced Blue jay's navy and two blues to yellow, green and orange, then back: each recolored shape still meets its neighbors with no gap or sliver showing between them" width="720">
 </p>
 
 - **Shared edges.** Each color boundary is fitted once and used by both
