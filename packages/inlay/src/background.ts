@@ -4,8 +4,8 @@
  * paints that no opaque filled shape painted after it covers, not its written
  * outline: cut out, a shape is written whole under the shapes painted on it,
  * so the sky's path spans the frame when the ground is painted on it, though
- * only the top half of it shows. The app's lib/background.ts is the same
- * measure; keep the two alike.
+ * only the top half of it shows. `sticker` uses it, and the app's stickers and
+ * objects do too, so the art a backing is made for and the art drawn agree.
  */
 import { parsePath, type Pt, type Subpath } from './path'
 

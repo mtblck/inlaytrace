@@ -20,3 +20,4 @@ export { detectSymmetry, type Symmetry, type MirrorSymmetry, type RotationalSymm
 export { fitChain, isFlat, pointAt, type Cubic, type FitOptions } from './fit'
 export { parsePath, serializePath, mapPoints, type Pt, type PathNode, type Subpath } from './path'
 export { sticker, stickerSvg, type StickerOptions, type StickerResult, type StickerShape } from './sticker'
+export { backgroundsOf, type BackgroundShape } from './background'

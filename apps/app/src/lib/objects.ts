@@ -13,7 +13,7 @@
 import { buildSvgOf, groupPaths, visiblePaths, type Doc, type InkEdits } from './doc'
 import { parsePath, type PathNode, type Pt, type Subpath } from './pathdata'
 import { subsBounds, type Box } from './transform'
-import { backgroundsOf } from './background'
+import { backgroundsOf } from 'inlaytrace'
 
 /** Pieces closer than this share of the smaller one's size are one object. */
 export const NEAR = 0.25
@@ -84,7 +84,7 @@ export function findObjects(doc: Doc, inks: InkEdits): string[][] {
   const shapes: Shape[] = []
   const groupOf = new Map(doc.paths.map((p) => [p.id, p.group]))
   const shown = visiblePaths(doc, inks)
-  // The background: a shape that shows across the drawing (lib/background.ts), not one only written across it.
+  // The background: a shape that shows across the drawing (inlaytrace's backgroundsOf), not one only written across it.
   const behind = backgroundsOf(shown, doc.width, doc.height)
   for (const [i, p] of shown.entries()) {
     if (behind.has(i)) continue

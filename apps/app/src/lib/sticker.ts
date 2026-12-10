@@ -8,7 +8,7 @@
 import { parsePath, type StickerOptions, type StickerShape } from 'inlaytrace'
 import { normalizeHex } from './svg'
 import { convert, type ExportSize } from './vectorExport'
-import { backgroundsOf } from './background'
+import { backgroundsOf } from 'inlaytrace'
 
 export type { StickerShape }
 
@@ -82,7 +82,7 @@ function boundsOf(p: { d: string; stroke?: number }) {
 }
 
 /**
- * The shapes less the drawing's background (lib/background.ts: filled, and
+ * The shapes less the drawing's background (inlaytrace's backgroundsOf: filled, and
  * showing across at least 95% of its width and height), which a sticker
  * leaves out. `paths` in paint order, bottom first: the shapes painted on a
  * shape decide how much of it shows.
