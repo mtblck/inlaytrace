@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react'
 import type { PrepStage } from '../engine/prep'
 import { MAX_OWN_COLORS, PRESETS, canGrayscale, canOwnColors, closesGaps, ownPaletteOf, gradientsOn, hasExactShapes, hasGradients, isInk, presetById, shadesItself, smoothingOn, toleranceFor, type PresetId, type Settings } from '../engine/presets'
 import { addColors, parseColorList } from '../lib/colors'
+import { FINE_BY_DEFAULT } from '../lib/guide'
 import { PipetteIcon } from './IconButton'
 import { Row, useRowOpen } from './Rows'
 import type { Candidate, SizeSearch } from '../engine/targetSize'
@@ -670,11 +671,15 @@ function Prepare({ settings, set, onChange, prep }: { settings: Settings; set: <
           </span>
         </label>
         <label className={`flex items-start gap-2 text-[13px] ${prep.finer ? '' : 'opacity-60'}`}>
-          <input type="checkbox" className="mt-0.5 accent-[var(--c-accent)]" checked={settings.fineDetail} disabled={!prep.finer} onChange={(e) => set('fineDetail', e.target.checked)} />
+          <input type="checkbox" className="mt-0.5 accent-[var(--c-accent)]" checked={settings.fineDetail} disabled={!prep.finer} onChange={(e) => onChange({ ...settings, fineDetail: e.target.checked, autoFine: false })} />
           <span>
             Trace at 2× for fine detail
             <span className="field-hint block">
-              {prep.finer ? 'Keeps thin lines and small features, like faces on a poster. Slower, and the file is bigger.' : prep.smallImage ? 'Small images are already traced enlarged.' : 'This image is already traced at the largest size.'}
+              {prep.finer
+                ? FINE_BY_DEFAULT.has(settings.preset)
+                  ? 'Keeps thin lines and small marks that would trace as specks. Slower, and the file is bigger.'
+                  : 'Keeps thin lines and small features, like faces on a poster. About 3× slower and a file 2–3× bigger, for little change at normal size.'
+                : prep.smallImage ? 'Small images are already traced enlarged.' : 'This image is already traced at the largest size.'}
             </span>
           </span>
         </label>

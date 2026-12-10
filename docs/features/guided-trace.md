@@ -91,7 +91,10 @@ The look it starts on is marked for the job (*Best for a plotter*) instead of
    An image opened in the guide starts on whatever makes the best artwork,
    and each can be turned off: **Upscale 4× with AI** for an image under
    512 px (every look but Pixel art), **Trace at 2× for fine detail** for one
-   from 512 px up to 3200 px, and **Remove blur** and **Keep painted outlines**
+   from 512 px up to 3200 px in Flat colors and Black lines (where it pays:
+   thin lines and small marks; in the other looks it took 3–4 times as long
+   and a file 2–3 times the size for little change, so it starts off there,
+   and the switch says so), and **Remove blur** and **Keep painted outlines**
    for Flat colors, Smooth colors and Colors with outlines (Remove blur leaves a
    sharp image as it is). **Set text in a font** comes on as you reach Tidy up:
    it's the full app's Recognize text, so lettering is read and redrawn in the

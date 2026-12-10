@@ -50,8 +50,12 @@ Optional steps run before tracing, in your browser:
 - **Trace at 2× for fine detail** (images 512 px and up, below 3200 px): the
   image is enlarged up to twice its size (3200 px at most), with no blur, before tracing, so 1 px
   lines and small features survive, like the eyes and mouths on a painted
-  poster. Not AI. Slower (about 2.5× on an 820 × 1162 poster), and the file is
-  bigger (about 3×).
+  poster. Not AI. Slower (about 2.5× on an 820 × 1162 poster, 3–4× on most
+  images), and the file is bigger (2–3×; 3–8× in Poster). Off by default in
+  the full app; the guided trace turns it on for Logo and Line art, where it
+  pays most, and leaves it off for Illustration, Outline art and Poster until
+  you turn it on (picking another look in the guide follows that look's
+  default, until you touch the switch).
 - **Remove blur** (Logo, Illustration, Outline art): for a soft photo,
   screenshot or enlarged copy of a logo. Blurred, each edge is a ramp, and the
   ramp's middle traces as a band of an in-between color around every shape (a

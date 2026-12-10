@@ -113,6 +113,8 @@ export function checkSettings(x: unknown): Settings {
   if (typeof x.ignoreHoles === 'boolean') out.ignoreHoles = x.ignoreHoles
   if (typeof x.aiUpscale === 'boolean') out.aiUpscale = x.aiUpscale
   if (typeof x.fineDetail === 'boolean') out.fineDetail = x.fineDetail
+  // Saved before the guide's 2× followed the look: as set, by hand.
+  if (typeof x.autoFine === 'boolean') out.autoFine = x.autoFine
   if (typeof x.deblur === 'boolean') out.deblur = x.deblur
   if (typeof x.smoothShading === 'boolean') out.smoothShading = x.smoothShading
   // Saved before noisy images were smoothed by themselves: left on, as a new image has it.

@@ -85,7 +85,7 @@ import { marginLabel, sideOf, withoutBackground, STICKER_SHAPES, pageSize, stick
 import { StickerPanel } from './components/Sticker'
 import { Row, RowsProvider } from './components/Rows'
 import { Guide } from './components/Guide'
-import { bestSettings, guideSkipped, setGuideSkipped } from './lib/guide'
+import { bestSettings, fineFor, guideSkipped, setGuideSkipped } from './lib/guide'
 import { findUse } from './lib/uses'
 import { IconButton, KeyboardIcon, MoonIcon, RedoIcon, SunIcon, UndoIcon } from './components/IconButton'
 import { AXIS_CHOICES, axisFor, EditPanel, SHAPE_KINDS } from './components/EditPanel'
@@ -1812,7 +1812,9 @@ export default function App() {
     next.removeBackground = settings.removeBackground
     next.ignoreHoles = settings.ignoreHoles
     next.aiUpscale = settings.aiUpscale
-    next.fineDetail = settings.fineDetail
+    // Set by the guide, 2× follows the look (on where it pays); set by hand, it stays.
+    next.fineDetail = fineFor(settings, id)
+    next.autoFine = settings.autoFine
     next.deblur = settings.deblur
     next.smoothShading = settings.smoothShading
     next.autoSmooth = settings.autoSmooth
@@ -2048,7 +2050,7 @@ export default function App() {
           presetPicked={presetPicked}
           // An image opened in the guide starts on its best guess with the clean-up steps on:
           // AI upscaling for a small image, and Remove blur (which leaves a sharp image alone).
-          onGuideStart={(id) => source && !source.svg && choosePreset(id, { ...bestSettings(Math.max(source.bitmap.width, source.bitmap.height)), recogniseText: false, ...useCase?.settings(id) })}
+          onGuideStart={(id) => source && !source.svg && choosePreset(id, { ...bestSettings(Math.max(source.bitmap.width, source.bitmap.height), id), recogniseText: false, ...useCase?.settings(id) })}
           useCase={useCase}
           smoothed={smoothedNow}
           smallImage={!!source && Math.max(source.bitmap.width, source.bitmap.height) < UPSCALE_BELOW}

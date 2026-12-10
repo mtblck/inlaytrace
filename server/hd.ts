@@ -105,6 +105,7 @@ export function cleanSettings(raw: unknown): Settings | null {
     ignoreHoles: false,
     aiUpscale: false,
     fineDetail: false,
+    autoFine: false,
     // Remove blur holds many full-size planes at once: too much at HD's sizes.
     deblur: false,
     smoothShading: s.smoothShading === true,

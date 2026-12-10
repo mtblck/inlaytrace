@@ -19,6 +19,10 @@ describe('restoring a saved session', () => {
     expect(checkSettings({ preset: 'logo', autoSmooth: false }).autoSmooth).toBe(false)
     expect(checkSettings({ preset: 'logo', autoSmooth: 'no' }).autoSmooth).toBe(true)
     expect(checkSettings({ preset: 'logo', recogniseText: 'yes' }).recogniseText).toBe(false)
+    // 2× set by the guide follows the look; saved before it did, it is as set.
+    expect(checkSettings({ preset: 'logo', fineDetail: true }).autoFine).toBe(false)
+    expect(checkSettings({ preset: 'logo', fineDetail: true, autoFine: true })).toMatchObject({ fineDetail: true, autoFine: true })
+    expect(checkSettings({ preset: 'logo', autoFine: 'yes' }).autoFine).toBe(false)
   })
   it('keeps Tiled for the flat-art looks, which are the ones that offer it', () => {
     expect(checkSettings({ preset: 'logo', shapes: 'tiled' }).shapes).toBe('tiled')

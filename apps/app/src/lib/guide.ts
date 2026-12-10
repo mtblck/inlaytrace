@@ -102,36 +102,54 @@ export function chosenInk(s: Settings): Choice<number | 'auto'> | null {
 }
 
 /**
- * What the guide turns on for an image opened in it: whatever makes the best
- * artwork, since a beginner won't know to look for it. Each is a no-op where it
- * doesn't apply (Remove blur and Keep painted outlines outside the color looks,
- * text outside the looks that set it), so they carry across looks as they are.
- * Trace at 2× applies from 512 px up to the raised size cap (FINE_EDGE); below 512 px the
- * AI upscale does that job.
+ * The looks the guide traces at 2× by default, where it pays. Line art gains
+ * most (PerfectVector's lemon: 96.75 to 97.96% within 32 levels, thin lines
+ * 72 to 82%) and Logo keeps small marks; Illustration, Outline art and Poster
+ * took 3–4× the time and 2–3× the bytes (Poster up to 8×) for little or nothing
+ * at normal size, and Pixel art is never enlarged. Each still offers the switch.
  */
-export function bestSettings(longEdge: number): Pick<Settings, 'deblur' | 'keepOutlines' | 'recogniseText' | 'aiUpscale' | 'fineDetail'> {
+export const FINE_BY_DEFAULT: ReadonlySet<PresetId> = new Set(['logo', 'lineart'])
+
+/**
+ * Trace at 2× for a preset chosen with these settings: its own default
+ * (FINE_BY_DEFAULT) while the guide set it, as set once it's been touched.
+ */
+export const fineFor = (s: Pick<Settings, 'fineDetail' | 'autoFine'>, id: PresetId) => (s.autoFine ? FINE_BY_DEFAULT.has(id) : s.fineDetail)
+
+/**
+ * What the guide turns on for an image opened in it on look `id`: whatever
+ * makes the best artwork, since a beginner won't know to look for it. Each is
+ * a no-op where it doesn't apply (Remove blur and Keep painted outlines outside
+ * the color looks, text outside the looks that set it), so they carry across
+ * looks as they are. Trace at 2× applies from 512 px up to the raised size cap
+ * (FINE_EDGE), in the looks where it pays (`autoFine`: it follows the look
+ * until touched); below 512 px the AI upscale does that job.
+ */
+export function bestSettings(longEdge: number, id: PresetId): Pick<Settings, 'deblur' | 'keepOutlines' | 'recogniseText' | 'aiUpscale' | 'fineDetail' | 'autoFine'> {
+  const finer = longEdge >= UPSCALE_BELOW && longEdge < fineCap(maxTraceEdge('logo'))
   return {
     deblur: true,
     keepOutlines: true,
     recogniseText: true,
     aiUpscale: longEdge < UPSCALE_BELOW,
-    fineDetail: longEdge >= UPSCALE_BELOW && longEdge < fineCap(maxTraceEdge('logo')),
+    fineDetail: finer && FINE_BY_DEFAULT.has(id),
+    autoFine: finer,
   }
 }
 
 /** The tracer-side settings a Look card's full-size trace uses with its preset (bestSettings, or the app's own). */
-export type PreviewExtras = Pick<Settings, 'deblur' | 'keepOutlines' | 'fineDetail'>
+export type PreviewExtras = Pick<Settings, 'deblur' | 'keepOutlines' | 'fineDetail' | 'autoFine'>
 
 /**
  * The settings each look's preview traces with, as choosing it would set them.
- * `extras` adds Remove blur, Keep painted outlines and Trace at 2×, so the
+ * `extras` adds Remove blur, Keep painted outlines and Trace at 2× (as `fineFor` gives it for the look), so the
  * full-size card shows the trace Tidy up will start on, short of the AI steps
  * (upscaling, text), which the cards don't run: they take a model download.
  * `color`: the image is in color, so the ink looks keep Lines only.
  */
 export function previewSettings(id: PresetId, darkBackground: boolean, extras?: PreviewExtras, color = false): Settings {
   const s = settingsFor(id)
-  if (extras) Object.assign(s, { deblur: extras.deblur, keepOutlines: extras.keepOutlines, fineDetail: extras.fineDetail })
+  if (extras) Object.assign(s, { deblur: extras.deblur, keepOutlines: extras.keepOutlines, fineDetail: fineFor(extras, id), autoFine: extras.autoFine })
   if ((id === 'lineart' || id === 'centerline') && darkBackground) s.lightInk = true
   if ((id === 'lineart' || id === 'centerline') && color) s.linesOnly = true
   return s

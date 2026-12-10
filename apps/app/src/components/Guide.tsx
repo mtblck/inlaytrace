@@ -7,7 +7,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { TraceClient } from '../engine/client'
 import { maxTraceEdge, smoothingOn, toTraceOptions, type PresetId, type Settings } from '../engine/presets'
-import { bestSettings, chosenEdge, chosenInk, chosenSpeck, COLOUR_RANGE, edgeChoices, guessLook, INK_CHOICES, lookOf, LOOKS, MORE_LOOKS, presetNameOf, previewSettings, speckChoices, type Choice, type PreviewExtras } from '../lib/guide'
+import { bestSettings, chosenEdge, FINE_BY_DEFAULT, chosenInk, chosenSpeck, COLOUR_RANGE, edgeChoices, guessLook, INK_CHOICES, lookOf, LOOKS, MORE_LOOKS, presetNameOf, previewSettings, speckChoices, type Choice, type PreviewExtras } from '../lib/guide'
 import { hasColor, hasDarkBackground, looksLikePhoto, pixelsOf, type Source } from '../lib/image'
 import { MARGINS, STICKER_DEFAULTS, type StickerSettings } from '../lib/sticker'
 import { formatBytes } from '../lib/svg'
@@ -366,12 +366,13 @@ function usePreviews(source: Source, extras: PreviewExtras, pick?: (guess: Prese
       }
       // Full size, one at a time so a phone keeps up: 10 to 30 s for all of them on a laptop, the
       // guess in a few. Leaving the step stops it. Pixel art's quick card is already its look.
-      // Every look but Pixel art is traced from the same pixels: made once.
-      let full: ReturnType<typeof pixelsOf> | null = null
+      // Every look but Pixel art is traced from the same pixels at its scale (2× or not, lib/guide fineFor): made once each.
+      const fulls = new Map<boolean, ReturnType<typeof pixelsOf>>()
       for (const id of order) {
         if (id === 'pixel') continue
         const s = previewSettings(id, dark, extras, color)
-        full ??= pixelsOf(source, maxTraceEdge(id), true, s.fineDetail)
+        let full = fulls.get(s.fineDetail)
+        if (!full) fulls.set(s.fineDetail, (full = pixelsOf(source, maxTraceEdge(id), true, s.fineDetail)))
         const res = await client.trace(full.rgba, full.width, full.height, toTraceOptions(s, full.upscale))
         if (stopped) return
         // A failed full trace keeps the quick card rather than blanking it, and stops saying it's sharpening.
@@ -392,7 +393,7 @@ function LookStep(props: Props & { source: Source; guessable: boolean }) {
   // A sample's own look is the guess (a job still has its say over it).
   const { sampleLook, useCase } = props
   const pick = guessWith(sampleLook, useCase?.look)
-  const previews = usePreviews(props.source, props.guessable && !props.presetPicked ? bestSettings(long) : props.settings, pick)
+  const previews = usePreviews(props.source, props.guessable && !props.presetPicked ? bestSettings(long, props.settings.preset) : props.settings, pick)
   const chosen = lookOf(props.settings.preset).id
   const [more, setMore] = useState(MORE_LOOKS.some((l) => l.id === chosen))
   // An image opened here starts on the best guess, until a look is chosen for it.
@@ -636,11 +637,13 @@ function TidyStep(props: Props & { startedOn: { current: string | null } }) {
           ? 'Not for this image: it’s already traced at the largest size.'
           : props.finer === 'small'
             ? 'Not for this image: one under 512 px is enlarged before tracing as it is.'
-            : 'Keeps thin lines and small features that would trace as specks. Slower, and a larger file.'
+            : FINE_BY_DEFAULT.has(look.id)
+              ? 'Keeps thin lines and small features that would trace as specks. Slower, and a larger file.'
+              : 'Keeps thin lines and small features that would trace as specks. Off to start in this look: about 3× slower and a file 2–3× larger, for little change at normal size.'
       }
       checked={props.finer === 'yes' && s.fineDetail}
       disabled={props.finer !== 'yes'}
-      onChange={(on) => set('fineDetail', on)}
+      onChange={(on) => props.onSettings({ ...s, fineDetail: on, autoFine: false })}
     />
   )
   const sharpen =
