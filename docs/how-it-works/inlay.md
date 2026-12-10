@@ -39,7 +39,21 @@ sliver along its whole length.
 
 Two exceptions in flat art (not Poster). A pixel far from every palette color
 (over 0.05) is first read as a mix of the two colors whose blend explains it,
-so a gray letter's pale edge counts as gray and white, not as a light blue. And
+so a gray letter's pale edge counts as gray and white, not as a light blue.
+With many colors, though, some unrelated pair can explain a blend better than
+the two colors it actually sits between: the edge of a dark brow on skin fits a
+mix of the jacket green and the hair's rust more closely than a mix of ink and
+skin, and the brow came out green. So, outside Poster and pixel art, such a
+pixel on an edge (a step of 0.2 or more to a neighbor) is read again as a blend
+of a color that a pixel within 2 px of it plainly is (1.5 px further for each
+time the image was enlarged), and any palette color. If that pair explains it
+at least twice as well as the nearest single color, the pixel takes whichever
+end of the pair it holds more of. When the other end is no color seen nearby (a
+mark too thin to have a plain pixel of its own, such as an eye or a brow), it
+takes the mark's color up to 60% of the way to the color around it, so a mark
+blurred to half its ink keeps its size. It keeps its own color if that is one
+of the pair.
+A blend of A and B is then labeled A or B, not a third color C. And
 a pixel whose neighbors are all one color isn't an edge between two: it's a
 stroke too thin to have sure pixels of its own (1.5 px text), and keeps its
 color rather than taking the paper's.
