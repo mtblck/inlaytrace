@@ -2606,3 +2606,55 @@ splitting and joining regions; and the passes that count shared edges break
 ties in the order they meet them (Map order), so a graph shared between them
 would have to keep each one's order to give the same bytes. The regions that
 are still found again are found because a label changed.
+
+**Fine detail by default only where it pays (Dec 2026).** The guide turned
+*Trace at 2× for fine detail* on for every look but Pixel art, for any image
+from 512 px up to 3200 px, and traced every look's card at 2×. Measured per
+look, 1× against 2× (the guide's other defaults on, Node, one run each):
+
+| Image | Look | 1× | 2× | Time | Size |
+| --- | --- | --- | --- | --- | --- |
+| blue-jay (1600 × 893) | Logo | 2.1 s, 26 KB | 7.3 s, 54 KB | 3.4× | 2.0× |
+| blue-jay (1600 × 893) | Illustration | 2.4 s, 43 KB | 9.2 s, 88 KB | 3.9× | 2.1× |
+| blue-jay (1600 × 893) | Poster | 0.5 s, 48 KB | 1.8 s, 141 KB | 3.6× | 2.9× |
+| cardinal (1600 × 893) | Logo | 16.8 s, 482 KB | 15.8 s, 789 KB | 0.9× | 1.6× |
+| cardinal (1600 × 893) | Illustration | 18.2 s, 625 KB | 17.8 s, 1001 KB | 1.0× | 1.6× |
+| cardinal (1600 × 893) | Poster | 6.9 s, 1701 KB | 19.4 s, 5153 KB | 2.8× | 3.0× |
+| night-window (1400 × 1400) | Logo | 10.3 s, 444 KB | 32.6 s, 868 KB | 3.2× | 2.0× |
+| night-window (1400 × 1400) | Illustration | 13.0 s, 654 KB | 39.8 s, 1077 KB | 3.1× | 1.6× |
+| night-window (1400 × 1400) | Poster | 6.7 s, 1206 KB | 20.2 s, 3214 KB | 3.0× | 2.7× |
+| pumpkin-patch (1073 × 1600) | Logo | 7.7 s, 503 KB | 26.1 s, 832 KB | 3.4× | 1.7× |
+| pumpkin-patch (1073 × 1600) | Illustration | 9.4 s, 731 KB | 30.2 s, 1296 KB | 3.2× | 1.8× |
+| pumpkin-patch (1073 × 1600) | Poster | 2.5 s, 1080 KB | 8.6 s, 3011 KB | 3.4× | 2.8× |
+| fox-mascot (1000 × 1000) | Logo | 3.0 s, 28 KB | 11.7 s, 60 KB | 3.9× | 2.2× |
+| fox-mascot (1000 × 1000) | Illustration | 3.1 s, 37 KB | 11.7 s, 83 KB | 3.7× | 2.2× |
+| fox-mascot (1000 × 1000) | Poster | 1.0 s, 68 KB | 3.0 s, 562 KB | 3.0× | 8.3× |
+| bakery-badge (1000 × 1000) | Logo | 2.9 s, 26 KB | 11.0 s, 43 KB | 3.8× | 1.7× |
+| bakery-badge (1000 × 1000) | Illustration | 2.8 s, 33 KB | 11.7 s, 70 KB | 4.1× | 2.1× |
+| bakery-badge (1000 × 1000) | Poster | 1.0 s, 131 KB | 3.9 s, 752 KB | 3.8× | 5.7× |
+| still-life (1000 × 1000) | Logo | 3.1 s, 88 KB | 11.8 s, 167 KB | 3.8× | 1.9× |
+| still-life (1000 × 1000) | Illustration | 4.3 s, 124 KB | 18.5 s, 294 KB | 4.3× | 2.4× |
+| still-life (1000 × 1000) | Poster | 1.0 s, 234 KB | 3.3 s, 906 KB | 3.4× | 3.9× |
+| lighthouse-scene (1000 × 1000) | Logo | 2.2 s, 10 KB | 5.4 s, 17 KB | 2.4× | 1.6× |
+| lighthouse-scene (1000 × 1000) | Illustration | 2.7 s, 14 KB | 7.4 s, 37 KB | 2.8× | 2.6× |
+| lighthouse-scene (1000 × 1000) | Poster | 0.7 s, 94 KB | 2.4 s, 297 KB | 3.7× | 3.1× |
+
+2× costs 3–4 times the time in every look (the cardinal, whose 1× trace is
+already slow, about the same) and 1.6–2.6 times the bytes, Poster 2.7–8.3
+times. What it buys, on PerfectVector's benchmark (`score:detail` against
+`--scale 2`): Line art's lemon 96.75 to 97.96% within 32 levels and its
+thin structures 72.4 to 82.5% (≤4 px), the most of any look; Logo's five
+drawings 99.18 to 99.25% on average, with the card keeping 185 / 144 / 126
+of 224 against 160 / 132 / 125 (small dots and faces' eyes); Illustration's
+two 99.01 to 99.04%, and its card 186 / 154 / 134 against 187 / 148 / 138.
+Poster's card keeps 117 / 105 / 114 against 76 / 78 / 57, but on the three
+photos it is the 3–8 times the bytes that people see, and at normal size
+there is little to tell apart.
+
+So the guide turns it on for Logo and Line art only (`FINE_BY_DEFAULT` in
+`lib/guide.ts`) and leaves it off for Illustration, Outline art and Poster;
+Pixel art is never enlarged, and the switch is in every look as before. Set
+by the guide, it is `autoFine`, like `autoSmooth` and `autoGradients`:
+picking another look follows that look's default, until the switch is
+touched; the full app's own default stays off. Each look's card traces at the
+scale choosing it would, from one set of pixels per scale.

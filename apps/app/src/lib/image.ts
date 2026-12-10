@@ -38,7 +38,10 @@ const MAX_UPSCALE = 8
  * Fine detail: larger images traced at up to this many times their size. On a
  * painted 820 × 1162 poster, eyes, brows and mouths are 1 px lines that the
  * tracer drops as specks at native size and keeps at 2×, for about 2.5× the
- * time and 3× the file.
+ * time and 3× the file. Across eight images (Dec 2026) it took 3–4× the time
+ * and 2–3× the file in Logo and Illustration, Poster's 3–8×, and paid at
+ * normal size mostly in Line art and Logo: the guide turns it on for those
+ * only (lib/guide FINE_BY_DEFAULT).
  */
 const FINE_SCALE = 2
 /**

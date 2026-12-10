@@ -69,6 +69,8 @@ export type Settings = {
   aiUpscale: boolean
   /** Trace an image of 512 px or more at up to twice its size, so 1 px lines and small features survive. */
   fineDetail: boolean
+  /** `fineDetail` was set by the guide, not by hand: a new preset takes its own default (lib/guide `fineFor`). Off once the switch is touched. */
+  autoFine: boolean
   /** Line art, Centerline and Outline art: join a line's ends across small breaks before tracing (gaps.ts). */
   closeGaps: boolean
   /** Flat-art presets: take the blur out of a soft image before tracing, so it doesn't trace as a band round every shape. */
@@ -97,7 +99,7 @@ export type Preset = {
   id: PresetId
   label: string
   hint: string
-  defaults: Omit<Settings, 'preset' | 'merge' | 'removeBackground' | 'ignoreHoles' | 'aiUpscale' | 'fineDetail' | 'deblur' | 'smoothShading' | 'autoSmooth' | 'autoGradients' | 'keepOutlines' | 'grayscale' | 'recogniseText' | 'ownColors' | 'useOwnColors'>
+  defaults: Omit<Settings, 'preset' | 'merge' | 'removeBackground' | 'ignoreHoles' | 'aiUpscale' | 'fineDetail' | 'autoFine' | 'deblur' | 'smoothShading' | 'autoSmooth' | 'autoGradients' | 'keepOutlines' | 'grayscale' | 'recogniseText' | 'ownColors' | 'useOwnColors'>
 }
 
 /** The app's preset ids; Poster is the package's `poster`. */
@@ -134,7 +136,7 @@ export const PRESETS: Preset[] = [
 
 export const presetById = (id: PresetId) => PRESETS.find((p) => p.id === id)!
 
-export const settingsFor = (id: PresetId): Settings => ({ preset: id, ...presetById(id).defaults, merge: {}, removeBackground: false, ignoreHoles: false, aiUpscale: false, fineDetail: false, deblur: false, smoothShading: false, autoSmooth: true, autoGradients: true, keepOutlines: false, grayscale: false, recogniseText: false, ownColors: [], useOwnColors: false })
+export const settingsFor = (id: PresetId): Settings => ({ preset: id, ...presetById(id).defaults, merge: {}, removeBackground: false, ignoreHoles: false, aiUpscale: false, fineDetail: false, autoFine: false, deblur: false, smoothShading: false, autoSmooth: true, autoGradients: true, keepOutlines: false, grayscale: false, recogniseText: false, ownColors: [], useOwnColors: false })
 
 /** Presets that can close small gaps in their lines (gaps.ts). */
 export const closesGaps = (id: PresetId) => id === 'lineart' || id === 'centerline' || id === 'outline'
