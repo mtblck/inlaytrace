@@ -113,6 +113,18 @@ describe('TraceClient', () => {
     }
   })
 
+  it('copies the pixels only when a request starts, not while it waits (#370)', () => {
+    const c = new TraceClient()
+    const copies = () => (pixels.slice as ReturnType<typeof vi.fn>).mock.calls.length
+    const pixels = new Uint8ClampedArray(4)
+    pixels.slice = vi.fn(() => new Uint8ClampedArray(4))
+    void c.optimize('<svg/>') // keeps the worker busy
+    for (let k = 0; k < 5; k++) void c.trace(pixels, 1, 1, options)
+    expect(copies()).toBe(0)
+    made[0].reply({ type: 'optimized', id: 1, svg: '' })
+    expect(copies()).toBe(1)
+  })
+
   it('runs traces before optimizes', () => {
     const c = new TraceClient()
     void c.blur(px, 1, 1) // in flight

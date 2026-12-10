@@ -453,7 +453,9 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   }
 
   yield { stage: 'shapes', done: 0 }
-  const shapes: { subs: Subpath[]; fill: string; area: number; gradient?: Gradient }[] = []
+  // Each shape's path is written as it is made, so its outline's points can go (#370): 89,000 shapes' points
+  // were 400 MB of a 3200 px photo's trace as pixel art.
+  const shapes: { d: string; fill: string; area: number; gradient?: Gradient }[] = []
   const paint = (id: number) => ({ fill: colors[compLabel[id]], ...(gradientOf.has(compLabel[id]) ? { gradient: gradientOf.get(compLabel[id]) } : {}) })
   /** Paint order by outline area, largest first, so containers come before what they contain. */
   const byArea = () => {
@@ -511,14 +513,14 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
     }
     for (const id of order) {
       const set = new Set(under(id))
-      shapes.push({ subs: outline((r) => set.has(r), set).map((l) => l.sub), ...paint(id), area: own.get(id)! })
+      shapes.push({ d: serializePath(outline((r) => set.has(r), set).map((l) => l.sub)), ...paint(id), area: own.get(id)! })
     }
   } else if (!o.stacked) {
     // Cut out: each shape is its own region, holes and all, and tiles with its neighbors.
     for (const id of chainsOf.keys()) {
       if ((shapes.length & SHAPE_STEP) === SHAPE_STEP) yield { stage: 'shapes', done: 0.5 }
       const loops = outline((r) => r === id, [id])
-      if (loops.length) shapes.push({ subs: loops.map((l) => l.sub), ...paint(id), area: compArea[id] })
+      if (loops.length) shapes.push({ d: serializePath(loops.map((l) => l.sub)), ...paint(id), area: compArea[id] })
     }
   } else if (o.mode === 'palette' && !o.photo && !o.pixels) {
     // Flat art stacked: in front-to-back order, each shape whole (see layers.ts).
@@ -528,7 +530,7 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
       if (loops.length) loopsOf.set(id, loops)
     }
     const layered = layerShapes(loopsOf, comp, w, h, voidSeeds(comp, w, h))
-    layered.forEach(({ id, subs }, k) => shapes.push({ subs, ...paint(id), area: layered.length - k }))
+    layered.forEach(({ id, subs }, k) => shapes.push({ d: serializePath(subs), ...paint(id), area: layered.length - k }))
   } else {
     // Stacked: each shape also covers every neighbor painted after it, so each
     // shared edge is drawn once, by the later shape, over solid color. Two
@@ -554,19 +556,13 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
       const kept = loops.filter(
         (l) => l === outer || l.touchesVoid || [...l.across].some((r) => r !== VOID && rank.get(r)! < rank.get(id)!) || voids.some((p) => encloses(l.pts, p)),
       )
-      shapes.push({ subs: kept.map((l) => l.sub), ...paint(id), area: own.get(id)! })
+      shapes.push({ d: serializePath(kept.map((l) => l.sub)), ...paint(id), area: own.get(id)! })
     }
   }
   // Largest first: for stacked shapes that is containers before what they contain.
   shapes.sort((a, b) => b.area - a.area)
-  yield { stage: 'shapes', done: 0.9 }
-  const paths: InlayPath[] = []
-  for (const x of shapes) {
-    if ((paths.length & SHAPE_STEP) === SHAPE_STEP) yield { stage: 'shapes', done: 0.9 }
-    paths.push({ d: serializePath(x.subs), fill: x.fill, ...(x.gradient ? { gradient: x.gradient } : {}) })
-  }
   // Lines on top, over the seams of the shapes that meet under them.
-  return { width: w, height: h, paths: [...paths, ...lines] }
+  return { width: w, height: h, paths: [...shapes.map((x) => ({ d: x.d, fill: x.fill, ...(x.gradient ? { gradient: x.gradient } : {}) })), ...lines] }
 }
 
 /**

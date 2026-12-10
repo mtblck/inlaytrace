@@ -140,6 +140,7 @@ export function* shadingSteps(rgba: ArrayLike<number>, w: number, h: number, com
   }
   const out: Shading[] = []
   const failed = new Set<string>()
+  const dropped = new Uint8Array(regions)
   /** Fits each group of `find` among the regions `open`; the regions a gradient draws. */
   function* fit(find: (i: number) => number, open: (id: number) => boolean): Pauses<Set<number>> {
     const done = new Set<number>()
@@ -164,18 +165,31 @@ export function* shadingSteps(rgba: ArrayLike<number>, w: number, h: number, com
     }
     if (!fresh.size) return done
     for (let id = 0; id < regions; id++) root[id] = open(id) && fresh.has(find(id)) ? find(id) : -1
-    const inner = new Map<number, number[]>()
+    // Lists of pixel indices, one per group, in one typed array (#370): a 3200 px photo has millions.
+    // Counted first, then filled; each group's list, and the order the groups come in, are first-pixel order.
     const rootAt = (i: number) => (comp[i] >= 0 ? root[comp[i]] : -1)
+    const isInner = (i: number, r: number) => r >= 0 && rootAt(i - 1) === r && rootAt(i + 1) === r && rootAt(i - w) === r && rootAt(i + w) === r
+    const size = new Int32Array(regions)
+    const order: number[] = []
     for (let y = 1; y < h - 1; y++, yield)
       for (let x = 1; x < w - 1; x++) {
         const i = y * w + x
         const r = rootAt(i)
-        if (r < 0 || rootAt(i - 1) !== r || rootAt(i + 1) !== r || rootAt(i - w) !== r || rootAt(i + w) !== r) continue
-        const list = inner.get(r)
-        if (list) list.push(i)
-        else inner.set(r, [i])
+        if (!isInner(i, r)) continue
+        if (!size[r]++) order.push(r)
       }
-    for (const [r, all] of inner) {
+    const start = new Int32Array(regions + 1)
+    for (let r = 0; r < regions; r++) start[r + 1] = start[r] + size[r]
+    const lists = new Int32Array(start[regions])
+    const at = start.slice(0, regions)
+    for (let y = 1; y < h - 1; y++, yield)
+      for (let x = 1; x < w - 1; x++) {
+        const i = y * w + x
+        const r = rootAt(i)
+        if (isInner(i, r)) lists[at[r]++] = i
+      }
+    for (const r of order) {
+      const all = lists.subarray(start[r], start[r + 1])
       yield
       if (all.length < MIN_AREA) continue
       // A large shade is fitted on an even sample of its pixels. A band the gradient draws worse than its own
@@ -209,7 +223,12 @@ export function* shadingSteps(rgba: ArrayLike<number>, w: number, h: number, com
           left += among.reduce((t, id) => t + (worse.has(id) ? 1 : 0), 0) / among.length
           if (left > LEFT_SHARE) return false
           members = members.filter((id) => !worse.has(id))
-          pixels = pixels.filter((i) => !worse.has(comp[i]))
+          // In place, by a mask over the regions: a Set looked up per pixel took seconds on a 3200 px photo.
+          for (const id of worse) dropped[id] = 1
+          let kept = 0
+          for (let k = 0; k < pixels.length; k++) if (!dropped[comp[pixels[k]]]) pixels[kept++] = pixels[k]
+          for (const id of worse) dropped[id] = 0
+          pixels = pixels.subarray(0, kept)
           return true
         }
         // Most groups in a photo are no gradient at all, and a quarter of the pixels says so at a quarter of the cost.

@@ -212,7 +212,7 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   const strength = o.smoothShading ? SIGMA_COLOR : unasked ? UNASKED : 0
   const given = px
   if (strength) {
-    px = yield* within('palette', 0, smoothed(px, width, height, lines, strength))
+    px = yield* within('palette', 0, smoothed(px, width, height, lines, strength, `${width}x${height}:${hashOf(image.data)}`))
     stage('smoothed', px, null)
   }
   yield { stage: 'palette', done: 0.5 }
@@ -273,16 +273,19 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
 
 /**
  * `smoothShading`, remembering its last answer for the same reason `deblurred` does: it costs a second or two per megapixel,
- * and the app traces the same pixels again on every slider change.
+ * and the app traces the same pixels again on every slider change. Only answers for the image being traced (`image`, the
+ * image as given, before deblurring or outlines change it) are kept: another image's are let go before this one is
+ * smoothed (#370), each a full copy of the pixels (41 MB at 3200 × 3200).
  */
-const lastSmoothed: { key: string; out: Uint8ClampedArray }[] = []
-function* smoothed(px: ArrayLike<number>, width: number, height: number, keep: Uint8Array | undefined, strength: number): Pauses<Uint8ClampedArray> {
+const lastSmoothed: { image: string; key: string; out: Uint8ClampedArray }[] = []
+function* smoothed(px: ArrayLike<number>, width: number, height: number, keep: Uint8Array | undefined, strength: number, image: string): Pauses<Uint8ClampedArray> {
   const key = `${width}x${height}@${strength}:${hashOf(px)}:${keep ? hashOf(keep) : ''}`
   const found = lastSmoothed.find((s) => s.key === key)
   if (found) return found.out
+  for (let k = lastSmoothed.length - 1; k >= 0; k--) if (lastSmoothed[k]!.image !== image) lastSmoothed.splice(k, 1)
   const out = yield* smoothSteps(px, width, height, keep, strength)
   // The last two are kept, so switching between half strength and full on the same image doesn't smooth it again.
-  lastSmoothed.unshift({ key, out })
+  lastSmoothed.unshift({ image, key, out })
   lastSmoothed.length = Math.min(lastSmoothed.length, 2)
   return out
 }
@@ -311,7 +314,8 @@ function hashOf(px: ArrayLike<number>) {
  * again on every slider change (and the target-size search many times), and
  * deblurring costs seconds where the trace costs a fraction of that. Keyed by
  * two hashes of every byte, which take milliseconds; so the last deblurred
- * image stays in memory until another replaces it. As steps: a first one
+ * image stays in memory until another is deblurred, and is let go before that
+ * one starts (#370), not after. As steps: a first one
  * before it starts, then one at each of `deblurSteps`' pauses; a single one
  * when the answer was remembered.
  */
@@ -322,6 +326,7 @@ function* deblurred(px: ArrayLike<number>, width: number, height: number, scale:
     yield { stage: 'deblur', done: 1 }
     return lastDeblurred.out
   }
+  lastDeblurred = null
   yield { stage: 'deblur', done: 0 }
   const steps = deblurSteps(px, width, height, undefined, scale)
   for (let pauses = 1; ; pauses++) {

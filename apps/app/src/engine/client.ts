@@ -18,7 +18,11 @@ import type { Settings, TraceOptions } from './presets'
 import type { WorkerRequest, WorkerResponse } from './worker'
 
 type Channel = 'trace' | 'optimize' | 'symmetry' | 'blur' | 'candidate' | 'sticker'
-/** A request not yet sent, and how to make its message. */
+/**
+ * A request not yet sent. Its message is made when it starts (`make`), so pixels
+ * are copied only for the requests the worker actually runs, not for each one
+ * a slider drag supersedes while it waits (#370).
+ */
 type Pending = { channel: Channel; id: number; make: () => WorkerRequest; resolve: (r: WorkerResponse | null) => void; stopped?: boolean }
 
 /** How long a stopped request may keep its worker busy before the worker is replaced, in ms. */
@@ -69,28 +73,24 @@ export class TraceClient {
     this.pump()
   }
 
+  /** Copied when the trace starts: the caller keeps its pixels for the next trace, and mustn't change them meanwhile. */
   trace(rgba: Uint8ClampedArray, width: number, height: number, options: TraceOptions) {
-    // Copy rather than transfer: the caller keeps its pixels for the next trace.
-    const buffer = rgba.slice().buffer
-    return this.send('trace', (id) => ({ type: 'trace', id, rgba: buffer, width, height, options }))
+    return this.send('trace', (id) => ({ type: 'trace', id, rgba: rgba.slice().buffer, width, height, options }))
   }
 
   /** Look for mirror and rotational symmetry in the pixels the trace uses. */
   symmetry(rgba: Uint8ClampedArray, width: number, height: number) {
-    const buffer = rgba.slice().buffer
-    return this.send('symmetry', (id) => ({ type: 'symmetry', id, rgba: buffer, width, height }))
+    return this.send('symmetry', (id) => ({ type: 'symmetry', id, rgba: rgba.slice().buffer, width, height }))
   }
 
   /** How soft the image's edges are (`edgeBlur`), for the Remove blur hint. */
   blur(rgba: Uint8ClampedArray, width: number, height: number) {
-    const buffer = rgba.slice().buffer
-    return this.send('blur', (id) => ({ type: 'blur', id, rgba: buffer, width, height }))
+    return this.send('blur', (id) => ({ type: 'blur', id, rgba: rgba.slice().buffer, width, height }))
   }
 
   /** Trace one target-size candidate and measure it: exported bytes, error, fills (see `TracePool.fitSize`). */
   candidate(rgba: Uint8ClampedArray, width: number, height: number, settings: Settings, scale = 1) {
-    const buffer = rgba.slice().buffer
-    return this.send('candidate', (id) => ({ type: 'candidate', id, rgba: buffer, width, height, settings, scale }))
+    return this.send('candidate', (id) => ({ type: 'candidate', id, rgba: rgba.slice().buffer, width, height, settings, scale }))
   }
 
   /** A sticker's backing for the shapes as drawn (inlaytrace's `sticker`). */

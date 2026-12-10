@@ -1921,3 +1921,34 @@ running (or any trace a symmetry search), resolves the stale request with null
 at once, and starts the newer one when the worker says it has stopped. A worker
 that hasn't within 500 ms (`STOP_GRACE`) is replaced, which costs its cached
 smoothing and deblurring, so that is the fallback, not the way.
+
+**Memory at the 3200 px cap (Dec 2026, #370).** Peak RSS in Node 22, this
+sandbox, three runs each, on a 3200 × 2133 enlargement of
+`scripts/fixtures/photos/coffee.jpg` and `scripts/fixtures/painted.svg` drawn
+3200 px square:
+
+| Trace | Before | After |
+| --- | --- | --- |
+| Poster, photo | 813–913 MB | 474–536 MB |
+| Illustration, photo | 1,121–1,270 MB | 651–676 MB |
+| Pixel, photo (89,411 paths, 19 MB of SVG) | 1,075–1,113 MB | 1,112–1,174 MB |
+| Illustration, drawing | 740–842 MB | 856–861 MB |
+
+Most of it was finding soft shading: each group of regions it tried kept its
+inner pixels' indices as a `number[]`, millions of them on a photo, and a band
+left out of a group was filtered out per pixel through a `Set` (4.8 s of the
+trace). They are now counted first and written into one `Int32Array`, in the
+same order, and a band is dropped in place by a mask over the regions, which
+also took Illustration on the photo from 34–39 s to 29–32 s. Pixel and the drawing are unchanged within
+the noise: their peak is the shapes' outlines and the labels, made and
+dropped faster than the collector returns them, and how much of that RSS
+shows depends on when it runs. Pixel writes each shape's path as it builds it
+now, so its points can go sooner. Between traces, the smoothing and
+deblurring kept for the next trace of the same image (each a full copy of the
+pixels, 27 MB here, 41 MB at 3200 × 3200) are let go before another image is
+worked on, not after: tracing a second photo with both on left 113 MB held
+instead of 138. And the app copies the pixels for a request when it starts,
+not when it is asked for, so a slider drag no longer copies the image for each
+request it replaces before the worker gets to it. A worker tracing at the cap
+still needs about half a gigabyte, a gigabyte for Pixel on a photo, so the
+pool's cap of four (and one per 2 GB of `deviceMemory`) stays.
