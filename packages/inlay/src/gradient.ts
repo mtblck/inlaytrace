@@ -19,6 +19,7 @@
  * between a few stops, as few as fit, placed where the colour turns.
  */
 import { hexToRgb, oklab, toHex, type Rgb } from './palette'
+import { findRoot } from './bulk'
 
 export type GradientStop = { offset: number; color: string }
 /** Coordinates in the trace's pixels (gradientUnits="userSpaceOnUse"). */
@@ -121,7 +122,7 @@ export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: In
   // gradient draws falls back to narrower ones, down to the groups the mean alone makes.
   const links = (share: number, open: (id: number) => boolean = () => true) => {
     const parent = Array.from({ length: regions }, (_, i) => i)
-    const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])))
+    const find = (i: number) => findRoot(parent, i)
     for (const [key, n] of count) {
       const a = Math.floor(key / regions)
       const b = key % regions
@@ -372,7 +373,7 @@ export function faintShades(rgba: ArrayLike<number>, w: number, h: number, comp:
   const into = new Int32Array(regions).fill(-1)
   const labs = rgbs.map((c) => (c ? oklab(c) : null))
   const parent = Array.from({ length: regions }, (_, i) => i)
-  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])))
+  const find = (i: number) => findRoot(parent, i)
   const d = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
   const close = (a: number, b: number) => {
     const la = labelOf(a)

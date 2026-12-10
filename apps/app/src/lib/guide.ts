@@ -5,7 +5,7 @@
  * moving to the full app.
  */
 import { maxTraceEdge, presetById, settingsFor, smoothingFor, type PresetId, type Settings } from '../engine/presets'
-import { inColor, UPSCALE_BELOW } from './image'
+import { fineCap, inColor, UPSCALE_BELOW } from './image'
 
 export type Look = { id: PresetId; title: string; hint: string }
 
@@ -106,7 +106,7 @@ export function chosenInk(s: Settings): Choice<number | 'auto'> | null {
  * artwork, since a beginner won't know to look for it. Each is a no-op where it
  * doesn't apply (Remove blur and Keep painted outlines outside the color looks,
  * text outside the looks that set it), so they carry across looks as they are.
- * Trace at 2× applies from 512 px up to the trace's size cap; below 512 px the
+ * Trace at 2× applies from 512 px up to the raised size cap (FINE_EDGE); below 512 px the
  * AI upscale does that job.
  */
 export function bestSettings(longEdge: number): Pick<Settings, 'deblur' | 'keepOutlines' | 'recogniseText' | 'aiUpscale' | 'fineDetail'> {
@@ -115,7 +115,7 @@ export function bestSettings(longEdge: number): Pick<Settings, 'deblur' | 'keepO
     keepOutlines: true,
     recogniseText: true,
     aiUpscale: longEdge < UPSCALE_BELOW,
-    fineDetail: longEdge >= UPSCALE_BELOW && longEdge < maxTraceEdge('logo'),
+    fineDetail: longEdge >= UPSCALE_BELOW && longEdge < fineCap(maxTraceEdge('logo')),
   }
 }
 

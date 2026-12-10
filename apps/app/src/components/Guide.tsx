@@ -633,7 +633,7 @@ function TidyStep(props: Props & { startedOn: { current: string | null } }) {
       label="Trace at 2× for fine detail"
       hint={
         props.finer === 'large'
-          ? 'Not for this image: tracing tops out at 2048 px, and it’s that size or larger already.'
+          ? 'Not for this image: it’s already traced at the largest size.'
           : props.finer === 'small'
             ? 'Not for this image: one under 512 px is enlarged before tracing as it is.'
             : 'Keeps thin lines and small features that would trace as specks. Slower, and a larger file.'

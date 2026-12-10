@@ -77,8 +77,8 @@ The look it starts on is marked for the job (*Best for a plotter*) instead of
    *Ignore holes* under it once it's on (see
    [Presets and settings](presets-and-settings.md#prepare)). Every look but
    Pixel art also shows *Trace at 2× for fine detail*; it is switched off,
-   with a note saying why, for an image of 2048 px or more (tracing tops out
-   there) or under 512 px (enlarged anyway). While a change re-traces, what's
+   with a note saying why, for an image of 3200 px or more (tracing tops out
+   there with it) or under 512 px (enlarged anyway). While a change re-traces, what's
    running shows beside the *Tidy it up* heading.
 
    *Lines only* starts on for an image in color, so Black lines and
@@ -91,7 +91,7 @@ The look it starts on is marked for the job (*Best for a plotter*) instead of
    An image opened in the guide starts on whatever makes the best artwork,
    and each can be turned off: **Upscale 4× with AI** for an image under
    512 px (every look but Pixel art), **Trace at 2× for fine detail** for one
-   from 512 px up to 2048 px, and **Remove blur** and **Keep painted outlines**
+   from 512 px up to 3200 px, and **Remove blur** and **Keep painted outlines**
    for Flat colors, Smooth colors and Colors with outlines (Remove blur leaves a
    sharp image as it is). **Set text in a font** comes on as you reach Tidy up:
    it's the full app's Recognize text, so lettering is read and redrawn in the

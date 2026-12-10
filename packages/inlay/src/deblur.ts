@@ -41,6 +41,7 @@
  *   an orange or blue rim that no blurred step explains.
  */
 import { hypot2, hypot3 } from './hypot'
+import { pushAll } from './bulk'
 
 /** Below this measured blur (px), an image is left as it is. */
 export const SOFT_EDGES = 1.5
@@ -1522,7 +1523,7 @@ function boundaries(lab: Uint8Array, w: number, h: number, sigma: Float32Array):
       made.push({ xs: x, ys: y, nx, ny, a: e.a, b: e.b, cut: true })
     }
     for (let i = 0; i < made.length; i++) if (ends[i + 1]) made[i]!.next = made[(i + 1) % made.length]
-    parts.push(...made)
+    pushAll(parts, made)
   }
   for (const part of parts) {
     const { xs, ys, nx, ny, cut } = part
