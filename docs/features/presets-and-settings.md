@@ -191,9 +191,10 @@ at most, are closed, so dashed lines and gaps drawn on purpose stay open; turn
 it off to keep every gap as drawn.
 
 **Ignore specks** (0–32 px): regions smaller than this many pixels squared merge
-into their surroundings. Raise it for noisy scans or JPEG speckle. It is in the
-image's own pixels, so with *Fine detail* (which enlarges a small image) it
-clears the same specks. A small mark that clearly stands out from the one color
+into their surroundings. Raise it for noisy scans or JPEG speckle. In Logo and
+Illustration it is in the image's own pixels, so with *Fine detail* (which
+enlarges a small image) it clears the same specks; in Poster and Line art it is
+in the pixels traced. A small mark that clearly stands out from the one color
 around it (a dot, the eye in a small face, a hairline, a leaf's vein) is kept
 when it is as long as this, or, a dot, from a sixteenth of its area; a hairline
 thinner than a pixel is joined up first, so it is not cleaned away in dashes.

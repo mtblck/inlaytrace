@@ -886,15 +886,18 @@ spur or a speck. Three changes, measured one at a time:
 
 - `standsOut`: a small piece is a mark when everything `REACH` (2) pixels out
   is one color (or its own, a next dash) and its most different pixel is
-  further from those pixels' mean than 0.06 OKLab and 4 times their spread. A
-  JPEG's strays lie by an edge, where that far out is another color, or in a
-  fill whose noise they are. In a JPEG the step is 0.15: at 0.06 the
+  further from those pixels' mean than 0.04 OKLab and 4 times their spread
+  (0.06 at first; a leaf's veins blurred by a 2× enlargement measure 0.049 to
+  0.055). A JPEG's strays lie by an edge, where that far out is another
+  color, or in a fill whose noise they are. In a JPEG the step is 0.15: at 0.06 the
   benchmark's badge kept eleven 2 × 2 specks of chroma in its dark navy (24
   nodes, 0.01 points worse); from 0.15 none, and the card's JPEGs keep as
   many features as at 0.08. `despur` leaves such a piece, `mergeSlivers`
   keeps one of up to 64 px, and `mergeSpecks` keeps one as long as a speck is
   wide (`speckle`), or a dot whose area, each pixel near it counted for its
   share of the mark's color, is a sixteenth of a speck's (1.5 px at least).
+  Both are measured at the size the mark is traced at, not grown with the
+  enlargement (below), so enlarging never loses a mark.
   Raising Speckle still clears dust and lettering (the outline test's gray
   letters go at 30). At a thirty-second, Logo's card keeps 156 / 111 / 113
   instead of 135 / 99 / 99 (2 px dots and the eyes of 17 px faces), the
@@ -924,31 +927,41 @@ from each edge, under the 99% a JPEG is told by, and 99.3% three pixels in,
 so a pixel is inside there when it is the same color 1 + 1.5 × (scale − 1)
 pixels each way (rounded up).
 
+Only for flat art, though. Grown 2×, Poster's card lost 31 of 336
+features (photos keep a spot by its size, so a doubled speck size took
+them), and the benchmark's lemon line art 0.24 points (97.96 to 97.72, thin
+≤4 82.5 to 79.8: ink has no stand-out gate). Both keep their sizes in the
+pixels traced, as before; so does Centerline's speck size.
+
 Features kept of 224 on the card, png / q72 / q45, and the benchmark's mean
 (all / thin ≤4 / thin ≤2, nodes):
 
 | | Logo | Illustration | Poster | Benchmark |
 |---|---|---|---|---|
 | 1×, before | 88 / 76 / 76 | 107 / 84 / 85 | 67 / 73 / 56 | 98.83 / 74.1 / 65.7, 1,007 |
-| 1×, after | 135 / 99 / 99 | 165 / 118 / 118 | 76 / 78 / 57 | 98.83 / 74.1 / 65.7, 1,007 |
+| 1×, after | 137 / 99 / 99 | 169 / 119 / 118 | 76 / 78 / 57 | 98.83 / 74.1 / 65.7, 1,007 |
 | 2×, before | 144 / 120 / 113 | 159 / 130 / 123 | 113 / 105 / 113 | 98.92 / 74.3 / 66.0, 3,243 |
-| 2×, after | 126 / 103 / 98 | 155 / 122 / 120 | 90 / 80 / 98 | 99.00 / 75.2 / 67.8, 2,043 |
+| 2×, after | 165 / 123 / 111 | 167 / 124 / 120 | 117 / 105 / 113 | 99.03 / 75.6 / 68.3, 2,117 |
 
 `npm run score` is unchanged to the pixel, and so is the benchmark at 1×
 (the gate is 0.15 in a JPEG, and the benchmark's inputs are JPEGs). At 2×
 the benchmark now keeps fewer JPEG specks: the badge 3,075 to 878 nodes and
-98.34 to 98.78; line art (lemon) loses 97.96 to 97.72, its speck size
-doubled, with no stand-out gate on ink. The card at 2× keeps less than it
-did, because its sizes no longer halve against the picture; Illustration at
-1× now keeps more than it did at 2× on the PNG (165 against 159), and Logo
-nearly as many (135 against 144: the dots under its floor).
+98.34 to 98.78, and the lemon is as it was (97.96). With the marks' floors
+grown with the enlargement (the first try), the card at 2× kept less than at
+1× (Logo 126 / 103 / 98, Poster 90 / 80 / 98). Now 2× keeps more than 1×
+everywhere but Illustration's PNG (167 against 169: Chromium's enlargement
+blurs its 0.75 px lines and smallest text below what the score counts, before
+the clean-up), and more than before on Logo and Poster; Illustration's JPEGs
+keep 6 and 3 fewer than before, and Logo's q45 2 fewer. A noise factor of 3
+instead of 4 brings those to 126 / 123 and 115, but adds 26 to 35 paths to
+the card's JPEGs at 1× for 1 to 3 features: left at 4.
 
 Is 2× fine detail still needed (#362)? At 1× the card's Illustration PNG
-takes 1.0 s and 61 KB, at 2× 2.7 s and 74 KB, for 10 fewer features; the
-benchmark at 2× matches 0.17 points better (still life 98.63 against 98.51)
-for twice the nodes and 2.3 times the bytes (77 KB against 34 a drawing),
+takes 1.4 s, at 2× 3.1 s, for 2 fewer features (Logo's: 2.7 s for 28 more); the
+benchmark at 2× matches 0.20 points better (still life 98.63 against 98.51)
+for twice the nodes and 2.4 times the bytes (80 KB against 34 a drawing),
 in 3 to 4 times the time (still life 14.6 s against 4.2). Left on: what it
-still buys is the benchmark's soft JPEG edges, not small marks. Still lost
+still buys is the benchmark's soft JPEG edges, and Logo's smallest dots. Still lost
 at 1×: Logo's dots under 4 px of area and the eyes of 17 px faces (its
 floor), a 0.8 px brow beside an eye (the eye is in its ring), white text on
 green under 12 px (labelling), and lines a JPEG's smoothing takes out first
