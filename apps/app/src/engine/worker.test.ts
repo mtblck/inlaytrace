@@ -4,13 +4,24 @@ import type { WorkerRequest, WorkerResponse } from './worker'
 
 // The trace, stubbed: it runs until the test finishes it, or until its signal aborts, when it rejects as
 // traceAsync does at its next pause.
-const traces: { signal?: AbortSignal; finish: () => void }[] = []
+const traces: { signal?: AbortSignal; finish: () => void; fail: (e: Error) => void }[] = []
+const aborted = () => Object.assign(new Error('The trace was aborted.'), { name: 'AbortError' })
 vi.mock('./run', () => ({
   runTraceAsync: (_px: Uint8Array, _w: number, _h: number, _o: unknown, signal?: AbortSignal) =>
     new Promise((resolve, reject) => {
       const finish = () => resolve({ svg: '<svg/>', smoothed: false, shaded: false })
-      signal?.addEventListener('abort', () => reject(Object.assign(new Error('The trace was aborted.'), { name: 'AbortError' })))
-      traces.push({ signal, finish })
+      signal?.addEventListener('abort', () => reject(aborted()))
+      traces.push({ signal, finish, fail: reject })
+    }),
+}))
+// The symmetry search, stubbed the same way.
+const searches: { signal?: AbortSignal; finish: () => void }[] = []
+vi.mock('inlaytrace', async (actual) => ({
+  ...(await actual<typeof import('inlaytrace')>()),
+  detectSymmetryAsync: (_px: Uint8Array, _w: number, _h: number, o?: { signal?: AbortSignal }) =>
+    new Promise((resolve, reject) => {
+      o?.signal?.addEventListener('abort', () => reject(aborted()))
+      searches.push({ signal: o?.signal, finish: () => resolve([]) })
     }),
 }))
 
@@ -27,6 +38,7 @@ beforeAll(async () => {
 afterAll(() => vi.unstubAllGlobals())
 beforeEach(() => {
   traces.length = 0
+  searches.length = 0
   scope.postMessage.mockClear()
 })
 
@@ -63,5 +75,41 @@ describe('the worker stops a trace on cancel (#371)', () => {
     traces[1].finish()
     await second
     expect(posted().filter((m) => m.type !== 'started')).toEqual([{ type: 'cancelled', id: 3 }, expect.objectContaining({ type: 'traced', id: 4 })])
+  })
+})
+
+describe('the worker answers symmetry and errors', () => {
+  const symmetry = (id: number): WorkerRequest => ({ type: 'symmetry', id, rgba: new ArrayBuffer(4), width: 1, height: 1 })
+
+  it('stops a symmetry search on cancel, as a new trace asks (#371)', async () => {
+    const done = send(symmetry(5))
+    expect(searches).toHaveLength(1)
+    await send({ type: 'cancel', id: 5 })
+    expect(searches[0].signal?.aborted).toBe(true)
+    await done
+    expect(posted()).toEqual([
+      { type: 'started', id: 5 },
+      { type: 'cancelled', id: 5 },
+    ])
+  })
+
+  it('posts what a symmetry search found', async () => {
+    const done = send(symmetry(6))
+    searches[0].finish()
+    await done
+    expect(posted()).toEqual([
+      { type: 'started', id: 6 },
+      { type: 'symmetry', id: 6, found: [] },
+    ])
+  })
+
+  it('posts an error, not cancelled, for a trace that throws', async () => {
+    const done = send(trace(7))
+    traces[0].fail(new Error('That image is too large.'))
+    await done
+    expect(posted()).toEqual([
+      { type: 'started', id: 7 },
+      { type: 'error', id: 7, message: 'That image is too large.' },
+    ])
   })
 })
