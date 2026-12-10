@@ -73,7 +73,7 @@ PNGs need nothing else. For JPEG, WebP, GIF or TIFF, install
 | `pixel` | Pixel art: exact colors, no clean-up of lone pixels, no curve fitting; every boundary is its pixel staircase. |
 
 Any option overrides the preset: `colors`, `palette` (your own colors, as
-`#rrggbb`), `merge` (`{ '#from': '#into' }`), `speckle`, `tolerance`,
+`#rrggbb`, or `#rgb`; anything else throws), `merge` (`{ '#from': '#into' }`), `speckle`, `tolerance`,
 `cornerAngle`, `layers`, `shapes`, `strokes`, `gradients`, `closeGaps`,
 `threshold`, `invert`, `linesOnly`, `strokeWidth`, `deblur`, `smoothShading`, `keepOutlines`, `grayscale` and
 `scale`. [Options](https://github.com/mtblck/inlaytrace/blob/main/docs/package/options.md)
@@ -106,6 +106,8 @@ says what each does.
 2. **Clean up**: a pixel whose neighbors nearly all disagree joins them;
    regions smaller than `speckle`² merge into their surroundings, unless they
    stand out clearly from the one color around them (a dot, a hairline).
+   In Logo and Illustration, lines thinner than a pixel are then found from
+   how much they change the pixels they cross and drawn at their measured width.
 3. **Walk the cracks** between differently labeled pixels. Where three regions
    meet is a junction; each boundary between junctions is one chain, with one
    region on either side.

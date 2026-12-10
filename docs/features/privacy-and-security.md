@@ -19,7 +19,7 @@ on any page opts a browser out. The
 [privacy policy](https://inlaytrace.com/privacy/) lists what each records.
 
 There are no accounts and nothing to buy. The *Support* button in the header
-is a plain link to Ko-fi, for anyone who wants to leave a tip; it opens in a
+opens a menu with two links, *Tip on Ko-fi* and *Star on GitHub*; each opens in a
 new tab and the app sends nothing with it.
 
 The optional AI steps (*Remove the background*, *Upscale 4× with AI*,

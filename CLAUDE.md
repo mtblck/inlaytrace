@@ -56,7 +56,7 @@ Marking it ready also triggers the Claude review workflow.
   `/app/` (Vite `base`, built to the root's `dist/app`). The old `/tools/img-to-svg/(.*)` must keep
   redirecting (308, absolute) to `https://inlaytrace.com/app/$1`; `hosting:check` guards it, and
   mb-portfolio redirects mattblack.space's copy of that path the same way.
-- **Three CSPs** in `vercel.json`, scoped not to overlap: the app's needs `worker-src 'self'` and must *not* allow
+- **Three CSPs** in `vercel.json`, scoped not to overlap: the app's needs `worker-src 'self' blob:` and must *not* allow
   `'wasm-unsafe-eval'`; the AI worker (`/app/assets/prep-*.js`, ONNX Runtime) gets the app's plus `'wasm-unsafe-eval'`;
   the site's allows it for Pagefind and lists a sha256 per Starlight inline script. No page allows Paddle. `hosting:check` guards all three, and the build's
   `--dist` pass names any new hash to add. `npm run preview` is `scripts/serve.mjs`, which mimics Vercel.
@@ -64,7 +64,7 @@ Marking it ready also triggers the Claude review workflow.
   until a geometric edit detaches it, then settings changes must confirm. paper.js is
   lazy-loaded for Mirror and Combine (boolean ops) only; keep it out of the main chunk.
 - **Free, with a tip button (ADR 0004).** No accounts, pricing or paid UI anywhere; the `tipjar` package (Matt's, on npm) links
-  to Ko-fi from the app's header (`components/Support.tsx`) and floats on the site's pages (`Page.astro`).
+  opens a menu (Ko-fi, the GitHub repo) from the app's header (`components/Support.tsx`) and floats on the site's pages (`Page.astro`).
 - **HD mode (paid, shelved Nov 2026, `docs/hd-mode.md`):** the server side is dormant: `server/api.ts` answers 410 to everything but
   keepalive and the Paddle webhook unless `PAID_FEATURES=on`. Supabase project `hjmhsrxagrquqgtfzyfx` holds accounts and the
   credit ledger (`supabase/migrations/`), reached only from `/api` with the service-role key; Paddle sells credit packs.
