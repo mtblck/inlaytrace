@@ -21,9 +21,9 @@ to Trace mode deselects and puts the tool back to Select.
   marquee: it selects every shape it touches, any of whose nodes or edges it
   covers, as in Illustrator and Figma. Hold ⌘/Ctrl as you let go to take only
   shapes wholly inside it (the box draws solid instead of dashed). ⇧ adds to
-  the selection, ⌥ removes from it. Traced shapes tile, so the shape around a
-  hole shares its edge with what's in the hole: a marquee that sweeps up a whole
-  speck on the sand takes the speck but not the sand. Reach into the sand's own
+  the selection, ⌥ removes from it. A traced shape runs on whole under what is
+  painted on it, so a marquee that sweeps up a whole speck on the sand takes the
+  speck but not the sand. Reach into the sand's own
   edge and it comes too. ⌘/Ctrl + A selects every shape.
 - **Drag a selected shape** to move the selection. ⇧ keeps the move to one
   axis. Pressing one shape of several and letting go without dragging selects
@@ -68,9 +68,10 @@ With shapes selected, *Arrange* in the Edit panel:
   another far away select together when the file was opened again.
 - **Forward** and **Back** (⌘] and ⌘[) move the selection one step up or down
   the paint order, past one shape or one whole group; **To front** and **To
-  back** (⇧⌘] and ⇧⌘[) move it to the top or bottom. In cut-out traces shapes
-  don't overlap, so order only shows once shapes are moved onto each other;
-  in stacked ones (Shapes set to *Stacked*) it decides what's on top.
+  back** (⇧⌘] and ⇧⌘[) move it to the top or bottom. In cut-out traces a
+  shape painted on another runs on whole under it, so sending the top one back
+  hides it; side by side, order only shows once shapes are moved onto each
+  other. In stacked ones (Shapes set to *Stacked*) it decides what's on top.
 
 Both are shape edits: one undo step each, and they detach the drawing from
 the trace like any other.
@@ -281,7 +282,8 @@ hundreds of handles don't bury its nodes.
 ### Shared edges
 
 Inlay traces each boundary between two colors once, so neighboring shapes
-share the very same edge, and they tile with no gap. Editing keeps it that
+share the very same edge, and they meet with no gap (a shape painted on
+another has the edge to itself: the one beneath runs on under it). Editing keeps it that
 way: moving a node or bending a handle on a shared edge moves the neighbor's
 copy too, and a node where three shapes meet moves in all three. Smooth,
 Sharpen, Delete and the arrow keys follow the same rule. Locked shapes keep their edge.

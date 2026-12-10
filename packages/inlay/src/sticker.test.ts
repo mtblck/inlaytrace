@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { InlayResult } from './inlay'
 import { parsePath } from './path'
 import { sticker, stickerSvg } from './sticker'
+import { trace } from './presets'
 
 /** Every node of the path (curves stay inside their handles, and these are sampled densely enough by their nodes and handles). */
 function bounds(d: string) {
@@ -157,5 +158,31 @@ describe('sticker', () => {
     expect(svg).toMatch(/^<svg [^>]*viewBox="(-?[\d.]+ ){3}[\d.]+">\n<path id="sticker-backing" d="[^"]+" fill="#000000"\/>\n<path d="M50 50/)
     expect(svg).toMatch(/<path id="cut-line" [^>]*fill="none"[^>]*\/>\n<\/svg>\n$/)
     expect(svg).not.toContain('#f3ede1')
+  })
+
+  it('keeps a shape written across the drawing that only shows in part of it', () => {
+    // Sky above, ground below, as a cut-out trace writes them: the ground is painted on the sky, so the
+    // sky's path runs whole under it and spans the drawing, though only its top half shows.
+    // Which shapes are art doesn't depend on the backing's shape: a rectangle backing skips the contour's
+    // mask and trace, which on a slow CI runner took longer than the test timeout for four 200 px scenes.
+    const box = { shape: 'rectangle' as const }
+    const scene: InlayResult = { width: 200, height: 200, paths: [{ d: rect(0, 0, 200, 200), fill: '#8ecae6' }, { d: rect(0, 100, 200, 200), fill: '#588157' }] }
+    expect(sticker(scene, box).art.map((p) => p.fill)).toEqual(['#8ecae6', '#588157'])
+    // The ground raised (an edit): less of the sky shows, and it is still not the background.
+    expect(sticker({ ...scene, paths: [scene.paths[0]!, { d: rect(0, 60, 200, 200), fill: '#588157' }] }, box).art).toHaveLength(2)
+    // Cut back to a band in the middle: now the sky shows across the drawing round it, and is its background.
+    expect(sticker({ ...scene, paths: [scene.paths[0]!, { d: rect(0, 100, 200, 190), fill: '#588157' }] }, box).art).toHaveLength(1)
+    // A frame that shows round the art all the way is the background, however much is painted on it.
+    expect(sticker({ ...scene, paths: [scene.paths[0]!, { d: rect(20, 20, 180, 180), fill: '#588157' }] }, box).art.map((p) => p.fill)).toEqual(['#588157'])
+  })
+
+  it('keeps the sky of a traced scene', () => {
+    const w = 40
+    const h = 40
+    const rgba = new Uint8ClampedArray(w * h * 4)
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) rgba.set(y < 18 ? [142, 202, 230, 255] : [88, 129, 87, 255], (y * w + x) * 4)
+    const r = trace({ data: rgba, width: w, height: h }, { preset: 'logo' })
+    expect(r.paths).toHaveLength(2)
+    expect(sticker(r).art).toHaveLength(2)
   })
 })

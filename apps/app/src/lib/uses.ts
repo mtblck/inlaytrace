@@ -36,6 +36,14 @@ export type Use = {
  * Gradients off where a look has them on, and Logo and Poster told not to turn them on for a shaded image.
  */
 const tidier = (preset: PresetId): Partial<Settings> => ({ speckle: speckChoices(preset)[2].value, gradients: false, autoGradients: false })
+/**
+ * Tiled shapes for a machine that cuts or draws each shape's outline. Cut out, a shape runs on whole under the
+ * shapes painted on it, so its outline is the outer edge of all of them: its piece would take in theirs, and the
+ * beam or pen would go round their edges again. Tiled, each shape is just what shows of it, and the pieces fit
+ * together side by side. Only the looks that offer Tiled (Logo, Illustration, Outline art): a photo's shapes
+ * tile already, and line art and centerline are one ink.
+ */
+const tiled = (preset: PresetId): Partial<Settings> => (preset === 'logo' || preset === 'illustration' || preset === 'outline' ? { shapes: 'tiled' } : {})
 /** A photo stays a photo; anything else is cut or printed as flat color. */
 const flat = (guess: PresetId): PresetId => (guess === 'photo' || guess === 'lineart' ? guess : 'logo')
 
@@ -64,9 +72,9 @@ export const USES: Use[] = [
     id: 'laser',
     badge: 'Best for a laser',
     title: 'Set up for laser cutting and engraving',
-    note: 'Closed outlines with tiny specks tidied away, and a DXF download as well as SVG.',
+    note: 'Closed outlines for pieces that fit together side by side, with tiny specks tidied away, and a DXF download as well as SVG.',
     look: flat,
-    settings: tidier,
+    settings: (preset) => ({ ...tidier(preset), ...tiled(preset) }),
     sticker: null,
     downloads: ['dxf'],
   },
@@ -76,7 +84,8 @@ export const USES: Use[] = [
     title: 'Set up for a pen plotter',
     note: 'Single-line strokes, so the pen draws each line once down its middle.',
     look: () => 'centerline',
-    settings: () => ({}),
+    // Centerline draws strokes; a look in color picked instead draws its shapes tiled, each just what shows.
+    settings: tiled,
     sticker: null,
     downloads: ['dxf'],
   },

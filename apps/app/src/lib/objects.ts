@@ -4,7 +4,7 @@
  * edge, as Inlay's traced neighbours do, crossing, or one inside another),
  * plus any shapes already grouped with them. Pieces closer than a quarter of
  * their size (the letters of a word, the dot of an i) count as one object, so
- * a logo stays whole. The background (a shape as big as the drawing) is no
+ * a logo stays whole. The background (a shape showing across the drawing) is no
  * part of any object.
  *
  * Group by object puts each object's shapes in one group; export can write
@@ -13,9 +13,8 @@
 import { buildSvgOf, groupPaths, visiblePaths, type Doc, type InkEdits } from './doc'
 import { parsePath, type PathNode, type Pt, type Subpath } from './pathdata'
 import { subsBounds, type Box } from './transform'
+import { backgroundsOf } from 'inlaytrace'
 
-/** A shape at least this share of the drawing's width and height is the background. */
-export const BACKGROUND = 0.95
 /** Pieces closer than this share of the smaller one's size are one object. */
 export const NEAR = 0.25
 
@@ -84,11 +83,14 @@ function contains(s: Shape, p: Pt): boolean {
 export function findObjects(doc: Doc, inks: InkEdits): string[][] {
   const shapes: Shape[] = []
   const groupOf = new Map(doc.paths.map((p) => [p.id, p.group]))
-  for (const p of visiblePaths(doc, inks)) {
+  const shown = visiblePaths(doc, inks)
+  // The background: a shape that shows across the drawing (inlaytrace's backgroundsOf), not one only written across it.
+  const behind = backgroundsOf(shown, doc.width, doc.height)
+  for (const [i, p] of shown.entries()) {
+    if (behind.has(i)) continue
     const subs = parsePath(p.d)
     const box = subsBounds(subs)
     if (!box) continue
-    if (!p.stroke && box.w >= BACKGROUND * doc.width && box.h >= BACKGROUND * doc.height) continue
     const pad = p.stroke ? p.stroke / 2 : 0
     shapes.push({ id: p.id, group: groupOf.get(p.id), box: grow(box, pad), rings: subs.map((s) => ({ pts: flatten(s), closed: s.closed })), filled: !p.stroke, pad })
   }

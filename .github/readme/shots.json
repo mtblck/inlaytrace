@@ -59,7 +59,7 @@
     },
     {
       "name": "shared-edges",
-      "alt": "Recoloring the traced Blue jay's navy and two blues to yellow, green and orange: every shape keeps meeting its neighbors exactly, with no gaps or slivers, and the path outlines show each edge drawn once",
+      "alt": "Recoloring the traced Blue jay's navy and two blues to yellow, green and orange, then back: each recolored shape still meets its neighbors with no gap or sliver showing between them",
       "setup": [
         {
           "goto": "/app/"
@@ -116,14 +116,6 @@
           "fill": "[data-ink='#517fbb'] input[type=color]",
           "value": "#d9532d",
           "wait": 900
-        },
-        {
-          "click": "label:has-text('Paths')",
-          "wait": 1400
-        },
-        {
-          "click": "label:has-text('Paths')",
-          "wait": 300
         },
         {
           "fill": "[data-ink='#09152d'] input[type=color]",

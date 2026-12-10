@@ -19,7 +19,10 @@
  *     where they fit and curves where they don't.
  *  5. Build each region's outline from its chains, reversing the ones it sees
  *     from the other side. Neighbours share the exact same fitted edge: no
- *     gaps, no overlaps, which is also what a vinyl cutter wants.
+ *     gaps. Each shape is written whole under the shapes painted on it (see
+ *     `wholeBackground`), so a shape's edge with the one it sits on is drawn
+ *     over that one's color, not over a seam; without that, the shapes tile,
+ *     with no overlaps, which is what a cutter that cuts each piece wants.
  *
  * Regions are 4-connected, so two pixels touching only at a corner are
  * separate shapes, and each region is one <path> (its outline plus its holes,
@@ -36,6 +39,7 @@ import { regionWidths, skeletonStrokes } from './skeleton'
 import { faintShades, shadings, type Gradient } from './gradient'
 import { closeGaps } from './gaps'
 import { hypot2, hypot3 } from './hypot'
+import { stage } from './stages'
 
 export type InlayOptions = FitOptions & {
   /** Regions smaller than speckle × speckle pixels are merged into their surroundings. */
@@ -65,9 +69,20 @@ export type InlayOptions = FitOptions & {
    */
   stacked?: boolean
   /**
-   * Cut out (not `stacked`): the one shape that holds all the others (the
-   * background) is written whole, without the holes the others sit in, and
-   * painted first. The others still tile. Holes onto transparency stay.
+   * Cut out (not `stacked`): shapes written whole under what is painted on
+   * them. Each shape is painted on the neighbor it shares the most edge with
+   * among those painted before it (larger outlines first), and is written as
+   * its own region plus everything painted on it, without the holes those sit
+   * in: the background is one shape under everything, a leaf runs on under
+   * its veins. Two shapes are still either nested or side by side along one
+   * shared edge, never partly overlapping, and the visible shapes tile as
+   * before. An edge between a shape and the one it is painted on is drawn
+   * once, over that one's solid color, where a thin shape cut out of its host
+   * showed what lay beneath along both its anti-aliased edges. An edge between
+   * two shapes side by side is written in both their paths and in those of
+   * the shapes each is painted on, up to the one under both (many deep on
+   * striped art). Holes onto transparency stay. Off: every shape is cut out
+   * and tiles, which is what a cutter that cuts each piece separately wants.
    */
   wholeBackground?: boolean
   /**
@@ -263,6 +278,7 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
       if (was.some((l) => l >= 0)) mergedFrom = was
     }
   }
+  stage('label', labels, colors)
   if (o.mode === 'palette' && !o.pixels) {
     // Photos: only clusters closer still, and regions more blotched (see PHOTO_CLOSE_PAIR).
     // Not your own palette (`faint: false`): its every colour was chosen, where a cluster is only a mean.
@@ -278,9 +294,11 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
     // A JPEG's blends between two fills, labelled as a third colour: each pixel to the side it is as bright as.
     if (clean && !exact) splitFringes(labels, rgba, w, h, colors, drawn, o.lines)
   }
+  stage('settle', labels, colors)
   yield { stage: 'clean', done: 0 }
   // A lone pixel in pixel art is deliberate, not a stray.
   if (!o.pixels) despur(labels, w, h)
+  stage('despur', labels, colors)
   // Not photos: there it traded 2% less error for 5% more size (score:photos).
   if (!o.pixels && !(o.mode === 'palette' && o.photo)) joinDiagonals(labels, w, h, rgba, drawn)
   const photo = o.mode === 'palette' && !!o.photo
@@ -288,13 +306,16 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   const labs = photo ? undefined : allLabs
   if (photo && allLabs) keepGlints(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2, allLabs)
   mergeSpecks(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2, allLabs, photo)
+  stage('specks', labels, colors)
   // Joins can close off a pocket of paper too small to keep: specks again after.
   if (o.mode === 'binary' && o.closeGaps && closeInkGaps(labels, w, h, o.scale)) mergeSpecks(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2)
   if (labs && !o.pixels) mergeSlivers(labels, w, h, labs, o.lines)
+  stage('slivers', labels, colors)
   // A piece given the wrong one of two colours joins the region beside it that is the same shade.
   if (clean) joinSameShade(labels, rgba, w, h, colors, drawn)
   // A JPEG's edge pixel that clean-up left on the wrong side: to the fill it is as bright as.
   if (clean && !exact) settleEdges(labels, rgba, w, h, colors, drawn, o.lines)
+  stage('cleaned', labels, colors)
   const lines = o.mode === 'palette' && o.strokes && labs && !o.pixels ? strokesOf(rgba, labels, w, h, colors, labs, drawn, o) : []
 
   yield { stage: 'regions', done: 0 }
@@ -411,22 +432,69 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   yield { stage: 'shapes', done: 0 }
   const shapes: { subs: Subpath[]; fill: string; area: number; gradient?: Gradient }[] = []
   const paint = (id: number) => ({ fill: colors[compLabel[id]], ...(gradientOf.has(compLabel[id]) ? { gradient: gradientOf.get(compLabel[id]) } : {}) })
-  if (!o.stacked) {
-    const cut: { id: number; loops: Loop[] }[] = []
+  /** Paint order by outline area, largest first, so containers come before what they contain. */
+  const byArea = () => {
+    const own = new Map<number, number>()
     for (const id of chainsOf.keys()) {
       const loops = outline((r) => r === id, [id])
-      if (loops.length) cut.push({ id, loops })
+      if (loops.length) own.set(id, Math.max(...loops.map((l) => Math.abs(l.area))))
     }
-    // The background whole: the shape whose outline holds all the others is painted first, so the holes the
-    // others sit in are covered anyway, and written out they are every edge against it a second time.
-    // A hole with transparency in it stays.
-    const outer = (loops: Loop[]) => Math.max(...loops.map((l) => Math.abs(l.area)))
-    const behind = o.wholeBackground && cut.length > 1 ? cut.reduce((a, b) => (outer(b.loops) > outer(a.loops) ? b : a)) : null
-    const voids = behind ? voidSeeds(comp, w, h) : []
-    for (const { id, loops } of cut) {
-      const whole = behind?.id === id
-      const kept = whole ? loops.filter((l) => Math.abs(l.area) === outer(loops) || l.touchesVoid || voids.some((p) => encloses(l.pts, p))) : loops
-      shapes.push({ subs: kept.map((l) => l.sub), ...paint(id), area: whole ? Infinity : compArea[id] })
+    const order = [...own.keys()].sort((a, b) => own.get(b)! - own.get(a)! || a - b)
+    return { own, order, rank: new Map(order.map((id, i) => [id, i])) }
+  }
+  if (!o.stacked && o.wholeBackground) {
+    // Nested: each shape is painted on one neighbor painted before it, the one it shares the most edge
+    // with, and is written whole: its own region and everything painted on it, however deep, without
+    // the holes those sit in. So the background is one shape under everything, and a leaf is whole
+    // under its veins. Two written shapes are nested or meet along one shared edge, never partly
+    // overlapping. An edge with the shape a shape is painted on is drawn once, over that one's solid
+    // color: a thin shape cut out of its host showed whatever lay beneath along both its anti-aliased
+    // edges (a 1 px vein half the color under the leaf). An edge between two shapes side by side is
+    // written in both their paths and in every path between each and the shape under both, up to
+    // 18 deep on striped art. Every hole left is onto a shape not painted on this one, or transparency.
+    const { own, order, rank } = byArea()
+    /** The shape painted before `before` that shares the most edge with these regions, or -1. */
+    const hostOf = (set: Set<number>, before: number) => {
+      const shared = new Map<number, number>()
+      for (const id of set)
+        for (const i of chainsOf.get(id)!) {
+          const { left, right, pts } = fitted[i].chain
+          if (set.has(left) === set.has(right)) continue
+          const other = set.has(left) ? right : left
+          if (other !== VOID && rank.has(other) && rank.get(other)! < before) shared.set(other, (shared.get(other) ?? 0) + crackLength(pts))
+        }
+      let host = -1
+      for (const [other, length] of shared) if (host < 0 || length > shared.get(host)!) host = other
+      return host
+    }
+    const onIt = new Map<number, number[]>(order.map((id) => [id, []]))
+    const under = (id: number) => {
+      const all = [id]
+      // A loop, not push(...): a background can carry more shapes than a spread passes as arguments.
+      for (let k = 0; k < all.length; k++) for (const on of onIt.get(all[k])!) all.push(on)
+      return all
+    }
+    const roots: number[] = []
+    for (const id of order) {
+      const host = hostOf(new Set([id]), rank.get(id)!)
+      if (host >= 0) onIt.get(host)!.push(id)
+      else roots.push(id)
+    }
+    // A shape whose neighbors are all painted after it (a smaller outline round a larger region) is
+    // painted, with everything on it, on what they lie on, rather than left in a hole of its own.
+    for (const id of roots.reverse()) {
+      const host = hostOf(new Set(under(id)), rank.get(id)!)
+      if (host >= 0) onIt.get(host)!.push(id)
+    }
+    for (const id of order) {
+      const set = new Set(under(id))
+      shapes.push({ subs: outline((r) => set.has(r), set).map((l) => l.sub), ...paint(id), area: own.get(id)! })
+    }
+  } else if (!o.stacked) {
+    // Cut out: each shape is its own region, holes and all, and tiles with its neighbors.
+    for (const id of chainsOf.keys()) {
+      const loops = outline((r) => r === id, [id])
+      if (loops.length) shapes.push({ subs: loops.map((l) => l.sub), ...paint(id), area: compArea[id] })
     }
   } else if (o.mode === 'palette' && !o.photo && !o.pixels) {
     // Flat art stacked: in front-to-back order, each shape whole (see layers.ts).
@@ -438,18 +506,11 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
     const layered = layerShapes(loopsOf, comp, w, h, voidSeeds(comp, w, h))
     layered.forEach(({ id, subs }, k) => shapes.push({ subs, ...paint(id), area: layered.length - k }))
   } else {
-    // Stacked: paint order is by outline area, largest first, so containers come
-    // before what they contain. Each shape then also covers every neighbour
-    // painted after it, so each shared edge is drawn once, by the later shape,
-    // over solid colour. Two shapes meeting over a third left a hairline of the
-    // third where their anti-aliased edges met (on a photo, 11% of the error).
-    const own = new Map<number, number>()
-    for (const id of chainsOf.keys()) {
-      const loops = outline((r) => r === id, [id])
-      if (loops.length) own.set(id, Math.max(...loops.map((l) => Math.abs(l.area))))
-    }
-    const order = [...own.keys()].sort((a, b) => own.get(b)! - own.get(a)! || a - b)
-    const rank = new Map(order.map((id, i) => [id, i]))
+    // Stacked: each shape also covers every neighbor painted after it, so each
+    // shared edge is drawn once, by the later shape, over solid color. Two
+    // shapes meeting over a third left a hairline of the third where their
+    // anti-aliased edges met (on a photo, 11% of the error).
+    const { own, order, rank } = byArea()
     // Transparency stays transparent: a hole is kept if any is inside it, however deep.
     const voids = voidSeeds(comp, w, h)
     for (const id of order) {
@@ -3659,6 +3720,9 @@ type Chain = {
   first: Pt
   last: Pt
 }
+
+/** How long a chain is, in pixel edges: its points are where it turns, and every step is along the grid. */
+const crackLength = (pts: Pt[]) => pts.reduce((n, p, k) => (k ? n + Math.abs(p.x - pts[k - 1].x) + Math.abs(p.y - pts[k - 1].y) : 0), 0)
 
 function findChains(comp: Int32Array, w: number, h: number): Chain[] {
   const C = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? VOID : comp[y * w + x])

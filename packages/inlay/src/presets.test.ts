@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { peakPalette, presets, toSvg, trace, traceInlay } from './index'
+import { parsePath } from './path'
+import { onStage } from './stages'
 
 /** 60 × 40: a red disc and a blue bar on white, drawn hard-edged. */
 function card() {
@@ -27,6 +29,24 @@ function ring(light = false) {
       data.set([v, v, v, 255], (y * width + x) * 4)
     }
   return { data, width, height }
+}
+
+/** An image drawn pixel by pixel: `colorAt` gives the RGB of each. */
+function scene(width: number, height: number, colorAt: (x: number, y: number) => number[]) {
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) data.set([...colorAt(x, y), 255], (y * width + x) * 4)
+  return { data, width, height }
+}
+
+/** Even-odd over the path's nodes: only right where every edge is straight. */
+function inside(d: string, x: number, y: number) {
+  let n = 0
+  for (const { nodes } of parsePath(d))
+    nodes.forEach((a, k) => {
+      const b = nodes[(k + 1) % nodes.length]!
+      if (a.y > y !== b.y > y && x < a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x)) n++
+    })
+  return n % 2 === 1
 }
 
 describe('trace(image, { preset }) (#162, #163)', () => {
@@ -171,7 +191,7 @@ describe('a large pale fill beside the page (the jay’s belly)', () => {
   })
 })
 
-describe('cut out, the background is written whole', () => {
+describe('cut out, each shape written whole under what is painted on it', () => {
   const subpaths = (d: string) => (d.match(/M/g) ?? []).length
   it('drops the holes the other shapes sit in, and paints it first', () => {
     const r = trace(card())
@@ -189,6 +209,97 @@ describe('cut out, the background is written whole', () => {
     for (let y = 2; y < 6; y++) for (let x = 2; x < 30; x++) img.data[(y * img.width + x) * 4 + 3] = 0
     const back = trace(img).paths.find((p) => p.fill === '#ffffff')!
     expect(subpaths(back.d)).toBe(2)
+  })
+
+  it('writes a host whole under a thin shape painted on it, and keeps side-by-side shapes apart', () => {
+    // 80 × 60: a green leaf on white, a dark vein 4 px wide from its middle out past its right edge, and a blue bar beside it.
+    const width = 80
+    const height = 60
+    const data = new Uint8ClampedArray(width * height * 4)
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const c = x >= 30 && x < 74 && y >= 28 && y < 32 ? [20, 70, 30] : x >= 10 && x < 70 && y >= 10 && y < 50 ? [90, 180, 90] : x >= 4 && x < 8 && y >= 10 && y < 50 ? [30, 60, 200] : [255, 255, 255]
+        data.set([...c, 255], (y * width + x) * 4)
+      }
+    const opts = { palette: ['#ffffff', '#5ab45a', '#14461e', '#1e3cc8'], shapes: false }
+    const r = trace({ data, width, height }, opts)
+    const leaf = r.paths.find((p) => p.fill === '#5ab45a')!
+    const vein = r.paths.find((p) => p.fill === '#14461e')!
+    const bar = r.paths.find((p) => p.fill === '#1e3cc8')!
+    // The leaf runs on under its vein, which is painted on it, and the vein stays as traced.
+    expect(inside(leaf.d, 50, 30)).toBe(true)
+    expect(r.paths.indexOf(vein)).toBeGreaterThan(r.paths.indexOf(leaf))
+    const cut = trace({ data, width, height }, { ...opts, wholeBackground: false })
+    expect(inside(cut.paths.find((p) => p.fill === '#5ab45a')!.d, 50, 30)).toBe(false)
+    expect(vein.d).toBe(cut.paths.find((p) => p.fill === '#14461e')!.d)
+    // The bar is painted on the background, which runs on whole under it (cut out, it has a hole there); the bar and
+    // the leaf, side by side, never reach under each other.
+    const white = r.paths.find((p) => p.fill === '#ffffff')!
+    expect(inside(white.d, 6, 30)).toBe(true)
+    expect(inside(white.d, 20, 20)).toBe(true)
+    expect(inside(cut.paths.find((p) => p.fill === '#ffffff')!.d, 6, 30)).toBe(false)
+    expect(inside(bar.d, 20, 30)).toBe(false)
+    expect(inside(leaf.d, 6, 30)).toBe(false)
+  })
+
+  it('nests three levels: a shape on a shape on the background', () => {
+    // 80 × 60: a blue plate on white, a red block on the plate, a yellow dot on the block.
+    const box = (x: number, y: number, x0: number, y0: number, x1: number, y1: number) => x >= x0 && x < x1 && y >= y0 && y < y1
+    const img = scene(80, 60, (x, y) => (box(x, y, 34, 24, 42, 32) ? [240, 200, 20] : box(x, y, 24, 16, 52, 40) ? [220, 40, 30] : box(x, y, 10, 8, 70, 52) ? [30, 60, 200] : [255, 255, 255]))
+    const opts = { palette: ['#ffffff', '#1e3cc8', '#dc281e', '#f0c814'], shapes: false }
+    const r = trace(img, opts)
+    const [white, plate, block, dot] = ['#ffffff', '#1e3cc8', '#dc281e', '#f0c814'].map((f) => r.paths.find((p) => p.fill === f)!)
+    // Back to front.
+    expect([white, plate, block, dot].map((p) => r.paths.indexOf(p))).toEqual([0, 1, 2, 3])
+    // Each is written whole under everything painted on it, however deep.
+    expect(inside(white.d, 38, 28)).toBe(true)
+    expect(inside(plate.d, 38, 28)).toBe(true)
+    expect(inside(block.d, 38, 28)).toBe(true)
+    expect(inside(white.d, 14, 12)).toBe(true)
+    expect(inside(plate.d, 28, 20)).toBe(true)
+    // Not the other way round.
+    expect(inside(dot.d, 28, 20)).toBe(false)
+    expect(inside(block.d, 14, 12)).toBe(false)
+    expect(inside(plate.d, 5, 5)).toBe(false)
+    // Cut out, each is its own region, with a hole where the next sits.
+    const cut = trace(img, { ...opts, wholeBackground: false })
+    const cutOf = (f: string) => cut.paths.find((p) => p.fill === f)!
+    expect(inside(cutOf('#ffffff').d, 14, 12)).toBe(false)
+    expect(inside(cutOf('#1e3cc8').d, 28, 20)).toBe(false)
+    expect(inside(cutOf('#dc281e').d, 38, 28)).toBe(false)
+  })
+
+  it('paints a shape whose neighbors all come after it on what its group lies on', () => {
+    // 60 × 60: a green square ring on white, broken by a red and a blue disc half inside it, round a yellow
+    // interior. The interior's outline is larger than any piece of ring or disc, so no neighbor is painted before
+    // it; it is painted, with the discs on it, on the white outside, not left in a hole of it.
+    const img = scene(60, 60, (x, y) => {
+      const m = Math.max(Math.abs(x - 30), Math.abs(y - 30))
+      return Math.hypot(x - 18, y - 30) < 8 ? [220, 40, 30] : Math.hypot(x - 42, y - 30) < 8 ? [30, 60, 200] : m < 14 ? [240, 200, 20] : m < 16 ? [20, 140, 40] : [255, 255, 255]
+    })
+    const opts = { palette: ['#ffffff', '#148c28', '#f0c814', '#dc281e', '#1e3cc8'], shapes: false }
+    const r = trace(img, opts)
+    const white = r.paths.find((p) => p.fill === '#ffffff')!
+    const yellow = r.paths.find((p) => p.fill === '#f0c814')!
+    expect(r.paths.indexOf(yellow)).toBeGreaterThan(r.paths.indexOf(white))
+    // The white runs on whole under the interior it lies round; cut out, it has a hole there.
+    expect(inside(white.d, 30, 22)).toBe(true)
+    expect(inside(yellow.d, 30, 22)).toBe(true)
+    expect(inside(trace(img, { ...opts, wholeBackground: false }).paths.find((p) => p.fill === '#ffffff')!.d, 30, 22)).toBe(false)
+  })
+
+  it('reports the stages of a trace to the internal hook, in order', () => {
+    const seen: string[] = []
+    onStage((name) => seen.push(name))
+    try {
+      trace(card(), { preset: 'logo' })
+    } finally {
+      onStage(null)
+    }
+    expect(seen).toEqual(['label', 'settle', 'despur', 'specks', 'slivers', 'cleaned'])
+    // Cleared: nothing more arrives.
+    trace(card(), { preset: 'logo' })
+    expect(seen).toHaveLength(6)
   })
 
   it('leaves stacked shapes, Poster and Pixel art alone', () => {

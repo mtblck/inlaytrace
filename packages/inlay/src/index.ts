@@ -1,7 +1,9 @@
 /**
  * Inlay: a raster-to-vector tracer whose shapes share their edges exactly,
- * like inlaid wood. Every boundary between two colours is traced and fitted
- * once and used by both neighbours, so layers never gap or overlap.
+ * like inlaid wood. Every boundary between two colors is traced and fitted
+ * once and used by both neighbors, so shapes never gap. Two shapes either
+ * meet along one shared edge or one is painted on the other, which runs on
+ * whole under it.
  *
  * Pure TypeScript, no DOM: runs in browsers, workers and Node.
  */
@@ -18,3 +20,4 @@ export { detectSymmetry, type Symmetry, type MirrorSymmetry, type RotationalSymm
 export { fitChain, isFlat, pointAt, type Cubic, type FitOptions } from './fit'
 export { parsePath, serializePath, mapPoints, type Pt, type PathNode, type Subpath } from './path'
 export { sticker, stickerSvg, type StickerOptions, type StickerResult, type StickerShape } from './sticker'
+export { backgroundsOf, type BackgroundShape } from './background'

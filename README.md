@@ -35,15 +35,19 @@
 
 Inlay turns logos, illustrations, line art, pixel art and photos into SVG. Every
 edge between two colors is traced once and shared by both shapes, so they fit
-together exactly, like inlaid wood: no gaps, no overlaps, no slivers when you
-recolor, cut or print one color at a time.
+together exactly, like inlaid wood: no gaps, no slivers when you recolor, cut
+or print one color at a time. A shape painted on another (a vein on a leaf, a
+logo on its background) is written whole underneath it, so no seam shows
+through; *Tiled* in the app, or `wholeBackground: false`, cuts every piece out
+instead, with no overlaps.
 
 <p align="center">
-  <img src=".github/readme/shared-edges.gif" alt="Recoloring the traced Blue jay's navy and two blues to yellow, green and orange: every shape keeps meeting its neighbors exactly, with no gaps or slivers, and the path outlines show each edge drawn once" width="720">
+  <img src=".github/readme/shared-edges.gif" alt="Recoloring the traced Blue jay's navy and two blues to yellow, green and orange, then back: each recolored shape still meets its neighbors with no gap or sliver showing between them" width="720">
 </p>
 
 - **Shared edges.** Each color boundary is fitted once and used by both
-  neighbors ([how it works](docs/how-it-works/inlay.md)).
+  neighbors; shapes are side by side or one on another, never partly
+  overlapping ([how it works](docs/how-it-works/inlay.md)).
 - **Seven presets**: Logo, Illustration, Outline art, Line art, Centerline,
   Poster and Pixel art ([presets](packages/inlay/README.md#presets)).
 - **Exports** SVG, PDF, EPS, DXF and PNG from the app, plus stickers with a cut line.

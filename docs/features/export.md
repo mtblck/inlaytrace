@@ -115,7 +115,9 @@ color:
 | `<name>-all.svg` | The whole drawing |
 
 With every preset but Poster, neighboring layers share their edges exactly, so
-they register perfectly when printed or cut.
+they register perfectly when printed or cut. With Shapes on *Cut out*, a color
+runs on under the colors painted on it (a full trap, as layered vinyl wants);
+switch to *Tiled* for knockouts that only butt.
 
 ## The objects zip
 

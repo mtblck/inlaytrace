@@ -29,7 +29,9 @@ copies agree depends on the tracer: VTracer's stay within 0.06 px of each other
 on our sample, while fitting each region separately (our own first attempt)
 opened hairline gaps. Inlay traces each boundary once and both neighbors use
 it, so the copies are identical by construction and layers register exactly
-for print and vinyl.
+for print and vinyl. A shape painted on another is written whole beneath it,
+so a thin line doesn't show the color under its host along both edges (on
+PerfectVector's benchmark, that took the still life past PerfectVector).
 → [Inlay](how-it-works/inlay.md)
 
 **Shapes a designer would draw.** Straight edges are single lines, corners are

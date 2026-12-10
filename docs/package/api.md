@@ -116,7 +116,7 @@ type TraceOptions = {
   smoothing?: number
   shapes?: boolean
   layers?: boolean
-  wholeBackground?: boolean // logo, illustration, outline, cut out: the background without the holes the other shapes sit in; on unless false
+  wholeBackground?: boolean // logo, illustration, outline, cut out: each shape whole under the shapes painted on it; on unless false (false: every shape cut out, tiling)
   strokes?: boolean
   gradients?: boolean // left out: illustration and outline always; logo and poster when the image has soft shading
   closeGaps?: boolean
@@ -425,11 +425,29 @@ With `cutAlong: 'art'` the cut line goes around the art itself, `cutOffset`
 out (never past the margin) and its inside corners rounded by half that: a kiss cut inside the
 backing, a loop for each separate piece of the art.
 
-A background (a filled shape at least 95% of the drawing's width and height)
-isn't art, so it is left out of both the backing and `art`. The backing can
+A background (a filled shape that shows across at least 95% of the drawing's
+width and height; see `backgroundsOf`) isn't art, so it is left out of both the
+backing and `art`. The backing can
 reach past the drawing's edges: `box` is its bounds, and `stickerSvg` uses it
 as the page, with the backing (`id="sticker-backing"`) first, the art, and the
 cut line (`id="cut-line"`, an unfilled hairline) on top.
+
+### `backgroundsOf(paths, width, height)`
+
+```ts
+type BackgroundShape = { d: string; stroke?: number; opacity?: number }
+function backgroundsOf(paths: readonly BackgroundShape[], width: number, height: number): Set<number>
+```
+
+The indices of the shapes (given in paint order, bottom first) that are the
+drawing's background: filled, and showing across at least 95% of its width and
+height. What shows is what a shape paints that no opaque filled shape painted
+after it covers, not its written outline. Cut out, a shape is written whole under
+the shapes painted on it, so a sky with the ground painted on it is written
+across the whole drawing though only its top half shows; it isn't a background.
+Strokes and shapes with `opacity` under 1 don't cover. Coverage is sampled on
+256 rows, and pieces narrower than half a pixel don't count. Works on edited
+paths too: `InlayPath`s, or any `{ d }` in the same coordinates.
 
 ## Path data
 

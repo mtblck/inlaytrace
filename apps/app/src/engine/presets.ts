@@ -43,8 +43,12 @@ export type Settings = {
   speckle: number
   smoothing: number
   corners: number
-  /** Cut out (every preset's default) traces each edge once, shared by the shapes either side; stacked draws each shape whole. */
-  shapes: 'stacked' | 'cutout'
+  /**
+   * Cut out (every preset's default but Poster's) traces each edge once, shared by the shapes either side; in Logo, Illustration
+   * and Outline art each shape is also written whole under the shapes painted on it (the package's `wholeBackground`). Tiled
+   * (those three) cuts every shape out, so none overlaps another. Stacked draws each shape whole.
+   */
+  shapes: 'stacked' | 'cutout' | 'tiled'
   /** Soft shading as one shape with a gradient, in either shapes mode. Illustration and Outline art start with it on; Logo and Poster with it off. Off with your own colors. */
   gradients: boolean
   /** Logo and Poster, with `gradients` off: draw gradients anyway when the image has soft shading (the package measures it). Off once the switch is turned off by hand. */
@@ -223,7 +227,7 @@ export function toTraceOptions(s: Settings, scale = 1): TraceOptions {
   const smooth = s.smoothShading ? { smoothShading: true } : s.autoSmooth ? {} : { smoothShading: false }
   // Logo, Illustration and Outline art. Gradients are given whenever the preset draws them, so turning them off holds.
   const shading = hasGradients(s.preset) ? { gradients: s.gradients && !own } : shadesItself(s.preset) ? itself : {}
-  return { ...colour, layers: s.shapes === 'stacked', ...shading, ...gaps, ...(s.preset === 'outline' ? { strokes: true } : {}), ...(s.deblur ? { deblur: true } : {}), ...smooth, ...(s.keepOutlines ? { keepOutlines: true } : {}), ...grey }
+  return { ...colour, layers: s.shapes === 'stacked', ...(s.shapes === 'tiled' ? { wholeBackground: false } : {}), ...shading, ...gaps, ...(s.preset === 'outline' ? { strokes: true } : {}), ...(s.deblur ? { deblur: true } : {}), ...smooth, ...(s.keepOutlines ? { keepOutlines: true } : {}), ...grey }
 }
 
 /** Pixel art keeps every source pixel; everything else is traced at this size at most. */

@@ -11,6 +11,7 @@ import { USE_PAGES } from '../data/uses'
 const faq = [
   { q: 'SVG or DXF?', a: 'Either. LightBurn and most laser software open both. DXF is the one CAD and CNC programs expect, and it opens at the size you set, in millimeters or inches.' },
   { q: 'Are the outlines closed?', a: 'Yes. Every filled shape is a closed outline, in the SVG and as a closed polyline in the DXF, so it cuts out cleanly.' },
+  { q: 'Will the pieces fit together edge to edge?', a: 'Set up for laser cutting traces with Shapes: Tiled, which cuts every shape out so pieces butt along one shared edge, for inlay and marquetry. With Cut out, a shape runs on whole under the shapes on it, so a shape inside another overlaps it.' },
   { q: 'Can I give each color its own power or speed?', a: 'Yes. The DXF has one layer per color, named for it (INK_1E3C8C), with the nearest CAD color, so each can get its own settings.' },
   { q: 'Is it free, and is my image uploaded?', a: 'It is free, with no account or watermark, and the image never leaves your device: tracing runs in your browser.' },
   { q: 'Can I engrave a single line instead of an outline?', a: 'Yes: Single-line strokes traces down the middle of each line, for scoring and engraving in one pass. See single-line SVG.' },
@@ -21,7 +22,7 @@ const faq = [
   title="Image to SVG and DXF for laser cutting, free · Inlay"
   description="Convert a PNG or JPG into SVG or DXF for laser cutting and engraving: closed outlines, one layer per color, at the size you set. Free, and your image is never uploaded."
   heading="Image to SVG and DXF for laser cutting."
-  lede="Inlay traces your picture into clean, closed outlines, and exports SVG or DXF that LightBurn, xTool Creative Space and CAD programs open at the size you set."
+  lede="Inlay traces your picture into clean, closed outlines (with Shapes: Tiled, pieces that meet along one shared edge), and exports SVG or DXF that LightBurn, xTool Creative Space and CAD programs open at the size you set."
   use={USE_PAGES.laser}
   cta="Trace for a laser"
   machine="laser"

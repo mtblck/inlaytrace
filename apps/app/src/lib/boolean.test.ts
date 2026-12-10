@@ -7,7 +7,9 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type PaperNS from 'paper/dist/paper-core'
 import { booleanOp } from './boolean'
 import { scopeFor } from './mirror'
-import type { Doc } from './doc'
+import { docFromTrace, type Doc } from './doc'
+import { mirrorDoc } from './mirror'
+import { trace } from 'inlaytrace'
 
 let paper: typeof PaperNS
 beforeAll(async () => {
@@ -95,6 +97,33 @@ describe('boolean ops', () => {
     const ring: Doc = { width: 100, height: 100, paths: [{ id: 'big', fill: '#ff0000', d: square(0, 0, 60) }, { id: 'small', fill: '#0000ff', d: square(20, 20, 20) }] }
     const rr = ok(booleanOp(paper, ring, ['big', 'small'], 'divide'))
     expect(rr.doc.paths.map((p) => Math.round(area(p.d)))).toEqual([3600 - 400, 400])
+  })
+
+  it('works on a trace, where a leaf runs on whole under the vein painted on it (#359)', () => {
+    // 80 × 60: a green leaf on white and a dark vein 4 px wide from its middle out past its right edge.
+    const width = 80
+    const height = 60
+    const data = new Uint8ClampedArray(width * height * 4)
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const c = x >= 30 && x < 74 && y >= 28 && y < 32 ? [20, 70, 30] : x >= 10 && x < 70 && y >= 10 && y < 50 ? [90, 180, 90] : [255, 255, 255]
+        data.set([...c, 255], (y * width + x) * 4)
+      }
+    const traced = docFromTrace(trace({ data, width, height }, { palette: ['#ffffff', '#5ab45a', '#14461e'], shapes: false }))
+    const leaf = traced.paths.find((p) => p.fill === '#5ab45a')!
+    const vein = traced.paths.find((p) => p.fill === '#14461e')!
+    // Whole under its vein: the leaf's own 60 × 40, and the vein's end past it.
+    expect(area(leaf.d)).toBeGreaterThan(2400)
+    // Unite is the leaf with the vein's end; Subtract cuts the vein out of it; Divide leaves pieces that don't overlap.
+    const united = ok(booleanOp(paper, traced, [leaf.id, vein.id], 'unite'))
+    expect(area(united.doc.paths.find((p) => p.id === leaf.id)!.d)).toBeCloseTo(area(leaf.d), 0)
+    const cut = ok(booleanOp(paper, traced, [leaf.id, vein.id], 'subtract'))
+    expect(area(cut.doc.paths.find((p) => p.id === leaf.id)!.d)).toBeLessThan(2400 - 100)
+    const pieces = ok(booleanOp(paper, traced, [leaf.id, vein.id], 'divide')).doc.paths.filter((p) => p.fill !== '#ffffff')
+    expect(pieces.reduce((n, p) => n + area(p.d), 0)).toBeCloseTo(area(united.doc.paths.find((p) => p.id === leaf.id)!.d), 0)
+    // Mirror keeps the paint order, so the vein stays on the leaf.
+    const mirrored = mirrorDoc(paper, traced, { orientation: 'horizontal', position: 30, keep: 'end' })
+    expect(mirrored.paths.map((p) => p.fill)).toEqual(traced.paths.map((p) => p.fill))
   })
 
   it('needs two filled shapes', () => {

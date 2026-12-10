@@ -1,7 +1,7 @@
 {
   "name": "inlaytrace",
   "version": "0.14.0",
-  "description": "Trace images into SVG shapes that share their edges exactly: no gaps, no overlaps. Pure TypeScript, no WebAssembly.",
+  "description": "Trace images into SVG shapes that share their edges exactly: no gaps, never partly overlapping. Pure TypeScript, no WebAssembly.",
   "type": "module",
   "license": "MIT",
   "author": "Matt Black (https://mattblack.space)",

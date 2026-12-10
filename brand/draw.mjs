@@ -1,6 +1,6 @@
 // Inlay's logo: a green square with a yellow quarter-disc set into its corner.
 // Two pieces, one shared edge, no gap and no overlap, which is what Inlay's
-// tracer guarantees. No tile around it: the square is the logo, and the app
+// tracer guarantees for shapes side by side. No tile around it: the square is the logo, and the app
 // icons use it full bleed.
 //
 //   BRAND_KIT=<brand-kit>/skills/logo/scripts node brand/draw.mjs
@@ -61,7 +61,7 @@ const { alt: PORTFOLIO_ALT } = await import('./portfolio/draw.mjs')
 write(out('brand.json'), JSON.stringify({
   name: 'Inlay',
   tagline: 'Trace images into vector shapes that fit together.',
-  about: 'Inlay turns logos, illustrations, line art and pixel art into SVG. Every edge between two colours is traced once and shared by both shapes, so they fit together exactly, like inlaid wood: no gaps, no overlaps, no slivers.\n\nIt runs in the browser, keeps images on the device, and is free and open source, as an app and as the inlaytrace package.',
+  about: 'Inlay turns logos, illustrations, line art and pixel art into SVG. Every edge between two colors is traced once and shared by both shapes, so they fit together exactly, like inlaid wood: no gaps, no slivers, no partial overlaps. Shapes side by side share one line, and fine details sit whole on the shape beneath them.\n\nIt runs in the browser, keeps images on the device, and is free and open source, as an app and as the inlaytrace package.',
   construction: 'A square with a quarter-disc set into its corner: the disc’s radius is 9/16 of the side and its centre is the square’s corner, so the two pieces share one true arc.',
   colors: [
     { name: 'Ink', usage: 'Text and the wordmark.', hex: C.ink, role: 'primary' },

@@ -5,7 +5,7 @@
  * worker (a contour takes a few hundred ms) and drawn behind the shapes, on
  * the canvas and in every export.
  */
-import { parsePath, type StickerOptions, type StickerShape } from 'inlaytrace'
+import { backgroundsOf, parsePath, type StickerOptions, type StickerShape } from 'inlaytrace'
 import { normalizeHex } from './svg'
 import { convert, type ExportSize } from './vectorExport'
 
@@ -61,10 +61,7 @@ export const STICKER_DEFAULTS: StickerSettings = { shape: 'contour', margin: MAR
 /** The backing as worked out, in the drawing's px. `box` is the sticker's page: the backing's bounds. */
 export type StickerShapes = { backing: string; fill: string; cut: string | null; cutColor?: string; cutContour?: boolean; box: { x: number; y: number; width: number; height: number } }
 
-/** A shape at least this share of the drawing's width and height is its background (as inlaytrace's sticker). */
-const BACKGROUND = 0.95
-
-/** The bounds of a path's nodes and handles (a curve stays inside them), widened by half a stroke: as the package measures, so both agree on the background. */
+/** The bounds of a path's nodes and handles (a curve stays inside them), widened by half a stroke, as the package measures. */
 function boundsOf(p: { d: string; stroke?: number }) {
   let x0 = Infinity
   let y0 = Infinity
@@ -83,22 +80,26 @@ function boundsOf(p: { d: string; stroke?: number }) {
   return x0 <= x1 ? { x0, y0, x1, y1 } : null
 }
 
-/** Whether a shape is the drawing's background: filled, and at least 95% of its width and height. A sticker leaves it out. */
-export function isBackgroundPath(p: { d: string; stroke?: number }, width: number, height: number): boolean {
-  if (p.stroke) return false
-  const b = boundsOf(p)
-  return !!b && b.x1 - b.x0 >= BACKGROUND * width && b.y1 - b.y0 >= BACKGROUND * height
+/**
+ * The shapes less the drawing's background (inlaytrace's backgroundsOf: filled, and
+ * showing across at least 95% of its width and height), which a sticker
+ * leaves out. `paths` in paint order, bottom first: the shapes painted on a
+ * shape decide how much of it shows.
+ */
+export function withoutBackground<P extends { d: string; stroke?: number; opacity?: number }>(paths: P[], width: number, height: number): P[] {
+  const behind = backgroundsOf(paths, width, height)
+  return behind.size ? paths.filter((_, i) => !behind.has(i)) : paths
 }
 
-/** The art's longer side in px (the shapes the backing goes round: not the background), or 0 with nothing drawn. */
-export function artSide(paths: { d: string; stroke?: number }[], width: number, height: number): number {
+/** The longer side of these shapes' bounds in px, or 0 with none. */
+export function sideOf(art: { d: string; stroke?: number }[]): number {
   let x0 = Infinity
   let y0 = Infinity
   let x1 = -Infinity
   let y1 = -Infinity
-  for (const p of paths) {
+  for (const p of art) {
     const b = boundsOf(p)
-    if (!b || isBackgroundPath(p, width, height)) continue
+    if (!b) continue
     x0 = Math.min(x0, b.x0)
     y0 = Math.min(y0, b.y0)
     x1 = Math.max(x1, b.x1)

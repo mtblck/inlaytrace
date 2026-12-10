@@ -13,7 +13,8 @@
  * edges. Its wrong-pixel counts are measured, not chosen.
  *
  * It also measures the seams: where two shapes meet, how far apart the two
- * copies of their shared edge are. On this sample both tracers keep them
+ * copies of their shared edge are (Inlay's on a Tiled trace, the one with two
+ * copies of every edge). On this sample both tracers keep them
  * together (VTracer to within about 0.06 px), so the page doesn't claim that
  * VTracer leaves gaps here; what differs is how well each follows the art.
  *
@@ -195,7 +196,8 @@ const out = {
   wrongPct: { inlay: +wrong.inlayPct.toFixed(2), percolour: +wrong.percolourPct.toFixed(2) },
   wrongInWindow: { inlay: Math.round(wrong.window.inlay), percolour: Math.round(wrong.window.percolour) },
   nodes: { inlay: nodes(inlay), percolour: nodes(percolour) },
-  seamMax: { inlay: seams(inlay), percolour: seams(percolour) },
+  // On a Tiled trace, where each shared edge is in the file twice (cut out, a shape runs on under the ones painted on it, past their edges).
+  seamMax: { inlay: seams(paths(runTrace(pixels.slice(), SIZE, SIZE, toTraceOptions({ ...settingsFor('logo'), shapes: 'tiled' })))), percolour: seams(percolour) },
 }
 mkdirSync(join(root, 'apps/site/src/data'), { recursive: true })
 writeFileSync(join(root, 'apps/site/src/data/sample.json'), JSON.stringify(out))

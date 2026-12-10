@@ -126,6 +126,24 @@ turns left, which keeps diagonal neighbors as separate shapes. Holes are
 wound the opposite way, so the default fill rule cuts them. Each region is one
 `<path>`, largest first.
 
+Cut out (not `stacked`), each shape is then written whole under the shapes
+painted on it (`wholeBackground`, on in Logo, Illustration and Outline art).
+Shapes are painted largest outline first, and each is painted on the neighbor
+it shares the most edge with among those painted before it. Its path is its
+own region plus everything painted on it, however deep, without the holes those
+sit in: the background is one shape under everything, and a leaf runs on whole
+under its veins. Two paths are then either nested or side by side along one
+shared edge, never partly overlapping, and the visible shapes still tile.
+
+Why: a thin shape and the notch cut for it in its host are anti-aliased
+separately, so along both its edges the color painted beneath shows through,
+and a 1–2 px shape is all edge (a 1 px vein cut out of its leaf rendered as a
+blend of the vein and the white under the leaf). Written whole, the host is
+solid under the vein, and each edge is drawn once over solid color. On
+PerfectVector's benchmark (`npm run score:bench`) it took the mean match from
+98.61% to 98.83% and the still life from 97.72% to 98.51%, past PerfectVector's
+98.24%, with 12% smaller files ([ADR 0009](../adr/0009-shapes-whole-under-what-is-painted-on-them.md)).
+
 With `stacked` on (Illustration and Outline art by default), shapes become
 layers instead. Where the boundary between two shapes ends at a third, the
 shape whose outline carries straight on is in front and the one whose outline
@@ -133,10 +151,11 @@ turns there is behind. Each hidden run of a back shape's outline is completed
 as the circle or corner its visible part implies, or a smooth curve, and kept
 only if it stays under the shapes in front. Shapes are painted back to front.
 
-**Result:** neighboring shapes share the *same* fitted edge. No gaps, no
-overlaps, which is also what a vinyl cutter or a screen printer needs. A unit
-test traces a three-color image and checks the shapes' areas add up to the
-whole image to within 0.2%.
+**Result:** neighboring shapes share the *same* fitted edge, with no gaps.
+A shape painted on another lies wholly on it; with `wholeBackground: false`
+every shape is cut out and they tile with no overlaps at all, which is what a
+cutter that cuts each piece on its own needs. A unit test traces a three-color
+image and checks the shapes' areas add up to the whole image to within 0.2%.
 
 ## Numbers
 

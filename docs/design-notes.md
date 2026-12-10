@@ -50,7 +50,10 @@ where every piece is cut to fit its neighbors:
    curves see an average whose window shrinks with local curvature, so small
    dots keep their size.
 5. Build each region from its chains. Neighbors share the same fitted edge
-   exactly: no gaps, no overlaps, which is also what a vinyl cutter wants.
+   exactly: no gaps, never partly overlapping. Each shape is written whole under the shapes
+   painted on it, so no edge shows what lies beneath, which is what vinyl and
+   screens want; `wholeBackground: false` (Tiled) cuts every shape out to tile
+   with no overlaps, for pieces cut separately.
 
 Scored with `npm run score` (rendered back at 4× against the clean art, where
 wobble and rounded corners count):
@@ -822,6 +825,56 @@ Pictures traced at their own size, and so `npm run score` and the benchmark,
 do not change. With that, the app's fine detail enlarges up to 3200 px
 instead of 2048 (`FINE_EDGE`), so this poster gets its full 2×: about 37 s
 against 13 s, and 3.0 MB against 1.7 MB before export.
+
+**Each shape whole under the shapes painted on it (December 2026, #359, [ADR 0009](adr/0009-shapes-whole-under-what-is-painted-on-them.md)).**
+The biggest loss of fine detail was in how shapes were written, not traced.
+A thin shape and the notch cut for it in its host are anti-aliased
+separately, so along both its edges the color beneath shows through: a 1 px
+vein cut out of its leaf rendered as (143,173) where on a whole leaf it is
+(90,130). On the still life the 2× label map matched thin (≤4 px) detail at
+84.7% and the written SVG at 73.5%. Cut out, each shape is now painted on the
+neighbor it shares the most edge with among those painted before it (larger
+outlines first), and written as its own region plus everything painted on
+it, however deep. A shape none of whose neighbors comes earlier (a region
+whose outline loops undercount it) is painted, with what is on it, on what
+those lie on; left in a hole of its own, the sample badge took 192 nodes
+instead of 146. This replaces "the background is written whole" below, which
+was the case of one host; the nested letters it kept cut out for weeding are
+now whole under them, and *Tiled* (`wholeBackground: false`) brings the holes
+back.
+
+On PerfectVector's benchmark at 1× (match %, mean / still life / thin ≤4 px
+mean / thin ≤2 px mean; KB as the app exports):
+
+| | Mean | Still life | Thin ≤4 | Thin ≤2 | KB |
+|---|---|---|---|---|---|
+| Before | 98.61 | 97.72 | 69.8 | 62.8 | 225.7 |
+| A1, islands only on whole hosts | 98.72 | 97.82 | 72.5 | 64.7 | |
+| A2, every shape under its later neighbors | 98.79 | 98.33 | 73.7 | 65.6 | |
+| Nested (this) | 98.83 | 98.51 | 74.1 | 65.7 | 198.7 |
+| PerfectVector | 99.13 | 98.24 | 78.8 | 70.3 | 258.1 |
+
+Per image, before → after: coffee icon 99.35 → 99.55, bakery badge 98.35 →
+98.53, wordmark 99.43, weather icons 99.35, fox 98.61 → 99.03, lighthouse
+99.32 → 99.50, still life 97.72 → 98.51 (87.3 → 82.7 KB), lemon line art
+96.75 (line art is ink on paper, which is no region, so nothing changes).
+Chromium agrees: the still life renders 97.67 → 98.44 (A2 98.26). `npm run
+score` draws the same pixels (each figure within 0.01 point, the outline
+illustration's lines 0/2 → 2/2) with 9 to 42% fewer nodes (soft shading 117 →
+68, the emblem 49 → 31), the sample badge 147 → 134; `score:photos` is
+unchanged (Poster stacks, and its cut out still tiles). `npm run score:detail`
+(#353) gives the same thin match, and its feature card keeps 712 of 2,016
+features before and after (Logo on q45 one more, Illustration on the PNG one
+fewer, both a vein or brow at the edge of the 0.8 cover threshold), in files
+23 to 27% smaller for Logo and Illustration (Illustration's PNG 56.7 → 42.5 KB).
+
+A1 left most of the loss: a vein that runs to its leaf's rim isn't in a
+hole, it's a notch. A2 got there by letting side-by-side neighbors overlap.
+Nesting gets more than either while keeping two paths nested or side by side.
+`layers: true` gained nothing (97.72 / 71.8 / 53.2): on the still life only
+482 of 1,585 outline chains had a front shape voted at their junctions, and
+105 passed the 95% covered check and were completed, so almost every edge
+stayed a cut-out seam.
 
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
