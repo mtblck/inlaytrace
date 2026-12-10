@@ -49,10 +49,13 @@ const FINE_SCALE = 2
  */
 export const FINE_EDGE = 3200
 
-/** Whether fine detail would enlarge this image: 512 px or more, with room under the trace's size cap. */
+/** The long edge fine detail raises the trace's size cap to (never lowers it: pixel art's is higher). */
+export const fineCap = (maxEdge: number) => Math.max(maxEdge, FINE_EDGE)
+
+/** Whether fine detail would enlarge this image: 512 px or more, with room under the raised size cap. */
 export const canTraceFiner = (source: Source, maxEdge: number) => {
   const long = Math.max(source.bitmap.width, source.bitmap.height)
-  return long >= UPSCALE_BELOW && long < maxEdge
+  return long >= UPSCALE_BELOW && long < fineCap(maxEdge)
 }
 
 export const ACCEPTED = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp', 'image/svg+xml']
@@ -109,7 +112,11 @@ async function loadSvg(file: Blob, name: string): Promise<Source> {
 /** How many times its size an image with this long edge is traced at: under 1 for one past the cap. */
 export function traceScale(long: number, maxEdge: number, allowUpscale = true, fineDetail = false): number {
   if (allowUpscale && long < UPSCALE_BELOW) return Math.min(MAX_UPSCALE, UPSCALE_TO / long)
-  if (allowUpscale && fineDetail && long < maxEdge) return Math.min(FINE_SCALE, Math.max(maxEdge, FINE_EDGE) / long)
+  // Fine detail raises the cap to FINE_EDGE: enlarge only below it, shrink only past it.
+  if (allowUpscale && fineDetail) {
+    const cap = fineCap(maxEdge)
+    return long < cap ? Math.min(FINE_SCALE, cap / long) : cap / long
+  }
   return Math.min(1, maxEdge / long)
 }
 

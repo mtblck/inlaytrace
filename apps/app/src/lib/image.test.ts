@@ -53,11 +53,26 @@ describe('traceScale', () => {
     expect(traceScale(1600, 2048)).toBe(1)
     expect(traceScale(1600, 2048, true, true)).toBe(2)
     expect(traceScale(2000, 2048, true, true)).toBe(1.6)
-    // At the cap or past it, and for pixel art, nothing is enlarged.
-    expect(traceScale(2048, 2048, true, true)).toBe(1)
-    expect(traceScale(4096, 2048, true, true)).toBe(0.5)
+    // Pixel art (no upscaling) is never enlarged.
     expect(traceScale(1600, 4096, false, true)).toBe(1)
     // Small images are enlarged to 1024 px either way.
     expect(traceScale(256, 2048, true, true)).toBe(4)
+  })
+  it('has no jump at 2048 px, and treats 511 and 512 px as before', () => {
+    expect(traceScale(511, 2048, true, true)).toBeCloseTo(1024 / 511)
+    expect(traceScale(512, 2048)).toBe(1)
+    expect(traceScale(512, 2048, true, true)).toBe(2)
+    expect(traceScale(2047, 2048, true, true)).toBeCloseTo(3200 / 2047)
+    expect(traceScale(2048, 2048, true, true)).toBe(1.5625)
+    expect(traceScale(2048, 2048)).toBe(1)
+  })
+  it('raises the cap to 3200 px for fine detail: shrinks from there, not 2048', () => {
+    expect(traceScale(3200, 2048, true, true)).toBe(1)
+    expect(traceScale(4000, 2048, true, true)).toBe(0.8)
+    expect(traceScale(8000, 2048, true, true)).toBe(0.4)
+    expect(traceScale(4000, 2048)).toBe(0.512)
+    // Pixel art's 4096 px cap stays where it is.
+    expect(traceScale(4096, 4096, true, true)).toBe(1)
+    expect(traceScale(5000, 4096, true, true)).toBe(0.8192)
   })
 })

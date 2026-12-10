@@ -28,9 +28,10 @@ describe('guide', () => {
 
   it('turns on what makes the best artwork, sized to the image', () => {
     expect(bestSettings(1000)).toEqual({ deblur: true, keepOutlines: true, recogniseText: true, aiUpscale: false, fineDetail: true })
-    // Small images are upscaled with AI instead of at 2×; at the size cap there's no room for 2×.
+    // Small images are upscaled with AI instead of at 2×; at 2048 px there's still room under the 3200 px fine-detail cap, at 3200 px there isn't.
     expect(bestSettings(400)).toMatchObject({ aiUpscale: true, fineDetail: false })
-    expect(bestSettings(2048)).toMatchObject({ aiUpscale: false, fineDetail: false })
+    expect(bestSettings(2048)).toMatchObject({ aiUpscale: false, fineDetail: true })
+    expect(bestSettings(3200)).toMatchObject({ aiUpscale: false, fineDetail: false })
     // The preview traces with them, light ink still following the background.
     const s = previewSettings('illustration', false, bestSettings(1000))
     expect(s.deblur && s.keepOutlines && s.fineDetail).toBe(true)
