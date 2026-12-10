@@ -306,11 +306,12 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   const photo = o.mode === 'palette' && !!o.photo
   const allLabs = o.mode === 'palette' ? colors.map((c, l) => (c && drawn[l] ? oklab(hexToRgb(c)) : null)) : undefined
   const labs = photo ? undefined : allLabs
-  // Flat art: a small mark that stands out from what is around it is kept (see `standsOut`).
   // The clean-up's sizes, grown with the enlargement, and the speck size asked for (in the source's pixels) with them.
   const sizes = sizesAt(o.scale)
   const speck = Math.round(Math.max(0, o.speckle) * sizes.k) ** 2
-  const marks: Marks | undefined = o.mode === 'palette' && !o.photo && !o.pixels ? { rgba, least: exact ? STAND_OUT : STAND_OUT_LOSSY, sizes, labs: allLabs! } : undefined
+  // A small mark that stands out from what is around it is kept (see `standsOut`). Photos too: Poster's card kept
+  // 15 more of 672 features, and its photos came 0.02 closer for 0.7% more bytes (`score:photos`).
+  const marks: Marks | undefined = o.mode === 'palette' && !o.pixels ? { rgba, least: exact ? STAND_OUT : STAND_OUT_LOSSY, sizes, labs: allLabs! } : undefined
   // A line labelled as dashes is joined up first, so it isn't cleaned away dash by dash. Not in a JPEG, whose
   // corner blends are as much its noise as a line's: there it cost the benchmark's badge 0.04 points.
   if (marks && exact) joinDashes(labels, w, h, rgba, colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null)))
