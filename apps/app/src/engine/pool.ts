@@ -13,7 +13,11 @@ import { TraceClient } from './client'
 import type { Settings } from './presets'
 import { walkSize, type Candidate, type Measured, type SizeSearch } from './targetSize'
 
-/** At most this many workers: each holds an image (16 MB at 2048 × 2048, 27 MB for a poster traced at 2× for fine detail), and the page needs a core too. */
+/**
+ * At most this many workers, and the page needs a core too. Each holds an image (16 MB at 2048 × 2048, up to 41 MB at
+ * fine detail's 3200 px), and tracing it takes far more: at 3200 px, about half a gigabyte for Poster or Illustration on a
+ * photo and a gigabyte for Pixel (peak RSS in Node, docs/design-notes.md, #370).
+ */
 export const MAX_WORKERS = 4
 
 /**

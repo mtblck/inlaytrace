@@ -20,6 +20,7 @@
 import { fitChain, isFlat, type Cubic } from './fit'
 import type { PathNode, Pt, Subpath } from './path'
 import { hypot2 } from './hypot'
+import { finish, type Pauses } from './pause'
 
 /** The ink's skeleton as fitted subpaths (open, or closed for a loop), and the stroke width measured from the ink. `thinned` is the skeleton, if already thinned; it is pruned in place. */
 export function skeletonStrokes(ink: Uint8Array, w: number, h: number, o: { tolerance: number; cornerAngle: number }, thinned?: Uint8Array): { subs: Subpath[]; measured: number } {
@@ -64,7 +65,17 @@ export function strokeWidthOf(skel: Uint8Array, ink: Uint8Array, w: number) {
  * a single pixel, which no stroke can be drawn along).
  */
 export function regionWidths(ink: Uint8Array, w: number, h: number, comp: Int32Array, m: number): { width: Float64Array; length: Float64Array; skel: Uint8Array } {
-  const skel = thin(ink, w, h)
+  return finish(regionWidthSteps(ink, w, h, comp, m))
+}
+
+/** `regionWidths` as steps, pausing after each round of thinning (see pause.ts). */
+export function* regionWidthSteps(ink: Uint8Array, w: number, h: number, comp: Int32Array, m: number): Pauses<{ width: Float64Array; length: Float64Array; skel: Uint8Array }> {
+  const skel = yield* thinSteps(ink, w, h)
+  yield
+  return measureWidths(ink, w, comp, m, skel)
+}
+
+function measureWidths(ink: Uint8Array, w: number, comp: Int32Array, m: number, skel: Uint8Array) {
   const area = new Float64Array(m)
   const length = new Float64Array(m)
   for (let i = 0; i < ink.length; i++) {
@@ -142,6 +153,29 @@ for (let m = 0; m < 256; m++) {
 }
 
 export function thin(ink: Uint8Array, w: number, h: number): Uint8Array {
+  return finish(thinSteps(ink, w, h))
+}
+
+/** `thin` as steps, pausing after each round (see pause.ts; the rounds are plain functions, the generator thin). */
+function* thinSteps(ink: Uint8Array, w: number, h: number): Pauses<Uint8Array> {
+  const t = thinStart(ink, w, h)
+  // Done when both sub-passes in a row remove nothing.
+  while (t.quiet < 2 && t.edge.length) {
+    thinRound(t)
+    yield
+  }
+  // Zhang–Suen leaves the line two pixels thick in places (staircases, the
+  // corners of turns). Remove any pixel whose neighbours stay 8-connected to
+  // each other without it, except a line's ends, until none is left: every
+  // line pixel then has exactly two neighbours.
+  t.edge.sort((a, b) => a - b) // in raster order, so the result doesn't depend on how thinning went
+  while (spareRound(t)) yield
+  return unframe(t, w, h)
+}
+
+type Thinning = ReturnType<typeof thinStart>
+
+function thinStart(ink: Uint8Array, w: number, h: number) {
   // Work on a copy with a blank one-pixel border, so no neighbour is off the edge.
   const W = w + 2
   const img = new Uint8Array(W * (h + 2))
@@ -153,51 +187,56 @@ export function thin(ink: Uint8Array, w: number, h: number): Uint8Array {
         live.push((y + 1) * W + x + 1)
       }
   const off = DX.map((dx, k) => DY[k] * W + dx)
-  const mask = (i: number) => {
-    let m = 0
-    for (let k = 0; k < 8; k++) if (img[i + off[k]]) m |= 1 << k
-    return m
-  }
   // Only pixels on the edge of the ink can go, and only a neighbour of one that
   // just went can become an edge: keep that frontier rather than rescanning
   // all the ink each pass (thick strokes take dozens of passes).
-  const stamp = new Int32Array(img.length)
-  const gone: number[] = []
-  let edge = live.filter((i) => mask(i) !== 255)
-  // Done when both sub-passes in a row remove nothing.
-  for (let round = 0, quiet = 0; quiet < 2 && edge.length; round++) {
-    const table = round % 2 ? ZS2 : ZS1
-    gone.length = 0
-    for (const i of edge) if (img[i] && table[mask(i)]) gone.push(i)
-    for (const i of gone) img[i] = 0
-    quiet = gone.length ? 0 : quiet + 1
-    const next: number[] = []
-    const add = (i: number) => {
-      if (img[i] && stamp[i] !== round + 1) {
-        stamp[i] = round + 1
-        next.push(i)
-      }
-    }
-    for (const i of edge) add(i)
-    for (const i of gone) for (let k = 0; k < 8; k++) add(i + off[k])
-    edge = next
-  }
-  // Zhang–Suen leaves the line two pixels thick in places (staircases, the
-  // corners of turns). Remove any pixel whose neighbours stay 8-connected to
-  // each other without it, except a line's ends, until none is left: every
-  // line pixel then has exactly two neighbours.
-  edge.sort((a, b) => a - b) // in raster order, so the result doesn't depend on how thinning went
-  for (let changed = true; changed; ) {
-    changed = false
-    for (const i of edge)
-      if (img[i] && SPARE[mask(i)]) {
-        img[i] = 0
-        changed = true
-      }
-  }
+  const edge = live.filter((i) => maskAt(img, off, i) !== 255)
+  return { W, img, off, edge, stamp: new Int32Array(img.length), gone: [] as number[], round: 0, quiet: 0 }
+}
+
+function maskAt(img: Uint8Array, off: number[], i: number) {
+  let m = 0
+  for (let k = 0; k < 8; k++) if (img[i + off[k]]) m |= 1 << k
+  return m
+}
+
+/** The thinned ink, without its border. */
+function unframe({ img, W }: Thinning, w: number, h: number) {
   const out = new Uint8Array(w * h)
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[y * w + x] = img[(y + 1) * W + x + 1]
   return out
+}
+
+/** One Zhang–Suen sub-pass over the frontier. */
+function thinRound(t: Thinning) {
+  const { img, off, stamp, gone, edge, round } = t
+  const table = round % 2 ? ZS2 : ZS1
+  gone.length = 0
+  for (const i of edge) if (img[i] && table[maskAt(img, off, i)]) gone.push(i)
+  for (const i of gone) img[i] = 0
+  t.quiet = gone.length ? 0 : t.quiet + 1
+  const next: number[] = []
+  const add = (i: number) => {
+    if (img[i] && stamp[i] !== round + 1) {
+      stamp[i] = round + 1
+      next.push(i)
+    }
+  }
+  for (const i of edge) add(i)
+  for (const i of gone) for (let k = 0; k < 8; k++) add(i + off[k])
+  t.edge = next
+  t.round = round + 1
+}
+
+/** One pass taking spare pixels off the frontier: whether any went. */
+function spareRound({ img, off, edge }: Thinning) {
+  let changed = false
+  for (const i of edge)
+    if (img[i] && SPARE[maskAt(img, off, i)]) {
+      img[i] = 0
+      changed = true
+    }
+  return changed
 }
 
 // ---- Spurs ---------------------------------------------------------------------

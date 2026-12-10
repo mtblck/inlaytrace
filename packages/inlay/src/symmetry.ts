@@ -10,6 +10,7 @@
  * has the same colour. A coarse pass over a sample of pixels picks the
  * candidates; a finer one settles them.
  */
+import { drive, finish, spans, type AbortSignalLike, type Pauses } from './pause'
 
 export type MirrorSymmetry = {
   kind: 'mirror'
@@ -50,6 +51,21 @@ export type SymmetryOptions = {
  * no foreground.
  */
 export function detectSymmetry(rgba: ArrayLike<number>, w: number, h: number, options: SymmetryOptions = {}): Symmetry[] {
+  return finish(symmetrySteps(rgba, w, h, options))
+}
+
+/**
+ * `detectSymmetry`, but it pauses every few milliseconds to let the thread get on with other work, and stops when
+ * `signal` aborts: the promise rejects with the signal's reason. Same answer as `detectSymmetry`. It takes seconds
+ * on a large image (5.8 s at 3200 × 3200), so a worker that may be asked for something newer meanwhile uses this.
+ */
+export function detectSymmetryAsync(rgba: ArrayLike<number>, w: number, h: number, options: SymmetryOptions & { signal?: AbortSignalLike } = {}): Promise<Symmetry[]> {
+  const { signal, ...rest } = options
+  return drive(symmetrySteps(rgba, w, h, rest), signal)
+}
+
+/** `detectSymmetry` as steps, pausing after each candidate it scores (see pause.ts). */
+function* symmetrySteps(rgba: ArrayLike<number>, w: number, h: number, options: SymmetryOptions): Pauses<Symmetry[]> {
   const tol2 = (options.tolerance ?? 60) ** 2
   const orders = options.orders ?? [2, 3, 4, 5, 6, 7, 8]
   const n = w * h
@@ -83,20 +99,29 @@ export function detectSymmetry(rgba: ArrayLike<number>, w: number, h: number, op
   let sx = 0
   let sy = 0
   let count = 0
-  for (let i = 0; i < n; i++) {
-    const o = i * 4
-    if (rgba[o + 3] < 128) continue
-    if (bg) {
-      const dr = rgba[o] - bg[0]
-      const dg = rgba[o + 1] - bg[1]
-      const db = rgba[o + 2] - bg[2]
-      if (dr * dr + dg * dg + db * db < tol2) continue
+  // Whole numbers, so summed a span at a time they come to the same.
+  yield* spans(n, (from, to) => {
+    let x = 0
+    let y = 0
+    let k = 0
+    for (let i = from; i < to; i++) {
+      const o = i * 4
+      if (rgba[o + 3] < 128) continue
+      if (bg) {
+        const dr = rgba[o] - bg[0]
+        const dg = rgba[o + 1] - bg[1]
+        const db = rgba[o + 2] - bg[2]
+        if (dr * dr + dg * dg + db * db < tol2) continue
+      }
+      fg[i] = 1
+      x += i % w
+      y += (i / w) | 0
+      k++
     }
-    fg[i] = 1
-    sx += i % w
-    sy += (i / w) | 0
-    count++
-  }
+    sx += x
+    sy += y
+    count += k
+  })
   if (count < 16) return []
   // The centroid in pixel-centre coordinates (pixel x covers x to x + 1).
   const cx = sx / count + 0.5
@@ -158,10 +183,17 @@ export function detectSymmetry(rgba: ArrayLike<number>, w: number, h: number, op
   }
 
   /** Coarse-score the candidates, then re-score the best few finely. */
-  const best = <T extends { score: number }>(candidates: T[], map: (c: T) => (x: number, y: number) => number) => {
-    for (const c of candidates) c.score = score(map(c), coarse)
+  function* best<T extends { score: number }>(candidates: T[], map: (c: T) => (x: number, y: number) => number): Pauses<T> {
+    for (const c of candidates) {
+      c.score = score(map(c), coarse)
+      yield
+    }
     const top = [...candidates].sort((a, b) => b.score - a.score).slice(0, 3)
-    if (fine !== coarse) for (const c of top) c.score = score(map(c), fine)
+    if (fine !== coarse)
+      for (const c of top) {
+        c.score = score(map(c), fine)
+        yield
+      }
     return top.sort((a, b) => b.score - a.score)[0]
   }
 
@@ -171,31 +203,38 @@ export function detectSymmetry(rgba: ArrayLike<number>, w: number, h: number, op
     const centre = Math.round((orientation === 'vertical' ? cx : cy) * 2) / 2
     const candidates: MirrorSymmetry[] = []
     for (let d = -reach; d <= reach; d += 0.5) candidates.push({ kind: 'mirror', orientation, position: centre + d, score: 0 })
-    out.push(best(candidates, (c) => mirror(c.orientation, c.position)))
+    out.push(yield* best(candidates, (c) => mirror(c.orientation, c.position)))
   }
   const near = Math.max(2, Math.round(reach / 2))
   // Each order's best whole-pixel centre, coarsely; then half-pixel refinement
   // for the two leading orders only (the rest keep their coarse score).
-  const rotations = orders.map((order) => {
+  const rotations: RotationalSymmetry[] = []
+  for (const order of orders) {
     let top: RotationalSymmetry = { kind: 'rotation', order, cx, cy, score: -1 }
     for (let dy = -near; dy <= near; dy++)
       for (let dx = -near; dx <= near; dx++) {
         const s = score(rotation(order, cx + dx, cy + dy), coarse)
         if (s > top.score) top = { kind: 'rotation', order, cx: cx + dx, cy: cy + dy, score: s }
+        yield
       }
-    return top
-  })
+    rotations.push(top)
+  }
   rotations.sort((a, b) => b.score - a.score)
-  rotations.forEach((g, k) => {
-    if (k > 1) return out.push(g)
+  for (let k = 0; k < rotations.length; k++) {
+    const g = rotations[k]
+    if (k > 1) {
+      out.push(g)
+      continue
+    }
     let top = g
     for (const dy of [-0.5, 0, 0.5])
       for (const dx of [-0.5, 0, 0.5]) {
         const c: RotationalSymmetry = { ...g, cx: g.cx + dx, cy: g.cy + dy }
         c.score = score(rotation(c.order, c.cx, c.cy), fine)
         if (c.score > top.score || top === g) top = c
+        yield
       }
     out.push(top)
-  })
+  }
   return out.sort((a, b) => b.score - a.score)
 }

@@ -6,13 +6,35 @@
  * each channel (trace, optimize) holds at most one waiting request: a new one
  * replaces whatever was waiting, and the worker only ever starts the latest.
  * Superseded requests resolve with `null` so callers can simply ignore them.
+ *
+ * A trace or a symmetry search already running when a newer one arrives (or,
+ * for symmetry, a trace) is stopped, not waited out (#371): the worker runs
+ * them with an abort signal and pauses often enough that a stop lands within
+ * tens of milliseconds. One that hasn't stopped STOP_GRACE after it started
+ * has its worker replaced, as an error would.
  */
 import type { StickerOptions } from 'inlaytrace'
 import type { Settings, TraceOptions } from './presets'
 import type { WorkerRequest, WorkerResponse } from './worker'
 
 type Channel = 'trace' | 'optimize' | 'symmetry' | 'blur' | 'candidate' | 'sticker'
-type Pending = { request: WorkerRequest; resolve: (r: WorkerResponse | null) => void }
+/**
+ * A request not yet sent. Its message is made when it starts (`make`), so pixels
+ * are copied only for the requests the worker actually runs, not for each one
+ * a slider drag supersedes while it waits (#370).
+ */
+type Pending = { channel: Channel; id: number; make: () => WorkerRequest; resolve: (r: WorkerResponse | null) => void; stopped?: boolean; started?: boolean }
+
+/**
+ * How long a stopped request may keep its worker busy before the worker is replaced, in ms, counted from when the
+ * worker said it started it (a fresh worker may still be loading before then). Its caches (smoothing, deblurring) go
+ * with it, so this is well past the longest stretch a trace runs without a pause: a few tenths of a second here, and
+ * a slower phone's two or three times that.
+ */
+export const STOP_GRACE = 1500
+
+/** Which running requests a newer one on `channel` stops: its own kind, and symmetry (only needed once Mirror opens) for a trace. */
+const stops = (running: Channel, channel: Channel) => (running === 'trace' || running === 'symmetry') && (running === channel || (running === 'symmetry' && channel === 'trace'))
 
 export class TraceClient {
   private worker?: Worker
@@ -20,6 +42,7 @@ export class TraceClient {
   private busy = false
   private inFlight?: Pending
   private waiting = new Map<Channel, Pending>()
+  private grace?: ReturnType<typeof setTimeout>
 
   /**
    * Created on first use, and again after dispose(): React StrictMode runs
@@ -30,58 +53,68 @@ export class TraceClient {
     if (this.worker) return this.worker
     const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = (e: MessageEvent<WorkerResponse>) => {
-      this.inFlight?.resolve(e.data)
-      this.inFlight = undefined
-      this.busy = false
-      this.pump()
+      if (this.worker !== worker) return
+      if (e.data.type === 'started') this.started(e.data.id)
+      else this.settle(e.data)
     }
     worker.onerror = (e) => {
       // A worker that failed (to start, or ran out of memory) may never answer again: the next request gets a new one.
       worker.terminate()
-      if (this.worker === worker) this.worker = undefined
-      this.inFlight?.resolve({ type: 'error', id: this.inFlight.request.id, message: e.message || 'The tracing worker failed to start.' })
-      this.inFlight = undefined
-      this.busy = false
-      this.pump()
+      if (this.worker !== worker) return
+      this.worker = undefined
+      this.settle({ type: 'error', id: this.inFlight?.id ?? 0, message: e.message || 'The tracing worker failed to start.' })
     }
     this.worker = worker
     return worker
   }
 
+  /** The request running is done (answered, failed, or given up on): resolve it, unless it was stopped, and start the next. */
+  private settle(response: WorkerResponse | null) {
+    clearTimeout(this.grace)
+    this.grace = undefined
+    const done = this.inFlight
+    this.inFlight = undefined
+    this.busy = false
+    if (done && !done.stopped) done.resolve(response)
+    this.pump()
+  }
+
+  /** Copied when the trace starts: the caller keeps its pixels for the next trace, and mustn't change them meanwhile. */
   trace(rgba: Uint8ClampedArray, width: number, height: number, options: TraceOptions) {
-    // Copy rather than transfer: the caller keeps its pixels for the next trace.
-    const buffer = rgba.slice().buffer
-    return this.send('trace', { type: 'trace', id: this.nextId++, rgba: buffer, width, height, options })
+    return this.send('trace', (id) => ({ type: 'trace', id, rgba: rgba.slice().buffer, width, height, options }))
   }
 
   /** Look for mirror and rotational symmetry in the pixels the trace uses. */
   symmetry(rgba: Uint8ClampedArray, width: number, height: number) {
-    return this.send('symmetry', { type: 'symmetry', id: this.nextId++, rgba: rgba.slice().buffer, width, height })
+    return this.send('symmetry', (id) => ({ type: 'symmetry', id, rgba: rgba.slice().buffer, width, height }))
   }
 
   /** How soft the image's edges are (`edgeBlur`), for the Remove blur hint. */
   blur(rgba: Uint8ClampedArray, width: number, height: number) {
-    return this.send('blur', { type: 'blur', id: this.nextId++, rgba: rgba.slice().buffer, width, height })
+    return this.send('blur', (id) => ({ type: 'blur', id, rgba: rgba.slice().buffer, width, height }))
   }
 
   /** Trace one target-size candidate and measure it: exported bytes, error, fills (see `TracePool.fitSize`). */
   candidate(rgba: Uint8ClampedArray, width: number, height: number, settings: Settings, scale = 1) {
-    return this.send('candidate', { type: 'candidate', id: this.nextId++, rgba: rgba.slice().buffer, width, height, settings, scale })
+    return this.send('candidate', (id) => ({ type: 'candidate', id, rgba: rgba.slice().buffer, width, height, settings, scale }))
   }
 
   /** A sticker's backing for the shapes as drawn (inlaytrace's `sticker`). */
   sticker(width: number, height: number, paths: { d: string; fill: string; stroke?: number }[], options: StickerOptions) {
-    return this.send('sticker', { type: 'sticker', id: this.nextId++, width, height, paths: paths.map(({ d, fill, stroke }) => ({ d, fill, ...(stroke ? { stroke } : {}) })), options })
+    const shapes = paths.map(({ d, fill, stroke }) => ({ d, fill, ...(stroke ? { stroke } : {}) }))
+    return this.send('sticker', (id) => ({ type: 'sticker', id, width, height, paths: shapes, options }))
   }
 
   optimize(svg: string) {
-    return this.send('optimize', { type: 'optimize', id: this.nextId++, svg })
+    return this.send('optimize', (id) => ({ type: 'optimize', id, svg }))
   }
 
   dispose() {
+    clearTimeout(this.grace)
+    this.grace = undefined
     this.worker?.terminate()
     this.worker = undefined
-    this.inFlight?.resolve(null)
+    if (this.inFlight && !this.inFlight.stopped) this.inFlight.resolve(null)
     this.inFlight = undefined
     // Waiting requests would otherwise stay unresolved, then be posted to the next worker.
     for (const pending of this.waiting.values()) pending.resolve(null)
@@ -89,12 +122,49 @@ export class TraceClient {
     this.busy = false
   }
 
-  private send(channel: Channel, request: WorkerRequest) {
+  private send(channel: Channel, make: (id: number) => WorkerRequest) {
+    const id = this.nextId++
     return new Promise<WorkerResponse | null>((resolve) => {
       this.waiting.get(channel)?.resolve(null)
-      this.waiting.set(channel, { request, resolve })
+      this.waiting.set(channel, { channel, id, make: () => make(id), resolve })
+      const running = this.inFlight
+      if (running && !running.stopped && stops(running.channel, channel)) this.stop(running)
       this.pump()
     })
+  }
+
+  /**
+   * Stop the running request: it resolves null now, and the worker is asked to
+   * drop it. The next request starts once the worker says it has, or on a new
+   * worker if it hasn't within STOP_GRACE of starting it (a stretch with no pause in it).
+   */
+  private stop(running: Pending) {
+    running.stopped = true
+    running.resolve(null)
+    const worker = this.worker
+    if (!worker) return
+    worker.postMessage({ type: 'cancel', id: running.id } satisfies WorkerRequest)
+    if (running.started) this.wait(running)
+  }
+
+  /** The worker has started request `id`: if it was stopped before then, the grace starts now. */
+  private started(id: number) {
+    const running = this.inFlight
+    if (running?.id !== id) return
+    running.started = true
+    if (running.stopped) this.wait(running)
+  }
+
+  /** Give the worker STOP_GRACE to drop `running`, then replace it. */
+  private wait(running: Pending) {
+    const worker = this.worker
+    if (!worker || this.grace) return
+    this.grace = setTimeout(() => {
+      if (this.worker !== worker || this.inFlight !== running) return
+      worker.terminate()
+      this.worker = undefined
+      this.settle(null)
+    }, STOP_GRACE)
   }
 
   private pump() {
@@ -108,7 +178,8 @@ export class TraceClient {
     this.waiting.delete(channel)
     this.busy = true
     this.inFlight = next
-    const transfer = 'rgba' in next.request ? [next.request.rgba] : []
-    this.ensureWorker().postMessage(next.request, transfer)
+    const request = next.make()
+    const transfer = 'rgba' in request ? [request.rgba] : []
+    this.ensureWorker().postMessage(request, transfer)
   }
 }

@@ -1897,3 +1897,70 @@ session). On the four-stop fixture Poster goes from 1,351 nodes and 29 paths
 to 46 and 5, and the shade is 0.5 to 0.6 levels off in every look, from 2.6
 to 3.2. Nothing else in `npm run score` moves but the glossy icon's shade
 (1.7 to 1.2 in Logo); photos go from 9.09 to 9.07.
+
+**A stale trace stops (Dec 2026, #371).** The worker ran each trace straight
+through, and the client only replaced the request waiting behind it, so every
+slider change at the 3200 px cap waited out a whole stale trace: 9 to 30 s.
+`traceAsync` could be aborted, but only between stages, and on a 3200 × 2133
+photo (Node, this sandbox) its stages ran unbroken for up to 14.2 s (finding
+regions, Illustration; 6.9 s in Poster), 7.0 s (labelling), 5.7 s (smoothing
+before the palette) and 2.6 s (building Pixel's 89,000 shapes). Now the long
+stages are generators that pause every row or so (`packages/inlay/src/pause.ts`),
+and the synchronous `trace` runs the same generators straight through, so the
+answers are byte for byte the same. The generators are kept thin: the loops
+over pixels are plain functions they call a row or a span of 65,536 pixels at a
+time. V8 runs a long loop inside a generator slower than the same loop in a
+plain function (10–40% in a micro-benchmark; with the loops in the generators
+themselves, a review measured Logo 18% slower, `quantizePalette` 50%), and with
+the loops moved out the synchronous presets are as fast as before. Fitting pauses every 32 edges instead of
+256. Aborted at moments spread through each trace, Poster, Illustration and
+Pixel on that photo and Illustration on a 3200 px drawing stopped in a median
+of 10 to 13 ms; the longest wait was 216 ms. A flood fill (settling close
+pairs, measuring a pair's real pieces, joining a photo's lines) keeps its place
+between calls, so a large region pauses part way through, and faint shades,
+fringe splitting and the end of faint strokes pause too. The longest stretches
+left without a pause are about 0.2 to 0.3 s each (same-shade joins, a pass of
+speck merging, a stem's settling). A pause hands the thread back with
+`setImmediate` or a message to itself, not `setTimeout(0)`, which browsers hold
+to 4 ms after five nested calls: a third of each 12 ms slice. The worker runs
+traces and symmetry searches (`detectSymmetryAsync`, 5.8 s at 3200 px) with an
+abort signal; the client sends `cancel` when a newer trace supersedes one
+running (or any trace a symmetry search), resolves the stale request with null
+at once, and starts the newer one when the worker says it has stopped. A worker
+that hasn't within 1.5 s (`STOP_GRACE`) of saying it started the trace is
+replaced, which costs its cached smoothing and deblurring, so that is the
+fallback, not the way. The grace counts from the worker's `started` message,
+not from the request: a fresh worker may still be loading its code, and a phone
+runs the unpaused stretches two or three times slower than this sandbox.
+
+**Memory at the 3200 px cap (Dec 2026, #370).** Peak RSS in Node 22, this
+sandbox, three runs each, on a 3200 × 2133 enlargement of
+`scripts/fixtures/photos/coffee.jpg` and `scripts/fixtures/painted.svg` drawn
+3200 px square:
+
+| Trace | Before | After |
+| --- | --- | --- |
+| Poster, photo | 813–913 MB | 474–536 MB |
+| Illustration, photo | 1,121–1,270 MB | 651–676 MB |
+| Pixel, photo (89,411 paths, 19 MB of SVG) | 1,075–1,113 MB | 1,112–1,174 MB |
+| Illustration, drawing | 740–842 MB | 856–861 MB |
+
+Most of it was finding soft shading: each group of regions it tried kept its
+inner pixels' indices as a `number[]`, millions of them on a photo, and a band
+left out of a group was filtered out per pixel through a `Set` (4.8 s of the
+trace). They are now counted first and written into one `Int32Array`, in the
+same order, and a band is dropped in place by a mask over the regions, which
+also took Illustration on the photo from 34–39 s to 29–32 s. Pixel and the drawing are unchanged within
+the noise: their peak is the shapes' outlines and the labels, made and
+dropped faster than the collector returns them, and how much of that RSS
+shows depends on when it runs. Pixel writes each shape's path as it builds it
+now, so its points can go sooner. Between traces, the smoothing and
+deblurring kept for the next trace of the same image (each a full copy of the
+pixels, 27 MB here, 41 MB at 3200 × 3200) are let go as soon as another image
+is traced, not after it has its own: tracing a second photo with both on left
+113 MB held instead of 138. The check hashes the image only when something is
+kept, and the hash is reused for the caches' own keys. And the app copies the pixels for a request when it starts,
+not when it is asked for, so a slider drag no longer copies the image for each
+request it replaces before the worker gets to it. A worker tracing at the cap
+still needs about half a gigabyte, a gigabyte for Pixel on a photo, so the
+pool's cap of four (and one per 2 GB of `deviceMemory`) stays.

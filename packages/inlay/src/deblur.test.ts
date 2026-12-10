@@ -313,6 +313,22 @@ describe('trace, with deblur', () => {
     expect(r).toEqual(trace(image, { preset: 'logo', deblur: true }))
   })
 
+  it('remembers the deblurred image until another image is traced (#370)', async () => {
+    const deblurs = async (image: { data: Uint8ClampedArray; width: number; height: number }, deblur: boolean) => {
+      let n = 0
+      await traceAsync(image, { preset: 'logo', deblur, onProgress: (s) => void (s.stage === 'deblur' && n++) })
+      return n
+    }
+    const one = { data: art(2), width: W, height: H }
+    const other = { data: art(1.5), width: W, height: H }
+    expect(await deblurs(one, true)).toBeGreaterThan(1)
+    // Remembered: one step, the answer.
+    expect(await deblurs(one, true)).toBe(1)
+    // A trace of another image lets it go, deblurred or not.
+    expect(await deblurs(other, false)).toBe(0)
+    expect(await deblurs(one, true)).toBeGreaterThan(1)
+  })
+
   it('leaves pixel art alone', () => {
     const image = { data: art(2.5), width: W, height: H }
     expect(trace(image, { preset: 'pixel', deblur: true }).paths).toEqual(trace(image, { preset: 'pixel' }).paths)

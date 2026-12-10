@@ -1,11 +1,13 @@
 /// <reference lib="webworker" />
 /**
  * Tracing, symmetry detection and optimisation run here so a multi-second trace never blocks the
- * page. Both are synchronous inside the worker; the client is responsible for
- * making sure only the latest request is ever waiting (see client.ts).
+ * page. The client makes sure only the latest request is ever waiting (see client.ts), and stops a
+ * trace or symmetry search that a newer request has made stale with a `cancel` message: those two
+ * run with an abort signal, pausing every few milliseconds, so the message is read and they stop
+ * at the next pause (#371). The rest run straight through.
  */
-import { detectSymmetry, edgeBlur, sticker, type StickerOptions, type Symmetry } from 'inlaytrace'
-import { runTraceFull } from './run'
+import { detectSymmetryAsync, edgeBlur, sticker, type StickerOptions, type Symmetry } from 'inlaytrace'
+import { runTraceAsync } from './run'
 import { SVGO } from './svgo'
 import type { Settings, TraceOptions } from './presets'
 import { measureCandidate, type Measured } from './targetSize'
@@ -19,6 +21,8 @@ export type WorkerRequest =
   | { type: 'candidate'; id: number; rgba: ArrayBuffer; width: number; height: number; settings: Settings; scale: number }
   /** A sticker's backing (and cut line) for the shapes as drawn. */
   | { type: 'sticker'; id: number; width: number; height: number; paths: { d: string; fill: string; stroke?: number }[]; options: StickerOptions }
+  /** Stop the trace or symmetry search `id`, if it is still running: it answers `cancelled`. */
+  | { type: 'cancel'; id: number }
 
 export type WorkerResponse =
   /** `smoothed`: the image's noise was smoothed away before tracing. `shaded`: soft shading was found, so Logo or Poster drew gradients unasked. */
@@ -30,6 +34,10 @@ export type WorkerResponse =
   | { type: 'candidate'; id: number; measured: Measured }
   | { type: 'sticker'; id: number; backing: string; fill: string; cut: string | null; box: { x: number; y: number; width: number; height: number } }
   | { type: 'error'; id: number; message: string }
+  /** Stopped by a `cancel` before it finished. */
+  | { type: 'cancelled'; id: number }
+  /** A trace or symmetry search has started (the client counts its grace for a `cancel` from here). Not an answer. */
+  | { type: 'started'; id: number }
 
 declare const self: DedicatedWorkerGlobalScope
 
@@ -37,12 +45,19 @@ declare const self: DedicatedWorkerGlobalScope
 // so it is fetched on first use rather than with the worker.
 let svgo: Promise<typeof import('svgo/browser')> | undefined
 
+/** The trace or symmetry search running, to stop on a `cancel`. */
+const running = new Map<number, AbortController>()
+
 self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   const req = event.data
+  if (req.type === 'cancel') return void running.get(req.id)?.abort()
+  const controller = new AbortController()
   try {
     if (req.type === 'trace') {
       const start = performance.now()
-      const { svg, smoothed, shaded } = runTraceFull(new Uint8Array(req.rgba), req.width, req.height, req.options)
+      running.set(req.id, controller)
+      post({ type: 'started', id: req.id })
+      const { svg, smoothed, shaded } = await runTraceAsync(new Uint8Array(req.rgba), req.width, req.height, req.options, controller.signal)
       post({ type: 'traced', id: req.id, svg, smoothed, shaded, ms: Math.round(performance.now() - start) })
     } else if (req.type === 'candidate') {
       svgo ??= import('svgo/browser')
@@ -50,7 +65,9 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       const measure = (svg: string) => new TextEncoder().encode(optimize(svg, SVGO).data).length
       post({ type: 'candidate', id: req.id, measured: measureCandidate(new Uint8Array(req.rgba), req.width, req.height, req.settings, measure, req.scale) })
     } else if (req.type === 'symmetry') {
-      post({ type: 'symmetry', id: req.id, found: detectSymmetry(new Uint8Array(req.rgba), req.width, req.height) })
+      running.set(req.id, controller)
+      post({ type: 'started', id: req.id })
+      post({ type: 'symmetry', id: req.id, found: await detectSymmetryAsync(new Uint8Array(req.rgba), req.width, req.height, { signal: controller.signal }) })
     } else if (req.type === 'sticker') {
       const s = sticker({ width: req.width, height: req.height, paths: req.paths }, req.options)
       post({ type: 'sticker', id: req.id, backing: s.backing.d, fill: s.backing.fill, cut: s.cutLine ?? null, box: s.box })
@@ -63,7 +80,10 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       post({ type: 'optimized', id: req.id, svg: data })
     }
   } catch (error) {
-    post({ type: 'error', id: req.id, message: error instanceof Error ? error.message : String(error) })
+    if (controller.signal.aborted) post({ type: 'cancelled', id: req.id })
+    else post({ type: 'error', id: req.id, message: error instanceof Error ? error.message : String(error) })
+  } finally {
+    running.delete(req.id)
   }
 }
 

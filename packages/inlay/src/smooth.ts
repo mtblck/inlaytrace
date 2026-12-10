@@ -14,6 +14,7 @@
  * (radius 6, three passes at sigma 25) began to wash out lines in the hair.
  */
 import { hypot2 } from './hypot'
+import { finish, type Pauses } from './pause'
 
 /** Neighbourhood radius, px. */
 const RADIUS = 4
@@ -31,6 +32,11 @@ const PASSES = 3
  * given: lower keeps paler edges, and evens out less.
  */
 export function smoothShading(rgba: ArrayLike<number>, width: number, height: number, keep?: ArrayLike<number>, strength = SIGMA_COLOR): Uint8ClampedArray {
+  return finish(smoothSteps(rgba, width, height, keep, strength))
+}
+
+/** `smoothShading` as steps, pausing after every row (see pause.ts). */
+export function* smoothSteps(rgba: ArrayLike<number>, width: number, height: number, keep?: ArrayLike<number>, strength = SIGMA_COLOR): Pauses<Uint8ClampedArray> {
   const dxs: number[] = []
   const dys: number[] = []
   const ws: number[] = []
@@ -41,7 +47,6 @@ export function smoothShading(rgba: ArrayLike<number>, width: number, height: nu
         dys.push(dy)
         ws.push(Math.exp(-(dx * dx + dy * dy) / (2 * SIGMA_SPACE ** 2)))
       }
-  const n = ws.length
   const offsets = Int32Array.from(dxs, (dx, k) => (dys[k] * width + dx) * 4)
   const spatial = Float32Array.from(ws)
   // Indexed by squared RGB distance.
@@ -57,44 +62,53 @@ export function smoothShading(rgba: ArrayLike<number>, width: number, height: nu
       }
   for (let pass = 0; pass < PASSES; pass++) {
     const out = new Uint8ClampedArray(src)
-    for (let y = 0; y < height; y++)
-      for (let x = 0; x < width; x++) {
-        const i = (y * width + x) * 4
-        if (src[i + 3] < 128) continue
-        const r = src[i]
-        const g = src[i + 1]
-        const b = src[i + 2]
-        // Away from the border every tap is inside the image.
-        const inside = x >= RADIUS && y >= RADIUS && x < width - RADIUS && y < height - RADIUS
-        let sr = 0
-        let sg = 0
-        let sb = 0
-        let sw = 0
-        for (let k = 0; k < n; k++) {
-          if (!inside) {
-            const nx = x + dxs[k]
-            const ny = y + dys[k]
-            if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue
-          }
-          const j = i + offsets[k]
-          if (src[j + 3] < 128) continue
-          const dr = src[j] - r
-          const dg = src[j + 1] - g
-          const db = src[j + 2] - b
-          const w = spatial[k] * near[dr * dr + dg * dg + db * db]
-          sr += w * src[j]
-          sg += w * src[j + 1]
-          sb += w * src[j + 2]
-          sw += w
-        }
-        out[i] = sr / sw
-        out[i + 1] = sg / sw
-        out[i + 2] = sb / sw
-      }
+    // Row by row in a plain function, pausing between: a long loop in a generator runs slower (see pause.ts).
+    for (let y = 0; y < height; y++) {
+      smoothRow(src, out, y, width, height, dxs, dys, offsets, spatial, near)
+      yield
+    }
     src = out
   }
   for (let k = 0; k < kept.length; k += 2) src[kept[k] * 4 + 3] = kept[k + 1]
   return src
+}
+
+/** One row of a pass of `smoothShading`: from `src` into `out`. */
+function smoothRow(src: Uint8ClampedArray, out: Uint8ClampedArray, y: number, width: number, height: number, dxs: number[], dys: number[], offsets: Int32Array, spatial: Float32Array, near: Float32Array) {
+  const n = spatial.length
+  for (let x = 0; x < width; x++) {
+    const i = (y * width + x) * 4
+    if (src[i + 3] < 128) continue
+    const r = src[i]
+    const g = src[i + 1]
+    const b = src[i + 2]
+    // Away from the border every tap is inside the image.
+    const inside = x >= RADIUS && y >= RADIUS && x < width - RADIUS && y < height - RADIUS
+    let sr = 0
+    let sg = 0
+    let sb = 0
+    let sw = 0
+    for (let k = 0; k < n; k++) {
+      if (!inside) {
+        const nx = x + dxs[k]
+        const ny = y + dys[k]
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue
+      }
+      const j = i + offsets[k]
+      if (src[j + 3] < 128) continue
+      const dr = src[j] - r
+      const dg = src[j + 1] - g
+      const db = src[j + 2] - b
+      const w = spatial[k] * near[dr * dr + dg * dg + db * db]
+      sr += w * src[j]
+      sg += w * src[j + 1]
+      sb += w * src[j + 2]
+      sw += w
+    }
+    out[i] = sr / sw
+    out[i + 1] = sg / sw
+    out[i + 2] = sb / sw
+  }
 }
 
 /** A line pixel is this much darker than its closing (0–255 lightness) at least. */

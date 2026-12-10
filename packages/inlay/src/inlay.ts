@@ -35,12 +35,13 @@ import { fitChain, isFlat, line, pointAt, type Cubic, type FitOptions } from './
 import { hexToRgb, oklab, oklabInto, toHex, type Rgb } from './palette'
 import { serializePath, type PathNode, type Pt, type Subpath } from './path'
 import { complete, endDir, sample, SHARP, SMOOTH, startDir, straightEnd, turn } from './layers'
-import { regionWidths, skeletonStrokes } from './skeleton'
-import { faintShades, shadings, type Gradient } from './gradient'
+import { regionWidths, regionWidthSteps, skeletonStrokes } from './skeleton'
+import { faintShadeSteps, shadingSteps, type Gradient } from './gradient'
 import { closeGaps } from './gaps'
 import { hypot2, hypot3 } from './hypot'
 import { stage } from './stages'
 import { findRoot, maxBy, minBy, pushAll } from './bulk'
+import { EVERY, finish, rows, spans, within, type Pauses } from './pause'
 
 export type InlayOptions = FitOptions & {
   /** Regions smaller than speckle × speckle pixels are merged into their surroundings. */
@@ -250,8 +251,10 @@ export function traceRaw(rgba: ArrayLike<number>, w: number, h: number, o: Inlay
 export type TraceStage = 'deblur' | 'palette' | 'label' | 'clean' | 'regions' | 'fit' | 'shapes'
 /** A point a trace can pause at: the stage, and how far through it (0 to 1). */
 export type TraceStep = { stage: TraceStage; done: number }
-/** Fitting, the longest stage, pauses after this many edges. */
-const FIT_STEP = 256
+/** Fitting, the longest stage, pauses after this many edges (and reading them, before). */
+const FIT_STEP = 32
+/** Building the shapes pauses after this many (a power of two minus one, for a mask). */
+const SHAPE_STEP = 255
 
 /** A trace's steps run straight through, as the synchronous `trace` does. */
 export function run<T>(steps: Generator<TraceStep, T>): T {
@@ -264,7 +267,7 @@ export function run<T>(steps: Generator<TraceStep, T>): T {
 /** `traceRaw` as steps, pausing between stages (and every so many edges while fitting), so an async caller can report progress or stop. */
 export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: InlayOptions): Generator<TraceStep, InlayResult> {
   yield { stage: 'label', done: 0 }
-  const { labels, colors, drawn } = o.mode === 'palette' ? labelPalette(rgba, w, h, o.palette, !o.photo) : labelBinary(rgba, w, h, o.threshold)
+  const { labels, colors, drawn } = o.mode === 'palette' ? yield* within('label', 0, labelPalette(rgba, w, h, o.palette, !o.photo)) : labelBinary(rgba, w, h, o.threshold)
   // Edges placed between pixels, from their anti-aliasing, and not for photos. An image saved without loss
   // (judged before merged inks and lines relabel pixels) is read exactly; a JPEG more warily (see `edgePoints`).
   const clean = o.mode === 'palette' && !o.pixels && !o.photo
@@ -285,38 +288,45 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
     // Not your own palette (`faint: false`): its every colour was chosen, where a cluster is only a mean.
     if (o.photo) {
       if (o.faint !== false) {
-        settleLines(labels, rgba, w, h, colors, o.lines)
-        settleClosePairs(labels, rgba, w, h, colors, o.lines, PHOTO_CLOSE_PAIR, PHOTO_INTERLEAVED)
+        yield* within('label', 0.4, settleLines(labels, rgba, w, h, colors, o.lines))
+        yield* within('label', 0.6, settleClosePairs(labels, rgba, w, h, colors, o.lines, PHOTO_CLOSE_PAIR, PHOTO_INTERLEAVED))
       }
     }
-    else settleClosePairs(labels, rgba, w, h, colors, o.lines)
+    else yield* within('label', 0.4, settleClosePairs(labels, rgba, w, h, colors, o.lines))
     // A stem drawn in a shade between two of the palette's takes one of them, end to end.
-    if (!o.photo) settleStems(labels, rgba, w, h, colors, o.lines)
+    if (!o.photo) yield* within('label', 0.7, settleStems(labels, rgba, w, h, colors, o.lines))
+    yield { stage: 'label', done: 0.9 }
     // A JPEG's blends between two fills, labelled as a third colour: each pixel to the side it is as bright as.
-    if (clean && !exact) splitFringes(labels, rgba, w, h, colors, drawn, o.lines)
+    if (clean && !exact) yield* within('label', 0.9, splitFringes(labels, rgba, w, h, colors, drawn, o.lines))
   }
   stage('settle', labels, colors)
   yield { stage: 'clean', done: 0 }
   // A lone pixel in pixel art is deliberate, not a stray.
   if (!o.pixels) despur(labels, w, h)
   stage('despur', labels, colors)
+  yield { stage: 'clean', done: 0.1 }
   // Not photos: there it traded 2% less error for 5% more size (score:photos).
   if (!o.pixels && !(o.mode === 'palette' && o.photo)) joinDiagonals(labels, w, h, rgba, drawn)
+  yield { stage: 'clean', done: 0.2 }
   const photo = o.mode === 'palette' && !!o.photo
   const allLabs = o.mode === 'palette' ? colors.map((c) => (c ? oklab(hexToRgb(c)) : null)) : undefined
   const labs = photo ? undefined : allLabs
-  if (photo && allLabs) keepGlints(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2, allLabs)
-  mergeSpecks(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2, allLabs, photo)
+  if (photo && allLabs) yield* within('clean', 0.2, keepGlints(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2, allLabs))
+  yield* within('clean', 0.3, mergeSpeckSteps(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2, allLabs, photo))
   stage('specks', labels, colors)
   // Joins can close off a pocket of paper too small to keep: specks again after.
-  if (o.mode === 'binary' && o.closeGaps && closeInkGaps(labels, w, h, o.scale)) mergeSpecks(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2)
-  if (labs && !o.pixels) mergeSlivers(labels, w, h, labs, o.lines)
+  if (o.mode === 'binary' && o.closeGaps && closeInkGaps(labels, w, h, o.scale)) yield* within('clean', 0.5, mergeSpeckSteps(labels, w, h, Math.max(0, Math.round(o.speckle)) ** 2))
+  yield { stage: 'clean', done: 0.6 }
+  if (labs && !o.pixels) yield* within('clean', 0.6, mergeSlivers(labels, w, h, labs, o.lines))
   stage('slivers', labels, colors)
+  yield { stage: 'clean', done: 0.8 }
   // A piece given the wrong one of two colours joins the region beside it that is the same shade.
   if (clean) joinSameShade(labels, rgba, w, h, colors, drawn)
+  yield { stage: 'clean', done: 0.9 }
   // A JPEG's edge pixel that clean-up left on the wrong side: to the fill it is as bright as.
   if (clean && !exact) settleEdges(labels, rgba, w, h, colors, drawn, o.lines)
   stage('cleaned', labels, colors)
+  yield { stage: 'clean', done: 0.95 }
   const lines = o.mode === 'palette' && o.strokes && labs && !o.pixels ? strokesOf(rgba, labels, w, h, colors, labs, drawn, o) : []
 
   yield { stage: 'regions', done: 0 }
@@ -325,7 +335,7 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   // Soft shading: each run of bands that one gradient draws becomes one region, with a label of its own.
   const gradientOf = new Map<number, Gradient>()
   if (o.gradients && o.mode === 'palette' && !o.pixels) {
-    const found = shadings(rgba, w, h, comp, compLabel.length, (id) => hexToRgb(colors[compLabel[id]]))
+    const found = yield* within('regions', 0.1, shadingSteps(rgba, w, h, comp, compLabel.length, (id) => hexToRgb(colors[compLabel[id]])))
     if (found.length) {
       const relabel = new Int32Array(compLabel.length).fill(-1)
       for (const s of found) {
@@ -339,12 +349,13 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
       ;({ comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l]))
     }
   }
+  yield { stage: 'regions', done: 0.4 }
   // Faint shading (a barely-there gradient in a background, banded by close tints) as one flat colour.
   // Its regions' pixels, so sub-pixel edges (which read a blend of two flat colours) skip them too.
   let faintPx: Uint8Array | null = null
   if (o.mode === 'palette' && !o.pixels && !o.photo && o.faint !== false) {
     const rgbs = colors.map((c, l) => (c && drawn[l] && !gradientOf.has(l) ? hexToRgb(c) : null))
-    const into = faintShades(o.given ?? rgba, w, h, comp, compLabel.length, (id) => compLabel[id], rgbs, (id) => compArea[id], (id) => gradientOf.has(compLabel[id]))
+    const into = yield* within('regions', 0.4, faintShadeSteps(o.given ?? rgba, w, h, comp, compLabel.length, (id) => compLabel[id], rgbs, (id) => compArea[id], (id) => gradientOf.has(compLabel[id])))
     if (into.some((l) => l >= 0)) {
       faintPx = new Uint8Array(labels.length)
       for (let i = 0; i < labels.length; i++)
@@ -355,13 +366,18 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
       ;({ comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l]))
     }
   }
+  yield { stage: 'regions', done: 0.5 }
   // A faint stroke inside a flat shape (a vein's far end), which the labels gave to the shape (see `faintStrokes`).
   // Not where lines are drawn as strokes: there the fills run on under them.
-  if (clean && !exact && !o.strokes && o.faint !== false && faintStrokes(labels, rgba, w, h, colors, drawn, (l) => gradientOf.has(l), faintPx)) ({ comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l]))
+  if (clean && !exact && !o.strokes && o.faint !== false && (yield* within('regions', 0.5, faintStrokeSteps(labels, rgba, w, h, colors, drawn, (l) => gradientOf.has(l), faintPx)))) {
+    yield { stage: 'regions', done: 0.55 }
+    ;({ comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l]))
+  }
+  yield { stage: 'regions', done: 0.6 }
   // Each shape in its own measured color, where the palette's nearest is off (see `ownShades`).
   if (clean && o.shades) {
     const first = colors.length
-    if (ownShades(labels, rgba, w, h, colors, drawn, o.shades, (l) => gradientOf.has(l), faintPx, mergedFrom)) {
+    if (yield* within('regions', 0.6, ownShadeSteps(labels, rgba, w, h, colors, drawn, o.shades, (l) => gradientOf.has(l), faintPx, mergedFrom))) {
       // A merge you made of one of the new colors, which the palette did not have when merges were applied.
       if (o.merge) {
         const index = new Map<string, number>()
@@ -376,9 +392,11 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
       ;({ comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l]))
     }
   }
+  yield { stage: 'regions', done: 0.7 }
   const faintRegion = new Uint8Array(compLabel.length)
   if (faintPx) for (let i = 0; i < faintPx.length; i++) if (faintPx[i] && comp[i] !== VOID) faintRegion[comp[i]] = 1
-  const chains = findChains(comp, w, h)
+  const chains = yield* within('regions', 0.7, findChains(comp, w, h))
+  yield { stage: 'regions', done: 0.8 }
   // Sub-pixel edges read a blend of two flat colours, so not beside a gradient.
   let rgbOf: ((id: number) => Rgb) | null = clean ? (id: number) => hexToRgb(colors[compLabel[id]]) : null
   // Line art has one edge to read, ink against paper (which is no region at all), each at its usual brightness.
@@ -392,9 +410,16 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   // Each chain is fitted once, then shared by every shape it bounds.
   const fitted: { chain: Chain; cubics: Cubic[]; back: Cubic[] }[] = []
   const chainsOf = new Map<number, number[]>()
-  const read = chains.map((c) => (!o.pixels && rgbOf && flatSides(c) ? edgePoints(c, comp, w, rgba, rgbOf, ink ? 'ink' : exact ? 'exact' : 'lossy') : undefined))
+  const read: (ReturnType<typeof edgePoints> | undefined)[] = []
+  for (let k = 0; k < chains.length; k++) {
+    if (k % FIT_STEP === 0) yield { stage: 'regions', done: 0.8 + (0.1 * k) / chains.length }
+    const c = chains[k]
+    read.push(!o.pixels && rgbOf && flatSides(c) ? edgePoints(c, comp, w, rgba, rgbOf, ink ? 'ink' : exact ? 'exact' : 'lossy') : undefined)
+  }
+  yield { stage: 'regions', done: 0.9 }
   // Line art's ink has no junctions: its outlines are loops.
   const moved = !o.pixels && !ink ? moveJunctions(chains, read, w, h) : read
+  yield { stage: 'regions', done: 0.95 }
   // A JPEG's three-color blend where a stroke lands on a shape says little: the shape's outline carries on through.
   const { placed, coarse } = clean && !exact && !o.pixels ? bridgeFeet(chains, moved, read, w, h) : { placed: moved, coarse: new Set<number>() }
   for (let k = 0; k < chains.length; k++) {
@@ -431,7 +456,9 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   }
 
   yield { stage: 'shapes', done: 0 }
-  const shapes: { subs: Subpath[]; fill: string; area: number; gradient?: Gradient }[] = []
+  // Each shape's path is written as it is made, so its outline's points can go (#370): 89,000 shapes' points
+  // were 400 MB of a 3200 px photo's trace as pixel art.
+  const shapes: { d: string; fill: string; area: number; gradient?: Gradient }[] = []
   const paint = (id: number) => ({ fill: colors[compLabel[id]], ...(gradientOf.has(compLabel[id]) ? { gradient: gradientOf.get(compLabel[id]) } : {}) })
   /** Paint order by outline area, largest first, so containers come before what they contain. */
   const byArea = () => {
@@ -489,13 +516,14 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
     }
     for (const id of order) {
       const set = new Set(under(id))
-      shapes.push({ subs: outline((r) => set.has(r), set).map((l) => l.sub), ...paint(id), area: own.get(id)! })
+      shapes.push({ d: serializePath(outline((r) => set.has(r), set).map((l) => l.sub)), ...paint(id), area: own.get(id)! })
     }
   } else if (!o.stacked) {
     // Cut out: each shape is its own region, holes and all, and tiles with its neighbors.
     for (const id of chainsOf.keys()) {
+      if ((shapes.length & SHAPE_STEP) === SHAPE_STEP) yield { stage: 'shapes', done: 0.5 }
       const loops = outline((r) => r === id, [id])
-      if (loops.length) shapes.push({ subs: loops.map((l) => l.sub), ...paint(id), area: compArea[id] })
+      if (loops.length) shapes.push({ d: serializePath(loops.map((l) => l.sub)), ...paint(id), area: compArea[id] })
     }
   } else if (o.mode === 'palette' && !o.photo && !o.pixels) {
     // Flat art stacked: in front-to-back order, each shape whole (see layers.ts).
@@ -505,7 +533,7 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
       if (loops.length) loopsOf.set(id, loops)
     }
     const layered = layerShapes(loopsOf, comp, w, h, voidSeeds(comp, w, h))
-    layered.forEach(({ id, subs }, k) => shapes.push({ subs, ...paint(id), area: layered.length - k }))
+    layered.forEach(({ id, subs }, k) => shapes.push({ d: serializePath(subs), ...paint(id), area: layered.length - k }))
   } else {
     // Stacked: each shape also covers every neighbor painted after it, so each
     // shared edge is drawn once, by the later shape, over solid color. Two
@@ -515,6 +543,7 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
     // Transparency stays transparent: a hole is kept if any is inside it, however deep.
     const voids = voidSeeds(comp, w, h)
     for (const id of order) {
+      if ((shapes.length & SHAPE_STEP) === SHAPE_STEP) yield { stage: 'shapes', done: 0.5 }
       const set = new Set([id])
       for (const i of chainsOf.get(id)!) {
         const { left, right } = fitted[i].chain
@@ -530,13 +559,13 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
       const kept = loops.filter(
         (l) => l === outer || l.touchesVoid || [...l.across].some((r) => r !== VOID && rank.get(r)! < rank.get(id)!) || voids.some((p) => encloses(l.pts, p)),
       )
-      shapes.push({ subs: kept.map((l) => l.sub), ...paint(id), area: own.get(id)! })
+      shapes.push({ d: serializePath(kept.map((l) => l.sub)), ...paint(id), area: own.get(id)! })
     }
   }
   // Largest first: for stacked shapes that is containers before what they contain.
   shapes.sort((a, b) => b.area - a.area)
   // Lines on top, over the seams of the shapes that meet under them.
-  return { width: w, height: h, paths: [...shapes.map((x) => ({ d: serializePath(x.subs), fill: x.fill, ...(x.gradient ? { gradient: x.gradient } : {}) })), ...lines] }
+  return { width: w, height: h, paths: [...shapes.map((x) => ({ d: x.d, fill: x.fill, ...(x.gradient ? { gradient: x.gradient } : {}) })), ...lines] }
 }
 
 /**
@@ -1429,7 +1458,7 @@ function mixOf(rgb: Rgb, lab: Rgb, pairs: Pair[], labs: Rgb[], solid: number): n
 /** Flag, above the label bits (room for 16M palette colors), on a pixel sitting between two of them. */
 const UNSURE = 0x1000000
 
-function labelPalette(rgba: ArrayLike<number>, w: number, h: number, palette: string[], flat: boolean) {
+function* labelPalette(rgba: ArrayLike<number>, w: number, h: number, palette: string[], flat: boolean) {
   const pal = palette.map(hexToRgb)
   const labs = pal.map(oklab)
   const pairs = flat ? pairsOf(pal, labs) : null
@@ -1441,47 +1470,49 @@ function labelPalette(rgba: ArrayLike<number>, w: number, h: number, palette: st
   const cache = new Map<number, number>()
   const transparent = pal.length
   const pixelLab: Rgb = [0, 0, 0]
-  // Neighbouring pixels are often the same colour: the last answer, before the cache.
-  let lastKey = -1
-  let lastHit = 0
-  for (let i = 0; i < n; i++) {
-    const r = rgba[i * 4]
-    const g = rgba[i * 4 + 1]
-    const b = rgba[i * 4 + 2]
-    if (rgba[i * 4 + 3] < 128) {
-      labels[i] = transparent
-      continue
-    }
-    const key = (r << 16) | (g << 8) | b
-    let hit = key === lastKey ? lastHit : cache.get(key)
-    if (hit === undefined) {
-      oklabInto(r, g, b, pixelLab, 0)
-      let best = 0
-      let d1 = Infinity
-      let d2 = Infinity
-      for (let k = 0; k < labs.length; k++) {
-        const p = labs[k]
-        const d = hypot3(pixelLab[0] - p[0], pixelLab[1] - p[1], pixelLab[2] - p[2])
-        if (d < d1) {
-          d2 = d1
-          d1 = d
-          best = k
-        } else if (d < d2) d2 = d
+  yield* spans(n, (from, to) => {
+    // Neighbouring pixels are often the same colour: the last answer, before the cache.
+    let lastKey = -1
+    let lastHit = 0
+    for (let i = from; i < to; i++) {
+      const r = rgba[i * 4]
+      const g = rgba[i * 4 + 1]
+      const b = rgba[i * 4 + 2]
+      if (rgba[i * 4 + 3] < 128) {
+        labels[i] = transparent
+        continue
       }
-      // Clearly nearer one colour than any other: sure. Otherwise between two.
-      const between = d2 < Infinity && d1 > 0.4 * d2
-      if (between && pairs && d1 > MIX_FAR) best = mixOf([r, g, b], pixelLab, pairs, labs, d1) ?? best
-      hit = best | (between ? UNSURE : 0)
-      cache.set(key, hit)
+      const key = (r << 16) | (g << 8) | b
+      let hit = key === lastKey ? lastHit : cache.get(key)
+      if (hit === undefined) {
+        oklabInto(r, g, b, pixelLab, 0)
+        let best = 0
+        let d1 = Infinity
+        let d2 = Infinity
+        for (let k = 0; k < labs.length; k++) {
+          const p = labs[k]
+          const d = hypot3(pixelLab[0] - p[0], pixelLab[1] - p[1], pixelLab[2] - p[2])
+          if (d < d1) {
+            d2 = d1
+            d1 = d
+            best = k
+          } else if (d < d2) d2 = d
+        }
+        // Clearly nearer one colour than any other: sure. Otherwise between two.
+        const between = d2 < Infinity && d1 > 0.4 * d2
+        if (between && pairs && d1 > MIX_FAR) best = mixOf([r, g, b], pixelLab, pairs, labs, d1) ?? best
+        hit = best | (between ? UNSURE : 0)
+        cache.set(key, hit)
+      }
+      lastKey = key
+      lastHit = hit
+      labels[i] = hit & (UNSURE - 1)
+      unsure[i] = hit >= UNSURE ? 1 : 0
     }
-    lastKey = key
-    lastHit = hit
-    labels[i] = hit & (UNSURE - 1)
-    unsure[i] = hit >= UNSURE ? 1 : 0
-  }
+  })
   // An unsure pixel takes the neighbouring label whose colour is nearest its own.
   const fixed = labels.slice()
-  for (let y = 0; y < h; y++)
+  yield* rows(0, h, (y) => {
     for (let x = 0; x < w; x++) {
       const i = y * w + x
       if (!unsure[i]) continue
@@ -1514,6 +1545,7 @@ function labelPalette(rgba: ArrayLike<number>, w: number, h: number, palette: st
       if (flat && kinds === 1 && best !== labels[i]) continue
       if (best >= 0) fixed[i] = best
     }
+  })
   const colors = [...palette.map((c) => c.toLowerCase()), '']
   const drawn = [...palette.map(() => true), false]
   return { labels: fixed, colors, drawn }
@@ -1771,15 +1803,11 @@ const PHOTO_INTERLEAVED = 0.2
  * and so are painted lines marked by keepOutlines. `close` and `interleaved`
  * are CLOSE_PAIR and INTERLEAVED, or a photo's.
  */
-function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], lines?: ArrayLike<number>, close = CLOSE_PAIR, interleaved = INTERLEAVED, fills = close === CLOSE_PAIR) {
+function* settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], lines?: ArrayLike<number>, close = CLOSE_PAIR, interleaved = INTERLEAVED, fills = close === CLOSE_PAIR): Pauses<void> {
   const labs = colors.map((c) => (c ? oklab(hexToRgb(c)) : null))
   const dist = (a: Rgb, b: Rgb) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
   // Each colour's pixels, so a pair costs only as much as the two of them cover (a photo's 24 clusters make dozens of close pairs).
-  const count = new Int32Array(colors.length)
-  for (let i = 0; i < labels.length; i++) count[labels[i]]++
-  const of = Array.from(count, (n) => new Int32Array(n))
-  count.fill(0)
-  for (let i = 0; i < labels.length; i++) of[labels[i]][count[labels[i]]++] = i
+  const of = pixelsOf(labels, colors.length)
   // The pair a pixel was last reached for, so each is walked once per pair.
   const reached = new Int32Array(labels.length)
   let pair = 0
@@ -1797,20 +1825,30 @@ function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number
       const region = new Int32Array(of[a].length + of[b].length)
       let changed = false
       // Pieces that are their colour in the image, not a shade between the two, are fills of their own (flat art only: a photo's clusters are means).
-      const real = fills ? realPieces(labels, rgba, w, h, a, b, la, lb, of, inPair) : null
-      for (const seeds of [of[a], of[b]])
-        for (const seed of seeds) {
-          if (reached[seed] === pair || lines?.[seed]) continue
-          let n = 0
-          region[n++] = seed
-          reached[seed] = pair
-          let na = 0
-          let edges = 0
-          let loose = 0
-          const sum = [0, 0, 0]
-          let along = 0
-          let voters = 0
-          for (let k = 0; k < n; k++) {
+      const real = fills ? yield* realPieces(labels, rgba, w, h, a, b, la, lb, of, inPair) : null
+      const sum = [0, 0, 0]
+      // The region being walked, kept between calls so a large one pauses part way (see pause.ts).
+      const walking = { open: false, n: 0, k: 0, na: 0, edges: 0, loose: 0, along: 0, voters: 0 }
+      /** Settles the regions seeded from `seeds[from]` on, for about EVERY pixels; where it stopped. A plain function (see pause.ts). */
+      const settleFrom = (seeds: Int32Array, from: number) => {
+        const p = pair
+        let budget = EVERY + 1
+        let next = from
+        let { open, n, k, na, edges, loose, along, voters } = walking
+        while (budget > 0) {
+          if (!open) {
+            if (next >= seeds.length) break
+            const seed = seeds[next++]
+            budget--
+            if (reached[seed] === p || lines?.[seed]) continue
+            n = 0
+            region[n++] = seed
+            reached[seed] = p
+            k = na = edges = loose = along = voters = 0
+            sum[0] = sum[1] = sum[2] = 0
+            open = true
+          }
+          for (; k < n && budget > 0; k++, budget--) {
             const i = region[k]
             const x = i % w
             if (labels[i] === a) na++
@@ -1831,11 +1869,13 @@ function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number
             const down = i + w < w * h ? i + w : -1
             if (right >= 0 && inPair(right) && labels[right] !== labels[i] && !(real?.[i] && real[right])) edges++
             if (down >= 0 && inPair(down) && labels[down] !== labels[i] && !(real?.[i] && real[down])) edges++
-            if (right >= 0 && reached[right] !== pair && inPair(right)) (reached[right] = pair), (region[n++] = right)
-            if (down >= 0 && reached[down] !== pair && inPair(down)) (reached[down] = pair), (region[n++] = down)
-            if (x > 0 && reached[i - 1] !== pair && inPair(i - 1)) (reached[i - 1] = pair), (region[n++] = i - 1)
-            if (i >= w && reached[i - w] !== pair && inPair(i - w)) (reached[i - w] = pair), (region[n++] = i - w)
+            if (right >= 0 && reached[right] !== p && inPair(right)) (reached[right] = p), (region[n++] = right)
+            if (down >= 0 && reached[down] !== p && inPair(down)) (reached[down] = p), (region[n++] = down)
+            if (x > 0 && reached[i - 1] !== p && inPair(i - 1)) (reached[i - 1] = p), (region[n++] = i - 1)
+            if (i >= w && reached[i - w] !== p && inPair(i - w)) (reached[i - w] = p), (region[n++] = i - w)
           }
+          if (k < n) break
+          open = false
           const nb = n - na
           if (!na || !nb || !loose || edges <= interleaved * Math.min(na, nb)) continue
           let to: number
@@ -1844,15 +1884,25 @@ function settleClosePairs(labels: Int32Array, rgba: ArrayLike<number>, w: number
             const mean = oklab([sum[0] / loose, sum[1] / loose, sum[2] / loose])
             to = dist(mean, la) <= dist(mean, lb) ? a : b
           }
-          for (let k = 0; k < n; k++) if (!real?.[region[k]]) labels[region[k]] = to
+          for (let j = 0; j < n; j++) if (!real?.[region[j]]) labels[region[j]] = to
           changed = true
         }
+        Object.assign(walking, { open, n, k, na, edges, loose, along, voters })
+        return next
+      }
+      for (const seeds of [of[a], of[b]])
+        for (let k = 0; k < seeds.length || walking.open; ) {
+          k = settleFrom(seeds, k)
+          yield
+        }
       if (changed) {
+        yield
         const all = new Int32Array(of[a].length + of[b].length)
         all.set(of[a])
         all.set(of[b], of[a].length)
-        of[a] = all.filter((i) => labels[i] === a)
-        of[b] = all.filter((i) => labels[i] === b)
+        of[a] = labelled(all, labels, a)
+        yield
+        of[b] = labelled(all, labels, b)
       }
     }
 }
@@ -1902,54 +1952,99 @@ const VEIN_EDGE = 12
  * takes that color, narrowed to its ridge; else the color it measures. Returns how many strokes it found.
  */
 export function faintStrokes(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], skip?: (label: number) => boolean, faint?: Uint8Array | null): number {
+  return finish(faintStrokeSteps(labels, rgba, w, h, colors, drawn, skip, faint))
+}
+
+/** `faintStrokes` as steps, pausing between its passes over the image (see pause.ts). */
+function* faintStrokeSteps(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], skip?: (label: number) => boolean, faint?: Uint8Array | null): Pauses<number> {
   const n = w * h
   const { comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l])
+  yield
   const nc = compLabel.length
   const depth = chamfer(comp, w, h, 1)
-  const left = new Uint8Array(nc)
-  for (let c = 0; c < nc; c++) if (compArea[c] < VEIN_REGION || skip?.(compLabel[c])) left[c] = 1
-  if (faint) for (let i = 0; i < n; i++) if (faint[i] && comp[i] !== VOID) left[comp[i]] = 1
-  // Each region's shade: the median of its deep pixels, a channel at a time (a mean would be pulled by the strokes).
-  const hist = new Map<number, Int32Array>()
-  for (let i = 0; i < n; i++) {
-    const c = comp[i]
-    if (c === VOID || left[c] || depth[i] < VEIN_SHADE) continue
-    let hh = hist.get(c)
-    if (!hh) hist.set(c, (hh = new Int32Array(768)))
-    hh[rgba[i * 4]]++
-    hh[256 + rgba[i * 4 + 1]]++
-    hh[512 + rgba[i * 4 + 2]]++
-  }
-  const shade = new Map<number, Rgb>()
-  for (const [c, hh] of hist) {
-    let total = 0
-    for (let v = 0; v < 256; v++) total += hh[v]
-    if (total < 100) continue
-    const median = (from: number) => {
-      let run = 0
-      for (let v = 0; v < 256; v++) {
-        run += hh[from + v]
-        if (run * 2 >= total) return v
-      }
-      return 255
-    }
-    shade.set(c, oklab([median(0), median(256), median(512)]))
-  }
+  yield
+  const shade = shadesOf()
   if (!shade.size) return 0
+  yield
   const at = new Float64Array(3)
   const off = new Float32Array(n)
   let any = false
-  for (let i = 0; i < n; i++) {
-    const sh = comp[i] === VOID || depth[i] < VEIN_IN ? undefined : shade.get(comp[i])
-    if (!sh) continue
-    oklabInto(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2], at, 0)
-    off[i] = hypot3(at[0] - sh[0], at[1] - sh[1], at[2] - sh[2])
-    if (off[i] >= VEIN_SURE) any = true
-  }
+  yield* spans(n, (from, to) => {
+    if (offBetween(from, to)) any = true
+  })
   if (!any) return 0
   // A ridge keeps its width at half its height, and the halo round it goes.
   const mask = new Int32Array(n)
-  for (let y = VEIN_NEAR; y < h - VEIN_NEAR; y++)
+  yield* rows(VEIN_NEAR, h - VEIN_NEAR, ridgeRow)
+  const pieces = components(mask, w, h, (v) => v === 1)
+  const np = pieces.compArea.length
+  if (!np) return 0
+  yield
+  const { width, length } = yield* regionWidthSteps(Uint8Array.from(mask), w, h, pieces.comp, np)
+  const { pixels, kept } = measure()
+  if (!kept.length) return 0
+  const labs = colors.map((c, l) => (c && drawn[l] && !skip?.(l) ? oklab(hexToRgb(c)) : null))
+  const to = new Int32Array(n).fill(-1)
+  const piece = new Int32Array(n).fill(-1)
+  let found = 0
+  for (const c of kept) {
+    strokeOf(c)
+    yield
+  }
+  trim()
+  yield
+  yield* rows(0, h - 1, joinCorners)
+  return relabel() ? found : 0
+
+  // The loops, in plain functions (see pause.ts).
+
+  /** Each region's shade: the median of its deep pixels, a channel at a time (a mean would be pulled by the strokes). */
+  function shadesOf() {
+    const left = new Uint8Array(nc)
+    for (let c = 0; c < nc; c++) if (compArea[c] < VEIN_REGION || skip?.(compLabel[c])) left[c] = 1
+    if (faint) for (let i = 0; i < n; i++) if (faint[i] && comp[i] !== VOID) left[comp[i]] = 1
+    const hist = new Map<number, Int32Array>()
+    for (let i = 0; i < n; i++) {
+      const c = comp[i]
+      if (c === VOID || left[c] || depth[i] < VEIN_SHADE) continue
+      let hh = hist.get(c)
+      if (!hh) hist.set(c, (hh = new Int32Array(768)))
+      hh[rgba[i * 4]]++
+      hh[256 + rgba[i * 4 + 1]]++
+      hh[512 + rgba[i * 4 + 2]]++
+    }
+    const shade = new Map<number, Rgb>()
+    for (const [c, hh] of hist) {
+      let total = 0
+      for (let v = 0; v < 256; v++) total += hh[v]
+      if (total < 100) continue
+      const median = (from: number) => {
+        let run = 0
+        for (let v = 0; v < 256; v++) {
+          run += hh[from + v]
+          if (run * 2 >= total) return v
+        }
+        return 255
+      }
+      shade.set(c, oklab([median(0), median(256), median(512)]))
+    }
+    return shade
+  }
+
+  /** Each pixel's distance from its region's shade, from `from` to `to`: whether any is a sure stroke's. */
+  function offBetween(from: number, to: number) {
+    let strong = false
+    for (let i = from; i < to; i++) {
+      const sh = comp[i] === VOID || depth[i] < VEIN_IN ? undefined : shade.get(comp[i])
+      if (!sh) continue
+      oklabInto(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2], at, 0)
+      off[i] = hypot3(at[0] - sh[0], at[1] - sh[1], at[2] - sh[2])
+      if (off[i] >= VEIN_SURE) strong = true
+    }
+    return strong
+  }
+
+  function ridgeRow(y: number) {
     for (let x = VEIN_NEAR; x < w - VEIN_NEAR; x++) {
       const i = y * w + x
       if (off[i] < VEIN_OFF) continue
@@ -1961,53 +2056,52 @@ export function faintStrokes(labels: Int32Array, rgba: ArrayLike<number>, w: num
         }
       if (top >= VEIN_SURE && off[i] >= VEIN_HALF * top) mask[i] = 1
     }
-  const pieces = components(mask, w, h, (v) => v === 1)
-  const np = pieces.compArea.length
-  if (!np) return 0
-  const { width, length } = regionWidths(Uint8Array.from(mask), w, h, pieces.comp, np)
-  const deepest = new Int32Array(np)
-  const peak = new Float32Array(np)
-  const strong = new Int32Array(np)
-  const pixels: number[][] = Array.from({ length: np }, () => [])
-  for (let i = 0; i < n; i++) {
-    const c = pieces.comp[i]
-    if (c === VOID) continue
-    pixels[c].push(i)
-    if (depth[i] > deepest[c]) deepest[c] = depth[i]
-    if (off[i] > peak[c]) peak[c] = off[i]
-    if (off[i] >= VEIN_SURE) strong[c]++
   }
-  const stamp = new Int32Array(n)
-  const kept: number[] = []
-  for (let c = 0; c < np; c++) {
-    const area = pieces.compArea[c]
-    if (!(width[c] > 0 && width[c] <= VEIN_WIDEST && length[c] >= Math.max(VEIN_LONG, VEIN_SLIM * width[c]))) continue
-    if (deepest[c] < VEIN_DEEP || peak[c] < VEIN_PEAK || strong[c] < VEIN_STRONG * area) continue
-    let ring = 0
-    let inside = 0
-    for (const i of pixels[c]) {
-      const x = i % w
-      const y = (i / w) | 0
-      for (let dy = -VEIN_RING; dy <= VEIN_RING; dy++)
-        for (let dx = -VEIN_RING; dx <= VEIN_RING; dx++) {
-          const xx = x + dx
-          const yy = y + dy
-          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue
-          const j = yy * w + xx
-          if (pieces.comp[j] === c || stamp[j] === c + 1) continue
-          stamp[j] = c + 1
-          ring++
-          if (comp[j] === comp[i] && depth[j] >= VEIN_IN) inside++
-        }
+
+  /** Each piece's pixels, and the pieces that are long, thin and inside their region. */
+  function measure() {
+    const deepest = new Int32Array(np)
+    const peak = new Float32Array(np)
+    const strong = new Int32Array(np)
+    const pixels: number[][] = Array.from({ length: np }, () => [])
+    for (let i = 0; i < n; i++) {
+      const c = pieces.comp[i]
+      if (c === VOID) continue
+      pixels[c].push(i)
+      if (depth[i] > deepest[c]) deepest[c] = depth[i]
+      if (off[i] > peak[c]) peak[c] = off[i]
+      if (off[i] >= VEIN_SURE) strong[c]++
     }
-    if (inside >= VEIN_INSIDE * ring) kept.push(c)
+    const stamp = new Int32Array(n)
+    const kept: number[] = []
+    for (let c = 0; c < np; c++) {
+      const area = pieces.compArea[c]
+      if (!(width[c] > 0 && width[c] <= VEIN_WIDEST && length[c] >= Math.max(VEIN_LONG, VEIN_SLIM * width[c]))) continue
+      if (deepest[c] < VEIN_DEEP || peak[c] < VEIN_PEAK || strong[c] < VEIN_STRONG * area) continue
+      let ring = 0
+      let inside = 0
+      for (const i of pixels[c]) {
+        const x = i % w
+        const y = (i / w) | 0
+        for (let dy = -VEIN_RING; dy <= VEIN_RING; dy++)
+          for (let dx = -VEIN_RING; dx <= VEIN_RING; dx++) {
+            const xx = x + dx
+            const yy = y + dy
+            if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue
+            const j = yy * w + xx
+            if (pieces.comp[j] === c || stamp[j] === c + 1) continue
+            stamp[j] = c + 1
+            ring++
+            if (comp[j] === comp[i] && depth[j] >= VEIN_IN) inside++
+          }
+      }
+      if (inside >= VEIN_INSIDE * ring) kept.push(c)
+    }
+    return { pixels, kept }
   }
-  if (!kept.length) return 0
-  const labs = colors.map((c, l) => (c && drawn[l] && !skip?.(l) ? oklab(hexToRgb(c)) : null))
-  const to = new Int32Array(n).fill(-1)
-  const piece = new Int32Array(n).fill(-1)
-  let found = 0
-  for (const c of kept) {
+
+  /** Stroke `c`'s color, and its pixels in `to` (and in `piece`, standing alone). */
+  function strokeOf(c: number) {
     const host = comp[pixels[c][0]]
     const sh = shade.get(host)!
     // Its color: the mean of its stronger half.
@@ -2023,7 +2117,7 @@ export function faintStrokes(labels: Int32Array, rgba: ArrayLike<number>, w: num
       sum[2] += rgba[i * 4 + 2]
       count++
     }
-    if (!count) continue
+    if (!count) return
     const rgb: Rgb = [sum[0] / count, sum[1] / count, sum[2] / count]
     const lab = oklab(rgb)
     const way = [lab[0] - sh[0], lab[1] - sh[1], lab[2] - sh[2]]
@@ -2063,9 +2157,9 @@ export function faintStrokes(labels: Int32Array, rgba: ArrayLike<number>, w: num
       if (reach <= VEIN_REACH && deep <= VEIN_THIN && cos >= best) (best = cos), (label = compLabel[other]), (carries = true)
     }
     // A faint stroke is a color of the picture's, thinned by the shape it crosses. Off the shade toward no color near it, it is a JPEG's ringing.
-    if (!blend) continue
+    if (!blend) return
     // Standing alone, a broad faint band is a soft smear (a stem seen through a pot), and a flat patch of it reads as a blotch.
-    if (!carries && width[c] > VEIN_ALONE) continue
+    if (!carries && width[c] > VEIN_ALONE) return
     found++
     if (label < 0) {
       let nearest = VEIN_SAME
@@ -2102,17 +2196,23 @@ export function faintStrokes(labels: Int32Array, rgba: ArrayLike<number>, w: num
       to[i] = label
     }
   }
-  // What the trimming cut off a free-standing stroke goes: only its largest part stays.
-  const parts = components(piece, w, h, (v) => v >= 0)
-  const largest = new Int32Array(np).fill(-1)
-  for (let q = 0; q < parts.compArea.length; q++) {
-    const c = parts.compLabel[q]
-    if (largest[c] < 0 || parts.compArea[q] > parts.compArea[largest[c]]) largest[c] = q
+
+  /** What the trimming cut off a free-standing stroke goes: only its largest part stays. */
+  function trim() {
+    const parts = components(piece, w, h, (v) => v >= 0)
+    const largest = new Int32Array(np).fill(-1)
+    for (let q = 0; q < parts.compArea.length; q++) {
+      const c = parts.compLabel[q]
+      if (largest[c] < 0 || parts.compArea[q] > parts.compArea[largest[c]]) largest[c] = q
+    }
+    for (let i = 0; i < n; i++) if (piece[i] >= 0 && parts.comp[i] !== largest[piece[i]]) to[i] = -1
   }
-  for (let i = 0; i < n; i++) if (piece[i] >= 0 && parts.comp[i] !== largest[piece[i]]) to[i] = -1
-  // A stroke's pixels that touch only at a corner are joined through the stronger of the two pixels between
-  // them, or a diagonal stroke would be a row of single pixels.
-  for (let y = 0; y < h - 1; y++)
+
+  /**
+   * A stroke's pixels that touch only at a corner are joined through the stronger of the two pixels between
+   * them, or a diagonal stroke would be a row of single pixels.
+   */
+  function joinCorners(y: number) {
     for (let x = 0; x < w - 1; x++) {
       const i = y * w + x
       for (const [a, b, c, d] of [
@@ -2124,13 +2224,18 @@ export function faintStrokes(labels: Int32Array, rgba: ArrayLike<number>, w: num
         to[comp[first] === comp[a] || comp[first] === comp[b] ? first : second] = to[a]
       }
     }
-  let changed = 0
-  for (let i = 0; i < n; i++)
-    if (to[i] >= 0 && to[i] !== labels[i]) {
-      labels[i] = to[i]
-      changed++
-    }
-  return changed ? found : 0
+  }
+
+  /** The strokes' pixels relabelled: how many changed. */
+  function relabel() {
+    let changed = 0
+    for (let i = 0; i < n; i++)
+      if (to[i] >= 0 && to[i] !== labels[i]) {
+        labels[i] = to[i]
+        changed++
+      }
+    return changed
+  }
 }
 
 /** Two palette colours closer than this (OKLab) can split one thin stroke between them, a length of each. */
@@ -2158,7 +2263,7 @@ const STEM_EVEN = 0.1
  * (BETWEEN). Broad shapes keep their colours, so a leaf and its stem still part where they meet, and a vein inside
  * a leaf is part of the leaf here, not a stroke. Flat art only; a photo's lines are `settleLines`'.
  */
-function settleStems(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], lines?: ArrayLike<number>) {
+function* settleStems(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], lines?: ArrayLike<number>): Pauses<void> {
   const labs = colors.map((c) => (c ? oklab(hexToRgb(c)) : null))
   const dist = (a: Rgb, b: Rgb) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
   const nc = colors.length
@@ -2183,39 +2288,70 @@ function settleStems(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: 
   if (!paired.includes(1)) return
   const n = w * h
   const inks = new Int32Array(n)
-  for (let i = 0; i < n; i++) inks[i] = paired[labels[i]] && !lines?.[i] ? root(labels[i]) : VOID
-  const { thin, thick } = thinParts(inks, w, h, (l) => l >= 0, STEM_WIDEST)
-  for (let i = 0; i < n; i++) if (!thin[i]) inks[i] = VOID
+  inksOf()
+  yield
+  const { thin, thick } = yield* thinPartSteps(inks, w, h, (l) => l >= 0, STEM_WIDEST)
+  yield
+  thinOnly()
   const parts = components(inks, w, h, (l) => l >= 0)
+  yield
   const np = parts.compArea.length
-  // Each part's pixels of each colour.
-  const held = new Int32Array(np * nc)
-  for (let i = 0; i < n; i++) if (parts.comp[i] !== VOID) held[parts.comp[i] * nc + labels[i]]++
-  // The parts that hold two close colours, with their pixels.
-  const shared = new Int32Array(np).fill(-1)
-  let ns = 0
-  let total = 0
-  for (let c = 0; c < np; c++) {
-    let two = false
-    for (let a = 0; a < nc && !two; a++) if (held[c * nc + a] >= STEM_MIN) for (let b = a + 1; b < nc && !two; b++) if (held[c * nc + b] >= STEM_MIN && close(a, b)) two = true
-    if (!two) continue
-    shared[c] = ns++
-    total += parts.compArea[c]
-  }
+  const { held, shared, ns, total } = measure()
   if (!ns) return
-  const start = new Int32Array(ns + 1)
-  for (let c = 0; c < np; c++) if (shared[c] >= 0) start[shared[c] + 1] = parts.compArea[c]
-  for (let k = 0; k < ns; k++) start[k + 1] += start[k]
-  const pixels = new Int32Array(total)
-  const fill = start.slice(0, ns)
-  for (let i = 0; i < n; i++) {
-    const c = parts.comp[i]
-    if (c !== VOID && shared[c] >= 0) pixels[fill[shared[c]]++] = i
-  }
+  const { start, pixels } = lists()
   const at = new Float64Array(3)
   for (let c = 0; c < np; c++) {
+    if (shared[c] < 0) continue
+    settle(c)
+    yield
+  }
+
+  // The loops, in plain functions (see pause.ts).
+
+  function inksOf() {
+    for (let i = 0; i < n; i++) inks[i] = paired[labels[i]] && !lines?.[i] ? root(labels[i]) : VOID
+  }
+
+  function thinOnly() {
+    for (let i = 0; i < n; i++) if (!thin[i]) inks[i] = VOID
+  }
+
+  /** Each part's pixels of each colour, and the parts that hold two close colours. */
+  function measure() {
+    // Each part's pixels of each colour.
+    const held = new Int32Array(np * nc)
+    for (let i = 0; i < n; i++) if (parts.comp[i] !== VOID) held[parts.comp[i] * nc + labels[i]]++
+    // The parts that hold two close colours, with their pixels.
+    const shared = new Int32Array(np).fill(-1)
+    let ns = 0
+    let total = 0
+    for (let c = 0; c < np; c++) {
+      let two = false
+      for (let a = 0; a < nc && !two; a++) if (held[c * nc + a] >= STEM_MIN) for (let b = a + 1; b < nc && !two; b++) if (held[c * nc + b] >= STEM_MIN && close(a, b)) two = true
+      if (!two) continue
+      shared[c] = ns++
+      total += parts.compArea[c]
+    }
+    return { held, shared, ns, total }
+  }
+
+  /** Those parts' pixels, part by part. */
+  function lists() {
+    const start = new Int32Array(ns + 1)
+    for (let c = 0; c < np; c++) if (shared[c] >= 0) start[shared[c] + 1] = parts.compArea[c]
+    for (let k = 0; k < ns; k++) start[k + 1] += start[k]
+    const pixels = new Int32Array(total)
+    const fill = start.slice(0, ns)
+    for (let i = 0; i < n; i++) {
+      const c = parts.comp[i]
+      if (c !== VOID && shared[c] >= 0) pixels[fill[shared[c]]++] = i
+    }
+    return { start, pixels }
+  }
+
+  /** Part `c`'s close colours each given to the one their pixels lie nearer. */
+  function settle(c: number) {
     const k = shared[c]
-    if (k < 0) continue
     for (let a = 0; a < nc; a++)
       for (let b = a + 1; b < nc; b++) {
         if (held[c * nc + a] < STEM_MIN || held[c * nc + b] < STEM_MIN || !close(a, b)) continue
@@ -2423,20 +2559,34 @@ const OWN_THIN = 8
  * many it added.
  */
 export function ownShades(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], most: number, skip?: (label: number) => boolean, faint?: Uint8Array | null, mergedFrom?: Int32Array | null): number {
+  return finish(ownShadeSteps(labels, rgba, w, h, colors, drawn, most, skip, faint, mergedFrom))
+}
+
+/** `ownShades` as steps, pausing every row while it measures (see pause.ts). */
+function* ownShadeSteps(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], most: number, skip?: (label: number) => boolean, faint?: Uint8Array | null, mergedFrom?: Int32Array | null): Pauses<number> {
   const n = w * h
   // Regions as they were before any merge of yours: a merged color's pixels are measured as the shapes they were, against the color they had.
   const { comp, compLabel: home, compArea } = components(mergedFrom ? labels.map((l, i) => (mergedFrom[i] >= 0 && !skip?.(l) ? mergedFrom[i] : l)) : labels, w, h, (l) => drawn[l])
   const nc = home.length
   const left = new Uint8Array(nc)
   for (let c = 0; c < nc; c++) if (skip?.(home[c])) left[c] = 1
-  if (faint) for (let i = 0; i < n; i++) if (faint[i] && comp[i] !== VOID) left[comp[i]] = 1
+  if (faint) faintLeft(faint)
   const sum = new Float64Array(nc * 3)
   const sq = new Float64Array(nc)
   const inners = new Int32Array(nc)
   // One deep, for the regions too thin to have pixels OWN_DEEP deep.
   const thin = new Float64Array(nc * 3)
   const thins = new Int32Array(nc)
-  for (let y = 1; y < h - 1; y++)
+  yield* rows(1, h - 1, measureRow)
+  return pick()
+
+  // The loops, in plain functions (see pause.ts).
+
+  function faintLeft(faint: Uint8Array) {
+    for (let i = 0; i < n; i++) if (faint[i] && comp[i] !== VOID) left[comp[i]] = 1
+  }
+
+  function measureRow(y: number) {
     for (let x = 1; x < w - 1; x++) {
       const i = y * w + x
       const c = comp[i]
@@ -2457,70 +2607,75 @@ export function ownShades(labels: Int32Array, rgba: ArrayLike<number>, w: number
       sq[c] += r * r + g * g + b * b
       inners[c]++
     }
-  const labs = colors.map((c) => (c ? oklab(hexToRgb(c)) : null))
-  const dist = (a: Rgb, b: Rgb) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
-  const shade = (c: number): Rgb => [sum[c * 3] / inners[c], sum[c * 3 + 1] / inners[c], sum[c * 3 + 2] / inners[c]]
-  type Group = { rgb: [number, number, number]; weight: number; area: number; members: number[] }
-  const groups: Group[] = []
-  const order: number[] = []
-  for (let c = 0; c < nc; c++) if (inners[c] >= OWN_INNER) order.push(c)
-  order.sort((a, b) => inners[b] - inners[a] || a - b)
-  for (const c of order) {
-    const rgb = shade(c)
-    const lab = oklab(rgb)
-    const own = labs[home[c]]
-    if (!own || dist(lab, own) < OWN_OFF) continue
-    if (Math.sqrt(Math.max(0, sq[c] / inners[c] - (rgb[0] * rgb[0] + rgb[1] * rgb[1] + rgb[2] * rgb[2]))) > OWN_SPREAD) continue
-    let best: Group | null = null
-    let near = OWN_SAME
-    for (const g of groups) {
-      const d = dist(lab, oklab([g.rgb[0] / g.weight, g.rgb[1] / g.weight, g.rgb[2] / g.weight]))
-      if (d < near) (near = d), (best = g)
-    }
-    if (!best) groups.push((best = { rgb: [0, 0, 0], weight: 0, area: 0, members: [] }))
-    for (let k = 0; k < 3; k++) best.rgb[k] += rgb[k] * inners[c]
-    best.weight += inners[c]
-    best.area += compArea[c]
-    best.members.push(c)
   }
-  const kept = groups
-    .filter((g) => g.area >= OWN_SHARE * n)
-    .sort((a, b) => b.area - a.area)
-    .slice(0, Math.max(0, most))
-  if (!kept.length) return 0
-  const to = new Int32Array(nc).fill(-1)
-  // The new colors that came from each old one.
-  const children = new Map<number, Set<number>>()
-  const before = colors.length
-  for (const g of kept) {
-    const hex = toHex([g.rgb[0] / g.weight, g.rgb[1] / g.weight, g.rgb[2] / g.weight])
-    let l = colors.findIndex((c, k) => c === hex && drawn[k] && !skip?.(k))
-    if (l < 0) {
-      l = colors.push(hex) - 1
-      drawn.push(true)
+
+  /** The shades to add, and the regions that take them: how many colors it added. */
+  function pick() {
+    const labs = colors.map((c) => (c ? oklab(hexToRgb(c)) : null))
+    const dist = (a: Rgb, b: Rgb) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+    const shade = (c: number): Rgb => [sum[c * 3] / inners[c], sum[c * 3 + 1] / inners[c], sum[c * 3 + 2] / inners[c]]
+    type Group = { rgb: [number, number, number]; weight: number; area: number; members: number[] }
+    const groups: Group[] = []
+    const order: number[] = []
+    for (let c = 0; c < nc; c++) if (inners[c] >= OWN_INNER) order.push(c)
+    order.sort((a, b) => inners[b] - inners[a] || a - b)
+    for (const c of order) {
+      const rgb = shade(c)
+      const lab = oklab(rgb)
+      const own = labs[home[c]]
+      if (!own || dist(lab, own) < OWN_OFF) continue
+      if (Math.sqrt(Math.max(0, sq[c] / inners[c] - (rgb[0] * rgb[0] + rgb[1] * rgb[1] + rgb[2] * rgb[2]))) > OWN_SPREAD) continue
+      let best: Group | null = null
+      let near = OWN_SAME
+      for (const g of groups) {
+        const d = dist(lab, oklab([g.rgb[0] / g.weight, g.rgb[1] / g.weight, g.rgb[2] / g.weight]))
+        if (d < near) (near = d), (best = g)
+      }
+      if (!best) groups.push((best = { rgb: [0, 0, 0], weight: 0, area: 0, members: [] }))
+      for (let k = 0; k < 3; k++) best.rgb[k] += rgb[k] * inners[c]
+      best.weight += inners[c]
+      best.area += compArea[c]
+      best.members.push(c)
     }
-    for (const c of g.members) {
-      to[c] = l
-      const set = children.get(home[c]) ?? new Set<number>()
-      children.set(home[c], set)
-      set.add(l)
+    const kept = groups
+      .filter((g) => g.area >= OWN_SHARE * n)
+      .sort((a, b) => b.area - a.area)
+      .slice(0, Math.max(0, most))
+    if (!kept.length) return 0
+    const to = new Int32Array(nc).fill(-1)
+    // The new colors that came from each old one.
+    const children = new Map<number, Set<number>>()
+    const before = colors.length
+    for (const g of kept) {
+      const hex = toHex([g.rgb[0] / g.weight, g.rgb[1] / g.weight, g.rgb[2] / g.weight])
+      let l = colors.findIndex((c, k) => c === hex && drawn[k] && !skip?.(k))
+      if (l < 0) {
+        l = colors.push(hex) - 1
+        drawn.push(true)
+      }
+      for (const c of g.members) {
+        to[c] = l
+        const set = children.get(home[c]) ?? new Set<number>()
+        children.set(home[c], set)
+        set.add(l)
+      }
     }
+    const newLabs = colors.map((c) => (c ? oklab(hexToRgb(c)) : null))
+    for (let c = 0; c < nc; c++) {
+      const from = children.get(home[c])
+      if (left[c] || to[c] >= 0 || !from) continue
+      const deep = inners[c] >= OWN_INNER
+      if (!deep && thins[c] < OWN_THIN) continue
+      const lab = oklab(deep ? shade(c) : [thin[c * 3] / thins[c], thin[c * 3 + 1] / thins[c], thin[c * 3 + 2] / thins[c]])
+      let best = dist(lab, newLabs[home[c]]!)
+      for (const t of from) {
+        const d = dist(lab, newLabs[t]!)
+        if (d < best) (best = d), (to[c] = t)
+      }
+    }
+    for (let i = 0; i < n; i++) if (comp[i] !== VOID && to[comp[i]] >= 0) labels[i] = to[comp[i]]
+    return colors.length - before
   }
-  const newLabs = colors.map((c) => (c ? oklab(hexToRgb(c)) : null))
-  for (let c = 0; c < nc; c++) {
-    const from = children.get(home[c])
-    if (left[c] || to[c] >= 0 || !from) continue
-    const deep = inners[c] >= OWN_INNER
-    if (!deep && thins[c] < OWN_THIN) continue
-    const lab = oklab(deep ? shade(c) : [thin[c * 3] / thins[c], thin[c * 3 + 1] / thins[c], thin[c * 3 + 2] / thins[c]])
-    let best = dist(lab, newLabs[home[c]]!)
-    for (const t of from) {
-      const d = dist(lab, newLabs[t]!)
-      if (d < best) (best = d), (to[c] = t)
-    }
-  }
-  for (let i = 0; i < n; i++) if (comp[i] !== VOID && to[comp[i]] >= 0) labels[i] = to[comp[i]]
-  return colors.length - before
 }
 
 /** A piece of one of a close pair's colours counts as a fill of its own from this many pixels: smaller, its mean says little. */
@@ -2546,44 +2701,72 @@ const REAL_SOFT = 0.5
  * between the two that noise splits lies near the middle, and a fade's bands run into each other without a step (a
  * soft shadow's bands stayed four fills where they had been two).
  */
-function realPieces(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, a: number, b: number, la: Rgb, lb: Rgb, of: Int32Array[], inPair: (j: number) => boolean): Uint8Array {
+function* realPieces(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, a: number, b: number, la: Rgb, lb: Rgb, of: Int32Array[], inPair: (j: number) => boolean): Pauses<Uint8Array> {
   const real = new Uint8Array(labels.length)
   const seen = new Uint8Array(labels.length)
   const d = [lb[0] - la[0], lb[1] - la[1], lb[2] - la[2]]
   const dd = d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
   const stack: number[] = []
+  const sum = [0, 0, 0]
+  // The piece being measured, kept between calls so a large one pauses part way (see pause.ts):
+  // walking it (1), going round its outline (2), or neither (0); how far through it, and what its outline holds so far.
+  const piece = { phase: 0, k: 0, o: 0, step: 0, edges: 0, around: 0 }
   for (const l of [a, b])
-    for (const seed of of[l]) {
-      if (seen[seed] || !inPair(seed)) continue
-      stack.length = 0
-      stack.push(seed)
-      seen[seed] = 1
-      const sum = [0, 0, 0]
-      for (let k = 0; k < stack.length; k++) {
+    for (let k = 0; k < of[l].length || piece.phase; ) {
+      k = piecesFrom(l, k)
+      yield
+    }
+  return real
+
+  /** How far along the way from colour `l` to the other the pixel `i` lies. */
+  function along(i: number, l: number) {
+    const q = oklab([rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]])
+    const v = ((q[0] - la[0]) * d[0] + (q[1] - la[1]) * d[1] + (q[2] - la[2]) * d[2]) / dd
+    return l === b ? 1 - v : v
+  }
+
+  /** Measures the pieces of `l` seeded from `of[l][from]` on, for about EVERY pixels; where it stopped. A plain function (see pause.ts). */
+  function piecesFrom(l: number, from: number) {
+    let budget = EVERY + 1
+    let next = from
+    let { phase, k, o, step, edges, around } = piece
+    while (budget > 0) {
+      if (!phase) {
+        if (next >= of[l].length) break
+        const seed = of[l][next++]
+        budget--
+        if (seen[seed] || !inPair(seed)) continue
+        stack.length = 0
+        stack.push(seed)
+        seen[seed] = 1
+        sum[0] = sum[1] = sum[2] = 0
+        phase = 1
+        k = 0
+      }
+      if (phase === 1) {
+        for (; k < stack.length && budget > 0; k++, budget--) {
+          const i = stack[k]
+          const x = i % w
+          for (let c = 0; c < 3; c++) sum[c] += rgba[i * 4 + c]
+          for (const j of [x < w - 1 ? i + 1 : -1, i + w < w * h ? i + w : -1, x > 0 ? i - 1 : -1, i - w])
+            if (j >= 0 && !seen[j] && labels[j] === l && inPair(j)) (seen[j] = 1), stack.push(j)
+        }
+        if (k < stack.length) break
+        phase = 0
+        const n = stack.length
+        if (n < REAL_AREA) continue
+        const m = oklab([sum[0] / n, sum[1] / n, sum[2] / n])
+        // How far along the way from its own colour to the other the piece's mean lies.
+        let t = ((m[0] - la[0]) * d[0] + (m[1] - la[1]) * d[1] + (m[2] - la[2]) * d[2]) / dd
+        if (l === b) t = 1 - t
+        if (t > REAL_SHARE) continue
+        // And it meets the other colour at a step, where a fade's bands run into each other.
+        o = l === a ? b : a
+        phase = 2
+        k = step = edges = around = 0
+      }
+      for (; k < stack.length && budget > 0; k++, budget--) {
         const i = stack[k]
-        const x = i % w
-        for (let c = 0; c < 3; c++) sum[c] += rgba[i * 4 + c]
-        for (const j of [x < w - 1 ? i + 1 : -1, i + w < w * h ? i + w : -1, x > 0 ? i - 1 : -1, i - w])
-          if (j >= 0 && !seen[j] && labels[j] === l && inPair(j)) (seen[j] = 1), stack.push(j)
-      }
-      const n = stack.length
-      if (n < REAL_AREA) continue
-      const m = oklab([sum[0] / n, sum[1] / n, sum[2] / n])
-      // How far along the way from its own colour to the other the piece's mean lies.
-      let t = ((m[0] - la[0]) * d[0] + (m[1] - la[1]) * d[1] + (m[2] - la[2]) * d[2]) / dd
-      if (l === b) t = 1 - t
-      if (t > REAL_SHARE) continue
-      // And it meets the other colour at a step, where a fade's bands run into each other.
-      const o = l === a ? b : a
-      const along = (i: number) => {
-        const q = oklab([rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]])
-        const v = ((q[0] - la[0]) * d[0] + (q[1] - la[1]) * d[1] + (q[2] - la[2]) * d[2]) / dd
-        return l === b ? 1 - v : v
-      }
-      let step = 0
-      let edges = 0
-      let around = 0
-      for (const i of stack) {
         const x = i % w
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
           const nx = x + dx
@@ -2598,14 +2781,18 @@ function realPieces(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: n
           const x3 = nx + dx
           const j2 = j + dx + dy * w
           const outer = x3 >= 0 && x3 < w && j2 >= 0 && j2 < w * h && labels[j2] === o ? j2 : j
-          step += along(outer) - along(inner)
+          step += along(outer, l) - along(inner, l)
           edges++
         }
       }
+      if (k < stack.length) break
+      phase = 0
       if (edges && step / edges < (edges <= REAL_BESIDE * around ? REAL_SOFT : REAL_STEP)) continue
       for (const i of stack) real[i] = 1
     }
-  return real
+    Object.assign(piece, { phase, k, o, step, edges, around })
+    return next
+  }
 }
 
 /**
@@ -2637,13 +2824,14 @@ const FRINGE_DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]] as const
  * longer steps by the fringe's width. Of several such pairs around it, the one with most contrast.
  * Not painted lines marked in `lines`, and not images saved without loss, whose blends `labelPalette` reads exactly.
  */
-function splitFringes(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], lines?: ArrayLike<number>) {
+function* splitFringes(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], lines?: ArrayLike<number>): Pauses<void> {
   // Each colour as brightness and the two chroma channels a JPEG stores.
   const ycc = (r: number, g: number, b: number): Rgb => [0.299 * r + 0.587 * g + 0.114 * b, -0.169 * r - 0.331 * g + 0.5 * b, 0.5 * r - 0.419 * g - 0.081 * b]
   const of = colors.map((c, l) => (c && drawn[l] ? ycc(...hexToRgb(c)) : null))
   const rgbs = colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null))
   const from = labels.slice()
-  for (let y = 0; y < h; y++)
+  // Row by row, in a plain function (see pause.ts).
+  yield* rows(0, h, (y) => {
     for (let x = 0; x < w; x++) {
       const i = y * w + x
       const c = from[i]
@@ -2697,6 +2885,7 @@ function splitFringes(labels: Int32Array, rgba: ArrayLike<number>, w: number, h:
       }
       if (best >= 0) labels[i] = best
     }
+  })
 }
 
 /** An edge pixel moves across when it lies no further than this (0–1) of the way in brightness from the fill beside it to its own. */
@@ -2801,14 +2990,10 @@ const SHADE_STRAYS = 0.2
  * its colours within SHADE_EXTENT of each other, and its pixels one shade
  * (SHADE_STRAYS). The rest is left to `settleClosePairs`.
  */
-function settleLines(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], lines?: ArrayLike<number>) {
+function* settleLines(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], lines?: ArrayLike<number>): Pauses<void> {
   const labs = colors.map((c) => (c ? oklab(hexToRgb(c)) : null))
   const dist = (a: Rgb, b: Rgb) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
-  const count = new Int32Array(colors.length)
-  for (let i = 0; i < labels.length; i++) count[labels[i]]++
-  const of = Array.from(count, (n) => new Int32Array(n))
-  count.fill(0)
-  for (let i = 0; i < labels.length; i++) of[labels[i]][count[labels[i]]++] = i
+  const of = pixelsOf(labels, colors.length)
   const reached = new Int32Array(labels.length)
   // The region each pixel is joined into (union-find); -1 while it is in none.
   const parent = new Int32Array(labels.length).fill(-1)
@@ -2832,15 +3017,27 @@ function settleLines(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: 
       pair++
       const inPair = (j: number) => (labels[j] === a || labels[j] === b) && !lines?.[j]
       const region = new Int32Array(of[a].length + of[b].length)
-      for (const seeds of [of[a], of[b]])
-        for (const seed of seeds) {
-          if (reached[seed] === pair || lines?.[seed]) continue
-          let n = 0
-          region[n++] = seed
-          reached[seed] = pair
-          let na = 0
-          let edges = 0
-          for (let k = 0; k < n; k++) {
+      // The region being walked, kept between calls so a large one pauses part way (see pause.ts).
+      const walking = { open: false, n: 0, k: 0, na: 0, edges: 0 }
+      /** Joins the regions seeded from `seeds[from]` on, for about EVERY pixels; where it stopped. A plain function (see pause.ts). */
+      const joinFrom = (seeds: Int32Array, from: number) => {
+        const p = pair
+        let budget = EVERY + 1
+        let next = from
+        let { open, n, k, na, edges } = walking
+        while (budget > 0) {
+          if (!open) {
+            if (next >= seeds.length) break
+            const seed = seeds[next++]
+            budget--
+            if (reached[seed] === p || lines?.[seed]) continue
+            n = 0
+            region[n++] = seed
+            reached[seed] = p
+            k = na = edges = 0
+            open = true
+          }
+          for (; k < n && budget > 0; k++, budget--) {
             const i = region[k]
             const x = i % w
             if (labels[i] === a) na++
@@ -2848,17 +3045,19 @@ function settleLines(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: 
             const down = i + w < w * h ? i + w : -1
             if (right >= 0 && inPair(right) && labels[right] !== labels[i]) edges++
             if (down >= 0 && inPair(down) && labels[down] !== labels[i]) edges++
-            if (right >= 0 && reached[right] !== pair && inPair(right)) (reached[right] = pair), (region[n++] = right)
-            if (down >= 0 && reached[down] !== pair && inPair(down)) (reached[down] = pair), (region[n++] = down)
-            if (x > 0 && reached[i - 1] !== pair && inPair(i - 1)) (reached[i - 1] = pair), (region[n++] = i - 1)
-            if (i >= w && reached[i - w] !== pair && inPair(i - w)) (reached[i - w] = pair), (region[n++] = i - w)
+            if (right >= 0 && reached[right] !== p && inPair(right)) (reached[right] = p), (region[n++] = right)
+            if (down >= 0 && reached[down] !== p && inPair(down)) (reached[down] = p), (region[n++] = down)
+            if (x > 0 && reached[i - 1] !== p && inPair(i - 1)) (reached[i - 1] = p), (region[n++] = i - 1)
+            if (i >= w && reached[i - w] !== p && inPair(i - w)) (reached[i - w] = p), (region[n++] = i - w)
           }
+          if (k < n) break
+          open = false
           const nb = n - na
           if (!na || !nb || edges <= PHOTO_INTERLEAVED * Math.min(na, nb)) continue
           any = true
           let root = -1
-          for (let k = 0; k < n; k++) {
-            const i = region[k]
+          for (let j = 0; j < n; j++) {
+            const i = region[j]
             if (parent[i] < 0) parent[i] = root < 0 ? (root = i) : root
             else {
               const r = find(i)
@@ -2867,59 +3066,101 @@ function settleLines(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: 
             }
           }
         }
+        Object.assign(walking, { open, n, k, na, edges })
+        return next
+      }
+      for (const seeds of [of[a], of[b]])
+        for (let k = 0; k < seeds.length || walking.open; ) {
+          k = joinFrom(seeds, k)
+          yield
+        }
     }
   if (!any) return
+  yield
   // Number the joined regions, with the colours each holds. Two colours are one pair's region, which `settleClosePairs` settles the same way.
-  const ids = new Map<number, number>()
-  const has: Set<number>[] = []
-  const part = new Int32Array(labels.length).fill(VOID)
-  for (let i = 0; i < labels.length; i++) {
-    if (parent[i] < 0) continue
-    const r = find(i)
-    let id = ids.get(r)
-    if (id === undefined) ids.set(r, (id = has.push(new Set()) - 1))
-    part[i] = id
-    has[id].add(labels[i])
-  }
-  for (let i = 0; i < labels.length; i++) if (part[i] !== VOID && has[part[i]].size < 3) part[i] = VOID
+  const { part, has } = numbered()
   // Measure each: its area, how much of it is thin and long, its mean colour, the pixels far from that.
   const np = has.length
-  const { thin } = thinParts(part, w, h, (l) => l >= 0, Math.max(SHADE_LINE_WIDEST, Math.round((SHADE_LINE_WIDEST * Math.max(w, h)) / SHADE_LINE_AT)))
-  const area = new Int32Array(np)
-  const inLines = new Int32Array(np)
-  const sum = new Float64Array(np * 3)
-  for (let i = 0; i < labels.length; i++) {
-    const c = part[i]
-    if (c < 0) continue
-    area[c]++
-    if (thin[i]) inLines[c]++
-    for (let k = 0; k < 3; k++) sum[c * 3 + k] += rgba[i * 4 + k]
+  yield
+  const { thin } = yield* thinPartSteps(part, w, h, (l) => l >= 0, Math.max(SHADE_LINE_WIDEST, Math.round((SHADE_LINE_WIDEST * Math.max(w, h)) / SHADE_LINE_AT)))
+  yield
+  settle()
+
+  // The loops, in plain functions (see pause.ts).
+
+  function numbered() {
+    const ids = new Map<number, number>()
+    const has: Set<number>[] = []
+    const part = new Int32Array(labels.length).fill(VOID)
+    for (let i = 0; i < labels.length; i++) {
+      if (parent[i] < 0) continue
+      const r = find(i)
+      let id = ids.get(r)
+      if (id === undefined) ids.set(r, (id = has.push(new Set()) - 1))
+      part[i] = id
+      has[id].add(labels[i])
+    }
+    for (let i = 0; i < labels.length; i++) if (part[i] !== VOID && has[part[i]].size < 3) part[i] = VOID
+    return { part, has }
   }
-  const extent = (held: Set<number>) => {
-    let most = 0
-    for (const p of held) for (const q of held) if (p < q) most = Math.max(most, dist(labs[p]!, labs[q]!))
-    return most
-  }
-  const line = Array.from(area, (n, c) => n > 0 && inLines[c] >= SHADE_LINE_SHARE * n && extent(has[c]) <= SHADE_EXTENT)
-  const means = Array.from(area, (n, c) => oklab([sum[c * 3] / n, sum[c * 3 + 1] / n, sum[c * 3 + 2] / n]))
-  const strays = new Int32Array(np)
-  for (let i = 0; i < labels.length; i++) {
-    const c = part[i]
-    if (c >= 0 && line[c] && dist(oklab([rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]]), means[c]) > SHADE_SPREAD) strays[c]++
-  }
-  const to = new Int32Array(np).fill(-1)
-  for (let c = 0; c < np; c++) {
-    if (!line[c] || strays[c] > SHADE_STRAYS * area[c]) continue
-    let nearest = Infinity
-    for (const l of [...has[c]].sort((p, q) => p - q)) {
-      const d = dist(means[c], labs[l]!)
-      if (d < nearest) (nearest = d), (to[c] = l)
+
+  /** Each line, measured, to the colour of its own it is nearest. */
+  function settle() {
+    const area = new Int32Array(np)
+    const inLines = new Int32Array(np)
+    const sum = new Float64Array(np * 3)
+    for (let i = 0; i < labels.length; i++) {
+      const c = part[i]
+      if (c < 0) continue
+      area[c]++
+      if (thin[i]) inLines[c]++
+      for (let k = 0; k < 3; k++) sum[c * 3 + k] += rgba[i * 4 + k]
+    }
+    const extent = (held: Set<number>) => {
+      let most = 0
+      for (const p of held) for (const q of held) if (p < q) most = Math.max(most, dist(labs[p]!, labs[q]!))
+      return most
+    }
+    const line = Array.from(area, (n, c) => n > 0 && inLines[c] >= SHADE_LINE_SHARE * n && extent(has[c]) <= SHADE_EXTENT)
+    const means = Array.from(area, (n, c) => oklab([sum[c * 3] / n, sum[c * 3 + 1] / n, sum[c * 3 + 2] / n]))
+    const strays = new Int32Array(np)
+    for (let i = 0; i < labels.length; i++) {
+      const c = part[i]
+      if (c >= 0 && line[c] && dist(oklab([rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]]), means[c]) > SHADE_SPREAD) strays[c]++
+    }
+    const to = new Int32Array(np).fill(-1)
+    for (let c = 0; c < np; c++) {
+      if (!line[c] || strays[c] > SHADE_STRAYS * area[c]) continue
+      let nearest = Infinity
+      for (const l of [...has[c]].sort((p, q) => p - q)) {
+        const d = dist(means[c], labs[l]!)
+        if (d < nearest) (nearest = d), (to[c] = l)
+      }
+    }
+    for (let i = 0; i < labels.length; i++) {
+      const c = part[i]
+      if (c >= 0 && to[c] >= 0) labels[i] = to[c]
     }
   }
-  for (let i = 0; i < labels.length; i++) {
-    const c = part[i]
-    if (c >= 0 && to[c] >= 0) labels[i] = to[c]
-  }
+}
+
+/** The pixels among `all` labelled `l`, in order. */
+function labelled(all: Int32Array, labels: Int32Array, l: number) {
+  let n = 0
+  for (let k = 0; k < all.length; k++) if (labels[all[k]] === l) n++
+  const out = new Int32Array(n)
+  for (let k = 0, m = 0; k < all.length; k++) if (labels[all[k]] === l) out[m++] = all[k]
+  return out
+}
+
+/** Each label's pixels, in order. */
+function pixelsOf(labels: Int32Array, nl: number) {
+  const count = new Int32Array(nl)
+  for (let i = 0; i < labels.length; i++) count[labels[i]]++
+  const of = Array.from(count, (n) => new Int32Array(n))
+  count.fill(0)
+  for (let i = 0; i < labels.length; i++) of[labels[i]][count[labels[i]]++] = i
+  return of
 }
 
 /**
@@ -2997,8 +3238,13 @@ function components(labels: Int32Array, w: number, h: number, keep: (label: numb
  * thousands of fragments, and a larger `speckle` left more, not fewer.
  */
 export function mergeSpecks(labels: Int32Array, w: number, h: number, minArea: number, labs?: (Rgb | null)[], photo = false) {
+  finish(mergeSpeckSteps(labels, w, h, minArea, labs, photo))
+}
+
+/** `mergeSpecks` as steps, pausing after each pass (see pause.ts). */
+function* mergeSpeckSteps(labels: Int32Array, w: number, h: number, minArea: number, labs?: (Rgb | null)[], photo = false): Pauses<void> {
   if (minArea <= 1) return
-  for (let pass = 0; pass < 8; pass++) if (!mergeSpecksOnce(labels, w, h, minArea, labs, photo)) return
+  for (let pass = 0; pass < 8; pass++, yield) if (!mergeSpecksOnce(labels, w, h, minArea, labs, photo)) return
 }
 
 /**
@@ -3057,9 +3303,10 @@ const GLINT_CONTRAST = 0.2
  * larger region beside the group, when that is past GLINT_CONTRAST: one
  * region, which mergeSpecks then keeps as it keeps a letter on paper.
  */
-function keepGlints(labels: Int32Array, w: number, h: number, minArea: number, labs: (Rgb | null)[]) {
+function* keepGlints(labels: Int32Array, w: number, h: number, minArea: number, labs: (Rgb | null)[]): Pauses<void> {
   if (minArea <= 1) return
   const { comp, compLabel, compArea } = components(labels, w, h, () => true)
+  yield
   const m = compArea.length
   const small = (c: number) => c !== VOID && compArea[c] < minArea
   const group = Array.from({ length: m }, (_, c) => c)
@@ -3068,55 +3315,64 @@ function keepGlints(labels: Int32Array, w: number, h: number, minArea: number, l
   const beside = new Map<number, Set<number>>()
   const open = new Set<number>()
   const pairs: [number, number][] = []
-  for (let i = 0, x = 0; i < w * h; i++, x = x === w - 1 ? 0 : x + 1) {
-    const a = comp[i]
-    for (let side = 0; side < 2; side++) {
-      const j = side ? i + w : i + 1
-      if (side ? j >= w * h : x === w - 1) continue
-      const b = comp[j]
-      if (a === b) continue
-      // On a cut-out's silhouette a spot is a spur, and goes as before.
-      if (a === VOID || b === VOID) {
-        open.add(a === VOID ? b : a)
-        continue
+  yield* spans(w * h, (from, to) => {
+    for (let i = from, x = from % w; i < to; i++, x = x === w - 1 ? 0 : x + 1) {
+      const a = comp[i]
+      for (let side = 0; side < 2; side++) {
+        const j = side ? i + w : i + 1
+        if (side ? j >= w * h : x === w - 1) continue
+        const b = comp[j]
+        if (a === b) continue
+        // On a cut-out's silhouette a spot is a spur, and goes as before.
+        if (a === VOID || b === VOID) {
+          open.add(a === VOID ? b : a)
+          continue
+        }
+        if (small(a) && small(b)) group[find(a)] = find(b)
+        else if (small(a) !== small(b)) pairs.push(small(a) ? [a, b] : [b, a])
       }
-      if (small(a) && small(b)) group[find(a)] = find(b)
-      else if (small(a) !== small(b)) pairs.push(small(a) ? [a, b] : [b, a])
     }
-  }
-  for (const [c, big] of pairs) {
-    const g = find(c)
-    if (!beside.has(g)) beside.set(g, new Set())
-    beside.get(g)!.add(compLabel[big])
-  }
-  const area = new Int32Array(m)
-  const members = new Map<number, number[]>()
-  for (let c = 0; c < m; c++) {
-    if (compArea[c] >= minArea) continue
-    const g = find(c)
-    area[g] += compArea[c]
-    if (!members.has(g)) members.set(g, [])
-    members.get(g)!.push(c)
-  }
-  const to = new Int32Array(m).fill(-1)
-  for (const [g, parts] of members) {
-    const around = beside.get(g)
-    if (parts.length < 2 || !around || parts.some((c) => open.has(c)) || area[g] >= minArea || area[g] < Math.max(SPECK_MIN, minArea * SPECK_SHAPE)) continue
-    let core = -1
-    let most = GLINT_CONTRAST
-    for (const c of parts) {
-      const mine = labs[compLabel[c]]
-      if (!mine || compArea[c] < SPECK_MIN) continue
-      let near = Infinity
-      for (const l of around) {
-        const lab = labs[l]
-        if (lab) near = Math.min(near, hypot3(lab[0] - mine[0], lab[1] - mine[1], lab[2] - mine[2]))
+  })
+  yield
+  settle()
+
+  // The loops, in plain functions (see pause.ts).
+
+  function settle() {
+    for (const [c, big] of pairs) {
+      const g = find(c)
+      if (!beside.has(g)) beside.set(g, new Set())
+      beside.get(g)!.add(compLabel[big])
+    }
+    const area = new Int32Array(m)
+    const members = new Map<number, number[]>()
+    for (let c = 0; c < m; c++) {
+      if (compArea[c] >= minArea) continue
+      const g = find(c)
+      area[g] += compArea[c]
+      if (!members.has(g)) members.set(g, [])
+      members.get(g)!.push(c)
+    }
+    const to = new Int32Array(m).fill(-1)
+    for (const [g, parts] of members) {
+      const around = beside.get(g)
+      if (parts.length < 2 || !around || parts.some((c) => open.has(c)) || area[g] >= minArea || area[g] < Math.max(SPECK_MIN, minArea * SPECK_SHAPE)) continue
+      let core = -1
+      let most = GLINT_CONTRAST
+      for (const c of parts) {
+        const mine = labs[compLabel[c]]
+        if (!mine || compArea[c] < SPECK_MIN) continue
+        let near = Infinity
+        for (const l of around) {
+          const lab = labs[l]
+          if (lab) near = Math.min(near, hypot3(lab[0] - mine[0], lab[1] - mine[1], lab[2] - mine[2]))
+        }
+        if (near < Infinity && near > most && !between(mine, [...around], labs)) (most = near), (core = c)
       }
-      if (near < Infinity && near > most && !between(mine, [...around], labs)) (most = near), (core = c)
+      if (core >= 0) for (const c of parts) to[c] = compLabel[core]
     }
-    if (core >= 0) for (const c of parts) to[c] = compLabel[core]
+    for (let i = 0; i < w * h; i++) if (comp[i] !== VOID && to[comp[i]] >= 0) labels[i] = to[comp[i]]
   }
-  for (let i = 0; i < w * h; i++) if (comp[i] !== VOID && to[comp[i]] >= 0) labels[i] = to[comp[i]]
 }
 
 /** One pass of mergeSpecks; false when there was nothing left to merge. */
@@ -3257,9 +3513,11 @@ const LINE_PIECE_SPAN = 16
  * painted film poster a third of its shapes. A line piece shorter than
  * LINE_PIECE_SPAN is too short to part anything, and folds as any sliver.
  */
-function mergeSlivers(labels: Int32Array, w: number, h: number, labs: (Rgb | null)[], lines?: ArrayLike<number>) {
+function* mergeSlivers(labels: Int32Array, w: number, h: number, labs: (Rgb | null)[], lines?: ArrayLike<number>): Pauses<void> {
   for (let pass = 0; pass < 4; pass++) {
+    yield
     const { comp, compArea } = components(labels, w, h, () => true)
+    yield
     const m = compArea.length
     const perimeter = new Int32Array(m)
     const label = new Int32Array(m)
@@ -3282,7 +3540,7 @@ function mergeSlivers(labels: Int32Array, w: number, h: number, labs: (Rgb | nul
       if (!c) around.set(id, (c = new Set()))
       c.add(comp[b])
     }
-    for (let y = 0; y < h; y++)
+    yield* rows(0, h, (y) => {
       for (let x = 0; x < w; x++) {
         const i = y * w + x
         const c = comp[i]
@@ -3301,44 +3559,50 @@ function mergeSlivers(labels: Int32Array, w: number, h: number, labs: (Rgb | nul
         if (x < w - 1 && comp[i + 1] !== comp[i]) touch(i, i + 1), touch(i + 1, i)
         if (y < h - 1 && comp[i + w] !== comp[i]) touch(i, i + w), touch(i + w, i)
       }
-    const to = new Int32Array(m).fill(-1)
-    let changed = false
-    // Smallest first, so a fleck of one shade inside a letter joins the
-    // letter, not the letter the fleck.
-    const onALine = (id: number) => 2 * onLine[id] > compArea[id]
-    for (const [id, near] of [...around].sort((a, b) => compArea[a[0]] - compArea[b[0]])) {
-      const sliver = (2 * compArea[id]) / perimeter[id] < SLIVER_WIDTH
-      const line = onALine(id)
-      if (!sliver && !line) continue
-      const mine = labs[label[id]]
-      if (!mine || [...near].some((n) => to[n] >= 0)) continue
-      // A long sliver inside one broad shape is a line drawn on it (a leaf's vein), not a smear of its edge.
-      if (sliver && !line && near.size === 1) {
-        const host = near.values().next().value!
-        if (hypot2(bx1[id] - bx0[id], by1[id] - by0[id]) >= DRAWN_SPAN && ((2 * compArea[host]) / perimeter[host] >= DRAWN_ON || liesWithin(comp, w, h, id, host, bx0[id], bx1[id], by0[id], by1[id]))) continue
-      }
-      // The neighbour of nearest colour that `ok` accepts, within SLIVER_DISTANCE.
-      const nearest = (ok: (n: number) => boolean) => {
-        let best = -1
-        let bd = SLIVER_DISTANCE
-        for (const n of near) {
-          const lab = labs[label[n]]
-          const d = lab && ok(n) ? hypot3(lab[0] - mine[0], lab[1] - mine[1], lab[2] - mine[2]) : Infinity
-          if (d < bd) (bd = d), (best = label[n])
+    })
+    // The rest in a plain function too (see pause.ts): whether any sliver merged.
+    const merge = () => {
+      const to = new Int32Array(m).fill(-1)
+      let changed = false
+      // Smallest first, so a fleck of one shade inside a letter joins the
+      // letter, not the letter the fleck.
+      const onALine = (id: number) => 2 * onLine[id] > compArea[id]
+      for (const [id, near] of [...around].sort((a, b) => compArea[a[0]] - compArea[b[0]])) {
+        const sliver = (2 * compArea[id]) / perimeter[id] < SLIVER_WIDTH
+        const line = onALine(id)
+        if (!sliver && !line) continue
+        const mine = labs[label[id]]
+        if (!mine || [...near].some((n) => to[n] >= 0)) continue
+        // A long sliver inside one broad shape is a line drawn on it (a leaf's vein), not a smear of its edge.
+        if (sliver && !line && near.size === 1) {
+          const host = near.values().next().value!
+          if (hypot2(bx1[id] - bx0[id], by1[id] - by0[id]) >= DRAWN_SPAN && ((2 * compArea[host]) / perimeter[host] >= DRAWN_ON || liesWithin(comp, w, h, id, host, bx0[id], bx1[id], by0[id], by1[id]))) continue
         }
-        return best
+        // The neighbour of nearest colour that `ok` accepts, within SLIVER_DISTANCE.
+        const nearest = (ok: (n: number) => boolean) => {
+          let best = -1
+          let bd = SLIVER_DISTANCE
+          for (const n of near) {
+            const lab = labs[label[n]]
+            const d = lab && ok(n) ? hypot3(lab[0] - mine[0], lab[1] - mine[1], lab[2] - mine[2]) : Infinity
+            if (d < bd) (bd = d), (best = label[n])
+          }
+          return best
+        }
+        // A line piece joins another piece of line, but never one in the colour
+        // of a shape it touches: that would join the shapes it parts.
+        const sides = new Set([...near].filter((n) => !onALine(n)).map((n) => label[n]))
+        let best = nearest(line ? (n) => onALine(n) && !sides.has(label[n]) : () => true)
+        if (best < 0 && line && sliver && hypot2(x1[id] - x0[id], y1[id] - y0[id]) < LINE_PIECE_SPAN) best = nearest(() => true)
+        if (best < 0) continue
+        to[id] = best
+        changed = true
       }
-      // A line piece joins another piece of line, but never one in the colour
-      // of a shape it touches: that would join the shapes it parts.
-      const sides = new Set([...near].filter((n) => !onALine(n)).map((n) => label[n]))
-      let best = nearest(line ? (n) => onALine(n) && !sides.has(label[n]) : () => true)
-      if (best < 0 && line && sliver && hypot2(x1[id] - x0[id], y1[id] - y0[id]) < LINE_PIECE_SPAN) best = nearest(() => true)
-      if (best < 0) continue
-      to[id] = best
-      changed = true
+      if (!changed) return false
+      for (let i = 0; i < w * h; i++) if (to[comp[i]] >= 0) labels[i] = to[comp[i]]
+      return true
     }
-    if (!changed) return
-    for (let i = 0; i < w * h; i++) if (to[comp[i]] >= 0) labels[i] = to[comp[i]]
+    if (!merge()) return
   }
 }
 
@@ -3369,34 +3633,56 @@ const LINE_OFF = 0.15
  * Depths are in thirds of a pixel, by a 3-4 chamfer distance from the edge.
  */
 function thinParts(labels: Int32Array, w: number, h: number, keep: (label: number) => boolean, widest: number) {
+  return finish(thinPartSteps(labels, w, h, keep, widest))
+}
+
+/** `thinParts` as steps, pausing between its passes (see pause.ts). */
+function* thinPartSteps(labels: Int32Array, w: number, h: number, keep: (label: number) => boolean, widest: number) {
   const n = w * h
   // Regions by label: the distances step diagonally too, so pixels of one
   // colour touching only at a corner count as one region here, which is close enough.
   const comp = new Int32Array(n)
-  for (let i = 0; i < n; i++) comp[i] = keep(labels[i]) ? labels[i] : VOID
+  kept()
+  yield
   const depth = chamfer(comp, w, h, 1)
+  yield
   // A width of 2·depth/3 − 1: an edge pixel is 1 deep, a 3 px line's middle 2.
   const core = 1.5 * (widest + 1)
   const reach = new Int32Array(n)
-  for (let i = 0; i < n; i++) if (comp[i] !== VOID && depth[i] > core) reach[i] = depth[i]
+  deep()
   chamfer(comp, w, h, -1, reach)
-  const thick = new Uint8Array(n)
-  const rest = new Int32Array(n).fill(-1)
-  for (let i = 0; i < n; i++) {
-    if (comp[i] === VOID) continue
-    if (reach[i] > 0) thick[i] = 1
-    else rest[i] = labels[i]
+  yield
+  return split()
+
+  // The loops, in plain functions (see pause.ts).
+
+  function kept() {
+    for (let i = 0; i < n; i++) comp[i] = keep(labels[i]) ? labels[i] : VOID
   }
-  const parts = components(rest, w, h, (l) => l >= 0)
-  const deepest = new Int32Array(parts.compArea.length)
-  for (let i = 0; i < n; i++) if (parts.comp[i] !== VOID && depth[i] > deepest[parts.comp[i]]) deepest[parts.comp[i]] = depth[i]
-  const thinPart = deepest.map((d, id) => {
-    const wide = (2 * d) / 3 - 1
-    return wide <= widest && parts.compArea[id] >= LINE_LENGTH * wide ** 2 ? 1 : 0
-  })
-  const thin = new Uint8Array(n)
-  for (let i = 0; i < n; i++) if (parts.comp[i] !== VOID && thinPart[parts.comp[i]]) thin[i] = 1
-  return { thin, thick }
+
+  function deep() {
+    for (let i = 0; i < n; i++) if (comp[i] !== VOID && depth[i] > core) reach[i] = depth[i]
+  }
+
+  function split() {
+    const thick = new Uint8Array(n)
+    const rest = new Int32Array(n).fill(-1)
+    for (let i = 0; i < n; i++) {
+      if (comp[i] === VOID) continue
+      if (reach[i] > 0) thick[i] = 1
+      else rest[i] = labels[i]
+    }
+    const parts = components(rest, w, h, (l) => l >= 0)
+    const deepest = new Int32Array(parts.compArea.length)
+    for (let i = 0; i < n; i++) if (parts.comp[i] !== VOID && depth[i] > deepest[parts.comp[i]]) deepest[parts.comp[i]] = depth[i]
+    const thinPart = deepest.map((d, id) => {
+      const wide = (2 * d) / 3 - 1
+      return wide <= widest && parts.compArea[id] >= LINE_LENGTH * wide ** 2 ? 1 : 0
+    })
+    const thin = new Uint8Array(n)
+    for (let i = 0; i < n; i++) if (parts.comp[i] !== VOID && thinPart[parts.comp[i]]) thin[i] = 1
+    return { thin, thick }
+  }
 }
 
 /**
@@ -3734,15 +4020,20 @@ type Chain = {
 /** How long a chain is, in pixel edges: its points are where it turns, and every step is along the grid. */
 const crackLength = (pts: Pt[]) => pts.reduce((n, p, k) => (k ? n + Math.abs(p.x - pts[k - 1].x) + Math.abs(p.y - pts[k - 1].y) : 0), 0)
 
-function findChains(comp: Int32Array, w: number, h: number): Chain[] {
+function* findChains(comp: Int32Array, w: number, h: number): Pauses<Chain[]> {
   const C = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? VOID : comp[y * w + x])
   // Cracks: horizontal at (x, y) runs (x,y)→(x+1,y), between the pixels above and below;
   // vertical at (x, y) runs (x,y)→(x,y+1), between the pixels left and right.
   const W1 = w + 1
   const hEdge = new Uint8Array(W1 * (h + 1))
   const vEdge = new Uint8Array(W1 * (h + 1))
-  for (let y = 0; y <= h; y++) for (let x = 0; x < w; x++) if (C(x, y - 1) !== C(x, y)) hEdge[y * W1 + x] = 1
-  for (let y = 0; y < h; y++) for (let x = 0; x <= w; x++) if (C(x - 1, y) !== C(x, y)) vEdge[y * W1 + x] = 1
+  // Row by row, in plain functions (see pause.ts).
+  yield* rows(0, h + 1, (y) => {
+    for (let x = 0; x < w; x++) if (C(x, y - 1) !== C(x, y)) hEdge[y * W1 + x] = 1
+  })
+  yield* rows(0, h, (y) => {
+    for (let x = 0; x <= w; x++) if (C(x - 1, y) !== C(x, y)) vEdge[y * W1 + x] = 1
+  })
 
   const degree = (x: number, y: number) =>
     (x > 0 && hEdge[y * W1 + x - 1] ? 1 : 0) + (x < w && hEdge[y * W1 + x] ? 1 : 0) + (y > 0 && vEdge[(y - 1) * W1 + x] ? 1 : 0) + (y < h && vEdge[y * W1 + x] ? 1 : 0)
@@ -3767,7 +4058,9 @@ function findChains(comp: Int32Array, w: number, h: number): Chain[] {
     d === 0 ? [C(x, y - 1), C(x, y)] : d === 1 ? [C(x, y), C(x - 1, y)] : d === 2 ? [C(x - 1, y), C(x - 1, y - 1)] : [C(x - 1, y - 1), C(x, y - 1)]
 
   const junction = new Uint8Array(W1 * (h + 1))
-  for (let y = 0; y <= h; y++) for (let x = 0; x <= w; x++) if (degree(x, y) >= 3) junction[y * W1 + x] = 1
+  yield* rows(0, h + 1, (y) => {
+    for (let x = 0; x <= w; x++) if (degree(x, y) >= 3) junction[y * W1 + x] = 1
+  })
 
   const chains: Chain[] = []
   const walk = (sx: number, sy: number, d0: number) => {
@@ -3795,16 +4088,19 @@ function findChains(comp: Int32Array, w: number, h: number): Chain[] {
     chains.push({ pts, closed, left, right, from: sy * W1 + sx, to: y * W1 + x, first: DIRS[d0], last: DIRS[last] })
   }
 
-  for (let y = 0; y <= h; y++)
+  yield* rows(0, h + 1, (y) => {
     for (let x = 0; x <= w; x++) {
       if (!junction[y * W1 + x]) continue
       for (let d = 0; d < 4; d++) while (has(x, y, d)) walk(x, y, d)
     }
+  })
   // What is left are closed loops with no junction on them.
-  for (let y = 0; y <= h; y++)
+  yield* rows(0, h + 1, (y) => {
     for (let x = 0; x < w; x++) if (hEdge[y * W1 + x]) walk(x, y, 0)
-  for (let y = 0; y < h; y++)
+  })
+  yield* rows(0, h, (y) => {
     for (let x = 0; x <= w; x++) if (vEdge[y * W1 + x]) walk(x, y, 1)
+  })
   return chains
 }
 
