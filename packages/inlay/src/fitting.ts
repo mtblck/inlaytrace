@@ -1,0 +1,276 @@
+/**
+ * Fitting (steps 3 and 4 of inlay.ts): the chains between the final regions, their points read between pixels,
+ * their junctions moved, each chain fitted once, and chains that cross fitted again until none do.
+ */
+import { fitChain, type Cubic, type FitOptions } from './fit'
+import { crossingSteps, Crossings, splice } from './uncross'
+import { hexToRgb, type Rgb } from './palette'
+import { type Pt } from './path'
+import { type Gradient } from './gradient'
+import { within } from './pause'
+import { ontoThin, thinOutline, type ThinLine } from './ridges'
+import { VOID } from './regions'
+import { alongFrame, findChains, type Chain } from './chains'
+import { edgePoints, inkLevels, INK_FIT, LOSSY_FIT, staircase } from './subpixel'
+import { bridgeFeet, moveJunctions } from './junctions'
+import { reverse } from './assembly'
+import type { InlayOptions, TraceStep } from './inlay'
+
+/** Fitting, the longest stage, pauses after this many edges (and reading them, before). */
+const FIT_STEP = 32
+/** Chains entered in the grid of crossings between pauses. */
+const GRID_STEP = 512
+
+/** The edges of a thin line that meets another shape are fitted this closely (px) at most: they are its width apart. */
+const THIN_FIT = 0.3
+/**
+ * Where a chain crosses another (#375), the tolerance of each fit again, as a share of its first: each over the
+ * chain within UNCROSS_REACH px (along it) of where it crossed, and all of the cubic it crossed in up to
+ * UNCROSS_WHOLE px long (along its handles). Then as its pixels there, for up to UNCROSS_PIXELS rounds, and
+ * at last all along, for up to UNCROSS_LAST.
+ */
+const UNCROSS = [1, 0.5, 0.25]
+const UNCROSS_REACH = 6
+const UNCROSS_WHOLE = [0, 24, Infinity, 24]
+const UNCROSS_PIXELS = 4
+const UNCROSS_LAST = 4
+
+/** The regions that are one thin line's middle pixels and nothing else, each with its line. */
+function thinRegions(thin: ThinLine[], comp: Int32Array, compArea: number[]): Map<number, ThinLine> {
+  const out = new Map<number, ThinLine>()
+  for (const line of thin) {
+    const id = comp[line.pixels[0]]
+    if (id === VOID || out.has(id)) continue
+    const own = new Set(line.pixels)
+    let all = true
+    for (const i of own) if (comp[i] !== id) all = false
+    if (all && compArea[id] === own.size) out.set(id, line)
+  }
+  return out
+}
+
+/** The thin line a chain is an edge of, when one side of it is a thin line's region and the other isn't. */
+function thinEdge(c: Chain, thinOf: Map<number, ThinLine>): ThinLine | undefined {
+  const l = thinOf.get(c.left)
+  const r = thinOf.get(c.right)
+  return l && r ? undefined : (l ?? r)
+}
+
+/** A closed loop of cubics, turned to run the way the pixel outline `pts` does. */
+function turned(loop: Cubic[], pts: Pt[]): Cubic[] {
+  let a = 0
+  for (let i = 0; i < pts.length; i++) a += pts[i].x * pts[(i + 1) % pts.length].y - pts[(i + 1) % pts.length].x * pts[i].y
+  let b = 0
+  for (const [p, , , q] of loop) b += p.x * q.y - q.x * p.y
+  return a * b < 0 ? reverse(loop) : loop
+}
+
+/** What fitting reads: the image, the options, the final regions and their colors, and what the passes found. */
+type FitInput = {
+  rgba: ArrayLike<number>
+  w: number
+  h: number
+  o: InlayOptions
+  labels: Int32Array
+  colors: string[]
+  comp: Int32Array
+  compLabel: number[]
+  compArea: number[]
+  /** The labels drawn as gradients (soft shading), with their gradients. */
+  gradientOf: Map<number, Gradient>
+  /** The pixels of faint shading taken as one flat color, or null. */
+  faintPx: Uint8Array | null
+  /** The thin lines found in the image (ridges.ts). */
+  thin: ThinLine[]
+  /** Flat art in palette mode, whose edges are placed between pixels. */
+  clean: boolean
+  /** And saved without loss. */
+  exact: boolean
+}
+
+/**
+ * The chains between the regions, each fitted once: their points read between pixels (`edgePoints`), junctions
+ * moved (`moveJunctions`, `bridgeFeet`), each chain fitted, then any two that cross fitted again until they don't
+ * (uncross.ts). Pauses through `regions` from 0.7, then through `fit`.
+ */
+export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, compArea, gradientOf, faintPx, thin, clean, exact }: FitInput): Generator<TraceStep, { chains: Chain[]; fits: Cubic[][] }> {
+  const faintRegion = new Uint8Array(compLabel.length)
+  if (faintPx) for (let i = 0; i < faintPx.length; i++) if (faintPx[i] && comp[i] !== VOID) faintRegion[comp[i]] = 1
+  const chains = yield* within('regions', 0.7, findChains(comp, w, h))
+  yield { stage: 'regions', done: 0.8 }
+  // Sub-pixel edges read a blend of two flat colours, so not beside a gradient.
+  let rgbOf: ((id: number) => Rgb) | null = clean ? (id: number) => hexToRgb(colors[compLabel[id]]) : null
+  // Line art has one edge to read, ink against paper (which is no region at all), each at its usual brightness.
+  const ink = o.mode === 'binary' && !o.pixels
+  if (ink) {
+    const [dark, light] = inkLevels(rgba, labels)
+    rgbOf = (id: number) => (id === VOID ? [light, light, light] : [dark, dark, dark])
+  }
+  const flatSides = (c: Chain) =>
+    !gradientOf.has(compLabel[c.left]) && !gradientOf.has(compLabel[c.right]) && !(c.left !== VOID && faintRegion[c.left]) && !(c.right !== VOID && faintRegion[c.right])
+  const read: (ReturnType<typeof edgePoints> | undefined)[] = []
+  // A region that is one thin line's middle pixels and nothing else has the line's own edges, its width apart
+  // (ridges.ts): the loop round it whole, or each of its edges set onto the line's where another shape meets it.
+  const thinOf = thinRegions(thin, comp, compArea)
+  const thinLoop = new Map<number, Cubic[]>()
+  // How many chains bound each thin line's region: one closed chain is its whole outline.
+  const edgesOf = new Map<ThinLine, number>()
+  if (thinOf.size)
+    for (const c of chains) {
+      const line = thinEdge(c, thinOf)
+      if (line) edgesOf.set(line, (edgesOf.get(line) ?? 0) + 1)
+    }
+  for (let k = 0; k < chains.length; k++) {
+    if (k % FIT_STEP === 0) yield { stage: 'regions', done: 0.8 + (0.1 * k) / chains.length }
+    const c = chains[k]
+    const line = thinOf.size ? thinEdge(c, thinOf) : undefined
+    if (line) {
+      const loop = c.closed && edgesOf.get(line) === 1 ? thinOutline(line, o) : []
+      if (loop.length) thinLoop.set(k, loop)
+      read.push(loop.length ? undefined : c.pts.map((p, j) => (!c.closed && (j === 0 || j === c.pts.length - 1) ? p : ontoThin(line, p))))
+      continue
+    }
+    read.push(!o.pixels && rgbOf && flatSides(c) ? edgePoints(c, comp, w, rgba, rgbOf, ink ? 'ink' : exact ? 'exact' : 'lossy') : undefined)
+  }
+  yield { stage: 'regions', done: 0.9 }
+  // Line art's ink has no junctions: its outlines are loops.
+  const moved = !o.pixels && !ink ? moveJunctions(chains, read, w, h) : read
+  yield { stage: 'regions', done: 0.95 }
+  // A JPEG's three-color blend where a stroke lands on a shape says little: the shape's outline carries on through.
+  const { placed, coarse } = clean && !exact && !o.pixels ? bridgeFeet(chains, moved, read, w, h) : { placed: moved, coarse: new Set<number>() }
+  /**
+   * Chain k fitted. Points read from a JPEG are closer to the edge than the pixel grid was, and a curve allowed a
+   * whole pixel off them gave that back (a disc traced 0.8 px small at its nodes), so those chains are fitted more
+   * closely; a line's two edges closer still, since a stroke a few pixels wide shows every quarter pixel.
+   */
+  const fitOf = (k: number): Cubic[] => {
+    const c = chains[k]
+    const fine = placed[k]
+    const loop = thinLoop.get(k)
+    if (loop) return turned(loop, c.pts)
+    if (o.pixels || alongFrame(c, w, h)) return staircase(c.pts, c.closed)
+    if (thinOf.size && thinEdge(c, thinOf)) return fitChain(c.pts, c.closed, { ...o, tolerance: Math.min(o.tolerance, THIN_FIT), shapes: false }, fine)
+    return fitChain(coarse.has(k) ? fine! : c.pts, c.closed, read[k] && !exact ? { ...o, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT) } : o, coarse.has(k) ? undefined : fine)
+  }
+  const fits: Cubic[][] = []
+  for (let k = 0; k < chains.length; k++) {
+    if (k % FIT_STEP === 0) yield { stage: 'fit', done: (0.9 * k) / chains.length }
+    fits.push(fitOf(k))
+  }
+  // Two chains fitted apart can cross where they run a pixel or less apart (#375): each that crosses is fitted
+  // again there, more closely each round, then drawn as its pixels there; one that still crosses after that, as
+  // its pixels all along (in rounds too, as that can cross a neighbor's curve). Pixel art and the image's edge
+  // are their pixels already. Line art's ink is left: its loops lie on paper, which is no shape, and closing in
+  // on every touch of them cost the lemon 60% more nodes and some of its fine lines.
+  if (!ink && !o.pixels) {
+    const grid = new Crossings(w, h)
+    for (let k = 0; k < chains.length; k++) {
+      if (k % GRID_STEP === 0) yield { stage: 'fit', done: 0.9 }
+      grid.set(k, fits[k])
+    }
+    // The chains that end at each junction, and at which end (0 its start, 1 its end).
+    const atJunction = new Map<number, number[]>()
+    const meet = (id: number, k: number, end: number) => {
+      const list = atJunction.get(id)
+      if (list) list.push(k, end)
+      else atJunction.set(id, [k, end])
+    }
+    chains.forEach((c, k) => {
+      if (c.closed) return
+      meet(c.from, k, 0)
+      meet(c.to, k, 1)
+    })
+    // Junctions put back on their pixel corners. A chain drawn as its pixels runs on the pixel grid, where no two
+    // cross; a junction moved off it (moveJunctions, bridgeFeet) left the last step to a point among the chain's
+    // own steps or on a neighbor's. So before a chain is drawn as its pixels its junctions go back, and every
+    // chain that ends at one ends there again.
+    const pinned = new Set<number>()
+    const pinAt = (id: number, J: Pt, changed: Set<number>) => {
+      if (pinned.has(id)) return
+      pinned.add(id)
+      const list = atJunction.get(id)!
+      for (let i = 0; i < list.length; i += 2) {
+        const k = list[i]
+        const f = fits[k]
+        if (!f.length) continue
+        const q = list[i + 1] ? f[f.length - 1] : f[0]
+        const at = list[i + 1] ? q[3] : q[0]
+        const dx = J.x - at.x
+        const dy = J.y - at.y
+        if (!dx && !dy) continue
+        const moved = [...f]
+        if (list[i + 1]) moved[f.length - 1] = [q[0], q[1], { x: q[2].x + dx, y: q[2].y + dy }, J]
+        else moved[0] = [J, { x: q[1].x + dx, y: q[1].y + dy }, q[2], q[3]]
+        fits[k] = moved
+        grid.set(k, moved)
+        changed.add(k)
+      }
+    }
+    const pin = (k: number, changed: Set<number>) => {
+      const c = chains[k]
+      if (c.closed) return
+      pinAt(c.from, c.pts[0], changed)
+      pinAt(c.to, c.pts[c.pts.length - 1], changed)
+    }
+    /** Chain k as its pixel outline, ending where its junctions are now. */
+    const pixelsOf = (k: number): Cubic[] => {
+      const c = chains[k]
+      const f = fits[k]
+      return c.closed || !f.length ? staircase(c.pts, c.closed) : staircase([f[0][0], ...c.pts.slice(1, -1), f[f.length - 1][3]], false)
+    }
+    /**
+     * Chain k with its stretches near `near` (where it crossed another chain, see uncross.ts) fitted again: the
+     * `closer`th time more closely, with no exact shape and no corner reaching past its pixels; from UNCROSS on, as
+     * its pixels, which cross nothing. The rest of it stays as it was.
+     */
+    const refit = (k: number, closer: number, near: Pt[]): Cubic[] => {
+      const c = chains[k]
+      const fine = placed[k]
+      const pixels = closer >= UNCROSS.length
+      const thin = thinLoop.has(k) || (thinOf.size && thinEdge(c, thinOf))
+      const tolerance = (thin ? Math.min(o.tolerance, THIN_FIT) : o.tolerance * (read[k] && !exact ? LOSSY_FIT : 1)) * UNCROSS[Math.min(closer, UNCROSS.length - 1)]
+      const opts: FitOptions = { ...o, tolerance, shapes: false, maxRounding: 0 }
+      // The points it was fitted to where they are the chain's own, one for one (or replace it, bridged), ending
+      // where its junctions are now.
+      let pts = !pixels && fine && (coarse.has(k) || fine.length === c.pts.length) ? fine : c.pts
+      if (pts !== c.pts && !c.closed && (pinned.has(c.from) || pinned.has(c.to)))
+        pts = [pinned.has(c.from) ? c.pts[0] : pts[0], ...pts.slice(1, -1), pinned.has(c.to) ? c.pts[c.pts.length - 1] : pts[pts.length - 1]]
+      const redraw = (run: Pt[]) => (pixels ? staircase(run, false) : fitChain(run, false, opts))
+      return splice(fits[k], c.closed, pts, near, UNCROSS_REACH, UNCROSS_WHOLE[Math.min(closer, UNCROSS_WHOLE.length - 1)], redraw) ?? (pixels ? pixelsOf(k) : fitChain(pts, c.closed, opts))
+    }
+    const closer = new Uint8Array(chains.length)
+    const ROUNDS = UNCROSS.length + UNCROSS_PIXELS + UNCROSS_LAST
+    let check: Set<number> | undefined
+    for (let round = 0; round < ROUNDS; round++) {
+      const done = 0.9 + (0.1 * round) / ROUNDS
+      const crossed = yield* within('fit', done, crossingSteps(grid, check))
+      check = new Set()
+      let n = 0
+      for (const [k, at] of crossed) {
+        if (alongFrame(chains[k], w, h) || closer[k] > UNCROSS.length) continue
+        if (++n % FIT_STEP === 0) yield { stage: 'fit', done }
+        if (round < UNCROSS.length + UNCROSS_PIXELS) {
+          closer[k] = Math.min(closer[k] + 1, UNCROSS.length)
+          if (closer[k] === UNCROSS.length) pin(k, check)
+          fits[k] = refit(k, closer[k], at)
+        } else {
+          closer[k] = UNCROSS.length + 1
+          pin(k, check)
+          fits[k] = pixelsOf(k)
+        }
+        grid.set(k, fits[k])
+        check.add(k)
+      }
+      if (!check.size) break
+    }
+    // The last round's pins moved its neighbors' ends: any of them that cross now are drawn as their pixels,
+    // ending where their junctions are, which moves nothing else.
+    if (check?.size)
+      for (const [k] of yield* within('fit', 1, crossingSteps(grid, check))) {
+        if (alongFrame(chains[k], w, h)) continue
+        fits[k] = pixelsOf(k)
+        grid.set(k, fits[k])
+      }
+  }
+  return { chains, fits }
+}
