@@ -116,7 +116,7 @@ type TraceOptions = {
   smoothing?: number
   shapes?: boolean
   layers?: boolean
-  wholeBackground?: boolean // logo, illustration, outline, cut out: the background without the holes the other shapes sit in; on unless false
+  wholeBackground?: boolean // logo, illustration, outline, cut out: each shape whole under the shapes painted on it; on unless false (false: every shape cut out, tiling)
   strokes?: boolean
   gradients?: boolean // left out: illustration and outline always; logo and poster when the image has soft shading
   closeGaps?: boolean

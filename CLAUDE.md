@@ -32,8 +32,10 @@ Marking it ready also triggers the Claude review workflow.
 - **Docs live in `docs/`** (Boards reads them); `scripts/sync-docs.mjs` copies them into the site
   at build time. Never edit `apps/site/src/content/docs/docs/` (generated, gitignored).
 - **Inlay, our shared-edge tracer, does every preset** (`packages/inlay/src/inlay.ts`,
-  fitting in `packages/inlay/src/fit.ts`): each colour boundary traced and fitted once, so shapes tile
-  exactly. Run `npm run score` before shipping any tracer, fitter or preset change.
+  fitting in `packages/inlay/src/fit.ts`): each colour boundary traced and fitted once and shared by both shapes,
+  so visible shapes tile exactly. Cut out, a shape is written whole under the shapes painted on it (nested, never
+  partly overlapping, ADR 0009); `wholeBackground: false` (the app's *Tiled*) cuts every shape out. Run `npm run score`
+  before shipping any tracer, fitter or preset change.
 - **Inlay is a workspace package** (`packages/inlay`, published to npm as `inlaytrace`; #55). Keep it free
   of DOM and app imports. The app and the site import it by name, aliased to its `src/` (app Vite config +
   tsconfig paths, site astro.config), so no build in the dev loop; npm gets `dist/` from tsdown

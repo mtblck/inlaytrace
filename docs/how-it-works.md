@@ -13,7 +13,8 @@ into one part in depth.
    histogram; those become the palette. → [Palettes](how-it-works/palettes.md)
 3. **Trace.** Every preset uses **Inlay**, our own shared-edge tracer, which
    traces every boundary between two colors once, so the pieces fit together
-   like inlaid wood. → [Inlay](how-it-works/inlay.md)
+   like inlaid wood, and writes a shape whole under the shapes painted on it,
+   so no seam shows through. → [Inlay](how-it-works/inlay.md)
 4. **Fit curves.** Each boundary becomes the fewest straight lines and curves
    that follow it, with sharp corners kept sharp; Pixel art keeps its exact
    pixel staircase instead. → [Curve fitting](how-it-works/curve-fitting.md)

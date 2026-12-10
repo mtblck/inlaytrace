@@ -234,8 +234,12 @@ Centerline's strokes, and as with Centerline, *Mirror* is off.
 
 **Shapes** (Logo, Illustration, Outline art and Poster): *Cut out*, the
 default in every look but Poster, traces each edge once and shares it with the shapes
-either side, so neighbors fit exactly and none overlaps (what vinyl and screen
-print layers want). *Stacked* draws each shape whole, one on another: in flat
+either side, so neighbors fit exactly. In Logo, Illustration and Outline art a
+shape painted on another is written whole beneath it (the background under
+everything, a leaf under its veins), so no seam shows through, which also suits
+layered vinyl and print. *Tiled* (those three looks) cuts every shape out, so
+none overlaps another: for pieces cut on their own, such as inlay, marquetry
+and knockout screen print. In Poster, *Cut out* is tiled. *Stacked* draws each shape whole, one on another: in flat
 art a shape partly hidden behind another is completed (a disc behind a bar
 stays a disc); in Poster larger shapes come first, and each shape reaches
 under the neighbors drawn after it, so no hairline seam shows. Poster stacks

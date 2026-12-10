@@ -2,7 +2,10 @@
 
 A raster-to-vector tracer whose shapes **share their edges exactly**, like
 inlaid wood: every boundary between two colors is traced and fitted once and
-used by both neighbors, so layers never gap or overlap. Straight edges come out
+used by both neighbors, so shapes never gap. Two shapes either meet along one
+shared edge or one is painted on the other, which runs on whole underneath, so
+no seam shows through (`wholeBackground: false` cuts every piece out to tile
+instead). Straight edges come out
 as single lines, corners as single sharp points, and round things as smooth
 curves. Pixel art keeps its exact staircase.
 
@@ -61,8 +64,8 @@ PNGs need nothing else. For JPEG, WebP, GIF or TIFF, install
 
 | Preset | For |
 | --- | --- |
-| `logo` (default) | Few flat colors (8), crisp corners, shapes cut out to tile, exact circles and rectangles. |
-| `illustration` | More colors (24), smooth curves, shapes cut out to tile, soft shading as gradients. |
+| `logo` (default) | Few flat colors (8), crisp corners, shapes cut out along shared edges, exact circles and rectangles. |
+| `illustration` | More colors (24), smooth curves, shapes cut out along shared edges, soft shading as gradients. |
 | `outline` | Illustration, with thin drawn outlines (2.5–8 px; give `scale` if the image was enlarged) traced down their middle as round-capped strokes, and the shapes either side meeting beneath them. |
 | `lineart` | Ink drawings and scans: ink darker than the image's own ink/paper split (Otsu; colored ink works too), small breaks in lines closed. Only the ink is drawn. |
 | `centerline` | Single strokes down the middle of the ink, at the width measured from it, for pen plotters and engraving. |

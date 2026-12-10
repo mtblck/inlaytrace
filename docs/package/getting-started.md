@@ -81,7 +81,7 @@ the fitting the Inlay app uses for it:
 
 | Preset | For |
 | --- | --- |
-| `logo` (the default) | Few flat colors, crisp corners, shapes cut out to tile |
+| `logo` (the default) | Few flat colors, crisp corners, shapes cut out along shared edges |
 | `illustration` | More colors, smooth curves, layered shapes, soft shading as gradients |
 | `outline` | Illustration with its drawn outlines as stroked lines |
 | `lineart` | Ink drawings and scans: one ink, only the ink drawn |
@@ -116,8 +116,10 @@ the order to paint them in:
 
 Each `d` is absolute `M`/`L`/`C`/`Z` path data, filled with the default nonzero
 rule (holes are wound the other way). Neighboring shapes share their edges
-exactly, so they tile with no gaps and no overlaps: you can recolor, remove
-or cut any of them separately.
+exactly, so they fit with no gaps: you can recolor, remove or cut any of them
+separately. A shape painted on another is written whole beneath it, so removing
+the top one shows the one under it; `wholeBackground: false` cuts every shape
+out to tile with no overlaps.
 
 `toSvg(result)` wraps them in an `<svg>` with a `viewBox`. For smaller files,
 run that through [SVGO](https://svgo.dev/).
