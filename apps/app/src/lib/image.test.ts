@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canTraceFiner, coverColours, inColor, traceScale, type Source } from './image'
+import { canTraceFiner, coverColours, fileTitle, inColor, traceScale, type Source } from './image'
 
 /** A 96 × 96 image from a colour per pixel. */
 function image(colour: (x: number, y: number) => [number, number, number]) {
@@ -94,5 +94,22 @@ describe('canTraceFiner', () => {
     expect(canTraceFiner(sized(3000), 4096)).toBe(true)
     expect(canTraceFiner(sized(4096), 4096)).toBe(false)
     expect(canTraceFiner(sized(5000), 4096)).toBe(false)
+  })
+})
+
+describe('fileTitle', () => {
+  it('makes a typed name safe for downloads, as an opened file’s is', () => {
+    expect(fileTitle('My logo')).toBe('My-logo')
+    expect(fileTitle('  shop sign.png ')).toBe('shop-sign')
+    expect(fileTitle('final.v2')).toBe('final.v2')
+    expect(fileTitle('a/b\\c:d*?"<>|')).toBe('a-b-c-d')
+    expect(fileTitle('..hidden')).toBe('hidden')
+    expect(fileTitle('x'.repeat(100))).toHaveLength(60)
+  })
+  it('is null when nothing is left, so the image keeps its own name', () => {
+    expect(fileTitle('')).toBeNull()
+    expect(fileTitle('   ')).toBeNull()
+    expect(fileTitle('***')).toBeNull()
+    expect(fileTitle('.svg')).toBeNull()
   })
 })

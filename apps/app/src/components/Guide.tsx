@@ -26,6 +26,8 @@ const STEPS: { id: GuideStep; label: string }[] = [
 
 type Props = {
   source: Source | null
+  /** The image's name as shown: the file's own, or the one you gave it. */
+  name: string
   /** Opening or tracing the first time: nothing to show yet. */
   loading: boolean
   error: string | null
@@ -289,7 +291,7 @@ function ImageStep(props: Props & { onNext: () => void }) {
               <button className="mx-auto mt-5 flex items-center gap-3 rounded-lg border border-rule bg-paper-sunk p-2 pr-4 text-left hover:border-ink" onClick={props.onNext}>
                 <img src={source.url} alt="" className="checker size-14 rounded object-contain" />
                 <span>
-                  <span className="block text-[13.5px] font-medium">Carry on with {source.name}</span>
+                  <span className="block text-[13.5px] font-medium">Carry on with {props.name}</span>
                   <span className="block text-[12.5px] text-ink-muted">
                     {source.originalWidth} × {source.originalHeight}
                   </span>

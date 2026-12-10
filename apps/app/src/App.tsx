@@ -4,6 +4,7 @@ import type { StickerOptions } from 'inlaytrace'
 import { TraceClient } from './engine/client'
 import { TracePool } from './engine/pool'
 import { BatchDialog } from './components/Batch'
+import { FileName } from './components/FileName'
 import { SVGO } from './engine/svgo'
 import { PrepClient } from './engine/prepClient'
 import type { PrepStage } from './engine/prep'
@@ -334,11 +335,14 @@ export default function App() {
   const openSeq = useRef(0)
   /** The saved session's id for the image on screen: a new one per image, the saved one when restoring. */
   const sessionId = useRef<string | null>(null)
+  /** The name you gave the image, which downloads are named after; null keeps the file's own (`source.name`, which stays its identity). */
+  const [title, setTitle] = useState<string | null>(null)
+  const fileBase = title ?? source?.name ?? 'image'
   /**
    * `start`: a sample's settings, set once it has loaded (not before, so a failed
    * load leaves the image on screen as it was); `picked` when they name its look.
    */
-  const openNow = useCallback(async (file: Blob, name?: string, restore?: { settings: Settings; edits: Edits; id: string }, start?: { settings: (s: Settings) => Settings; picked: boolean }) => {
+  const openNow = useCallback(async (file: Blob, name?: string, restore?: { settings: Settings; edits: Edits; id: string; title?: string | null }, start?: { settings: (s: Settings) => Settings; picked: boolean }) => {
     const seq = ++openSeq.current
     setLoadError(null)
     try {
@@ -355,6 +359,7 @@ export default function App() {
       if (!restore && next.svg) track('svg_opened', next.name)
       if (!restore && isSample(next.name)) track('sampled')
       sessionId.current = restore?.id ?? newSessionId()
+      setTitle(restore?.title ?? null)
       imageSaved.current = !!restore
       setSessionNote(restore ? 'restored' : null)
       setSource((prev) => {
@@ -416,7 +421,7 @@ export default function App() {
     void loadSession().then((saved) => {
       // Anything opened meanwhile (a drop, a paste, the sample) wins.
       if (!saved || openSeq.current !== seqAtStart) return
-      void openNow(saved.image.file, saved.image.name, { settings: saved.settings, edits: saved.edits, id: saved.image.id })
+      void openNow(saved.image.file, saved.image.name, { settings: saved.settings, edits: saved.edits, id: saved.image.id, title: saved.title })
     })
   }, [openNow, editEntry, useCase])
   // A batch isn't the first file: whatever opens after it opens as usual.
@@ -437,14 +442,14 @@ export default function App() {
   const pendingState = useRef<Parameters<typeof saveState>[0] | null>(null)
   useEffect(() => {
     if (!source || !trace || !sessionId.current) return
-    const state = { id: sessionId.current, settings, edits }
+    const state = { id: sessionId.current, settings, edits, title }
     pendingState.current = state
     const t = setTimeout(() => {
       pendingState.current = null
       void saveState(state)
     }, 600)
     return () => clearTimeout(t)
-  }, [source, trace, settings, edits])
+  }, [source, trace, settings, edits, title])
   useEffect(() => {
     const flush = () => {
       const state = pendingState.current
@@ -483,6 +488,7 @@ export default function App() {
         setSelectedNodes([])
         setSettings(keepOwnColors)
         setSessionNote(null)
+        setTitle(null)
         setExportSize(null)
         setPicking(null)
       },
@@ -1591,9 +1597,9 @@ export default function App() {
   const downloadCleanPng = async () => {
     if (!source) return
     const { cleanedPixels, pngOf } = await import('./lib/cleanupRun')
-    save(await pngOf(cleanedPixels(source, cleanup)), `${source.name}-cleaned.png`)
+    save(await pngOf(cleanedPixels(source, cleanup)), `${fileBase}-cleaned.png`)
   }
-  const download = async () => savePage(new Blob([await finalSvg()], { type: 'image/svg+xml' }), `${source!.name}.svg`)
+  const download = async () => savePage(new Blob([await finalSvg()], { type: 'image/svg+xml' }), `${fileBase}.svg`)
 
   /** What PDF and EPS draw: the shapes as shown, with the background. */
   const drawable = () => {
@@ -1601,14 +1607,14 @@ export default function App() {
     // As the SVG: a sticker's backing takes the drawing's background shape's place.
     return { width: doc!.width, height: doc!.height, background: edits.background ? normalizeHex(edits.background) : null, paths: sticker ? withoutBackground(paths, doc!.width, doc!.height) : paths, sticker }
   }
-  const downloadPdf = () => savePage(new Blob([buildPdf(drawable(), page, source!.name) as BlobPart], { type: 'application/pdf' }), `${source!.name}.pdf`)
-  const downloadDxf = () => savePage(new Blob([buildDxf(drawable(), page)], { type: 'application/dxf' }), `${source!.name}.dxf`)
+  const downloadPdf = () => savePage(new Blob([buildPdf(drawable(), page, fileBase) as BlobPart], { type: 'application/pdf' }), `${fileBase}.pdf`)
+  const downloadDxf = () => savePage(new Blob([buildDxf(drawable(), page)], { type: 'application/dxf' }), `${fileBase}.dxf`)
   /** The colours as drawn (#192), so a designer can take the palette into other tools. */
   const downloadSwatches = (format: SwatchFormat) => {
-    const f = swatchFile(format, swatchColors(shown, edits.background), source!.name)
-    save(new Blob([f.data as BlobPart], { type: f.type }), `${source!.name}-swatches.${f.ext}`)
+    const f = swatchFile(format, swatchColors(shown, edits.background), fileBase)
+    save(new Blob([f.data as BlobPart], { type: f.type }), `${fileBase}-swatches.${f.ext}`)
   }
-  const downloadEps = () => savePage(new Blob([buildEps(drawable(), page, source!.name)], { type: 'application/postscript' }), `${source!.name}.eps`)
+  const downloadEps = () => savePage(new Blob([buildEps(drawable(), page, fileBase)], { type: 'application/postscript' }), `${fileBase}.eps`)
   /** A PNG rendered by the browser from the SVG, at the export size × scale (px) or at a dpi (physical units). */
   const downloadPng = async (scale: number, dpi: number) => {
     const { width, height } = pngPixels(page, scale, dpi)
@@ -1626,7 +1632,7 @@ export default function App() {
       ctx.drawImage(img, 0, 0, width, height)
       const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'))
       if (!blob) throw new Error('no PNG')
-      savePage(blob, `${source!.name}.png`)
+      savePage(blob, `${fileBase}.png`)
     } catch {
       setPngError('The browser couldn’t make that PNG. Try a smaller size or resolution.')
     } finally {
@@ -1643,10 +1649,10 @@ export default function App() {
 
   const downloadLayers = async () => {
     const files: Record<string, Uint8Array> = {}
-    for (const f of layerFiles(doc!, edits.inks, source!.name, edits.background)) files[f.name] = strToU8(withSize(await optimizeHere(f.svg), size))
-    files[`${source!.name}-all.svg`] = strToU8(await finalSvg())
+    for (const f of layerFiles(doc!, edits.inks, fileBase, edits.background)) files[f.name] = strToU8(withSize(await optimizeHere(f.svg), size))
+    files[`${fileBase}-all.svg`] = strToU8(await finalSvg())
     const zip = zipSync(files, { level: 6 })
-    save(new Blob([zip.buffer as ArrayBuffer], { type: 'application/zip' }), `${source!.name}-layers.zip`)
+    save(new Blob([zip.buffer as ArrayBuffer], { type: 'application/zip' }), `${fileBase}-layers.zip`)
   }
 
   const [objectsError, setObjectsError] = useState<string | null>(null)
@@ -1655,7 +1661,7 @@ export default function App() {
     const files: Record<string, Uint8Array> = {}
     const sx = size.width / doc!.width
     const sy = size.height / doc!.height
-    const objects = objectFiles(doc!, edits.inks, source!.name)
+    const objects = objectFiles(doc!, edits.inks, fileBase)
     if (!objects.length) {
       setObjectsError('Nothing to export: every shape is the background or a hidden color.')
       return
@@ -1663,7 +1669,7 @@ export default function App() {
     setObjectsError(null)
     for (const f of objects) files[f.name] = strToU8(withSize(await optimizeHere(f.svg), { width: f.box.w * sx, height: f.box.h * sy, unit: size.unit }))
     const zip = zipSync(files, { level: 6 })
-    save(new Blob([zip.buffer as ArrayBuffer], { type: 'application/zip' }), `${source!.name}-objects.zip`)
+    save(new Blob([zip.buffer as ArrayBuffer], { type: 'application/zip' }), `${fileBase}-objects.zip`)
   }
 
   /**
@@ -2041,6 +2047,7 @@ export default function App() {
       {guideOpen && (
         <Guide
           source={source && !source.svg ? source : null}
+          name={fileBase}
           loading={!!source && !trace && status.kind !== 'error'}
           error={loadError ?? (status.kind === 'error' ? status.message : null)}
           onChoose={() => fileInput.current?.click()}
@@ -2316,21 +2323,19 @@ export default function App() {
           <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
             <RowsProvider open={openRows[workMode]} onOpen={(id) => openRow(workMode, id)}>
             {source && (
-              <div className="flex items-center justify-between gap-3 border-b border-rule px-5 py-3" data-phone="image">
-                <div className="min-w-0">
-                  <div className="truncate text-[13.5px] font-medium">{source.name}</div>
-                  <div className="truncate text-[13px] text-ink-muted tabular-nums" data-image-info="">
-                    {source.originalWidth} × {source.originalHeight}
-                    {trace && trace.width > source.originalWidth && `, upscaled ${Math.round((trace.width / source.originalWidth) * 10) / 10}× to trace`}
-                    {trace && trace.width < source.originalWidth && `, traced at ${trace.width} × ${trace.height}`}
-                  </div>
+              <div className="border-b border-rule px-5 py-3" data-phone="image">
+                <FileName name={fileBase} original={source.name} onRename={setTitle} />
+                <div className="truncate text-[13px] text-ink-muted tabular-nums" data-image-info="">
+                  {source.originalWidth} × {source.originalHeight}
+                  {trace && trace.width > source.originalWidth && `, upscaled ${Math.round((trace.width / source.originalWidth) * 10) / 10}× to trace`}
+                  {trace && trace.width < source.originalWidth && `, traced at ${trace.width} × ${trace.height}`}
                 </div>
-                <div className="flex shrink-0 gap-1.5">
-                  <button className="btn" onClick={startOver} title="Clear this image and your edits, here and from this browser’s storage">
-                    Start over
-                  </button>
+                <div className="mt-2.5 flex gap-1.5">
                   <button className="btn btn-primary" onClick={() => fileInput.current?.click()}>
                     Replace
+                  </button>
+                  <button className="btn" onClick={startOver} title="Clear this image and your edits, here and from this browser’s storage">
+                    Start over
                   </button>
                 </div>
               </div>
@@ -2380,6 +2385,7 @@ export default function App() {
                       onShowOriginal={setShowOriginal}
                       pending={cleanupPending}
                       onSave={save}
+                      fileBase={fileBase}
                       brush={brush}
                       onBrush={setBrush}
                       inks={inks}

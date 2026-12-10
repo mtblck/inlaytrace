@@ -18,6 +18,13 @@ one is open at a time: click a row's title to open it.
 | **Layers (.zip)** | One SVG per color, plus the background and the whole drawing |
 | **Objects (.zip)** | One SVG per object (each icon or sticker), cropped to it |
 
+Every download is named after the image: `<name>` is the file's own name
+without its extension. To change it, click the name at the top of the panel
+(or its pencil), type a new one and press Enter; Escape keeps the old one, and
+clearing it goes back to the file's own. Spaces and characters a file name
+can't hold become `-`. The new name is kept with the session, so a reload
+keeps it, and *Start over* forgets it.
+
 ## Size and other formats
 
 *Size and other formats*, under the buttons, sets the size every download uses
