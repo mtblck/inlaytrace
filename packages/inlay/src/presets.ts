@@ -176,9 +176,14 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   if (p.kind === 'colour') Object.assign(o, checkColors(o))
   const fit = { speckle: o.speckle ?? 0, tolerance: o.tolerance ?? 1, cornerAngle: o.cornerAngle ?? 45, ...(o.smoothing !== undefined ? { smoothing: o.smoothing } : {}) }
   const scale = o.scale ?? 1
-  // The caches below are keyed by hashes of the pixels; the image's own is taken once a trace, and only if wanted.
-  let imageHash: string | undefined
-  const hash = (a: ArrayLike<number>) => (a === image.data ? (imageHash ??= hashOf(a)) : hashOf(a))
+  // The caches below are keyed by hashes of the pixels, each taken once a trace and only if wanted: the deblurred
+  // image is looked up by both the smoothing and the shade caches. None of the pixels hashed change during a trace.
+  const hashes = new Map<ArrayLike<number>, string>()
+  const hash = (a: ArrayLike<number>) => {
+    let k = hashes.get(a)
+    if (k === undefined) hashes.set(a, (k = hashOf(a)))
+    return k
+  }
   const source = () => `${width}x${height}:${hash(image.data)}`
   // What is kept for another image goes as soon as this one is traced (#370): each is a full copy of the pixels.
   if (lastSmoothed.length || lastDeblurred) forget(source())
@@ -279,7 +284,7 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   return result
 }
 
-/** Hashes of pixels (`hashOf`, the trace's image's taken once), and that image's key: what the caches are keyed by. */
+/** Hashes of pixels (`hashOf`, each array's taken once a trace), and the image's key: what the caches are keyed by. */
 type Hash = (px: ArrayLike<number>) => string
 type Source = () => string
 
