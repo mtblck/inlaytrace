@@ -1,0 +1,7 @@
+---
+'inlaytrace': minor
+---
+
+Small marks that stand out from what is around them are kept: a dot, an eye in a small face, a leaf's vein, a hairline. The clean-up used to judge a small piece by its size and palette color alone, so a face 17 px wide lost its eyes and a line thinner than a pixel, which labels as dashes, was cleaned away dash by dash. Now a piece is kept when the pixels show it clearly off the one color around it (by more than that color's own noise, and further in a JPEG), and it is as long as `speckle` or, a dot, at least a sixteenth of its area; in an image saved without loss a hairline's dashes are joined into one line first. Raising `speckle` still clears dust and small text. On a card of 224 fine features, Illustration keeps 165 / 118 / 118 (PNG / JPEG q72 / q45) where it kept 107 / 84 / 85, Logo 135 / 99 / 99 where it kept 88 / 76 / 76, and Poster 76 / 78 / 57 where it kept 67 / 73 / 56. PerfectVector's benchmark is unchanged (98.83%), and Poster's test photos come out a little closer (9.03 to 9.01) in 0.7% more bytes.
+
+`scale` now also grows `speckle` and the clean-up's other sizes, which are in the image's own pixels, and whether an image was saved without loss is judged as before it was enlarged. A picture enlarged 2× before tracing no longer keeps JPEG specks the same picture at its own size clears: on the benchmark at 2×, 37% fewer nodes (3,243 to 2,043 a drawing) and a closer match (98.92% to 99.00%).

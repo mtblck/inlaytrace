@@ -876,6 +876,84 @@ Nesting gets more than either while keeping two paths nested or side by side.
 105 passed the 95% covered check and were completed, so almost every edge
 stayed a cut-out seam.
 
+**Small marks kept by how they stand out, and the clean-up in source pixels (10 December 2026, #362, #354).**
+On the `score:detail` card, three clean-up steps lost most of what was lost at
+1× (Illustration's PNG: `despur` 52, `mergeSpecks` 23 of 117): a dot, an eye
+or a hairline was judged by its size and its palette color alone. A hairline
+thinner than a pixel labels as dashes, the pixels it crosses at their middle
+in its color and those at a corner in the paper's, and each dash went as a
+spur or a speck. Three changes, measured one at a time:
+
+- `standsOut`: a small piece is a mark when everything `REACH` (2) pixels out
+  is one color (or its own, a next dash) and its most different pixel is
+  further from those pixels' mean than 0.06 OKLab and 4 times their spread. A
+  JPEG's strays lie by an edge, where that far out is another color, or in a
+  fill whose noise they are. In a JPEG the step is 0.15: at 0.06 the
+  benchmark's badge kept eleven 2 × 2 specks of chroma in its dark navy (24
+  nodes, 0.01 points worse); from 0.15 none, and the card's JPEGs keep as
+  many features as at 0.08. `despur` leaves such a piece, `mergeSlivers`
+  keeps one of up to 64 px, and `mergeSpecks` keeps one as long as a speck is
+  wide (`speckle`), or a dot whose area, each pixel near it counted for its
+  share of the mark's color, is a sixteenth of a speck's (1.5 px at least).
+  Raising Speckle still clears dust and lettering (the outline test's gray
+  letters go at 30). At a thirty-second, Logo's card keeps 156 / 111 / 113
+  instead of 135 / 99 / 99 (2 px dots and the eyes of 17 px faces), the
+  benchmark is unchanged, but Speckle 30 no longer clears those letters; left
+  at a sixteenth.
+- `joinDashes`, before `despur`: a paper pixel with two separate pieces of one
+  color among its eight neighbors, mostly paper round it, and itself at least
+  0.2 of the way to that color, joins them, strongest first. Only pieces of up
+  to 24 px with nothing but paper beside them: otherwise it joined the blends
+  along an anti-aliased circle's steps into a sliver (the overlap fixture,
+  0.01 points). Only in an image saved without loss: on the benchmark's
+  JPEGs it grew bumps on letters (the badge 0.04 points worse, the weather
+  icons' thin match 75.9 to 69.0 before the size limit). It adds 8 to 9 features on the
+  card's PNG.
+- The same gate in Poster's photo clean-up: the card keeps 15 more, and the
+  three test photos come 9.03 to 9.01 closer, 232 to 240 paths, 182.8 to
+  184.1 KB.
+
+Then the clean-up's sizes went into one table in source pixels (`CLEAN_PX`:
+the speck floor, the dot floor, the largest piece judged, how far round a
+mark is looked at, sliver width, how long and wide a line drawn on a shape
+is), grown by `sizesAt(scale)`; `speckle` grows with them, and the app now
+passes `scale` for every preset (it passed it only for Logo, Illustration
+and Outline art, or ink with gap closing). And `lossless` is judged as before
+the enlargement: the card's clean PNG enlarged 2× was 97.0% solid a pixel in
+from each edge, under the 99% a JPEG is told by, and 99.3% three pixels in,
+so a pixel is inside there when it is the same color 1 + 1.5 × (scale − 1)
+pixels each way (rounded up).
+
+Features kept of 224 on the card, png / q72 / q45, and the benchmark's mean
+(all / thin ≤4 / thin ≤2, nodes):
+
+| | Logo | Illustration | Poster | Benchmark |
+|---|---|---|---|---|
+| 1×, before | 88 / 76 / 76 | 107 / 84 / 85 | 67 / 73 / 56 | 98.83 / 74.1 / 65.7, 1,007 |
+| 1×, after | 135 / 99 / 99 | 165 / 118 / 118 | 76 / 78 / 57 | 98.83 / 74.1 / 65.7, 1,007 |
+| 2×, before | 144 / 120 / 113 | 159 / 130 / 123 | 113 / 105 / 113 | 98.92 / 74.3 / 66.0, 3,243 |
+| 2×, after | 126 / 103 / 98 | 155 / 122 / 120 | 82 / 76 / 88 | 99.00 / 75.2 / 67.8, 2,043 |
+
+`npm run score` is unchanged to the pixel, and so is the benchmark at 1×
+(the gate is 0.15 in a JPEG, and the benchmark's inputs are JPEGs). At 2×
+the benchmark now keeps fewer JPEG specks: the badge 3,075 to 878 nodes and
+98.34 to 98.78; line art (lemon) loses 97.96 to 97.72, its speck size
+doubled, with no stand-out gate on ink. The card at 2× keeps less than it
+did, because its sizes no longer halve against the picture; Illustration at
+1× now keeps more than it did at 2× on the PNG (165 against 159), and Logo
+nearly as many (135 against 144: the dots under its floor).
+
+Is 2× fine detail still needed (#362)? At 1× the card's Illustration PNG
+takes 1.0 s and 61 KB, at 2× 2.7 s and 74 KB, for 10 fewer features; the
+benchmark at 2× matches 0.17 points better (still life 98.63 against 98.51)
+for twice the nodes and 2.3 times the bytes (77 KB against 34 a drawing),
+in 3 to 4 times the time (still life 14.6 s against 4.2). Left on: what it
+still buys is the benchmark's soft JPEG edges, not small marks. Still lost
+at 1×: Logo's dots under 4 px of area and the eyes of 17 px faces (its
+floor), a 0.8 px brow beside an eye (the eye is in its ring), white text on
+green under 12 px (labelling), and lines a JPEG's smoothing takes out first
+(`smoothed`, 21 to 26 on q72 and q45).
+
 **Exact shapes are chosen by drawing them, near the limit (#147).** The strict
 limits on how far a shape may stray from its pixel edges (RMS 0.3 px, worst
 0.85 px) stay, and a shape inside them is used as before. A shape inside
