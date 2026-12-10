@@ -262,6 +262,18 @@ describe('coverage and overlap', () => {
     }, 30_000)
   })
 
+  // #355: Logo moved a junction off the bottom edge of the rocket photo at 640 px, leaving 80 px² there in no shape.
+  it('a photo, Logo: the edge stays covered', () => {
+    const img = photo(join(FIXTURES, 'photos/rocket.jpg'), 640)
+    expect([img.width, img.height]).toEqual([640, 427])
+    const nested = coverage(trace(img, { preset: 'logo' }))
+    expect(nested.gapAt).toEqual([])
+    expectNested(nested, img.width, img.height)
+    const tiled = coverage(trace(img, { preset: 'logo', wholeBackground: false }))
+    expect(tiled.gapAt).toEqual([])
+    expectTiled(tiled, img.width, img.height)
+  }, 30_000)
+
   // The checker itself: a gap, an overlap and a partial overlap are each seen, and a shape on another counts as nested.
   it('sees gaps and overlaps', () => {
     const at = (d: string[]) => coverage({ width: 10, height: 10, paths: d.map((d) => ({ d, fill: '#000000' })) })

@@ -592,7 +592,7 @@ describe("a shape's outline where a thin stroke lands on it", () => {
   it('carries on as one curve through the foot, and every chain still ends at the junctions', () => {
     const chains = scene(bulge)
     const pts = chains.map((c) => c.pts)
-    const { placed } = bridgeFeet(chains, pts, [pts[0], undefined, pts[2], undefined, undefined])
+    const { placed } = bridgeFeet(chains, pts, [pts[0], undefined, pts[2], undefined, undefined], 60, 60)
     const [above, foot, below, top, bottom] = placed.map((q) => q!)
     for (const q of foot) expect(Math.abs(q.x - 20)).toBeLessThan(0.25)
     for (const q of [...above, ...below]) expect(Math.abs(q.x - 20)).toBeLessThan(0.25)
@@ -606,9 +606,9 @@ describe("a shape's outline where a thin stroke lands on it", () => {
     expect(Math.abs(foot[foot.length - 1].y - 32)).toBeLessThan(1)
   })
 
-  const untouched = (chains: ReturnType<typeof scene>, read: (P[] | undefined)[]) => {
+  const untouched = (chains: ReturnType<typeof scene>, read: (P[] | undefined)[], w = 60, h = 60) => {
     const pts = chains.map((c) => c.pts)
-    const { placed, coarse } = bridgeFeet(chains, pts, read)
+    const { placed, coarse } = bridgeFeet(chains, pts, read, w, h)
     placed.forEach((q, k) => expect(q).toBe(pts[k]))
     expect(coarse.size).toBe(0)
   }
@@ -617,6 +617,12 @@ describe("a shape's outline where a thin stroke lands on it", () => {
     // A leaf's tip: its edge comes in heading down and right, and leaves heading down and left.
     const chains = scene(bulge, line(0, 8, 20, 28), line(20, 32, 0, 52))
     untouched(chains, [chains[0].pts, undefined, chains[2].pts, undefined, undefined])
+  })
+
+  it('leaves a foot that ends on the image edge: moved off it, it left the edge in no shape (#355)', () => {
+    // The image ends at y = 32, so the foot's lower junction is on its bottom edge.
+    const chains = scene(bulge)
+    untouched(chains, [chains[0].pts, undefined, chains[2].pts, undefined, undefined], 60, 32)
   })
 
   it('believes a foot that was read clean between pixels: a bar set into a notch stays in it', () => {

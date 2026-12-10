@@ -396,7 +396,7 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   // Line art's ink has no junctions: its outlines are loops.
   const moved = !o.pixels && !ink ? moveJunctions(chains, read, w, h) : read
   // A JPEG's three-color blend where a stroke lands on a shape says little: the shape's outline carries on through.
-  const { placed, coarse } = clean && !exact && !o.pixels ? bridgeFeet(chains, moved, read) : { placed: moved, coarse: new Set<number>() }
+  const { placed, coarse } = clean && !exact && !o.pixels ? bridgeFeet(chains, moved, read, w, h) : { placed: moved, coarse: new Set<number>() }
   for (let k = 0; k < chains.length; k++) {
     if (k % FIT_STEP === 0) yield { stage: 'fit', done: k / chains.length }
     const c = chains[k]
@@ -892,7 +892,8 @@ const FOOT_REACH = 4
  * back on each other at its foot, so the stroke is never the shape, and a
  * real corner (a leaf's tip with its stem on it) turns too far. A foot read
  * clean between pixels away from its junctions is believed: a bar set into a
- * notch stays in it.
+ * notch stays in it. A junction on the image's edge stays where it is, as in
+ * moveJunctions: moved off it, it left a wedge along the edge in no shape.
  *
  * `coarse` names the chains that were on their pixel corners and still are
  * but for the part redrawn: they are fitted as corners, as before.
@@ -901,8 +902,11 @@ export function bridgeFeet(
   chains: { pts: Pt[]; closed: boolean; left: number; right: number; from: number; to: number }[],
   placed: (Pt[] | undefined)[],
   read: (Pt[] | undefined)[],
+  w: number,
+  h: number,
 ): { placed: (Pt[] | undefined)[]; coarse: Set<number> } {
   const ends = new Map<number, { k: number; end: 0 | 1 }[]>()
+  const border = new Set<number>()
   chains.forEach((c, k) => {
     if (c.closed) return
     for (const end of [0, 1] as const) {
@@ -910,6 +914,8 @@ export function bridgeFeet(
       const list = ends.get(id)
       if (list) list.push({ k, end })
       else ends.set(id, [{ k, end }])
+      const p = c.pts[end ? c.pts.length - 1 : 0]
+      if (p.x <= 0 || p.y <= 0 || p.x >= w || p.y >= h) border.add(id)
     }
   })
   const out = placed.slice()
@@ -976,7 +982,7 @@ export function bridgeFeet(
     return t.back ? [...pts].reverse() : pts
   }
   const short = (k: number) => length(out[k] ?? chains[k].pts) < FOOT_RUN
-  const threeAt = (id: number) => ends.get(id)!.length === 3 && !used.has(id)
+  const threeAt = (id: number) => ends.get(id)!.length === 3 && !used.has(id) && !border.has(id)
   type Found = { foot: Step[]; x: Step; y: Step; a: { p: Pt; i: number; t: Pt }; b: { p: Pt; i: number; t: Pt }; turn: number }
   chains.forEach((s, ks) => {
     if (s.closed || s.from === s.to || length(out[ks] ?? s.pts) > 1.5 * FOOT_LONGEST || !threeAt(s.from) || !threeAt(s.to)) return
