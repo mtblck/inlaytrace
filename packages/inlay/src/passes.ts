@@ -192,10 +192,10 @@ const CLEAN: readonly Pass<Trace>[] = [
   },
   {
     name: 'keepGlints',
-    when: ({ photo, allLabs }) => photo && !!allLabs,
-    needs: "A photo's pieces as they will be judged by size.",
-    leaves: "A glint (a core inside a ring of blends, all specks) as one region in its core's color, which mergeSpecks keeps.",
-    steps: ({ labels, w, h, speck, allLabs, sizes, pieces }) => keepGlints(labels, w, h, speck, allLabs!, sizes, pieces),
+    when: ({ photo, allLabs, marks }) => (photo || !!marks) && !!allLabs,
+    needs: "A photo's or flat art's pieces as they will be judged by size.",
+    leaves: "A glint, or a small mark blurred into the palette's mid-tones (a core inside a ring of blends, all specks), as one region in its core's color, which mergeSpecks keeps.",
+    steps: ({ labels, w, h, speck, allLabs, sizes, pieces, photo }) => keepGlints(labels, w, h, speck, allLabs!, sizes, pieces, !photo),
     at: 0.2,
     keepsPieces: true,
     pause: 0.2,
@@ -407,7 +407,7 @@ export function* cleanSteps(l: Labelled): Generator<TraceStep, Trace> {
   const speck = Math.round(Math.max(0, o.speckle) * sizes.k) ** 2
   // A small mark that stands out from what is around it is kept (see `standsOut`). Photos too: Poster's card kept
   // 15 more of 672 features, and its photos came 0.02 closer for 0.7% more bytes (`score:photos`).
-  const marks: Marks | undefined = o.mode === 'palette' && !o.pixels ? { rgba, least: exact ? STAND_OUT : STAND_OUT_LOSSY, sizes, labs: allLabs!, at: { stamp: null, n: 0 } } : undefined
+  const marks: Marks | undefined = o.mode === 'palette' && !o.pixels ? { rgba, least: exact ? STAND_OUT : STAND_OUT_LOSSY, sizes, labs: allLabs!, flat: !photo, at: { stamp: null, n: 0, tip: [0, 0, 0], mean: [0, 0, 0] } } : undefined
   const t: Trace = { ...l, photo, allLabs, labs, sizes, speck, marks, lines: [], gradientOf: new Map(), faintPx: null, thin: [] }
   yield* runPasses('clean', CLEAN, t)
   yield { stage: 'regions', done: 0 }

@@ -1097,6 +1097,84 @@ floor), a 0.8 px brow beside an eye (the eye is in its ring), white text on
 green under 12 px (labelling), and lines a JPEG's smoothing takes out first
 (`smoothed`, 21 to 26 on q72 and q45).
 
+**The eyes of small faces, beside their outline and blurred (10 December 2026).**
+The app's pumpkin-patch sample (1073 × 1600, WebP) has hay-wagon riders with
+faces 17 px wide and a cider-stand man with one 14 px wide, eyes 1–2 px.
+Fine detail (2×) drew fewer of their eyes than 1×, and some in green or orange.
+Following 19 eyes, brows and mouths through the clean-up (the stage hook, and
+each speck's decision logged) found four causes, all in `mergeSpecks`:
+
+- *A third color in the ring.* `standsOut` wanted everything 2 px out (4 at
+  2×) to be the one host. An eye a pixel or two from the hair, a brow or the
+  face's outline met them there: another dark ink (the outline's `#010000`
+  beside the eyes' `#231c12`), or that ink's blend with the skin. And a shade
+  of the skin (the boy's hair, a blend 0.12 off) stopped it as surely as an
+  edge. Now, in flat art, a ring color within 0.12 of the host's
+  (`HOST_NEAR`) counts as the host, and one at least a quarter of the way
+  from the host to the mark (`INK_SIDE`) is the mark's own kind and is passed
+  over, while the host is most of the ring and that color touches the mark
+  nowhere, not even at a corner. The corner rule came from the snow-caps
+  test: a blend at the tip of a cream wedge in orange was kept as a mark and
+  fitted to nothing. Nor is a mark passed over beside an ink it is a smudge
+  of: less than 0.7 of the way from the host to it (`SMUDGE`), within
+  `between`'s tenth, with no pixel 1.2 times as far from the host as its own
+  color (`DEEPER`, a blurred eye's core). A 2 × 2 gray 1 px under a navy bar
+  was kept at Speckle 4 and 8 without it; at 0.6 or 0.8 the pumpkin lost an
+  eye, and without the core the stand man's left eye at 2× (`#231c12`, 0.77
+  of the way to black) went. `despur` and `mergeSlivers` judge marks by the
+  same rules: `despur` took the right-hand rider's 1 px left eye at 1×
+  without them.
+- *A core and its blends.* Blurred, an eye is a dark core of a few pixels in
+  a ring of mid-tones the palette has for hair and shirts (`#a4551e`,
+  `#be722e`, `#455d3f`, `#aab59d`, each a blend of the dark and the skin
+  within `between`'s tenth). Smallest first, the core joined the nearest of
+  them, so the eye was judged, and kept, in that mid-tone. `keepGlints` now
+  runs on flat art too: a group of touching specks inside larger regions
+  takes its core's color when the core is 0.25 from all of them (`MARK_CORE`,
+  as a letter), and only the pieces that are blends of the core with them
+  join it. On the card (before the corner rule above) it added 5 / 5 / 15
+  features to Logo at 1× and took 46 / 62 / 9 paths off what the rest adds.
+- *The wrong color.* A mark kept in a mid-tone is drawn in the ink nearest its
+  most different pixel, when that ink is further from the color round it
+  (`toInk`); its pixels at least halfway to the ink take the ink, the rest the
+  host's. Not when the ink's pixels would be under 1.5, nor, for a line kept
+  for its length rather than as a dot, shorter than that length: at Speckle
+  25 a 30 px line with a 2 px dark end became a 2 px dot, merged the next
+  pass. (A shape in that ink touching it is ruled out by the corner rule.)
+- *Judged again.* An eye kept in one pass was lost in the next: blends round
+  it had merged into the skin since, and its ring varied more (the boy's right
+  eye 0.398 from the ring against 4 × 0.101), or held a new color. The ring is
+  now read from the labels as they were before the first pass, except that
+  a color of no kind above that has merged into the host since is the host:
+  a stray green pixel beside an eye had stopped it at every pass. Keeping a
+  mark once found, instead, kept the pale dashes of hairlines too, and the
+  thin-line pass then drew Logo's 0.5 and 0.75 px lines in their paler color
+  at 2× (q72 29 to 22 lines).
+
+The pumpkin's 19 features (dark: drawn darker than L 0.45 within 1.5 px):
+
+| | Illustration 1× | Illustration 2× | Outline 1× | Outline 2× | Logo 2× |
+|---|---|---|---|---|---|
+| before | 15 | 10 | 16 | 10 | 11 |
+| after | 17 | 19 | 18 | 19 | 19 |
+
+Paths and bytes there: Illustration 3,208 to 3,256 and 731 to 738 KB at 1×,
+3,209 to 3,285 and 1,296 to 1,307 KB at 2×; Outline art 2,201 to 2,247 (556 to
+561 KB) and 2,208 to 2,305 (945 to 965 KB); Logo at 2× 1,818 to 1,919 (832 to
+845 KB). The card keeps, png / q72 / q45: Logo 179 / 144 / 139 to
+189 / 156 / 148 at 1× and 185 / 144 / 126 to 191 / 152 / 138 at 2×,
+Illustration 187 / 148 / 138 to 191 / 156 / 148 and 186 / 154 / 134 to
+190 / 158 / 140 (17 px faces 14 / 9 / 9 to 18 / 14 / 10 at 1×), for 1–12%
+more paths and 2–8% more bytes; Poster is as it was (photos keep the old
+rules). `score` moves by 1–2 nodes, `score:photos` not at all, and the
+benchmark's mean stays 98.83% (lighthouse 99.51 to 99.50 and 445 to 459
+nodes, still life 98.49 to 98.50); at 2× its mean is 99.03% either way, the
+lighthouse 1,026 to 1,081 nodes. Raising Speckle still clears the outline
+test's gray letters from 25. Still lost: the stand man's face at 1× (his
+right eye a dot of 1.2 px, under the 1.5 px floor; his left eye and brow too
+in Illustration), and a brow or nose kept in a mid-tone nearer its darkest
+pixel than any ink is (the girl's green brow at 2×).
+
 Then small images (review of #384). The app enlarges every image under 512 px
 to 1024 px, up to 8×, with a blur of half the factor, Fine detail or not, and
 the sizes grew with that too: ×64 for an area at 8×. `score:detail --small N`
@@ -2569,7 +2647,7 @@ before it and what it leaves for the ones after, and run by one loop:
 | clean | `joinDashes` | saved without loss |
 | clean | `despur` | not pixel art |
 | clean | `joinDiagonals` | not pixel art or a photo |
-| clean | `keepGlints` | a photo |
+| clean | `keepGlints` | a photo, or flat art (a small mark's core and its blends) |
 | clean | `mergeSpecks` (then `closeInkGaps` and specks again, line art closing gaps) | always |
 | clean | `mergeSlivers` | flat art (palette mode, not a photo or pixel art) |
 | clean | `joinSameShade` | flat art |

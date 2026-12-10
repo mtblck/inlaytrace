@@ -208,6 +208,10 @@ when it is as long as this, or, a dot, from an area that grows faster than
 this (2 px at the default 8, 35 px at 25), so raising it still clears faint
 small text; a hairline
 thinner than a pixel is joined up first, so it is not cleaned away in dashes.
+In Logo, Illustration and Outline art the outline, hair or brow a pixel or two
+from an eye doesn't stop it counting as a mark, and an eye that blurs into
+in-between colors (a dark eye on skin that would come out orange or green) is
+drawn in the dark color it is a blend of.
 In Logo and Illustration such a line is then drawn at the width the image shows,
 a shape on the one it crosses (not with Outline art or gradients, or when the
 image is enlarged more than 4×).
