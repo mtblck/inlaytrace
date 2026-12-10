@@ -440,22 +440,40 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
     // showed whatever lay beneath along both its anti-aliased edges (a 1 px vein half the color
     // under the leaf). Every hole left is onto a shape not painted on this one, or transparency.
     const { own, order, rank } = byArea()
-    const onIt = new Map<number, number[]>()
-    for (const id of order) {
+    /** The shape painted before `before` that shares the most edge with these regions, or -1. */
+    const hostOf = (set: Set<number>, before: number) => {
       const shared = new Map<number, number>()
-      for (const i of chainsOf.get(id)!) {
-        const { left, right, pts } = fitted[i].chain
-        const other = left === id ? right : left
-        if (other !== VOID && rank.has(other) && rank.get(other)! < rank.get(id)!) shared.set(other, (shared.get(other) ?? 0) + crackLength(pts))
-      }
+      for (const id of set)
+        for (const i of chainsOf.get(id)!) {
+          const { left, right, pts } = fitted[i].chain
+          if (set.has(left) === set.has(right)) continue
+          const other = set.has(left) ? right : left
+          if (other !== VOID && rank.has(other) && rank.get(other)! < before) shared.set(other, (shared.get(other) ?? 0) + crackLength(pts))
+        }
       let host = -1
       for (const [other, length] of shared) if (host < 0 || length > shared.get(host)!) host = other
-      if (host >= 0) onIt.set(host, [...(onIt.get(host) ?? []), id])
+      return host
     }
-    const whole = new Map<number, Set<number>>()
-    for (const id of [...order].reverse()) whole.set(id, new Set([id, ...(onIt.get(id) ?? []).flatMap((on) => [...whole.get(on)!])]))
+    const onIt = new Map<number, number[]>(order.map((id) => [id, []]))
+    const under = (id: number) => {
+      const all = [id]
+      for (let k = 0; k < all.length; k++) all.push(...onIt.get(all[k])!)
+      return all
+    }
+    const roots: number[] = []
     for (const id of order) {
-      const set = whole.get(id)!
+      const host = hostOf(new Set([id]), rank.get(id)!)
+      if (host >= 0) onIt.get(host)!.push(id)
+      else roots.push(id)
+    }
+    // A shape whose neighbors are all painted after it (a smaller outline round a larger region) is
+    // painted, with everything on it, on what they lie on, rather than left in a hole of its own.
+    for (const id of roots.reverse()) {
+      const host = hostOf(new Set(under(id)), rank.get(id)!)
+      if (host >= 0) onIt.get(host)!.push(id)
+    }
+    for (const id of order) {
+      const set = new Set(under(id))
       shapes.push({ subs: outline((r) => set.has(r), set).map((l) => l.sub), ...paint(id), area: own.get(id)! })
     }
   } else if (!o.stacked) {
