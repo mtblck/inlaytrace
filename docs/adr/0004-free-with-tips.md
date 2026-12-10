@@ -21,6 +21,8 @@ Matt isn't confident enough in HD's results to market or sell it yet, and would
 rather Inlay be free across the board. Leaving a half-ready paid feature in front
 of people costs more trust than it earns.
 
+> Note (2026-12): the app's tip button has since become a menu of two links, Ko-fi and the GitHub repo (#263). The decision stands.
+
 ## Decision
 
 We take every paid surface out of the app and the site: the HD panel, the account

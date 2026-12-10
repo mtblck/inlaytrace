@@ -20,7 +20,8 @@ their edges exactly, or with the `centerline` preset into strokes. The preset
 (default `logo`) picks the palette, any steps before tracing and every
 default; any option given overrides it. See [Options](options.md). Throws on
 an unknown preset, on a `width` or `height` that isn't a whole number of at
-least 1, when `data` is shorter than `width × height × 4`, and on a `palette`
+least 1 (also in the 0.3 form), on a `scale` that isn't a number above 0, when
+`data` is shorter than `width × height × 4`, and on a `palette`
 or `merge` color that isn't hex (`'#rrggbb'` or `'#rgb'`, any case; `'red'` is
 an error, not a guess). The image's pixels are never changed.
 

@@ -202,6 +202,9 @@ pixels traced. A small mark that clearly stands out from the one color
 around it (a dot, the eye in a small face, a hairline, a leaf's vein) is kept
 when it is as long as this, or, a dot, from a sixteenth of its area; a hairline
 thinner than a pixel is joined up first, so it is not cleaned away in dashes.
+In Logo and Illustration such a line is then drawn at the width the image shows,
+a shape on the one it crosses (not with Outline art or gradients, or when the
+image is enlarged more than 4×).
 In Logo, Illustration and Outline art, small shapes far from every color
 around them (letters) are also kept from an eighth of that size up, so small
 text survives the default; raise it further to clear them too, or for dark
