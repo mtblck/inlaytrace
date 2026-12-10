@@ -20,8 +20,9 @@
  *  5. Build each region's outline from its chains, reversing the ones it sees
  *     from the other side. Neighbours share the exact same fitted edge: no
  *     gaps. Each shape is written whole under the shapes painted on it (see
- *     `wholeBackground`), so no edge shows what lies beneath; without that,
- *     the shapes tile, with no overlaps, which is what a vinyl cutter wants.
+ *     `wholeBackground`), so a shape's edge with the one it sits on is drawn
+ *     over that one's color, not over a seam; without that, the shapes tile,
+ *     with no overlaps, which is what a cutter that cuts each piece wants.
  *
  * Regions are 4-connected, so two pixels touching only at a corner are
  * separate shapes, and each region is one <path> (its outline plus its holes,
@@ -69,16 +70,19 @@ export type InlayOptions = FitOptions & {
   stacked?: boolean
   /**
    * Cut out (not `stacked`): shapes written whole under what is painted on
-   * them. Each shape is painted on the neighbour it shares the most edge with
+   * them. Each shape is painted on the neighbor it shares the most edge with
    * among those painted before it (larger outlines first), and is written as
    * its own region plus everything painted on it, without the holes those sit
    * in: the background is one shape under everything, a leaf runs on under
    * its veins. Two shapes are still either nested or side by side along one
    * shared edge, never partly overlapping, and the visible shapes tile as
-   * before. Each edge is then drawn once over solid colour, where a thin shape
-   * cut out of its host showed what lay beneath along both its anti-aliased
-   * edges. Holes onto transparency stay. Off: every shape is cut out and tiles,
-   * which is what a cutter that cuts each piece separately wants.
+   * before. An edge between a shape and the one it is painted on is drawn
+   * once, over that one's solid color, where a thin shape cut out of its host
+   * showed what lay beneath along both its anti-aliased edges. An edge between
+   * two shapes side by side is written in both their paths and in those of
+   * the shapes each is painted on, up to the one under both (many deep on
+   * striped art). Holes onto transparency stay. Off: every shape is cut out
+   * and tiles, which is what a cutter that cuts each piece separately wants.
    */
   wholeBackground?: boolean
   /**
@@ -443,9 +447,11 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
     // with, and is written whole: its own region and everything painted on it, however deep, without
     // the holes those sit in. So the background is one shape under everything, and a leaf is whole
     // under its veins. Two written shapes are nested or meet along one shared edge, never partly
-    // overlapping, and each edge is drawn once over solid color: a thin shape cut out of its host
-    // showed whatever lay beneath along both its anti-aliased edges (a 1 px vein half the color
-    // under the leaf). Every hole left is onto a shape not painted on this one, or transparency.
+    // overlapping. An edge with the shape a shape is painted on is drawn once, over that one's solid
+    // color: a thin shape cut out of its host showed whatever lay beneath along both its anti-aliased
+    // edges (a 1 px vein half the color under the leaf). An edge between two shapes side by side is
+    // written in both their paths and in every path between each and the shape under both, up to
+    // 18 deep on striped art. Every hole left is onto a shape not painted on this one, or transparency.
     const { own, order, rank } = byArea()
     /** The shape painted before `before` that shares the most edge with these regions, or -1. */
     const hostOf = (set: Set<number>, before: number) => {
@@ -500,8 +506,8 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
     const layered = layerShapes(loopsOf, comp, w, h, voidSeeds(comp, w, h))
     layered.forEach(({ id, subs }, k) => shapes.push({ subs, ...paint(id), area: layered.length - k }))
   } else {
-    // Stacked: each shape also covers every neighbour painted after it, so each
-    // shared edge is drawn once, by the later shape, over solid colour. Two
+    // Stacked: each shape also covers every neighbor painted after it, so each
+    // shared edge is drawn once, by the later shape, over solid color. Two
     // shapes meeting over a third left a hairline of the third where their
     // anti-aliased edges met (on a photo, 11% of the error).
     const { own, order, rank } = byArea()
