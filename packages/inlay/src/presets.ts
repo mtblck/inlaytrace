@@ -14,6 +14,7 @@ import { boostLines, smoothShading, SIGMA_COLOR } from './smooth'
 import { noiseLevel } from './noise'
 import { shadeLevel } from './shade'
 import { lineInk } from './lines'
+import { stage } from './stages'
 
 export type PresetName = 'logo' | 'illustration' | 'outline' | 'lineart' | 'centerline' | 'poster' | 'pixel'
 
@@ -200,7 +201,10 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   const unasked = o.smoothShading === undefined && PICKER[name] === 'peak' && noiseLevel(px, width, height) >= NOISY
   const strength = o.smoothShading ? SIGMA_COLOR : unasked ? UNASKED : 0
   const given = px
-  if (strength) px = smoothed(px, width, height, lines, strength)
+  if (strength) {
+    px = smoothed(px, width, height, lines, strength)
+    stage('smoothed', px, null)
+  }
   yield { stage: 'palette', done: 0 }
   const picker = PICKER[name]!
   const colors = o.colors ?? 8

@@ -9,7 +9,7 @@ One npm workspace: run every command from the repo root.
 
 ## Commands
 
-`npm test` · `npm run build` · `npm run preview` then `npm run verify [url]` · `npm run score` · `npm run score:bench` (PerfectVector's public benchmark, counted their way; needs the network once) ·
+`npm test` · `npm run build` · `npm run preview` then `npm run verify [url]` · `npm run score` · `npm run score:bench` (PerfectVector's public benchmark, counted their way; needs the network once) · `npm run score:detail` (fine detail: thin-structure match on that benchmark, and the 224-feature card; flags in its header) ·
 `npm run site:dev` · `npm run site:assets` after any tracer change (landing-page numbers)
 (real-browser E2E; `CHROME_PATH=/opt/pw-browsers/chromium`
 in Claude's cloud sandbox, where the Playwright CDN is blocked).
@@ -33,7 +33,7 @@ Marking it ready also triggers the Claude review workflow.
   at build time. Never edit `apps/site/src/content/docs/docs/` (generated, gitignored).
 - **Inlay, our shared-edge tracer, does every preset** (`packages/inlay/src/inlay.ts`,
   fitting in `packages/inlay/src/fit.ts`): each colour boundary traced and fitted once, so shapes tile
-  exactly. Run `npm run score` before shipping any tracer, fitter or preset change.
+  exactly. Run `npm run score` and `npm run score:detail` before shipping any tracer, fitter or preset change (`score` barely moves when a face loses its eyes; `score:detail` does).
 - **Inlay is a workspace package** (`packages/inlay`, published to npm as `inlaytrace`; #55). Keep it free
   of DOM and app imports. The app and the site import it by name, aliased to its `src/` (app Vite config +
   tsconfig paths, site astro.config), so no build in the dev loop; npm gets `dist/` from tsdown
@@ -47,7 +47,7 @@ Marking it ready also triggers the Claude review workflow.
   (VTracer's quantizer drifted flat colours). Poster quantizes (`quantizePalette`, k-means in OKLab) and stacks
   shapes (`layers`). The presets' recipes live in the package (`packages/inlay/src/presets.ts`, `trace(image, { preset })`);
   the app reads its defaults from there and must pass `shapes` and `closeGaps` explicitly, or the preset's default wins.
-  Re-score any preset change (`score`, and `score:photos` for Poster) before shipping.
+  Re-score any preset change (`score`, `score:detail`, and `score:photos` for Poster) before shipping.
 - **No GPL/AGPL in the bundle** (no Potrace, no `@imgly/*`); AI weights must be
   MIT/BSD/Apache (`apps/app/public/models/NOTICE.txt`: U²-Net Apache, Real-ESRGAN BSD). Repo is MIT, except `brand/` (the name and logos), which is all rights reserved (ADR 0007).
 - **Paths:** one Vercel project (`img-to-svg`) at inlaytrace.com: site at `/`, docs at `/docs/`, app at
