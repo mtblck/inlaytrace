@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { peakPalette, presets, toSvg, trace, traceInlay } from './index'
+import { parsePath } from './path'
 
 /** 60 × 40: a red disc and a blue bar on white, drawn hard-edged. */
 function card() {
@@ -171,7 +172,7 @@ describe('a large pale fill beside the page (the jay’s belly)', () => {
   })
 })
 
-describe('cut out, the background is written whole', () => {
+describe('cut out, each shape written whole under what is painted on it', () => {
   const subpaths = (d: string) => (d.match(/M/g) ?? []).length
   it('drops the holes the other shapes sit in, and paints it first', () => {
     const r = trace(card())
@@ -189,6 +190,43 @@ describe('cut out, the background is written whole', () => {
     for (let y = 2; y < 6; y++) for (let x = 2; x < 30; x++) img.data[(y * img.width + x) * 4 + 3] = 0
     const back = trace(img).paths.find((p) => p.fill === '#ffffff')!
     expect(subpaths(back.d)).toBe(2)
+  })
+
+  it('writes a host whole under a thin shape painted on it, and keeps side-by-side shapes apart', () => {
+    // 80 × 60: a green leaf on white, a dark vein 4 px wide from its middle out past its right edge, and a blue bar beside it.
+    const width = 80
+    const height = 60
+    const data = new Uint8ClampedArray(width * height * 4)
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const c = x >= 30 && x < 74 && y >= 28 && y < 32 ? [20, 70, 30] : x >= 10 && x < 70 && y >= 10 && y < 50 ? [90, 180, 90] : x >= 4 && x < 8 && y >= 10 && y < 50 ? [30, 60, 200] : [255, 255, 255]
+        data.set([...c, 255], (y * width + x) * 4)
+      }
+    const opts = { palette: ['#ffffff', '#5ab45a', '#14461e', '#1e3cc8'], shapes: false }
+    // Even-odd over the path's nodes: every edge here is straight.
+    const inside = (d: string, x: number, y: number) => {
+      let n = 0
+      for (const { nodes } of parsePath(d))
+        nodes.forEach((a, k) => {
+          const b = nodes[(k + 1) % nodes.length]!
+          if (a.y > y !== b.y > y && x < a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x)) n++
+        })
+      return n % 2 === 1
+    }
+    const r = trace({ data, width, height }, opts)
+    const leaf = r.paths.find((p) => p.fill === '#5ab45a')!
+    const vein = r.paths.find((p) => p.fill === '#14461e')!
+    const bar = r.paths.find((p) => p.fill === '#1e3cc8')!
+    // The leaf runs on under its vein, which is painted on it, and the vein stays as traced.
+    expect(inside(leaf.d, 50, 30)).toBe(true)
+    expect(r.paths.indexOf(vein)).toBeGreaterThan(r.paths.indexOf(leaf))
+    const cut = trace({ data, width, height }, { ...opts, wholeBackground: false })
+    expect(inside(cut.paths.find((p) => p.fill === '#5ab45a')!.d, 50, 30)).toBe(false)
+    expect(vein.d).toBe(cut.paths.find((p) => p.fill === '#14461e')!.d)
+    // The bar meets the background side by side and is written over it whole, as the background is under everything; it
+    // and the leaf never reach under each other.
+    expect(inside(bar.d, 20, 30)).toBe(false)
+    expect(inside(leaf.d, 6, 30)).toBe(false)
   })
 
   it('leaves stacked shapes, Poster and Pixel art alone', () => {

@@ -45,7 +45,12 @@ export type TraceOptions = {
   shapes?: boolean
   /** Shapes drawn whole, in layers, instead of cut out to tile. Off in every preset but Poster: cut out, each edge is traced once and shared by the shapes either side; stacking hides a photo's seams. */
   layers?: boolean
-  /** Logo, Illustration and Outline art, cut out (not `layers`): the background, the one shape that holds all the others, is written whole and painted first, without the holes the others sit in. On unless false; holes onto transparency always stay. */
+  /**
+   * Logo, Illustration and Outline art, cut out (not `layers`): each shape is written whole under the shapes painted on it,
+   * without the holes they sit in (the background under everything, a leaf under its veins), so no edge shows what lies beneath.
+   * Shapes are nested or meet along one shared edge, never partly overlapping. On unless false; false cuts every shape out to tile
+   * exactly, as a cutter wants. Holes onto transparency always stay.
+   */
   wholeBackground?: boolean
   /** Thin drawn lines as stroked paths (Outline art). */
   strokes?: boolean

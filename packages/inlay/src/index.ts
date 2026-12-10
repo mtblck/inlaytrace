@@ -1,7 +1,9 @@
 /**
  * Inlay: a raster-to-vector tracer whose shapes share their edges exactly,
  * like inlaid wood. Every boundary between two colours is traced and fitted
- * once and used by both neighbours, so layers never gap or overlap.
+ * once and used by both neighbours, so shapes never gap. Two shapes either
+ * meet along one shared edge or one is painted on the other, which runs on
+ * whole under it.
  *
  * Pure TypeScript, no DOM: runs in browsers, workers and Node.
  */
