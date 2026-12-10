@@ -81,6 +81,28 @@ color rather than taking the paper's.
   edges and lighter down its middle becomes one shape, not a spike-prone
   strip inside another. A hairline of a color of its own has no neighbor
   that close and stays.
+- **Thin lines** (flat art, the picture's own palette): a pixel takes the
+  color that covers most of it, so a line under a pixel wide, which covers
+  most of none, has no label at all, or one in dashes. But it still changes
+  every pixel it crosses, and by an amount that says what it is: across a
+  line of width *w* and color *C* on a flat color *B*, the pixels' differences
+  from *B* add up to *w* × (*C* − *B*), whatever the line's angle and
+  wherever it falls on the grid. So after the clean-up the tracer reads the
+  image again (as it was given, before any smoothing), row by row and column
+  by column, for a short bump with the same flat color either side; links
+  the bumps into lines; and for each long, steady one finds the palette
+  color the bump points toward and, from the sum, its width. The pixels down
+  its middle take that color, and the line is then drawn at the width
+  measured, not the pixel's: its middle fitted once, and its outline that
+  curve moved half the width to each side. It is still a filled shape on the
+  shape it crosses (step 5), and that outline is the one edge both use, so
+  *Tiled* cuts a hole of exactly its shape. In a JPEG a line must be a color the
+  palette has and stand clear of the ringing beside an edge; in an image saved
+  without loss a line of a color with no shape of its own (a red hairline)
+  is drawn one pixel wide in the blend that shows. Not with your own palette,
+  on gradients, in Outline art, whose lines are strokes already, or in an
+  image enlarged more than 4× (a very small one), where the blur between
+  two marks reads as a line.
 
 ### 3. Walk the boundaries
 

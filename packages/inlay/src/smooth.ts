@@ -14,7 +14,7 @@
  * (radius 6, three passes at sigma 25) began to wash out lines in the hair.
  */
 import { hypot2 } from './hypot'
-import { finish, type Pauses } from './pause'
+import { finish, rows, spans, type Pauses } from './pause'
 
 /** Neighbourhood radius, px. */
 const RADIUS = 4
@@ -36,7 +36,11 @@ export function smoothShading(rgba: ArrayLike<number>, width: number, height: nu
 }
 
 /** `smoothShading` as steps, pausing after every row (see pause.ts). */
-export function* smoothSteps(rgba: ArrayLike<number>, width: number, height: number, keep?: ArrayLike<number>, strength = SIGMA_COLOR): Pauses<Uint8ClampedArray> {
+export function* smoothSteps(rgba: ArrayLike<number>, width: number, height: number, keep?: ArrayLike<number>, strength = SIGMA_COLOR, scale = 1): Pauses<Uint8ClampedArray> {
+  // Thin lines found first, on the image as given: a faint vein is a minority in every window it crosses, and averaged away.
+  // Not in an image enlarged more than RIDGE_SCALE times (the app's small images, blurred as they are enlarged): at 4× the
+  // test kept a few more card features but took 15% longer and drew 20% more paths, and at 8× it found the blur's shapes.
+  const cls = scale <= RIDGE_SCALE ? yield* ridgeSteps(rgba, width, height, scale, RIDGE_MOST * strength) : new Uint8Array(width * height)
   const dxs: number[] = []
   const dys: number[] = []
   const ws: number[] = []
@@ -64,7 +68,7 @@ export function* smoothSteps(rgba: ArrayLike<number>, width: number, height: num
     const out = new Uint8ClampedArray(src)
     // Row by row in a plain function, pausing between: a long loop in a generator runs slower (see pause.ts).
     for (let y = 0; y < height; y++) {
-      smoothRow(src, out, y, width, height, dxs, dys, offsets, spatial, near)
+      smoothRow(src, out, y, width, height, dxs, dys, offsets, spatial, near, cls)
       yield
     }
     src = out
@@ -74,7 +78,7 @@ export function* smoothSteps(rgba: ArrayLike<number>, width: number, height: num
 }
 
 /** One row of a pass of `smoothShading`: from `src` into `out`. */
-function smoothRow(src: Uint8ClampedArray, out: Uint8ClampedArray, y: number, width: number, height: number, dxs: number[], dys: number[], offsets: Int32Array, spatial: Float32Array, near: Float32Array) {
+function smoothRow(src: Uint8ClampedArray, out: Uint8ClampedArray, y: number, width: number, height: number, dxs: number[], dys: number[], offsets: Int32Array, spatial: Float32Array, near: Float32Array, cls: Uint8Array) {
   const n = spatial.length
   for (let x = 0; x < width; x++) {
     const i = (y * width + x) * 4
@@ -84,6 +88,8 @@ function smoothRow(src: Uint8ClampedArray, out: Uint8ClampedArray, y: number, wi
     const b = src[i + 2]
     // Away from the border every tap is inside the image.
     const inside = x >= RADIUS && y >= RADIUS && x < width - RADIUS && y < height - RADIUS
+    // Near a thin line, a line pixel is averaged with line pixels only, and any other with any other.
+    const c = cls[i >> 2]!
     let sr = 0
     let sg = 0
     let sb = 0
@@ -96,6 +102,7 @@ function smoothRow(src: Uint8ClampedArray, out: Uint8ClampedArray, y: number, wi
       }
       const j = i + offsets[k]
       if (src[j + 3] < 128) continue
+      if (c && cls[j >> 2]! >> 1 !== c >> 1) continue
       const dr = src[j] - r
       const dg = src[j + 1] - g
       const db = src[j + 2] - b
@@ -227,6 +234,137 @@ export function boostLines(rgba: ArrayLike<number>, width: number, height: numbe
       out[i * 4 + 2] *= f
       if (lines) lines[i] = 1
     }
+  }
+  return out
+}
+
+/** A thin line is this many levels (0–255 lightness) darker or lighter than both its sides at least, */
+const RIDGE_MIN = 8
+/**
+ * and by half of how far apart the lightest and darkest pixels within RIDGE_ROOM px of it are: a JPEG's ringing
+ * beside a strong edge is a faint line along it, but a small part of the edge's step.
+ */
+const RIDGE_SHARE = 0.5
+const RIDGE_ROOM = 3
+/** Its sides are looked for RIDGE_NEAR to RIDGE_FAR px out, across it: lines up to about two pixels wide. */
+const RIDGE_NEAR = 2
+const RIDGE_FAR = 3
+/** And it runs this many px (bounding-box diagonal) at least: a JPEG's specks are short. */
+const RIDGE_SPAN = 6
+/** A line that stands out by more than this many times the smoothing's strength is left to the filter, which keeps it anyway. */
+const RIDGE_MOST = 2
+/** Thin lines are looked for in an image enlarged this many times at most (`scale`): Fine detail's 2×, as `GROWN_MOST`. */
+const RIDGE_SCALE = 2
+
+/**
+ * Thin lines in `rgba`, for `smoothSteps` to leave intact: 2 for each pixel of
+ * a line up to about two pixels wide (each grown `scale` times) that is darker
+ * or lighter than both its sides by RIDGE_MIN to `most` levels of lightness,
+ * and by RIDGE_SHARE of everything round it, in a line that runs RIDGE_SPAN px
+ * or more; 1 for every other pixel within RADIUS of one; 0 for the rest.
+ */
+export function ridges(rgba: ArrayLike<number>, width: number, height: number, scale = 1, most = 255): Uint8Array {
+  return finish(ridgeSteps(rgba, width, height, scale, most))
+}
+
+/** `ridges` as steps, pausing after every row (see pause.ts). */
+function* ridgeSteps(rgba: ArrayLike<number>, width: number, height: number, scale: number, most: number): Pauses<Uint8Array> {
+  const n = width * height
+  const lum = new Float32Array(n)
+  yield* spans(n, (from, to) => {
+    for (let i = from; i < to; i++) lum[i] = 0.299 * rgba[i * 4]! + 0.587 * rgba[i * 4 + 1]! + 0.114 * rgba[i * 4 + 2]!
+  })
+  const reach = { near: Math.round(RIDGE_NEAR * scale), far: Math.round(RIDGE_FAR * scale), room: Math.round(RIDGE_ROOM * scale), most }
+  const edge = Math.max(reach.far, reach.room)
+  const line = new Uint8Array(n)
+  yield* rows(edge, height - edge, (y) => ridgeRow(rgba, lum, line, y, width, edge, reach))
+  return linesThatRun(line, width, height, RIDGE_SPAN * scale)
+}
+
+/** Row `y` of `ridges`' test, before the length test: 1 in `line` for each pixel that stands out from both its sides. */
+function ridgeRow(rgba: ArrayLike<number>, lum: Float32Array, line: Uint8Array, y: number, width: number, edge: number, reach: { near: number; far: number; room: number; most: number }) {
+  const { near, far, room, most } = reach
+  // Across the line: along x, y and both diagonals.
+  const steps = [1, width, width + 1, width - 1]
+  for (let x = edge; x < width - edge; x++) {
+    const p = y * width + x
+    if (rgba[p * 4 + 3]! < 128) continue
+    const v = lum[p]!
+    let best = 0
+    for (let d = 0; d < 4; d++) {
+      const step = steps[d]!
+      // Each side's lightest and darkest, NEAR to FAR px out.
+      let aHi = -1
+      let aLo = 256
+      let bHi = -1
+      let bLo = 256
+      for (let s = near; s <= far; s++) {
+        const a = lum[p + s * step]!
+        const b = lum[p - s * step]!
+        if (a > aHi) aHi = a
+        if (a < aLo) aLo = a
+        if (b > bHi) bHi = b
+        if (b < bLo) bLo = b
+      }
+      best = Math.max(best, Math.min(aHi, bHi) - v, v - Math.max(aLo, bLo))
+    }
+    if (best < RIDGE_MIN || best > most) continue
+    let hi = v
+    let lo = v
+    for (let dy = -room; dy <= room; dy++)
+      for (let k = p + dy * width - room, end = k + 2 * room; k <= end; k++) {
+        const u = lum[k]!
+        if (u > hi) hi = u
+        if (u < lo) lo = u
+      }
+    if (best >= RIDGE_SHARE * (hi - lo)) line[p] = 1
+  }
+}
+
+/** `ridges`' answer from the pixels that stand out: each 8-connected piece kept if its extent is `span` px or more, and its surroundings marked. */
+function linesThatRun(line: Uint8Array, width: number, height: number, span: number): Uint8Array {
+  const out = new Uint8Array(width * height)
+  const seen = new Uint8Array(width * height)
+  const stack: number[] = []
+  const piece: number[] = []
+  for (let s = 0; s < line.length; s++) {
+    if (!line[s] || seen[s]) continue
+    seen[s] = 1
+    stack.push(s)
+    piece.length = 0
+    let x0 = width
+    let x1 = 0
+    let y0 = height
+    let y1 = 0
+    while (stack.length) {
+      const i = stack.pop()!
+      piece.push(i)
+      const x = i % width
+      const y = (i - x) / width
+      x0 = Math.min(x0, x)
+      x1 = Math.max(x1, x)
+      y0 = Math.min(y0, y)
+      y1 = Math.max(y1, y)
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx
+          const ny = y + dy
+          if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue
+          const j = ny * width + nx
+          if (line[j] && !seen[j]) {
+            seen[j] = 1
+            stack.push(j)
+          }
+        }
+    }
+    if (hypot2(x1 - x0, y1 - y0) < span) continue
+    for (const i of piece) {
+      const x = i % width
+      const y = (i - x) / width
+      for (let ny = Math.max(0, y - RADIUS); ny <= Math.min(height - 1, y + RADIUS); ny++)
+        for (let nx = Math.max(0, x - RADIUS); nx <= Math.min(width - 1, x + RADIUS); nx++) out[ny * width + nx] ||= 1
+    }
+    for (const i of piece) out[i] = 2
   }
   return out
 }

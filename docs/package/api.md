@@ -239,6 +239,9 @@ A smoothed copy of the image for tracing painted art: a bilateral filter
 (radius 4 px, three passes) that averages each pixel only with neighbors of
 a similar color. Brush and JPEG noise inside a shadow evens out, so the shadow
 labels as one color instead of flecks of two; edges between colors stay put.
+Thin lines up to about 2 px wide that are lighter or darker than both their
+sides, but too faint for the filter to keep (a leaf's veins in a JPEG), are
+found first and averaged only along themselves, so they survive.
 Transparent pixels, and any non-zero in `keep` (one entry per pixel), are left
 alone and never averaged in. `strength` is how far apart two colors may be
 (RGB distance) and still be averaged: 30 unless given, and lower keeps paler

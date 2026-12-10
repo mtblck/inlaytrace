@@ -53,7 +53,8 @@ describe('pauses inside long stages (#371)', () => {
     const run = detectSymmetryAsync(img.data, img.width, img.height, { signal: controller.signal })
     setImmediate(() => controller.abort())
     await expect(run).rejects.toMatchObject({ name: 'AbortError' })
-  })
+    // Two whole symmetry searches of the photo: 6.5 s on CI's runner.
+  }, 30_000)
 })
 
 // Node takes setImmediate; a browser's worker has none and pauses with a message to itself, or failing that a timer.

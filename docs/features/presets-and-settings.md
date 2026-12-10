@@ -73,8 +73,10 @@ Optional steps run before tracing, in your browser:
   evens out while the edges between colors stay sharp. Without it, a painted
   shadow traces as flecks of the two nearest colors. On a painted film poster
   at 2× it made the arm and neck shadows whole shapes, kept the face lines, and
-  cut the file from 3.3 MB to 2.1 MB, for about 4 s more. Not AI. Off by default:
-  flat art has no noise to remove, and it can soften the finest lines.
+  cut the file from 3.3 MB to 2.1 MB, for about 4 s more. Thin lines a pixel or
+  two wide that are too faint for the filter to keep (a leaf's veins in a JPEG)
+  are found first and averaged only along themselves. Not AI. Off by default:
+  flat art has no noise to remove.
 - **Keep painted outlines** (Logo, Illustration, Outline art): before smoothing
   and picking colors, thin lines darker than both their sides (a black-hat
   filter) are darkened, so a faint painted line labels apart from what it

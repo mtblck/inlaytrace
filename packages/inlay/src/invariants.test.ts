@@ -3,7 +3,7 @@
  * tests pin one rule each on a synthetic image; these check the whole result:
  *
  * - Coverage: every pixel lies in some filled shape (no gaps), for every
- *   fixture × color preset, clean and through a JPEG, and on a photo.
+ *   fixture × color preset, clean and through a JPEG, and on photos at 640 px.
  * - Overlap: with `wholeBackground: false` (*Tiled*) shapes don't overlap; by
  *   default every two shapes are nested or apart, never partly overlapping
  *   (ADR 0009). Both within a small allowance, see OVERLAP.
@@ -283,6 +283,62 @@ describe('coverage and overlap', () => {
     expect(tiled.gapAt).toEqual([])
     expectTiled(tiled, img.width, img.height)
   }, 30_000)
+
+  // #364: lines under a pixel wide are shapes of their own width (ridges.ts), level, slanted, curved, crossing, on two
+  // colors and beside an edge. Each still lies whole on the shape it is drawn on, or in a hole of its own outline.
+  it('hairlines: covered, nested or tiled', () => {
+    const lines = [0.5, 0.75, 1].map((sw, k) => `<path d="M20 ${30 + k * 22}H180M${230 + k * 30} 20L${250 + k * 30} 150M40 ${200 + k * 30}Q160 ${150 + k * 30} 290 ${215 + k * 30}" stroke="#1b1b28" stroke-width="${sw}" fill="none"/>`)
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320"><rect width="320" height="320" fill="#f4ecd8"/><rect x="60" y="100" width="130" height="80" fill="#3f8f5a"/><path d="M70 110L180 170M70 170L180 110M125 104V176" stroke="#cfe6a8" stroke-width="0.6" fill="none"/>${lines.join('')}</svg>`
+    const clean = render(svg, 320)
+    let found = 0
+    for (const img of [clean, lossy(clean)])
+      for (const preset of CUT) {
+        const nested = trace(img, { preset })
+        found += nested.paths.length
+        const c = coverage(nested)
+        expect({ preset, gap: c.gap, at: c.gapAt }).toEqual({ preset, gap: 0, at: [] })
+        expectNested(c, img.width, img.height)
+        const t = coverage(trace(img, { preset, wholeBackground: false }))
+        expect({ preset, gap: t.gap, at: t.gapAt }).toEqual({ preset, gap: 0, at: [] })
+        expectTiled(t, img.width, img.height)
+      }
+    // The lines are there to be checked: paper, the block, and most of the twelve lines, in each of six traces.
+    expect(found).toBeGreaterThan(6 * 8)
+  }, 30_000)
+
+  // #381: a chain along the image's edge turning a corner a pixel or three from its end was fitted round the corner,
+  // which no shape then covered (chelsea's bottom-left in every cut-out preset; Poster on all three photos). CI runs
+  // chelsea in Logo and Poster, INLAY_SLOW every photo in every filled preset.
+  const PHOTOS = SLOW ? ['chelsea', 'coffee', 'rocket'] : ['chelsea']
+  describe.each(PHOTOS)('photo %s at 640 px', (name) => {
+    const img = photo(join(FIXTURES, `photos/${name}.jpg`), 640)
+    it.each(SLOW ? FILLED : (['logo', 'poster'] as PresetName[]))('%s: no gaps; cut out, nested or tiled', (preset) => {
+      const c = coverage(trace(img, { preset }))
+      expect(c.gapAt).toEqual([])
+      if (CUT.includes(preset)) {
+        expectNested(c, img.width, img.height)
+        const tiled = coverage(trace(img, { preset, wholeBackground: false }))
+        expect(tiled.gapAt).toEqual([])
+        expectTiled(tiled, img.width, img.height)
+      }
+    }, 30_000)
+  })
+
+  // A thin line's color merged away stays merged: the line pass must not draw it again over the pixels you merged,
+  // in that color or in one it measures anew. Merges that empty the trace of the line's colors, as on main.
+  it.each([
+    ['#e0201c', 0.5],
+    ['#e0201c', 0.8],
+    ['#20a040', 0.5],
+    ['#20a040', 0.6],
+  ] as const)('hairline %s %d px: merged into the paper, gone', (color, width) => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#f4ecd8"/><rect x="70" y="70" width="40" height="40" fill="#2b4c9a"/><path d="M5 10L60 30M10 50Q30 30 55 60" stroke="${color}" stroke-width="${width}" fill="none"/></svg>`
+    const img = render(svg, 120)
+    const fills = (o: TraceOptions = {}) => [...new Set(trace(img, { preset: 'logo', ...o }).paths.map((p) => p.fill))]
+    const extra = fills().filter((f) => f !== '#f4ecd8' && f !== '#2b4c9a')
+    expect(extra.length).toBeGreaterThan(0)
+    expect(fills({ merge: Object.fromEntries(extra.map((f) => [f, '#f4ecd8'])) }).sort()).toEqual(['#2b4c9a', '#f4ecd8'])
+  })
 
   // The checker itself: a gap, an overlap and a partial overlap are each seen, and a shape on another counts as nested.
   it('sees gaps and overlaps', () => {
