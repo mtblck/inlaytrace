@@ -693,6 +693,8 @@ export function CleanPanel(p: {
   /** The list differs from what was traced: leaving the mode re-traces. */
   pending: boolean
   onSave: (blob: Blob, name: string) => void
+  /** What downloads are named after: the image's name, or the one you gave it. */
+  fileBase: string
   brush: BrushSettings
   onBrush: (b: BrushSettings) => void
   /** The trace's inks, most used first: a stroke in one of them lands in that ink. */
@@ -898,7 +900,7 @@ export function CleanPanel(p: {
               {p.showOriginal ? 'Show cleaned' : 'Show original'}
             </button>
             {/* On a desktop Download PNG is pinned at the foot of the panel. */}
-            <button className="btn lg:hidden" onClick={async () => p.onSave(await pngOf(cleanedPixels(p.source, p.ops)), `${p.source.name}-cleaned.png`)}>
+            <button className="btn lg:hidden" onClick={async () => p.onSave(await pngOf(cleanedPixels(p.source, p.ops)), `${p.fileBase}-cleaned.png`)}>
               Download PNG
             </button>
           </div>

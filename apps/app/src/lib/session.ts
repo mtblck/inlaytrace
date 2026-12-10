@@ -17,10 +17,12 @@ import { addColors } from './colors'
 import { validOpacity, type Doc, type Edits } from './doc'
 import { checkCleanup } from './cleanup'
 import { checkSticker } from './sticker'
+import { fileTitle } from './image'
 
 const VERSION = 1
 export type SavedImage = { v: number; id: string; file: Blob; name: string }
-export type SavedState = { v: number; id: string; settings: Settings; edits: Edits }
+/** `title`: the name you gave the image (downloads are named after it); null keeps the file's own. */
+export type SavedState = { v: number; id: string; settings: Settings; edits: Edits; title?: string | null }
 
 // Named before the rename to Inlay; kept so existing sessions still restore.
 const DB = 'img-to-svg'
@@ -88,13 +90,16 @@ export const clearSession = async () =>
   ).ok
 
 /** The saved image and its state, checked and filled in; null if there's nothing usable. */
-export async function loadSession(): Promise<{ image: SavedImage; settings: Settings; edits: Edits } | null> {
+export async function loadSession(): Promise<{ image: SavedImage; settings: Settings; edits: Edits; title: string | null } | null> {
   const img = (await run('readonly', (s) => s.get('image') as IDBRequest<unknown>)).result as SavedImage | undefined
   if (!img || img.v !== VERSION || !(img.file instanceof Blob) || typeof img.name !== 'string' || typeof img.id !== 'string') return null
   const st = (await run('readonly', (s) => s.get('state') as IDBRequest<unknown>)).result as SavedState | undefined
   const usable = st && st.v === VERSION && st.id === img.id
-  return { image: img, settings: checkSettings(usable ? st.settings : null), edits: checkEdits(usable ? st.edits : null) }
+  return { image: img, settings: checkSettings(usable ? st.settings : null), edits: checkEdits(usable ? st.edits : null), title: usable ? checkTitle(st.title) : null }
 }
+
+/** A saved name for the image, made safe again (it becomes file names); null for anything else. */
+export const checkTitle = (x: unknown): string | null => (typeof x === 'string' ? fileTitle(x) : null)
 
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
 

@@ -272,6 +272,23 @@ export function baseName(name: string) {
   return (stem || 'image').replace(/[^\w.-]+/g, '-').slice(0, 60)
 }
 
+/**
+ * A name typed in to rename the image, made safe as the start of a file name
+ * the way an opened file's is: an image or export extension dropped, anything
+ * but letters, digits, `.`, `_` and `-` turned into `-`. Null when nothing is
+ * left, so the image keeps its own name.
+ */
+export function fileTitle(typed: string): string | null {
+  const name = typed
+    .trim()
+    .replace(/\.(svg|png|jpe?g|webp|gif|bmp|avif|heic|pdf|eps|dxf)$/i, '')
+    .replace(/[^\w.-]+/g, '-')
+    .replace(/^[-.]+|[-.]+$/g, '')
+    .slice(0, 60)
+    .replace(/[-.]+$/, '')
+  return name || null
+}
+
 // One full-size copy of the original's pixels per image, made on the first pick.
 const pickCache = new WeakMap<ImageBitmap, ImageData>()
 
