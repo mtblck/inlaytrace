@@ -1362,12 +1362,21 @@
   animation-duration: 0.45s;
   animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-/* The old sheet stays solid under the new one as it fades in, so the mat never shows through. */
+/* The two sheets cross-fade on the same curve, added together (plus-lighter in an isolated pair), so the sheet
+   stays solid and the mat never shows through, and the old picture is gone as the new one arrives instead of
+   lingering under it. */
+::view-transition-image-pair(hero-sheet) {
+  isolation: isolate;
+}
+::view-transition-old(hero-sheet),
+::view-transition-new(hero-sheet) {
+  mix-blend-mode: plus-lighter;
+}
 ::view-transition-old(hero-sheet) {
-  animation: none;
+  animation: sheet-out 0.25s ease-in-out both;
 }
 ::view-transition-new(hero-sheet) {
-  animation: sheet-in 0.3s ease-out both;
+  animation: sheet-in 0.25s ease-in-out both;
 }
 /* The header links, on both pages, swap at once, as before, instead of showing both copies while the sheet moves. */
 /* (Chromium doesn't match :not(:only-child) on these pseudos, so hide the old copy and bring it back when it's alone, going to the docs.) */
@@ -1379,6 +1388,11 @@
 }
 @keyframes sheet-in {
   from {
+    opacity: 0;
+  }
+}
+@keyframes sheet-out {
+  to {
     opacity: 0;
   }
 }
