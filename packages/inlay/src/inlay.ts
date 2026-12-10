@@ -40,6 +40,7 @@ import { faintShades, shadings, type Gradient } from './gradient'
 import { closeGaps } from './gaps'
 import { hypot2, hypot3 } from './hypot'
 import { stage } from './stages'
+import { findRoot, maxBy, minBy, pushAll } from './bulk'
 
 export type InlayOptions = FitOptions & {
   /** Regions smaller than speckle × speckle pixels are merged into their surroundings. */
@@ -437,7 +438,7 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
     const own = new Map<number, number>()
     for (const id of chainsOf.keys()) {
       const loops = outline((r) => r === id, [id])
-      if (loops.length) own.set(id, Math.max(...loops.map((l) => Math.abs(l.area))))
+      if (loops.length) own.set(id, maxBy(loops, (l) => Math.abs(l.area)))
     }
     const order = [...own.keys()].sort((a, b) => own.get(b)! - own.get(a)! || a - b)
     return { own, order, rank: new Map(order.map((id, i) => [id, i])) }
@@ -583,7 +584,7 @@ function layerShapes(loopsOf: Map<number, Loop[]>, comp: Int32Array, w: number, 
   const inFront = (a: number, b: number) => (votes.get(`${a}>${b}`) ?? 0) > 0 && !votes.get(`${b}>${a}`)
 
   // Paint order: back before front, and otherwise larger first (containers before their contents).
-  const size = new Map([...loopsOf].map(([id, loops]) => [id, Math.max(...loops.map((l) => Math.abs(l.area)))]))
+  const size = new Map([...loopsOf].map(([id, loops]) => [id, maxBy(loops, (l) => Math.abs(l.area))]))
   const ids = [...loopsOf.keys()].sort((a, b) => size.get(b)! - size.get(a)! || a - b)
   const behind = new Map<number, number[]>(ids.map((id) => [id, []]))
   const before = new Map<number, number>(ids.map((id) => [id, 0]))
@@ -614,8 +615,8 @@ function layerShapes(loopsOf: Map<number, Loop[]>, comp: Int32Array, w: number, 
       covered: (poly: Pt[]) => {
         let inside = 0
         let under = 0
-        const y0 = Math.max(0, Math.floor(Math.min(...poly.map((p) => p.y))))
-        const y1 = Math.min(h - 1, Math.ceil(Math.max(...poly.map((p) => p.y))))
+        const y0 = Math.max(0, Math.floor(minBy(poly, (p) => p.y)))
+        const y1 = Math.min(h - 1, Math.ceil(maxBy(poly, (p) => p.y)))
         for (let y = y0; y <= y1; y++) {
           const cy = y + 0.5
           const xs: number[] = []
@@ -697,7 +698,7 @@ function completeLoop(
   for (let j = 0; j < n; ) {
     const k = (start + j) % n
     if (!hiddenAt[k]) {
-      out.push(...cs[k].cubics)
+      pushAll(out, cs[k].cubics)
       j++
       continue
     }
@@ -720,10 +721,10 @@ function completeLoop(
 
     if (fill) {
       joins.add(out.length)
-      out.push(...fill)
+      pushAll(out, fill)
       joins.add(out.length)
       changed = true
-    } else for (const c of run) out.push(...c.cubics)
+    } else for (const c of run) pushAll(out, c.cubics)
     j = e
   }
   if (!changed) return l.sub
@@ -1419,6 +1420,9 @@ function mixOf(rgb: Rgb, lab: Rgb, pairs: Pair[], labs: Rgb[], solid: number): n
   return best
 }
 
+/** Flag, above the label bits (room for 16M palette colors), on a pixel sitting between two of them. */
+const UNSURE = 0x1000000
+
 function labelPalette(rgba: ArrayLike<number>, w: number, h: number, palette: string[], flat: boolean) {
   const pal = palette.map(hexToRgb)
   const labs = pal.map(oklab)
@@ -1461,13 +1465,13 @@ function labelPalette(rgba: ArrayLike<number>, w: number, h: number, palette: st
       // Clearly nearer one colour than any other: sure. Otherwise between two.
       const between = d2 < Infinity && d1 > 0.4 * d2
       if (between && pairs && d1 > MIX_FAR) best = mixOf([r, g, b], pixelLab, pairs, labs, d1) ?? best
-      hit = best | (between ? 0x100 : 0)
+      hit = best | (between ? UNSURE : 0)
       cache.set(key, hit)
     }
     lastKey = key
     lastHit = hit
-    labels[i] = hit & 0xff
-    unsure[i] = hit >> 8
+    labels[i] = hit & (UNSURE - 1)
+    unsure[i] = hit >= UNSURE ? 1 : 0
   }
   // An unsure pixel takes the neighbouring label whose colour is nearest its own.
   const fixed = labels.slice()
@@ -3053,7 +3057,7 @@ function keepGlints(labels: Int32Array, w: number, h: number, minArea: number, l
   const m = compArea.length
   const small = (c: number) => c !== VOID && compArea[c] < minArea
   const group = Array.from({ length: m }, (_, c) => c)
-  const find = (c: number): number => (group[c] === c ? c : (group[c] = find(group[c])))
+  const find = (c: number) => findRoot(group, c)
   // Each group's larger neighbours, by label.
   const beside = new Map<number, Set<number>>()
   const open = new Set<number>()
@@ -3843,8 +3847,9 @@ function assemble(chains: Oriented[]): Loop[] {
     while (c && !used.has(c)) {
       used.add(c)
       seq.push(c)
-      loop.push(...c.cubics)
-      pts.push(...(c.reversed ? [...c.pts].reverse() : c.pts))
+      pushAll(loop, c.cubics)
+      if (c.reversed) for (let k = c.pts.length - 1; k >= 0; k--) pts.push(c.pts[k])
+      else pushAll(pts, c.pts)
       if (across(c) === VOID) touchesVoid = true
       acrossIds.add(across(c))
       if (end(c) === start(first)) break

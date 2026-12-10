@@ -33,6 +33,7 @@
 import type { Pt } from './path'
 import { areaApart, fitShape } from './shapes'
 import { hypot2 } from './hypot'
+import { maxBy, pushAll } from './bulk'
 
 export type FitOptions = {
   /** Max distance in pixels between the outline and the fitted path. */
@@ -200,7 +201,7 @@ function fitOnce(points: Pt[], closed: boolean, o: FitOptions, smoothLoop: boole
     }
     run[0] = from.at
     run[run.length - 1] = to.at
-    out.push(...fitBetween(smooth(run, false, o.smoothing ?? SMOOTH), o.tolerance, !!fine))
+    pushAll(out, fitBetween(smooth(run, false, o.smoothing ?? SMOOTH), o.tolerance, !!fine))
   }
   return o.snap === false ? flatten(out) : snapLines(flatten(out), closed)
 }
@@ -317,7 +318,7 @@ export function snapLines(cubics: Cubic[], closed: boolean): Cubic[] {
     // A closed loop starts where a run does, so no run is split at the seam.
     if (closed && out.length > 1 && out[0].g >= 0 && out[0].g === out[out.length - 1].g) {
       const k = out.findIndex((o) => o.g !== out[0].g)
-      if (k > 0) out.push(...out.splice(0, k))
+      if (k > 0) pushAll(out, out.splice(0, k))
     }
     const merged: { c: Cubic; g: number }[] = []
     for (const o of out) {
@@ -723,7 +724,7 @@ function fitMixed(s: Smoothed, tolerance: number, t1: Pt, t2: Pt, skipEnds: numb
       const piece = curve.slice(from, i + 1)
       piece[0] = fromAt
       piece[piece.length - 1] = a
-      out.push(...fitRun(piece, tFrom, mul(dir, -1), tol, 0, from === 0 ? skipEnds : 0, 0, on && { start: from === 0 && free, end: false }))
+      pushAll(out, fitRun(piece, tFrom, mul(dir, -1), tol, 0, from === 0 ? skipEnds : 0, 0, on && { start: from === 0 && free, end: false }))
     }
     out.push(line(i > from && !short ? a : fromAt, b))
     from = j
@@ -736,7 +737,7 @@ function fitMixed(s: Smoothed, tolerance: number, t1: Pt, t2: Pt, skipEnds: numb
   } else if (from < n - 1) {
     const piece = curve.slice(from)
     piece[0] = fromAt
-    out.push(...fitRun(piece, tFrom, t2, tol, 0, 0, skipEnds, on && { start: false, end: free }))
+    pushAll(out, fitRun(piece, tFrom, t2, tol, 0, 0, skipEnds, on && { start: false, end: free }))
   } else if (out.length) out[out.length - 1] = line(out[out.length - 1][0], curve[n - 1])
   return out
 }
@@ -795,7 +796,7 @@ function straights(exact: Pt[], radius: Float64Array, tolerance: number): [numbe
     // half a pixel of straight, but it is still part of the arc.
     const beside = [s - R, e + R].filter((k) => k >= 0 && k < n).map((k) => radius[k])
     const own = [...radius.slice(s + 1, e)].sort((x, y) => x - y)[Math.floor((e - s - 1) / 2)] ?? 1e9
-    const context = beside.length ? Math.min(own, Math.max(...beside)) : own
+    const context = beside.length ? Math.min(own, maxBy(beside, (v) => v)) : own
     const needed = 2.5 * Math.sqrt(Math.min(1e6, context))
     if (e - s >= MIN_LINE && dist(exact[s], exact[e]) >= needed) found.push([s, e])
     i = j
@@ -1098,7 +1099,7 @@ function arcs(pts: Pt[], pieces: Piece[], tolerance: number, skipStart: number, 
       // A run's own ends are corners or junctions (the ends the fit forgives a few px at): nothing smooth to keep there.
       const arc = arcOver(pts, a, b, pieces[i].t1, pieces[q].t2, tolerance, from, to, a === 0 && skipStart > 0, b === last && skipEnd > 0)
       if (!arc || arc.length > q - i + 1) continue
-      out.push(...arc.map((bez) => ({ a, b, t1: pieces[i].t1, t2: pieces[q].t2, bez })))
+      for (const bez of arc) out.push({ a, b, t1: pieces[i].t1, t2: pieces[q].t2, bez })
       i = q + 1
       done = true
     }
