@@ -2,7 +2,7 @@
 
 Inlay's logo: a green square with a yellow quarter-disc set into its corner.
 Two pieces, one shared edge, no gap and no overlap, which is the promise of
-the tracer. On dark grounds the square turns paper; the app icons use the
+the tracer for shapes side by side. On dark grounds the square turns paper; the app icons use the
 square full bleed, and the favicon switches with the browser's theme. The wordmark is Archivo 700 (the site's own
 typeface), outlined so it never depends on the font being installed.
 
