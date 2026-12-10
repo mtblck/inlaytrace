@@ -95,8 +95,7 @@ export function Inks({ inks, edits, selectedInk, onReplace, onReplaceDone, onRem
       }
     >
       <p className="field-hint -mt-1 mb-3">
-        Click a swatch to replace a color, or the pipette to pick one from the image. Remove deletes its shapes, so the shape they sat on shows there; where
-        there is none, that area is transparent, or shows the background if you add one below.{merged && ' Merge folds a color into another and re-traces, so the edge between them goes.'}
+        Click a swatch to replace a color, or the pipette to pick one from the image. Remove deletes its shapes: a shape beneath shows there, unless Shapes is Tiled (or Poster, cut out), where the area is left transparent, or shows the background if you add one below.{merged && ' Merge folds a color into another and re-traces, so the edge between them goes.'}
       </p>
       <ul className="max-h-80 space-y-1 overflow-y-auto pr-1">
         {inks.map((ink) => {

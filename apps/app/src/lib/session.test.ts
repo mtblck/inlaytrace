@@ -23,6 +23,7 @@ describe('restoring a saved session', () => {
   it('keeps Tiled for the flat-art looks, which are the ones that offer it', () => {
     expect(checkSettings({ preset: 'logo', shapes: 'tiled' }).shapes).toBe('tiled')
     expect(checkSettings({ preset: 'photo', shapes: 'tiled' }).shapes).toBe('stacked')
+    for (const preset of ['pixel', 'lineart', 'centerline']) expect(checkSettings({ preset, shapes: 'tiled' }).shapes).toBe(settingsFor(preset as 'pixel').shapes)
   })
   it('keeps Gradients, and turns them off for a cut-out session saved before they were a setting', () => {
     expect(checkSettings({ preset: 'illustration', shapes: 'cutout' }).gradients).toBe(false)

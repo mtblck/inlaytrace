@@ -50,7 +50,10 @@ where every piece is cut to fit its neighbors:
    curves see an average whose window shrinks with local curvature, so small
    dots keep their size.
 5. Build each region from its chains. Neighbors share the same fitted edge
-   exactly: no gaps, no overlaps, which is also what a vinyl cutter wants.
+   exactly: no gaps, never partly overlapping. Each shape is written whole under the shapes
+   painted on it, so no edge shows what lies beneath, which is what vinyl and
+   screens want; `wholeBackground: false` (Tiled) cuts every shape out to tile
+   with no overlaps, for pieces cut separately.
 
 Scored with `npm run score` (rendered back at 4× against the clean art, where
 wobble and rounded corners count):

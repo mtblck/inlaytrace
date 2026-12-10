@@ -9,7 +9,7 @@ import { isLight, robot } from '../data/layers'
 import { USE_PAGES } from '../data/uses'
 const faq = [
   { q: 'How many colors should I use?', a: 'As few as look right: each color is a screen. The Colors stepper adds or takes away one color at a time, and on Flat colors you can merge two colors into one.' },
-  { q: 'Do the layers register?', a: 'Yes. With every look but Photo bands, neighboring colors share one edge, traced once, so the films butt exactly. With Photo bands, each band is stacked over the ones below it instead, unless you switch Shapes to Cut out.' },
+  { q: 'Do the layers register?', a: 'Yes. Neighboring colors share one edge, traced once, so the films fit together exactly. Where one color sits on another, the color beneath runs on whole under it, so the films overlap there by design and nothing shows through. With Photo bands, each band is stacked over the ones below it instead, unless you switch Shapes to Cut out.' },
   { q: 'Does it add trap or choke?', a: 'Where one color sits on another (a vein on a leaf, a logo on its background), the color beneath runs on whole under it, so no paper shows if a screen shifts. Colors side by side meet exactly, with no overlap. For knockouts only, switch Shapes to Tiled. If your press needs an overlap between neighbors, add a stroke to the lighter color in your design program.' },
   { q: 'Does it make halftones?', a: 'No. Inlay makes flat spot colors. Photo bands flattens a photo into a few bands of color, which print as solid screens.' },
   { q: 'Is it free, and is my art uploaded?', a: 'It is free, with no account or watermark, and the art never leaves your device.' },
@@ -18,9 +18,9 @@ const faq = [
 
 <UsePage
   title="Free color separations for screen printing, image to SVG · Inlay"
-  description="Separate an image into spot colors for screen printing: one SVG per color in a zip, with edges that register exactly. Free, in your browser, nothing uploaded."
+  description="Separate an image into spot colors for screen printing: one SVG per color in a zip, with shared edges that register and a trap under every color printed on another. Free, in your browser, nothing uploaded."
   heading="Color separations from any image, free."
-  lede="Inlay traces your art into flat spot colors and downloads a zip with one SVG per color, ready to print as films. Neighboring colors share their edges exactly, so screens register."
+  lede="Inlay traces your art into flat spot colors and downloads a zip with one SVG per color, ready to print as films. Neighboring colors share their edges exactly, and a color printed on another runs on under it, so screens register and no paper shows."
   use={USE_PAGES.screen}
   cta="Trace for screen printing"
   machine="screen"
