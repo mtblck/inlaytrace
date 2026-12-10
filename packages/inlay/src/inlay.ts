@@ -464,7 +464,8 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
     const onIt = new Map<number, number[]>(order.map((id) => [id, []]))
     const under = (id: number) => {
       const all = [id]
-      for (let k = 0; k < all.length; k++) all.push(...onIt.get(all[k])!)
+      // A loop, not push(...): a background can carry more shapes than a spread passes as arguments.
+      for (let k = 0; k < all.length; k++) for (const on of onIt.get(all[k])!) all.push(on)
       return all
     }
     const roots: number[] = []
