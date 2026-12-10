@@ -924,8 +924,38 @@ fitted again once, 14 twice, 12 needed their pixels, and none had to fall back
 to steps along its whole length (which was the first try: the outline
 illustration then took 1,540 nodes instead of 156). Line art is left alone:
 ink on paper has no shape either side to overlap, and the check took the lemon
-line art from 2,284 to 3,706 nodes. `OVERLAP` in `invariants.test.ts` is now
-0 px², every fixture × preset, nested and *Tiled* (`INLAY_SLOW=1`: 80 of 80).
+line art from 2,284 to 3,706 nodes.
+
+Pixel steps cross nothing only where every edge ends on its pixel corner, and
+`moveJunctions` and `bridgeFeet` move junctions off them (up to 3 px). The
+photos above are enlarged by repeating pixels; enlarged smoothly (bilinear, as a
+canvas draws), chelsea still overlapped by 12.4 px² in Illustration and 0.1 in
+Logo *Tiled*: an edge drawn as its steps ran from the moved junction straight
+back across its own steps, and a junction moved by exactly a pixel sat on a
+neighbor's step. Now, before an edge is drawn as its pixels, its junctions go
+back to their pixel corners and every edge ending there is moved with them (its
+end node and handle, then checked again). On the three photos enlarged
+smoothly, in Logo, Illustration and Outline art, nested and *Tiled*, that is 0
+px² everywhere (before any of this, 40.7 nested and 62.6 *Tiled* on chelsea in
+Illustration), with 2 to 10 edges a trace drawn as steps where they crossed, 4
+to 15 junctions put back, and none drawn as steps all along.
+
+`OVERLAP` in `invariants.test.ts` is now 0 px²: every fixture × preset, the
+three photos, and chelsea enlarged smoothly (CI runs Logo and Illustration),
+nested and *Tiled* (`INLAY_SLOW=1`: 82 of 82). That is what is checked, not a
+proof: the check tests polylines half a pixel a segment, so two curves could
+still cross between its points by less than that.
+
+The check pauses (#371). Its first version ran each round over the whole trace
+without a pause and entered a straight segment in every cell of its box: 60
+diagonal stripes at 3200 px waited 3.1 s at a time in it (0.16 s before) and
+took 7.4 s instead of 4.2. Now a segment goes in the cells along it (a run of
+a chain's segments a cell), the grid is built once after fitting and kept
+between rounds, each round looks only in the cells of edges fitted again, and
+it all pauses every 65,536 segment pairs, 512 edges entered or 32 fitted
+again. The longest wait in the fit is 0.2 s on the stripes, at most 0.55 s on
+the halftones below (main 0.24 s), and the 3200 px stripes test in
+`pause.test.ts` holds it under 0.5 s.
 
 What it costs. `npm run score`: wrong pixels the same or 0.01 point better;
 nodes on the outline illustration Logo 143 → 146, Illustration 156 → 161,
@@ -937,10 +967,17 @@ match the same (98.83%, still life 98.51 → 98.50, fox 99.04 → 99.03; thin
 life 3,938 → 4,028, wordmark 128 → 144, the most). The feature card keeps one
 fewer in Logo and Illustration on q72 (a blue line by a block, kept before only
 because an overshooting corner bridged a JPEG break) and in Poster on q45 (a red
-line), and one more in Poster on q45 (ink on paper). Time (the median of
-five, best of two runs, on a shared machine): 640 px photos in Logo and
-Illustration 6 to 14% slower, Outline art up to 14%, flat art and Poster within
-the noise (±10%); 4% over all of them.
+line), and one more in Poster on q45 (ink on paper). Time, on a shared
+machine (best of two runs of the median of five): 24 traces at 640 px, the
+three photos and three fixtures through a JPEG in Logo, Illustration, Outline
+art and Poster, took 1% longer over all, each between 9% faster and 15% slower,
+the spread of repeat runs. At 3200 px (two runs each), a halftone of 8 px dots
+through a JPEG in Logo 69.0 and 67.5 s → 68.4 and 68.5, one of 12 px dots in
+Illustration 59.6 and 57.4 → 60.9 and 57.5, the stripes 4.2 → 4.4; peak memory
+the same within the noise (1.3 to 1.5 GB for the 8 px halftone either way,
+1.1 GB for the 12 px one).
+Those halftones wait up to 4 s at a time in finding regions, before and
+after: that is not this, and is left for another issue.
 
 **Small marks kept by how they stand out, and the clean-up in source pixels (10 December 2026, #362, #354).**
 On the `score:detail` card, three clean-up steps lost most of what was lost at

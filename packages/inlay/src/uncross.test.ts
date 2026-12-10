@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { line, type Cubic } from './fit'
 import type { Pt } from './path'
-import { crossings, splice } from './uncross'
+import { finish } from './pause'
+import { crossings, crossingSteps, Crossings, splice } from './uncross'
 
 const P = (x: number, y: number): Pt => ({ x, y })
 /** A polyline as lines. */
@@ -31,6 +32,23 @@ describe('crossings', () => {
   it('with `only`, just the crossings those chains are in', () => {
     const chains = [poly(P(0, 0), P(10, 10)), poly(P(0, 10), P(10, 0)), poly(P(20, 0), P(30, 10)), poly(P(20, 10), P(30, 0))]
     expect([...crossings(chains, new Set([2])).keys()].sort()).toEqual([2, 3])
+  })
+})
+
+describe('Crossings, kept between rounds', () => {
+  it('a chain set again leaves its old curves behind, and a round looks only where chains changed', () => {
+    const grid = new Crossings(3000, 3000)
+    const chains = [poly(P(0, 0), P(3000, 3000)), poly(P(0, 3000), P(3000, 0)), poly(P(10, 0), P(20, 10))]
+    chains.forEach((c, k) => grid.set(k, c))
+    expect([...finish(crossingSteps(grid)).keys()].sort()).toEqual([0, 1])
+    // Chain 2 moved across chain 0: found from chain 2 alone.
+    grid.set(2, poly(P(10, 0), P(0, 10)))
+    expect([...finish(crossingSteps(grid, new Set([2]))).keys()].sort()).toEqual([0, 2])
+    // Chain 1 moved off chain 0: the crossing it was in is gone.
+    grid.set(1, poly(P(0, 3000), P(100, 2990)))
+    expect([...finish(crossingSteps(grid)).keys()].sort()).toEqual([0, 2])
+    // A long diagonal is in the cells along it (a few thousand), not every cell of its box (562,500).
+    expect(grid.cellLists(new Set([0])).length).toBeLessThan(4000)
   })
 })
 

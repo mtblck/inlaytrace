@@ -87,3 +87,39 @@ describe('pauses without setImmediate, as in a browser', () => {
     await expect(run).rejects.toThrow()
   })
 })
+
+// #375: chains that cross are fitted again in rounds after the fit, each round looking for crossings over the whole
+// trace; it ran without a pause, 4 s at a time on 60 diagonal stripes at 3200 px (a straight line was entered in
+// every grid cell of its box).
+describe('pauses while fitting crossed chains again (#375)', () => {
+  // Sixty stripes across a 3200 px square, at 45°, their edges anti-aliased.
+  const side = 3200
+  const period = (2 * side) / 60
+  const data = new Uint8Array(side * side * 4)
+  for (let y = 0; y < side; y++)
+    for (let x = 0; x < side; x++) {
+      let blue = 0
+      for (let s = 0; s < 4; s++) for (let t = 0; t < 4; t++) if (Math.floor((x + (s + 0.5) / 4 + y + (t + 0.5) / 4) / period) % 2) blue++
+      const a = blue / 16
+      data.set([Math.round(242 * (1 - a) + 42 * a), Math.round(193 * (1 - a) + 111 * a), Math.round(78 * (1 - a) + 151 * a), 255], (y * side + x) * 4)
+    }
+  const img: ImageLike = { data, width: side, height: side }
+
+  it('Logo at 3200 px: no long wait in the fit, and the same bytes as trace', async () => {
+    let last = performance.now()
+    let stage = ''
+    let longest = 0
+    const r = await traceAsync(img, {
+      preset: 'logo',
+      onProgress: (s) => {
+        const now = performance.now()
+        if (stage === 'fit' || s.stage === 'fit') longest = Math.max(longest, now - last)
+        last = now
+        stage = s.stage
+      },
+    })
+    expect(toSvg(r)).toBe(toSvg(trace(img, { preset: 'logo' })))
+    // 0.3 s on a laptop before #375, 4.6 s with its first rounds; now a few ms.
+    expect(longest).toBeLessThan(500)
+  }, 60_000)
+})

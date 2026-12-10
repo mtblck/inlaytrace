@@ -75,6 +75,34 @@ function photo(file: string, width: number): ImageLike {
   return { data: out, width, height }
 }
 
+/**
+ * A JPEG file enlarged to `width` px by bilinear interpolation, as a canvas draws it. Averaging (above) enlarges by
+ * repeating pixels, which keeps every edge on the pixel grid.
+ */
+function enlarged(file: string, width: number): ImageLike {
+  const src = jpeg.decode(readFileSync(file), { useTArray: true, formatAsRGBA: true })
+  const height = Math.round((src.height * width) / src.width)
+  const out = new Uint8Array(width * height * 4)
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const fx = Math.min(src.width - 1, Math.max(0, ((x + 0.5) * src.width) / width - 0.5))
+      const fy = Math.min(src.height - 1, Math.max(0, ((y + 0.5) * src.height) / height - 0.5))
+      const x0 = Math.floor(fx)
+      const y0 = Math.floor(fy)
+      const x1 = Math.min(src.width - 1, x0 + 1)
+      const y1 = Math.min(src.height - 1, y0 + 1)
+      const tx = fx - x0
+      const ty = fy - y0
+      const o = (y * width + x) * 4
+      for (let c = 0; c < 3; c++) {
+        const at = (u: number, v: number) => src.data[(v * src.width + u) * 4 + c]
+        out[o + c] = Math.round((at(x0, y0) * (1 - tx) + at(x1, y0) * tx) * (1 - ty) + (at(x0, y1) * (1 - tx) + at(x1, y1) * tx) * ty)
+      }
+      out[o + 3] = 255
+    }
+  return { data: out, width, height }
+}
+
 const SLOW = !!process.env.INLAY_SLOW
 
 const fixtures = readdirSync(FIXTURES)
@@ -322,6 +350,18 @@ describe('coverage and overlap', () => {
       }
     }, 30_000)
   })
+
+  // #375: chains drawn as their pixels, the last resort where they cross, still crossed where a junction had been
+  // moved off its pixel corner: chelsea enlarged smoothly to 640 px overlapped by 12 px² in Illustration.
+  it.each(['logo', 'illustration'] as PresetName[])('chelsea enlarged smoothly, %s: no overlap, nested or tiled', (preset) => {
+    const img = enlarged(join(FIXTURES, 'photos/chelsea.jpg'), 640)
+    const nested = coverage(trace(img, { preset }))
+    expect(nested.gapAt).toEqual([])
+    expectNested(nested)
+    const tiled = coverage(trace(img, { preset, wholeBackground: false }))
+    expect(tiled.gapAt).toEqual([])
+    expectTiled(tiled)
+  }, 30_000)
 
   // A thin line's color merged away stays merged: the line pass must not draw it again over the pixels you merged,
   // in that color or in one it measures anew. Merges that empty the trace of the line's colors, as on main.

@@ -12,6 +12,7 @@
 import { line, pointAt, type Cubic } from './fit'
 import { pushAll } from './bulk'
 import type { Pt } from './path'
+import { EVERY, finish, type Pauses } from './pause'
 
 /** Grid cell for finding segments near each other, in px. */
 const CELL = 4
@@ -20,81 +21,197 @@ const hypot = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y)
 /** A cubic's length along its handles: its own length or a little over. */
 const handles = (c: Cubic) => hypot(c[0], c[1]) + hypot(c[1], c[2]) + hypot(c[2], c[3])
 
-/** A chain's fitted curves as a polyline, about half a pixel a segment along curves. */
-function flatten(cubics: Cubic[]): number[] {
-  const out: number[] = []
-  if (!cubics.length) return out
-  out.push(cubics[0][0].x, cubics[0][0].y)
-  for (const c of cubics) {
-    const e = c[3]
+/** A chain's fitted curves as a polyline, x and y, about half a pixel a segment along curves. */
+function flatten(cubics: Cubic[]): Float64Array {
+  if (!cubics.length) return new Float64Array(0)
+  // A line (handles on its chord) is one segment; a curve one per half pixel of length.
+  const steps = cubics.map((c) => {
     const len = handles(c)
-    // A line (handles on its chord) is one segment; a curve one per half pixel of length.
-    const k = len - hypot(c[0], e) < 1e-6 ? 1 : Math.min(128, Math.max(2, Math.ceil(len * 2)))
+    return len - hypot(c[0], c[3]) < 1e-6 ? 1 : Math.min(128, Math.max(2, Math.ceil(len * 2)))
+  })
+  let n = 1
+  for (const k of steps) n += k
+  const out = new Float64Array(2 * n)
+  out[0] = cubics[0][0].x
+  out[1] = cubics[0][0].y
+  let o = 2
+  cubics.forEach(([p0, p1, p2, p3], i) => {
+    const k = steps[i]
+    // pointAt's sums, in its order, without its objects: this runs over every curve of a 3200 px trace.
     for (let j = 1; j < k; j++) {
-      const p = pointAt(c, j / k)
-      out.push(p.x, p.y)
+      const t = j / k
+      const u = 1 - t
+      const b0 = u ** 3
+      const b1 = 3 * t * u ** 2
+      const b2 = 3 * t * t * u
+      const b3 = t ** 3
+      out[o++] = p0.x * b0 + p1.x * b1 + (p2.x * b2 + p3.x * b3)
+      out[o++] = p0.y * b0 + p1.y * b1 + (p2.y * b2 + p3.y * b3)
     }
-    out.push(e.x, e.y)
-  }
+    out[o++] = p3.x
+    out[o++] = p3.y
+  })
   return out
 }
 
 /**
- * The chains (indices into `chains`) whose curves cross another chain's or their own, each with where. Chains meet
- * only at their ends (junctions): touching there is not crossing. With `only`, just crossings that one of those is in.
+ * The chains' segments by the grid cells they pass through, kept as chains are fitted again, so each round looks
+ * only where something changed. A segment is entered in the cells of each CELL px piece of it: a long straight
+ * line by the cells along it, not every cell of its box (a diagonal stripe across 3200 px was 640,000 of them).
+ * A cell holds each chain's segments in it as runs, a few numbers for the eight or so half-pixel segments of a
+ * curve that pass through.
  */
-export function crossings(chains: (Cubic[] | undefined)[], only?: Set<number>): Map<number, Pt[]> {
-  const lines = chains.map((c) => (c ? flatten(c) : []))
-  // Every segment by the cells its box touches.
-  const cells = new Map<number, number[]>()
-  const KEY = 1 << 16
-  const OFF = 1 << 12
-  lines.forEach((xy, k) => {
+export class Crossings {
+  /** Each chain's polyline, x and y. */
+  private lines: Float64Array[] = []
+  /** Each chain's version: a cell keeps a run of a chain's segments as (chain, first, last, version), and an older one is gone. */
+  private version: number[] = []
+  /** The cells each chain is in. */
+  private cellsOf: number[][] = []
+  private cells: (number[] | undefined)[]
+  private cols: number
+  private rows: number
+
+  /** For a trace `w` × `h` px. Curves a little outside it are in the cells along its edge. */
+  constructor(w: number, h: number) {
+    this.cols = Math.floor(w / CELL) + 3
+    this.rows = Math.floor(h / CELL) + 3
+    this.cells = new Array(this.cols * this.rows)
+  }
+
+  /** Chain k's curves, replacing any it had. */
+  set(k: number, cubics: Cubic[] | undefined): void {
+    const v = (this.version[k] = (this.version[k] ?? 0) + 1)
+    const xy = cubics ? flatten(cubics) : new Float64Array(0)
+    this.lines[k] = xy
+    const keys: number[] = []
+    const { cells, cols, rows } = this
+    const col = (x: number) => Math.min(cols - 1, Math.max(0, Math.floor(x / CELL) + 1))
+    const row = (y: number) => Math.min(rows - 1, Math.max(0, Math.floor(y / CELL) + 1))
     for (let s = 0; s + 3 < xy.length; s += 2) {
-      const x0 = Math.floor(Math.min(xy[s], xy[s + 2]) / CELL)
-      const x1 = Math.floor(Math.max(xy[s], xy[s + 2]) / CELL)
-      const y0 = Math.floor(Math.min(xy[s + 1], xy[s + 3]) / CELL)
-      const y1 = Math.floor(Math.max(xy[s + 1], xy[s + 3]) / CELL)
-      for (let y = y0; y <= y1; y++)
-        for (let x = x0; x <= x1; x++) {
-          const key = (y + OFF) * KEY + (x + OFF)
-          const list = cells.get(key)
-          if (list) list.push(k, s)
-          else cells.set(key, [k, s])
+      const x0 = xy[s]
+      const y0 = xy[s + 1]
+      const dx = xy[s + 2] - x0
+      const dy = xy[s + 3] - y0
+      const pieces = Math.max(1, Math.ceil(Math.hypot(dx, dy) / CELL))
+      for (let i = 0; i < pieces; i++) {
+        const ax = x0 + (dx * i) / pieces
+        const ay = y0 + (dy * i) / pieces
+        const bx = i + 1 === pieces ? xy[s + 2] : x0 + (dx * (i + 1)) / pieces
+        const by = i + 1 === pieces ? xy[s + 3] : y0 + (dy * (i + 1)) / pieces
+        const cx1 = col(Math.max(ax, bx))
+        const cy1 = row(Math.max(ay, by))
+        for (let y = row(Math.min(ay, by)); y <= cy1; y++)
+          for (let x = col(Math.min(ax, bx)); x <= cx1; x++) {
+            const key = y * cols + x
+            const list = cells[key]
+            if (!list) {
+              cells[key] = [k, s, s, v]
+              keys.push(key)
+              continue
+            }
+            const n = list.length
+            if (list[n - 4] === k && list[n - 1] === v) {
+              // The run of this chain's segments here goes on (or its last segment's previous piece was here).
+              if (list[n - 2] >= s - 2) {
+                list[n - 2] = s
+                continue
+              }
+            } else keys.push(key)
+            list.push(k, s, s, v)
+          }
+      }
+    }
+    this.cellsOf[k] = keys
+  }
+
+  /** The cells to look in: every one, or those the chains in `only` are in. */
+  cellLists(only?: Set<number>): number[][] {
+    if (!only) return this.cells.filter((list) => list !== undefined)
+    const keys = new Set<number>()
+    for (const k of only) for (const key of this.cellsOf[k] ?? []) keys.add(key)
+    return [...keys].map((key) => this.cells[key]!)
+  }
+
+  /**
+   * Tests the segments in `lists[from]` on against each other, for about EVERY pairs, adding crossings to `found`
+   * (with `only`, those one of its chains is in); where it stopped. A plain function (see pause.ts).
+   */
+  test(lists: number[][], from: number, only: Set<number> | undefined, found: Map<number, Pt[]>): number {
+    const { lines, version } = this
+    let budget = EVERY + 1
+    let i = from
+    for (; i < lists.length && budget > 0; i++) {
+      const list = lists[i]
+      // Drop runs of curves fitted again since.
+      let n = 0
+      for (let e = 0; e < list.length; e += 4)
+        if (version[list[e]] === list[e + 3]) {
+          list[n++] = list[e]
+          list[n++] = list[e + 1]
+          list[n++] = list[e + 2]
+          list[n++] = list[e + 3]
+        }
+      list.length = n
+      budget--
+      for (let p = 0; p < n; p += 4)
+        for (let q = p; q < n; q += 4) {
+          const ka = list[p]
+          const kb = list[q]
+          if (only && !only.has(ka) && !only.has(kb)) continue
+          const a = lines[ka]
+          const b = lines[kb]
+          for (let sa = list[p + 1]; sa <= list[p + 2]; sa += 2)
+            for (let sb = q === p ? sa + 2 : list[q + 1]; sb <= list[q + 2]; sb += 2) {
+              budget--
+              if (ka === kb) {
+                // A segment and its neighbors share a point; so do a loop's first and last.
+                if (Math.abs(sa - sb) <= 2) continue
+                const last = a.length - 4
+                const loop = a[0] === a[last + 2] && a[1] === a[last + 3]
+                if (loop && ((sa === 0 && sb === last) || (sb === 0 && sa === last))) continue
+              }
+              const t = cross(a[sa], a[sa + 1], a[sa + 2], a[sa + 3], b[sb], b[sb + 1], b[sb + 2], b[sb + 3])
+              if (t < 0) continue
+              const at = { x: a[sa] + t * (a[sa + 2] - a[sa]), y: a[sa + 1] + t * (a[sa + 3] - a[sa + 1]) }
+              add(found, ka, at)
+              add(found, kb, at)
+            }
         }
     }
-  })
-  const found = new Map<number, Pt[]>()
-  const add = (k: number, p: Pt) => {
-    const list = found.get(k)
-    if (!list) found.set(k, [p])
-    // Where one crossing's segments are found again in another cell, or a few segments on.
-    else if (list.every((q) => Math.abs(q.x - p.x) + Math.abs(q.y - p.y) > 1)) list.push(p)
+    return i
   }
-  for (const list of cells.values())
-    for (let i = 0; i < list.length; i += 2)
-      for (let j = i + 2; j < list.length; j += 2) {
-        const ka = list[i]
-        const kb = list[j]
-        if (only && !only.has(ka) && !only.has(kb)) continue
-        const a = lines[ka]
-        const b = lines[kb]
-        const sa = list[i + 1]
-        const sb = list[j + 1]
-        if (ka === kb) {
-          // A segment and its neighbors share a point; so do a loop's first and last.
-          if (Math.abs(sa - sb) <= 2) continue
-          const last = a.length - 4
-          const loop = a[0] === a[last + 2] && a[1] === a[last + 3]
-          if (loop && ((sa === 0 && sb === last) || (sb === 0 && sa === last))) continue
-        }
-        const t = cross(a[sa], a[sa + 1], a[sa + 2], a[sa + 3], b[sb], b[sb + 1], b[sb + 2], b[sb + 3])
-        if (t < 0) continue
-        const at = { x: a[sa] + t * (a[sa + 2] - a[sa]), y: a[sa + 1] + t * (a[sa + 3] - a[sa + 1]) }
-        add(ka, at)
-        add(kb, at)
-      }
+}
+
+function add(found: Map<number, Pt[]>, k: number, p: Pt) {
+  const list = found.get(k)
+  if (!list) found.set(k, [p])
+  // Where one crossing's segments are found again in another cell, or a few segments on.
+  else if (list.every((q) => Math.abs(q.x - p.x) + Math.abs(q.y - p.y) > 1)) list.push(p)
+}
+
+/**
+ * The chains whose curves cross another chain's or their own, each with where, pausing as it goes. Chains meet
+ * only at their ends (junctions): touching there is not crossing. With `only`, just crossings that one of those is in.
+ */
+export function* crossingSteps(grid: Crossings, only?: Set<number>): Pauses<Map<number, Pt[]>> {
+  const lists = grid.cellLists(only)
+  const found = new Map<number, Pt[]>()
+  for (let i = 0; i < lists.length; ) {
+    i = grid.test(lists, i, only, found)
+    yield
+  }
   return found
+}
+
+/** The chains (indices into `chains`) whose curves cross, each with where, at once: see crossingSteps. */
+export function crossings(chains: (Cubic[] | undefined)[], only?: Set<number>): Map<number, Pt[]> {
+  let w = 0
+  let h = 0
+  for (const c of chains ?? []) for (const q of c ?? []) for (const p of q) [w, h] = [Math.max(w, p.x), Math.max(h, p.y)]
+  const grid = new Crossings(w, h)
+  chains.forEach((c, k) => grid.set(k, c))
+  return finish(crossingSteps(grid, only))
 }
 
 /**
