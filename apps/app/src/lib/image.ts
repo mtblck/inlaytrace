@@ -52,10 +52,13 @@ export const FINE_EDGE = 3200
 /** The long edge fine detail raises the trace's size cap to (never lowers it: pixel art's is higher). */
 export const fineCap = (maxEdge: number) => Math.max(maxEdge, FINE_EDGE)
 
-/** Whether fine detail would enlarge this image: 512 px or more, with room under the raised size cap. */
+/**
+ * Whether fine detail changes how this image is traced: 512 px or more, and either room under the raised
+ * size cap to enlarge it, or a cap fine detail raises (a 4000 px photo traces at 3200 px with it, 2048 without).
+ */
 export const canTraceFiner = (source: Source, maxEdge: number) => {
   const long = Math.max(source.bitmap.width, source.bitmap.height)
-  return long >= UPSCALE_BELOW && long < fineCap(maxEdge)
+  return long >= UPSCALE_BELOW && (long < fineCap(maxEdge) || maxEdge < FINE_EDGE)
 }
 
 export const ACCEPTED = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp', 'image/svg+xml']

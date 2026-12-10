@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coverColours, inColor, traceScale } from './image'
+import { canTraceFiner, coverColours, inColor, traceScale, type Source } from './image'
 
 /** A 96 × 96 image from a colour per pixel. */
 function image(colour: (x: number, y: number) => [number, number, number]) {
@@ -74,5 +74,25 @@ describe('traceScale', () => {
     // Pixel art's 4096 px cap stays where it is.
     expect(traceScale(4096, 4096, true, true)).toBe(1)
     expect(traceScale(5000, 4096, true, true)).toBe(0.8192)
+  })
+})
+
+describe('canTraceFiner', () => {
+  const sized = (long: number) => ({ bitmap: { width: long, height: Math.round(long * 0.75) } }) as unknown as Source
+
+  it('offers fine detail wherever it changes the trace', () => {
+    expect(canTraceFiner(sized(511), 2048)).toBe(false) // enlarged anyway
+    expect(canTraceFiner(sized(512), 2048)).toBe(true)
+    expect(canTraceFiner(sized(2048), 2048)).toBe(true)
+    // Past the raised cap it still matters: 3200 px with it, 2048 without.
+    expect(canTraceFiner(sized(3200), 2048)).toBe(true)
+    expect(canTraceFiner(sized(4000), 2048)).toBe(true)
+    expect(traceScale(4000, 2048, true, true)).not.toBe(traceScale(4000, 2048, true, false))
+  })
+
+  it('not past a cap fine detail doesn’t raise (pixel art’s 4096 px)', () => {
+    expect(canTraceFiner(sized(3000), 4096)).toBe(true)
+    expect(canTraceFiner(sized(4096), 4096)).toBe(false)
+    expect(canTraceFiner(sized(5000), 4096)).toBe(false)
   })
 })
