@@ -288,7 +288,11 @@ export function* ownShadeSteps(labels: Int32Array, rgba: ArrayLike<number>, w: n
         if (d < best) (best = d), (to[c] = t)
       }
     }
-    for (let i = 0; i < n; i++) if (comp[i] !== VOID && to[comp[i]] >= 0) labels[i] = to[comp[i]]
+    let moved = false
+    for (let i = 0; i < n; i++)
+      if (comp[i] !== VOID && to[comp[i]] >= 0 && labels[i] !== to[comp[i]]) (labels[i] = to[comp[i]]), (moved = true)
+    // A shade can take a color the palette has already: no color added, but labels moved (#388 review).
+    if (moved) regions.changed()
     return colors.length - before
   }
 }

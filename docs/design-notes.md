@@ -2560,10 +2560,13 @@ The label passes run only in palette mode and not on pixel art. Each pass
 keeps its pauses (`traceAsync` reports the same steps) and its place for the
 stage hook (`score:detail`).
 
-`components()` is 6–18% of a trace (#372), and passes found the same regions
+`components()` is 6–18% of a trace (#361), and passes found the same regions
 again. They are now kept in a `RegionMap` until a pass changes a label, and a
 pass says whether it did (`mergeSpecks`, `keepGlints`, `mergeSlivers`,
-`joinSameShade`, `settleEdges`, `faintStrokes` and `ownShades` return it). So a
+`joinSameShade`, `settleEdges` and `faintStrokes` return it; `ownShades` returns
+the colors it added, and when it moved labels into a color the palette had already,
+adding none, tells the regions itself). `passes.test.ts` checks every read against
+regions found afresh. So a
 pass that changed nothing hands its regions on: the last round of `mergeSpecks`
 to `mergeSlivers`, `joinSameShade` to the regions stage, and the regions
 stage's to `faintStrokes` and `ownShades`. On the fixtures at 640 px (clean and

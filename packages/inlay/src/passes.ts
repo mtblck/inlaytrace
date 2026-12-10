@@ -154,7 +154,7 @@ const SETTLE: readonly Pass<Labelled>[] = [
   {
     name: 'splitFringes',
     when: ({ clean, exact }) => clean && !exact,
-    needs: 'A JPEG; the shades settled, so a blend between two fills is the third color it was labelled.',
+    needs: 'A JPEG; the shades settled, so a blend between two fills is the third color it was labeled.',
     leaves: 'Each such blend pixel given to the fill it is as bright as.',
     steps: ({ labels, rgba, w, h, colors, drawn, o }) => splitFringes(labels, rgba, w, h, colors, drawn, o.lines),
     pause: 0.9,
@@ -169,7 +169,7 @@ const CLEAN: readonly Pass<Trace>[] = [
     // Not in a JPEG, whose corner blends are as much its noise as a line's: there it cost the benchmark's badge 0.04 points.
     when: ({ marks, exact }) => !!marks && exact,
     needs: 'An image saved without loss.',
-    leaves: "A line labelled as dashes joined up, so the passes after it don't clean it away dash by dash.",
+    leaves: "A line labeled as dashes joined up, so the passes after it don't clean it away dash by dash.",
     run: ({ labels, w, h, rgba, colors, drawn, sizes }) => joinDashes(labels, w, h, rgba, colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null)), sizes),
   },
   {
@@ -367,6 +367,7 @@ const REGIONS: readonly Pass<Trace>[] = [
     *steps(t) {
       const { labels, rgba, w, h, colors, drawn, o, gradientOf, faintPx, mergedFrom, regions } = t
       const first = colors.length
+      // It tells `regions` itself when it moved labels without adding a color.
       if (!(yield* ownShadeSteps(labels, rgba, w, h, colors, drawn, o.shades!, (l) => gradientOf.has(l), faintPx, mergedFrom, regions))) return false
       // A merge you made of one of the new colors, which the palette did not have when merges were applied.
       if (o.mode === 'palette' && o.merge) {
