@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import jpeg from 'jpeg-js'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { detectSymmetry, detectSymmetryAsync, toSvg, trace, traceAsync, type ImageLike, type TraceStage } from './index'
 
 /** A photo (600 × 400), as decoded. */
@@ -53,5 +53,36 @@ describe('pauses inside long stages (#371)', () => {
     const run = detectSymmetryAsync(img.data, img.width, img.height, { signal: controller.signal })
     setImmediate(() => controller.abort())
     await expect(run).rejects.toMatchObject({ name: 'AbortError' })
+  })
+})
+
+// Node takes setImmediate; a browser's worker has none and pauses with a message to itself, or failing that a timer.
+describe('pauses without setImmediate, as in a browser', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const side = 160
+  const data = new Uint8Array(side * side * 4)
+  for (let i = 0; i < side * side; i++) {
+    const x = i % side
+    const y = Math.floor(i / side)
+    const ink = (x - 80) ** 2 + (y - 80) ** 2 < 50 ** 2 || (x + y) % 23 < 2
+    data.set(ink ? [30, 60, 140, 255] : [250, 248, 240, 255], i * 4)
+  }
+  const img: ImageLike = { data, width: side, height: side }
+  const expected = toSvg(trace(img, { preset: 'illustration' }))
+
+  it.each([
+    ['a message to itself', { setImmediate: undefined }],
+    ['a timer', { setImmediate: undefined, MessageChannel: undefined }],
+  ] as const)('with %s: traces to the same bytes, and stops when aborted', async (_, stubs) => {
+    for (const [name, value] of Object.entries(stubs)) vi.stubGlobal(name, value)
+    expect(globalThis.setImmediate).toBeUndefined()
+    expect(toSvg(await traceAsync(img, { preset: 'illustration' }))).toBe(expected)
+    const stop = new AbortController()
+    stop.abort()
+    await expect(traceAsync(img, { preset: 'illustration', signal: stop.signal })).rejects.toThrow()
+    // Aborted part way: the first pause after the abort stops it.
+    const later = new AbortController()
+    const run = traceAsync(img, { preset: 'illustration', signal: later.signal, onProgress: () => later.abort() })
+    await expect(run).rejects.toThrow()
   })
 })
