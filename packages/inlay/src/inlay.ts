@@ -278,15 +278,13 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   // (judged before merged inks and lines relabel pixels) is read exactly; a JPEG more warily (see `edgePoints`).
   const clean = o.mode === 'palette' && !o.pixels && !o.photo
   const exact = clean && lossless(rgba, labels, w, h, colors, o.scale)
-  // The label each merged pixel had, for `ownShades`.
+  // The label each merged pixel had, for `ownShades` and the thin lines.
   let mergedFrom: Int32Array | null = null
   if (o.mode === 'palette' && o.merge) {
-    const was = o.shades ? Int32Array.from(labels) : null
+    const was = Int32Array.from(labels)
     mergeLabels(labels, colors, o.merge)
-    if (was) {
-      for (let i = 0; i < was.length; i++) if (was[i] === labels[i]) was[i] = -1
-      if (was.some((l) => l >= 0)) mergedFrom = was
-    }
+    for (let i = 0; i < was.length; i++) if (was[i] === labels[i]) was[i] = -1
+    if (was.some((l) => l >= 0)) mergedFrom = was
   }
   stage('label', labels, colors)
   if (o.mode === 'palette' && !o.pixels) {
@@ -396,8 +394,23 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   // Not in an image enlarged past THIN_MOST: see there.
   let thin: ThinLine[] = []
   if (clean && !o.strokes && o.faint !== false && (o.scale ?? 1) <= THIN_MOST) {
+    const before = mergedFrom && labels.slice()
     thin = yield* within('regions', 0.55, thinLineSteps(labels, o.given ?? rgba, w, h, colors, drawn, { exact: exact && !o.given, scale: o.scale, skip: (l) => gradientOf.has(l), faint: faintPx }))
-    if (thin.length) ({ comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l]))
+    const found = thin.length > 0
+    if (found && o.merge) {
+      // Merged as you asked. A line drawn over pixels whose color you merged away is that color again, measured
+      // anew: it stays merged. A line in a color you merged goes where that color went.
+      if (mergedFrom && before)
+        thin = thin.filter((line) => {
+          let away = 0
+          for (const i of line.pixels) if (mergedFrom[i] >= 0) away++
+          if (away * 2 <= line.pixels.length) return true
+          for (const i of line.pixels) labels[i] = before[i]
+          return false
+        })
+      mergeLabels(labels, colors, o.merge)
+    }
+    if (found) ({ comp, compLabel, compArea } = components(labels, w, h, (l) => drawn[l]))
   }
   yield { stage: 'regions', done: 0.6 }
   // Each shape in its own measured color, where the palette's nearest is off (see `ownShades`).

@@ -324,6 +324,22 @@ describe('coverage and overlap', () => {
     }, 30_000)
   })
 
+  // A thin line's color merged away stays merged: the line pass must not draw it again over the pixels you merged,
+  // in that color or in one it measures anew. Merges that empty the trace of the line's colors, as on main.
+  it.each([
+    ['#e0201c', 0.5],
+    ['#e0201c', 0.8],
+    ['#20a040', 0.5],
+    ['#20a040', 0.6],
+  ] as const)('hairline %s %d px: merged into the paper, gone', (color, width) => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#f4ecd8"/><rect x="70" y="70" width="40" height="40" fill="#2b4c9a"/><path d="M5 10L60 30M10 50Q30 30 55 60" stroke="${color}" stroke-width="${width}" fill="none"/></svg>`
+    const img = render(svg, 120)
+    const fills = (o: TraceOptions = {}) => [...new Set(trace(img, { preset: 'logo', ...o }).paths.map((p) => p.fill))]
+    const extra = fills().filter((f) => f !== '#f4ecd8' && f !== '#2b4c9a')
+    expect(extra.length).toBeGreaterThan(0)
+    expect(fills({ merge: Object.fromEntries(extra.map((f) => [f, '#f4ecd8'])) }).sort()).toEqual(['#2b4c9a', '#f4ecd8'])
+  })
+
   // The checker itself: a gap, an overlap and a partial overlap are each seen, and a shape on another counts as nested.
   it('sees gaps and overlaps', () => {
     const at = (d: string[]) => coverage({ width: 10, height: 10, paths: d.map((d) => ({ d, fill: '#000000' })) })
