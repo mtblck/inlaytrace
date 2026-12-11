@@ -22,7 +22,23 @@ import { multiply, parseTransform, type Matrix } from './doc'
 import { areasOf } from './apart'
 import { checkGradient, meanOf, moveGradient, normalizeHex, type Gradient, type Trace, type TracedPath } from './svg'
 
-export type SvgImport = { trace: Trace; notes: string[] }
+/**
+ * `outside`: how many shapes lie wholly outside the artboard (the viewBox),
+ * so the file never showed them; `outsideChoice` what was done with them.
+ * `grown`: when the artboard grew to take them in, the file's own artboard
+ * within the new one (where the original's picture is drawn). `size`: the file's own
+ * physical width (its root width had a unit), for the export to keep.
+ */
+export type SvgImport = {
+  trace: Trace
+  notes: string[]
+  outside: number
+  outsideChoice?: OutsideChoice
+  grown?: { x: number; y: number; width: number; height: number }
+  size?: { width: number; unit: 'mm' | 'in' | 'pt' }
+}
+/** Shapes outside the artboard: left out, or kept with the artboard grown round everything. */
+export type OutsideChoice = 'delete' | 'keep'
 
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0]
 /** CSS pixels per unit. */
@@ -36,7 +52,7 @@ const UNSUPPORTED: Record<string, string> = { text: 'text', image: 'image', use:
 
 type Paint = { fill: string; stroke: string; strokeWidth: string; fillRule: string; display: string; visibility: string }
 
-export function importSvg(text: string): SvgImport {
+export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImport {
   const doc = new DOMParser().parseFromString(text, 'image/svg+xml')
   const root = doc.documentElement
   if (root.nodeName !== 'svg' || doc.getElementsByTagName('parsererror').length) throw new Error('That file isn’t an SVG this can read.')
@@ -116,8 +132,71 @@ export function importSvg(text: string): SvgImport {
   }
   walk(root, origin, inherit)
 
+  // Shapes wholly off the artboard (a designer's spare parts, kept clipped out of sight).
+  const boxes = paths.map(boxOfPath)
+  const off = (b: Box | null) => !!b && (b.x >= width || b.y >= height || b.x + b.w <= 0 || b.y + b.h <= 0)
+  const outside = boxes.filter(off).length
+  const artboardWidth = width
+  const artboardHeight = height
+  let kept = paths
+  let grown: SvgImport['grown']
+  if (outside && outsideChoice === 'delete') kept = paths.filter((_, i) => !off(boxes[i]))
+  if (outside && outsideChoice === 'keep') {
+    // The artboard grows to the box round it and every shape.
+    let [ux0, uy0, ux1, uy1] = [0, 0, width, height]
+    for (const b of boxes) {
+      if (!b) continue
+      ux0 = Math.min(ux0, b.x)
+      uy0 = Math.min(uy0, b.y)
+      ux1 = Math.max(ux1, b.x + b.w)
+      uy1 = Math.max(uy1, b.y + b.h)
+    }
+    const round = (v: number) => Math.round(v * 1000) / 1000
+    const dx = round(-ux0)
+    const dy = round(-uy0)
+    if (dx || dy) kept = paths.map((p) => moveBy(p, dx, dy))
+    grown = { x: dx, y: dy, width, height }
+    width = Math.ceil((ux1 - ux0) * 1000) / 1000
+    height = Math.ceil((uy1 - uy0) * 1000) / 1000
+  }
+
+  // A physical width (3.5in, 100mm) the export keeps; px or none leaves the export in px.
+  const w = /^([\d.]+)\s*(mm|cm|in|pt|pc)$/.exec((root.getAttribute('width') ?? '').trim())
+  let size: SvgImport['size']
+  // Only when the height agrees: the export's height follows the drawing's proportions.
+  const tall = length(root.getAttribute('height'))
+  const agrees = !Number.isFinite(tall) || !root.getAttribute('height') || Math.abs(length(root.getAttribute('width')) / tall - artboardWidth / artboardHeight) < 0.01 * (artboardWidth / artboardHeight)
+  if (w && Number(w[1]) > 0 && agrees) {
+    // Grown, the same scale: the wider artboard is that much wider on paper too.
+    const n = (Number(w[1]) * width) / artboardWidth
+    const [value, unit] = w[2] === 'cm' ? [n * 10, 'mm' as const] : w[2] === 'pc' ? [n * 12, 'pt' as const] : [n, w[2] as 'mm' | 'in' | 'pt']
+    size = { width: value, unit }
+  }
+
   const notes = [...counts].map(([what, n]) => (n > 1 ? `${n} × ${what}` : what))
-  return { trace: { width: Math.round(width * 1000) / 1000, height: Math.round(height * 1000) / 1000, paths }, notes }
+  return {
+    trace: { width: Math.round(width * 1000) / 1000, height: Math.round(height * 1000) / 1000, paths: kept },
+    notes,
+    outside,
+    ...(outside && outsideChoice ? { outsideChoice } : {}),
+    ...(grown ? { grown } : {}),
+    ...(size ? { size } : {}),
+  }
+}
+
+/** The box a path covers: a stroke's half width included. */
+function boxOfPath(p: TracedPath): Box | null {
+  const b = boxOf(parsePath(p.d))
+  if (!b || !p.stroke) return b
+  const r = p.stroke / 2
+  return { x: b.x - r, y: b.y - r, w: b.w + 2 * r, h: b.h + 2 * r }
+}
+
+/** A path, and its gradient, moved by (dx, dy). */
+function moveBy(p: TracedPath, dx: number, dy: number): TracedPath {
+  const d = serializePath(mapPoints(parsePath(p.d), (q) => ({ x: q.x + dx, y: q.y + dy })))
+  const gradient = p.gradient ? checkGradient(bakeMatrix(moveGradient(p.gradient, [1, 0, 0, 1, dx, dy]))) : null
+  return { ...p, d, ...(gradient ? { gradient } : {}) }
 }
 
 // ---- Style -----------------------------------------------------------------------

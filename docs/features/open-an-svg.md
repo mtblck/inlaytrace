@@ -22,6 +22,14 @@ scale, reshape nodes, group, mirror, then export it like any trace.
   shape for each area, its holes kept with it, so each selects on its own.
   A path of several stroked lines opens as a line each.
 - The viewBox becomes the drawing's size, its corner moved to 0, 0.
+- Shapes wholly outside the artboard (the viewBox), which the file never
+  shows: Inlay counts them and asks. **Delete them** leaves them out;
+  **Keep and grow the artboard** brings them in, the artboard grown to the
+  box round everything and the drawing moved into it. The choice is
+  remembered when the page reloads.
+- A physical size: an SVG whose width is in inches, mm, cm, pt or pc exports
+  at that size (grown with the artboard, at the same scale), instead of in
+  pixels.
 - Linear and radial gradient fills, kept as gradients: stops borrowed from
   another gradient, bounding-box or user-space units, and every transform
   they sit under. They move with their shapes when you edit, and export to

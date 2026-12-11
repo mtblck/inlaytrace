@@ -108,7 +108,9 @@ The backing is worked out by `sticker()` in the npm package (see
 It's optimized with SVGO (`preset-default`, multipass, two decimals) in the
 background after each change. The numbers in the panel come from that
 optimized file, so they're the numbers you download. SVGO may write the
-background rectangle as a path.
+background rectangle as a path. Attributes at their default value are kept, so a
+1 px line keeps `stroke-width="1"`: some cutting software (Leonardo for Siser)
+draws a stroke without one as an outline.
 
 ## The layers zip
 

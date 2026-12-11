@@ -203,3 +203,52 @@ describe('importing gradients', () => {
     expect(out).toMatch(/fill="url\(#/)
   })
 })
+
+describe('shapes outside the artboard', () => {
+  const file = svg(
+    '<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="-40" x2="-20"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>' +
+      '<rect x="10" y="10" width="20" height="20" fill="#ff0000"/>' +
+      '<rect x="-40" y="-30" width="20" height="20" fill="url(#g)"/>' +
+      '<line x1="90" y1="120" x2="110" y2="120" stroke="#0000ff" stroke-width="4"/>' +
+      '<rect x="90" y="40" width="30" height="20" fill="#00ff00"/>',
+    'viewBox="0 0 100 100" width="2in" height="2in"',
+  )
+
+  it('counts the shapes wholly outside it, and keeps them all until asked', () => {
+    const { trace, outside, outsideChoice, grown } = importSvg(file)
+    expect(outside).toBe(2)
+    expect(trace.paths).toHaveLength(4)
+    expect([trace.width, trace.height, outsideChoice, grown]).toEqual([100, 100, undefined, undefined])
+  })
+
+  it('deletes them, leaving a shape only partly outside', () => {
+    const { trace, outsideChoice } = importSvg(file, 'delete')
+    expect(outsideChoice).toBe('delete')
+    expect(trace.paths.map((p) => p.fill)).toEqual(['#ff0000', '#00ff00'])
+    expect([trace.width, trace.height]).toEqual([100, 100])
+  })
+
+  it('keeps them, growing the artboard round everything and moving the drawing into it', () => {
+    const { trace, grown, size } = importSvg(file, 'keep')
+    // From x -40 (the gradient square) to 120 (the green box); y -30 to 122 (the blue line's half width).
+    expect(grown).toEqual({ x: 40, y: 30, width: 100, height: 100 })
+    expect([trace.width, trace.height]).toEqual([160, 152])
+    expect(nodes(trace.paths[0].d)[0]).toMatchObject({ x: 50, y: 40 })
+    // The gradient moves with its square.
+    const g = trace.paths[1].gradient!
+    if (g.type !== 'linear') throw new Error('not linear')
+    expect([g.x1, g.x2]).toEqual([0, 20])
+    // The same scale on paper: 100 units were 2 inches, so 160 are 3.2.
+    expect(size).toEqual({ width: 3.2, unit: 'in' })
+  })
+
+  it('reads the file’s physical width for the export, cm and pc in mm and pt; px or none leaves it alone', () => {
+    expect(importSvg(svg('<rect width="1" height="1"/>', 'viewBox="0 0 10 10" width="3.5in"')).size).toEqual({ width: 3.5, unit: 'in' })
+    expect(importSvg(svg('<rect width="1" height="1"/>', 'viewBox="0 0 10 10" width="5cm"')).size).toEqual({ width: 50, unit: 'mm' })
+    expect(importSvg(svg('<rect width="1" height="1"/>', 'viewBox="0 0 10 10" width="2pc"')).size).toEqual({ width: 24, unit: 'pt' })
+    expect(importSvg(svg('<rect width="1" height="1"/>', 'viewBox="0 0 10 10" width="300px"')).size).toBeUndefined()
+    expect(importSvg(svg('<rect width="1" height="1"/>', 'viewBox="0 0 10 10"')).size).toBeUndefined()
+    // A height that doesn't match the viewBox's shape: the export (height from proportions) couldn't keep both.
+    expect(importSvg(svg('<rect width="1" height="1"/>', 'viewBox="0 0 10 10" width="2in" height="1in"')).size).toBeUndefined()
+  })
+})

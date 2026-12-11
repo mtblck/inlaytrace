@@ -10,3 +10,11 @@ describe('SVGO', () => {
     expect(cli.SVGO).toEqual(SVGO)
   })
 })
+
+describe('what the export keeps', () => {
+  it('keeps stroke-width="1": cutting software that skips the default draws the line as an outline', async () => {
+    const { optimize } = await import('svgo')
+    const out = optimize('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M1 1L9 9" fill="none" stroke="#000000" stroke-width="1"/></svg>', SVGO).data
+    expect(out).toMatch(/stroke-width="1"/)
+  })
+})
