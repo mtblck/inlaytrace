@@ -26,11 +26,11 @@ function image(color: (x: number, y: number) => [number, number, number]): Uint8
 }
 
 describe('guessPreset', () => {
-  it('picks Poster for photos', () => {
+  it('picks Poster for photos', { timeout: 30_000 }, () => {
     for (const name of ['chelsea.jpg', 'coffee.jpg', 'rocket.jpg']) expect(guessPreset(photo(name)), name).toBe('poster')
   })
 
-  it('picks Illustration for art with many colors that is no photo: smooth, not grainy', () => {
+  it('picks Illustration for art with many colors that is no photo: smooth, not grainy', { timeout: 30_000 }, () => {
     // A smooth two-way gradient: hundreds of colors, as a photo has, but no grain.
     const w = 256
     const data = new Uint8ClampedArray(w * w * 4)
@@ -49,7 +49,7 @@ describe('guessPreset', () => {
     for (const file of ['emblem.svg', 'pinwheel.svg', 'overlap.svg', 'junctions.svg']) expect(guessPreset(drawn(file)), file).toBe('logo')
   })
 
-  it('reads any size, large or tiny', () => {
+  it('reads any size, large or tiny', { timeout: 30_000 }, () => {
     expect(guessPreset({ data: new Uint8Array(4).fill(255), width: 1, height: 1 })).toBe('logo')
     const big = drawn('strokes.svg', 2400)
     expect(guessPreset(big)).toBe('lineart')

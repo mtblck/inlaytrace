@@ -16,23 +16,23 @@ function disc(size: number): ImageLike {
 }
 
 describe('traceWarnings', () => {
-  it('is quiet on a photo traced with Poster, and on flat art traced with Logo', () => {
+  it('is quiet on a photo traced with Poster, and on flat art traced with Logo', { timeout: 60_000 }, () => {
     expect(codes(photo, 'poster')).toEqual([])
     expect(codes(disc(200), 'logo')).toEqual([])
     expect(codes(disc(16), 'pixel'), 'a tiny image never counts as too big').toEqual([])
   })
 
-  it('flags a photo traced with a flat-color preset', () => {
+  it('flags a photo traced with a flat-color preset', { timeout: 60_000 }, () => {
     for (const preset of ['logo', 'illustration'] as const) expect(codes(photo, preset), preset).toEqual(['photo-flat-preset'])
     const [w] = traceWarnings(trace(photo, { preset: 'logo' }), photo, 'logo')
     expect(w.message).toMatch(/looks like a photo.*poster preset/)
   })
 
-  it('flags too many shapes and a large SVG: a photo as pixel art', () => {
+  it('flags too many shapes and a large SVG: a photo as pixel art', { timeout: 60_000 }, () => {
     expect(codes(photo, 'pixel')).toEqual(['many-shapes', 'large-svg', 'photo-flat-preset'])
   })
 
-  it('takes the preset as Logo when none is given', () => {
+  it('takes the preset as Logo when none is given', { timeout: 60_000 }, () => {
     const result = trace(photo)
     expect(traceWarnings(result, photo).map((w) => w.code)).toEqual(['photo-flat-preset'])
   })

@@ -35,7 +35,7 @@ make a batch: each SVG goes into the -o folder, or beside its image.
 
   -o, --output <path>     the SVG file, or for a batch the folder for the SVGs
   -p, --preset <name>     auto, ${PRESETS.join(', ')} (default logo).
-                          auto picks poster, lineart or logo for each image
+                          auto picks poster, illustration, lineart or logo for each image
   -c, --colors <n>        at most this many colors
       --palette <list>    your own colors, comma-separated: '#111111,#e63946'
       --speckle <px>      merge regions smaller than this square
