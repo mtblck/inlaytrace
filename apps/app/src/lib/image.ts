@@ -6,6 +6,7 @@
  * scaled down before tracing. The SVG is then emitted at the traced size; it is
  * a vector, so its display size is free to change afterwards.
  */
+import { inColor, looksLikePhoto as photoPixels } from 'inlaytrace/experimental'
 import { importSvg, type SvgImport } from './svgImport'
 
 export type Source = {
@@ -170,28 +171,8 @@ export function hasDarkBackground(source: Source): boolean {
   return n > 0 && sum / n < 96
 }
 
-/** A pixel has color when its channels are more than this apart: gray ink, even scanned, stays under it. */
-const COLOR_SPREAD = 40
-/** An image is in color when at least this share of its opaque pixels have color. */
-const COLOR_SHARE = 0.03
-
-/** Whether a pixel (r, g, b) has color, by `COLOR_SPREAD`. */
-export const isColored = (r: number, g: number, b: number) => Math.max(r, g, b) - Math.min(r, g, b) > COLOR_SPREAD
-
-/** Whether RGBA pixels are in color: `COLOR_SHARE` of the opaque ones or more have color. Transparent only: no. */
-export function inColor(rgba: ArrayLike<number>): boolean {
-  let opaque = 0
-  let colored = 0
-  for (let i = 0; i < rgba.length; i += 4) {
-    if (rgba[i + 3] < 128) continue
-    opaque++
-    if (isColored(rgba[i], rgba[i + 1], rgba[i + 2])) colored++
-  }
-  return opaque > 0 && colored / opaque >= COLOR_SHARE
-}
-
 /**
- * Whether the image is in color (`inColor` on a 64 px copy). Line art and
+ * Whether the image is in color (the package's `inColor` on a 64 px copy). Line art and
  * Centerline start on Lines only for an image in color, so its dark areas
  * (shadows, a dark mug) don't come out as solid ink. The guide's look guess
  * (`looksInky`) uses the same test on its own copy.
@@ -202,33 +183,6 @@ export function hasColor(source: Source): boolean {
   ctx.drawImage(source.bitmap, 0, 0, size, size)
   return inColor(ctx.getImageData(0, 0, size, size).data)
 }
-
-/**
- * How many colours (at 4 bits a channel) it takes to cover 90% of an image
- * drawn at 96 px. Flat art needs a handful: the scripts/fixtures logos 2 to 4,
- * the sample badge 13 to 19 as a JPEG. Photos need dozens: 36 to 81 for
- * scripts/fixtures/photos. Above PHOTO_COLOURS the app suggests Poster.
- */
-export function coverColours(rgba: Uint8ClampedArray): number {
-  const bins = new Map<number, number>()
-  let n = 0
-  for (let i = 0; i < rgba.length; i += 4) {
-    if (rgba[i + 3] < 128) continue
-    n++
-    const k = ((rgba[i] >> 4) << 8) | ((rgba[i + 1] >> 4) << 4) | (rgba[i + 2] >> 4)
-    bins.set(k, (bins.get(k) ?? 0) + 1)
-  }
-  const counts = [...bins.values()].sort((a, b) => b - a)
-  let covered = 0
-  let k = 0
-  for (const c of counts) {
-    if (covered >= 0.9 * n) break
-    covered += c
-    k++
-  }
-  return k
-}
-const PHOTO_COLOURS = 30
 
 /**
  * The pixels an image's blur is judged on (`edgeBlur`, in the worker: it
@@ -254,7 +208,12 @@ export function blurPixels(source: Source, maxEdge: number): { rgba: Uint8Clampe
  */
 export const BLURRY = 1.6
 
-/** Whether the image looks like a photo, which Poster suits better than the flat-colour presets. */
+/**
+ * Whether the image looks like a photo, which Poster suits better than the
+ * flat-color presets: the package's check (more than 30 colors cover 90% of
+ * it) on a 96 px copy, drawn here with the browser's own smoothing. An SVG
+ * opened to edit never is.
+ */
 export function looksLikePhoto(source: Source): boolean {
   if (source.svg) return false
   const long = Math.max(source.bitmap.width, source.bitmap.height)
@@ -264,7 +223,7 @@ export function looksLikePhoto(source: Source): boolean {
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(source.bitmap, 0, 0, width, height)
-  return coverColours(ctx.getImageData(0, 0, width, height).data) > PHOTO_COLOURS
+  return photoPixels(ctx.getImageData(0, 0, width, height))
 }
 
 export function baseName(name: string) {

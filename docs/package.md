@@ -18,6 +18,8 @@ says what changed.
 - [Options](package/options.md): every mode and setting, and what to start
   with for logos, illustrations, line art and pixel art.
 - [API reference](package/api.md): every export.
+- [Command line](package/command-line.md): `npx inlaytrace`, for one image
+  or a folder of them, with presets picked per image, warnings and a report.
 
 ## Versions
 
@@ -51,6 +53,12 @@ that the traces don't get worse.
   pixel rendered on the other side of a threshold), not a change in quality.
 - **Patch (1.0.1):** bug fixes. A fix that changes output on the images it
   was broken for is a patch.
+
+The command line is covered the same way: its flags and its exit codes are
+API. Renaming or removing a flag, or changing what a flag or an exit code
+means, is a major change; a new flag is minor. The summary it prints and the
+wording of messages and warnings aren't covered (the report's keys and the
+warning codes are).
 
 The promise covers the main entry, `inlaytrace`. The building blocks in
 `inlaytrace/experimental` (image filters, curve fitting, path data, symmetry,

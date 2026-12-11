@@ -19,10 +19,10 @@ function card() {
 
 describe('the public API', () => {
   it('exports only what docs/package/api.md documents (#161): anything added here is frozen at 1.0', () => {
-    expect(Object.keys(inlay).sort()).toEqual(['centerline', 'clearCaches', 'exactPalette', 'oklab', 'peakPalette', 'presets', 'quantizePalette', 'sticker', 'stickerSvg', 'toSvg', 'trace', 'traceAsync', 'traceInlay'].sort())
+    expect(Object.keys(inlay).sort()).toEqual(['centerline', 'clearCaches', 'exactPalette', 'guessPreset', 'oklab', 'peakPalette', 'presets', 'quantizePalette', 'sticker', 'stickerSvg', 'toSvg', 'trace', 'traceAsync', 'traceInlay', 'traceWarnings'].sort())
   })
   it('exports the building blocks from inlaytrace/experimental, and only there', () => {
-    const blocks = ['backgroundsOf', 'boostLines', 'deblur', 'detectSymmetry', 'detectSymmetryAsync', 'edgeBlur', 'fitChain', 'isFlat', 'mapPoints', 'noiseLevel', 'parsePath', 'pointAt', 'serializePath', 'shadeLevel', 'smoothShading']
+    const blocks = ['backgroundsOf', 'boostLines', 'deblur', 'detectSymmetry', 'detectSymmetryAsync', 'edgeBlur', 'fitChain', 'inColor', 'isFlat', 'looksInky', 'looksLikePhoto', 'mapPoints', 'noiseLevel', 'parsePath', 'pointAt', 'serializePath', 'shadeLevel', 'smoothShading']
     expect(Object.keys(experimental).sort()).toEqual(blocks)
     for (const name of blocks) expect(inlay).not.toHaveProperty(name)
   })

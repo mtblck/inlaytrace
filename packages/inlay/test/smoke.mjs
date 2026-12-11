@@ -90,7 +90,7 @@ console.log(`  smoke ok: ${result.paths.length} shapes, the disc in ${nodes} nod
   }
   for (const flag of ['--layers', '--no-layers']) {
     const r = spawnSync(process.execPath, [bin, join(dir, 'disc.png'), flag], { encoding: 'utf8' })
-    assert.equal(r.status, 1, `the CLI refuses ${flag}`)
+    assert.equal(r.status, 2, `the CLI refuses ${flag} as a usage error`)
     assert.match(r.stderr, /layers was removed in 0\.18: use --shapes (layers|cutout)/)
   }
   const help = execFileSync(process.execPath, [bin, '--help'], { encoding: 'utf8' })
