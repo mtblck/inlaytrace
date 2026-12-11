@@ -1180,6 +1180,7 @@ if (process.env.FIXTURE) {
   await sv.locator('input[type=file]').setInputFiles({ name: 'drawing.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
   await sv.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
   check((await sv.getByRole('tab', { name: /Edit/ }).getAttribute('aria-selected')) === 'true', 'an SVG opens straight into the Edit tab')
+  check((await sv.getByRole('radio', { name: 'Vector' }).getAttribute('aria-checked')) === 'true', 'and in the Vector view: there is nothing to compare it with')
   check((await sv.locator(VECTOR).count()) === 3, `its three shapes are the drawing (${await sv.locator(VECTOR).count()})`)
   check((await sv.locator('svg[aria-label="Traced SVG"] linearGradient').count()) === 1, 'the gradient is drawn as a gradient')
   await sv.getByRole('tab', { name: /Trace/ }).click()
@@ -1191,6 +1192,41 @@ if (process.env.FIXTURE) {
   await retrace(sv, () => sv.getByRole('button', { name: 'Trace it as an image instead' }).click())
   check((await sv.locator('[data-svg-opened]').count()) === 0, 'and it can be traced as an image instead')
   await sv.close()
+}
+
+// ---- An SVG with shapes outside its artboard, sized in inches -------------------------
+{
+  const so = await newPage({ width: 1440, height: 900 })
+  await so.goto(url)
+  const file = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="2in" height="2in">
+  <rect x="10" y="10" width="80" height="80" fill="#2c7490"/>
+  <path d="M20 50H80" fill="none" stroke="#000000" stroke-width="1"/>
+  <rect x="-60" y="-40" width="30" height="30" fill="#ffe700"/>
+</svg>`
+  await so.locator('input[type=file]').setInputFiles({ name: 'spare-parts.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
+  const ask = so.locator('[data-svg-outside]')
+  await ask.waitFor({ timeout: 15_000 })
+  check((await ask.getAttribute('data-svg-outside')) === '1' && (await ask.getAttribute('role')) === 'alertdialog', 'a shape outside the artboard is found and asked about')
+  let exported = await exportSvg(so)
+  check(/^<svg[^>]* width="2in" height="2in"/.test(exported), 'an SVG sized in inches exports at its own size')
+  check(/stroke-width="1"/.test(exported), 'a 1 px stroke keeps its stroke-width="1"')
+  await so.getByRole('button', { name: 'Keep and grow the artboard' }).click()
+  await ask.waitFor({ state: 'detached', timeout: 15_000 })
+  await so.locator(VECTOR).nth(2).waitFor({ state: 'attached' })
+  check((await so.locator(VECTOR).count()) === 3, 'kept, all three shapes are in the drawing')
+  exported = await exportSvg(so)
+  check(/viewBox="0 0 160 140"/.test(exported) && /width="3.2in" height="2.8in"/.test(exported), `kept, the artboard grows round them at the same scale (${/<svg[^>]*>/.exec(exported)?.[0]})`)
+  await so.reload()
+  await so.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  check((await ask.count()) === 0 && (await so.locator(VECTOR).count()) === 3, 'the choice is kept on reload, without asking again')
+  await so.getByRole('button', { name: 'Start over' }).click()
+  await so.getByRole('alertdialog').getByRole('button', { name: 'Start over' }).click()
+  await so.locator('input[type=file]').setInputFiles({ name: 'spare-parts.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
+  await ask.waitFor({ timeout: 15_000 })
+  await so.getByRole('button', { name: /^Delete/ }).click()
+  await ask.waitFor({ state: 'detached', timeout: 15_000 })
+  check((await so.locator(VECTOR).count()) === 2, 'deleted, the drawing keeps only what was on the artboard')
+  await so.close()
 }
 
 // ---- Fill tool (#193): colour in a traced line drawing ---------------------------------

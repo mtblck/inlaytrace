@@ -7,7 +7,7 @@
  * a vector, so its display size is free to change afterwards.
  */
 import { inColor, looksLikePhoto as photoPixels } from 'inlaytrace/experimental'
-import { importSvg, type SvgImport } from './svgImport'
+import { importSvg, type OutsideChoice, type SvgImport } from './svgImport'
 
 export type Source = {
   name: string
@@ -69,8 +69,9 @@ export const ACCEPTED = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', '
 
 const isSvg = (file: Blob, name: string) => file.type === 'image/svg+xml' || (!file.type && /\.svg$/i.test(name))
 
-export async function loadSource(file: Blob, name = 'image'): Promise<Source> {
-  if (isSvg(file, name)) return loadSvg(file, name)
+/** `outside`: for an SVG, what to do with shapes outside its artboard (asked once it has opened). */
+export async function loadSource(file: Blob, name = 'image', outside?: OutsideChoice): Promise<Source> {
+  if (isSvg(file, name)) return loadSvg(file, name, outside)
   if (!ACCEPTED.includes(file.type)) {
     throw new Error(`That file is ${file.type || 'an unknown type'}. Use a PNG, JPG, WebP, GIF, BMP or SVG.`)
   }
@@ -94,12 +95,12 @@ export async function loadSource(file: Blob, name = 'image'): Promise<Source> {
  * is only ever drawn as an image, where browsers run no scripts and load
  * nothing else, for the "before" side and the eyedropper.
  */
-async function loadSvg(file: Blob, name: string): Promise<Source> {
+async function loadSvg(file: Blob, name: string, outside?: OutsideChoice): Promise<Source> {
   const text = await file.text()
-  const svg = importSvg(text)
+  const svg = importSvg(text, outside)
   if (!svg.trace.paths.length) throw new Error(`That SVG has no shapes this can edit${svg.notes.length ? ` (it has ${svg.notes.join(', ')})` : ''}.`)
-  const url = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }))
   const { width, height } = svg.trace
+  const url = URL.createObjectURL(new Blob([svg.grown ? grownPicture(text, svg.grown, width, height) : text], { type: 'image/svg+xml' }))
   // Drawn at least 1024 px on its long edge, so the eyedropper has real pixels.
   const scale = Math.max(1, 1024 / Math.max(width, height))
   const w = Math.max(1, Math.round(width * scale))
@@ -114,6 +115,22 @@ async function loadSvg(file: Blob, name: string): Promise<Source> {
     // Some SVGs won't draw as an image (no size, or an error); the shapes still open.
   }
   return { name: baseName(name), url, originalWidth: width, originalHeight: height, bitmap: await createImageBitmap(canvas), svg }
+}
+
+/**
+ * The original as drawn on an artboard grown round shapes outside it: the
+ * file, as an image, placed where its own artboard now sits. Still only ever
+ * shown as an image, so nothing in it runs. Every number here is our own.
+ */
+function grownPicture(text: string, art: { x: number; y: number; width: number; height: number }, width: number, height: number): string {
+  const bytes = new TextEncoder().encode(text)
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  const n = (v: number) => String(Math.round(v * 1000) / 1000)
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n(width)} ${n(height)}" width="${n(width)}" height="${n(height)}">` +
+    `<image x="${n(art.x)}" y="${n(art.y)}" width="${n(art.width)}" height="${n(art.height)}" preserveAspectRatio="none" href="data:image/svg+xml;base64,${btoa(bin)}"/></svg>`
+  )
 }
 
 /** How many times its size an image with this long edge is traced at: under 1 for one past the cap. */

@@ -14,6 +14,7 @@ import type { SizeRun } from './components/Controls'
 import { canMerge, canSetText, canSmooth, isInk, maxTraceEdge, ownPaletteOf, settingsFor, toTraceOptions, type PresetId, type Settings } from './engine/presets'
 import { addColors, nearestColor, OWN_COLORS } from './lib/colors'
 import { swatchColors, swatchFile, type SwatchFormat } from './lib/swatches'
+import type { OutsideChoice } from './lib/svgImport'
 import { ACCEPTED, BLURRY, blurPixels, canTraceFiner, colourAt, hasColor, hasDarkBackground, loadSource, looksLikePhoto, pixelsOf, UPSCALE_BELOW, type Pixels, type Source } from './lib/image'
 import { formatBytes, normalizeHex, parseTrace, statsOf, withText, type Trace } from './lib/svg'
 import {
@@ -341,12 +342,13 @@ export default function App() {
   /**
    * `start`: a sample's settings, set once it has loaded (not before, so a failed
    * load leaves the image on screen as it was); `picked` when they name its look.
+   * `outside`: an SVG opened again with its shapes outside the artboard deleted or kept.
    */
-  const openNow = useCallback(async (file: Blob, name?: string, restore?: { settings: Settings; edits: Edits; id: string; title?: string | null }, start?: { settings: (s: Settings) => Settings; picked: boolean }) => {
+  const openNow = useCallback(async (file: Blob, name?: string, restore?: { settings: Settings; edits: Edits; id: string; title?: string | null }, start?: { settings: (s: Settings) => Settings; picked: boolean }, outside?: OutsideChoice) => {
     const seq = ++openSeq.current
     setLoadError(null)
     try {
-      const next = await loadSource(file, name ?? (file instanceof File ? file.name : 'image'))
+      const next = await loadSource(file, name ?? (file instanceof File ? file.name : 'image'), outside)
       if (seq !== openSeq.current) {
         URL.revokeObjectURL(next.url)
         return
@@ -356,7 +358,7 @@ export default function App() {
       const after = sampleNamed(sourceName.current)?.settings
       sourceName.current = next.name
       countTrace.current = !restore && !next.svg && !isSample(next.name)
-      if (!restore && next.svg) track('svg_opened', next.name)
+      if (!restore && !outside && next.svg) track('svg_opened', next.name)
       if (!restore && isSample(next.name)) track('sampled')
       sessionId.current = restore?.id ?? newSessionId()
       setTitle(restore?.title ?? null)
@@ -384,7 +386,8 @@ export default function App() {
         })
       }
       setHistory(startHistory(restore ? restore.edits : NO_EDITS))
-      setExportSize(null)
+      // An SVG sized in inches or mm exports at that size, as it was.
+      setExportSize(next.svg?.size ?? null)
       setPicking(null)
       setSelectedIds([])
       setSelectedNodes([])
@@ -398,8 +401,9 @@ export default function App() {
       const toEdit = !restore && editFirst.current
       if (editFirst.current) consumeEditEntry()
       setWorkMode(restore?.edits.doc || next.svg || toEdit ? 'edit' : 'trace')
-      setMode(restore || toEdit ? 'vector' : 'split')
-      viewChosen.current = !!restore || toEdit
+      // An SVG is its own drawing: there's no original to compare it with, so it opens in Vector.
+      setMode(restore || toEdit || next.svg ? 'vector' : 'split')
+      viewChosen.current = !!restore || toEdit || !!next.svg
       setZoom(null)
     } catch (error) {
       if (seq === openSeq.current) setLoadError(error instanceof Error ? error.message : String(error))
@@ -421,7 +425,7 @@ export default function App() {
     void loadSession().then((saved) => {
       // Anything opened meanwhile (a drop, a paste, the sample) wins.
       if (!saved || openSeq.current !== seqAtStart) return
-      void openNow(saved.image.file, saved.image.name, { settings: saved.settings, edits: saved.edits, id: saved.image.id, title: saved.title })
+      void openNow(saved.image.file, saved.image.name, { settings: saved.settings, edits: saved.edits, id: saved.image.id, title: saved.title }, undefined, saved.image.outside)
     })
   }, [openNow, editEntry, useCase])
   // A batch isn't the first file: whatever opens after it opens as usual.
@@ -434,7 +438,8 @@ export default function App() {
     if (!source || !trace || !fileRef.current || !sessionId.current || imageSaved.current) return
     imageSaved.current = true
     const id = sessionId.current
-    void saveImage({ id, file: fileRef.current, name: source.name }).then((ok) => ok && sessionId.current === id && setSessionNote((n) => n ?? 'saved'))
+    const outside = source.svg?.outsideChoice
+    void saveImage({ id, file: fileRef.current, name: source.name, ...(outside ? { outside } : {}) }).then((ok) => ok && sessionId.current === id && setSessionNote((n) => n ?? 'saved'))
   }, [source, trace])
   // Settings and edits, as you work: 600 ms after the last change (a drag is
   // many changes), and at once when the page is hidden or unloads, so a
@@ -502,6 +507,22 @@ export default function App() {
       else action()
     },
     [detached],
+  )
+
+  /** Shapes outside an opened SVG's artboard: open it again without them, or with the artboard grown round them. */
+  const chooseOutside = useCallback(
+    (choice: OutsideChoice) => {
+      const file = fileRef.current
+      if (!file || !source?.svg) return
+      // Typed, so it reads as an SVG though its name has lost the .svg; named as you named it.
+      const svgFile = file.type === 'image/svg+xml' ? file : new Blob([file], { type: 'image/svg+xml' })
+      const keepTitle = title
+      const run = () => void openNow(svgFile, source.name, undefined, undefined, choice).then(() => keepTitle && setTitle(keepTitle))
+      const edited = edits.doc !== null || edits.background !== null || edits.inks.removed.length > 0 || Object.keys(edits.inks.recolor).length > 0
+      if (edited) setPending({ message: 'Opening the SVG again discards your edits. This can’t be undone.', confirm: choice === 'delete' ? 'Discard and delete them' : 'Discard and keep them', run })
+      else run()
+    },
+    [openNow, source, title, edits],
   )
 
   const open = useCallback(
@@ -2347,6 +2368,24 @@ export default function App() {
                 </p>
               )
             )}
+            {source?.svg && source.svg.outside > 0 && !source.svg.outsideChoice && !pending && (
+              <div role="alertdialog" aria-labelledby="outside-msg" className="border-b border-rule bg-accent-dim px-5 py-4" data-svg-outside={source.svg.outside}>
+                <p id="outside-msg" className="text-[13.5px] text-ink">
+                  {source.svg.outside === 1 ? 'One shape sits' : `${source.svg.outside} shapes sit`} outside this SVG’s artboard, so the file never shows {source.svg.outside === 1 ? 'it' : 'them'}. Delete {source.svg.outside === 1 ? 'it' : 'them'}, or keep {source.svg.outside === 1 ? 'it' : 'them'} and grow the artboard to show everything?
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {/* With every shape outside, deleting would leave nothing to edit. */}
+                  {source.svg.outside < source.svg.trace.paths.length && (
+                    <button className="btn btn-primary" autoFocus onClick={() => chooseOutside('delete')}>
+                      Delete {source.svg.outside === 1 ? 'it' : 'them'}
+                    </button>
+                  )}
+                  <button className={source.svg.outside < source.svg.trace.paths.length ? 'btn' : 'btn btn-primary'} onClick={() => chooseOutside('keep')}>
+                    Keep and grow the artboard
+                  </button>
+                </div>
+              </div>
+            )}
             {pending && (
               <div role="alertdialog" aria-labelledby="pending-msg" className="border-b border-rule bg-accent-dim px-5 py-4">
                 <p id="pending-msg" className="text-[13.5px] text-ink">
@@ -2814,6 +2853,13 @@ function SvgOpened({ svg, onTrace }: { svg: NonNullable<Source['svg']>; onTrace:
         {fills && strokes ? ' and ' : ''}
         {strokes ? `${strokes} ${strokes === 1 ? 'stroke' : 'strokes'}` : ''}, ready in Edit mode. Nothing is traced: the SVG’s own paths are the drawing.
       </p>
+      {svg.outsideChoice && (
+        <p className="text-[12.5px]">
+          {svg.outsideChoice === 'delete'
+            ? `Left out ${svg.outside === 1 ? 'the shape' : `${svg.outside} shapes`} outside its artboard.`
+            : `Grew the artboard to show ${svg.outside === 1 ? 'the shape' : `${svg.outside} shapes`} outside it.`}
+        </p>
+      )}
       {svg.notes.length > 0 && (
         <div className="text-[12.5px]" role="status">
           <p className="font-medium">Not kept as it was:</p>
