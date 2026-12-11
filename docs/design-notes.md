@@ -2890,3 +2890,61 @@ cider-stand crop at 2× one cream sliver beside the man is now drawn as its
 pixels: removing the green fringe joined a small orange patch to the orange
 beside it, so it is no longer merged as a speck, and the chain beside it
 crosses another and falls back to its pixel outline (#375).
+
+**Flagging likely-bad traces (Dec 10, 2026, #405).** `traceWarnings` (the
+command line prints it, and the app's batch can show it, #284) has three
+checks, each with its limits set from data: `node scripts/warnings-data.mjs`
+traced every image `score`, `score:photos` and `score:bench` use (the badge
+and 18 SVG fixtures drawn at 640 px and saved as JPEG q72, the three photos,
+the benchmark's eight JPEGs) and the app's four samples, 34 images, with all
+seven presets through the built package, at full size as the command line
+does. Each image was marked with the presets that suit it (the ones the scores
+and samples use it with): 60 suited pairings, which must stay quiet, against
+178 others, among them the known-bad 16 of a photo (the three and the cardinal)
+traced with Logo, Illustration, Outline art or Pixel art.
+
+| Measure | Suited pairings, highest | Other pairings, but Pixel art, highest | Pixel art on art that isn't pixel art |
+| --- | --- | --- | --- |
+| Shapes a megapixel | 1,933 (cardinal, Poster) | 2,858 (cardinal, Illustration) | 1,824 to 172,617 |
+| SVG bytes a pixel | 1.27 (451 × 300 photo, Poster) | 0.82 | 0.41 to 14 |
+
+Shape and byte counts don't tell a photo traced with Logo from one traced with
+Poster: Poster on the four photos makes 699 to 1,933 shapes a megapixel, Logo
+794 to 2,008, and Poster's files are the larger. What they do catch is a trace
+following grain: Pixel art on anything but pixel art. So:
+
+- `many-shapes`: 5,000 a megapixel (an average shape under 200 px), and at
+  least 2,000 shapes so a small icon never counts. 2.6 times the suited
+  highest; it flags Pixel art on 28 of the 34 images. The six it misses are
+  smooth gradient fixtures where Pixel art made 747 to 1,805 shapes.
+- `large-svg`: 2 bytes a pixel (half the raw RGBA), and at least 100 KB. 1.6
+  times the suited highest; 17 of the Pixel art traces.
+- `photo-flat-preset`: `guessPreset` alone was no use, since it calls Poster
+  for detailed paintings and gradient art too: gradients-outlined and
+  -multistop (31 and 33 colors cover 90%, against a limit of 30), the
+  benchmark's still life (95), the pumpkin poster (133) and the night window
+  (61), all suited to a flat preset. Grain and soft shading split them:
+
+  | Image | Cover colors | `noiseLevel` | `shadeLevel` |
+  | --- | --- | --- | --- |
+  | chelsea, coffee, rocket, cardinal (photos) | 36–78 | 0.075–0.194 | 0.028–0.124 |
+  | gradients-outlined, gradients-multistop | 31, 33 | 0.015, 0.006 | 0.285, 0.216 |
+  | still life (benchmark) | 95 | 0.042 | 0 |
+  | pumpkin patch (sample) | 133 | 0.099 | 0 |
+  | night window (sample) | 61 | 0.061 | 0.026 |
+
+  A photo here is `guessPreset` saying Poster, `noiseLevel` 0.05 or more and
+  `shadeLevel` 0.01 or more; it flags all 16 known-bad pairings. Line art and
+  Centerline on a photo aren't flagged: a drawing made from a photo is a
+  reasonable thing to want.
+
+Of the 60 suited pairings one warns: the night window with Illustration. It
+is a generated painting with a photo's grain (0.061) and a glow's shading, and
+the next nearest photo is the rocket at 0.075; a noise limit of 0.07 would
+spare it, on a margin too thin to trust. No score, bench or photo fixture
+traced with its suited preset warns.
+
+How close the trace is to the image isn't checked: it needs the SVG drawn back
+into pixels (`score:bench` uses resvg, a native module), and the package has
+no renderer; writing one for its paths, strokes and gradients is a project of
+its own.

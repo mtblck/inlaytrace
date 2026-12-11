@@ -74,6 +74,15 @@ so. Without `-o`, the SVG goes to stdout. The flags follow the options below:
 `--no-exact-shapes`, `--threshold`, `--invert` and `--stroke-width`.
 `npx inlaytrace --help` lists them.
 
+Give it a folder and it traces every image in it, on every core:
+
+```sh
+npx inlaytrace images/ -o svgs/ --preset auto
+```
+
+[Command line](command-line.md) has batches, `--preset auto`, warnings,
+reports and `--optimize`.
+
 ## Pick a preset
 
 The preset says what the image is, and brings the palette, the clean-up and

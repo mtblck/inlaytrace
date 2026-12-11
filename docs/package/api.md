@@ -7,7 +7,8 @@ order: 3
 Everything `inlaytrace` exports. Types are TypeScript.
 
 The main entry, `inlaytrace`, is the API that [versions](../package.md#versions)
-cover: tracing, the presets, `toSvg`, the palettes, centerline and stickers.
+cover: tracing, the presets, `toSvg`, the palettes, centerline, stickers, and
+checking an image and a trace (`guessPreset`, `traceWarnings`).
 The building blocks under it (image filters, curve fitting, path data, symmetry
 and `backgroundsOf`) are in a second entry, `inlaytrace/experimental`, listed
 [at the end](#experimental-inlaytraceexperimental); they may change in a minor
@@ -316,6 +317,58 @@ reach past the drawing's edges: `box` is its bounds, and `stickerSvg` uses it
 as the page, with the backing (`id="sticker-backing"`) first, the art, and the
 cut line (`id="cut-line"`, an unfilled hairline) on top.
 
+## Checking an image and a trace
+
+### `guessPreset(image)`
+
+```ts
+function guessPreset(image: ImageLike): PresetName
+```
+
+The preset to start an image on, as the app's guide guesses it: `'poster'`
+for a photo (more than 30 colors, at 4 bits a channel, cover 90% of it at
+96 px), `'lineart'` for ink on paper (almost no pixel in color, and some
+dark: either few, or nearly all of them black), otherwise `'logo'`. It reads
+two small copies of the image (96 and 256 px, shrunk by averaging), so it
+costs a few milliseconds at any size. Transparent pixels are left out.
+
+```ts
+const preset = guessPreset(image)
+const svg = toSvg(trace(image, { preset }))
+```
+
+It reads colors, not content: a detailed painting or a soft gradient can
+come out as `'poster'`. The command line's `--preset auto` is this.
+
+### `traceWarnings(result, image, preset?)`
+
+```ts
+type TraceWarningCode = 'many-shapes' | 'large-svg' | 'photo-flat-preset'
+type TraceWarning = { code: TraceWarningCode; message: string }
+
+function traceWarnings(result: InlayResult, image: ImageLike, preset?: PresetName): TraceWarning[]
+```
+
+Reasons to look at a trace before using it, or an empty list. `image` is the
+one traced, and `preset` the preset it was traced with (`'logo'`, as for
+`trace`, when left out).
+
+| Code | When |
+| --- | --- |
+| `'many-shapes'` | 2,000 shapes or more, at 5,000 or more a megapixel (an average shape under 200 px): the trace is following grain or texture. |
+| `'large-svg'` | `toSvg` gives 100 KB or more, at 2 bytes a pixel or more: half the image's raw RGBA. |
+| `'photo-flat-preset'` | `preset` is `'logo'`, `'illustration'`, `'outline'` or `'pixel'`, `guessPreset` says `'poster'`, and the image is both grainy (`noiseLevel` 0.05 or more) and softly shaded (`shadeLevel` 0.01 or more), as photos are. |
+
+`message` is a sentence for people, and may be reworded in any version;
+`code` is for programs, and stays. The limits come from tracing every image
+the quality scores use with every preset: each sits well clear of every image
+traced with the preset that suits it. One painting in the app's samples that
+is soft and grainy enough to pass for a photo (the night window) is flagged
+with Illustration.
+
+It doesn't measure how closely the trace matches the image: that takes
+drawing the SVG back into pixels, which the package has no renderer for.
+
 ## Experimental: `inlaytrace/experimental`
 
 ```ts
@@ -425,6 +478,22 @@ alone as texture. Each pixel darkened is set to 1 in `lines` when it's given
 as `lines`, or smoothing blurs a dark line back into its sides and the
 clean-up after labeling folds it into a near-black neighbor. Run it before
 `smoothShading`. (`trace` with `keepOutlines` does all this for you.)
+
+#### `looksLikePhoto(image)`, `looksInky(rgba)`, `inColor(rgba)`
+
+```ts
+function looksLikePhoto(image: ImageLike): boolean
+function looksInky(rgba: ArrayLike<number>): boolean
+function inColor(rgba: ArrayLike<number>): boolean
+```
+
+The checks under [`guessPreset`](#guesspresetimage). `looksLikePhoto` shrinks
+the image to 96 px (by averaging; a smaller one is read as it is) and counts
+the colors covering 90% of it. `looksInky` and `inColor` read the pixels as
+given, transparent ones left out, so give them a small copy: `inColor` is true
+when 3% of the pixels or more have color (channels more than 40 apart), and
+`looksInky` when none of that holds and some pixels are dark (luma under 96),
+either under 35% of them or with 80% of those black.
 
 ### Symmetry
 

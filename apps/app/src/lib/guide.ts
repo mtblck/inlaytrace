@@ -5,7 +5,8 @@
  * moving to the full app.
  */
 import { maxTraceEdge, presetById, settingsFor, smoothingFor, type PresetId, type Settings } from '../engine/presets'
-import { fineCap, inColor, UPSCALE_BELOW } from './image'
+import { looksInky } from 'inlaytrace/experimental'
+import { fineCap, UPSCALE_BELOW } from './image'
 
 export type Look = { id: PresetId; title: string; hint: string }
 
@@ -31,31 +32,11 @@ export const lookOf = (preset: PresetId): Look => [...LOOKS, ...MORE_LOOKS].find
 export const presetNameOf = (look: Look) => presetById(look.id).label
 
 /**
- * Whether an image is ink on paper: almost no pixel has colour, and some are
- * dark: either few, or nearly all of them black. Measured on a small copy
- * (RGBA), transparent pixels left out. A dark gray truck on pale gray (half its
- * pixels dark, few black) is a drawing in gray, not ink: as Black lines it came
- * out a black blot.
+ * The look to start on: Photo bands for a photo, Black lines for ink on paper
+ * (the package's `looksInky`, on a small copy), otherwise Flat colors. The
+ * package's `guessPreset` makes the same guess from the pixels alone; the
+ * app's photo check (lib/image `looksLikePhoto`) also knows an opened SVG.
  */
-export function looksInky(rgba: ArrayLike<number>): boolean {
-  let opaque = 0
-  let dark = 0
-  let black = 0
-  for (let i = 0; i < rgba.length; i += 4) {
-    if (rgba[i + 3] < 128) continue
-    opaque++
-    const r = rgba[i]
-    const g = rgba[i + 1]
-    const b = rgba[i + 2]
-    const luma = 0.299 * r + 0.587 * g + 0.114 * b
-    if (luma < 96) dark++
-    if (luma < 32) black++
-  }
-  // Mostly dark is still ink when the dark is black (a silhouette, a stencil).
-  return opaque > 0 && !inColor(rgba) && dark / opaque > 0.01 && (dark / opaque < 0.35 || black / dark > 0.8)
-}
-
-/** The look to start on: Photo bands for a photo, Black lines for ink on paper, otherwise Flat colours. */
 export function guessLook(rgba: ArrayLike<number>, photo: boolean): PresetId {
   if (photo) return 'photo'
   return looksInky(rgba) ? 'lineart' : 'logo'
