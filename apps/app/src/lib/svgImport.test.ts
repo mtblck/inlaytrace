@@ -185,6 +185,17 @@ describe('importing gradients', () => {
     expect(notes).toEqual(['gradient it couldn’t read (drawn in one color)'])
   })
 
+  it('thins a gradient of more than 16 stops to 16, keeping its ends and order', () => {
+    const stops = Array.from({ length: 40 }, (_, i) => `<stop offset="${i / 39}" stop-color="#${i.toString(16).padStart(2, '0')}0000"/>`).join('')
+    const { trace, notes } = importSvg(svg(`<defs><linearGradient id="g">${stops}</linearGradient></defs><rect width="10" height="10" fill="url(#g)"/>`))
+    const kept = trace.paths[0].gradient!.stops
+    expect(kept).toHaveLength(16)
+    expect(kept[0]).toEqual({ offset: 0, color: '#000000' })
+    expect(kept[15]).toEqual({ offset: 1, color: '#270000' })
+    for (let i = 1; i < kept.length; i++) expect(kept[i].offset).toBeGreaterThan(kept[i - 1].offset)
+    expect(notes).toEqual(['gradient with more than 16 stops (some left out)'])
+  })
+
   it('writes the gradients back out when the drawing is exported', () => {
     const { trace } = importSvg(svg('<defs><linearGradient id="g"><stop offset="0" stop-color="#55b7df"/><stop offset="1" stop-color="#2c7490"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/>'))
     const out = buildSvg(docFromTrace(trace))

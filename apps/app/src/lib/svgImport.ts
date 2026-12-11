@@ -160,8 +160,8 @@ function colourOf(paint: string, ids: Map<string, Element>, note: (what: string)
       const fallback = paint.slice(ref[0].length).trim()
       return fallback && fallback !== 'none' ? normalizeHexSafe(fallback) : null
     }
-    const stop = target ? firstStop(target, ids) : null
-    note(target?.localName === 'pattern' ? 'pattern (drawn in one color)' : stroke ? 'gradient stroke (drawn in its first color)' : 'gradient (drawn in its first color)')
+    const stop = firstStop(target, ids)
+    note(target.localName === 'pattern' ? 'pattern (drawn in one color)' : stroke ? 'gradient stroke (drawn in its first color)' : 'gradient (drawn in its first color)')
     return stop ?? '#000000'
   }
   const hex = normalizeHexSafe(paint)
