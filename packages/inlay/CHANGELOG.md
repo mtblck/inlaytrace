@@ -1,5 +1,13 @@
 # inlaytrace
 
+## 0.19.0
+
+### Minor Changes
+
+- Batch tracing from the command line (#405). `npx inlaytrace images/ -o svgs/` traces every image in a folder into a folder of SVGs, on worker threads (`--jobs`, one per core by default, each holding one image at a time). It takes several files, folders and globs (`"art/**/*.png"`); `--recursive` looks in subfolders and keeps the folders under `-o`; SVGs already there are skipped unless `--overwrite`, and SVG inputs are skipped with a reason. `--preset auto` picks a preset for each image. Each file gets a line (size, preset, shapes, time and warnings), then the totals, and `--report report.json` writes the same as JSON. `--optimize` runs svgo, with the app's settings, when it's installed beside inlaytrace. `--quiet` prints only failures. The exit code is 0 when every image traced or was skipped, 1 when one failed (the rest still trace), and with `--strict` also 1 on a warning; usage errors now exit 2, not 1. One image to stdout or to `-o file.svg` works as before. The flags and exit codes are now covered by semver: see [Command line](https://inlaytrace.com/docs/package/command-line/).
+
+  Two new exports. `guessPreset(image)` returns the preset to start an image on: `poster` for a photo, `illustration` for art with many colors that isn't one (a detailed painting, gradient art), `lineart` for ink on paper, otherwise `logo`. `traceWarnings(result, image, preset?)` returns `{ code, message }` reasons to doubt a trace: `many-shapes` (2,000 or more, at 5,000 a megapixel), `large-svg` (100 KB or more, at 2 bytes a pixel) and `photo-flat-preset` (a grainy, shaded photo traced with Logo, Illustration, Outline art or Pixel art). Their limits come from tracing every image the quality scores use with every preset. In `inlaytrace/experimental`, the checks under the guess: `looksLikePhoto`, `looksInky` and `inColor`.
+
 ## 0.18.0
 
 ### Minor Changes
