@@ -27,7 +27,7 @@ What you can do there:
   you re-trace.
 - [Export](export.md): SVG, PNG, PDF, EPS, DXF, layers and swatches.
 
-It's meant for clean-up, not illustration
-([ADR 0005](../adr/0005-editor-scope.md)): drawing and cutting shapes are on
-the way, while artboards, text layout, masks and effects are left to Figma,
-Illustrator and Inkscape. *Copy SVG* takes your shapes there.
+It's growing into a simple vector editor that also traces
+([ADR 0010](../adr/0010-a-simple-vector-editor-that-also-traces.md)): for now
+it fixes traces and opened SVGs, while text, masks and effects are left to
+Figma, Illustrator and Inkscape. *Copy SVG* takes your shapes there.

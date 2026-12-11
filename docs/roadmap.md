@@ -62,7 +62,7 @@ See [Editing shapes](features/editing-shapes.md), [Colors and background](featur
 | Item | Why | Ticket |
 | --- | --- | --- |
 | **HD mode** (shelved) | A paid, opt-in server-side trace, clearly marked as leaving the device. Built as a beta, then taken out of the app in November 2026 so Inlay stays free ([ADR 0004](adr/0004-free-with-tips.md)); the server code is dormant. [Plan](hd-mode.md). | [#46](https://github.com/mtblck/inlaytrace/issues/46) |
-| **More editing tools** (under consideration) | Edits exist to fix traces, and Edit mode covers that. A possible next step is more of an editor's tools: a layers panel, masks and clip paths, text, artboards. Starting it means a new ADR superseding [ADR 0005](adr/0005-editor-scope.md)'s scope. | None yet |
+| **A simple vector editor that also traces** (after 1.0) | Open an image to trace it, an SVG to edit it, or a blank page to draw, for people tweaking a logo or icon, makers with cutting machines, and developers. Simple by default, with a medium-scale editor's tools when asked ([ADR 0010](adr/0010-a-simple-vector-editor-that-also-traces.md)). In order: a fidelity score over real SVGs; a document that keeps what it can't edit; a gap audit against those users' tasks; then the tools (opacity, gradients, text, layers, clip paths and masks, a blank page, tracing into a drawing); the copy and buttons last. | None yet |
 
 ## Not planned
 
