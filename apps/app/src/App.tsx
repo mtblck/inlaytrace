@@ -401,8 +401,9 @@ export default function App() {
       const toEdit = !restore && editFirst.current
       if (editFirst.current) consumeEditEntry()
       setWorkMode(restore?.edits.doc || next.svg || toEdit ? 'edit' : 'trace')
-      setMode(restore || toEdit ? 'vector' : 'split')
-      viewChosen.current = !!restore || toEdit
+      // An SVG is its own drawing: there's no original to compare it with, so it opens in Vector.
+      setMode(restore || toEdit || next.svg ? 'vector' : 'split')
+      viewChosen.current = !!restore || toEdit || !!next.svg
       setZoom(null)
     } catch (error) {
       if (seq === openSeq.current) setLoadError(error instanceof Error ? error.message : String(error))

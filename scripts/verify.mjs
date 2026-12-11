@@ -1180,6 +1180,7 @@ if (process.env.FIXTURE) {
   await sv.locator('input[type=file]').setInputFiles({ name: 'drawing.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
   await sv.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
   check((await sv.getByRole('tab', { name: /Edit/ }).getAttribute('aria-selected')) === 'true', 'an SVG opens straight into the Edit tab')
+  check((await sv.getByRole('radio', { name: 'Vector' }).getAttribute('aria-checked')) === 'true', 'and in the Vector view: there is nothing to compare it with')
   check((await sv.locator(VECTOR).count()) === 3, `its three shapes are the drawing (${await sv.locator(VECTOR).count()})`)
   check((await sv.locator('svg[aria-label="Traced SVG"] linearGradient').count()) === 1, 'the gradient is drawn as a gradient')
   await sv.getByRole('tab', { name: /Trace/ }).click()
