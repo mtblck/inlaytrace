@@ -7,8 +7,12 @@
  * with colours normalised to #rrggbb, so it goes through the same checks as a
  * trace. What the editor can't represent is reported, not dropped silently:
  * text, images, filters, clip paths and masks, <use>, opacity, style sheets.
- * Gradients and patterns are drawn in one colour (a gradient's first stop),
- * and said so. Even-odd fills are rewritten as nonzero by turning each
+ * Linear and radial gradient fills are kept: read into numbers and colours
+ * (stops borrowed with href, objectBoundingBox or userSpaceOnUse units,
+ * gradientTransform and every enclosing transform folded into one matrix),
+ * never copied as markup. What a gradient can't keep (a focal point off
+ * centre, reflect or repeat, see-through stops) is noted; a gradient stroke
+ * or a pattern is drawn in one colour, and said so. Even-odd fills are rewritten as nonzero by turning each
  * subpath the right way round for how deep it's nested. A path drawing
  * several separate areas (or a stroke of several lines) is split into a
  * shape for each, so each selects on its own (lib/apart.ts).
@@ -16,11 +20,13 @@
 import { mapPoints, parsePath, serializePath, type Pt, type Subpath } from './pathdata'
 import { multiply, parseTransform, type Matrix } from './doc'
 import { areasOf } from './apart'
-import { normalizeHex, type Trace, type TracedPath } from './svg'
+import { checkGradient, meanOf, moveGradient, normalizeHex, type Gradient, type Trace, type TracedPath } from './svg'
 
 export type SvgImport = { trace: Trace; notes: string[] }
 
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0]
+/** CSS pixels per unit. */
+const UNITS: Record<string, number> = { mm: 96 / 25.4, cm: 96 / 2.54, in: 96, pt: 4 / 3, pc: 16 }
 const SHAPES = new Set(['path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon'])
 const CONTAINERS = new Set(['svg', 'g', 'a', 'switch'])
 /** Elements that never draw anything themselves. */
@@ -40,7 +46,7 @@ export function importSvg(text: string): SvgImport {
   const length = (v: string | null) => {
     const m = /^([\d.]+)\s*(px|mm|cm|in|pt|pc)?$/.exec((v ?? '').trim())
     if (!m) return NaN
-    return Number(m[1]) * ({ mm: 96 / 25.4, cm: 96 / 2.54, in: 96, pt: 4 / 3, pc: 16 } as Record<string, number>)[m[2] ?? ''] || Number(m[1])
+    return Number(m[1]) * (UNITS[m[2] ?? ''] ?? 1)
   }
   let [x0, y0, width, height] = vb.length === 4 && vb.every(Number.isFinite) ? vb : [0, 0, length(root.getAttribute('width')), length(root.getAttribute('height'))]
   if (!(width > 0 && height > 0)) [x0, y0, width, height] = [0, 0, 300, 150] // the size browsers give an SVG with none
@@ -87,16 +93,19 @@ export function importSvg(text: string): SvgImport {
     if (!d) return
     let subs = toSubpaths(d)
     if (!subs.length) return
+    // A gradient fill, placed by the shape's own box (before its transforms) or the drawing.
+    const shade = name === 'line' ? null : gradientOf(paint.fill, ids, { box: () => boxOf(subs), mat, width, height }, note)
     subs = mapPoints(subs, (p) => applyMatrix(mat, p))
-    const fill = colourOf(paint.fill, ids, note)
-    const stroke = colourOf(paint.stroke, ids, note)
+    const fill = shade ? shade.fill : colourOf(paint.fill, ids, note)
+    const gradient = shade?.gradient
+    const stroke = colourOf(paint.stroke, ids, note, true)
     // A line has no inside to fill.
     if (fill && name !== 'line') {
       const closed = subs.map((s) => ({ ...s, closed: true }))
       const nonzero = paint.fillRule === 'evenodd' ? toNonzero(closed) : closed
       // Each separate area its own shape: a compound path (or an older Inlay
       // export, merged by its optimizer) would otherwise select as one.
-      for (const area of areasOf(nonzero)) paths.push({ d: serializePath(area), fill })
+      for (const area of areasOf(nonzero)) paths.push({ d: serializePath(area), fill, ...(gradient ? { gradient } : {}) })
     }
     const sw = Number.parseFloat(paint.strokeWidth)
     if (stroke && sw > 0) {
@@ -138,14 +147,21 @@ function paintOf(el: Element, parent: Paint): Paint {
   }
 }
 
-/** A paint as #rrggbb, a gradient or pattern as its first colour (noted), or null for none. */
-function colourOf(paint: string, ids: Map<string, Element>, note: (what: string) => void): string | null {
+const REF = /^url\(\s*['"]?#([^'")]+)['"]?\s*\)/
+
+/** A paint as #rrggbb, a pattern or gradient stroke as its first colour (noted), or null for none. */
+function colourOf(paint: string, ids: Map<string, Element>, note: (what: string) => void, stroke = false): string | null {
   if (!paint || paint === 'none' || paint === 'transparent') return null
-  const ref = /^url\(\s*['"]?#([^'")]+)['"]?\s*\)/.exec(paint)
+  const ref = REF.exec(paint)
   if (ref) {
     const target = ids.get(ref[1])
+    // A reference to nothing paints its fallback color, or nothing.
+    if (!target) {
+      const fallback = paint.slice(ref[0].length).trim()
+      return fallback && fallback !== 'none' ? normalizeHexSafe(fallback) : null
+    }
     const stop = target ? firstStop(target, ids) : null
-    note(target?.localName === 'pattern' ? 'pattern (drawn in one color)' : 'gradient (drawn in its first color)')
+    note(target?.localName === 'pattern' ? 'pattern (drawn in one color)' : stroke ? 'gradient stroke (drawn in its first color)' : 'gradient (drawn in its first color)')
     return stop ?? '#000000'
   }
   const hex = normalizeHexSafe(paint)
@@ -160,6 +176,177 @@ function firstStop(el: Element, ids: Map<string, Element>, depth = 0): string | 
   const href = (el.getAttribute('href') ?? el.getAttributeNS('http://www.w3.org/1999/xlink', 'href') ?? '').replace(/^#/, '')
   const next = ids.get(href)
   return next && depth < 8 ? firstStop(next, ids, depth + 1) : null
+}
+
+// ---- Gradients ---------------------------------------------------------------------
+
+const GRADIENTS = new Set(['linearGradient', 'radialGradient'])
+const XLINK = 'http://www.w3.org/1999/xlink'
+const MAX_STOPS = 16
+
+type Placement = { box: () => Box | null; mat: Matrix; width: number; height: number }
+
+/**
+ * A gradient fill as Inlay's Gradient, in the drawing's coordinates, with the
+ * flat colour it's filed under (its stops' average). Null when the paint isn't
+ * a linear or radial gradient. A gradient with no stops paints nothing (fill
+ * null), one with a single stop or no length paints flat, as SVG draws them.
+ */
+function gradientOf(paint: string, ids: Map<string, Element>, at: Placement, note: (what: string) => void): { fill: string | null; gradient?: Gradient } | null {
+  const ref = REF.exec(paint)
+  const first = ref ? ids.get(ref[1]) : undefined
+  if (!first || !GRADIENTS.has(first.localName)) return null
+  // The element and the ones it borrows from with href, nearest first.
+  const chain: Element[] = []
+  for (let el: Element | undefined = first; el && GRADIENTS.has(el.localName) && !chain.includes(el) && chain.length < 8; ) {
+    chain.push(el)
+    const href: string = (el.getAttribute('href') ?? el.getAttributeNS(XLINK, 'href') ?? '').trim().replace(/^#/, '')
+    el = href ? ids.get(href) : undefined
+  }
+  const attr = (name: string) => {
+    for (const el of chain) {
+      const v = el.getAttribute(name)
+      if (v != null && v.trim() !== '') return v.trim()
+    }
+    return null
+  }
+  // Stops come from the first element in the chain that has any.
+  const owner = chain.find((el) => Array.from(el.children).some((c) => c.localName === 'stop'))
+  let stops: Gradient['stops'] = []
+  let clear = false
+  for (const s of owner ? Array.from(owner.children).filter((c) => c.localName === 'stop') : []) {
+    const st = styleOf(s)
+    const o = (s.getAttribute('offset') ?? '0').trim()
+    const offset = o.endsWith('%') ? Number.parseFloat(o) / 100 : Number.parseFloat(o)
+    const raw = (st['stop-color'] ?? s.getAttribute('stop-color') ?? 'black').trim()
+    const color = normalizeHexSafe(raw) ?? '#000000'
+    const op = (st['stop-opacity'] ?? s.getAttribute('stop-opacity') ?? '').trim()
+    const opacity = op.endsWith('%') ? Number.parseFloat(op) / 100 : Number.parseFloat(op)
+    if (opacity < 1) clear = true
+    // As SVG reads them: within 0–1, and never before the stop ahead.
+    const at0 = Math.min(1, Math.max(0, Number.isFinite(offset) ? offset : 0))
+    stops.push({ offset: Math.max(stops.length ? stops[stops.length - 1].offset : 0, at0), color })
+  }
+  if (clear) note('transparency (drawn opaque)')
+  if (!stops.length) return { fill: null }
+  if (stops.length === 1) return { fill: stops[0].color }
+  if (stops.length > MAX_STOPS) {
+    note(`gradient with more than ${MAX_STOPS} stops (some left out)`)
+    const keep = stops
+    stops = Array.from({ length: MAX_STOPS }, (_, i) => keep[Math.round((i * (keep.length - 1)) / (MAX_STOPS - 1))])
+  }
+  const flat = stops[stops.length - 1].color
+
+  const bbox = attr('gradientUnits') !== 'userSpaceOnUse'
+  // A length: a percentage is a share of the box (bounding-box units) or of the drawing.
+  const diag = Math.sqrt((at.width * at.width + at.height * at.height) / 2)
+  // A length with a unit is in CSS pixels; one in bounding-box units has none.
+  const len = (name: string, fallback: string, axis: 'x' | 'y' | 'r') => {
+    const v = attr(name) ?? fallback
+    const m = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*(%|px|mm|cm|in|pt|pc)?$/i.exec(v)
+    if (!m) return NaN
+    const n = Number(m[1])
+    const unit = (m[2] ?? '').toLowerCase()
+    if (unit === '%') return bbox ? n / 100 : (n / 100) * (axis === 'x' ? at.width : axis === 'y' ? at.height : diag)
+    return unit && unit !== 'px' ? (bbox ? NaN : n * UNITS[unit]) : n
+  }
+  const lost = () => {
+    note('gradient it couldn’t read (drawn in one color)')
+    return { fill: flat }
+  }
+  let g: Gradient | null
+  if (first.localName === 'linearGradient') {
+    g = { type: 'linear', x1: len('x1', '0%', 'x'), y1: len('y1', '0%', 'y'), x2: len('x2', '100%', 'x'), y2: len('y2', '0%', 'y'), stops }
+  } else {
+    const cx = len('cx', '50%', 'x')
+    const cy = len('cy', '50%', 'y')
+    g = { type: 'radial', cx, cy, r: len('r', '50%', 'r'), stops }
+    const fx = attr('fx') == null ? cx : len('fx', '50%', 'x')
+    const fy = attr('fy') == null ? cy : len('fy', '50%', 'y')
+    const fr = attr('fr') == null ? 0 : len('fr', '0%', 'r')
+    if (Math.abs(fx - cx) > 1e-6 || Math.abs(fy - cy) > 1e-6 || fr > 0) note('radial gradient focal point (drawn centered)')
+  }
+  const spread = attr('spreadMethod')
+  if (spread && spread !== 'pad') note('repeating gradient (drawn padded)')
+  // Its own transform, then the shape's box, then every transform the shape sits under.
+  const own = attr('gradientTransform')
+  if (own) {
+    // One SVG can't read counts as none, as browsers draw it.
+    const m = parseTransform(own)
+    if (m) g = moveGradient(g, m)
+  }
+  if (bbox) {
+    const box = at.box()
+    // A shape with no width or height can't be shaded by its own box.
+    if (!box || !(box.w > 0 && box.h > 0)) return lost()
+    g = moveGradient(g, [box.w, 0, 0, box.h, box.x, box.y])
+  }
+  g = checkGradient(bakeMatrix(moveGradient(g, at.mat)))
+  return g ? { fill: meanOf(g), gradient: g } : lost()
+}
+
+/**
+ * A gradient whose matrix only moves and scales it (a circle's evenly) with the
+ * matrix worked into its own numbers, so it's written in the drawing's pixels:
+ * a bounding-box gradient's 0–1 numbers would lose too much to rounding.
+ */
+function bakeMatrix(g: Gradient): Gradient {
+  const t = g.transform
+  if (!t) return g
+  const [a, b, c, d, e, f] = t
+  const tiny = (v: number) => Math.abs(v) < 1e-12
+  if (!tiny(b) || !tiny(c)) return g
+  const { transform: _, ...plain } = g
+  if (plain.type === 'linear') return { ...plain, x1: a * plain.x1 + e, y1: d * plain.y1 + f, x2: a * plain.x2 + e, y2: d * plain.y2 + f }
+  if (Math.abs(Math.abs(a) - Math.abs(d)) > 1e-9 * Math.max(Math.abs(a), Math.abs(d))) return g
+  return { ...plain, cx: a * plain.cx + e, cy: d * plain.cy + f, r: Math.abs(a) * plain.r }
+}
+
+type Box = { x: number; y: number; w: number; h: number }
+
+/** The exact box around subpaths' outlines (curves at their extremes, not their handles). */
+function boxOf(subs: Subpath[]): Box | null {
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
+  const add = (x: number, y: number) => {
+    x0 = Math.min(x0, x)
+    y0 = Math.min(y0, y)
+    x1 = Math.max(x1, x)
+    y1 = Math.max(y1, y)
+  }
+  for (const s of subs) {
+    const n = s.nodes
+    for (let i = 0; i < n.length; i++) {
+      add(n[i].x, n[i].y)
+      if (i === n.length - 1 && !s.closed) break
+      const a = n[i]
+      const b = n[(i + 1) % n.length]
+      const c1 = a.out ?? a
+      const c2 = b.in ?? b
+      for (const t of [...extrema(a.x, c1.x, c2.x, b.x), ...extrema(a.y, c1.y, c2.y, b.y)]) {
+        const u = 1 - t
+        add(u * u * u * a.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * b.x, u * u * u * a.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * b.y)
+      }
+    }
+  }
+  return Number.isFinite(x0) ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null
+}
+
+/** Where a cubic's derivative is zero, within 0–1. */
+function extrema(p0: number, p1: number, p2: number, p3: number): number[] {
+  const a = -p0 + 3 * p1 - 3 * p2 + p3
+  const b = 2 * (p0 - 2 * p1 + p2)
+  const c = p1 - p0
+  const roots: number[] = []
+  if (Math.abs(a) < 1e-12) {
+    if (Math.abs(b) > 1e-12) roots.push(-c / b)
+  } else {
+    const disc = b * b - 4 * a * c
+    if (disc >= 0) roots.push((-b + Math.sqrt(disc)) / (2 * a), (-b - Math.sqrt(disc)) / (2 * a))
+  }
+  return roots.filter((t) => t > 0 && t < 1)
 }
 
 // ---- Geometry ----------------------------------------------------------------------

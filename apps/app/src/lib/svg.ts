@@ -125,7 +125,7 @@ export function moveGradient(g: Gradient, m: Matrix | null): Gradient {
 }
 
 /** The stops' average colour: a fill for a gradient that came without one. */
-function meanOf(g: Gradient): string {
+export function meanOf(g: Gradient): string {
   const c = [1, 3, 5].map((i) => Math.round(g.stops.reduce((s, st) => s + parseInt(st.color.slice(i, i + 2), 16), 0) / g.stops.length))
   return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`
 }

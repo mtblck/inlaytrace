@@ -22,12 +22,20 @@ scale, reshape nodes, group, mirror, then export it like any trace.
   shape for each area, its holes kept with it, so each selects on its own.
   A path of several stroked lines opens as a line each.
 - The viewBox becomes the drawing's size, its corner moved to 0, 0.
+- Linear and radial gradient fills, kept as gradients: stops borrowed from
+  another gradient, bounding-box or user-space units, and every transform
+  they sit under. They move with their shapes when you edit, and export to
+  SVG, PDF and EPS as gradients, the same as a traced one.
 
 ## What doesn't, and is said so
 
 Trace mode lists anything the editor can't keep as it was:
 
-- **Gradients and patterns** are drawn in one color (a gradient's first stop).
+- **Patterns** are drawn in one color, and **gradient strokes** in their
+  first stop's color.
+- What a gradient can't keep: a **focal point** off center is drawn centered,
+  **reflect or repeat** is drawn padded, and more than 16 stops are thinned
+  to 16.
 - **Transparency** is drawn opaque.
 - **Text, images, `<use>` references and embedded HTML** are left out.
 - **Filters** are left out; **clip paths and masks** are ignored (shapes drawn

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { arcsToCubics, importSvg } from './svgImport'
 import { parsePath } from './pathdata'
+import { buildSvg, docFromTrace } from './doc'
+import type { Gradient } from './svg'
 
 const svg = (body: string, attrs = 'viewBox="0 0 100 100"') => `<svg xmlns="http://www.w3.org/2000/svg" ${attrs}>${body}</svg>`
 const nodes = (d: string) => parsePath(d).flatMap((s) => s.nodes)
@@ -56,12 +58,12 @@ describe('importing an SVG', () => {
   it('says what it can’t keep, rather than dropping it silently', () => {
     const { trace, notes } = importSvg(
       svg(
-        '<defs><linearGradient id="g"><stop offset="0" stop-color="#ff8800"/></linearGradient></defs>' +
+        '<defs><pattern id="g"><rect width="1" height="1" fill="#ff8800"/></pattern></defs>' +
           '<rect width="10" height="10" fill="url(#g)"/><text x="0" y="50">Hi</text><text>there</text><image href="x.png"/><use href="#g"/><rect width="5" height="5" opacity="0.5"/>',
       ),
     )
-    expect(trace.paths[0].fill).toBe('#ff8800')
-    expect(notes).toEqual(expect.arrayContaining(['gradient (drawn in its first color)', '2 × text', 'image', '<use> reference', 'transparency (drawn opaque)']))
+    expect(trace.paths[0].fill).toBe('#000000')
+    expect(notes).toEqual(expect.arrayContaining(['pattern (drawn in one color)', '2 × text', 'image', '<use> reference', 'transparency (drawn opaque)']))
   })
 
   it('refuses something that isn’t an SVG', () => {
@@ -76,5 +78,117 @@ describe('arc details', () => {
   it('gives S after an arc no reflected control point', () => {
     const d = arcsToCubics('M0 0A5 5 0 0 1 10 0S20 10 30 0')
     expect(d).toMatch(/C10 0 20 10 30 0$/)
+  })
+})
+
+/** Where a gradient's own point lands in the drawing. */
+const place = (g: Gradient, x: number, y: number) => {
+  const [a, b, c, d, e, f] = g.transform ?? [1, 0, 0, 1, 0, 0]
+  return { x: a * x + c * y + e, y: b * x + d * y + f }
+}
+const close = (p: { x: number; y: number }, x: number, y: number) => {
+  expect(p.x).toBeCloseTo(x, 6)
+  expect(p.y).toBeCloseTo(y, 6)
+}
+
+describe('importing gradients', () => {
+  it('keeps a userSpaceOnUse gradient, its gradientTransform and the groups’ transforms folded in', () => {
+    const { trace, notes } = importSvg(
+      svg(
+        '<defs><linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1" y2="0" gradientTransform="matrix(0 50 -50 0 10 0)">' +
+          '<stop offset="0" stop-color="#55b7df"/><stop offset="1" stop-color="#2c7490"/></linearGradient></defs>' +
+          '<g transform="translate(5 5)"><circle cx="40" cy="40" r="30" fill="url(#sky)"/></g>',
+        'viewBox="0 0 100 100"',
+      ),
+    )
+    const g = trace.paths[0].gradient!
+    if (g.type !== 'linear') throw new Error('not linear')
+    expect(g).toMatchObject({ type: 'linear', x1: 0, y1: 0, x2: 1, y2: 0, stops: [{ offset: 0, color: '#55b7df' }, { offset: 1, color: '#2c7490' }] })
+    // Start at (10, 0) then the group's move; end 50 px straight down from it.
+    close(place(g, g.x1, g.y1), 15, 5)
+    close(place(g, g.x2, g.y2), 15, 55)
+    // Filed under the stops' average, a color of its own.
+    expect(trace.paths[0].fill).toBe('#4196b8')
+    expect(notes).toEqual([])
+  })
+
+  it('places a bounding-box gradient (the default) on the shape’s own box, percentages and all', () => {
+    const { trace } = importSvg(
+      svg(
+        '<defs><linearGradient id="g" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="20%" style="stop-color: red"/><stop offset="1" stop-color="blue"/></linearGradient></defs>' +
+          '<g transform="scale(2)"><rect x="10" y="20" width="30" height="10" fill="url(#g)"/></g>',
+      ),
+    )
+    const g = trace.paths[0].gradient!
+    expect(g.stops).toEqual([{ offset: 0.2, color: '#ff0000' }, { offset: 1, color: '#0000ff' }])
+    if (g.type !== 'linear') throw new Error('not linear')
+    close(place(g, g.x1, g.y1), 20, 40)
+    close(place(g, g.x2, g.y2), 20, 60)
+  })
+
+  it('puts a radial gradient’s default circle on the box of a curved shape, not its handles', () => {
+    const { trace } = importSvg(svg('<defs><radialGradient id="r"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient></defs><circle cx="50" cy="50" r="20" fill="url(#r)"/>'))
+    const g = trace.paths[0].gradient!
+    if (g.type !== 'radial') throw new Error('not radial')
+    close(place(g, g.cx, g.cy), 50, 50)
+    close(place(g, g.cx + g.r, g.cy), 70, 50)
+  })
+
+  it('borrows stops and settings with href, and keeps the gradient on every separate area', () => {
+    const { trace } = importSvg(
+      svg(
+        '<defs><linearGradient id="base" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffe700"/><stop offset="1" stop-color="#fff69f"/></linearGradient>' +
+          '<linearGradient id="g" xlink:href="#base" x1="0" y1="0" x2="100" y2="0"/></defs>' +
+          '<path d="M0 0H10V10H0Z M50 0H60V10H50Z" fill="url(#g)"/>',
+        'viewBox="0 0 100 100" xmlns:xlink="http://www.w3.org/1999/xlink"',
+      ),
+    )
+    expect(trace.paths).toHaveLength(2)
+    for (const p of trace.paths) expect(p.gradient).toEqual({ type: 'linear', x1: 0, y1: 0, x2: 100, y2: 0, stops: [{ offset: 0, color: '#ffe700' }, { offset: 1, color: '#fff69f' }] })
+  })
+
+  it('draws one stop flat, none not at all, and says what a gradient loses', () => {
+    const { trace, notes } = importSvg(
+      svg(
+        '<defs><linearGradient id="one"><stop offset="0" stop-color="#ff8800"/></linearGradient><linearGradient id="none"/>' +
+          '<radialGradient id="off" fx="20%" spreadMethod="reflect"><stop offset="0" stop-color="#fff" stop-opacity="0.5"/><stop offset="1" stop-color="#000"/></radialGradient></defs>' +
+          '<rect width="10" height="10" fill="url(#one)"/><rect width="10" height="10" fill="url(#none)"/>' +
+          '<rect width="10" height="10" fill="url(#off)"/><line x2="10" stroke="url(#off)"/>',
+      ),
+    )
+    expect(trace.paths.map((p) => [p.fill, Boolean(p.gradient)])).toEqual([
+      ['#ff8800', false],
+      ['#808080', true],
+      ['#ffffff', false],
+    ])
+    expect(notes).toEqual(
+      expect.arrayContaining(['radial gradient focal point (drawn centered)', 'repeating gradient (drawn padded)', 'transparency (drawn opaque)', 'gradient stroke (drawn in its first color)']),
+    )
+  })
+
+  it('reads units, notes a gradient it couldn’t read, and paints a missing one’s fallback', () => {
+    const { trace, notes } = importSvg(
+      svg(
+        '<defs><linearGradient id="mm" gradientUnits="userSpaceOnUse" x1="0" x2="10mm"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>' +
+          '<linearGradient id="bad" x1="calc(1px)"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>' +
+          '<rect width="50" height="10" fill="url(#mm)"/><rect width="10" height="10" fill="url(#bad)"/><rect width="10" height="10" fill="url(#gone) #ff0000"/><rect width="10" height="10" fill="url(#gone)"/>',
+      ),
+    )
+    const g = trace.paths[0].gradient!
+    if (g.type !== 'linear') throw new Error('not linear')
+    expect(g.x2).toBeCloseTo(37.795, 2)
+    expect(trace.paths.map((p) => [p.fill, Boolean(p.gradient)])).toEqual([
+      ['#808080', true],
+      ['#ffffff', false],
+      ['#ff0000', false],
+    ])
+    expect(notes).toEqual(['gradient it couldn’t read (drawn in one color)'])
+  })
+
+  it('writes the gradients back out when the drawing is exported', () => {
+    const { trace } = importSvg(svg('<defs><linearGradient id="g"><stop offset="0" stop-color="#55b7df"/><stop offset="1" stop-color="#2c7490"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/>'))
+    const out = buildSvg(docFromTrace(trace))
+    expect(out).toMatch(/<linearGradient [^>]*gradientUnits="userSpaceOnUse"[^>]*>.*#55b7df.*#2c7490.*<\/linearGradient>/)
+    expect(out).toMatch(/fill="url\(#/)
   })
 })
