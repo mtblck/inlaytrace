@@ -6,7 +6,7 @@ public: false
 
 - **Status:** Accepted
 - **Date:** 2026-12-11
-- **PR:** <!-- filled in when it opens -->
+- **PR:** [#412](https://github.com/mtblck/inlaytrace/pull/412)
 
 ## Context
 
