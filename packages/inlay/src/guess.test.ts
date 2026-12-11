@@ -30,6 +30,16 @@ describe('guessPreset', () => {
     for (const name of ['chelsea.jpg', 'coffee.jpg', 'rocket.jpg']) expect(guessPreset(photo(name)), name).toBe('poster')
   })
 
+  it('picks Illustration for art with many colors that is no photo: smooth, not grainy', () => {
+    // A smooth two-way gradient: hundreds of colors, as a photo has, but no grain.
+    const w = 256
+    const data = new Uint8ClampedArray(w * w * 4)
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) data.set([x, y, 255 - ((x + y) >> 1), 255], (y * w + x) * 4)
+    const smooth = { data, width: w, height: w }
+    expect(looksLikePhoto(smooth)).toBe(true)
+    expect(guessPreset(smooth)).toBe('illustration')
+  })
+
   it('picks Line art for black lines on white', () => {
     expect(guessPreset(drawn('strokes.svg'))).toBe('lineart')
     expect(guessPreset(drawn('broken.svg'))).toBe('lineart')

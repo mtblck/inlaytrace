@@ -7,6 +7,8 @@
  * worker or in Node as well as in a page.
  */
 import type { ImageLike, PresetName } from './presets'
+import { noiseLevel } from './noise'
+import { shadeLevel } from './shade'
 
 /** A pixel has color when its channels are more than this apart: gray ink, even scanned, stays under it. */
 const COLOR_SPREAD = 40
@@ -138,15 +140,35 @@ export function looksLikePhoto(image: ImageLike): boolean {
 }
 
 /**
- * The preset to start an image on: `poster` for a photo, `lineart` for ink on
- * paper (almost no color, some dark lines), otherwise `logo`. Cheap: it reads
- * two small copies of the image, never the full size.
+ * A photo, not only many-colored (`looksLikePhoto` also says so of detailed
+ * paintings and gradient art): grainy (`noiseLevel` this or more: the four
+ * photos measured 0.075 to 0.19, the gradient fixtures and the benchmark's
+ * still life 0.006 to 0.042, the night-window and pumpkin paintings 0.061 and
+ * 0.099)…
+ */
+export const PHOTO_NOISE = 0.05
+/** …and softly shaded (`shadeLevel` this or more: the photos 0.028 to 0.124, the pumpkin painting 0, the night window 0.026). See docs/design-notes.md, "Flagging likely-bad traces". */
+export const PHOTO_SHADE = 0.01
+
+/** Many colors, grain and soft shading: a photograph, which Poster suits, not a detailed drawing. */
+export function isPhotograph(image: ImageLike): boolean {
+  if (!looksLikePhoto(image)) return false
+  const { data, width, height } = image
+  return noiseLevel(data, width, height) >= PHOTO_NOISE && shadeLevel(data, width, height) >= PHOTO_SHADE
+}
+
+/**
+ * The preset to start an image on: `poster` for a photo; `illustration` for
+ * art with many colors that isn't one (a detailed painting, gradient art);
+ * `lineart` for ink on paper (almost no color, some dark lines); otherwise
+ * `logo`. It reads two small copies of the image, and the full size only when
+ * it has many colors.
  *
  * ```ts
  * const svg = toSvg(trace(image, { preset: guessPreset(image) }))
  * ```
  */
 export function guessPreset(image: ImageLike): PresetName {
-  if (looksLikePhoto(image)) return 'poster'
+  if (looksLikePhoto(image)) return isPhotograph(image) ? 'poster' : 'illustration'
   return looksInky(shrink(image, INK_EDGE).data) ? 'lineart' : 'logo'
 }

@@ -12,11 +12,9 @@
  * Not measured: how closely the trace matches the image. That takes drawing
  * the SVG back into pixels, which needs a renderer the package doesn't have.
  */
-import { guessPreset } from './guess'
+import { isPhotograph } from './guess'
 import { toSvg, type InlayResult } from './inlay'
-import { noiseLevel } from './noise'
 import type { ImageLike, PresetName } from './presets'
-import { shadeLevel } from './shade'
 
 export type TraceWarningCode = 'many-shapes' | 'large-svg' | 'photo-flat-preset'
 /** A reason to look at a trace before using it: `code` for programs, `message` for people. */
@@ -40,16 +38,6 @@ export const MANY_SHAPES_MIN = 2000
 export const LARGE_SVG_BYTES_PER_PX = 2
 /** …and only from this size, so a 32 px icon's few hundred bytes never count. */
 export const LARGE_SVG_MIN = 100 * 1024
-/**
- * A photo, for this warning: `guessPreset` says Poster, which it also says of
- * detailed paintings and gradient art, and the image is both grainy
- * (`noiseLevel` this or more: the four photos measured 0.075 to 0.19, the
- * gradient fixtures and the benchmark's still life 0.006 to 0.042, the
- * night-window and pumpkin paintings 0.061 and 0.099)…
- */
-export const PHOTO_NOISE = 0.05
-/** …and softly shaded (`shadeLevel` this or more: the photos 0.028 to 0.124, the pumpkin painting 0, the night window 0.026). */
-export const PHOTO_SHADE = 0.01
 /** The presets that draw in flat shapes, which band and blotch a photo: Poster quantizes it instead. */
 const FLAT: ReadonlySet<PresetName> = new Set(['logo', 'illustration', 'outline', 'pixel'])
 
@@ -83,10 +71,7 @@ export function traceWarnings(result: InlayResult, image: ImageLike, preset: Pre
       code: 'large-svg',
       message: `The SVG is ${kb(bytes)}, ${(bytes / px).toFixed(1)} bytes a pixel: half the image's raw pixels or more. Fewer colors or a larger speckle make it smaller.`,
     })
-  if (FLAT.has(preset) && guessPreset(image) === 'poster') {
-    const { data, width, height } = image
-    if (noiseLevel(data, width, height) >= PHOTO_NOISE && shadeLevel(data, width, height) >= PHOTO_SHADE)
-      out.push({ code: 'photo-flat-preset', message: `This looks like a photo, and ${preset} draws it in flat shapes, which band and blotch. The poster preset suits photos.` })
-  }
+  if (FLAT.has(preset) && isPhotograph(image))
+    out.push({ code: 'photo-flat-preset', message: `This looks like a photo, and ${preset} draws it in flat shapes, which band and blotch. The poster preset suits photos.` })
   return out
 }

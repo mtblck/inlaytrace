@@ -325,12 +325,15 @@ cut line (`id="cut-line"`, an unfilled hairline) on top.
 function guessPreset(image: ImageLike): PresetName
 ```
 
-The preset to start an image on, as the app's guide guesses it: `'poster'`
-for a photo (more than 30 colors, at 4 bits a channel, cover 90% of it at
-96 px), `'lineart'` for ink on paper (almost no pixel in color, and some
-dark: either few, or nearly all of them black), otherwise `'logo'`. It reads
-two small copies of the image (96 and 256 px, shrunk by averaging), so it
-costs a few milliseconds at any size. Transparent pixels are left out.
+The preset to start an image on. An image with many colors (more than 30,
+at 4 bits a channel, cover 90% of it at 96 px) is `'poster'` when it is also
+grainy and softly shaded, as a photo is (`noiseLevel` 0.05 or more and
+`shadeLevel` 0.01 or more), and `'illustration'` when it isn't: a detailed
+painting or gradient art. Otherwise it is `'lineart'` for ink on paper
+(almost no pixel in color, and some dark: either few, or nearly all of them
+black), and `'logo'` for the rest. It reads two small copies of the image (96
+and 256 px, shrunk by averaging), and the full size only for an image with
+many colors. Transparent pixels are left out.
 
 ```ts
 const preset = guessPreset(image)

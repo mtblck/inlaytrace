@@ -74,9 +74,11 @@ A file that fails doesn't stop the rest.
 
 ## Picking the preset for each image
 
-`--preset auto` picks one for each image, the way the app's guide does
-([`guessPreset`](api.md#guesspresetimage)): `poster` for a photo, `lineart`
-for black lines on white, and `logo` for the rest.
+`--preset auto` picks one for each image
+([`guessPreset`](api.md#guesspresetimage)): `poster` for a photo,
+`illustration` for art with many colors that isn't a photo (a detailed
+painting, gradients), `lineart` for black lines on white, and `logo` for the
+rest.
 
 ```sh
 npx inlaytrace images/ -o svgs/ --preset auto
