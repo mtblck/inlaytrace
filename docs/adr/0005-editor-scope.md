@@ -4,7 +4,7 @@ public: false
 
 # 0005: The editor draws and cuts, for fixing traces only
 
-- **Status:** Accepted
+- **Status:** Superseded by [0010](0010-a-simple-vector-editor-that-also-traces.md)
 - **Date:** 2026-11-05
 - **PR:** [#216](https://github.com/mtblck/inlaytrace/pull/216)
 
