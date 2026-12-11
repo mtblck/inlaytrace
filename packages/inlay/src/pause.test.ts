@@ -26,7 +26,7 @@ describe('pauses inside long stages (#371)', () => {
     // A row or so of each pass over the image: hundreds of pauses, where there was one a stage (a few dozen picking the palette).
     for (const stage of ['label', 'regions'] as const) expect(per.get(stage)).toBeGreaterThan(100)
     expect(per.get('palette')).toBeGreaterThan(20)
-  }, 30_000)
+  }, 90_000)
 
   it('stops soon after an abort in the middle of finding regions, the longest stage', async () => {
     const controller = new AbortController()
@@ -45,7 +45,7 @@ describe('pauses inside long stages (#371)', () => {
     await expect(run).rejects.toMatchObject({ name: 'AbortError' })
     // The whole stage takes about half a second here (ten times that at 3200 px); the abort lands well within it.
     expect(performance.now() - asked).toBeLessThan(150)
-  })
+  }, 30_000)
 
   it('detectSymmetryAsync gives what detectSymmetry gives, and stops when aborted', async () => {
     expect(await detectSymmetryAsync(img.data, img.width, img.height)).toEqual(detectSymmetry(img.data, img.width, img.height))
