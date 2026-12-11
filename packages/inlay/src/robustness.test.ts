@@ -20,7 +20,7 @@ describe('large shapes', () => {
     it(`${preset} traces hatching joined to a spine off the edge`, () => {
       const out = toSvg(trace(hatching, { preset }))
       expect(out).toContain('<path')
-    }, 60_000)
+    })
 })
 
 describe('palettes past 256 colors', () => {

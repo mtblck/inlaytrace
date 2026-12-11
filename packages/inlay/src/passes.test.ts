@@ -52,7 +52,7 @@ describe('regions kept between passes', () => {
     const stale = watchRegions()
     for (const img of images) for (const preset of PRESETS) trace(img, { preset })
     expect(stale()).toBe(0)
-  }, 60_000)
+  })
 
   it('ownShades: a shade that takes a color the palette has already moves labels, and says so', () => {
     // The left half is labeled #f00000 but is exactly #ff0000, which the palette has: no color is added.

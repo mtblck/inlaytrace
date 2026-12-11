@@ -70,7 +70,11 @@ the settings if you're not sure which to use.
 
 ```bash
 npx inlaytrace logo.png -o logo.svg
+npx inlaytrace images/ -o svgs/ --preset auto   # a whole folder, a preset picked per image
 ```
+
+[Command line](https://inlaytrace.com/docs/package/command-line/) has the
+options, batches, warnings and exit codes.
 
 **In code:**
 

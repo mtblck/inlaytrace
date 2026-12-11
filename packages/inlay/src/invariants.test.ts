@@ -296,7 +296,7 @@ describe('coverage and overlap', () => {
           expect({ preset, gap: c.gap, at: c.gapAt }).toEqual({ preset, gap: 0, at: [] })
           expectTiled(c)
         }
-    }, 30_000)
+    })
   })
 
   // #355: Logo moved a junction off the bottom edge of the rocket photo at 640 px, leaving 80 px² there in no shape.
@@ -309,7 +309,7 @@ describe('coverage and overlap', () => {
     const tiled = coverage(trace(img, { preset: 'logo', shapes: 'tiled' }))
     expect(tiled.gapAt).toEqual([])
     expectTiled(tiled)
-  }, 30_000)
+  })
 
   // #364: lines under a pixel wide are shapes of their own width (ridges.ts), level, slanted, curved, crossing, on two
   // colors and beside an edge. Each still lies whole on the shape it is drawn on, or in a hole of its own outline.
@@ -331,7 +331,7 @@ describe('coverage and overlap', () => {
       }
     // The lines are there to be checked: paper, the block, and most of the twelve lines, in each of six traces.
     expect(found).toBeGreaterThan(6 * 8)
-  }, 30_000)
+  })
 
   // #381: a chain along the image's edge turning a corner a pixel or three from its end was fitted round the corner,
   // which no shape then covered (chelsea's bottom-left in every cut-out preset; Poster on all three photos). CI runs
@@ -348,7 +348,7 @@ describe('coverage and overlap', () => {
         expect(tiled.gapAt).toEqual([])
         expectTiled(tiled)
       }
-    }, 30_000)
+    })
   })
 
   // #375: chains drawn as their pixels, the last resort where they cross, still crossed where a junction had been
@@ -361,7 +361,7 @@ describe('coverage and overlap', () => {
     const tiled = coverage(trace(img, { preset, shapes: 'tiled' }))
     expect(tiled.gapAt).toEqual([])
     expectTiled(tiled)
-  }, 30_000)
+  })
 
   // A thin line's color merged away stays merged: the line pass must not draw it again over the pixels you merged,
   // in that color or in one it measures anew. Merges that empty the trace of the line's colors, as on main.
@@ -403,7 +403,7 @@ describe('determinism', () => {
       expect(toSvg(trace(img, { preset }))).toBe(toSvg(a))
       expect(await traceAsync(img, { preset })).toEqual(a)
     }
-  }, 30_000)
+  })
 })
 
 describe('degenerate images', () => {
@@ -458,7 +458,7 @@ describe('degenerate images', () => {
             for (const n of sub.nodes) expect([n.x, n.y, n.in?.x ?? 0, n.in?.y ?? 0, n.out?.x ?? 0, n.out?.y ?? 0].every(Number.isFinite), where).toBe(true)
         if (r.measuredWidth !== undefined) expect(Number.isFinite(r.measuredWidth), where).toBe(true)
       }
-  }, 30_000)
+  })
 })
 
 // #356: every dot of a halftone is a hole in the shape under it, and dropping those holes once took time growing with
@@ -493,7 +493,7 @@ it('many holes: a 1200 px halftone (10k dots) assembles its shapes in linear tim
   expect(took.shapes / all).toBeLessThan(0.15)
   // Gaps only: which of 10k shapes overlap which is more than this needs.
   expect(coverage(r, 0).gapAt).toEqual([])
-}, 120_000)
+})
 
 // A 3200 px trace, timed, with the memory it took (resident, as typed arrays are most of it) and its gaps. Too slow
 // for every CI run (about 10 s for the trace alone):
