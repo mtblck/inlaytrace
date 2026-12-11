@@ -66,8 +66,11 @@ All three want a free, quick turnaround with easy edits and quality output.
 - **Simple by default is a rule for every tool.**
   - The first screen offers three starts: an image, an SVG, or a blank page.
   - Panels for the larger tools stay closed until someone opens them.
-  - No new tool adds a step to tracing an image and downloading it, or to opening an
-    SVG, recoloring it and downloading it. The end-to-end checks guard both paths.
+  - The two shortest paths are tracing an image and downloading it, and opening an SVG,
+    recoloring it and downloading it. A tool that would add a step to either is
+    discussed before it's built: what it gives against the step it costs, kept only
+    for a real benefit. The end-to-end checks cover both paths, so an added step
+    shows up there and can't slip in unnoticed.
 - **The copy and buttons change last.** The site and app say "edit any SVG" once the
   fidelity score backs it, not before.
 - **What doesn't change.**
