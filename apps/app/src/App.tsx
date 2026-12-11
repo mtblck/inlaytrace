@@ -342,8 +342,8 @@ export default function App() {
   /**
    * `start`: a sample's settings, set once it has loaded (not before, so a failed
    * load leaves the image on screen as it was); `picked` when they name its look.
+   * `outside`: an SVG opened again with its shapes outside the artboard deleted or kept.
    */
-  /** `outside`: an SVG opened again with its shapes outside the artboard deleted or kept. */
   const openNow = useCallback(async (file: Blob, name?: string, restore?: { settings: Settings; edits: Edits; id: string; title?: string | null }, start?: { settings: (s: Settings) => Settings; picked: boolean }, outside?: OutsideChoice) => {
     const seq = ++openSeq.current
     setLoadError(null)

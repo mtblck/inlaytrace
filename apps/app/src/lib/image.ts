@@ -289,4 +289,3 @@ export function colourAt(source: Source, fx: number, fy: number): string | null 
   if (data.data[i + 3] < 128) return null
   return `#${[0, 1, 2].map((k) => data!.data[i + k].toString(16).padStart(2, '0')).join('')}`
 }
-
