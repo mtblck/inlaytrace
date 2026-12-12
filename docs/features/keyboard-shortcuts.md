@@ -92,6 +92,8 @@ mode switches to Edit mode.
 | ⌘ 0 | Fit to window |
 | ⌘ 1 | 100% |
 | ⌘ + scroll, pinch | Zoom around the pointer |
+| ⇧ R | Show or hide the rulers (Trace and Edit) |
+| ← ↑ → ↓ (⇧ for 10), Delete | Move or remove a guide, when it has focus |
 | ← → (⇧ for bigger steps), Home, End | Move the split handle, when it has focus |
 | ? | Show the shortcuts panel |
 

@@ -138,7 +138,7 @@ export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; o
   const btn = `flex size-8 items-center justify-center rounded-md disabled:cursor-not-allowed disabled:text-ink-faint lg:h-9 ${slim ? 'lg:w-9' : 'lg:w-full lg:justify-start lg:gap-2.5 lg:px-2.5'}`
   return (
     <div
-      className={`flex shrink-0 items-center gap-1 lg:absolute lg:top-3 lg:left-3 lg:z-20 lg:max-h-[calc(100%-1.5rem)] ${slim ? '' : 'lg:w-[168px]'} lg:flex-col lg:items-stretch lg:overflow-y-auto lg:rounded-lg lg:border lg:border-rule lg:bg-paper lg:p-1.5 lg:shadow-md`}
+      className={`flex shrink-0 items-center gap-1 lg:absolute lg:top-[calc(var(--ruler,0px)+0.75rem)] lg:left-[calc(var(--ruler,0px)+0.75rem)] lg:z-20 lg:max-h-[calc(100%-1.5rem-var(--ruler,0px))] ${slim ? '' : 'lg:w-[168px]'} lg:flex-col lg:items-stretch lg:overflow-y-auto lg:rounded-lg lg:border lg:border-rule lg:bg-paper lg:p-1.5 lg:shadow-md`}
       data-rail=""
       data-slim={slim ? '' : undefined}
     >

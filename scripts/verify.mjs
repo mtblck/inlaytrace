@@ -700,6 +700,33 @@ const inkCount = await page.locator(INKS).count()
 check(inkCount >= 5 && inkCount <= 8, `logo preset found ${inkCount} inks (5 in the art, cap 8)`)
 await shot(page, '02-split')
 
+// Rulers: drag a guide out of the top ruler; it soft-snaps to the center, and dropping it back on the ruler removes it.
+{
+  await page.getByRole('button', { name: 'Rulers' }).click()
+  const top = page.locator('[data-ruler="top"]')
+  const t = await top.boundingBox()
+  const mid = await page.locator('[data-ruler="left"] [data-ruler-center]').boundingBox()
+  const cy = mid.y + mid.height / 2
+  await page.mouse.move(t.x + 200, t.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(t.x + 200, cy - 60, { steps: 4 })
+  await page.mouse.move(t.x + 200, cy + 4, { steps: 2 })
+  await page.mouse.up()
+  const guide = page.getByRole('slider', { name: 'Horizontal guide' })
+  check((await guide.getAttribute('aria-valuetext')) === 'Center', `a guide dragged out of the top ruler snaps to the center (${await guide.getAttribute('aria-valuetext')})`)
+  await guide.focus()
+  await page.keyboard.press('Shift+ArrowDown')
+  check((await guide.getAttribute('aria-valuetext')) === 'Y 330', `Shift ↓ moves the guide 10 px (${await guide.getAttribute('aria-valuetext')})`)
+  const g = await guide.boundingBox()
+  await page.mouse.move(t.x + 300, g.y + g.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(t.x + 300, t.y + 6, { steps: 4 })
+  await page.mouse.up()
+  check((await page.locator('[data-guide-id]').count()) === 0, 'dropping a guide on its ruler removes it')
+  await page.getByRole('button', { name: 'Rulers' }).click()
+  check((await top.count()) === 0, 'the ruler button hides the rulers again')
+}
+
 // The view: Split to compare, then Vector once editing starts, unless you chose.
 const viewIs = async (name) => (await page.getByRole('radio', { name }).getAttribute('aria-checked')) === 'true'
 check(await viewIs('Split'), 'a new image opens on Split')
