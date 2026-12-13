@@ -49,8 +49,10 @@ browser. **Shift R** turns it on and off too.
 - **By keyboard**, a ruler is a button (Enter adds a guide on the center) and a
   guide is a slider: arrows move it 1 pixel (Shift for 10), Delete removes it.
 
-Guides stay put on the drawing as you zoom and scroll, last until you open
-another image, and never export.
+Guides stay put on the drawing as you zoom and scroll, and keep their spot when
+the same image is traced again at another scale (Fine detail). Opening another
+image, or cropping or rotating this one in Clean up, clears them. They reach at
+most one drawing's width (or height) past each edge, and never export.
 
 ## Zoom
 

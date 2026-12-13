@@ -835,18 +835,21 @@ export default function App() {
   const traced = useMemo(() => (trace ? docFromTrace(trace) : null), [trace])
   const doc = traced ? docOf(edits, traced) : null
   const shown = useMemo(() => (doc ? visiblePaths(doc, edits.inks) : []), [doc, edits.inks])
-  // Guides are in the drawing's units: a retrace at another scale (Fine detail's 2x) keeps them on the same
-  // spot of the drawing; a change of shape (a crop) clears them.
-  const guideFrame = useRef<{ w: number; h: number } | null>(null)
+  // Guides are in the drawing's units: a retrace of the same image at another scale (Fine detail's 2x) keeps
+  // them on the same spot of the drawing; a new image to trace (a crop or a rotation in Clean up) clears them.
+  const guideFrame = useRef<{ w: number; h: number; ow: number; oh: number } | null>(null)
+  const frameW = base?.originalWidth ?? 0
+  const frameH = base?.originalHeight ?? 0
   useEffect(() => {
+    if (!doc || !frameW || !frameH) return
     const was = guideFrame.current
-    if (!doc) return
-    guideFrame.current = { w: doc.width, h: doc.height }
-    if (!was || (was.w === doc.width && was.h === doc.height)) return
+    guideFrame.current = { w: doc.width, h: doc.height, ow: frameW, oh: frameH }
+    if (!was || (was.w === doc.width && was.h === doc.height && was.ow === frameW && was.oh === frameH)) return
+    if (was.ow !== frameW || was.oh !== frameH) return setGuides([])
     const kx = doc.width / was.w
     const ky = doc.height / was.h
-    setGuides((gs) => (!gs.length ? gs : Math.abs(kx / ky - 1) < 0.01 ? gs.map((g) => ({ ...g, at: Math.round(g.at * (g.axis === 'x' ? kx : ky) * 10) / 10 })) : []))
-  }, [doc?.width, doc?.height]) // eslint-disable-line react-hooks/exhaustive-deps
+    setGuides((gs) => gs.map((g) => ({ ...g, at: Math.round(g.at * (g.axis === 'x' ? kx : ky) * 10) / 10 })))
+  }, [doc?.width, doc?.height, frameW, frameH]) // eslint-disable-line react-hooks/exhaustive-deps
   /** The size every export uses, for the drawing itself (a sticker's page grows round it). */
   const size: ExportSize = useMemo(
     () => (exportSize && doc ? { ...exportSize, height: (exportSize.width * doc.height) / doc.width } : { width: doc?.width ?? 0, height: doc?.height ?? 0, unit: 'px' }),

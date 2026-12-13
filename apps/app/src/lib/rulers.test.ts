@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { guideText, placeGuide, tickLabel, ticks, tickSteps } from './rulers'
+import { clampGuide, guideText, placeGuide, tickLabel, ticks, tickSteps } from './rulers'
 
 describe('rulers', () => {
   it('labels ticks at a 1, 2 or 5 step at least 56 px apart', () => {
@@ -41,5 +41,11 @@ describe('rulers', () => {
     expect(guideText({ axis: 'x', at: 400 }, 400)).toBe('Center')
     expect(guideText({ axis: 'y', at: 120 }, 400)).toBe('Y 120')
     expect(guideText({ axis: 'x', at: 12.5 }, 400)).toBe('X 12.5')
+  })
+
+  it('keeps a guide within one drawing size of the drawing', () => {
+    expect(clampGuide(-900, 400)).toBe(-400)
+    expect(clampGuide(1200, 400)).toBe(800)
+    expect(clampGuide(10, 400)).toBe(10)
   })
 })

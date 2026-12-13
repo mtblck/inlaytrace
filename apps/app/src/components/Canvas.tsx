@@ -179,20 +179,11 @@ export function Canvas(props: Props) {
   // SVG units per screen pixel.
   const unit = w > 0 ? width / w : 1
 
-  // Where the sheet's top left corner is in the window, for the rulers: measured
-  // after every render and on scroll, and only stored when it moves.
-  const [sheetAt, setSheetAt] = useState({ x: 0, y: 0 })
-  const measureSheet = useRef(() => {})
-  measureSheet.current = () => {
-    const mat = matRef.current
-    const sheet = sheetRef.current
-    if (!props.rulers || !mat || !sheet) return
-    const m = mat.getBoundingClientRect()
-    const r = sheet.getBoundingClientRect()
-    const x = r.left - m.left
-    const y = r.top - m.top
-    setSheetAt((at) => (Math.abs(at.x - x) < 0.01 && Math.abs(at.y - y) < 0.01 ? at : { x, y }))
-  }
+  /** The rulers' own measuring of where the sheet is, called after a zoom has settled its scroll and on every scroll. */
+  const rulersMeasure = useRef<(() => void) | null>(null)
+  /** The rulers and guides, whose wheel, pinch and zoom keys count as the canvas's. */
+  const rulersRef = useRef<HTMLDivElement>(null)
+
   const { onFitScale } = props
   useLayoutEffect(() => {
     if (fit.w > 0) onFitScale(fitScale)
@@ -242,7 +233,7 @@ export function Canvas(props: Props) {
     lastRect.current = sheet.getBoundingClientRect()
   }, [w, h, scale])
   // After the scroll above has been adjusted, so the rulers read where the sheet ends up.
-  useLayoutEffect(() => measureSheet.current())
+  useLayoutEffect(() => rulersMeasure.current?.())
 
   useEffect(() => {
     const mat = matRef.current
@@ -430,12 +421,12 @@ export function Canvas(props: Props) {
     }
     const onScroll = () => {
       if (sheetRef.current) lastRect.current = sheetRef.current.getBoundingClientRect()
-      measureSheet.current()
+      rulersMeasure.current?.()
     }
     // ⌘/Ctrl + = − 0 1 while the pointer is over the canvas or focus is inside it.
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return
-      if (!pointer.current && !mat.contains(document.activeElement)) return
+      if (!pointer.current && !mat.contains(document.activeElement) && !rulersRef.current?.contains(document.activeElement) && !rulersRef.current?.querySelector(':hover')) return
       const { fitScale, onZoom } = live.current
       const at = pointer.current
       if (e.key === '=' || e.key === '+') zoomTo(effective(step(target.current, fitScale, 1), fitScale), at)
@@ -1042,7 +1033,9 @@ export function Canvas(props: Props) {
           </div>
         </div>
       </div>
-      {props.rulers && <Rulers view={view} origin={sheetAt} unit={unit} width={width} height={height} guides={props.rulers.guides} onGuides={props.rulers.onGuides} />}
+      {props.rulers && (
+        <Rulers ref={rulersRef} mat={matRef} sheet={sheetRef} measure={rulersMeasure} view={view} unit={unit} width={width} height={height} guides={props.rulers.guides} onGuides={props.rulers.onGuides} />
+      )}
     </>
   )
 }

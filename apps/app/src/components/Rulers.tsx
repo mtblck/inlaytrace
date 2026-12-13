@@ -9,14 +9,19 @@
  * By keyboard, a ruler is a button that adds a guide at the center, and a guide
  * is a slider: arrows move it (Shift for 10), Delete removes it.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react'
-import { guideText, placeGuide, RULER_PX, tickLabel, ticks, tickSteps, type Guide } from '../lib/rulers'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type Ref, type RefObject } from 'react'
+import { clampGuide, guideText, placeGuide, RULER_PX, tickLabel, ticks, tickSteps, type Guide } from '../lib/rulers'
 
 type Props = {
+  ref?: Ref<HTMLDivElement>
+  /** The canvas's scrolling area, beside the rulers: wheel and pinch over a ruler or guide go to it. */
+  mat: RefObject<HTMLDivElement | null>
+  /** The drawing's sheet inside it, measured for where the rulers' 0 is. */
+  sheet: RefObject<HTMLDivElement | null>
+  /** Set here to this component's measuring, for the canvas to call after a zoom and on scroll (re-rendering only the rulers). */
+  measure: RefObject<(() => void) | null>
   /** The canvas's visible size, in CSS pixels (the area right of and below the rulers). */
   view: { w: number; h: number }
-  /** Where the drawing's top left corner is on screen, from the canvas's visible top left, in CSS pixels. */
-  origin: { x: number; y: number }
   /** SVG units per CSS pixel. */
   unit: number
   /** The drawing's size, in SVG units. */
@@ -44,8 +49,59 @@ type Drag = {
   out: boolean
 }
 
-export function Rulers(p: Props) {
+export function Rulers(props: Props) {
   const layer = useRef<HTMLDivElement>(null)
+  const root = useRef<HTMLDivElement | null>(null)
+  // Where the drawing's top left corner is, from the canvas's visible top left, in CSS pixels; stored only when it moves.
+  const [origin, setOrigin] = useState({ x: 0, y: 0 })
+  const { mat, sheet, measure } = props
+  useLayoutEffect(() => {
+    const read = () => {
+      const m = mat.current?.getBoundingClientRect()
+      const r = sheet.current?.getBoundingClientRect()
+      if (!m || !r) return
+      const x = r.left - m.left
+      const y = r.top - m.top
+      setOrigin((at) => (Math.abs(at.x - x) < 0.01 && Math.abs(at.y - y) < 0.01 ? at : { x, y }))
+    }
+    measure.current = read
+    read()
+    return () => {
+      measure.current = null
+    }
+  }, [mat, sheet, measure])
+
+  // A wheel or a pinch over a ruler or a guide works as it does over the canvas: the page never zooms instead.
+  useEffect(() => {
+    const el = root.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      const m = mat.current
+      if (!m) return
+      e.preventDefault()
+      if (e.ctrlKey || e.metaKey) m.dispatchEvent(new WheelEvent('wheel', e))
+      else {
+        const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? m.clientHeight : 1
+        m.scrollBy({ left: e.deltaX * k, top: e.deltaY * k })
+      }
+    }
+    // Safari's pinch: its gesture events can't be constructed, so the canvas gets a plain event with the same fields.
+    const onGesture = (e: Event) => {
+      e.preventDefault()
+      const g = e as Event & { scale: number; clientX: number; clientY: number }
+      mat.current?.dispatchEvent(Object.assign(new Event(e.type, { cancelable: true }), { scale: g.scale, clientX: g.clientX, clientY: g.clientY }))
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    el.addEventListener('gesturestart', onGesture)
+    el.addEventListener('gesturechange', onGesture)
+    return () => {
+      el.removeEventListener('wheel', onWheel)
+      el.removeEventListener('gesturestart', onGesture)
+      el.removeEventListener('gesturechange', onGesture)
+    }
+  }, [mat])
+
+  const p = { ...props, origin }
   const [drag, setDrag] = useState<Drag | null>(null)
   const [hit] = useState(() => (coarse() ? 24 : 9))
   // The latest geometry, for pointer moves between renders.
@@ -69,7 +125,8 @@ export function Rulers(p: Props) {
     const { origin, unit, width, height } = live.current
     if (!r) return null
     const screen = axis === 'x' ? e.clientX - r.left : e.clientY - r.top
-    const placed = placeGuide((screen - (axis === 'x' ? origin.x : origin.y)) * unit, axis === 'x' ? width / 2 : height / 2, unit)
+    const size = axis === 'x' ? width : height
+    const placed = placeGuide(clampGuide((screen - (axis === 'x' ? origin.x : origin.y)) * unit, size), size / 2, unit)
     return { ...placed, out: screen < 0 }
   }
 
@@ -133,7 +190,8 @@ export function Rulers(p: Props) {
       e.preventDefault()
       e.stopPropagation()
       const d = (e.shiftKey ? 10 : 1) * (e.key === fwd ? 1 : -1)
-      p.onGuides(p.guides.map((o) => (o.id === g.id ? { ...o, at: Math.round((o.at + d) * 10) / 10 } : o)))
+      const size = g.axis === 'x' ? p.width : p.height
+      p.onGuides(p.guides.map((o) => (o.id === g.id ? { ...o, at: clampGuide(Math.round((o.at + d) * 10) / 10, size) } : o)))
     }
   }
 
@@ -150,7 +208,17 @@ export function Rulers(p: Props) {
   if (drag && drag.id === null && drag.moved && !drag.out) shown.push({ id: -1, axis: drag.axis, at: drag.at, dragging: true, snapped: drag.snapped })
 
   return (
-    <>
+    // Laid out by its children alone; there to catch the wheel and to tell the canvas focus or the pointer is here.
+    <div
+      ref={(el) => {
+        root.current = el
+        const r = props.ref
+        if (typeof r === 'function') r(el)
+        else if (r) r.current = el
+      }}
+      className="contents"
+      data-rulers=""
+    >
       {/* The corner where the rulers meet: clears every guide. */}
       <div className="absolute top-0 left-0 z-10 grid place-items-center border-r border-b border-rule bg-paper-sunk" style={{ width: RULER_PX, height: RULER_PX }}>
         <button
@@ -173,7 +241,8 @@ export function Rulers(p: Props) {
       {/* The guides, over the canvas; only the lines themselves take the pointer. */}
       <div ref={layer} className="pointer-events-none absolute right-0 bottom-0 z-[5] overflow-hidden" style={{ top: RULER_PX, left: RULER_PX }} data-guides={p.guides.length}>
         {shown.map((g) => {
-          const at = screenOf(g.axis, g.at)
+          // Over its ruler, about to be removed: held at the canvas's edge, faded, so the cue stays in sight.
+          const at = g.out ? hit / 2 : screenOf(g.axis, g.at)
           const vertical = g.axis === 'x'
           const text = g.out ? 'Remove' : guideText(g, center(g.axis))
           return (
@@ -213,7 +282,7 @@ export function Rulers(p: Props) {
           )
         })}
       </div>
-    </>
+    </div>
   )
 }
 

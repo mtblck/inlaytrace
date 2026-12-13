@@ -61,6 +61,9 @@ export function placeGuide(at: number, center: number, unit: number): { at: numb
   return { at: Math.round(at * round) / round, snapped: false }
 }
 
+/** A guide stays within one drawing's width (or height) of the drawing, each way, so it can't be lost far off it. */
+export const clampGuide = (at: number, size: number) => Math.min(2 * size, Math.max(-size, at))
+
 /** What a guide's position reads as, for its label and for a screen reader. */
 export function guideText(g: Pick<Guide, 'axis' | 'at'>, center: number): string {
   if (Math.abs(g.at - center) < 1e-9) return 'Center'
