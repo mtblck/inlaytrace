@@ -76,6 +76,7 @@ export function* peakPaletteSteps(
   const flatAt = (it: (typeof items)[number]) => (solid && reach > 1 ? Math.min(it.flatWeight, it.solidWeight) : it.flatWeight)
   const picked: { lab: Rgb; rgb: Rgb }[] = []
   const later: typeof sorted = []
+  const small: typeof sorted = []
   for (const it of sorted) {
     // A colour that waits keeps its place under the cap: thin mid-grey rules, a blend of black and white, aren't crowded out by smaller colours.
     // Except by a solid fill, which takes the place of the last one waiting: enlarged 2×, a poster's
@@ -85,7 +86,12 @@ export function* peakPaletteSteps(
     // Only a fill that matters beside the blend it replaces: a speck doesn't push out 1 px grey rules.
     if (full && (it.solidWeight < LATER_SOLID * it.weight || it.weight < BUMP_WEIGHT * later[later.length - 1]!.weight)) continue
     const share = it.weight / opaque
-    if (share < minDetail && picked.length > 0) break
+    // Below minDetail the walk ends; a small solid color only waits for room left at the end (see SMALL_DETAIL).
+    if (share < minDetail && picked.length > 0) {
+      if (!solid || share < SMALL_DETAIL * minDetail) break
+      if (it.solidWeight >= SMALL_SOLID * it.weight) small.push(it)
+      continue
+    }
     if (!picked.every((p) => distance(p.lab, it.lab) >= minDistance)) {
       // A pale fill this large is a colour of the drawing, whatever it sits beside: see MAJOR_TINT.
       if (flat && it.lab[0] >= TINT_LIGHTNESS && it.flatWeight >= MAJOR_TINT * opaque && picked.every((p) => distance(p.lab, it.lab) >= minTint)) {
@@ -102,7 +108,7 @@ export function* peakPaletteSteps(
     // But a colour with a solid inside is a fill however small or noisy: a
     // poster's hair shading and a mouth, both on the line between their
     // neighbours, were dropped as edges and traced as the colours around them.
-    const edge = (share < minShare || (flat !== null && share < EDGE_SHARE && flatAt(it) < EDGE_FLAT * it.weight)) && !(solid && it.solidWeight >= EDGE_SOLID * it.weight && picked.every((p) => hypot3(p.rgb[0] - it.rgb[0], p.rgb[1] - it.rgb[1], p.rgb[2] - it.rgb[2]) >= SOLID_APART))
+    const edge = (share < minShare || (flat !== null && share < EDGE_SHARE && flatAt(it) < EDGE_FLAT * it.weight)) && !(solid && it.solidWeight >= EDGE_SOLID * it.weight && standsApart(it.rgb, picked))
     const blend = isBlend(it.rgb, it.lab, picked, minDistance)
     if (edge && blend) continue
     // A blend with little solid inside waits until the walk is done, so it
@@ -132,8 +138,24 @@ export function* peakPaletteSteps(
     picked.push(...(yield* closeFills(flat, opaque, picked, maxColors - picked.length, minDistance / 2, SMALL_SHARE, minDistance / 2, true)))
   yield
   if (flat && picked.length < maxColors) picked.push(...flatTints(flat, opaque, picked, maxColors - picked.length, minTint, minFlat))
+  // Last, in flat art, small solid colors of their own, judged against every color picked by now.
+  if (flat && flat.total >= FLAT_ART * inner)
+    for (const it of small) {
+      if (picked.length >= maxColors) break
+      if (picked.every((p) => distance(p.lab, it.lab) >= minDistance) && standsApart(it.rgb, picked) && !isBlend(it.rgb, it.lab, picked, minDistance)) picked.push({ lab: it.lab, rgb: it.rgb })
+    }
   return picked.map((p) => toHex(p.rgb))
 }
+
+/**
+ * Small details: in flat art, once the rest is picked and while there is room under the cap, a color under minDetail,
+ * down to this share of it, is added when at least SMALL_SOLID of it is solid, it isn't a blend of two colors picked
+ * and it stands minDistance and SOLID_APART from each. On a drawing two thirds white paper, a donut's purple
+ * sprinkles (0.044% of the image, 0.46 solid) and a robot's red mouth (0.032%, 0.63) fell under minDetail and were
+ * drawn pink; the blends and ringing at those shares there were 0 to 0.003 solid.
+ */
+const SMALL_DETAIL = 0.25
+const SMALL_SOLID = 0.3
 
 /** Below this share of flat pixels, a colour is an edge's, not a fill's. */
 const EDGE_FLAT = 0.05
@@ -458,7 +480,7 @@ function* closeFills(flat: Histogram, opaque: number, picked: { lab: Rgb; rgb: R
       own = flatAt([0, 1, 2].map((k) => (nearest.rgb[k] + rgb[k]) / 2) as Rgb, reach) < VALLEY * Math.min(flatAt(rgb, reach), flatAt(nearest.rgb, reach))
     }
     // A small one stands as far from every colour picked as a solid detail must (see SOLID_APART).
-    if (own && apart && !all.every((p) => hypot3(p.rgb[0] - rgb[0], p.rgb[1] - rgb[1], p.rgb[2] - rgb[2]) >= SOLID_APART)) own = false
+    if (own && apart && !standsApart(rgb, all)) own = false
     if (!own || (ramp && !alone) || !all.every((p) => distance(p.lab, lab) > radius)) for (const o of spot) passed.add(o.key)
     else out.push({ rgb, lab })
   }
@@ -489,6 +511,11 @@ function inRamp(rgb: Rgb, lab: Rgb, picked: { rgb: Rgb; lab: Rgb }[], tolerance:
       if (distance(oklab(mix), lab) < tolerance) return [a, b]
     }
   return null
+}
+
+/** Whether a color stands SOLID_APART (0–255, all channels together) from every color picked. */
+function standsApart(rgb: Rgb, picked: { rgb: Rgb }[]) {
+  return picked.every((p) => hypot3(p.rgb[0] - rgb[0], p.rgb[1] - rgb[1], p.rgb[2] - rgb[2]) >= SOLID_APART)
 }
 
 /**
