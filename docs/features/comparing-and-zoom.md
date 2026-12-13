@@ -29,6 +29,31 @@ own color picker, remembered in your browser. Neither ever exports.
 On very busy traces (a Poster of a photo can have 60,000 nodes) the node overlay
 is skipped past 20,000 nodes, with a note; select a shape to see its own nodes.
 
+## Rulers and guides
+
+The ruler button at the far right of the bar above the canvas (beside Split,
+Difference and Vector on a phone) turns on a ruler along the canvas's top and
+left edges, measured in the drawing's own pixels from its top left corner. It
+is there in Trace and Edit, not Clean up, and the choice is remembered in your
+browser. **Shift R** turns it on and off too.
+
+- **Make a guide** by dragging out of a ruler: the top ruler gives a horizontal
+  guide, the left ruler a vertical one. A click on a ruler puts one on the
+  center.
+- **Move a guide** by dragging it. Within 6 screen pixels of the drawing's
+  center it snaps there (marked on each ruler with a small mustard notch, and
+  the guide's label reads *Center*); drag on and it lets go. Elsewhere it lands
+  on a whole pixel, or a tenth when zoomed in far enough.
+- **Remove a guide** by dropping it back on its ruler, or clear them all with
+  the × where the rulers meet.
+- **By keyboard**, a ruler is a button (Enter adds a guide on the center) and a
+  guide is a slider: arrows move it 1 pixel (Shift for 10), Delete removes it.
+
+Guides stay put on the drawing as you zoom and scroll, and keep their spot when
+the same image is traced again at another scale (Fine detail). Opening another
+image, or cropping or rotating this one in Clean up, clears them. They reach at
+most one drawing's width (or height) past each edge, and never export.
+
 ## Zoom
 
 - **Slider** with − and +: logarithmic, √2 per step. Steps stop at *Fit* and at

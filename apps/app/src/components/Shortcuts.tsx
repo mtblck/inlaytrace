@@ -105,6 +105,8 @@ export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row
       { keys: [`${MOD} 0`], does: 'Fit to window' },
       { keys: [`${MOD} 1`], does: '100%' },
       { keys: [`${MOD} scroll`, 'Pinch'], does: 'Zoom around the pointer' },
+      { keys: [`${SHIFT} R`], does: 'Show or hide the rulers (Trace and Edit)' },
+      { keys: ['← ↑ → ↓', 'Delete'], does: 'Move or remove the guide that has focus' },
       { keys: ['?'], does: 'Show these shortcuts' },
     ],
   },

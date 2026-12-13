@@ -163,6 +163,13 @@
     color: var(--c-on-mat);
   }
 
+  /* A guide (components/Rulers.tsx): cyan, the color guides have in most
+     design tools, with a faint dark edge so it shows on white artwork too. */
+  .guide-line {
+    background-color: #1ab0e8;
+    box-shadow: 0 0 0 0.5px rgb(22 32 28 / 0.35);
+  }
+
   /* Transparent pixels in the source image show as a fine check, the
      convention every image editor uses, rather than as the mat. */
   .checker {

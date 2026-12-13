@@ -9,6 +9,8 @@ import type { Gradient } from '../lib/svg'
 import { DrawLayer, type DrawLayerProps } from './DrawLayer'
 import { anchorScroll, effective, snap, step, wheelFactor, type Zoom } from '../lib/zoom'
 import { SNAP_PX, SnapIndex, snapMove, snapPoint, type SnapSettings } from '../lib/snap'
+import { RULER_PX, type Guide } from '../lib/rulers'
+import { Rulers } from './Rulers'
 
 export type ViewMode = 'split' | 'difference' | 'vector'
 export type Tool = 'select' | 'nodes' | 'mirror' | 'fill' | 'pen' | 'shape' | 'erase' | 'knife'
@@ -70,6 +72,8 @@ type Props = {
   snapping?: SnapSettings
   /** The Pen and Shape tools (#210), the Eraser and the Knife (#211): their settings and what they hand back. */
   draw?: Omit<DrawLayerProps, 'tool' | 'width' | 'height' | 'unit' | 'toSvg'>
+  /** Rulers along the top and left, and the guides dragged out of them; null or absent hides both. */
+  rulers?: { guides: Guide[]; onGuides: (next: Guide[]) => void } | null
 }
 
 // On-screen sizes, constant at every zoom: divided by the sheet's scale to get
@@ -175,6 +179,11 @@ export function Canvas(props: Props) {
   // SVG units per screen pixel.
   const unit = w > 0 ? width / w : 1
 
+  /** The rulers' own measuring of where the sheet is, called after a zoom has settled its scroll and on every scroll. */
+  const rulersMeasure = useRef<(() => void) | null>(null)
+  /** The rulers and guides, whose wheel, pinch and zoom keys count as the canvas's. */
+  const rulersRef = useRef<HTMLDivElement>(null)
+
   const { onFitScale } = props
   useLayoutEffect(() => {
     if (fit.w > 0) onFitScale(fitScale)
@@ -223,6 +232,8 @@ export function Canvas(props: Props) {
     target.current = scale
     lastRect.current = sheet.getBoundingClientRect()
   }, [w, h, scale])
+  // After the scroll above has been adjusted, so the rulers read where the sheet ends up.
+  useLayoutEffect(() => rulersMeasure.current?.())
 
   useEffect(() => {
     const mat = matRef.current
@@ -410,11 +421,12 @@ export function Canvas(props: Props) {
     }
     const onScroll = () => {
       if (sheetRef.current) lastRect.current = sheetRef.current.getBoundingClientRect()
+      rulersMeasure.current?.()
     }
     // ⌘/Ctrl + = − 0 1 while the pointer is over the canvas or focus is inside it.
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return
-      if (!pointer.current && !mat.contains(document.activeElement)) return
+      if (!pointer.current && !mat.contains(document.activeElement) && !rulersRef.current?.contains(document.activeElement) && !rulersRef.current?.querySelector(':hover')) return
       const { fitScale, onZoom } = live.current
       const at = pointer.current
       if (e.key === '=' || e.key === '+') zoomTo(effective(step(target.current, fitScale, 1), fitScale), at)
@@ -726,298 +738,305 @@ export function Canvas(props: Props) {
   const vectorBox = `0 0 ${width} ${height}`
 
   return (
-    <div
-      ref={matRef}
-      className="mat absolute inset-0 touch-none overflow-auto select-none [-webkit-touch-callout:none]"
-      data-zoom={Math.round(scale * 1000) / 1000}
-      onPointerMove={(e) => (pointer.current = { x: e.clientX, y: e.clientY })}
-      onPointerLeave={() => (pointer.current = null)}
-    >
-      {/* Sized to the sheet plus padding, never smaller than the window, so a
-          zoomed sheet scrolls in both directions and a fitted one stays centred. */}
+    <>
       <div
-        className="grid min-h-full min-w-full place-items-center"
-        style={{ width: w + 2 * padX, height: h + 2 * padY, padding: `${padY}px ${padX}px` }}
-        // A marquee can start in the margin round the image, which matters when a
-        // background shape covers the whole canvas.
-        onPointerDown={(e) => {
-          if (e.target === e.currentTarget && (tool === 'select' || tool === 'nodes')) startMarquee(e, null)
-        }}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
+        ref={matRef}
+        className="mat absolute inset-0 touch-none overflow-auto select-none [-webkit-touch-callout:none]"
+        // With rulers, the canvas starts past them, so they never cover the drawing.
+        style={props.rulers ? { top: RULER_PX, left: RULER_PX } : undefined}
+        data-zoom={Math.round(scale * 1000) / 1000}
+        onPointerMove={(e) => (pointer.current = { x: e.clientX, y: e.clientY })}
+        onPointerLeave={() => (pointer.current = null)}
       >
+        {/* Sized to the sheet plus padding, never smaller than the window, so a
+            zoomed sheet scrolls in both directions and a fitted one stays centred. */}
         <div
-          ref={sheetRef}
-          // A sticker sits on the mat: no checks or sheet edge round it, as its backing reaches past them.
-          className={`relative select-none ${props.sticker && mode === 'vector' ? '' : 'checker shadow-[0_0_0_1px_var(--c-rule)]'}`}
-          // Touches never scroll or zoom the page here: the mat sorts taps, drags, pans and pinches itself.
-          style={{ width: w, height: h }}
+          className="grid min-h-full min-w-full place-items-center"
+          style={{ width: w + 2 * padX, height: h + 2 * padY, padding: `${padY}px ${padX}px` }}
+          // A marquee can start in the margin round the image, which matters when a
+          // background shape covers the whole canvas.
+          onPointerDown={(e) => {
+            if (e.target === e.currentTarget && (tool === 'select' || tool === 'nodes')) startMarquee(e, null)
+          }}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerCancel={onUp}
         >
-          {mode !== 'vector' && (
-            <img
-              src={props.imageUrl}
-              alt="Original image"
-              draggable={false}
+          <div
+            ref={sheetRef}
+            // A sticker sits on the mat: no checks or sheet edge round it, as its backing reaches past them.
+            className={`relative select-none ${props.sticker && mode === 'vector' ? '' : 'checker shadow-[0_0_0_1px_var(--c-rule)]'}`}
+            // Touches never scroll or zoom the page here: the mat sorts taps, drags, pans and pinches itself.
+            style={{ width: w, height: h }}
+          >
+            {mode !== 'vector' && (
+              <img
+                src={props.imageUrl}
+                alt="Original image"
+                draggable={false}
+                className="absolute inset-0 h-full w-full"
+                style={{ imageRendering: scale >= 3 ? 'pixelated' : undefined }}
+              />
+            )}
+
+            {/* The vector, exactly as it will be exported. */}
+            <svg
               className="absolute inset-0 h-full w-full"
-              style={{ imageRendering: scale >= 3 ? 'pixelated' : undefined }}
-            />
-          )}
+              viewBox={vectorBox}
+              preserveAspectRatio="none"
+              role="img"
+              aria-label="Traced SVG"
+              style={{
+                clipPath: mode === 'split' ? `inset(0 0 0 ${split}%)` : undefined,
+                mixBlendMode: mode === 'difference' ? 'difference' : undefined,
+                pointerEvents: 'none',
+                // A sticker's backing reaches past the sheet.
+                overflow: props.sticker ? 'visible' : undefined,
+              }}
+            >
+              {props.sticker && <path d={props.sticker.backing} fill={props.sticker.fill} data-sticker="" />}
+              {props.background && <rect width={width} height={height} fill={props.background} data-background="" />}
+              {props.paths.map((p) => (
+                <VectorPath key={p.id} id={p.id} d={p.d} fill={p.fill} stroke={p.stroke} gradient={p.gradient} opacity={p.opacity} />
+              ))}
+              {props.sticker?.cut && <path d={props.sticker.cut} fill="none" stroke={props.sticker.cutColor ?? CUT_COLOR} strokeWidth={1.5} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" data-cut-line="" />}
+            </svg>
 
-          {/* The vector, exactly as it will be exported. */}
-          <svg
-            className="absolute inset-0 h-full w-full"
-            viewBox={vectorBox}
-            preserveAspectRatio="none"
-            role="img"
-            aria-label="Traced SVG"
-            style={{
-              clipPath: mode === 'split' ? `inset(0 0 0 ${split}%)` : undefined,
-              mixBlendMode: mode === 'difference' ? 'difference' : undefined,
-              pointerEvents: 'none',
-              // A sticker's backing reaches past the sheet.
-              overflow: props.sticker ? 'visible' : undefined,
-            }}
-          >
-            {props.sticker && <path d={props.sticker.backing} fill={props.sticker.fill} data-sticker="" />}
-            {props.background && <rect width={width} height={height} fill={props.background} data-background="" />}
-            {props.paths.map((p) => (
-              <VectorPath key={p.id} id={p.id} d={p.d} fill={p.fill} stroke={p.stroke} gradient={p.gradient} opacity={p.opacity} />
-            ))}
-            {props.sticker?.cut && <path d={props.sticker.cut} fill="none" stroke={props.sticker.cutColor ?? CUT_COLOR} strokeWidth={1.5} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" data-cut-line="" />}
-          </svg>
+            {/* Everything interactive or editorial. Never exported. */}
+            <svg
+              ref={overlayRef}
+              className="absolute inset-0 h-full w-full"
+              viewBox={vectorBox}
+              preserveAspectRatio="none"
+              onPointerDown={(e) => {
+                // Empty canvas: a drag draws a marquee, a click clears the selection.
+                if ((tool === 'select' || tool === 'nodes') && e.target === e.currentTarget) startMarquee(e, null)
+              }}
+            >
+              {tool !== 'mirror' &&
+                props.paths.map((p) => !props.locked?.has(p.id) && <HitPath key={p.id} id={p.id} d={p.d} stroke={p.stroke} unit={p.stroke ? unit : 1} movable={tool === 'select' && selectedSet.has(p.id)} onDown={onShapeDown} onDouble={onShapeDouble} />)}
 
-          {/* Everything interactive or editorial. Never exported. */}
-          <svg
-            ref={overlayRef}
-            className="absolute inset-0 h-full w-full"
-            viewBox={vectorBox}
-            preserveAspectRatio="none"
-            onPointerDown={(e) => {
-              // Empty canvas: a drag draws a marquee, a click clears the selection.
-              if ((tool === 'select' || tool === 'nodes') && e.target === e.currentTarget) startMarquee(e, null)
-            }}
-          >
-            {tool !== 'mirror' &&
-              props.paths.map((p) => !props.locked?.has(p.id) && <HitPath key={p.id} id={p.id} d={p.d} stroke={p.stroke} unit={p.stroke ? unit : 1} movable={tool === 'select' && selectedSet.has(p.id)} onDown={onShapeDown} onDouble={onShapeDouble} />)}
+              {overlays.paths && (
+                <g fill="none" stroke={overlays.pathColor} strokeWidth={1} pointerEvents="none">
+                  {props.paths.map((p) => (
+                    <OutlinePath key={p.id} d={p.d} />
+                  ))}
+                </g>
+              )}
 
-            {overlays.paths && (
-              <g fill="none" stroke={overlays.pathColor} strokeWidth={1} pointerEvents="none">
-                {props.paths.map((p) => (
-                  <OutlinePath key={p.id} d={p.d} />
-                ))}
-              </g>
-            )}
+              {nodeOverlay !== null && (
+                <path d={nodeOverlay} fill={overlays.nodeColor} opacity={0.9} pointerEvents="none" data-overlay="nodes" data-count={allNodes!.length} />
+              )}
 
-            {nodeOverlay !== null && (
-              <path d={nodeOverlay} fill={overlays.nodeColor} opacity={0.9} pointerEvents="none" data-overlay="nodes" data-count={allNodes!.length} />
-            )}
-
-            {selected && (
-              // Drawn in layers across all nodes, so a neighbour's generous hit
-              // area can never sit on top of the node you can see: invisible
-              // targets (handles, then anchors) under visible handles, under
-              // visible anchors.
-              <g data-selected={selected.id}>
-                <path d={selected.d} fill="none" stroke="var(--c-accent)" strokeWidth={2} vectorEffect="non-scaling-stroke" pointerEvents="none" />
-                {/* The outline as a wide invisible stroke: double-click adds a node there. A
-                    press still behaves as on the shape (a marquee round nodes). */}
-                <path
-                  d={selected.d}
-                  fill="none"
-                  stroke="transparent"
-                  strokeWidth={HIT_PX}
-                  vectorEffect="non-scaling-stroke"
-                  pointerEvents="stroke"
-                  data-outline-hit=""
-                  style={{ cursor: 'copy' }}
-                  onPointerDown={(e) => {
-                    // A press near the edge belongs to whichever shape is under the
-                    // pointer, so a touching neighbour can still be clicked; only
-                    // the double-click is this stroke's own.
-                    const under = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el instanceof SVGPathElement && el.dataset.pathId)
-                    onShapeDown(e, (under as SVGPathElement | undefined)?.dataset.pathId ?? selected.id)
-                  }}
-                  onDoubleClick={(e) => {
-                    const p = toSvg(e)
-                    if (p) props.onAddNode(p)
-                  }}
-                />
-                {handleList.map(({ ref, n, part, at: hnd }) => (
-                  <circle key={`h${ref.sub}:${ref.index}:${part}`} cx={hnd.x} cy={hnd.y} r={hit * unit} fill="transparent" onPointerDown={(e) => grabNode(e, ref, part, hnd, n)} style={{ cursor: 'grab' }} />
-                ))}
-                {nodeList.map(({ ref, n }) => (
-                  <circle key={`a${ref.sub}:${ref.index}`} cx={n.x} cy={n.y} r={hit * unit} fill="transparent" onPointerDown={(e) => grabNode(e, ref, 'anchor', n, n)} style={{ cursor: 'move' }} />
-                ))}
-                {handleList.map(({ ref, n, part, at: hnd }) => (
-                  <g key={`v${ref.sub}:${ref.index}:${part}`}>
-                    <line x1={n.x} y1={n.y} x2={hnd.x} y2={hnd.y} stroke="var(--c-accent)" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />
-                    <circle
-                      cx={hnd.x}
-                      cy={hnd.y}
-                      r={HANDLE_PX * unit}
-                      fill="var(--c-paper)"
-                      stroke="var(--c-accent)"
-                      strokeWidth={1}
-                      vectorEffect="non-scaling-stroke"
-                      data-handle={`${ref.sub}:${ref.index}:${part}`}
-                      style={{ cursor: 'grab' }}
-                      onPointerDown={(e) => grabNode(e, ref, part, hnd, n)}
-                    />
-                  </g>
-                ))}
-                {nodeList.map(({ ref, n }) => {
-                  const isSel = hasRef(props.selectedNodes, ref)
-                  return (
-                    <rect
-                      key={`n${ref.sub}:${ref.index}`}
-                      x={n.x - (NODE_PX * unit) / 2}
-                      y={n.y - (NODE_PX * unit) / 2}
-                      width={NODE_PX * unit}
-                      height={NODE_PX * unit}
-                      fill={isSel ? 'var(--c-accent)' : 'var(--c-paper)'}
-                      stroke="var(--c-accent)"
-                      strokeWidth={1}
-                      vectorEffect="non-scaling-stroke"
-                      data-node={`${ref.sub}:${ref.index}`}
-                      data-node-selected={isSel ? '' : undefined}
-                      style={{ cursor: 'move' }}
-                      onPointerDown={(e) => grabNode(e, ref, 'anchor', n, n)}
-                    />
-                  )
-                })}
-              </g>
-            )}
-
-            {box && (
-              <g data-selection-box={props.selectedIds.length}>
-                {selectedPaths.length > 1 &&
-                  selectedPaths.map((p) => <path key={p.id} d={p.d} fill="none" stroke="var(--c-accent)" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />)}
-                {selectedPaths.length === 1 && <path d={selectedPaths[0].d} fill="none" stroke="var(--c-accent)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
-                <rect x={box.x} y={box.y} width={box.w} height={box.h} fill="none" stroke="var(--c-accent)" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" pointerEvents="none" />
-                {(() => {
-                  const top = handlePoint(box, { h: 0, v: -1 })
-                  const knob = { x: top.x, y: top.y - ROTATE_PX * unit }
-                  const centre = { x: box.x + box.w / 2, y: box.y + box.h / 2 }
-                  return (
-                    <g>
-                      <line x1={top.x} y1={top.y} x2={knob.x} y2={knob.y} stroke="var(--c-accent)" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+              {selected && (
+                // Drawn in layers across all nodes, so a neighbour's generous hit
+                // area can never sit on top of the node you can see: invisible
+                // targets (handles, then anchors) under visible handles, under
+                // visible anchors.
+                <g data-selected={selected.id}>
+                  <path d={selected.d} fill="none" stroke="var(--c-accent)" strokeWidth={2} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                  {/* The outline as a wide invisible stroke: double-click adds a node there. A
+                      press still behaves as on the shape (a marquee round nodes). */}
+                  <path
+                    d={selected.d}
+                    fill="none"
+                    stroke="transparent"
+                    strokeWidth={HIT_PX}
+                    vectorEffect="non-scaling-stroke"
+                    pointerEvents="stroke"
+                    data-outline-hit=""
+                    style={{ cursor: 'copy' }}
+                    onPointerDown={(e) => {
+                      // A press near the edge belongs to whichever shape is under the
+                      // pointer, so a touching neighbour can still be clicked; only
+                      // the double-click is this stroke's own.
+                      const under = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el instanceof SVGPathElement && el.dataset.pathId)
+                      onShapeDown(e, (under as SVGPathElement | undefined)?.dataset.pathId ?? selected.id)
+                    }}
+                    onDoubleClick={(e) => {
+                      const p = toSvg(e)
+                      if (p) props.onAddNode(p)
+                    }}
+                  />
+                  {handleList.map(({ ref, n, part, at: hnd }) => (
+                    <circle key={`h${ref.sub}:${ref.index}:${part}`} cx={hnd.x} cy={hnd.y} r={hit * unit} fill="transparent" onPointerDown={(e) => grabNode(e, ref, part, hnd, n)} style={{ cursor: 'grab' }} />
+                  ))}
+                  {nodeList.map(({ ref, n }) => (
+                    <circle key={`a${ref.sub}:${ref.index}`} cx={n.x} cy={n.y} r={hit * unit} fill="transparent" onPointerDown={(e) => grabNode(e, ref, 'anchor', n, n)} style={{ cursor: 'move' }} />
+                  ))}
+                  {handleList.map(({ ref, n, part, at: hnd }) => (
+                    <g key={`v${ref.sub}:${ref.index}:${part}`}>
+                      <line x1={n.x} y1={n.y} x2={hnd.x} y2={hnd.y} stroke="var(--c-accent)" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />
                       <circle
-                        cx={knob.x}
-                        cy={knob.y}
-                        r={(BOX_PX / 2 + 1) * unit}
+                        cx={hnd.x}
+                        cy={hnd.y}
+                        r={HANDLE_PX * unit}
                         fill="var(--c-paper)"
                         stroke="var(--c-accent)"
                         strokeWidth={1}
                         vectorEffect="non-scaling-stroke"
-                        data-rotate-handle=""
+                        data-handle={`${ref.sub}:${ref.index}:${part}`}
                         style={{ cursor: 'grab' }}
-                        onPointerDown={(e) => {
-                          const p = toSvg(e)
-                          if (p) startDrag(e, { kind: 'rotate', centre, start: angleAt(centre, p), from: { x: e.clientX, y: e.clientY }, moved: false, last: null })
-                        }}
+                        onPointerDown={(e) => grabNode(e, ref, part, hnd, n)}
                       />
                     </g>
-                  )
-                })()}
-                {HANDLE_SET.map((k) => {
-                  const at = handlePoint(box, k)
-                  const s = BOX_PX * unit
-                  return (
-                    <rect
-                      key={`${k.h}${k.v}`}
-                      x={at.x - s / 2}
-                      y={at.y - s / 2}
-                      width={s}
-                      height={s}
-                      fill="var(--c-paper)"
-                      stroke="var(--c-accent)"
-                      strokeWidth={1}
-                      vectorEffect="non-scaling-stroke"
-                      data-box-handle={`${k.h},${k.v}`}
-                      style={{ cursor: CURSORS[`${k.h}${k.v}`] }}
-                      onPointerDown={(e) => {
-                        const p = toSvg(e)
-                        if (p) startDrag(e, { kind: 'scale', handle: k, box, grab: { x: at.x - p.x, y: at.y - p.y }, from: { x: e.clientX, y: e.clientY }, moved: false, last: null })
-                      }}
-                    />
-                  )
-                })}
-              </g>
+                  ))}
+                  {nodeList.map(({ ref, n }) => {
+                    const isSel = hasRef(props.selectedNodes, ref)
+                    return (
+                      <rect
+                        key={`n${ref.sub}:${ref.index}`}
+                        x={n.x - (NODE_PX * unit) / 2}
+                        y={n.y - (NODE_PX * unit) / 2}
+                        width={NODE_PX * unit}
+                        height={NODE_PX * unit}
+                        fill={isSel ? 'var(--c-accent)' : 'var(--c-paper)'}
+                        stroke="var(--c-accent)"
+                        strokeWidth={1}
+                        vectorEffect="non-scaling-stroke"
+                        data-node={`${ref.sub}:${ref.index}`}
+                        data-node-selected={isSel ? '' : undefined}
+                        style={{ cursor: 'move' }}
+                        onPointerDown={(e) => grabNode(e, ref, 'anchor', n, n)}
+                      />
+                    )
+                  })}
+                </g>
+              )}
+
+              {box && (
+                <g data-selection-box={props.selectedIds.length}>
+                  {selectedPaths.length > 1 &&
+                    selectedPaths.map((p) => <path key={p.id} d={p.d} fill="none" stroke="var(--c-accent)" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />)}
+                  {selectedPaths.length === 1 && <path d={selectedPaths[0].d} fill="none" stroke="var(--c-accent)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
+                  <rect x={box.x} y={box.y} width={box.w} height={box.h} fill="none" stroke="var(--c-accent)" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                  {(() => {
+                    const top = handlePoint(box, { h: 0, v: -1 })
+                    const knob = { x: top.x, y: top.y - ROTATE_PX * unit }
+                    const centre = { x: box.x + box.w / 2, y: box.y + box.h / 2 }
+                    return (
+                      <g>
+                        <line x1={top.x} y1={top.y} x2={knob.x} y2={knob.y} stroke="var(--c-accent)" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                        <circle
+                          cx={knob.x}
+                          cy={knob.y}
+                          r={(BOX_PX / 2 + 1) * unit}
+                          fill="var(--c-paper)"
+                          stroke="var(--c-accent)"
+                          strokeWidth={1}
+                          vectorEffect="non-scaling-stroke"
+                          data-rotate-handle=""
+                          style={{ cursor: 'grab' }}
+                          onPointerDown={(e) => {
+                            const p = toSvg(e)
+                            if (p) startDrag(e, { kind: 'rotate', centre, start: angleAt(centre, p), from: { x: e.clientX, y: e.clientY }, moved: false, last: null })
+                          }}
+                        />
+                      </g>
+                    )
+                  })()}
+                  {HANDLE_SET.map((k) => {
+                    const at = handlePoint(box, k)
+                    const s = BOX_PX * unit
+                    return (
+                      <rect
+                        key={`${k.h}${k.v}`}
+                        x={at.x - s / 2}
+                        y={at.y - s / 2}
+                        width={s}
+                        height={s}
+                        fill="var(--c-paper)"
+                        stroke="var(--c-accent)"
+                        strokeWidth={1}
+                        vectorEffect="non-scaling-stroke"
+                        data-box-handle={`${k.h},${k.v}`}
+                        style={{ cursor: CURSORS[`${k.h}${k.v}`] }}
+                        onPointerDown={(e) => {
+                          const p = toSvg(e)
+                          if (p) startDrag(e, { kind: 'scale', handle: k, box, grab: { x: at.x - p.x, y: at.y - p.y }, from: { x: e.clientX, y: e.clientY }, moved: false, last: null })
+                        }}
+                      />
+                    )
+                  })}
+                </g>
+              )}
+
+              {snapAt && <circle cx={snapAt.x} cy={snapAt.y} r={6 * unit} fill="none" stroke="var(--c-accent)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" pointerEvents="none" data-snap-at="" />}
+              {marquee && (
+                <rect x={marquee.x} y={marquee.y} width={marquee.w} height={marquee.h} fill="var(--c-accent-dim)" stroke="var(--c-accent)" strokeWidth={1} strokeDasharray={marquee.contain ? undefined : '3 3'} vectorEffect="non-scaling-stroke" pointerEvents="none" data-marquee={marquee.contain ? 'contain' : 'touch'} />
+              )}
+
+              {tool === 'mirror' && props.axis && <AxisOverlay axis={props.axis} width={width} height={height} unit={unit} onGrab={(e) => startDrag(e, { kind: 'axis' })} />}
+
+              {/* The eyedropper and the Fill tool: over everything, so the click picks or fills instead of selecting. */}
+              {aiming && (
+                <rect
+                  width={width}
+                  height={height}
+                  fill="transparent"
+                  data-picker={props.picking ? '' : undefined}
+                  data-fill-target={props.picking ? undefined : ''}
+                  style={{ cursor: props.picking ? 'crosshair' : 'cell', outline: 'none' }}
+                  tabIndex={0}
+                  role="application"
+                  aria-label={props.picking ? 'Pick a color. Arrow keys move the crosshair, Enter picks the color under it.' : 'Fill. Arrow keys move the crosshair, Enter fills under it.'}
+                  onKeyDown={onAimKey}
+                  onFocus={() => {
+                    setCrossShown(true)
+                    setCross((c) => c ?? { x: width / 2, y: height / 2 })
+                  }}
+                  onBlur={() => setCrossShown(false)}
+                  onPointerDown={(e) => {
+                    // Left button (or a touch or pen) only: a right-click is for the menu, a middle-drag pans.
+                    if (e.button !== 0) return
+                    e.stopPropagation()
+                    e.preventDefault()
+                    const p = toSvg(e)
+                    if (p) (props.picking ? props.onPick : props.onFill)(p)
+                  }}
+                />
+              )}
+              {aiming && crossShown && cross && <Crosshair at={cross} unit={unit} />}
+              {(tool === 'pen' || tool === 'shape' || tool === 'erase' || tool === 'knife') && !props.picking && props.draw && (
+                <DrawLayer tool={tool} width={width} height={height} unit={unit} toSvg={toSvg} {...props.draw} />
+              )}
+            </svg>
+
+            {allNodes && allNodes.length > MAX_OVERLAY_NODES && (
+              <p className="absolute bottom-2 left-2 rounded bg-paper/90 px-2 py-1 text-[12px] text-ink-muted shadow-sm" role="status">
+                {allNodes.length.toLocaleString()} nodes is too many to draw. Select a shape to see its own.
+              </p>
             )}
 
-            {snapAt && <circle cx={snapAt.x} cy={snapAt.y} r={6 * unit} fill="none" stroke="var(--c-accent)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" pointerEvents="none" data-snap-at="" />}
-            {marquee && (
-              <rect x={marquee.x} y={marquee.y} width={marquee.w} height={marquee.h} fill="var(--c-accent-dim)" stroke="var(--c-accent)" strokeWidth={1} strokeDasharray={marquee.contain ? undefined : '3 3'} vectorEffect="non-scaling-stroke" pointerEvents="none" data-marquee={marquee.contain ? 'contain' : 'touch'} />
-            )}
-
-            {tool === 'mirror' && props.axis && <AxisOverlay axis={props.axis} width={width} height={height} unit={unit} onGrab={(e) => startDrag(e, { kind: 'axis' })} />}
-
-            {/* The eyedropper and the Fill tool: over everything, so the click picks or fills instead of selecting. */}
-            {aiming && (
-              <rect
-                width={width}
-                height={height}
-                fill="transparent"
-                data-picker={props.picking ? '' : undefined}
-                data-fill-target={props.picking ? undefined : ''}
-                style={{ cursor: props.picking ? 'crosshair' : 'cell', outline: 'none' }}
+            {mode === 'split' && (
+              <div
+                role="slider"
                 tabIndex={0}
-                role="application"
-                aria-label={props.picking ? 'Pick a color. Arrow keys move the crosshair, Enter picks the color under it.' : 'Fill. Arrow keys move the crosshair, Enter fills under it.'}
-                onKeyDown={onAimKey}
-                onFocus={() => {
-                  setCrossShown(true)
-                  setCross((c) => c ?? { x: width / 2, y: height / 2 })
-                }}
-                onBlur={() => setCrossShown(false)}
-                onPointerDown={(e) => {
-                  // Left button (or a touch or pen) only: a right-click is for the menu, a middle-drag pans.
-                  if (e.button !== 0) return
-                  e.stopPropagation()
-                  e.preventDefault()
-                  const p = toSvg(e)
-                  if (p) (props.picking ? props.onPick : props.onFill)(p)
-                }}
-              />
-            )}
-            {aiming && crossShown && cross && <Crosshair at={cross} unit={unit} />}
-            {(tool === 'pen' || tool === 'shape' || tool === 'erase' || tool === 'knife') && !props.picking && props.draw && (
-              <DrawLayer tool={tool} width={width} height={height} unit={unit} toSvg={toSvg} {...props.draw} />
-            )}
-          </svg>
-
-          {allNodes && allNodes.length > MAX_OVERLAY_NODES && (
-            <p className="absolute bottom-2 left-2 rounded bg-paper/90 px-2 py-1 text-[12px] text-ink-muted shadow-sm" role="status">
-              {allNodes.length.toLocaleString()} nodes is too many to draw. Select a shape to see its own.
-            </p>
-          )}
-
-          {mode === 'split' && (
-            <div
-              role="slider"
-              tabIndex={0}
-              aria-label="Comparison split. Left is the original, right is the SVG."
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(split)}
-              onKeyDown={onSplitKey}
-              onPointerDown={(e) => startDrag(e, { kind: 'split' })}
-              className="group absolute top-0 bottom-0 -ml-3 w-6 cursor-ew-resize"
-              style={{ left: `${split}%`, touchAction: 'none' }}
-            >
-              {/* White with a dark edge, so the line shows on any artwork; the handle in the site's mustard. */}
-              <div className="mx-auto h-full w-0.5 bg-white shadow-[0_0_0_1px_rgb(22_32_28/0.55)]" />
-              <div className="absolute top-1/2 left-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#16201c] bg-mark text-mark-ink shadow-sm">
-                <svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true">
-                  <path d="M5 3 1 7l4 4M9 3l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" />
-                </svg>
+                aria-label="Comparison split. Left is the original, right is the SVG."
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(split)}
+                onKeyDown={onSplitKey}
+                onPointerDown={(e) => startDrag(e, { kind: 'split' })}
+                className="group absolute top-0 bottom-0 -ml-3 w-6 cursor-ew-resize"
+                style={{ left: `${split}%`, touchAction: 'none' }}
+              >
+                {/* White with a dark edge, so the line shows on any artwork; the handle in the site's mustard. */}
+                <div className="mx-auto h-full w-0.5 bg-white shadow-[0_0_0_1px_rgb(22_32_28/0.55)]" />
+                <div className="absolute top-1/2 left-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#16201c] bg-mark text-mark-ink shadow-sm">
+                  <svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true">
+                    <path d="M5 3 1 7l4 4M9 3l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                  </svg>
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
-    </div>
+      {props.rulers && (
+        <Rulers ref={rulersRef} mat={matRef} sheet={sheetRef} measure={rulersMeasure} view={view} unit={unit} width={width} height={height} guides={props.rulers.guides} onGuides={props.rulers.onGuides} />
+      )}
+    </>
   )
 }
 

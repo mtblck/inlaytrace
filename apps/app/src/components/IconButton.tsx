@@ -24,6 +24,12 @@ export const RedoIcon = () => (
     <path d="M12 4l3 3-3 3M15 7H7.5a4 4 0 000 8H10" />
   </svg>
 )
+export const RulerIcon = () => (
+  <svg {...base} width={18} height={18} viewBox="0 0 18 18" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M2.5 2.5h13v4h-9v9h-4z" />
+    <path d="M5.5 2.5v2M8.5 2.5v2M11.5 2.5v2M2.5 9.5h2M2.5 12.5h2" />
+  </svg>
+)
 export const KeyboardIcon = () => (
   <svg {...base}>
     <rect x="1.5" y="4" width="13" height="8.5" rx="1.5" />
@@ -36,9 +42,17 @@ export const KeyboardIcon = () => (
  * keyboard focus (a native `title` only shows on hover, after a delay). The
  * accessible name comes from `label`; the tooltip is the same text for sight.
  */
-export function IconButton({ label, hint, onClick, children, ...rest }: { label: string; hint?: string; onClick: () => void; children: ReactNode; disabled?: boolean; 'aria-keyshortcuts'?: string }) {
+export function IconButton({ label, hint, onClick, children, pressed, ...rest }: { label: string; hint?: string; onClick: () => void; children: ReactNode; disabled?: boolean; pressed?: boolean; 'aria-keyshortcuts'?: string }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} className="group relative grid size-9 place-items-center rounded-md text-ink-muted hover:bg-paper-sunk hover:text-ink disabled:cursor-not-allowed disabled:text-ink-faint disabled:hover:bg-transparent" {...rest}>
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      // A toggle (pressed given) shows its on state in the tool rail's accent.
+      aria-pressed={pressed}
+      className={`group relative grid size-9 place-items-center rounded-md disabled:cursor-not-allowed disabled:text-ink-faint disabled:hover:bg-transparent ${pressed ? 'bg-accent-dim text-accent' : 'text-ink-muted hover:bg-paper-sunk hover:text-ink'}`}
+      {...rest}
+    >
       {children}
       <span
         aria-hidden="true"

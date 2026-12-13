@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { zipSync, strToU8 } from 'fflate'
 import type { StickerOptions } from 'inlaytrace'
 import { TraceClient } from './engine/client'
@@ -70,12 +70,13 @@ import { moveHandle, moveNode, moveNodes, parsePath, serializePath, nodeCount, t
 import { addNode, dissolveNodes, nearestOnPath, roundNode, sharpenNode, simplifySubpaths, smoothNode } from './lib/nodeops'
 import { allRefs, boxToBox, rotateAbout, hasRef, nodesInRect, pathBounds, pathsInRect, transformShape, translate, union, type Affine, type Box, type MarqueeHow } from './lib/transform'
 import { usePersisted } from './lib/persisted'
+import { RULER_PX, type Guide as RulerGuide } from './lib/rulers'
 import { bounds, effective, fromSlider, snap, step, toSlider, type Zoom } from './lib/zoom'
 import { isSample, sampleNamed, type Sample, sampleFile } from './lib/sample'
 import { SamplePicker } from './components/SamplePicker'
 import { track } from './lib/track'
 import { Canvas, type Overlays, type SelectMode, type Tool, type ViewMode } from './components/Canvas'
-import { REDO_KEYS, ShortcutsDialog, UNDO_KEYS } from './components/Shortcuts'
+import { REDO_KEYS, SHIFT, ShortcutsDialog, UNDO_KEYS } from './components/Shortcuts'
 import { ExportOptions } from './components/ExportOptions'
 import { CLEAN_TOOLS, EDIT_TOOLS, ModeSwitch, ToolRail, useWide, type WorkMode } from './components/Workspace'
 import { Dock, DOCK_ICON, MoreMenu, type DockChoice, type DockSlot } from './components/Dock'
@@ -89,7 +90,7 @@ import { Row, RowsProvider } from './components/Rows'
 import { Guide } from './components/Guide'
 import { bestSettings, fineFor, guideSkipped, setGuideSkipped } from './lib/guide'
 import { findUse } from './lib/uses'
-import { IconButton, KeyboardIcon, MoonIcon, RedoIcon, SunIcon, UndoIcon } from './components/IconButton'
+import { IconButton, KeyboardIcon, MoonIcon, RedoIcon, RulerIcon, SunIcon, UndoIcon } from './components/IconButton'
 import { AXIS_CHOICES, axisFor, EditPanel, SHAPE_KINDS } from './components/EditPanel'
 import { Support, SUPPORT_URL } from './components/Support'
 import { Controls, fontsUsed, STAGE } from './components/Controls'
@@ -134,6 +135,10 @@ export default function App() {
   const [batch, setBatch] = useState<File[] | null>(null)
 
   const [source, setSource] = useState<Source | null>(null)
+  /** Rulers on the canvas (remembered in this browser), and the guides dragged out of them (for the open image only). */
+  const [rulerPref, setRulerPref] = usePersisted('inlay:rulers', { on: false })
+  const [guides, setGuides] = useState<RulerGuide[]>([])
+  useEffect(() => setGuides([]), [source?.url])
   /** The open image's name, for counts made outside render (edits). */
   const sourceName = useRef<string | null>(null)
   /** Whether this image's first trace counts as "traced": not the sample, and not a session restored on reload. */
@@ -830,6 +835,21 @@ export default function App() {
   const traced = useMemo(() => (trace ? docFromTrace(trace) : null), [trace])
   const doc = traced ? docOf(edits, traced) : null
   const shown = useMemo(() => (doc ? visiblePaths(doc, edits.inks) : []), [doc, edits.inks])
+  // Guides are in the drawing's units: a retrace of the same image at another scale (Fine detail's 2x) keeps
+  // them on the same spot of the drawing; a new image to trace (a crop or a rotation in Clean up) clears them.
+  const guideFrame = useRef<{ w: number; h: number; ow: number; oh: number } | null>(null)
+  const frameW = base?.originalWidth ?? 0
+  const frameH = base?.originalHeight ?? 0
+  useEffect(() => {
+    if (!doc || !frameW || !frameH) return
+    const was = guideFrame.current
+    guideFrame.current = { w: doc.width, h: doc.height, ow: frameW, oh: frameH }
+    if (!was || (was.w === doc.width && was.h === doc.height && was.ow === frameW && was.oh === frameH)) return
+    if (was.ow !== frameW || was.oh !== frameH) return setGuides([])
+    const kx = doc.width / was.w
+    const ky = doc.height / was.h
+    setGuides((gs) => gs.map((g) => ({ ...g, at: Math.round(g.at * (g.axis === 'x' ? kx : ky) * 10) / 10 })))
+  }, [doc?.width, doc?.height, frameW, frameH]) // eslint-disable-line react-hooks/exhaustive-deps
   /** The size every export uses, for the drawing itself (a sticker's page grows round it). */
   const size: ExportSize = useMemo(
     () => (exportSize && doc ? { ...exportSize, height: (exportSize.width * doc.height) / doc.width } : { width: doc?.width ?? 0, height: doc?.height ?? 0, unit: 'px' }),
@@ -1556,6 +1576,9 @@ export default function App() {
         e.preventDefault()
         const d = e.shiftKey ? 10 : 1
         nudge(e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0, e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0, e.repeat)
+      } else if (hasDoc && e.shiftKey && key === 'r') {
+        e.preventDefault()
+        setRulerPref((r) => ({ on: !r.on }))
       } else if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
         e.preventDefault()
         setShortcutsOpen(true)
@@ -1963,6 +1986,14 @@ export default function App() {
     </button>
   )
 
+  /** Rulers and guides: at the far right of the mode bar on a wide screen, beside the views on a phone. Not in Clean up, which has a canvas of its own. */
+  const rulersOn = rulerPref.on && workMode !== 'clean'
+  const rulerToggle = (
+    <IconButton label="Rulers" hint={`Rulers (${SHIFT} R)`} aria-keyshortcuts="Shift+R" pressed={rulerPref.on} onClick={() => setRulerPref({ on: !rulerPref.on })}>
+      <RulerIcon />
+    </IconButton>
+  )
+
   /** Split, Difference and Vector: beside the mode tabs on a wide screen, in the canvas's foot on a phone. Active in the primary buttons' mustard. */
   const compare = (
     <div role="radiogroup" aria-label="Compare" className="flex shrink-0 gap-px overflow-hidden rounded-md border border-rule bg-rule">
@@ -2179,13 +2210,14 @@ export default function App() {
                     </div>
                   </>
                 )}
+                {workMode !== 'clean' && <span className="ml-auto">{rulerToggle}</span>}
               </div>
               <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-                <div className="relative min-h-0 flex-1" data-stage="">
+                <div className="relative min-h-0 flex-1" data-stage="" data-rulers={rulersOn ? '' : undefined} style={{ '--ruler': rulersOn ? `${RULER_PX}px` : '0px' } as CSSProperties}>
                   {/* Floats over the canvas, so the canvas doesn't move or resize when the mode changes. */}
                   {modeRail && wide && modeRail}
                   {picking && (
-                    <div role="status" className="absolute top-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-md border border-rule bg-paper px-3 py-2 text-[13px] shadow-md" data-picking={picking.target}>
+                    <div role="status" className="absolute top-[calc(var(--ruler)+0.75rem)] left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-md border border-rule bg-paper px-3 py-2 text-[13px] shadow-md" data-picking={picking.target}>
                       <span>Click the image to pick a color from the original.</span>
                       {screenDropper && (
                         <button className="text-ink-muted underline-offset-2 hover:text-ink hover:underline" onClick={pickFromScreen}>
@@ -2257,6 +2289,7 @@ export default function App() {
                     onFill={(at) => void fillAt(at)}
                     onAxis={moveAxis}
                     draw={{ shape, colour: fillColour, strokeWidth: drawStroke, onDrawn, eraserWidth, onErase, onKnife, penCommand, onPenNodes: setPenNodes }}
+                    rulers={rulersOn ? { guides, onGuides: setGuides } : null}
                   />
                   {busy && (
                     <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
@@ -2295,7 +2328,12 @@ export default function App() {
               {/* A phone's panel starts here, under the canvas: its grip, then this row. */}
               <PanelHandle down={panelDown} onDown={setPanelDown} column={canvasColumn} aside={aside} keepBar={workMode === 'clean'} />
               <div className={`${workMode === 'clean' ? 'hidden' : 'flex'} flex-wrap items-center justify-between gap-x-3 gap-y-2 border-rule px-4 py-2 lg:border-t lg:h-13 lg:flex-nowrap lg:justify-start lg:gap-x-5 lg:py-0`}>
-                {!wide && compare}
+                {!wide && (
+                  <div className="flex items-center gap-1.5">
+                    {compare}
+                    {rulerToggle}
+                  </div>
+                )}
                 {/* A phone keeps Download up here, beside the views, and the overlays in the bar below with the stats. */}
                 {wide ? overlayToggles : downloadButton}
                 <span className="hidden sm:contents">
