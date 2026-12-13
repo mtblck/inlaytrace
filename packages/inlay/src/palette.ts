@@ -85,7 +85,11 @@ export function* peakPaletteSteps(
     // Only a fill that matters beside the blend it replaces: a speck doesn't push out 1 px grey rules.
     if (full && (it.solidWeight < LATER_SOLID * it.weight || it.weight < BUMP_WEIGHT * later[later.length - 1]!.weight)) continue
     const share = it.weight / opaque
-    if (share < minDetail && picked.length > 0) break
+    // Below minDetail only a small solid colour of its own goes on (see SMALL_DETAIL).
+    if (share < minDetail && picked.length > 0) {
+      if (!solid || share < SMALL_DETAIL * minDetail) break
+      if (it.solidWeight < SMALL_SOLID * it.weight || isBlend(it.rgb, it.lab, picked, minDistance) || !picked.every((p) => hypot3(p.rgb[0] - it.rgb[0], p.rgb[1] - it.rgb[1], p.rgb[2] - it.rgb[2]) >= SOLID_APART)) continue
+    }
     if (!picked.every((p) => distance(p.lab, it.lab) >= minDistance)) {
       // A pale fill this large is a colour of the drawing, whatever it sits beside: see MAJOR_TINT.
       if (flat && it.lab[0] >= TINT_LIGHTNESS && it.flatWeight >= MAJOR_TINT * opaque && picked.every((p) => distance(p.lab, it.lab) >= minTint)) {
@@ -134,6 +138,15 @@ export function* peakPaletteSteps(
   if (flat && picked.length < maxColors) picked.push(...flatTints(flat, opaque, picked, maxColors - picked.length, minTint, minFlat))
   return picked.map((p) => toHex(p.rgb))
 }
+
+/**
+ * Small details: below minDetail, a colour down to this share of it still goes on when at least SMALL_SOLID of it is
+ * solid, it isn't a blend of two colours picked and it stands SOLID_APART from each. On a drawing on white paper
+ * (two thirds of it), a donut's purple sprinkles (0.044% of the image, 0.46 solid) and a robot's red mouth (0.032%,
+ * 0.63) were cut by minDetail and drawn pink; the blends and ringing at those shares there were 0 to 0.003 solid.
+ */
+const SMALL_DETAIL = 0.25
+const SMALL_SOLID = 0.3
 
 /** Below this share of flat pixels, a colour is an edge's, not a fill's. */
 const EDGE_FLAT = 0.05

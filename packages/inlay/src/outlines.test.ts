@@ -189,6 +189,22 @@ describe('the edges of those fixes', () => {
     expect(peakPalette(img, 8, { width: 200 }).some((c) => near(c, BAR, 0.01))).toBe(true)
   })
 
+  it('keeps a tiny solid color of its own on a drawing that is mostly paper, but not a blend that size', () => {
+    // White paper with a pink glaze, one 5×5 purple sprinkle (0.04% of the image, under minDetail) and one 5×5 dab
+    // of pink half mixed into white, as large: the sprinkle is a color of the drawing, the dab only a blend.
+    const PINK: Rgb = [236, 114, 156]
+    const PURPLE: Rgb = [196, 67, 211]
+    const MIX: Rgb = [246, 185, 206]
+    const img = flat(300, 200, (x, y) =>
+      x >= 150 && x < 155 && y >= 100 && y < 105 ? PURPLE : x >= 40 && x < 45 && y >= 20 && y < 25 ? MIX : x >= 100 && x < 260 && y >= 60 && y < 160 ? PINK : WHITE,
+    )
+    const palette = peakPalette(img, 24, { width: 300 })
+    expect(palette.some((c) => near(c, PURPLE, 0.01))).toBe(true)
+    expect(palette.some((c) => near(c, MIX, 0.03))).toBe(false)
+    // Without the width there is no telling solid from edge, and the walk stops at minDetail as before.
+    expect(peakPalette(img, 24).some((c) => near(c, PURPLE, 0.01))).toBe(false)
+  })
+
   it('keeps a fill that lies on the line between two others, when nothing lies between it and them', () => {
     // A still life's greens: an olive leaf too near the bush behind it to be picked by weight, and on the line
     // between a light green and a mid green leaf, so it read as a shade of their ramp.
