@@ -10,8 +10,8 @@
     "build": "astro build"
   },
   "dependencies": {
-    "@astrojs/starlight": "0.43.2",
-    "astro": "7.4.14",
+    "@astrojs/starlight": "0.43.3",
+    "astro": "7.5.0",
     "peepless": "1.0.0-rc.1",
     "tipjar": "2.3.0"
   }
