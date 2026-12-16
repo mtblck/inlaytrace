@@ -4,9 +4,9 @@
  * drag or arrow a stop to move it, pick its color). Where the gradient runs
  * is set on the drawing: drag across the shape, or drag the line's ends.
  */
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import type { Gradient } from '../lib/svg'
-import { addStop, colorStop, MAX_STOPS, moveStop, removeStop, reversed, withType } from '../lib/gradientEdit'
+import { addStop, angleOf, colorStop, MAX_STOPS, moveStop, removeStop, reversed, withAngle, withType } from '../lib/gradientEdit'
 
 type Props = {
   /** The first selected shape's gradient, or null when it has none. */
@@ -17,10 +17,79 @@ type Props = {
   onChange: (f: (g: Gradient) => Gradient, key: string) => void
   onAdd: () => void
   onRemove: () => void
+  /** The stop being edited, shared by the panel and the bar. */
+  picked: number
+  onPicked: (index: number) => void
+}
+
+const paintOf = (g: Gradient) => `linear-gradient(to right, ${g.stops.map((s) => `${s.color} ${Math.round(s.offset * 1000) / 10}%`).join(', ')})`
+const StyleSwitch = ({ g, onChange, keyOf }: { g: Gradient; onChange: Props['onChange']; keyOf: (k: string) => string }) => (
+  <div role="radiogroup" aria-label="Gradient style" className="flex shrink-0 gap-px overflow-hidden rounded-md border border-rule bg-rule">
+    {(['linear', 'radial'] as const).map((t) => (
+      <button key={t} role="radio" aria-checked={g.type === t} className={`px-2.5 py-1 ${g.type === t ? 'bg-ink text-paper' : 'bg-paper hover:bg-paper-sunk'}`} onClick={() => onChange((x) => withType(x, t), keyOf(`type-${t}`))}>
+        {t === 'linear' ? 'Linear' : 'Radial'}
+      </button>
+    ))}
+  </div>
+)
+
+/**
+ * The Gradient tool in the context bar: what takes one click. Style, a look at
+ * the gradient (a click opens the panel's stop editor), the picked stop's
+ * color, the angle of a linear one, Reverse and Remove. Stops are added and
+ * moved in the panel, where the bar has room for handles.
+ */
+export function GradientBar(p: Props & { onOpenPanel: () => void }) {
+  const seq = useRef(0)
+  const key = (k: string) => `gradient-bar-${k}-${seq.current}`
+  const done = () => seq.current++
+  const g = p.gradient
+  if (!p.shapes) return null
+  if (!g)
+    return (
+      <button className="btn h-8 shrink-0 px-2.5" onClick={p.onAdd} data-bar-gradient-add="">
+        Add a gradient
+      </button>
+    )
+  const at = Math.min(p.picked, g.stops.length - 1)
+  return (
+    <div className="flex min-w-0 items-center gap-2.5" data-bar-gradient="" onPointerUp={done} onKeyUp={done} onBlur={done}>
+      <StyleSwitch g={g} onChange={p.onChange} keyOf={key} />
+      <button className="h-6 w-[120px] shrink-0 rounded border border-rule" style={{ background: paintOf(g) }} onClick={p.onOpenPanel} aria-label={`Gradient of ${g.stops.length} stops. Edit its stops in the panel`} title="Edit the stops in the panel" data-bar-gradient-preview="" />
+      <label className="flex shrink-0 items-center gap-1.5">
+        <span className="text-ink-muted">Stop {at + 1}</span>
+        <input type="color" className="size-7 cursor-pointer rounded border border-rule" value={g.stops[at].color} onChange={(e) => p.onChange((x) => colorStop(x, at, e.target.value), key(`color-${at}`))} aria-label={`Color of stop ${at + 1}`} data-bar-gradient-color="" />
+      </label>
+      {g.type === 'linear' && (
+        <label className="flex shrink-0 items-center gap-1.5">
+          <span className="text-ink-muted">Angle</span>
+          <input
+            type="number"
+            step={15}
+            className="w-16 rounded-md border border-rule bg-paper px-2 py-1 font-mono text-[13px]"
+            value={angleOf(g)}
+            onChange={(e) => {
+              const v = Number(e.target.value)
+              if (e.target.value.trim() && Number.isFinite(v)) p.onChange((x) => withAngle(x, ((v % 360) + 360) % 360), key('angle'))
+            }}
+            aria-label="Gradient angle, degrees"
+            data-bar-gradient-angle=""
+          />
+          <span className="text-ink-muted">°</span>
+        </label>
+      )}
+      <button className="btn h-8 shrink-0 px-2.5" onClick={() => p.onChange(reversed, key('reverse'))} title="Swap the gradient’s ends">
+        Reverse
+      </button>
+      <button className="btn h-8 shrink-0 px-2.5" onClick={p.onRemove} data-bar-gradient-remove="">
+        Remove
+      </button>
+    </div>
+  )
 }
 
 export function GradientFields(p: Props) {
-  const [picked, setPicked] = useState(0)
+  const { picked, onPicked: setPicked } = p
   const bar = useRef<HTMLDivElement>(null)
   const seq = useRef(0)
   const key = (k: string) => `gradient-${k}-${seq.current}`
@@ -49,18 +118,12 @@ export function GradientFields(p: Props) {
     const r = bar.current!.getBoundingClientRect()
     return r.width > 0 ? Math.min(1, Math.max(0, (clientX - r.left) / r.width)) : 0
   }
-  const paint = `linear-gradient(to right, ${g.stops.map((s) => `${s.color} ${Math.round(s.offset * 1000) / 10}%`).join(', ')})`
+  const paint = paintOf(g)
   return (
     <div className="space-y-3" data-gradient-fields="" onPointerUp={done} onKeyUp={done} onBlur={done}>
       <div className="flex items-center gap-2 text-[12.5px]">
         <span className="text-ink-muted">Style</span>
-        <div role="radiogroup" aria-label="Gradient style" className="flex gap-px overflow-hidden rounded-md border border-rule bg-rule">
-          {(['linear', 'radial'] as const).map((t) => (
-            <button key={t} role="radio" aria-checked={g.type === t} className={`px-2.5 py-1 ${g.type === t ? 'bg-ink text-paper' : 'bg-paper hover:bg-paper-sunk'}`} onClick={() => p.onChange((x) => withType(x, t), key(`type-${t}`))}>
-              {t === 'linear' ? 'Linear' : 'Radial'}
-            </button>
-          ))}
-        </div>
+        <StyleSwitch g={g} onChange={p.onChange} keyOf={key} />
         <button className="btn ml-auto h-7 px-2 text-[12.5px]" onClick={() => p.onChange(reversed, key('reverse'))} title="Swap the gradient’s ends">
           Reverse
         </button>

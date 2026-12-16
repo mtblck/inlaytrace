@@ -36,6 +36,22 @@ export const baked = (g: Gradient): Gradient => {
   return withLine({ ...g, transform: undefined }, a, b)
 }
 
+/** The way the line runs, in whole degrees: 0 is left to right, 90 top to bottom. */
+export function angleOf(g: Gradient): number {
+  const { a, b } = lineOf(g)
+  return (Math.round((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI) + 360) % 360
+}
+
+/** The line turned to an angle about its middle, its length kept. */
+export function withAngle(g: Gradient, degrees: number): Gradient {
+  const { a, b } = lineOf(g)
+  const half = Math.hypot(b.x - a.x, b.y - a.y) / 2
+  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+  const t = (degrees * Math.PI) / 180
+  const d = { x: Math.cos(t) * half, y: Math.sin(t) * half }
+  return withLine(g, { x: mid.x - d.x, y: mid.y - d.y }, { x: mid.x + d.x, y: mid.y + d.y })
+}
+
 /** Linear or radial, along the same line. */
 export const withType = (g: Gradient, type: Gradient['type']): Gradient => {
   const { a, b } = lineOf(g)

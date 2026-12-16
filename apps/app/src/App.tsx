@@ -53,7 +53,7 @@ import { push, redo, startHistory, undo, type History } from './lib/history'
 import { centreAxis, likelyAxis, mirrorDoc, type Axis } from './lib/mirror'
 import { booleanOp, type BooleanOp } from './lib/boolean'
 import { breakApart, breaksApart } from './lib/apart'
-import { GradientFields } from './components/Gradient'
+import { GradientBar, GradientFields } from './components/Gradient'
 import { baked, defaultGradient, lineOf, withLine } from './lib/gradientEdit'
 import { BucketFields, ShapesList, StyleFields, type ShapeFlag, type StylePatch } from './components/Shapes'
 import { bucketFill } from './lib/bucket'
@@ -1268,6 +1268,8 @@ export default function App() {
     }))
   }
   // A drag on the canvas is one undo step: its moves share a key until it ends.
+  const [gradientStop, setGradientStop] = useState(0)
+  const gradientProps = { gradient: selectionGradient, shapes: fillable.length, onChange: changeGradient, onAdd: () => changeGradient((g) => g, 'gradient-add'), onRemove: removeGradient, picked: gradientStop, onPicked: setGradientStop }
   const gradientSeq = useRef(0)
   const gradientLine = useMemo(() => (selectionGradient ? lineOf(selectionGradient) : null), [selectionGradient])
   /** Group, ungroup and paint order: shape edits on the selection, each one undo step. */
@@ -2241,7 +2243,8 @@ export default function App() {
           </button>
         </>
       )}
-      {barOptions && workMode === 'edit' && tool !== 'select' && (
+      {barOptions && workMode === 'edit' && tool === 'gradient' && <GradientBar {...gradientProps} onOpenPanel={() => pickPanel('tool')} />}
+      {barOptions && workMode === 'edit' && tool !== 'select' && tool !== 'gradient' && (
         <div className="flex min-w-0 items-center gap-2.5" data-bar-fields={tool}>
           <ToolFields
             tool={tool}
@@ -2829,7 +2832,7 @@ export default function App() {
               <EditPanel
                 tool={tool}
                 fillFields={<BucketFields colour={fillColour} onColour={setFillColour} inks={shownInks} busy={filling} error={fillError} />}
-                gradientFields={<GradientFields gradient={selectionGradient} shapes={fillable.length} onChange={changeGradient} onAdd={() => changeGradient((g) => g, 'gradient-add')} onRemove={removeGradient} />}
+                gradientFields={<GradientFields {...gradientProps} />}
                 draw={{
                   shape,
                   onShape: setShape,

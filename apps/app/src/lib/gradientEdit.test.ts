@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addStop, baked, colorAt, colorStop, defaultGradient, lineOf, moveStop, removeStop, reversed, withLine, withType } from './gradientEdit'
+import { addStop, angleOf, baked, colorAt, colorStop, defaultGradient, lineOf, moveStop, removeStop, reversed, withAngle, withLine, withType } from './gradientEdit'
 import type { Gradient } from './svg'
 
 const g: Gradient = { type: 'linear', x1: 0, y1: 0, x2: 10, y2: 0, stops: [{ offset: 0, color: '#000000' }, { offset: 1, color: '#ffffff' }] }
@@ -11,6 +11,14 @@ describe('editing a gradient', () => {
     expect(baked(moved)).toMatchObject({ x1: 5, y1: 5, x2: 25, y2: 5 })
     expect(baked(moved).transform).toBeUndefined()
     expect(withLine(g, { x: 1, y: 1 }, { x: 1, y: 1 })).toBe(g) // no length: left alone
+  })
+
+  it('reads and sets its angle, turning the line about its middle', () => {
+    expect(angleOf(g)).toBe(0)
+    const down = withAngle(g, 90)
+    expect(down).toMatchObject({ x1: 5, y1: -5, x2: 5, y2: 5 })
+    expect(angleOf(down)).toBe(90)
+    expect(angleOf(withAngle(g, 225))).toBe(225)
   })
 
   it('turns radial and back along the same line', () => {

@@ -1759,8 +1759,19 @@ if (process.env.FIXTURE) {
   const at = (x, y) => [sheet.x + (sheet.width * x) / 200, sheet.y + (sheet.height * y) / 200]
   // The middle of the card: left of the panel, which lies over the drawing's right side.
   await gp.mouse.click(...at(70, 100))
-  await openRow(gp, 'tool')
   const fields = gp.locator('[data-gradient-fields]')
+  // With the panel folded away, the bar under the header has the tool's quick options.
+  if ((await gp.locator('[data-studio-panel]').getAttribute('data-studio-panel')) === 'open') await gp.locator('[data-panel-toggle]').click()
+  const gbar = gp.locator('[data-context-bar]')
+  await gbar.locator('[data-bar-gradient-add]').click()
+  await gbar.locator('[data-bar-gradient-angle]').fill('90')
+  const turned = /<linearGradient[^>]*>/.exec(await exportSvg(gp))?.[0] ?? ''
+  check(/x1="100"/.test(turned) && /x2="100"/.test(turned) && /y1="40"/.test(turned) && /y2="160"/.test(turned), `the bar adds a gradient and its Angle turns the line about its middle (${turned})`)
+  await gbar.locator('[data-bar-gradient-preview]').click()
+  await fields.waitFor()
+  check((await gbar.locator('[data-bar-gradient]').count()) === 0, 'the bar’s preview opens the stop editor in the panel, and the bar’s copy of the options goes')
+  await fields.locator('[data-gradient-remove]').click()
+  await openRow(gp, 'tool')
   await fields.locator('[data-gradient-add]').click()
   check((await gp.locator('[data-gradient-handle]').count()) === 2 && (await fields.locator('[data-gradient-stop]').count()) === 2, 'Add a gradient gives the shape one, with its line on the drawing and two stops')
   let out = await exportSvg(gp)
