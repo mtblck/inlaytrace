@@ -25,6 +25,7 @@ import { faintStrokeSteps } from './veins'
 import { splitNecks } from './necks'
 import { fadedLines } from './faded'
 import { joinTapers } from './tapers'
+import { ownPatches } from './shadows'
 import { seamLines } from './seams'
 import { joinSameShade, ownShadeSteps } from './recolor'
 import { parsePath, type Pt, type Subpath } from './path'
@@ -250,6 +251,14 @@ const CLEAN: readonly Pass<Trace>[] = [
     at: 0.3,
     keepsPieces: true,
     hook: 'specks',
+  },
+  {
+    name: 'ownPatches',
+    // A JPEG's flat art: lossless art has no such blends, and a photo's shades are its own.
+    when: ({ marks, exact, o, photo }) => !!marks && !exact && !photo && !o.pixels,
+    needs: 'Specks merged, so what is left that small was kept for standing out.',
+    leaves: 'A small patch whose pixels are nearer the shape beside it than the color it was named for, given to that shape.',
+    run: ({ labels, w, h, rgba, colors, drawn, o }) => ownPatches(labels, w, h, o.given ?? rgba, colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null)), o.scale),
   },
   {
     name: 'closeInkGaps, then mergeSpecks again',
