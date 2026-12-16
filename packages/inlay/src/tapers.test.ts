@@ -94,6 +94,26 @@ describe('joinTapers', () => {
   })
 })
 
+describe('a point two colors share', () => {
+  it('gives each color its own side of the fading tip', () => {
+    // A fang, its upper half ink and its lower half red, narrowing to a row of each by x = 30; past that both
+    // fade for four pixels, which the palette called the ground.
+    const RED: Rgb = [150, 20, 24]
+    const { rgba, labels } = picture((x, y) => {
+      const half = x < 5 ? -1 : x <= 30 ? Math.max(1, Math.round(((30 - x) / 25) * 4)) : x <= 34 ? 1 : -1
+      const up = y < 20
+      if (up ? 20 - y > half : y - 19 > half) return { rgb: GROUND, label: 0 }
+      const own = up ? INK : RED
+      return x > 30 ? { rgb: mix(own, GROUND, 0.5), label: 0 } : { rgb: own, label: up ? 1 : 2 }
+    })
+    expect(joinTapers(labels, W, H, rgba, [GROUND, INK, RED])).toBe(true)
+    for (let x = 31; x <= 33; x++) {
+      expect(labels[19 * W + x]).toBe(1)
+      expect(labels[20 * W + x]).toBe(2)
+    }
+  })
+})
+
 describe('a point in a JPEG', () => {
   const far = (cubics: Cubic[], p: { x: number; y: number }) => Math.min(...cubics.flatMap((c) => [c[0], c[3]]).map((q) => Math.hypot(q.x - p.x, q.y - p.y)))
   // A taper 6 px wide at its base, 1.2 px at its end, 22 long, closed by a round end: what a
@@ -139,5 +159,31 @@ describe('a scalloped edge', () => {
   it('leaves half a pixel of noise on a straight edge smoothed away', () => {
     const noisy = Array.from({ length: 81 }, (_, x) => ({ x, y: 0.4 * Math.sin(x * 1.7) }))
     expect(swing(fitChain(noisy, false, o))).toBeLessThan(0.5)
+  })
+})
+
+describe('a row of teeth', () => {
+  // A saw edge: `deep` px from trough to crest every 9 px, a point each half pixel.
+  const saw = (deep: number) =>
+    Array.from({ length: 145 }, (_, i) => {
+      const x = i / 2
+      const t = (x % 9) / 9
+      return { x, y: deep * (t < 0.5 ? 2 * t : 2 - 2 * t) }
+    })
+  const o = { tolerance: 0.75, cornerAngle: 60, shapes: false, snap: false, lossy: true }
+  /** How many of the saw's crests and troughs (every 4.5 px, the ends aside) have a node within 0.75 px. */
+  const pointed = (deep: number) => {
+    const nodes = fitChain(saw(deep), false, o).map((c) => c[0])
+    let hits = 0
+    for (let k = 2; k <= 13; k++) if (nodes.some((p) => Math.hypot(p.x - k * 4.5, p.y - (k % 2 ? deep : 0)) <= 0.75)) hits++
+    return hits
+  }
+
+  it('gets a corner at every crest and trough when they stand 2 px or more apart', () => {
+    expect(pointed(3.5)).toBe(12)
+  })
+
+  it('does not when the edge only wobbles by a pixel', () => {
+    expect(pointed(1)).toBeLessThan(6)
   })
 })

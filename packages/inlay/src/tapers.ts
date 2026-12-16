@@ -326,6 +326,8 @@ export function joinTapers(labels: Int32Array, w: number, h: number, rgba: Array
 
   // Each run of ridge pixels: kept when it leaves a thin end in line, to a point or to another piece.
   const done = new Set<number>()
+  /** The pixels a run has been given to an ink: no later run of another ink takes them back. */
+  const given = new Set<number>()
   let changed = false
   for (const first of grown) {
     if (done.has(first)) continue
@@ -340,7 +342,7 @@ export function joinTapers(labels: Int32Array, w: number, h: number, rgba: Array
         all.push(j)
       })
     // Less what an earlier run already gave this ink.
-    const run = all.filter((i) => !alike(labels[i], l))
+    const run = all.filter((i) => !alike(labels[i], l) && !given.has(i))
     if (!run.length) continue
     let gx = 0
     let gy = 0
@@ -378,7 +380,35 @@ export function joinTapers(labels: Int32Array, w: number, h: number, rgba: Array
     const joined = fits.length + dashes.length >= 2
     if (!joined && span < TIP_LEAST * k) continue
     const to = labels[fits[0].from]
-    for (const i of run) labels[i] = to
+    // Where two inks run out side by side to one point (a fang half white, half gray), the pixels past them are
+    // both inks' taper: each goes to the ink it lies straight on from, so neither hooks round the other's end.
+    // …the other ink being a shape's thin end too, in line with the run as this one is.
+    const ended = new Map<number, boolean>()
+    const beside = (j: number) => {
+      const label = labels[j]
+      if (!ended.has(label)) ended.set(label, leaves(endAt(j, label), gx, gy) && shapeAt(j, label))
+      return ended.get(label)!
+    }
+    const left = new Set(run)
+    for (let pass = 0; !joined && pass < run.length && left.size; pass++) {
+      const took: [number, number][] = []
+      for (const i of left) {
+        const x = i % w
+        let own = false
+        let other = -1
+        for (const j of [x ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+          if (j < 0 || j >= n || left.has(j)) continue
+          if (alike(labels[j], to)) own = true
+          else if (rgbs[labels[j]] && labels[j] !== labels[i] && claimed.has(i * K + labels[j]) && beside(j)) other = labels[j]
+        }
+        if (own) took.push([i, to])
+        else if (other >= 0) took.push([i, other])
+      }
+      if (!took.length) break
+      for (const [i, label] of took) (labels[i] = label), left.delete(i)
+    }
+    for (const i of left) labels[i] = to
+    for (const i of run) given.add(i)
     if (tips) for (const i of run) tips.push({ x: (i % w) + 0.5, y: Math.floor(i / w) + 0.5 })
     link(run, to)
     // The blends left beside the join (a few pixels in a shade between the ink and the ground) go, pixel by

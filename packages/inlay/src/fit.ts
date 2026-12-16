@@ -538,6 +538,46 @@ function fitOnce(points: Pt[], closed: boolean, o: FitOptions, smoothLoop: boole
     }
     corners.sort((a, b) => a.index - b.index)
   }
+  // A row of crests: where the outline turns sharply one way, the other and back every few px (teeth, a saw
+  // edge), each crest bends within a pixel or two, tighter than the pixels can show a curve. Fitted smooth, the
+  // row is a soft wave; each crest is a corner.
+  if (!smoothLoop && o.lossy && o.points !== false && !o.stacked) {
+    const least = Math.max(o.cornerAngle, CREST_TURN)
+    const crests: { i: number; side: number }[] = []
+    for (let i = closed ? 0 : 1; i < n - (closed ? 0 : 1); i++) {
+      if ((turn(pts, closed, i, POINT_REACH) ?? 0) < least) continue
+      // The run of sharp samples round the crest: its middle is the crest.
+      let e = i
+      while (e + 1 < n - (closed ? 0 : 1) && (turn(pts, closed, e + 1, POINT_REACH) ?? 0) >= least) e++
+      const at = (i + e) >> 1
+      i = e
+      const before = along(pts, closed, at, -POINT_REACH)
+      const after = along(pts, closed, at, POINT_REACH)
+      if (!before || !after) continue
+      const u = sub(pts[at], before)
+      const v = sub(after, pts[at])
+      crests.push({ i: at, side: Math.sign(u.x * v.y - u.y * v.x) })
+    }
+    // Kept where three in a row alternate, each within CREST_APART px of the next, the middle one standing
+    // CREST_DEEP px off the line through the other two: a wobble along a noisy edge turns as sharply, a pixel deep.
+    const next = (a: number, b: number) => crests[a].side === -crests[b].side && dist(pts[crests[a].i], pts[crests[b].i]) <= CREST_APART
+    const three = (a: number) => {
+      if (a < 0 || a + 2 >= crests.length || !next(a, a + 1) || !next(a + 1, a + 2)) return false
+      const p = pts[crests[a].i]
+      const along = norm(sub(pts[crests[a + 2].i], p))
+      const out = sub(pts[crests[a + 1].i], p)
+      return Math.abs(along.x * out.y - along.y * out.x) >= CREST_DEEP
+    }
+    for (let q = 0; q < crests.length; q++) {
+      const row = three(q - 2) || three(q - 1) || three(q)
+      if (!row) continue
+      const i = crests[q].i
+      if (!closed && (dist(pts[i], pts[0]) < MIN_GAP || dist(pts[i], pts[n - 1]) < MIN_GAP)) continue
+      if (corners.some((c) => Math.min(Math.abs(c.index - i), closed ? n - Math.abs(c.index - i) : Infinity) <= POINT_REACH || dist(c.at, pts[i]) < CREST_GAP)) continue
+      corners.push({ index: i, at: pts[i] })
+    }
+    corners.sort((a, b) => a.index - b.index)
+  }
   if (closed && o.shapes) {
     const at = corners.map((c) => c.at)
     const shape = fitShape(fine ?? points, at)
@@ -900,6 +940,11 @@ const TIP_GAP = 2
 /** A turn of at least this (degrees) within POINT_REACH px each way is a point: the outline doubling back on itself. */
 const POINT_TURN = 140
 const POINT_REACH = 3
+/** A crest in a row of them turns at least this (degrees, and the corner angle) within POINT_REACH px, lies within CREST_APART px of the next, and no nearer than CREST_GAP px to another corner. */
+const CREST_TURN = 60
+const CREST_APART = 8
+const CREST_GAP = 2.5
+const CREST_DEEP = 2
 /** A fitted piece shorter than this (px) is a stub. */
 const STUB = 3
 /** The corner of a point whose pixels were followed (one within POINT_AT px of the outline's tip) is placed no more than POINT_PAST px past the outline. */
