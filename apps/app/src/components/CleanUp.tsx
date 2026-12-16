@@ -633,7 +633,7 @@ export function CleanCanvas(p: {
       </div>
 
       {/* Zoom: the buttons for a mouse without a wheel, and the way back to the whole image. */}
-      <div data-clean-controls="" className="absolute top-2 right-2 z-10 flex items-center gap-px overflow-hidden rounded-md border border-rule bg-paper text-[12.5px] shadow-sm" role="group" aria-label="Zoom">
+      <div data-clean-controls="" className="absolute top-2 right-[calc(var(--panel-room,0px)+0.5rem)] z-10 flex items-center gap-px overflow-hidden rounded-md border border-rule bg-paper text-[12.5px] shadow-sm" role="group" aria-label="Zoom">
         <button className="grid h-7 w-7 place-items-center hover:bg-paper-sunk" onClick={() => zoomCentre(1 / ZOOM_STEP)} aria-label="Zoom out" disabled={view.k <= 1}>
           −
         </button>

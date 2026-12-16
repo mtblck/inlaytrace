@@ -11,9 +11,10 @@ import { Fragment, useSyncExternalStore, type ReactNode } from 'react'
 import type { Tool } from './Canvas'
 import { usePersisted } from '../lib/persisted'
 
-export type WorkMode = 'clean' | 'trace' | 'edit'
+/** Sticker & Cut is a mode of its own on a wide screen; a phone keeps the sticker in Trace's Export view. */
+export type WorkMode = 'clean' | 'trace' | 'edit' | 'sticker'
 
-export const MODE_LABEL: Record<WorkMode, string> = { clean: 'Clean up', trace: 'Trace', edit: 'Edit' }
+export const MODE_LABEL: Record<WorkMode, string> = { clean: 'Clean up', trace: 'Trace', edit: 'Edit', sticker: 'Sticker & Cut' }
 
 /** The mode tabs, above the canvas, the active one in the primary buttons' mustard. `edited` marks Edit when the drawing has shape edits. */
 export function ModeSwitch({ modes, mode, onMode, edited }: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMode) => void; edited: boolean }) {
@@ -132,7 +133,7 @@ export const CLEAN_TOOLS = (removeBackground: boolean): RailTool<keyof typeof CL
  * Its last button folds it to icons only (remembered in this browser, for every
  * mode). Undo and Redo sit in the mode bar above it.
  */
-export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; onTool: (t: T) => void }) {
+export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; onTool: (t: T) => void; swatch?: (slim: boolean) => ReactNode }) {
   const [box, setBox] = usePersisted('inlay:tool-box', { slim: false })
   const slim = box.slim
   const btn = `flex size-8 items-center justify-center rounded-md disabled:cursor-not-allowed disabled:text-ink-faint lg:h-9 ${slim ? 'lg:w-9' : 'lg:w-full lg:justify-start lg:gap-2.5 lg:px-2.5'}`
@@ -165,6 +166,13 @@ export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; o
           </Fragment>
         ))}
       </div>
+      {/* The color in hand, under the tools as in most drawing programs (a wide screen only). */}
+      {p.swatch && (
+        <>
+          <span aria-hidden="true" className="hidden bg-rule lg:my-0.5 lg:block lg:h-px" />
+          <div className="hidden lg:block">{p.swatch(slim)}</div>
+        </>
+      )}
       <span aria-hidden="true" className="hidden bg-rule lg:my-0.5 lg:block lg:h-px" />
       <button
         type="button"

@@ -78,7 +78,8 @@ import { track } from './lib/track'
 import { Canvas, type Overlays, type SelectMode, type Tool, type ViewMode } from './components/Canvas'
 import { REDO_KEYS, SHIFT, ShortcutsDialog, UNDO_KEYS } from './components/Shortcuts'
 import { ExportOptions } from './components/ExportOptions'
-import { CLEAN_TOOLS, EDIT_TOOLS, ModeSwitch, ToolRail, useWide, type WorkMode } from './components/Workspace'
+import { CLEAN_TOOLS, EDIT_TOOLS, MODE_LABEL, ToolRail, useWide, type WorkMode } from './components/Workspace'
+import { DownloadSplit, ExportDialog, FileMenu, FillSwatch, PanelRail, PickMenu, type PanelItem } from './components/Studio'
 import { Dock, DOCK_ICON, MoreMenu, type DockChoice, type DockSlot } from './components/Dock'
 import { PanelHandle } from './components/PanelHandle'
 import { ToolBar } from './components/ToolBar'
@@ -230,7 +231,10 @@ export default function App() {
   /** The workspace's mode (components/Workspace.tsx): Trace sets up the trace, Edit fixes its shapes. */
   const [workMode, setWorkMode] = useState<WorkMode>('trace')
   /** The rail's open row in each mode (components/Rows.tsx), kept in this browser. */
-  const [openRows, setOpenRows] = usePersisted<Record<WorkMode, string | null>>(ROWS_KEY, { trace: 'type', clean: 'tool', edit: 'tool' })
+  const [openRows, setOpenRows] = usePersisted<Record<WorkMode, string | null>>(ROWS_KEY, { trace: 'type', clean: 'tool', edit: 'tool', sticker: 'sticker' })
+  /** A wide screen's panel, which opens over the canvas from the icon rail at the right (components/Studio.tsx); kept in this browser. */
+  const [panel, setPanel] = usePersisted('inlay:panel', { open: true })
+  const [exportOpen, setExportOpen] = useState(false)
   const openRow = (mode: WorkMode, id: string | null) => setOpenRows((r) => (r[mode] === id ? r : { ...r, [mode]: id }))
   /** Which part of Trace's panel a phone shows, picked in the dock. */
   const [phoneView, setPhoneView] = useState<PhoneView>('type')
@@ -1473,11 +1477,29 @@ export default function App() {
 
   /** Edit mode's tool rail: floating over the canvas on a wide screen, in the mode bar on a phone (one or the other, never both). */
   const wide = useWide()
+  // Sticker & Cut is a mode on a wide screen only: a window made narrow goes back to Trace, whose Export view holds the sticker.
+  useEffect(() => {
+    if (!wide && workMode === 'sticker') setWorkMode('trace')
+  }, [wide, workMode])
+  /** The swatch under the tools: the selection's color, or with nothing selected the color new shapes are drawn in. */
+  const swatchSeq = useRef(0)
+  const swatchFill = selectedShown.length ? (selectedShown.every((s) => s.fill === selectedShown[0].fill) ? selectedShown[0].fill : null) : fillColour
   const rail = (
     <ToolRail
       tools={EDIT_TOOLS(strokes, lineTrace)}
       tool={tool}
       onTool={chooseTool}
+      swatch={(slim) => (
+        <FillSwatch
+          slim={slim}
+          color={swatchFill}
+          label={selectedShown.length ? 'Selection color' : 'Draw color'}
+          name="Fill"
+          hint={selectedShown.length ? `The selected ${selectedShown.length === 1 ? 'shape’s' : 'shapes’'} color: click to change it` : 'The color new shapes and fills are drawn in: click to change it'}
+          onColor={(hex) => (selectedShown.length ? styleSelection({ fill: hex }, `style-swatch-${swatchSeq.current}`) : setFillColour(hex))}
+          onDone={() => swatchSeq.current++}
+        />
+      )}
     />
   )
   const cleanRail = (
@@ -1485,6 +1507,7 @@ export default function App() {
       tools={CLEAN_TOOLS(settings.removeBackground)}
       tool={cleanTool}
       onTool={chooseCleanTool}
+      swatch={(slim) => <FillSwatch slim={slim} color={brush.color} label="Paint color" name="Color" hint="The color the Brush and Fill paint in: click to change it" onColor={(hex) => setBrush((b) => ({ ...b, color: hex }))} />}
     />
   )
   const modeRail = workMode === 'edit' ? rail : workMode === 'clean' ? cleanRail : null
@@ -2030,6 +2053,74 @@ export default function App() {
     </div>
   )
 
+  /** The image: its name (click to rename), size, Replace and Start over. In the header's menu on a wide screen, at the top of a phone's panel. */
+  const fileBlock = (
+    <>
+      {source && (
+              <div className="border-b border-rule px-5 py-3" data-phone="image">
+                <FileName name={fileBase} original={source.name} onRename={setTitle} />
+                <div className="truncate text-[13px] text-ink-muted tabular-nums" data-image-info="">
+                  {source.originalWidth} × {source.originalHeight}
+                  {trace && trace.width > source.originalWidth && `, upscaled ${Math.round((trace.width / source.originalWidth) * 10) / 10}× to trace`}
+                  {trace && trace.width < source.originalWidth && `, traced at ${trace.width} × ${trace.height}`}
+                </div>
+                <div className="mt-2.5 flex gap-1.5">
+                  <button className="btn btn-primary" onClick={() => fileInput.current?.click()}>
+                    Replace
+                  </button>
+                  <button className="btn" onClick={startOver} title="Clear this image and your edits, here and from this browser’s storage">
+                    Start over
+                  </button>
+                </div>
+              </div>
+            )}
+            {source && (
+              sessionNote && (
+                <p className="border-b border-rule px-5 py-2 text-[12px] text-ink-faint" data-session={sessionNote} data-phone="image">
+                  {sessionNote === 'restored' ? 'Restored from your last visit. ' : ''}Your image and edits are kept in this browser only, so a reload doesn’t lose them.
+                </p>
+              )
+            )}
+    </>
+  )
+  /** The studio shell: a wide screen with a trace open (components/Studio.tsx). */
+  const studio = docked && wide
+  const modes: WorkMode[] = [...(cleanable ? (['clean'] as const) : []), 'trace', 'edit', ...(wide ? (['sticker'] as const) : [])]
+  const editedDot = (
+    <span className="inline-block size-1.5 rounded-full bg-accent" data-edited="">
+      <span className="sr-only">(edited)</span>
+    </span>
+  )
+  const statusLine =
+    status.kind === 'tracing' ? (
+      'Tracing…'
+    ) : status.kind === 'done' ? (
+      `Traced in ${status.ms.toLocaleString()} ms${fresh ? '' : ', optimizing…'}`
+    ) : status.kind === 'opened' ? (
+      `Opened the SVG${fresh ? '' : ', optimizing…'}`
+    ) : status.kind === 'error' ? (
+      <span className="text-accent">{status.message}</span>
+    ) : null
+  /** The panel shows whenever something in it is waiting for an answer, open or not. */
+  const outsidePrompt = !!(source?.svg && source.svg.outside > 0 && !source.svg.outsideChoice)
+  const panelShown = panel.open || !!pending || outsidePrompt
+  const toolRow = workMode === 'edit' ? editTools.find((t) => t.id === tool) : workMode === 'clean' ? cleanTools.find((t) => t.id === cleanTool) : undefined
+  const panelItems: PanelItem[] =
+    workMode === 'sticker'
+      ? [{ id: 'sticker', label: 'Sticker & cut lines' }]
+      : workMode === 'edit'
+        ? [{ id: 'tool', label: `${toolRow?.label ?? 'Tool'} options`, icon: toolRow?.icon }, { id: 'shapes', label: 'Shapes & groups' }, { id: 'colors', label: 'Colors' }]
+        : workMode === 'clean'
+          ? [{ id: 'tool', label: `${toolRow?.label ?? 'Tool'} options`, icon: toolRow?.icon }, { id: 'rotate', label: 'Rotate and flip' }, { id: 'levels', label: 'Levels' }, { id: 'cleaned', label: 'Cleaned image' }]
+          : source?.svg
+            ? []
+            : [{ id: 'type', label: 'What is it?' }, { id: 'prepare', label: 'Prepare' }, { id: 'adjust', label: 'Adjust' }]
+  const pickPanel = (id: string) => {
+    if (panelShown && openRows[workMode] === id) return setPanel({ open: false })
+    openRow(workMode, id)
+    setPanel({ open: true })
+  }
+
   return (
     <div
       className={`flex flex-col ${docked ? 'h-full' : 'min-h-full lg:h-full'}`}
@@ -2056,8 +2147,8 @@ export default function App() {
     >
       {/* On a phone the page scrolls under it until a trace opens; then the layout fits the screen. */}
       <header className="app-header sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b border-rule bg-header px-4 lg:static lg:px-5">
-        <div className="flex items-baseline gap-3">
-          <h1 className="leading-none">
+        <div className={`flex min-w-0 gap-3 ${studio ? 'items-center' : 'items-baseline'}`}>
+          <h1 className="shrink-0 leading-none">
             {/* The landing page and docs live beside the app, at the site root. */}
             <a href="/" className="wordmark rounded-sm hover:text-ink-muted" title="Inlay home">
               {/* The mark from brand/mark-dark.svg; its square turns green in the light theme (brand/mark.svg). */}
@@ -2068,7 +2159,43 @@ export default function App() {
               Inlay
             </a>
           </h1>
-          <p className="hidden text-[13px] text-ink-muted sm:block">Image to SVG, in your browser.</p>
+          {!studio && <p className="hidden text-[13px] text-ink-muted sm:block">Image to SVG, in your browser.</p>}
+          {/* The studio's bar, on a wide screen with a trace open: the image, the mode and the view as dropdowns, then Undo and Redo. A phone has these in its dock and panel. */}
+          {studio && source && (
+            <div className="flex min-w-0 items-center gap-2" data-workspace={workMode}>
+              <FileMenu name={fileBase}>{fileBlock}</FileMenu>
+              <span aria-hidden="true" className="h-5 w-px shrink-0 bg-rule" />
+              <PickMenu
+                name="Mode"
+                value={workMode}
+                data={modes.join(' ')}
+                onPick={chooseMode}
+                mark={detached && workMode !== 'edit' ? editedDot : undefined}
+                items={modes.map((m) => ({ id: m, label: MODE_LABEL[m], hint: MODE_HINT[m], mark: m === 'edit' && detached ? editedDot : undefined }))}
+              />
+              {workMode !== 'clean' && (
+                <PickMenu
+                  name="View"
+                  value={mode}
+                  onPick={(v) => {
+                    viewChosen.current = true
+                    setMode(v)
+                  }}
+                  items={VIEWS.map(([id, label]) => ({ id, label, hint: COMPARE_HINT[id] }))}
+                />
+              )}
+              {workMode !== 'trace' && (
+                <div role="group" aria-label="History" className="flex shrink-0 gap-0.5">
+                  <IconButton label="Undo" hint={`Undo (${UNDO_KEYS})`} disabled={history.past.length === 0} onClick={() => historyStep('undo')}>
+                    <UndoIcon />
+                  </IconButton>
+                  <IconButton label="Redo" hint={`Redo (${REDO_KEYS})`} disabled={history.future.length === 0} onClick={() => historyStep('redo')}>
+                    <RedoIcon />
+                  </IconButton>
+                </div>
+              )}
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-1 text-[13px]">
           {/* A phone's undo and redo: on a wide screen they are in the mode bar above the canvas. */}
@@ -2092,10 +2219,44 @@ export default function App() {
           </span>
           <Support />
           <MoreMenu theme={theme} onTheme={toggle} supportUrl={SUPPORT_URL} />
+          {studio &&
+            (workMode === 'clean' ? (
+              <DownloadSplit label="Download PNG" disabled={false} onDownload={downloadCleanPng} onOptions={() => setExportOpen(true)} data={{ 'data-download-png': '' }} />
+            ) : (
+              <DownloadSplit label="Download SVG" disabled={!trace || stickerBusy} onDownload={download} onOptions={() => setExportOpen(true)} />
+            ))}
         </div>
       </header>
 
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      {studio && doc && (
+        <ExportDialog
+          open={exportOpen}
+          onClose={() => setExportOpen(false)}
+          name={fileBase}
+          sticker={stickerSettings ? `sticker${stickerSettings.cutLine ? ' with a cut line' : ''}` : null}
+          size={size}
+          aspect={doc.width / doc.height}
+          onSize={(s) => setExportSize({ width: s.width, unit: s.unit })}
+          onReset={() => setExportSize(null)}
+          isDefault={exportSize === null}
+          disabled={!trace || stickerBusy}
+          onSvg={download}
+          onCopy={copy}
+          copied={copied}
+          onPng={downloadPng}
+          maxPixels={MAX_PNG_PIXELS}
+          pngError={pngError}
+          onPdf={downloadPdf}
+          onEps={downloadEps}
+          onDxf={downloadDxf}
+          onLayers={downloadLayers}
+          onObjects={downloadObjects}
+          objectsError={objectsError}
+          onSwatches={downloadSwatches}
+          hasSwatches={shown.length > 0 || !!edits.background}
+        />
+      )}
       {guideOpen && (
         <Guide
           source={source && !source.svg ? source : null}
@@ -2187,35 +2348,16 @@ export default function App() {
         >
           {source && trace ? (
             <>
-              {/* The mode switcher, above the canvas; a phone switches modes and tools in the dock instead.
-                  At least as tall as Undo and Redo make it, so the canvas below doesn't move when they come and go. */}
-              <div className="hidden flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-rule px-4 py-2 lg:flex lg:min-h-[53px]" data-workspace={workMode}>
-                <ModeSwitch modes={cleanable ? ['clean', 'trace', 'edit'] : ['trace', 'edit']} mode={workMode} onMode={chooseMode} edited={detached} />
-                {workMode !== 'clean' && (
-                  <>
-                    <span aria-hidden="true" className="h-5 w-px bg-rule" />
-                    {compare}
-                  </>
-                )}
-                {workMode !== 'trace' && (
-                  <>
-                    <span aria-hidden="true" className="h-5 w-px bg-rule" />
-                    <div role="group" aria-label="History" className="flex gap-0.5">
-                      <IconButton label="Undo" hint={`Undo (${UNDO_KEYS})`} disabled={history.past.length === 0} onClick={() => historyStep('undo')}>
-                        <UndoIcon />
-                      </IconButton>
-                      <IconButton label="Redo" hint={`Redo (${REDO_KEYS})`} disabled={history.future.length === 0} onClick={() => historyStep('redo')}>
-                        <RedoIcon />
-                      </IconButton>
-                    </div>
-                  </>
-                )}
-                {workMode !== 'clean' && <span className="ml-auto">{rulerToggle}</span>}
-              </div>
               <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-                <div className="relative min-h-0 flex-1" data-stage="" data-rulers={rulersOn ? '' : undefined} style={{ '--ruler': rulersOn ? `${RULER_PX}px` : '0px' } as CSSProperties}>
+                <div className="relative min-h-0 flex-1" data-stage="" data-rulers={rulersOn ? '' : undefined} style={{ '--ruler': rulersOn ? `${RULER_PX}px` : '0px', '--panel-room': studio && panelShown ? `${PANEL_W}px` : '0px' } as CSSProperties}>
                   {/* Floats over the canvas, so the canvas doesn't move or resize when the mode changes. */}
                   {modeRail && wide && modeRail}
+                  {/* Rulers: a button floating in the canvas's top right corner, clear of the panel when that is open. */}
+                  {wide && workMode !== 'clean' && (
+                    <div className="absolute top-3 right-[calc(var(--panel-room)+0.75rem)] z-10 rounded-lg border border-rule bg-paper p-0.5 shadow-md" data-ruler-toggle="">
+                      {rulerToggle}
+                    </div>
+                  )}
                   {picking && (
                     <div role="status" className="absolute top-[calc(var(--ruler)+0.75rem)] left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-md border border-rule bg-paper px-3 py-2 text-[13px] shadow-md" data-picking={picking.target}>
                       <span>Click the image to pick a color from the original.</span>
@@ -2327,21 +2469,43 @@ export default function App() {
                   (each view's button carries it as a tooltip too), and shortens rather than wrapping. */}
               {/* A phone's panel starts here, under the canvas: its grip, then this row. */}
               <PanelHandle down={panelDown} onDown={setPanelDown} column={canvasColumn} aside={aside} keepBar={workMode === 'clean'} />
-              <div className={`${workMode === 'clean' ? 'hidden' : 'flex'} flex-wrap items-center justify-between gap-x-3 gap-y-2 border-rule px-4 py-2 lg:border-t lg:h-13 lg:flex-nowrap lg:justify-start lg:gap-x-5 lg:py-0`}>
+              <div className={`${workMode === 'clean' ? 'hidden lg:flex' : 'flex'} flex-wrap items-center justify-between gap-x-3 gap-y-2 border-rule px-4 py-2 lg:border-t lg:h-13 lg:flex-nowrap lg:justify-start lg:gap-x-5 lg:py-0`} data-status-strip="">
                 {!wide && (
                   <div className="flex items-center gap-1.5">
                     {compare}
                     {rulerToggle}
                   </div>
                 )}
+                {/* A wide screen's status strip: what was made, the overlays and zoom, and the links out. */}
+                {wide && (
+                  <div className="num flex min-w-0 shrink items-baseline gap-x-3 whitespace-nowrap" aria-live="polite">
+                    <span data-stat="paths">{stats ? `${stats.paths.toLocaleString()} paths` : '—'}</span>
+                    <span data-stat="nodes">{stats ? `${stats.nodes.toLocaleString()} nodes` : '—'}</span>
+                    <span data-stat="size">{stats ? formatBytes(stats.bytes) : '—'}</span>
+                    <span className="min-w-0 truncate text-ink-faint">{statusLine}</span>
+                  </div>
+                )}
                 {/* A phone keeps Download up here, beside the views, and the overlays in the bar below with the stats. */}
-                {wide ? overlayToggles : downloadButton}
-                <span className="hidden sm:contents">
-                  <ZoomControl zoom={zoom} fit={fitScale} onZoom={setZoom} />
-                </span>
-                <p className="hidden text-[12.5px] text-ink-muted lg:block lg:min-w-0 lg:flex-1 lg:truncate lg:text-right lg:max-[1399px]:hidden" title={COMPARE_HINT[mode]}>
-                  {COMPARE_HINT[mode]}
-                </p>
+                {wide ? workMode !== 'clean' && overlayToggles : downloadButton}
+                {workMode !== 'clean' && (
+                  <span className="hidden sm:contents">
+                    <ZoomControl zoom={zoom} fit={fitScale} onZoom={setZoom} />
+                  </span>
+                )}
+                {wide && (
+                  <nav aria-label="About Inlay" className="ml-auto flex shrink-0 items-center gap-4 text-[12px] text-ink-muted">
+                    {/* New tabs, so a trace in progress stays open. */}
+                    <a href="/docs/overview/" target="_blank" rel="noopener" className="inline-flex h-6 items-center hover:text-ink">
+                      Docs
+                    </a>
+                    <a href="/privacy/" target="_blank" rel="noopener" className="inline-flex h-6 items-center hover:text-ink">
+                      Privacy
+                    </a>
+                    <a href="https://github.com/mtblck/inlaytrace" target="_blank" rel="noopener" className="inline-flex h-6 items-center hover:text-ink">
+                      Source
+                    </a>
+                  </nav>
+                )}
               </div>
             </>
           ) : (
@@ -2364,10 +2528,19 @@ export default function App() {
         {/* ---- Controls ---- */}
         <aside
           ref={aside}
-          className={`flex w-full shrink-0 flex-col border-rule lg:w-[340px] lg:border-l lg:pb-0 ${docked ? (panelDown ? 'pb-(--dock-h) lg:flex-none lg:overflow-visible' : 'min-h-0 flex-1 overflow-y-auto pb-[calc(var(--dock-h)+24px)] lg:flex-none lg:overflow-visible') : ''}`}
+          className={`flex w-full shrink-0 flex-col border-rule lg:pb-0 ${studio ? 'lg:relative lg:w-12' : 'lg:w-[340px] lg:border-l'} ${docked ? (panelDown ? 'pb-(--dock-h) lg:flex-none lg:overflow-visible' : 'min-h-0 flex-1 overflow-y-auto pb-[calc(var(--dock-h)+24px)] lg:flex-none lg:overflow-visible') : ''}`}
           data-panel={docked && panelDown ? (workMode === 'clean' ? 'down' : 'gone') : undefined}
           data-phone-show={docked && workMode === 'trace' && !source?.svg ? phoneView : undefined}
         >
+          {studio && <PanelRail items={panelItems} open={openRows[workMode] ?? null} shown={panelShown} onPick={pickPanel} onToggle={() => setPanel({ open: !panelShown })} panelId="studio-panel" />}
+          {/* On a wide screen with a trace open, the panel: it opens over the canvas, to the left of the icon rail, and stops above the status strip. A phone's panel is the column itself. */}
+          <div
+            id="studio-panel"
+            hidden={studio && !panelShown}
+            className={studio ? 'max-lg:contents lg:absolute lg:top-0 lg:right-full lg:bottom-13 lg:z-20 lg:flex lg:w-(--panel-w) lg:flex-col lg:border-b lg:border-l lg:border-rule lg:bg-paper lg:shadow-[-8px_0_24px_rgb(0_0_0/0.18)]' : 'contents'}
+            style={{ '--panel-w': `${PANEL_W}px` } as CSSProperties}
+            data-studio-panel={studio ? (panelShown ? 'open' : 'closed') : undefined}
+          >
           {/* A phone's stats bar at the top of the panel, with the overlays (Download is above it, beside the views), or in
               Clean up, which has no views, Download itself. On a wide screen these are in the column's foot. */}
           {docked && !wide && (
@@ -2381,31 +2554,7 @@ export default function App() {
           {/* On a phone the whole aside scrolls (docked), so this must not shrink inside it. */}
           <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
             <RowsProvider open={openRows[workMode]} onOpen={(id) => openRow(workMode, id)}>
-            {source && (
-              <div className="border-b border-rule px-5 py-3" data-phone="image">
-                <FileName name={fileBase} original={source.name} onRename={setTitle} />
-                <div className="truncate text-[13px] text-ink-muted tabular-nums" data-image-info="">
-                  {source.originalWidth} × {source.originalHeight}
-                  {trace && trace.width > source.originalWidth && `, upscaled ${Math.round((trace.width / source.originalWidth) * 10) / 10}× to trace`}
-                  {trace && trace.width < source.originalWidth && `, traced at ${trace.width} × ${trace.height}`}
-                </div>
-                <div className="mt-2.5 flex gap-1.5">
-                  <button className="btn btn-primary" onClick={() => fileInput.current?.click()}>
-                    Replace
-                  </button>
-                  <button className="btn" onClick={startOver} title="Clear this image and your edits, here and from this browser’s storage">
-                    Start over
-                  </button>
-                </div>
-              </div>
-            )}
-            {source && (
-              sessionNote && (
-                <p className="border-b border-rule px-5 py-2 text-[12px] text-ink-faint" data-session={sessionNote} data-phone="image">
-                  {sessionNote === 'restored' ? 'Restored from your last visit. ' : ''}Your image and edits are kept in this browser only, so a reload doesn’t lose them.
-                </p>
-              )
-            )}
+            {!wide && fileBlock}
             {source?.svg && source.svg.outside > 0 && !source.svg.outsideChoice && !pending && (
               <div role="alertdialog" aria-labelledby="outside-msg" className="border-b border-rule bg-accent-dim px-5 py-4" data-svg-outside={source.svg.outside}>
                 <p id="outside-msg" className="text-[13.5px] text-ink">
@@ -2447,7 +2596,7 @@ export default function App() {
               </div>
             )}
             {cleanable && (
-              <div role="tabpanel" id="panel-clean" aria-labelledby="tab-clean" hidden={!doc || workMode !== 'clean'}>
+              <div role="group" id="panel-clean" aria-label="Clean up options" hidden={!doc || workMode !== 'clean'}>
                 {workMode === 'clean' && (
                   <Suspense fallback={null}>
                     <CleanPanel
@@ -2478,7 +2627,7 @@ export default function App() {
                 )}
               </div>
             )}
-            <div role="tabpanel" id="panel-edit" aria-labelledby="tab-edit" hidden={!doc || workMode !== 'edit'}>
+            <div role="group" id="panel-edit" aria-label="Edit options" hidden={!doc || workMode !== 'edit'}>
             {doc && axis && (
               <EditPanel
                 tool={tool}
@@ -2574,7 +2723,7 @@ export default function App() {
               />
             )}
             </div>
-            <div role="tabpanel" id="panel-trace" aria-labelledby="tab-trace" hidden={!!doc && workMode !== 'trace'}>
+            <div role="group" id="panel-trace" aria-label="Trace options" hidden={!!doc && workMode !== 'trace'}>
               {source?.svg ? (
                 <SvgOpened svg={source.svg} onTrace={() => traceInstead()} />
               ) : (
@@ -2598,7 +2747,7 @@ export default function App() {
               )}
             </div>
             {/* The finish and the other ways out, rows like the mode's own; on a phone, the dock's Export view. */}
-            {source && doc && (
+            {source && doc && (!studio || workMode === 'sticker') && (
               <Row
                 id="sticker"
                 title="Sticker & cut lines"
@@ -2615,7 +2764,7 @@ export default function App() {
                 />
               </Row>
             )}
-            {source && (
+            {source && !studio && (
               <Row id="export" title="Export" phone="export" summary={`SVG · ${size.width.toLocaleString()} × ${size.height.toLocaleString()} ${size.unit}`}>
                 <div className="grid grid-cols-2 gap-2" id="export">
                   <button className="btn" disabled={!trace || stickerBusy} onClick={copy}>
@@ -2658,7 +2807,7 @@ export default function App() {
 
           {/* Pinned to the foot of the column on desktop, never folded: what was made, and the way out. On a phone the
               stats show in the Export view, and Download is in the bar above the panel. */}
-          {source && (
+          {source && !studio && (
             <div className="border-t border-rule bg-paper px-5 py-3" data-phone="export" data-rail-foot="">
               <div className="num flex min-h-[1.25em] items-baseline justify-between gap-3" aria-live="polite">
                 <span data-stat="paths">{stats ? `${stats.paths.toLocaleString()} paths` : '—'}</span>
@@ -2671,49 +2820,28 @@ export default function App() {
                 {status.kind === 'opened' && `Opened the SVG${fresh ? '' : ', optimizing…'}`}
                 {status.kind === 'error' && <span className="text-accent">{status.message}</span>}
               </p>
-              <div className="mt-2 hidden grid-cols-2 gap-2 lg:grid">
-                {workMode === 'clean' ? (
-                  <>
-                    <button className="btn btn-primary" onClick={downloadCleanPng} data-download-png="">
-                      Download PNG
-                    </button>
-                    <button className="btn" onClick={() => chooseMode('trace')} title="Trace the cleaned image">
-                      Trace it
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button className={`btn btn-primary ${workMode === 'edit' ? 'col-span-2' : ''}`} disabled={!trace || stickerBusy} onClick={download}>
-                      Download SVG
-                    </button>
-                    {workMode !== 'edit' && (
-                      <button className="btn" disabled={!trace} onClick={() => chooseMode('edit')} title="Fix the shapes before you download: recolor, move, reshape, mirror">
-                        Edit SVG
-                      </button>
-                    )}
-                  </>
-                )}
-              </div>
             </div>
           )}
 
-          {/* No room for a page footer, so one quiet line ends the sidebar. A phone has these in the header's menu; Support is the header's tip button. */}
-          <nav aria-label="About Inlay" className="hidden items-center justify-end gap-4 border-t border-rule px-5 py-2.5 text-[12px] text-ink-muted lg:flex lg:h-13 lg:py-0">
-            {/* New tabs, so a trace in progress stays open. */}
-            <a href="/docs/overview/" target="_blank" rel="noopener" className="hover:text-ink">
-              Docs
-            </a>
-            <a href="/privacy/" target="_blank" rel="noopener" className="hover:text-ink">
-              Privacy
-            </a>
-            <a href="https://github.com/mtblck/inlaytrace" target="_blank" rel="noopener" className="hover:text-ink">
-              Source
-            </a>
-          </nav>
+          </div>
+          {/* Before a trace opens there is no status strip, so one quiet line ends the sidebar. A phone has these in the header's menu. */}
+          {!studio && (
+            <nav aria-label="About Inlay" className="hidden items-center justify-end gap-4 border-t border-rule px-5 py-2.5 text-[12px] text-ink-muted lg:flex lg:h-13 lg:py-0">
+              <a href="/docs/overview/" target="_blank" rel="noopener" className="hover:text-ink">
+                Docs
+              </a>
+              <a href="/privacy/" target="_blank" rel="noopener" className="hover:text-ink">
+                Privacy
+              </a>
+              <a href="https://github.com/mtblck/inlaytrace" target="_blank" rel="noopener" className="hover:text-ink">
+                Source
+              </a>
+            </nav>
+          )}
         </aside>
       </main>
 
-      {docked && <Dock modes={cleanable ? ['clean', 'trace', 'edit'] : ['trace', 'edit']} mode={workMode} onMode={chooseMode} edited={detached} slots={dockSlots} />}
+      {docked && <Dock modes={cleanable ? ['clean', 'trace', 'edit'] : ['trace', 'edit']} mode={workMode === 'sticker' ? 'trace' : workMode} onMode={chooseMode} edited={detached} slots={dockSlots} />}
     </div>
   )
 }
@@ -2858,6 +2986,20 @@ function OverlayToggle(props: { label: string; on: boolean; color: string; onTog
 }
 
 const ROWS_KEY = 'inlay:rail-rows'
+/** The panel's width on a wide screen, where it opens over the canvas. */
+const PANEL_W = 340
+const VIEWS = [
+  ['split', 'Split'],
+  ['difference', 'Difference'],
+  ['vector', 'Vector'],
+] as const
+/** Each mode, in a sentence (the Mode dropdown). */
+const MODE_HINT: Record<WorkMode, string> = {
+  clean: 'Fix the image before it is traced.',
+  trace: 'Pick a look and tune the trace.',
+  edit: 'Move, reshape and recolor the shapes.',
+  sticker: 'Add a backing and a cut line for cutters and print shops.',
+}
 /** The row each of Trace's dock views opens on a phone. */
 const PHONE_ROW: Record<PhoneView, string> = { image: 'prepare', type: 'type', tune: 'adjust', export: 'export' }
 
