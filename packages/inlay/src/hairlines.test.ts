@@ -94,6 +94,42 @@ describe('hairlinesOf', () => {
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(55)
   })
 
+  it('draws one line whose two halves are far-apart colors as one stroke, in the color most of it has', () => {
+    const inks = [
+      [132, 157, 162],
+      [44, 58, 101],
+    ]
+    // Navy from x 10 to 40, gray from 40 to 78: more of it is gray.
+    const { labels, rgba, w, h } = lone([inks[0]])
+    for (let x = 10; x < 78; x++) {
+      labels[20 * w + x] = x < 40 ? 2 : 1
+      rgba.set([...inks[x < 40 ? 1 : 0], 255], (20 * w + x) * 4)
+    }
+    const lines = hairlinesOf(rgba, labels, w, h, ['#ffffff', hex(inks[0]), hex(inks[1])], [true, true, true], o)
+    expect(lines).toHaveLength(1)
+    expect(lines[0].fill).toBe(hex(inks[0]))
+    const xs = [...lines[0].d.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map((m) => +m[1])
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(60)
+  })
+
+  it('keeps a line that meets another color\'s line at its side its own color', () => {
+    // A gray level line and a navy upright one that ends on its middle (a T).
+    const w = 80
+    const h = 60
+    const labels = new Int32Array(w * h)
+    const rgba = new Uint8ClampedArray(w * h * 4).fill(255)
+    for (let x = 10; x < 70; x++) {
+      labels[20 * w + x] = 1
+      rgba.set([132, 157, 162, 255], (20 * w + x) * 4)
+    }
+    for (let y = 21; y < 55; y++) {
+      labels[y * w + 40] = 2
+      rgba.set([44, 58, 101, 255], (y * w + 40) * 4)
+    }
+    const lines = hairlinesOf(rgba, labels, w, h, ['#ffffff', '#849da2', '#2c3a65'], [true, true, true], o)
+    expect(new Set(lines.map((l) => l.fill))).toEqual(new Set(['#849da2', '#2c3a65']))
+  })
+
   it('follows a dark line round a corner where its pixels took the color of the shape beside it', () => {
     // A level line, a short upright stretch at its right end that was labelled as the green beside it, and a
     // second level line back from the foot of that stretch.

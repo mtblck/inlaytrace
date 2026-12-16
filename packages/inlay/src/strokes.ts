@@ -314,6 +314,14 @@ const HAIR_BRIDGE = 24
 /** A gap this short (px) in a dashed stretch is closed to a piece of at least HAIR_BIT pixels. */
 const HAIR_GAP = 3
 const HAIR_BIT = 2
+/** A thin piece of another color carries a line on when at most this many of its pixels touch the line. */
+const HAIR_TOUCH = 8
+/** …where each has an end: at most HAIR_END_MOST of its pixels within HAIR_END px, and ours runs on within HAIR_IN_LINE px of their line. */
+const HAIR_END = 8
+const HAIR_END_MOST = 18
+const HAIR_IN_LINE = 2
+/** …and both lie on one shape: this share of what is beside each, near where they touch, is that shape. */
+const HAIR_GROUND = 0.8
 /** Two colors are one line's when no channel differs by more than this (0-255). */
 const HAIR_ALIKE = 24
 /** A pixel lies on a faint light line when it is lighter by this than the pixels two steps to both sides. */
@@ -382,8 +390,15 @@ export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: numb
         }
       }
   }
+  // The thin parts as pieces of one color each: a line that changes color along its length is two of them, end to end.
+  const bits = components(
+    Int32Array.from(labels, (v, i) => (thin[i] ? v : -1)),
+    w,
+    h,
+    (v) => v >= 0 && drawn[v],
+  )
   const out: InlayPath[] = []
-  const found: { l: number; ink: Uint8Array; comp: Int32Array; length: ArrayLike<number>; labelled: ArrayLike<number>; lines: Map<number, Subpath[]>; measured: number }[] = []
+  const found: { l: number; tone: Int32Array; ink: Uint8Array; comp: Int32Array; length: ArrayLike<number>; labelled: ArrayLike<number>; lines: Map<number, Subpath[]>; measured: number }[] = []
   for (const [l, area] of [...byLabel].sort((a, b) => b[1] - a[1])) {
     if (area < HAIR_LONG * k || skip?.(l)) continue
     const ink = new Uint8Array(n)
@@ -391,6 +406,95 @@ export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: numb
     // close colors along its length, and is one line.
     const like = rgbs.map((c, j) => j === l || (!!c && !!rgbs[l] && drawn[j] && !skip?.(j) && Math.max(Math.abs(c[0] - rgbs[l]![0]), Math.abs(c[1] - rgbs[l]![1]), Math.abs(c[2] - rgbs[l]![2])) <= HAIR_ALIKE))
     for (let i = 0; i < n; i++) if (thin[i] && like[labels[i]] && !line[i]) ink[i] = 1
+    // And with a thin piece of another color that only touches it at an end (a few pixels of contact: a line beside
+    // a line touches all along): one line the palette gave two colors, which is drawn in the color most of it has.
+    {
+      const touch = new Map<number, number>()
+      const where = new Map<number, number>()
+      for (let i = 0; i < n; i++) {
+        if (!ink[i]) continue
+        const x = i % w
+        const y = (i - x) / w
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const q = (y + dy) * w + x + dx
+            if (x + dx < 0 || y + dy < 0 || x + dx >= w || y + dy >= h || ink[q] || line[q] || bits.comp[q] < 0 || like[labels[q]] || skip?.(labels[q])) continue
+            touch.set(bits.comp[q], (touch.get(bits.comp[q]) ?? 0) + 1)
+            if (!where.has(bits.comp[q])) where.set(bits.comp[q], q)
+          }
+      }
+      const joins = new Set<number>()
+      // End to end, and carrying on the same way: round the place they touch each is an end (few pixels near it,
+      // where the middle of a line has a line's worth both ways) and both run one way there.
+      const near = (q: number, of: (i: number) => boolean, reach: number) => {
+        const x = q % w
+        const y = (q - x) / w
+        const pts: Pt[] = []
+        for (let yy = Math.max(0, y - reach); yy <= Math.min(h - 1, y + reach); yy++) for (let xx = Math.max(0, x - reach); xx <= Math.min(w - 1, x + reach); xx++) if (of(yy * w + xx)) pts.push({ x: xx, y: yy })
+        return pts
+      }
+      const way = (pts: Pt[]) => {
+        let cx = 0
+        let cy = 0
+        for (const p of pts) (cx += p.x / pts.length), (cy += p.y / pts.length)
+        let xx = 0
+        let xy = 0
+        let yy = 0
+        for (const p of pts) (xx += (p.x - cx) ** 2), (xy += (p.x - cx) * (p.y - cy)), (yy += (p.y - cy) ** 2)
+        return Math.atan2(2 * xy, xx - yy) / 2
+      }
+      for (const [c, v] of touch) {
+        if (v > HAIR_TOUCH * k || bits.compArea[c] < HAIR_LONG * k) continue
+        const q = where.get(c)!
+        const theirs = (i: number) => bits.comp[i] === c
+        const end = Math.round(HAIR_END * k)
+        const a = near(q, theirs, 2 * end)
+        if (near(q, theirs, end).length > HAIR_END_MOST * k || a.length < 4) continue
+        // Our side of it: this line's pixels that lie along their way on from where they touch (another line of
+        // this color may run close by).
+        const dir = way(a)
+        const x0 = q % w
+        const y0 = (q - x0) / w
+        const along = (reach: number) => near(q, (i) => ink[i] === 1, reach).filter((p) => Math.abs((p.x - x0) * -Math.sin(dir) + (p.y - y0) * Math.cos(dir)) <= HAIR_IN_LINE * k)
+        if (along(end).length > HAIR_END_MOST * k || along(2 * end).length < HAIR_END * k) continue
+        // Both on one ground: a line across one shape that changes color, not the outlines of two shapes that meet.
+        const ground = (pts: Pt[]) => {
+          const votes = new Map<number, number>()
+          let all = 0
+          for (const p of pts)
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+              const xx = p.x + dx
+              const yy = p.y + dy
+              if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue
+              const j = yy * w + xx
+              if (ink[j] || bits.comp[j] === c || !drawn[labels[j]]) continue
+              votes.set(labels[j], (votes.get(labels[j]) ?? 0) + 1)
+              all++
+            }
+          for (const [label, v] of votes) if (v >= HAIR_GROUND * all) return label
+          return -1
+        }
+        const under = ground(a)
+        if (under < 0 || ground(along(2 * end)) !== under) continue
+        // And itself a hairline: about as many pixels as it is long, end to end.
+        let x1 = w
+        let y1 = h
+        let x2 = -1
+        let y2 = -1
+        for (let i = 0; i < n; i++) {
+          if (bits.comp[i] !== c) continue
+          const x = i % w
+          const y = (i - x) / w
+          if (x < x1) x1 = x
+          if (y < y1) y1 = y
+          if (x > x2) x2 = x
+          if (y > y2) y2 = y
+        }
+        if (bits.compArea[c] > HAIR_WIDE * k * HAIR_WINDING * hypot2(x2 - x1 + 1, y2 - y1 + 1)) continue
+        joins.add(c)
+      }
+      if (joins.size) for (let i = 0; i < n; i++) if (!line[i] && joins.has(bits.comp[i])) ink[i] = 1
+    }
     // The line carries on through the faint pixels that touch it, corner to corner too (a pixel then bridges the step).
     {
       const own = lumOf(l)
@@ -653,7 +757,21 @@ export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: numb
           }
       lines.set(piece, [...(lines.get(piece) ?? []), sub])
     }
-    found.push({ l, ink, comp: pieces.comp, length, labelled: width, lines, measured })
+    // Each piece's color: the one most of its thin pixels were labelled.
+    const tone = new Int32Array(pieces.compArea.length).fill(l)
+    {
+      const votes = new Map<number, number>()
+      const most = new Float64Array(pieces.compArea.length)
+      for (let i = 0; i < n; i++) {
+        if (!ink[i] || !thin[i] || bits.comp[i] < 0) continue
+        const c = pieces.comp[i]
+        const key = c * colors.length + labels[i]
+        const v = (votes.get(key) ?? 0) + 1
+        votes.set(key, v)
+        if (v > most[c]) (most[c] = v), (tone[c] = labels[i])
+      }
+    }
+    found.push({ l, tone, ink, comp: pieces.comp, length, labelled: width, lines, measured })
     for (let i = 0; i < n; i++) if (ink[i]) line[i] = 1
   }
   if (!found.length) return out
@@ -661,8 +779,7 @@ export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: numb
   // Each color's width, from how much of the line's color its pixels and the ones beside them hold (the shape now
   // under each says what the rest of the pixel is): a hairline is thinner than the pixels it was labelled.
   const rgb = colors.map((c) => (c ? hexToRgb(c) : null))
-  for (const { l, ink, comp, length, labelled, lines, measured } of found) {
-    const L = lum(rgb[l]!)
+  for (const { l, tone, ink, comp, length, labelled, lines, measured } of found) {
     const sum = new Float64Array(length.length)
     const seen = new Uint8Array(n)
     const add = (i: number, c: number) => {
@@ -671,6 +788,7 @@ export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: numb
       const under = rgb[labels[i]]
       if (!under) return
       const B = lum(under)
+      const L = lum(rgb[tone[c]] ?? rgb[l]!)
       if (Math.abs(L - B) < 40) return void (sum[c] += ink[i])
       sum[c] += Math.max(0, Math.min(1, (lum(rgba, i * 4) - B) / (L - B)))
     }
@@ -685,14 +803,17 @@ export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: numb
       if (i + w < n) add(i + w, c)
     }
     // One path a width (to a tenth of a pixel), so lines of one width stay one path.
-    const byWidth = new Map<number, Subpath[]>()
+    const byWidth = new Map<string, { width: number; fill: string; subs: Subpath[] }>()
     for (const [c, subs] of lines) {
       // Its pixels and the ones beside them hold at most a pixel more than was labelled (half a pixel a side).
       const wide = c >= 0 && length[c] > 0 ? Math.min(labelled[c] + k, sum[c] / length[c]) : measured
       const width = Math.round(Math.max(0.5 * k, wide) * 10) / 10
-      byWidth.set(width, [...(byWidth.get(width) ?? []), ...subs])
+      const fill = colors[c >= 0 ? tone[c] : l] ?? colors[l]
+      const entry = byWidth.get(fill + width) ?? { width, fill, subs: [] }
+      byWidth.set(fill + width, entry)
+      entry.subs.push(...subs)
     }
-    for (const [width, subs] of byWidth) out.push({ d: serializePath(subs), fill: colors[l], stroke: width })
+    for (const { width, fill, subs } of byWidth.values()) out.push({ d: serializePath(subs), fill, stroke: width })
   }
   return out
 }

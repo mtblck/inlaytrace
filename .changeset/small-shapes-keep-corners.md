@@ -43,3 +43,5 @@ A dark hairline is followed round a corner. Where a line turns and thins, its co
 The shapes under a hairline's stroke meet on the stroke's middle. Read from the pixels, their shared edge was read off the line's own dark or light pixels, to one side of it, and a sliver of the wrong shape showed beside the stroke.
 
 A small bar with round ends is a pill: when the picture shows the corners of the bar's box empty, its ends are half circles and the shapes that meet it meet it on them; a bar with square ends stays a rectangle.
+
+One hairline that the palette gave two far-apart colors along its length (dark near a shape, paler further on) is one stroke in the color most of it has, when the second piece is a hairline itself, lies on the same shape and carries the first on end to end.
