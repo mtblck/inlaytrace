@@ -177,7 +177,7 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
     if (o.pixels || alongFrame(c, w, h)) return staircase(c.pts, c.closed)
     if (thinOf.size && thinEdge(c, thinOf)) return fitChain(c.pts, c.closed, { ...o, tolerance: Math.min(o.tolerance, THIN_FIT), shapes: false }, fine)
     if (slimEdge(c)) return fitChain(coarse.has(k) ? fine! : c.pts, c.closed, { ...o, tolerance: Math.min(o.tolerance, THIN_FIT), shapes: false }, coarse.has(k) ? undefined : fine)
-    return fitChain(coarse.has(k) ? fine! : c.pts, c.closed, read[k] && !exact ? { ...o, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT) } : o, coarse.has(k) ? undefined : fine)
+    return fitChain(coarse.has(k) ? fine! : c.pts, c.closed, read[k] && !exact ? { ...o, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT), lossy: true } : { ...o, lossy: !exact }, coarse.has(k) ? undefined : fine)
   }
   const fits: Cubic[][] = []
   for (let k = 0; k < chains.length; k++) {
@@ -256,7 +256,7 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
       const pixels = closer >= UNCROSS.length
       const thin = thinLoop.has(k) || (thinOf.size && thinEdge(c, thinOf)) || slimEdge(c)
       const tolerance = (thin ? Math.min(o.tolerance, THIN_FIT) : o.tolerance * (read[k] && !exact ? LOSSY_FIT : 1)) * UNCROSS[Math.min(closer, UNCROSS.length - 1)]
-      const opts: FitOptions = { ...o, tolerance, shapes: false, maxRounding: 0 }
+      const opts: FitOptions = { ...o, tolerance, shapes: false, maxRounding: 0, lossy: !exact }
       // The points it was fitted to where they are the chain's own, one for one (or replace it, bridged), ending
       // where its junctions are now.
       let pts = !pixels && fine && (coarse.has(k) || fine.length === c.pts.length) ? fine : c.pts

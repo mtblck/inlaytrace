@@ -57,6 +57,8 @@ export type FitOptions = {
    * At 0 a corner goes no further than 3 px from the outline's pixels, so it can't reach into a neighbor (#375).
    */
   maxRounding?: number
+  /** The outline was read from an image saved with loss (a JPEG), whose blur rounds a small bar's corners. */
+  lossy?: boolean
 }
 
 /** A cubic Bézier: start, two handles, end. A straight line has handles on the chord. */
@@ -108,7 +110,7 @@ export function fitChain(points: Pt[], closed: boolean, o: FitOptions, fine?: Pt
   // A small loop's sides are shorter than the corner test's reach, so a key cap or a chip's
   // corners go unmeasured and it came out a rounded blob. Try it as a polygon too.
   if (o.cornerAngle < 180 && !shapes.has(out)) {
-    const poly = smallPolygon(fine ?? points, out, o.cornerAngle)
+    const poly = smallPolygon(fine ?? points, out, o.cornerAngle, o.lossy)
     if (poly) return poly
   }
   // A thin closed shape can collapse: the ends of a 3 px stem (an i, a dash)
@@ -126,6 +128,10 @@ export function fitChain(points: Pt[], closed: boolean, o: FitOptions, fine?: Pt
 const SMALL_LOOP = 120
 /** And this long or longer: a mark smaller than that (a dot, an eye) is too few pixels to tell a polygon from a curve. */
 const POLY_LEAST = 24
+/** But a bar's outline from this long (px): long and thin, it is a rectangle however few its pixels. */
+const POLY_BAR = 14
+/** A bar is at least this many times as long as wide: its length squared over its area. */
+const POLY_LONG = 3
 /** How far, in px, a small polygon's sides may stray from the outline when finding its corners. */
 const POLY_OFF = 0.75
 /** The most sides a small polygon is tried with. */
@@ -154,15 +160,54 @@ const POLY_ROUND = 0.75
 const POLY_REACH = 0.45
 
 /**
+ * The rectangle a small bar's outline (step midpoints) stands for: along its main axis (of the points' spread),
+ * as long as the points reach along it, and as wide as its area over that length. Null if it is not long.
+ */
+function rotatedBar(pts: Pt[]): Pt[] | null {
+  const n = pts.length
+  let cx = 0
+  let cy = 0
+  for (const p of pts) (cx += p.x / n), (cy += p.y / n)
+  let xx = 0
+  let xy = 0
+  let yy = 0
+  for (const p of pts) {
+    const dx = p.x - cx
+    const dy = p.y - cy
+    xx += dx * dx
+    xy += dx * dy
+    yy += dy * dy
+  }
+  const angle = Math.atan2(2 * xy, xx - yy) / 2
+  const u = { x: Math.cos(angle), y: Math.sin(angle) }
+  const v = { x: -u.y, y: u.x }
+  let lo = Infinity
+  let hi = -Infinity
+  for (const p of pts) {
+    const t = (p.x - cx) * u.x + (p.y - cy) * u.y
+    lo = Math.min(lo, t)
+    hi = Math.max(hi, t)
+  }
+  const length = hi - lo
+  const width = Math.abs(loopArea(pts)) / length
+  if (length < POLY_LONG * width) return null
+  const mid = (lo + hi) / 2
+  const at = (s: number, t: number) => ({ x: cx + u.x * (mid + s * length / 2) + v.x * t * width / 2, y: cy + u.y * (mid + s * length / 2) + v.y * t * width / 2 })
+  const corners = [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)]
+  // The outline's own turning direction.
+  return Math.sign(loopArea(corners)) === Math.sign(loopArea(pts)) ? corners : corners.reverse()
+}
+
+/**
  * A small closed outline as a polygon, if it is one: corners where the outline turns, found by splitting it
  * until every point is within POLY_OFF of a side (Douglas–Peucker), then each corner moved to where the lines
  * fitted to its two sides meet. Kept if it covers the region about as well as the curves fitted to it (POLY_WINS).
  */
-function smallPolygon(outline: Pt[], fitted: Cubic[], cornerAngle: number): Cubic[] | null {
+function smallPolygon(outline: Pt[], fitted: Cubic[], cornerAngle: number, lossy = false): Cubic[] | null {
   // The midpoints of a pixel staircase's steps lie within ~0.35 px of the true edge; its corners don't.
   const pts = resample(outline.map((p, i) => mul(add(p, outline[(i + 1) % outline.length]), 0.5)), true)
   const n = pts.length
-  if (n < POLY_LEAST || n > SMALL_LOOP) return null
+  if (n < POLY_BAR || n > SMALL_LOOP) return null
   // The two points furthest apart start the split, as both are corners of any polygon through them.
   let a = 0
   let best = -1
@@ -176,6 +221,17 @@ function smallPolygon(outline: Pt[], fitted: Cubic[], cornerAngle: number): Cubi
     const d = dist(pts[i], pts[a])
     if (d > best) [best, b] = [d, i]
   }
+  // Under POLY_LEAST, only a bar: a mark at least POLY_LONG times as long as it is wide (a port light, a dash).
+  if (best * best >= POLY_LONG * Math.abs(loopArea(pts))) {
+    // A bar (a port light, a dash) has ends too short for their corners to be found: the rectangle along its length
+    // that has its area and length.
+    const bar = rotatedBar(pts)
+    const shape = bar && rounded(bar, pts)
+    const apart = apartFrom(outline)
+    // Saved without loss, a bar's outline is the drawing's own: the rectangle has to fit it better (an eyebrow is curved).
+    if (shape && apart(dense(shape)) <= (lossy ? POLY_WINS : 1) * apart(dense(fitted))) return shape
+  }
+  if (n < POLY_LEAST) return null
   const keep = new Set([a, b])
   const split = (from: number, to: number) => {
     const span = (to - from + n) % n
