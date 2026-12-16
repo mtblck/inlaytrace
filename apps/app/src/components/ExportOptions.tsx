@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { usePersisted } from '../lib/persisted'
 import type { SwatchFormat } from '../lib/swatches'
 import { convert, pngPixels, UNITS, type ExportSize, type Unit } from '../lib/vectorExport'
 
@@ -17,7 +18,8 @@ type Props = {
   pngError: string | null
   onPdf: () => void
   onEps: () => void
-  onDxf: () => void
+  /** Curves as true arcs, or as short straight pieces for software that reads no arcs. */
+  onDxf: (curves: 'arcs' | 'lines') => void
   /** The colours as swatches; there are none to give with nothing drawn. */
   onSwatches: (format: SwatchFormat) => void
   hasSwatches: boolean
@@ -38,6 +40,7 @@ const round = (n: number) => Math.round(n * 100) / 100
  */
 export function ExportOptions(p: Props) {
   const [scale, setScale] = useState(2)
+  const [dxf, setDxf] = usePersisted<{ curves: 'arcs' | 'lines' }>('inlay:dxf', { curves: 'arcs' })
   const [dpi, setDpi] = useState(300)
   const [draft, setDraft] = useState<{ k: 'width' | 'height'; v: string } | null>(null)
   const physical = p.size.unit !== 'px'
@@ -141,10 +144,22 @@ export function ExportOptions(p: Props) {
           <button className="btn" disabled={p.disabled} onClick={p.onEps} title="Encapsulated PostScript, for print and cutting software">
             EPS
           </button>
-          <button className="btn" disabled={p.disabled} onClick={p.onDxf} title="DXF for CAD, CNC and laser cutting: one layer per color, curves as true arcs. For pieces that fit together edge to edge, trace Logo, Illustration or Outline art with Shapes: Tiled">
+          <button className="btn" disabled={p.disabled} onClick={() => p.onDxf(dxf.curves === 'lines' ? 'lines' : 'arcs')} title="DXF for CAD, CNC and laser cutting: one layer per color, curves as true arcs or straight segments (DXF curves, below). For pieces that fit together edge to edge, trace Logo, Illustration or Outline art with Shapes: Tiled">
             DXF
           </button>
         </div>
+        <label className="flex items-center gap-2">
+          <span className="field-label shrink-0">DXF curves</span>
+          <select
+            className="min-w-0 flex-1 rounded-md border border-rule bg-paper px-1.5 py-1 text-[13px]"
+            value={dxf.curves === 'lines' ? 'lines' : 'arcs'}
+            onChange={(e) => setDxf({ curves: e.target.value === 'lines' ? 'lines' : 'arcs' })}
+            title="True arcs stay smooth at any size. Choose straight segments if your cutter or CAD software opens the arcs wrong"
+          >
+            <option value="arcs">True arcs</option>
+            <option value="lines">Straight segments</option>
+          </select>
+        </label>
         <div className="flex items-center gap-2" data-swatches="">
           <span className="field-label shrink-0">Swatches</span>
           <div className="grid flex-1 grid-cols-3 gap-2">

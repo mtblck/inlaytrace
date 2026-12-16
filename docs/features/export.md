@@ -54,7 +54,8 @@ and offers PNG, PDF, EPS, DXF and swatches.
   within 0.05 px of the drawing (0.05 mm on a 640 px trace exported at
   640 mm), at the export size in its unit, with millimeters and inches named
   in the header. A size that stretches the drawing gets short straight pieces
-  instead, within the same 0.05 px, since a stretched arc is no longer an arc. It's DXF R12, which every CAD and cutting program reads;
+  instead, within the same 0.05 px, since a stretched arc is no longer an arc. **DXF curves** under the button
+  switches every curve to those straight segments, for software that opens the arcs wrong. It's DXF R12, which every CAD and cutting program reads;
   checked by opening it with ezdxf, whose audit finds nothing to fix.
 
 - **Swatches**: the colors as drawn, so you can take a palette into other

@@ -1652,7 +1652,7 @@ export default function App() {
     return { width: doc!.width, height: doc!.height, background: edits.background ? normalizeHex(edits.background) : null, paths: sticker ? withoutBackground(paths, doc!.width, doc!.height) : paths, sticker }
   }
   const downloadPdf = () => savePage(new Blob([buildPdf(drawable(), page, fileBase) as BlobPart], { type: 'application/pdf' }), `${fileBase}.pdf`)
-  const downloadDxf = () => savePage(new Blob([buildDxf(drawable(), page)], { type: 'application/dxf' }), `${fileBase}.dxf`)
+  const downloadDxf = (curves: 'arcs' | 'lines' = 'arcs') => savePage(new Blob([buildDxf(drawable(), page, { curves })], { type: 'application/dxf' }), `${fileBase}.dxf`)
   /** The colours as drawn (#192), so a designer can take the palette into other tools. */
   const downloadSwatches = (format: SwatchFormat) => {
     const f = swatchFile(format, swatchColors(shown, edits.background), fileBase)
