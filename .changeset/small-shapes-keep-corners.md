@@ -27,3 +27,5 @@ A thin line's faded stretch is the line again. Where a white line a pixel wide t
 Hairlines between shapes are drawn as strokes in a JPEG. A line under two pixels wide that is lighter or darker than the shapes on both sides of it (the white lines between the facets of a low-poly drawing) is now one path down its middle with one measured width, and the shapes either side meet under it, as Outline art already does for its outlines. As a shape cut out of its neighbors, its two edges were fitted apart, and it came out thick, wobbly and broken. A lone stroke on one background, a strip beside a gradient and a line wider than that are drawn as before.
 
 A hairline is now followed through the pixels where it runs beside a mid-tone shape and took that shape's color, so a network of lines between facets comes out whole instead of dashed, and two lines that run close together stay two lines.
+
+Exact shapes now include regular stars: a star of 3 to 8 points is drawn with equal points and straight sides, like the circles, rectangles and regular polygons before it.

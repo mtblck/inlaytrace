@@ -1,6 +1,6 @@
 /**
  * Shape fitting: recognise a closed outline as a circle, an ellipse, a
- * (rounded) rectangle or a regular polygon, and draw that shape exactly.
+ * (rounded) rectangle, a regular polygon or a regular star, and draw that shape exactly.
  *
  * Only closed chains are candidates: an outline with a single neighbour all the
  * way round, so replacing its curves changes both sides of the edge together
@@ -20,7 +20,7 @@ import type { Cubic } from './fit'
 import type { Pt } from './path'
 import { hypot2 } from './hypot'
 
-export type ShapeKind = 'circle' | 'ellipse' | 'rectangle' | 'rounded-rectangle' | 'polygon'
+export type ShapeKind = 'circle' | 'ellipse' | 'rectangle' | 'rounded-rectangle' | 'polygon' | 'star'
 
 /** How closely an outline must follow a shape: RMS and worst distance, in px, of its pixel-edge midpoints. */
 const MAX_RMS = 0.3
@@ -275,7 +275,7 @@ function roundShape(f: Frame, p: ReturnType<typeof principal>, mids: Pt[], g: Ga
 
 function withCorners(f: Frame, corners: Pt[], mids: Pt[], g: Gate): { kind: ShapeKind; cubics: Cubic[] } | null {
   const k = corners.length
-  if (k < 3 || k > 12) return null
+  if (k < 3 || k > 2 * STAR_POINTS) return null
   // Corners in order round the centre.
   const angles = corners.map((c) => Math.atan2(c.y - f.cy, c.x - f.cx))
 
@@ -311,6 +311,10 @@ function withCorners(f: Frame, corners: Pt[], mids: Pt[], g: Gate): { kind: Shap
     return { kind: 'rectangle', cubics: c.map((a, i) => lineTo(a, c[(i + 1) % 4])) }
   }
 
+  const star = k >= 6 && k % 2 === 0 ? regularStar(f, corners, angles, mids, g) : null
+  if (star) return star
+  if (k > 12) return null
+
   // A regular polygon: corners equally far out and equally spaced round the
   // centroid. Its size from the area (A = ½ k R² sin(360°/k)), its turn from the corners.
   const step = (2 * Math.PI) / k
@@ -340,6 +344,63 @@ function withCorners(f: Frame, corners: Pt[], mids: Pt[], g: Gate): { kind: Shap
   }
   if (!fits(mids, off, g)) return null
   return { kind: 'polygon', cubics: vertices.map((a, i) => lineTo(a, vertices[(i + 1) % k])) }
+}
+
+/** A star has at most this many points, and its inner corners lie within this share of the way out to its points. */
+const STAR_POINTS = 8
+const STAR_INNER = 0.8
+
+/**
+ * A regular star: corners by turns far out (its points) and near (between them), each kind equally far from the
+ * centroid, all equally spaced round it. Its two radii from the corners, scaled together to the region's area
+ * (A = n · R · r · sin(180°/n)); its turn from the points.
+ */
+function regularStar(f: Frame, corners: Pt[], angles: number[], mids: Pt[], g: Gate): { kind: ShapeKind; cubics: Cubic[] } | null {
+  const k = corners.length
+  const n = k / 2
+  const order = corners.map((_, i) => i).sort((a, b) => angles[a] - angles[b])
+  const far = order.map((i) => hypot2(corners[i].x - f.cx, corners[i].y - f.cy))
+  // Which half are the points: the corners at even places or at odd ones.
+  let even = 0
+  let odd = 0
+  for (let i = 0; i < k; i++) i % 2 ? (odd += far[i]) : (even += far[i])
+  const first = even > odd ? 0 : 1
+  let R = Math.max(even, odd) / n
+  let r = Math.min(even, odd) / n
+  if (r > STAR_INNER * R || r < 1.5 || R < 4) return null
+  for (let i = 0; i < k; i++) if (Math.abs(far[i] - (i % 2 === first ? R : r)) > Math.max(1, 0.04 * R)) return null
+  const scale = Math.sqrt(f.area / (n * R * r * Math.sin(Math.PI / n)))
+  if (Math.abs(scale - 1) > 0.1) return null
+  R *= scale
+  r *= scale
+  // The turn: each point n-fold, each inner corner too (half a step on).
+  const step = Math.PI / n
+  let sx = 0
+  let sy = 0
+  for (let i = 0; i < k; i++) {
+    const a = (angles[order[i]] - (i % 2 === first ? 0 : step)) * n
+    sx += Math.cos(a)
+    sy += Math.sin(a)
+  }
+  const phase = Math.atan2(sy, sx) / n
+  const vertices = Array.from({ length: k }, (_, i) => {
+    const far = i % 2 === 0 ? R : r
+    return { x: f.cx + far * Math.cos(phase + i * step), y: f.cy + far * Math.sin(phase + i * step) }
+  })
+  const off = (q: Pt) => {
+    let best = Infinity
+    for (let i = 0; i < k; i++) {
+      const a = vertices[i]
+      const b = vertices[(i + 1) % k]
+      const dx = b.x - a.x
+      const dy = b.y - a.y
+      const t = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / (dx * dx + dy * dy)))
+      best = Math.min(best, hypot2(q.x - a.x - t * dx, q.y - a.y - t * dy))
+    }
+    return best
+  }
+  if (!fits(mids, off, g)) return null
+  return { kind: 'star', cubics: vertices.map((a, i) => lineTo(a, vertices[(i + 1) % k])) }
 }
 
 /**

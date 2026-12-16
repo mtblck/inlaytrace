@@ -101,6 +101,28 @@ describe('exact shapes', () => {
     }
   })
 
+  it('draw a regular star with equal points', () => {
+    for (const [n, R, r, turn] of [
+      [5, 32, 13, 0.3],
+      [6, 30, 17, 0.1],
+      [8, 34, 20, 0.7],
+    ]) {
+      const v = Array.from({ length: 2 * n }, (_, i) => ({ x: 50.2 + (i % 2 ? r : R) * Math.cos(turn + (i * Math.PI) / n), y: 49.8 + (i % 2 ? r : R) * Math.sin(turn + (i * Math.PI) / n) }))
+      const px = paint((x, y) => {
+        let inside = false
+        for (let i = 0, j = v.length - 1; i < v.length; j = i++) if (v[i].y > y !== v[j].y > y && x < ((v[j].x - v[i].x) * (y - v[i].y)) / (v[j].y - v[i].y) + v[i].x) inside = !inside
+        return inside
+      })
+      const nodes = parsePath(shapeOf(px))[0].nodes
+      expect(nodes).toHaveLength(2 * n)
+      expect(nodes.every((p) => !p.in && !p.out)).toBe(true)
+      const sides = nodes.map((a, i) => Math.hypot(nodes[(i + 1) % nodes.length].x - a.x, nodes[(i + 1) % nodes.length].y - a.y))
+      expect(Math.max(...sides) - Math.min(...sides)).toBeLessThan(0.05)
+      // Every corner within half a pixel of a true one.
+      for (const p of nodes) expect(Math.min(...v.map((q) => Math.hypot(q.x - p.x, q.y - p.y)))).toBeLessThan(0.5)
+    }
+  })
+
   it('draw a small hexagon as a hexagon, not a circle, and a small circle as a circle (#147)', () => {
     for (const R of [5, 6, 8]) {
       const hexagon = paint((x, y) => {
