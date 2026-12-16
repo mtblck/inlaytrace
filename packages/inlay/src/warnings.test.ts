@@ -5,7 +5,14 @@ import { describe, expect, it } from 'vitest'
 import { trace, traceWarnings, type ImageLike, type PresetName } from './index'
 
 const photo: ImageLike = jpeg.decode(readFileSync(join(__dirname, '../../../scripts/fixtures/photos/chelsea.jpg')), { useTArray: true, formatAsRGBA: true })
-const codes = (image: ImageLike, preset: PresetName) => traceWarnings(trace(image, { preset }), image, preset).map((w) => w.code)
+/** The photo traced once per preset: each trace takes a second or more, and several tests read the same one. */
+const traced = new Map<PresetName, ReturnType<typeof trace>>()
+const traceOnce = (image: ImageLike, preset: PresetName) => {
+  if (image !== photo) return trace(image, { preset })
+  if (!traced.has(preset)) traced.set(preset, trace(photo, { preset }))
+  return traced.get(preset)!
+}
+const codes = (image: ImageLike, preset: PresetName) => traceWarnings(traceOnce(image, preset), image, preset).map((w) => w.code)
 
 /** A red disc on white, `size` px. */
 function disc(size: number): ImageLike {
@@ -24,7 +31,7 @@ describe('traceWarnings', () => {
 
   it('flags a photo traced with a flat-color preset', () => {
     for (const preset of ['logo', 'illustration'] as const) expect(codes(photo, preset), preset).toEqual(['photo-flat-preset'])
-    const [w] = traceWarnings(trace(photo, { preset: 'logo' }), photo, 'logo')
+    const [w] = traceWarnings(traceOnce(photo, 'logo'), photo, 'logo')
     expect(w.message).toMatch(/looks like a photo.*poster preset/)
   })
 
@@ -33,7 +40,7 @@ describe('traceWarnings', () => {
   })
 
   it('takes the preset as Logo when none is given', () => {
-    const result = trace(photo)
+    const result = traceOnce(photo, 'logo')
     expect(traceWarnings(result, photo).map((w) => w.code)).toEqual(['photo-flat-preset'])
   })
 })

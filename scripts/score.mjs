@@ -24,7 +24,10 @@
  *
  *   CHROME_PATH=/path/to/chrome npm run score
  */
-import { readFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { availableParallelism, tmpdir } from 'node:os'
+import { format } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { createRequire } from 'node:module'
@@ -35,6 +38,51 @@ import { chromium } from 'playwright'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SIZE = 640
 const K = 4
+
+// ---- Side by side --------------------------------------------------------------
+// Each table below traces on one core, so the script runs as up to four copies of itself, each scoring every
+// fourth table (SCORE_SHARD=i/n), and this one prints their tables in order: the same tables, in about a third of
+// the time. SCORE_SHARD=0/1 runs every table in this process.
+const [shardIndex, shardCount] = (process.env.SCORE_SHARD ?? '').split('/').map(Number)
+const child = shardCount > 0
+if (!child) {
+  const n = Math.max(1, Math.min(4, availableParallelism()))
+  const dir = mkdtempSync(join(tmpdir(), 'score-'))
+  const tables = {}
+  await Promise.all(
+    Array.from({ length: n }, async (_, i) => {
+      const file = join(dir, `${i}.json`)
+      const run = spawn(process.execPath, [fileURLToPath(import.meta.url), ...process.argv.slice(2)], {
+        env: { ...process.env, SCORE_SHARD: `${i}/${n}`, SCORE_TABLES: file },
+        stdio: ['ignore', 'inherit', 'inherit'],
+      })
+      const code = await new Promise((resolve, reject) => run.on('error', reject).on('exit', resolve))
+      if (code !== 0) throw new Error(`npm run score: copy ${i + 1} of ${n} failed (exit ${code}).`)
+      Object.assign(tables, JSON.parse(readFileSync(file, 'utf8')))
+    }),
+  )
+  rmSync(dir, { recursive: true, force: true })
+  for (let t = 0; t in tables; t++) console.log(tables[t])
+  console.log()
+  process.exit(0)
+}
+/** The tables this copy printed, by number. */
+const printed = {}
+let tableCount = 0
+/** One table: scored here if it is this copy's to score, its lines kept for the first process to print in order. */
+async function table(fn) {
+  const t = tableCount++
+  if (t % shardCount !== shardIndex) return
+  const lines = []
+  const log = console.log
+  console.log = (...args) => lines.push(format(...args))
+  try {
+    await fn()
+  } finally {
+    console.log = log
+    printed[t] = lines.join('\n')
+  }
+}
 
 // Load the app's own TypeScript modules through Vite, so this scores exactly what ships.
 const vite = await createServer({ root: join(root, 'apps/app'), logLevel: 'error', server: { middlewareMode: true }, appType: 'custom' })
@@ -176,18 +224,20 @@ const pct = (v) => `${v.toFixed(2).padStart(6)}%`
 const regions = (r) => `${r.found}/${r.regions}`.padStart(7)
 const lines = (r) => `${r.lines}/${r.refLines}`.padStart(5)
 
-console.log(`\n  Sample badge, ${SIZE} px JPEG q72, scored at ${K}× against the clean art\n`)
-console.log('  Preset         Tracer     Wrong px  Past 24  Regions   Nodes  Paths   Size')
-for (const p of PRESETS) {
-  if (p.id === 'lineart' || p.id === 'pixel') continue // one colour / no smoothing: not comparable on a colour badge
-  const t = performance.now()
-  const svg = runTrace(pixels.slice(), SIZE, SIZE, toTraceOptions(settingsFor(p.id)))
-  const ms = performance.now() - t
-  const r = await score(svg)
-  console.log(
-    `  ${p.label.padEnd(14)} ${'Inlay'.padEnd(10)} ${r.wrong.toFixed(2).padStart(7)}%  ${pct(r.pale)}  ${regions(r)}  ${String(r.nodes).padStart(6)} ${String(r.paths).padStart(6)} ${r.kb.toFixed(1).padStart(5)} KB  (${ms.toFixed(0)} ms)`,
-  )
-}
+await table(async () => {
+  console.log(`\n  Sample badge, ${SIZE} px JPEG q72, scored at ${K}× against the clean art\n`)
+  console.log('  Preset         Tracer     Wrong px  Past 24  Regions   Nodes  Paths   Size')
+  for (const p of PRESETS) {
+    if (p.id === 'lineart' || p.id === 'pixel') continue // one colour / no smoothing: not comparable on a colour badge
+    const t = performance.now()
+    const svg = runTrace(pixels.slice(), SIZE, SIZE, toTraceOptions(settingsFor(p.id)))
+    const ms = performance.now() - t
+    const r = await score(svg)
+    console.log(
+      `  ${p.label.padEnd(14)} ${'Inlay'.padEnd(10)} ${r.wrong.toFixed(2).padStart(7)}%  ${pct(r.pale)}  ${regions(r)}  ${String(r.nodes).padStart(6)} ${String(r.paths).padStart(6)} ${r.kb.toFixed(1).padStart(5)} KB  (${ms.toFixed(0)} ms)`,
+    )
+  }
+})
 
 // ---- Symmetry -------------------------------------------------------------
 // The Mirror tool runs in the app on paper.js; here it runs under jsdom, with
@@ -246,54 +296,56 @@ const asymmetry = (svg, axis) =>
     { svg, size: SIZE, k: K, axis },
   )
 
-for (const [file, title] of [
-  ['emblem.svg', 'Symmetric emblem'],
-  ['pinwheel.svg', 'Pinwheel (turns, no mirror)'],
-]) {
-  const art = await prepare(readFileSync(join(root, 'scripts/fixtures', file), 'utf8'))
-  let t = performance.now()
-  const found = detectSymmetry(art, SIZE, SIZE)
-  const detectMs = performance.now() - t
-  const axis = likelyAxis(found)
-  console.log(`\n  ${title}, ${SIZE} px JPEG q72, traced with Logo`)
-  console.log(
-    `  Detected: ${axis ? (axis.orientation === 'rotation' ? `turn of order ${axis.order} at (${axis.cx}, ${axis.cy})` : `${axis.orientation} axis at ${axis.position}`) : 'nothing likely'}` +
-      ` (${(found[0].score * 100).toFixed(1)}% match; next best ${(found[1].score * 100).toFixed(1)}%; ${detectMs.toFixed(0)} ms)\n`,
-  )
-  console.log('                 Wrong px   Asymmetry   Nodes   Size')
-  const logo = runTrace(art.slice(), SIZE, SIZE, toTraceOptions(settingsFor('logo')))
-  const rows = [['Traced', logo]]
-  if (axis) {
-    t = performance.now()
-    const svg = buildSvg(mirrorDoc(paper, docFromTrace(parseTrace(logo)), axis))
-    rows.push([axis.orientation === 'rotation' ? 'Turned' : 'Mirrored', svg, performance.now() - t])
-  }
-  for (const [label, svg, ms] of rows) {
-    const r = await score(svg)
-    const asym = axis ? await asymmetry(svg, axis) : NaN
-    console.log(`  ${label.padEnd(14)} ${r.wrong.toFixed(2).padStart(7)}%  ${asym.toFixed(2).padStart(9)}%  ${String(r.nodes).padStart(6)} ${r.kb.toFixed(1).padStart(5)} KB${ms ? `  (${ms.toFixed(0)} ms)` : ''}`)
-  }
-}
-
-// ---- Centerline -------------------------------------------------------------
-// A pen drawing: Centerline's single strokes against Line art's outlines, both
-// scored against the clean drawing. Strokes are where a plotter lifts its pen.
-{
-  const art = await prepare(readFileSync(join(root, 'scripts/fixtures/strokes.svg'), 'utf8'), '#1a1a1a')
-  console.log(`\n  Pen drawing (strokes ${(3 * SIZE) / 200} px wide), ${SIZE} px JPEG q72\n`)
-  console.log('  Preset         Wrong px   Lines  Strokes  Nodes   Size   Stroke width')
-  for (const id of ['centerline', 'lineart']) {
-    const t = performance.now()
-    const svg = runTrace(art.slice(), SIZE, SIZE, toTraceOptions(settingsFor(id)))
-    const ms = performance.now() - t
-    const r = await score(svg)
-    const subpaths = (svg.match(/M/g) ?? []).length
-    const width = svg.match(/stroke-width="([\d.]+)"/)?.[1]
+await table(async () => {
+  for (const [file, title] of [
+    ['emblem.svg', 'Symmetric emblem'],
+    ['pinwheel.svg', 'Pinwheel (turns, no mirror)'],
+  ]) {
+    const art = await prepare(readFileSync(join(root, 'scripts/fixtures', file), 'utf8'))
+    let t = performance.now()
+    const found = detectSymmetry(art, SIZE, SIZE)
+    const detectMs = performance.now() - t
+    const axis = likelyAxis(found)
+    console.log(`\n  ${title}, ${SIZE} px JPEG q72, traced with Logo`)
     console.log(
-      `  ${PRESETS.find((p) => p.id === id).label.padEnd(14)} ${r.wrong.toFixed(2).padStart(6)}%   ${lines(r)}  ${String(id === 'centerline' ? subpaths : '–').padStart(7)} ${String(r.nodes).padStart(6)} ${r.kb.toFixed(1).padStart(5)} KB  ${width ? `${width} px` : '–'}  (${ms.toFixed(0)} ms)`,
+      `  Detected: ${axis ? (axis.orientation === 'rotation' ? `turn of order ${axis.order} at (${axis.cx}, ${axis.cy})` : `${axis.orientation} axis at ${axis.position}`) : 'nothing likely'}` +
+        ` (${(found[0].score * 100).toFixed(1)}% match; next best ${(found[1].score * 100).toFixed(1)}%; ${detectMs.toFixed(0)} ms)\n`,
     )
+    console.log('                 Wrong px   Asymmetry   Nodes   Size')
+    const logo = runTrace(art.slice(), SIZE, SIZE, toTraceOptions(settingsFor('logo')))
+    const rows = [['Traced', logo]]
+    if (axis) {
+      t = performance.now()
+      const svg = buildSvg(mirrorDoc(paper, docFromTrace(parseTrace(logo)), axis))
+      rows.push([axis.orientation === 'rotation' ? 'Turned' : 'Mirrored', svg, performance.now() - t])
+    }
+    for (const [label, svg, ms] of rows) {
+      const r = await score(svg)
+      const asym = axis ? await asymmetry(svg, axis) : NaN
+      console.log(`  ${label.padEnd(14)} ${r.wrong.toFixed(2).padStart(7)}%  ${asym.toFixed(2).padStart(9)}%  ${String(r.nodes).padStart(6)} ${r.kb.toFixed(1).padStart(5)} KB${ms ? `  (${ms.toFixed(0)} ms)` : ''}`)
+    }
   }
-}
+
+  // ---- Centerline -------------------------------------------------------------
+  // A pen drawing: Centerline's single strokes against Line art's outlines, both
+  // scored against the clean drawing. Strokes are where a plotter lifts its pen.
+  {
+    const art = await prepare(readFileSync(join(root, 'scripts/fixtures/strokes.svg'), 'utf8'), '#1a1a1a')
+    console.log(`\n  Pen drawing (strokes ${(3 * SIZE) / 200} px wide), ${SIZE} px JPEG q72\n`)
+    console.log('  Preset         Wrong px   Lines  Strokes  Nodes   Size   Stroke width')
+    for (const id of ['centerline', 'lineart']) {
+      const t = performance.now()
+      const svg = runTrace(art.slice(), SIZE, SIZE, toTraceOptions(settingsFor(id)))
+      const ms = performance.now() - t
+      const r = await score(svg)
+      const subpaths = (svg.match(/M/g) ?? []).length
+      const width = svg.match(/stroke-width="([\d.]+)"/)?.[1]
+      console.log(
+        `  ${PRESETS.find((p) => p.id === id).label.padEnd(14)} ${r.wrong.toFixed(2).padStart(6)}%   ${lines(r)}  ${String(id === 'centerline' ? subpaths : '–').padStart(7)} ${String(r.nodes).padStart(6)} ${r.kb.toFixed(1).padStart(5)} KB  ${width ? `${width} px` : '–'}  (${ms.toFixed(0)} ms)`,
+      )
+    }
+  }
+})
 
 // How many of a fixture's shapes the trace draws whole: a path of the
 // shape's colour that matches the whole shape, hidden parts included (IoU
@@ -377,41 +429,41 @@ const flatArt = async (file, title, line, presets, { wholes = false, clean } = {
 // Thin mid-blue outlines on white with pale tinted fills. A pale fill differs
 // from white by under 96, so this counts a pixel wrong past 24 instead: a
 // missing fill is wrong here, where on the badge it would hide.
-await flatArt('outline.svg', `Outline illustration (outlines ${(1 * SIZE) / 200} px wide, pale fills)`, '#4f86af', ['logo', 'illustration', 'outline', 'lineart', 'photo'])
+await table(() => flatArt('outline.svg', `Outline illustration (outlines ${(1 * SIZE) / 200} px wide, pale fills)`, '#4f86af', ['logo', 'illustration', 'outline', 'lineart', 'photo']))
 
 // ---- Junctions --------------------------------------------------------------
 // The same outlines meeting as T, Y, X and corners, and a box with a gap a
 // line width wide that is drawn, not broken. Every junction joined and the gap
 // kept is 8 pieces.
-await flatArt('junctions.svg', 'Junctions (lines 3.2 px wide)', '#4f86af', ['illustration', 'outline', 'lineart', 'centerline'])
+await table(() => flatArt('junctions.svg', 'Junctions (lines 3.2 px wide)', '#4f86af', ['illustration', 'outline', 'lineart', 'centerline']))
 // Lines 2.2 px wide, under the width Outline art draws as strokes, where
 // each line's two sides used to meet at its ends and taper it to a point.
-await flatArt('junctions-thin.svg', 'Junctions (lines 2.2 px wide)', '#4f86af', ['logo', 'illustration', 'lineart', 'centerline'])
+await table(() => flatArt('junctions-thin.svg', 'Junctions (lines 2.2 px wide)', '#4f86af', ['logo', 'illustration', 'lineart', 'centerline']))
 // Lines 1.1 px wide: at a slant, a staircase of pixels that touch only at
 // corners, and paler than the ink, since no pixel is wholly covered.
-await flatArt('junctions-hair.svg', 'Junctions (lines 1.1 px wide)', '#4f86af', ['logo', 'illustration', 'lineart', 'centerline'])
+await table(() => flatArt('junctions-hair.svg', 'Junctions (lines 1.1 px wide)', '#4f86af', ['logo', 'illustration', 'lineart', 'centerline']))
 // Lines 8 px wide: the skeleton Centerline draws bends toward each junction
 // over about a stroke's width, so a crossing is pinched unless refitted.
-await flatArt('junctions-thick.svg', 'Junctions (lines 8 px wide)', '#4f86af', ['lineart', 'centerline'])
+await table(() => flatArt('junctions-thick.svg', 'Junctions (lines 8 px wide)', '#4f86af', ['lineart', 'centerline']))
 
 // Broken outlines (#145): traced with their breaks, scored against the art
 // without them, so a closed gap is fewer pieces and fewer wrong pixels. The
 // dashed line's gaps are drawn: all 9 pieces is every break closed and the
 // dashes left apart.
 const unbroken = (svg) => svg.replace(/<g id="breaks"[\s\S]*?<\/g>/, '')
-await flatArt('broken.svg', 'Broken outlines (lines 3.2 px wide, breaks 1.6–3.8 px)', '#1f2a33', ['outline', 'outline:open', 'lineart', 'lineart:open', 'centerline', 'centerline:open'], { clean: unbroken })
+await table(() => flatArt('broken.svg', 'Broken outlines (lines 3.2 px wide, breaks 1.6–3.8 px)', '#1f2a33', ['outline', 'outline:open', 'lineart', 'lineart:open', 'centerline', 'centerline:open'], { clean: unbroken }))
 
 // ---- Overlaps ---------------------------------------------------------------
 // Shapes partly behind others, down to a thin crescent: what cut-out shapes
 // reduce to slivers and speck clean-up can lose, and stacked flat art draws
 // whole behind the shapes in front.
-await flatArt('overlap.svg', 'Overlapping shapes', null, ['logo', 'logo:stacked', 'illustration', 'illustration:cutout', 'photo'], { wholes: true })
+await table(() => flatArt('overlap.svg', 'Overlapping shapes', null, ['logo', 'logo:stacked', 'illustration', 'illustration:cutout', 'photo'], { wholes: true }))
 
 // ---- Soft shading -----------------------------------------------------------
 // A sky, a ball and a hill shaded with gradients, beside flat shapes. Flat
 // fills turn shading into bands of tints: more shapes, and steps where the art
 // is smooth.
-await flatArt('shaded.svg', 'Soft shading (two linear gradients, one radial, flat shapes)', null, ['logo', 'illustration', 'illustration:cutout', 'photo', 'photo:gradients'])
+await table(() => flatArt('shaded.svg', 'Soft shading (two linear gradients, one radial, flat shapes)', null, ['logo', 'illustration', 'illustration:cutout', 'photo', 'photo:gradients']))
 
 // ---- Gradients ----------------------------------------------------------------
 // Shapes drawn with one gradient each: on white, under outlines, behind
@@ -503,13 +555,13 @@ const gradientArt = async (file, title, presets, quality = 0.72) => {
   }
 }
 const LOOKS = ['logo', 'illustration', 'photo']
-await gradientArt('gradients.svg', 'Gradients on white (a linear pill, a radial disc, a diagonal card)', LOOKS)
-await gradientArt('gradients.svg', 'The same, saved harder', LOOKS, 0.45)
-await gradientArt('gradients-outlined.svg', 'Gradients under dark outlines', [...LOOKS, 'outline'])
-await gradientArt('gradients-lettering.svg', 'Gradients behind lettering', LOOKS)
-await gradientArt('gradients-multistop.svg', 'Multi-stop gradients (four stops on a tile, three on a bar)', LOOKS)
-await gradientArt('gradients-soft.svg', 'A soft shadow and a glow, fading into what is behind them', LOOKS)
-await gradientArt('gradients-glossy.svg', 'A glossy icon (shaded tile and ball, a highlight, a shadow)', LOOKS)
+await table(() => gradientArt('gradients.svg', 'Gradients on white (a linear pill, a radial disc, a diagonal card)', LOOKS))
+await table(() => gradientArt('gradients.svg', 'The same, saved harder', LOOKS, 0.45))
+await table(() => gradientArt('gradients-outlined.svg', 'Gradients under dark outlines', [...LOOKS, 'outline']))
+await table(() => gradientArt('gradients-lettering.svg', 'Gradients behind lettering', LOOKS))
+await table(() => gradientArt('gradients-multistop.svg', 'Multi-stop gradients (four stops on a tile, three on a bar)', LOOKS))
+await table(() => gradientArt('gradients-soft.svg', 'A soft shadow and a glow, fading into what is behind them', LOOKS))
+await table(() => gradientArt('gradients-glossy.svg', 'A glossy icon (shaded tile and ball, a highlight, a shadow)', LOOKS))
 
 // ---- Painted ----------------------------------------------------------------
 // Legs on a dark, brush-textured background, each leg's lit side within a few
@@ -519,28 +571,34 @@ await gradientArt('gradients-glossy.svg', 'A glossy icon (shaded tile and ball, 
 // keeps them, so each lit side is a shape of its own. They come out near-black,
 // nearer the legs' colour than the outline's, so Lines counts at most one:
 // judge the lit sides by eye.
-await flatArt('painted.svg', 'Painted figure (faint outlines on a dark, textured background)', '#141317', ['illustration', 'illustration:smooth', 'illustration:outlines', 'photo'])
+await table(() => flatArt('painted.svg', 'Painted figure (faint outlines on a dark, textured background)', '#141317', ['illustration', 'illustration:smooth', 'illustration:outlines', 'photo']))
 
 // ---- Lossless --------------------------------------------------------------
 // The same drawings saved as PNG, the way most logos arrive. Without JPEG's
 // noise, an anti-aliased pixel says where in it the edge runs, and Inlay
 // places edges between pixels from that.
-console.log(`\n  Saved as PNG, wrong past 96 (badge) or 24 (fixtures)\n`)
-console.log(`  ${'Drawing'.padEnd(16)} ${'Preset'.padEnd(14)} Wrong px   Nodes   Size`)
-for (const [name, file, line] of [
-  ['Badge', null, null],
-  ['Emblem', 'emblem.svg', null],
-  ['Outline', 'outline.svg', '#4f86af'],
-  ['Overlap', 'overlap.svg', null],
-]) {
-  const art = await prepare(file ? readFileSync(join(root, 'scripts/fixtures', file), 'utf8') : ART, line, 'image/png')
-  for (const id of ['logo', 'illustration']) {
-    const svg = runTrace(art.slice(), SIZE, SIZE, toTraceOptions(settingsFor(id)))
-    const r = await score(svg, file ? 24 : 96)
-    console.log(`  ${name.padEnd(16)} ${PRESETS.find((p) => p.id === id).label.padEnd(14)} ${r.wrong.toFixed(2).padStart(7)}%  ${String(r.nodes).padStart(6)} ${r.kb.toFixed(1).padStart(5)} KB`)
+await table(async () => {
+  console.log(`\n  Saved as PNG, wrong past 96 (badge) or 24 (fixtures)\n`)
+  console.log(`  ${'Drawing'.padEnd(16)} ${'Preset'.padEnd(14)} Wrong px   Nodes   Size`)
+  for (const [name, file, line] of [
+    ['Badge', null, null],
+    ['Emblem', 'emblem.svg', null],
+    ['Outline', 'outline.svg', '#4f86af'],
+    ['Overlap', 'overlap.svg', null],
+  ]) {
+    const art = await prepare(file ? readFileSync(join(root, 'scripts/fixtures', file), 'utf8') : ART, line, 'image/png')
+    for (const id of ['logo', 'illustration']) {
+      const svg = runTrace(art.slice(), SIZE, SIZE, toTraceOptions(settingsFor(id)))
+      const r = await score(svg, file ? 24 : 96)
+      console.log(`  ${name.padEnd(16)} ${PRESETS.find((p) => p.id === id).label.padEnd(14)} ${r.wrong.toFixed(2).padStart(7)}%  ${String(r.nodes).padStart(6)} ${r.kb.toFixed(1).padStart(5)} KB`)
+    }
   }
-}
+})
 
-console.log()
+if (process.env.SCORE_TABLES) writeFileSync(process.env.SCORE_TABLES, JSON.stringify(printed))
+else {
+  for (let t = 0; t in printed; t++) console.log(printed[t])
+  console.log()
+}
 await browser.close()
 await vite.close()
