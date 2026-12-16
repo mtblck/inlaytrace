@@ -487,6 +487,23 @@ function fitOnce(points: Pt[], closed: boolean, o: FitOptions, smoothLoop: boole
   // MIN_GAP px of one would only add a stub segment beside it.
   const corners = smoothLoop ? [] : findCorners(pts, closed, o.cornerAngle, o.maxRounding).filter((c) => closed || (dist(c.at, pts[0]) >= MIN_GAP && dist(c.at, pts[n - 1]) >= MIN_GAP))
 
+  // A shape's tip a few px from a junction (a facet between two thin lines that meet just past it): too near the
+  // chain's end to measure as a corner, so the chain turned back on itself inside one run, and the fit cut straight
+  // across the tip. Where placed points turn back that sharply near an end, that point is a corner.
+  if (!closed && fine && !smoothLoop) {
+    for (const end of [0, n - 1]) {
+      let best = -1
+      let most = TIP_TURN
+      for (let i = 1; i < n - 1; i++) {
+        const gap = dist(pts[i], pts[end])
+        if (Math.abs(i - end) > 2 * MIN_GAP || gap < TIP_GAP) continue
+        const t = turn(pts, false, i, TIP_REACH)
+        if (t !== null && t > most) (most = t), (best = i)
+      }
+      if (best >= 0 && !corners.some((c) => Math.abs(c.index - best) <= 2 * TIP_REACH)) corners.push({ index: best, at: pts[best] })
+    }
+    corners.sort((a, b) => a.index - b.index)
+  }
   if (closed && o.shapes) {
     const at = corners.map((c) => c.at)
     const shape = fitShape(fine ?? points, at)
@@ -833,6 +850,10 @@ function lightly(pts: Pt[], closed: boolean): Pt[] {
   })
 }
 
+/** A turn of at least this (degrees) within TIP_REACH px each way, at least TIP_GAP px from a chain's end, is a tip. */
+const TIP_TURN = 100
+const TIP_REACH = 2.5
+const TIP_GAP = 2
 const MIN_GAP = 4 // px: the closest two nodes may be where one of them is a junction
 const MIN_REACH = 4 // px: the least chain a corner can be measured on, near a junction
 const ARM_RMS = 0.6 // px: how far a corner's side may wander from a straight line

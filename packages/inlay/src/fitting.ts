@@ -9,6 +9,7 @@ import { type Pt } from './path'
 import { type Gradient } from './gradient'
 import { within } from './pause'
 import { ontoThin, thinOutline, type ThinLine } from './ridges'
+import { bandPoints } from './bands'
 import { VOID } from './regions'
 import { alongFrame, findChains, type Chain } from './chains'
 import { edgePoints, inkLevels, INK_FIT, LOSSY_FIT, staircase } from './subpixel'
@@ -23,6 +24,9 @@ const GRID_STEP = 512
 
 /** The edges of a thin line that meets another shape are fitted this closely (px) at most: they are its width apart. */
 const THIN_FIT = 0.3
+/** A chain placed along a thin line (bands.ts) is fitted this closely (px) at most: at a looser fit the straight
+ * between its two ends, which are pixel corners still, stood in for its points and the line's width went with it. */
+const BAND_FIT = 0.3
 /**
  * Where a chain crosses another (#375), the tolerance of each fit again, as a share of its first: each over the
  * chain within UNCROSS_REACH px (along it) of where it crossed, and all of the cubic it crossed in up to
@@ -131,6 +135,7 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
   // A region about a pixel wide (a rim drawn at a slant) has its two edges that far apart, as a thin line's. (Saved
   // without loss, its edges are the pixel grid's and the usual fit keeps them apart.)
   const slim = exact ? new Uint8Array(compArea.length) : slimRegions(comp, w, h, compArea)
+  const band = new Set<number>()
   const slimEdge = (c: Chain) => (c.left !== VOID && slim[c.left] === 1) || (c.right !== VOID && slim[c.right] === 1)
   const flatSides = (c: Chain) =>
     !gradientOf.has(compLabel[c.left]) && !gradientOf.has(compLabel[c.right]) && !(c.left !== VOID && faintRegion[c.left]) && !(c.right !== VOID && faintRegion[c.right])
@@ -156,7 +161,11 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
       read.push(loop.length ? undefined : c.pts.map((p, j) => (!c.closed && (j === 0 || j === c.pts.length - 1) ? p : ontoThin(line, p))))
       continue
     }
-    read.push(!o.pixels && rgbOf && flatSides(c) ? edgePoints(c, comp, w, rgba, rgbOf, ink ? 'ink' : exact ? 'exact' : 'lossy') : undefined)
+    const edge = !o.pixels && rgbOf && flatSides(c) ? edgePoints(c, comp, w, rgba, rgbOf, ink ? 'ink' : exact ? 'exact' : 'lossy') : undefined
+    // Along a line the labels draw a pixel or two wide, both its edges from one middle and width (bands.ts).
+    const along = clean && !exact && !ink && !o.pixels && rgbOf && flatSides(c) ? bandPoints(c, comp, w, h, rgba, rgbOf, edge) : null
+    if (along) band.add(k)
+    read.push(along ? along.pts : edge)
   }
   yield { stage: 'regions', done: 0.9 }
   // Line art's ink has no junctions: its outlines are loops.
@@ -177,6 +186,7 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
     if (o.pixels || alongFrame(c, w, h)) return staircase(c.pts, c.closed)
     if (thinOf.size && thinEdge(c, thinOf)) return fitChain(c.pts, c.closed, { ...o, tolerance: Math.min(o.tolerance, THIN_FIT), shapes: false }, fine)
     if (slimEdge(c)) return fitChain(coarse.has(k) ? fine! : c.pts, c.closed, { ...o, tolerance: Math.min(o.tolerance, THIN_FIT), shapes: false }, coarse.has(k) ? undefined : fine)
+    if (band.has(k)) return fitChain(c.pts, c.closed, { ...o, tolerance: Math.min(o.tolerance, BAND_FIT), shapes: false, lossy: true }, fine)
     return fitChain(coarse.has(k) ? fine! : c.pts, c.closed, read[k] && !exact ? { ...o, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT), lossy: true } : { ...o, lossy: !exact }, coarse.has(k) ? undefined : fine)
   }
   const fits: Cubic[][] = []
@@ -255,11 +265,11 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
       const fine = placed[k]
       const pixels = closer >= UNCROSS.length
       const thin = thinLoop.has(k) || (thinOf.size && thinEdge(c, thinOf)) || slimEdge(c)
-      const tolerance = (thin ? Math.min(o.tolerance, THIN_FIT) : o.tolerance * (read[k] && !exact ? LOSSY_FIT : 1)) * UNCROSS[Math.min(closer, UNCROSS.length - 1)]
+      const tolerance = (thin ? Math.min(o.tolerance, THIN_FIT) : (band.has(k) ? Math.min(o.tolerance, BAND_FIT) : o.tolerance) * (band.has(k) ? 1 : read[k] && !exact ? LOSSY_FIT : 1)) * UNCROSS[Math.min(closer, UNCROSS.length - 1)]
       const opts: FitOptions = { ...o, tolerance, shapes: false, maxRounding: 0, lossy: !exact }
       // The points it was fitted to where they are the chain's own, one for one (or replace it, bridged), ending
       // where its junctions are now.
-      let pts = !pixels && fine && (coarse.has(k) || fine.length === c.pts.length) ? fine : c.pts
+      let pts = !pixels && fine && (coarse.has(k) || band.has(k) || fine.length === c.pts.length) ? fine : c.pts
       if (pts !== c.pts && !c.closed && (pinned.has(c.from) || pinned.has(c.to)))
         pts = [pinned.has(c.from) ? c.pts[0] : pts[0], ...pts.slice(1, -1), pinned.has(c.to) ? c.pts[c.pts.length - 1] : pts[pts.length - 1]]
       const redraw = (run: Pt[]) => (pixels ? staircase(run, false) : fitChain(run, false, opts))
