@@ -137,7 +137,7 @@ export function CleanCanvas(p: {
   useLayoutEffect(() => {
     const box = boxRef.current
     if (!box) return
-    // On a wide screen the sides leave room for the floating tool box (Workspace's RAIL_ROOM).
+    // On a wide screen the sides leave the same room as the main canvas does (Workspace’s RAIL_ROOM).
     const measure = () => setRoom({ w: Math.max(0, box.clientWidth - (wide ? 2 * RAIL_ROOM : 48)), h: Math.max(0, box.clientHeight - 48) })
     measure()
     const ro = new ResizeObserver(measure)

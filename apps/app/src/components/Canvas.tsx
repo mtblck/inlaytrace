@@ -64,6 +64,8 @@ type Props = {
   /** The eyedropper is armed: the next click on the image picks a colour from the original there (SVG units). */
   picking: boolean
   onPick: (at: Pt) => void
+  /** A view tool in hand (Trace, Sticker & Cut): a mouse drag moves around the image, or a click zooms in (Alt or Shift: out). */
+  view?: 'move' | 'zoom' | null
   /** The Fill tool's click (SVG units): fill the shape or the area there. */
   onFill: (at: Pt) => void
   /** The mirror axis or turn centre, dragged to a new place. */
@@ -73,7 +75,7 @@ type Props = {
   /** The Pen and Shape tools (#210), the Eraser and the Knife (#211): their settings and what they hand back. */
   draw?: Omit<DrawLayerProps, 'tool' | 'width' | 'height' | 'unit' | 'toSvg'>
   /** Rulers along the top and left, and the guides dragged out of them; null or absent hides both. */
-  rulers?: { guides: Guide[]; onGuides: (next: Guide[]) => void } | null
+  rulers?: { guides: Guide[]; onGuides: (next: Guide[]) => void; per?: number; hideGuides?: boolean } | null
 }
 
 // On-screen sizes, constant at every zoom: divided by the sheet's scale to get
@@ -198,8 +200,8 @@ export function Canvas(props: Props) {
   const anchor = useRef<{ x: number; y: number } | null>(null)
   const target = useRef(scale)
   const pointer = useRef<{ x: number; y: number } | null>(null)
-  const live = useRef({ scale, fitScale, onZoom: props.onZoom })
-  live.current = { scale, fitScale, onZoom: props.onZoom }
+  const live = useRef({ scale, fitScale, onZoom: props.onZoom, view: props.view ?? null })
+  live.current = { scale, fitScale, onZoom: props.onZoom, view: props.picking ? null : (props.view ?? null) }
   /** Whether a finger held still goes through as a press (not with Fill or the eyedropper, which act on a tap). */
   const holdPasses = useRef<() => boolean>(() => true)
   holdPasses.current = () => !props.picking && tool !== 'fill'
@@ -438,6 +440,37 @@ export function Canvas(props: Props) {
       else return
       e.preventDefault()
     }
+    // ---- A view tool in hand: the mouse moves around the image or zooms, and nothing under it is clicked ----
+    let viewDrag: { id: number; x: number; y: number; left: number; top: number } | null = null
+    const onViewDown = (e: PointerEvent) => {
+      const view = live.current.view
+      if (!view || e.pointerType === 'touch' || e.button !== 0) return
+      // The Split handle still drags.
+      if (e.target instanceof Element && e.target.closest('[role="slider"]')) return
+      e.stopPropagation()
+      e.preventDefault()
+      if (view === 'zoom') {
+        const { fitScale } = live.current
+        return zoomTo(effective(step(target.current, fitScale, e.altKey || e.shiftKey ? -1 : 1), fitScale), { x: e.clientX, y: e.clientY })
+      }
+      viewDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: mat.scrollLeft, top: mat.scrollTop }
+      mat.setPointerCapture(e.pointerId)
+      mat.dataset.viewDrag = ''
+    }
+    const onViewMove = (e: PointerEvent) => {
+      if (!viewDrag || e.pointerId !== viewDrag.id) return
+      mat.scrollLeft = viewDrag.left - (e.clientX - viewDrag.x)
+      mat.scrollTop = viewDrag.top - (e.clientY - viewDrag.y)
+    }
+    const onViewUp = (e: PointerEvent) => {
+      if (!viewDrag || e.pointerId !== viewDrag.id) return
+      viewDrag = null
+      delete mat.dataset.viewDrag
+    }
+    mat.addEventListener('pointerdown', onViewDown, true)
+    mat.addEventListener('pointermove', onViewMove)
+    mat.addEventListener('pointerup', onViewUp)
+    mat.addEventListener('pointercancel', onViewUp)
     mat.addEventListener('wheel', onWheel, { passive: false })
     mat.addEventListener('gesturestart', onGestureStart)
     mat.addEventListener('gesturechange', onGestureChange)
@@ -456,6 +489,10 @@ export function Canvas(props: Props) {
       mat.removeEventListener('pointercancel', onTouchUp, true)
       mat.removeEventListener('contextmenu', onContextMenu)
       mat.removeEventListener('wheel', onWheel)
+      mat.removeEventListener('pointerdown', onViewDown, true)
+      mat.removeEventListener('pointermove', onViewMove)
+      mat.removeEventListener('pointerup', onViewUp)
+      mat.removeEventListener('pointercancel', onViewUp)
       mat.removeEventListener('gesturestart', onGestureStart)
       mat.removeEventListener('gesturechange', onGestureChange)
       mat.removeEventListener('scroll', onScroll)
@@ -745,6 +782,7 @@ export function Canvas(props: Props) {
         // With rulers, the canvas starts past them, so they never cover the drawing.
         style={props.rulers ? { top: RULER_PX, left: RULER_PX } : undefined}
         data-zoom={Math.round(scale * 1000) / 1000}
+        data-view={props.picking ? undefined : (props.view ?? undefined)}
         onPointerMove={(e) => (pointer.current = { x: e.clientX, y: e.clientY })}
         onPointerLeave={() => (pointer.current = null)}
       >
@@ -1034,7 +1072,7 @@ export function Canvas(props: Props) {
         </div>
       </div>
       {props.rulers && (
-        <Rulers ref={rulersRef} mat={matRef} sheet={sheetRef} measure={rulersMeasure} view={view} unit={unit} width={width} height={height} guides={props.rulers.guides} onGuides={props.rulers.onGuides} />
+        <Rulers ref={rulersRef} mat={matRef} sheet={sheetRef} measure={rulersMeasure} view={view} unit={unit} width={width} height={height} guides={props.rulers.guides} onGuides={props.rulers.onGuides} per={props.rulers.per} hideGuides={props.rulers.hideGuides} />
       )}
     </>
   )

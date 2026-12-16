@@ -90,6 +90,13 @@ async function setView(page, name) {
   await menu.locator('> button').click()
   await menu.getByRole('menuitemradio', { name, exact: true }).click()
 }
+/** Pick an item in the header's Rulers dropdown, then shut it. */
+async function rulerMenu(page, name) {
+  const menu = page.locator('[data-ruler-menu]')
+  await menu.locator('> button').click()
+  await menu.getByRole('menu').getByRole(/Show/.test(name) ? 'menuitemcheckbox' : name === 'Clear guides' ? 'menuitem' : 'menuitemradio', { name, exact: true }).click()
+  if ((await menu.locator('> button').getAttribute('aria-expanded')) === 'true') await page.keyboard.press('Escape')
+}
 /** Open the header's image menu (rename, Replace, Start over), if it is shut. */
 async function fileMenu(page) {
   const button = page.locator('[data-file-menu] > button')
@@ -737,7 +744,7 @@ await shot(page, '02-split')
 
 // Rulers: drag a guide out of the top ruler; it soft-snaps to the center, and dropping it back on the ruler removes it.
 {
-  await page.getByRole('button', { name: 'Rulers' }).click()
+  await rulerMenu(page, 'Show rulers')
   const top = page.locator('[data-ruler="top"]')
   const t = await top.boundingBox()
   const mid = await page.locator('[data-ruler="left"] [data-ruler-center]').boundingBox()
@@ -758,8 +765,24 @@ await shot(page, '02-split')
   await page.mouse.move(t.x + 300, t.y + 6, { steps: 4 })
   await page.mouse.up()
   check((await page.locator('[data-guide-id]').count()) === 0, 'dropping a guide on its ruler removes it')
-  await page.getByRole('button', { name: 'Rulers' }).click()
-  check((await top.count()) === 0, 'the ruler button hides the rulers again')
+  // The Rulers dropdown: hide the guides, clear them, and read the rulers in inches at the export size (640 px = 6.67 in).
+  await page.locator('[data-ruler="top"]').focus()
+  await page.keyboard.press('Enter')
+  check((await page.locator('[data-guide-id]').count()) === 1, 'Enter on a ruler adds a guide (for the checks below)')
+  await rulerMenu(page, 'Show guides')
+  check((await page.locator('[data-guide-id]').count()) === 0 && (await page.locator('[data-guides]').getAttribute('data-guides')) === '1', 'Show guides, unticked, hides the guides and keeps them')
+  await rulerMenu(page, 'Show guides')
+  check((await page.locator('[data-guide-id]').count()) === 1, 'and ticked again shows them')
+  await rulerMenu(page, 'Clear guides')
+  check((await page.locator('[data-guides]').getAttribute('data-guides')) === '0', 'Clear guides removes them')
+  const numbers = async () => (await top.locator('text').allTextContents()).map(Number)
+  const pxMax = Math.max(...(await numbers()))
+  await rulerMenu(page, 'Inches')
+  const inMax = Math.max(...(await numbers()))
+  check(pxMax >= 400 && inMax > 3 && inMax < 12, `the rulers read in inches at the export size (up to ${pxMax} in pixels, ${inMax} in inches)`)
+  await rulerMenu(page, 'Pixels')
+  await rulerMenu(page, 'Show rulers')
+  check((await top.count()) === 0, 'Show rulers, unticked, hides the rulers again')
 }
 
 // The view: Split to compare, then Vector once editing starts, unless you chose.
@@ -768,28 +791,27 @@ check(await viewIs('Split'), 'a new image opens on Split')
 // The workspace shell (#198): modes above the canvas, Edit's tools in a rail beside it.
 const modes = (await page.locator('[data-pick="Mode"]').getAttribute('data-items')).split(' ')
 check(modes.join() === 'clean,trace,edit,sticker', `the Mode dropdown offers Clean up, Trace, Edit and Sticker & Cut (${modes.join(', ')})`)
-check((await page.locator('[data-rail]').count()) === 0, 'Trace mode has no tool rail')
+check((await page.locator('[data-rail]').getByRole('radio').allInnerTexts()).join() === 'Move,Zoom,Eyedropper' && (await page.locator('[data-rail] [data-fill-swatch]').count()) === 1, 'Trace has the rail too: Move, Zoom and Eyedropper, then the swatch')
 const stageBox = async () => JSON.stringify(await page.locator('[data-stage]').boundingBox())
 const traceStage = await stageBox()
 await setMode(page, 'Edit')
-check((await stageBox()) === traceStage, `the canvas keeps its place and size in Edit: the tool rail floats over it (${traceStage} vs ${await stageBox()})`)
+check((await stageBox()) === traceStage, `the canvas keeps its place and size in Edit: the tool rail is docked in every mode (${traceStage} vs ${await stageBox()})`)
 check(await viewIs('Vector'), 'starting to edit switches to Vector, hiding the original')
 const rail = page.locator('[data-rail]')
 {
   const r = await rail.boundingBox()
-  const sheet = await page.locator('svg[aria-label="Traced SVG"]').boundingBox()
-  check(r && sheet && sheet.x >= r.x + r.width, `the fitted image clears the floating tool box (box ends at ${r && r.x + r.width}, image starts at ${sheet && sheet.x})`)
+  const st = await page.locator('[data-stage]').boundingBox()
+  check(r && st && Math.abs(st.x - (r.x + r.width)) < 1, `the canvas starts where the docked rail ends (${r && r.x + r.width} vs ${st && st.x})`)
 }
 check((await rail.getByRole('radio').count()) === 8 && (await rail.getByRole('button', { name: 'Undo' }).count()) === 0, 'Edit mode shows the tool rail: Select, Node select, Mirror, Fill, Pen, Shape, Eraser and Knife')
 {
-  // The box folds to icons only and back, and the canvas doesn't move.
-  const wide = (await rail.boundingBox()).width
-  const stage = await stageBox()
-  await rail.getByRole('button', { name: 'Icons only' }).click()
+  // The rail shows icons, or icons with names; the tools keep their names either way.
   const slim = (await rail.boundingBox()).width
-  check(slim < 60 && (await rail.getByRole('radio', { name: 'Select', exact: true }).count()) === 1 && (await stageBox()) === stage, `Icons only folds the tool box (${wide} -> ${slim} px), tools still named, canvas unmoved`)
   await rail.getByRole('button', { name: 'Show tool names' }).click()
-  check((await rail.boundingBox()).width === wide, 'Show tool names opens it again')
+  const named = (await rail.boundingBox()).width
+  check(slim < 60 && named > 150 && (await rail.getByRole('radio', { name: 'Select', exact: true }).count()) === 1, `Show tool names widens the rail (${slim} -> ${named} px)`)
+  await rail.getByRole('button', { name: 'Icons only' }).click()
+  check((await rail.boundingBox()).width === slim, 'Icons only folds it again')
 }
 // The mode bar: the modes, then Split/Difference/Vector, then Undo and Redo.
 const modeBar = page.locator('[data-workspace]')
@@ -801,7 +823,7 @@ await page.keyboard.press(`${MOD}+a`)
 const shapesBefore = await page.locator('path[data-path-id]').count()
 check((await page.locator('[data-selection-box]').count()) > 0, 'a selection in Edit mode (for the check below)')
 await setMode(page, 'Trace')
-check((await page.locator('[data-rail]').count()) === 0 && (await page.locator('[data-selection-box]').count()) === 0, 'leaving Edit hides the rail and clears the selection')
+check((await page.locator('[data-rail]').getByRole('radio', { name: 'Select', exact: true }).count()) === 0 && (await page.locator('[data-selection-box]').count()) === 0, 'leaving Edit puts its tools away and clears the selection')
 await page.keyboard.press('Delete')
 check((await page.locator('path[data-path-id]').count()) === shapesBefore, 'Delete in Trace mode removes nothing')
 await setMode(page, 'Edit')
@@ -1587,14 +1609,9 @@ if (process.env.FIXTURE) {
   check((await stage()) === openStage, 'and the canvas keeps its place and size: the panel opens over it')
   await rp.locator('[data-panel-icon="prepare"]').click()
   check((await open()) === 'prepare' && (await rp.locator('[data-row="prepare"]').isVisible()) && (await rp.locator('[data-panel-icon="prepare"]').getAttribute('aria-expanded')) === 'true', 'another row’s icon opens the panel on that row')
-  {
-    const panel = await rp.locator('[data-studio-panel]').boundingBox()
-    const ruler = await rp.locator('[data-ruler-toggle]').boundingBox()
-    check(ruler && panel && ruler.x + ruler.width <= panel.x, 'the floating Rulers button stays clear of the open panel')
-  }
   // Sticker & Cut, a mode of its own.
   await setMode(rp, 'Sticker & Cut')
-  check((await open()) === 'sticker' && (await rp.locator('[data-rail]').count()) === 0, 'Sticker & Cut is a mode with the sticker’s options as its panel')
+  check((await open()) === 'sticker' && (await rp.locator('[data-rail]').getByRole('radio').count()) === 3, 'Sticker & Cut is a mode with the sticker’s options as its panel and the three view tools')
   await rp.locator('[data-row="sticker"] [role=switch]').first().check()
   check(await rp.evaluate(() => document.documentElement.scrollHeight <= innerHeight), 'with Sticker on, the page stays the window’s height: the panel scrolls on its own')
   check(await rp.getByRole('button', { name: 'Download SVG' }).isVisible(), 'and Download stays in view, in the header')
@@ -1627,6 +1644,39 @@ if (process.env.FIXTURE) {
   const exportCards = await rp.locator('[data-export-dialog] [data-export-card]').evaluateAll((els) => els.map((e) => e.dataset.exportCard).join())
   check(exportCards === 'SVG,PDF,EPS,DXF,PNG,ZIP,ZIP,Swatches' && (await rp.locator('[data-row="export"]').count()) === 0, `Export is a dialog of format cards, no longer a row (${exportCards})`)
   await closeExport(rp)
+  // The context bar under the header: the tool in hand, and its options while the panel's tool row isn't showing them.
+  const bar = rp.getByRole('toolbar', { name: 'Tool options' })
+  check((await bar.getAttribute('data-context-bar')) === 'select' && (await bar.locator('[data-bar-delete]').count()) === 0, 'the context bar names the tool, and leaves its options to the panel’s open tool row')
+  await rp.locator('[data-panel-icon="tool"]').click()
+  check((await bar.locator('[data-bar-delete]').isVisible()) && (await bar.getByRole('group', { name: 'Align selection' }).getByRole('button').count()) === 6, 'with the panel shut, the bar holds the selection’s align, group and delete')
+  await rp.locator('[data-panel-toggle]').click()
+  // Trace's own tools: Zoom zooms where you click, Move drags the view, the Eyedropper picks into the swatch and stays in hand.
+  await setMode(rp, 'Trace')
+  const zoomNow = async () => Number(await rp.locator('.mat[data-zoom]').getAttribute('data-zoom'))
+  const st = await rp.locator('[data-stage]').boundingBox()
+  const mid = [st.x + st.width / 2 - 100, st.y + st.height / 2]
+  const fitZoom = await zoomNow()
+  await rp.keyboard.press('z')
+  check((await rp.locator('[data-rail]').getByRole('radio', { name: 'Zoom' }).getAttribute('aria-checked')) === 'true' && (await bar.getAttribute('data-context-bar')) === 'zoom', 'Z picks the Zoom tool')
+  await rp.mouse.click(...mid)
+  await rp.mouse.click(...mid)
+  check((await zoomNow()) > fitZoom, `a click with Zoom zooms in (${fitZoom} -> ${await zoomNow()})`)
+  await rp.keyboard.press('h')
+  const scrollNow = () => rp.locator('.mat[data-zoom]').evaluate((m) => m.scrollLeft)
+  const before = await scrollNow()
+  await rp.mouse.move(...mid)
+  await rp.mouse.down()
+  await rp.mouse.move(mid[0] - 80, mid[1], { steps: 4 })
+  await rp.mouse.up()
+  check((await scrollNow()) === before + 80, `a drag with Move moves the view (${before} -> ${await scrollNow()})`)
+  await rp.keyboard.press('i')
+  const inHand = await rp.locator('[data-rail] [data-fill-swatch]').getAttribute('data-fill-swatch')
+  await rp.mouse.click(...mid)
+  const pickedNow = await rp.locator('[data-rail] [data-fill-swatch]').getAttribute('data-fill-swatch')
+  check(pickedNow !== inHand && (await rp.locator('[data-rail]').getByRole('radio', { name: 'Eyedropper' }).getAttribute('aria-checked')) === 'true', `the Eyedropper picks the image's color into the swatch and stays in hand (${inHand} -> ${pickedNow})`)
+  await rp.keyboard.press('Escape')
+  // The tool follows the cancelled pick a render later: wait for it rather than read at once.
+  check(await rp.locator('[data-rail]').getByRole('radio', { name: 'Move', checked: true }).waitFor({ timeout: 3000 }).then(() => true, () => false), 'Esc puts the Eyedropper down, back to Move')
   await rp.close()
 }
 

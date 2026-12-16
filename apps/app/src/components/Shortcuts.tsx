@@ -101,6 +101,7 @@ export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row
     mode: 'Every mode',
     title: 'View',
     rows: [
+      { keys: ['H', 'Z', 'I'], does: 'Move, Zoom, Eyedropper: the tools in Trace and Sticker & Cut (a wide screen)' },
       { keys: [`${MOD} =`, `${MOD} −`], does: 'Zoom in / out around the pointer' },
       { keys: [`${MOD} 0`], does: 'Fit to window' },
       { keys: [`${MOD} 1`], does: '100%' },

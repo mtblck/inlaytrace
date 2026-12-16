@@ -127,23 +127,28 @@ export const CLEAN_TOOLS = (removeBackground: boolean): RailTool<keyof typeof CL
   },
 ]
 
+/** Trace and Sticker & Cut have no tools of their own, so the rail holds the ones for looking: these, in every such mode. */
+export type ViewTool = 'move' | 'zoom' | 'pick'
+export const VIEW_TOOL_LABEL: Record<ViewTool, string> = { move: 'Move', zoom: 'Zoom', pick: 'Eyedropper' }
+export const VIEW_TOOLS: RailTool<ViewTool>[] = [
+  { id: 'move', label: VIEW_TOOL_LABEL.move, key: 'H', icon: icon('M9 1.5v15M1.5 9h15M9 1.5L6.75 3.75M9 1.5l2.25 2.25M9 16.5l-2.25-2.25M9 16.5l2.25-2.25M1.5 9l2.25-2.25M1.5 9l2.25 2.25M16.5 9l-2.25-2.25M16.5 9l-2.25 2.25') },
+  { id: 'zoom', label: VIEW_TOOL_LABEL.zoom, key: 'Z', icon: icon('M7.75 13a5.25 5.25 0 100-10.5 5.25 5.25 0 000 10.5zM11.5 11.5l4.5 4.5M7.75 5.5v4.5M5.5 7.75H10') },
+  { id: 'pick', label: VIEW_TOOL_LABEL.pick, key: 'I', icon: icon('M11.5 2.5l4 4-2 2-4-4zM10.5 5.5L3.5 12.5 2.5 15.5l3-1 7-7') },
+]
+
 /**
- * The tool rail: the mode's tools, on a wide screen a box floating over the
- * canvas's top left corner, so the canvas keeps its size when the mode changes.
- * Its last button folds it to icons only (remembered in this browser, for every
- * mode). Undo and Redo sit in the mode bar above it.
+ * The tool rail, a wide screen's only: docked down the left edge in every mode,
+ * so the canvas keeps its place when the mode changes. Icons, or icons with
+ * their names and keys (its last button; remembered in this browser). Under
+ * the tools, the color in hand. Undo and Redo sit in the header.
  */
 export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; onTool: (t: T) => void; swatch?: (slim: boolean) => ReactNode }) {
-  const [box, setBox] = usePersisted('inlay:tool-box', { slim: false })
+  const [box, setBox] = usePersisted('inlay:tool-box', { slim: true })
   const slim = box.slim
-  const btn = `flex size-8 items-center justify-center rounded-md disabled:cursor-not-allowed disabled:text-ink-faint lg:h-9 ${slim ? 'lg:w-9' : 'lg:w-full lg:justify-start lg:gap-2.5 lg:px-2.5'}`
+  const btn = `flex h-9 shrink-0 items-center rounded-md disabled:cursor-not-allowed disabled:text-ink-faint ${slim ? 'w-9 justify-center' : 'w-full justify-start gap-2.5 px-2.5'}`
   return (
-    <div
-      className={`flex shrink-0 items-center gap-1 lg:absolute lg:top-[calc(var(--ruler,0px)+0.75rem)] lg:left-[calc(var(--ruler,0px)+0.75rem)] lg:z-20 lg:max-h-[calc(100%-1.5rem-var(--ruler,0px))] ${slim ? '' : 'lg:w-[168px]'} lg:flex-col lg:items-stretch lg:overflow-y-auto lg:rounded-lg lg:border lg:border-rule lg:bg-paper lg:p-1.5 lg:shadow-md`}
-      data-rail=""
-      data-slim={slim ? '' : undefined}
-    >
-      <div role="radiogroup" aria-label="Tool" className="flex gap-1 lg:flex-col">
+    <div className={`z-10 hidden shrink-0 flex-col items-stretch gap-1 overflow-y-auto border-r border-rule bg-paper p-1.5 lg:flex ${slim ? 'w-12' : 'w-[168px]'}`} data-rail="" data-slim={slim ? '' : undefined}>
+      <div role="radiogroup" aria-label="Tool" className="flex flex-col gap-1">
         {p.tools.map((t) => (
           <Fragment key={t.id}>
             <button
@@ -156,32 +161,24 @@ export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; o
               className={`${btn} ${p.tool === t.id ? 'bg-accent-dim text-accent' : 'text-ink-muted hover:bg-paper-sunk hover:text-ink'}`}
             >
               {t.icon}
-              {/* Named by text, not aria-label, so it stays apart from the canvas's "Nodes" overlay checkbox for label lookups.
-                  On a wide screen the name shows beside the icon, with the tool's key at the right, unless the box is folded. */}
-              <span className={slim ? 'sr-only' : 'sr-only lg:not-sr-only lg:flex-1 lg:translate-y-[1.5px] lg:truncate lg:text-left lg:text-[13px] lg:font-medium'}>{t.label}</span>
+              {/* Named by text, not aria-label, so it stays apart from the canvas's "Nodes" overlay checkbox for label lookups. */}
+              <span className={slim ? 'sr-only' : 'flex-1 translate-y-[1.5px] truncate text-left text-[13px] font-medium'}>{t.label}</span>
               {/* The key as generated content, so it stays out of the button's name and text. */}
-              {!slim && <span aria-hidden="true" data-key={t.key} className="hidden translate-y-px font-mono text-[11px] text-ink-faint after:content-[attr(data-key)] lg:inline" />}
+              {!slim && <span aria-hidden="true" data-key={t.key} className="translate-y-px font-mono text-[12px] text-ink-faint after:content-[attr(data-key)]" />}
             </button>
-            {t.groupEnd && <span aria-hidden="true" className="w-px self-stretch bg-rule lg:my-0.5 lg:h-px lg:w-auto" data-rail-divider="" />}
+            {t.groupEnd && <span aria-hidden="true" className="my-0.5 h-px shrink-0 bg-rule" data-rail-divider="" />}
           </Fragment>
         ))}
       </div>
-      {/* The color in hand, under the tools as in most drawing programs (a wide screen only). */}
+      {/* The color in hand, under the tools as in most drawing programs. */}
       {p.swatch && (
         <>
-          <span aria-hidden="true" className="hidden bg-rule lg:my-0.5 lg:block lg:h-px" />
-          <div className="hidden lg:block">{p.swatch(slim)}</div>
+          <span aria-hidden="true" className="my-0.5 h-px shrink-0 bg-rule" />
+          <div className="shrink-0">{p.swatch(slim)}</div>
         </>
       )}
-      <span aria-hidden="true" className="hidden bg-rule lg:my-0.5 lg:block lg:h-px" />
-      <button
-        type="button"
-        aria-expanded={!slim}
-        title={slim ? 'Show tool names' : 'Icons only'}
-        onClick={() => setBox({ slim: !slim })}
-        className={`${btn} hidden text-ink-faint hover:bg-paper-sunk hover:text-ink lg:flex`}
-        data-rail-fold=""
-      >
+      <span className="grow" />
+      <button type="button" aria-expanded={!slim} title={slim ? 'Show tool names' : 'Icons only'} onClick={() => setBox({ slim: !slim })} className={`${btn} text-ink-faint hover:bg-paper-sunk hover:text-ink`} data-rail-fold="">
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${slim ? 'rotate-180' : ''}`}>
           <path d="M8 4L4 8l4 4M12 4L8 8l4 4" />
         </svg>
@@ -193,9 +190,9 @@ export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; o
 
 /**
  * The room the canvas leaves at each side on a wide screen when it fits the
- * image: past the floating tool box (12 px in, 168 wide) and a gap, on both
- * sides so the image stays centered. Every mode leaves it, with a box or not,
- * so the image doesn't move or resize when the mode changes.
+ * image, on both sides so the image stays centered: enough that most of a
+ * fitted image stays clear of the panel, which opens over the canvas's right
+ * side (340 px) without moving or resizing it.
  */
 export const RAIL_ROOM = 196
 

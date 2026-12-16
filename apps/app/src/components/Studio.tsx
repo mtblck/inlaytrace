@@ -146,6 +146,116 @@ export function FileMenu({ name, children }: { name: string; children: ReactNode
   )
 }
 
+export type RulerUnit = 'px' | 'in' | 'mm'
+const RULER_UNITS: [RulerUnit, string, string][] = [
+  ['px', 'Pixels', 'The drawing’s own pixels'],
+  ['in', 'Inches', 'Inches at the export size'],
+  ['mm', 'Millimeters', 'Millimeters at the export size'],
+]
+
+/** Rulers and guides, beside the View dropdown: show or hide each, clear the guides, and the units the rulers read in. */
+export function RulerMenu(p: {
+  on: boolean
+  guidesShown: boolean
+  guides: number
+  unit: RulerUnit
+  keys: string
+  onRulers: (on: boolean) => void
+  onGuidesShown: (shown: boolean) => void
+  onClear: () => void
+  onUnit: (u: RulerUnit) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  useEscape(open, () => setOpen(false), button)
+  useEffect(() => {
+    if (open) list.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus({ preventScroll: true })
+  }, [open])
+  const item = 'flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13.5px] text-ink hover:bg-paper-sunk disabled:cursor-not-allowed disabled:text-ink-faint disabled:hover:bg-transparent'
+  const tick = (on: boolean) => (
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 text-accent ${on ? '' : 'invisible'}`}>
+      <path d="M3 8.5l3.5 3.5L13 4.5" />
+    </svg>
+  )
+  return (
+    <div className="relative shrink-0" data-ruler-menu="" data-rulers-on={p.on ? '' : undefined} data-unit={p.unit}>
+      <button
+        ref={button}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Rulers and guides"
+        title="Rulers and guides"
+        onClick={() => setOpen((v) => !v)}
+        className={`flex h-9 items-center gap-1.5 rounded-md border border-rule px-2.5 hover:bg-paper-sunk ${p.on ? 'bg-accent-dim text-accent' : 'bg-paper text-ink-muted'}`}
+      >
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M2.5 2.5h13v4h-9v9h-4z" />
+          <path d="M5.5 2.5v2M8.5 2.5v2M11.5 2.5v2M2.5 9.5h2M2.5 12.5h2" />
+        </svg>
+        {CHEVRON}
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" aria-hidden="true" onClick={() => setOpen(false)} />
+          <div ref={list} role="menu" aria-label="Rulers and guides" onKeyDown={menuKeys} className="absolute top-10 left-0 z-50 w-60 overflow-hidden rounded-lg border border-rule bg-paper py-1 shadow-lg">
+            <button type="button" role="menuitemcheckbox" aria-checked={p.on} aria-keyshortcuts="Shift+R" className={item} onClick={() => p.onRulers(!p.on)}>
+              {tick(p.on)}
+              <span className="flex-1">Show rulers</span>
+              <span aria-hidden="true" className="font-mono text-[12px] text-ink-faint">
+                {p.keys}
+              </span>
+            </button>
+            <button type="button" role="menuitemcheckbox" aria-checked={p.guidesShown} className={item} disabled={!p.on} title={p.on ? undefined : 'Guides show with the rulers'} onClick={() => p.onGuidesShown(!p.guidesShown)}>
+              {tick(p.guidesShown)}
+              <span className="flex-1">Show guides</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              disabled={p.guides === 0}
+              onClick={() => {
+                p.onClear()
+                setOpen(false)
+                button.current?.focus()
+              }}
+            >
+              {tick(false)}
+              <span className="flex-1">Clear guides</span>
+              <span aria-hidden="true" className="font-mono text-[12px] text-ink-faint">
+                {p.guides || ''}
+              </span>
+            </button>
+            <div className="mt-1 border-t border-rule px-3 pt-2.5 pb-2">
+              <span className="field-label" id="ruler-units">
+                Units
+              </span>
+              <div role="group" aria-labelledby="ruler-units" className="mt-1.5 flex gap-px overflow-hidden rounded-md border border-rule bg-rule">
+                {RULER_UNITS.map(([u, label, title]) => (
+                  <button
+                    key={u}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={p.unit === u}
+                    aria-label={label}
+                    title={title}
+                    onClick={() => p.onUnit(u)}
+                    className={`h-8 flex-1 text-[13px] ${p.unit === u ? 'bg-mark font-medium text-mark-ink' : 'bg-paper-sunk text-ink hover:bg-paper'}`}
+                  >
+                    {u}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
 /** Download, and beside it the arrow that opens every other way out. */
 export function DownloadSplit(p: { label: string; disabled: boolean; onDownload: () => void; onOptions: () => void; data?: Record<string, string> }) {
   return (

@@ -36,7 +36,7 @@ export type ToolBarProps = {
 export const hasToolBar = (tool: Tool) => tool === 'nodes' || tool === 'pen' || tool === 'shape' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
 
 /** A small number box that keeps what you type while it has focus and applies each valid number. */
-function Num(p: { label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; id: string }) {
+export function Num(p: { label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; id: string }) {
   const [text, setText] = useState(String(p.value))
   const [editing, setEditing] = useState(false)
   useEffect(() => {
@@ -68,13 +68,25 @@ function Num(p: { label: string; value: number; min: number; max: number; step: 
 
 export function ToolBar(p: ToolBarProps) {
   if (!hasToolBar(p.tool)) return null
+  return (
+    <div className="absolute inset-x-2 bottom-2 z-10 flex h-12 items-center gap-2.5 rounded-md border border-rule bg-paper px-2.5 text-[12.5px] shadow-md lg:hidden" role="toolbar" aria-label="Tool settings" data-tool-bar={p.tool}>
+      <ToolFields {...p} />
+      <button className="ml-auto h-8 shrink-0 px-1.5 font-medium text-ink-muted hover:text-ink" onClick={p.onMore} data-tool-more="">
+        More
+      </button>
+    </div>
+  )
+}
+
+/** The tool's settings themselves: in a phone's bar above, and in a wide screen's context bar under the header (App.tsx). */
+export function ToolFields(p: Omit<ToolBarProps, 'onMore'>) {
   const colour = (label: string) => (
     <input type="color" className="size-8 shrink-0 cursor-pointer rounded border border-rule" value={p.colour} onChange={(e) => p.onColour(e.target.value)} aria-label={label} />
   )
   const set = (patch: Partial<ShapeSettings>) => p.onShape({ ...p.shape, ...patch })
   const width = <Num id="bar-stroke" label="Width" value={p.strokeWidth} min={0.5} max={500} step={0.5} onChange={p.onStrokeWidth} />
   return (
-    <div className="absolute inset-x-2 bottom-2 z-10 flex h-12 items-center gap-2.5 rounded-md border border-rule bg-paper px-2.5 text-[12.5px] shadow-md lg:hidden" role="toolbar" aria-label="Tool settings" data-tool-bar={p.tool}>
+    <>
       {p.tool === 'shape' && (
         <>
           {colour('Drawing color')}
@@ -124,9 +136,6 @@ export function ToolBar(p: ToolBarProps) {
           {p.mirroring ? 'Mirroring…' : actionLabel(p.axis)}
         </button>
       )}
-      <button className="ml-auto h-8 shrink-0 px-1.5 font-medium text-ink-muted hover:text-ink" onClick={p.onMore} data-tool-more="">
-        More
-      </button>
-    </div>
+    </>
   )
 }
