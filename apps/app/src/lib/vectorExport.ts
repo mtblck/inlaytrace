@@ -331,14 +331,76 @@ export function flattenCubic(a: { x: number; y: number }, b: { x: number; y: num
   flattenCubic(mid, bcd, cd, d, tol, out, depth + 1)
 }
 
+/** A polyline vertex: `bulge` (DXF group 42) bends the segment to the next vertex into an arc, the tangent of a quarter of its angle, counterclockwise positive. */
+export type DxfVertex = { x: number; y: number; bulge?: number }
+
+/**
+ * A cubic as circular arcs, split until each piece is within `tol` of the arc through its ends and its middle (or
+ * of a straight line). Each piece sets the bulge of the vertex it starts from and adds the one it ends at. Far
+ * fewer vertices than straight pieces, and a circle comes out as true arcs a cutter moves along smoothly.
+ * In coordinates with y up, as DXF has them.
+ */
+export function arcsOfCubic(a: DxfVertex, b: { x: number; y: number }, c: { x: number; y: number }, d: { x: number; y: number }, tol: number, out: DxfVertex[], depth = 0) {
+  const at = (t: number) => {
+    const u = 1 - t
+    return { x: u * u * u * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t * t * t * d.x, y: u * u * u * a.y + 3 * u * u * t * b.y + 3 * u * t * t * c.y + t * t * t * d.y }
+  }
+  const split = () => {
+    const m = (p: { x: number; y: number }, q: { x: number; y: number }) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 })
+    const ab = m(a, b)
+    const bc = m(b, c)
+    const cd = m(c, d)
+    const abc = m(ab, bc)
+    const bcd = m(bc, cd)
+    const mid = m(abc, bcd)
+    arcsOfCubic(a, ab, abc, mid, tol, out, depth + 1)
+    arcsOfCubic(out[out.length - 1], bcd, cd, d, tol, out, depth + 1)
+  }
+  const dx = d.x - a.x
+  const dy = d.y - a.y
+  const chord = Math.hypot(dx, dy)
+  if (depth > 16) return void out.push({ x: d.x, y: d.y })
+  if (chord < 1e-9) return split()
+  const off = Math.max(Math.abs((b.x - a.x) * dy - (b.y - a.y) * dx), Math.abs((c.x - a.x) * dy - (c.y - a.y) * dx)) / chord
+  // Straight within the tolerance (the handles lie along the chord, not past its ends).
+  const along = (p: { x: number; y: number }) => ((p.x - a.x) * dx + (p.y - a.y) * dy) / (chord * chord)
+  if (off <= tol && along(b) >= -1e-6 && along(b) <= 1 + 1e-6 && along(c) >= -1e-6 && along(c) <= 1 + 1e-6) return void out.push({ x: d.x, y: d.y })
+  // The circle through the ends and the middle of the curve.
+  const m = at(0.5)
+  const side = (dx * (m.y - a.y) - dy * (m.x - a.x)) / chord
+  if (Math.abs(side) < 1e-9) return split()
+  // Its center lies on the chord's bisector, `h` from the chord on the side away from the arc (a minor arc).
+  const half = chord / 2
+  const mx = (a.x + d.x) / 2
+  const my = (a.y + d.y) / 2
+  const along0 = ((m.x - mx) * dx + (m.y - my) * dy) / chord
+  // |m - center|² = r²: along0² + (side + h·sign)² = half² + h², h measured away from the arc's side.
+  const s = Math.abs(side)
+  const h = (half * half - along0 * along0 - s * s) / (2 * s)
+  if (h <= 0) return split() // more than a half turn: split it
+  const r = Math.hypot(half, h)
+  const sign = side > 0 ? 1 : -1
+  const cx = mx - (-dy / chord) * h * sign
+  const cy = my - (dx / chord) * h * sign
+  for (let k = 1; k < 8; k++) {
+    const p = at(k / 8)
+    if (Math.abs(Math.hypot(p.x - cx, p.y - cy) - r) > tol) return split()
+  }
+  // The arc lies to the left of a → d when `side` is positive: that is clockwise, a negative bulge.
+  a.bulge = (-sign * (r - h)) / half
+  out.push({ x: d.x, y: d.y })
+}
+
 /**
  * DXF (R12, the version every CAD and cutting program reads): one layer per
  * colour, named for it, each outline (or centerline stroke) a 2D polyline,
- * curves flattened to within DXF_TOLERANCE px of the drawing, scaled to the
- * export size in its unit (y up, as DXF has it). Closed outlines are closed
- * polylines; a cutter cuts holes as their own loops.
+ * scaled to the export size in its unit (y up, as DXF has it). Curves are arcs
+ * (a bulge on the polyline's vertices) within DXF_TOLERANCE px of the drawing,
+ * or with `curves: 'lines'`, and when the export size stretches the drawing
+ * (an arc would no longer be one), straight pieces within the same tolerance.
+ * Closed outlines are closed polylines; a cutter cuts holes as their own loops.
  */
-export function buildDxf(drawing: Drawable, size: ExportSize): string {
+export function buildDxf(drawing: Drawable, size: ExportSize, o: { curves?: 'arcs' | 'lines' } = {}): string {
   const page = pageOf(drawing)
   const sx = size.width / page.width
   const sy = size.height / page.height
@@ -382,17 +444,29 @@ export function buildDxf(drawing: Drawable, size: ExportSize): string {
   g(0, 'SECTION')
   g(2, 'ENTITIES')
   const tol = DXF_TOLERANCE
+  // An arc stays an arc only when both directions scale alike.
+  const arcs = o.curves !== 'lines' && Math.abs(sx - sy) <= 1e-6 * Math.max(sx, sy)
   for (const path of paths) {
     for (const s of parsePath(path.d)) {
       const n = s.nodes
       if (n.length < 2 && !(s.closed && n.length)) continue
-      const pts = [{ x: n[0].x, y: n[0].y }]
+      const first = map(n[0])
+      const pts: DxfVertex[] = [{ x: first[0], y: first[1] }]
       const segs = s.closed ? n.length : n.length - 1
+      const at = (p: { x: number; y: number }) => {
+        const [x, y] = map(p)
+        return { x, y }
+      }
       for (let i = 0; i < segs; i++) {
         const a = n[i]
         const b = n[(i + 1) % n.length]
-        if (!a.out && !b.in) pts.push({ x: b.x, y: b.y })
-        else flattenCubic(a, a.out ?? a, b.in ?? b, b, tol, pts)
+        if (!a.out && !b.in) pts.push(at(b))
+        else if (arcs) arcsOfCubic(pts[pts.length - 1], at(a.out ?? a), at(b.in ?? b), at(b), tol * sx, pts)
+        else {
+          const flat: { x: number; y: number }[] = []
+          flattenCubic(a, a.out ?? a, b.in ?? b, b, tol, flat)
+          for (const p of flat) pts.push(at(p))
+        }
       }
       // A closed loop ends where it starts; the closed flag draws that edge.
       if (s.closed && pts.length > 1) pts.pop()
@@ -404,12 +478,12 @@ export function buildDxf(drawing: Drawable, size: ExportSize): string {
       g(30, 0)
       g(70, s.closed ? 1 : 0)
       for (const p of pts) {
-        const [x, y] = map(p)
         g(0, 'VERTEX')
         g(8, layerName(path.fill))
-        g(10, fmt(x))
-        g(20, fmt(y))
+        g(10, fmt(p.x))
+        g(20, fmt(p.y))
         g(30, 0)
+        if (p.bulge) g(42, Math.round(p.bulge * 1e6) / 1e6)
       }
       g(0, 'SEQEND')
       g(8, layerName(path.fill))

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { unzlibSync, strFromU8 } from 'fflate'
-import { buildDxf, DXF_TOLERANCE, flattenCubic, buildEps, buildPdf, convert, pngPixels, withSize, type Drawable } from './vectorExport'
+import { arcsOfCubic, buildDxf, DXF_TOLERANCE, flattenCubic, type DxfVertex, buildEps, buildPdf, convert, pngPixels, withSize, type Drawable } from './vectorExport'
 
 const drawing: Drawable = {
   width: 100,
@@ -131,8 +131,69 @@ describe('DXF', () => {
     }
     expect(worst).toBeLessThanOrEqual(DXF_TOLERANCE)
     expect(pts.length).toBeLessThan(64) // and not wastefully many
-    // The DXF's own curve got split too.
-    expect((dxf.slice(dxf.indexOf('8\nINK_0000FF\n66')).match(/VERTEX/g) ?? []).length).toBeGreaterThan(12)
+    // The DXF's own curve got split too, when written as straight pieces.
+    const flat = buildDxf(drawing, { width: 200, height: 100, unit: 'mm' }, { curves: 'lines' })
+    expect((flat.slice(flat.indexOf('8\nINK_0000FF\n66')).match(/VERTEX/g) ?? []).length).toBeGreaterThan(12)
+  })
+  /** How far the point is from the arc (or line) between two polyline vertices. */
+  const toArc = (p: { x: number; y: number }, s: DxfVertex, q: DxfVertex) => {
+    const dx = q.x - s.x
+    const dy = q.y - s.y
+    const chord = Math.hypot(dx, dy)
+    if (!s.bulge) {
+      const t = Math.max(0, Math.min(1, ((p.x - s.x) * dx + (p.y - s.y) * dy) / (chord * chord)))
+      return Math.hypot(p.x - s.x - t * dx, p.y - s.y - t * dy)
+    }
+    // The center: left of the chord for a counterclockwise arc, at half·(1 − b²) / 2b from its middle.
+    const off = ((chord / 2) * (1 - s.bulge ** 2)) / (2 * s.bulge)
+    const cx = (s.x + q.x) / 2 - (dy / chord) * off
+    const cy = (s.y + q.y) / 2 + (dx / chord) * off
+    const r = Math.hypot(s.x - cx, s.y - cy)
+    // Within the arc's sweep: on the bulge's side of the chord (these arcs are under a half turn).
+    const side = dx * (p.y - s.y) - dy * (p.x - s.x)
+    if (side * s.bulge > 1e-9) return Math.min(Math.hypot(p.x - s.x, p.y - s.y), Math.hypot(p.x - q.x, p.y - q.y))
+    return Math.abs(Math.hypot(p.x - cx, p.y - cy) - r)
+  }
+  const cubicAt = (a: { x: number; y: number }, b: { x: number; y: number }, c: { x: number; y: number }, d: { x: number; y: number }, t: number) => {
+    const u = 1 - t
+    return { x: u * u * u * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t * t * t * d.x, y: u * u * u * a.y + 3 * u * u * t * b.y + 3 * u * t * t * c.y + t * t * t * d.y }
+  }
+  it('turns a quarter circle into one arc', () => {
+    const k = 0.5522847498 * 100
+    const pts: DxfVertex[] = [{ x: 100, y: 0 }]
+    arcsOfCubic(pts[0], { x: 100, y: k }, { x: k, y: 100 }, { x: 0, y: 100 }, DXF_TOLERANCE, pts)
+    expect(pts).toHaveLength(2)
+    // Counterclockwise with y up, a quarter turn: tan(90° / 4).
+    expect(pts[0].bulge).toBeCloseTo(Math.tan(Math.PI / 8), 3)
+  })
+  it('keeps an S curve within the tolerance, in far fewer vertices than straight pieces', () => {
+    const [a, b, c, d] = [{ x: 0, y: 0 }, { x: 120, y: 10 }, { x: -20, y: 90 }, { x: 100, y: 100 }]
+    const pts: DxfVertex[] = [{ ...a }]
+    arcsOfCubic(pts[0], b, c, d, DXF_TOLERANCE, pts)
+    let worst = 0
+    for (let i = 0; i <= 400; i++) {
+      const p = cubicAt(a, b, c, d, i / 400)
+      worst = Math.max(worst, Math.min(...pts.slice(1).map((q, j) => toArc(p, pts[j], q))))
+    }
+    expect(worst).toBeLessThanOrEqual(DXF_TOLERANCE * 1.01)
+    const flat = [a]
+    flattenCubic(a, b, c, d, DXF_TOLERANCE, flat)
+    expect(pts.length).toBeLessThan(flat.length / 2)
+    expect(pts.some((p) => (p.bulge ?? 0) > 0) && pts.some((p) => (p.bulge ?? 0) < 0)).toBe(true)
+  })
+  it('writes arcs as bulges, a circle drawn clockwise staying clockwise', () => {
+    const circle: Drawable = { width: 100, height: 100, background: null, paths: [{ d: 'M90 50C90 72.09 72.09 90 50 90C27.91 90 10 72.09 10 50C10 27.91 27.91 10 50 10C72.09 10 90 27.91 90 50Z', fill: '#000000' }] }
+    const out = buildDxf(circle, { width: 100, height: 100, unit: 'mm' })
+    const bulges = [...out.matchAll(/\n42\n(-?[\d.]+)/g)].map((m) => +m[1])
+    expect(bulges).toHaveLength(4)
+    // Right, bottom, left, top: clockwise as seen on the page and in the DXF alike, so every bulge is -tan(22.5°).
+    for (const v of bulges) expect(v).toBeCloseTo(-Math.tan(Math.PI / 8), 3)
+    expect(out.match(/VERTEX/g)).toHaveLength(4)
+  })
+  it('falls back to straight pieces when asked, or when the size stretches the drawing', () => {
+    expect(buildDxf(drawing, { width: 200, height: 100, unit: 'mm' }, { curves: 'lines' })).not.toMatch(/\n42\n/)
+    expect(buildDxf(drawing, { width: 200, height: 50, unit: 'mm' })).not.toMatch(/\n42\n/)
+    expect(buildDxf(drawing, { width: 200, height: 100, unit: 'mm' })).toMatch(/\n42\n/)
   })
 })
 

@@ -49,10 +49,12 @@ and offers PNG, PDF, EPS, DXF and swatches.
 - **DXF**: for CAD, CNC routers and laser cutters. One layer per color (named
   for it, `INK_1E3C8C`, with the nearest CAD color; a gradient shape is on its
   average color's layer), every outline a closed
-  polyline and every Centerline stroke an open one. Curves are flattened to
+  polyline and every Centerline stroke an open one. Curves are true arcs (a
+  bulge on the polyline's vertices, which a cutter follows in one smooth move)
   within 0.05 px of the drawing (0.05 mm on a 640 px trace exported at
   640 mm), at the export size in its unit, with millimeters and inches named
-  in the header. It's DXF R12, which every CAD and cutting program reads;
+  in the header. A size that stretches the drawing gets short straight pieces
+  instead, within the same 0.05 px, since a stretched arc is no longer an arc. It's DXF R12, which every CAD and cutting program reads;
   checked by opening it with ezdxf, whose audit finds nothing to fix.
 
 - **Swatches**: the colors as drawn, so you can take a palette into other
