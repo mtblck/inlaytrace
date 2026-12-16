@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { traceRaw as trace, type InlayOptions } from './inlay'
 import { pointAt, type Cubic } from './fit'
-import { parsePath } from './path'
+import { parsePath, type Pt } from './path'
 import { apartFrom, areaApart } from './shapes'
 
 /** A two-colour picture of a shape, anti-aliased like a real render (4×4 samples a pixel). */
@@ -183,5 +183,33 @@ describe('exact shapes', () => {
     const hole = paper.find((sp) => !sp.nodes.some((n) => n.x === 0 && n.y === 0))!
     const key = (n: { x: number; y: number }) => `${n.x},${n.y}`
     expect(new Set(hole.nodes.map(key))).toEqual(new Set(disc.nodes.map(key)))
+  })
+})
+
+describe('a small polygon keeps its corners', () => {
+  /** Inside the parallelogram at o spanned by a and b. */
+  const inParallelogram = (o: Pt, a: Pt, b: Pt) => (x: number, y: number) => {
+    const den = a.x * b.y - a.y * b.x
+    const u = ((x - o.x) * b.y - (y - o.y) * b.x) / den
+    const v = (a.x * (y - o.y) - a.y * (x - o.x)) / den
+    return u >= 0 && u <= 1 && v >= 0 && v <= 1
+  }
+  const curves = (d: string) => parsePath(d).flatMap((s) => s.nodes).filter((n) => n.in || n.out).length
+
+  it('draws a key cap from an isometric keyboard as four straight sides', () => {
+    // 12 × 6 px across: its sides are shorter than the 3–9 px the corner test measures on, so it was a rounded blob.
+    const d = shapeOf(paint(inParallelogram({ x: 40, y: 50 }, { x: 10, y: -5 }, { x: 6, y: 3 })), { shapes: false })
+    expect(curves(d)).toBe(0)
+    expect(parsePath(d)[0].nodes.length).toBe(4)
+  })
+
+  it('leaves a small dot round', () => {
+    const d = shapeOf(paint((x, y) => Math.hypot(x - 50.3, y - 49.6) < 5), { shapes: false })
+    expect(curves(d)).toBeGreaterThan(0)
+  })
+
+  it('leaves a key cap curved when the Corners setting asks for sharper turns than it has', () => {
+    const d = shapeOf(paint(inParallelogram({ x: 40, y: 50 }, { x: 10, y: -5 }, { x: 6, y: 3 })), { shapes: false, cornerAngle: 135 })
+    expect(curves(d)).toBeGreaterThan(0)
   })
 })

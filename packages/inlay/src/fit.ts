@@ -105,6 +105,12 @@ export function isFlat([p0, c1, c2, p3]: Cubic) {
 export function fitChain(points: Pt[], closed: boolean, o: FitOptions, fine?: Pt[]): Cubic[] {
   const out = fitOnce(points, closed, o, false, fine)
   if (!closed || !out.length) return out
+  // A small loop's sides are shorter than the corner test's reach, so a key cap or a chip's
+  // corners go unmeasured and it came out a rounded blob. Try it as a polygon too.
+  if (o.cornerAngle < 180 && out.some((c) => !isFlat(c))) {
+    const poly = smallPolygon(fine ?? points, out, o.cornerAngle)
+    if (poly) return poly
+  }
   // A thin closed shape can collapse: the ends of a 3 px stem (an i, a dash)
   // are too narrow to measure as corners, so its two long sides were fitted
   // between the same two nodes, as one line, and the shape had no area at
@@ -114,6 +120,141 @@ export function fitChain(points: Pt[], closed: boolean, o: FitOptions, fine?: Pt
   const loop = fitOnce(points, closed, o, true, fine)
   if (loop.length && Math.abs(loopArea(sampled(loop))) >= want / 2) return loop
   return polygon(turns(points), true)
+}
+
+/** A closed outline this long or shorter, in px, may be a small polygon whose corners are too close to measure. */
+const SMALL_LOOP = 80
+/** How far, in px, a small polygon's sides may stray from the outline when finding its corners. */
+const POLY_OFF = 0.75
+/** The most sides a small polygon is tried with. */
+const POLY_SIDES = 6
+/** The shortest side, in px, a small polygon may have; a shorter one is a rounded corner. */
+const POLY_SIDE = 3
+/** Two sides turning less than this, in degrees, are one. */
+const POLY_FLAT = 20
+/** The most corners the outline is split at before sides are joined. */
+const POLY_SPLITS = 14
+/** Px at each end of a side left out of its line fit: the anti-aliased rounding at a corner. */
+const POLY_TRIM = 1.5
+/** A corner placed where two side lines meet may move this far, in px, from where the outline turned. */
+const POLY_MOVE = 2.5
+
+/**
+ * A small closed outline as a polygon, if it is one: corners where the outline turns, found by splitting it
+ * until every point is within POLY_OFF of a side (Douglas–Peucker), then each corner moved to where the lines
+ * fitted to its two sides meet. Kept only if it covers the region no worse than the curves fitted to it.
+ */
+function smallPolygon(outline: Pt[], fitted: Cubic[], cornerAngle: number): Cubic[] | null {
+  // The midpoints of a pixel staircase's steps lie within ~0.35 px of the true edge; its corners don't.
+  const pts = resample(outline.map((p, i) => mul(add(p, outline[(i + 1) % outline.length]), 0.5)), true)
+  const n = pts.length
+  if (n < 8 || n > SMALL_LOOP) return null
+  // The two points furthest apart start the split, as both are corners of any polygon through them.
+  let a = 0
+  let best = -1
+  for (let i = 0; i < n; i++) {
+    const d = dist(pts[i], pts[0])
+    if (d > best) [best, a] = [d, i]
+  }
+  let b = a
+  best = -1
+  for (let i = 0; i < n; i++) {
+    const d = dist(pts[i], pts[a])
+    if (d > best) [best, b] = [d, i]
+  }
+  const keep = new Set([a, b])
+  const split = (from: number, to: number) => {
+    const span = (to - from + n) % n
+    if (span < 2) return
+    let far = -1
+    let at = -1
+    for (let k = 1; k < span; k++) {
+      const i = (from + k) % n
+      const d = offLine(pts[i], pts[from], pts[to])
+      if (d > far) [far, at] = [d, i]
+    }
+    if (far <= POLY_OFF) return
+    keep.add(at)
+    if (keep.size > POLY_SPLITS) return
+    split(from, at)
+    split(at, to)
+  }
+  split(a, b)
+  split(b, a)
+  if (keep.size < 3 || keep.size > POLY_SPLITS) return null
+  const at = [...keep].sort((x, y) => x - y)
+  // Each side as the run of outline it covers and the line fitted to it, away from the rounded corners.
+  type Side = { from: number; to: number; at: Pt; dir: Pt }
+  const side = (from: number, to: number): Side => {
+    const span = (to - from + n) % n
+    const run: Pt[] = []
+    for (let s = 0; s <= span; s++) if (Math.min(s, span - s) >= POLY_TRIM || span < 2 * POLY_TRIM + 2) run.push(pts[(from + s) % n])
+    return { from, to, ...fitLine(run.length >= 2 ? run : [pts[from], pts[to]]) }
+  }
+  let sides = at.map((from, k) => side(from, at[(k + 1) % at.length]))
+  const turnOf = (p: Side, q: Side) => (Math.acos(Math.min(1, Math.abs(dot(p.dir, q.dir)))) * 180) / Math.PI
+  let corners: Pt[] = []
+  for (;;) {
+    const m = sides.length
+    // Two sides in nearly the same direction are one side.
+    const flat = sides.findIndex((p, k) => turnOf(p, sides[(k + 1) % m]) < POLY_FLAT)
+    if (flat >= 0 && m > 3) {
+      const next = (flat + 1) % m
+      const merged = side(sides[flat].from, sides[next].to)
+      sides = next === 0 ? [...sides.slice(1, flat), merged] : [...sides.slice(0, flat), merged, ...sides.slice(next + 1)]
+      continue
+    }
+    const meet = sides.map((p, k) => {
+      const q = sides[(k - 1 + m) % m]
+      return intersect(q.at, add(q.at, q.dir), p.at, add(p.at, p.dir))
+    })
+    if (meet.some((x) => !x)) return null
+    corners = meet as Pt[]
+    // A side shorter than a corner's rounding is that rounding, cut across: the sides either side of it meet.
+    let shortest = -1
+    for (let k = 0; k < m; k++) {
+      const l = dist(corners[k], corners[(k + 1) % m])
+      if (l < POLY_SIDE && (shortest < 0 || l < dist(corners[shortest], corners[(shortest + 1) % m]))) shortest = k
+    }
+    if (shortest < 0) break
+    if (m <= 3) return null
+    sides = sides.filter((_, k) => k !== shortest)
+  }
+  if (sides.length > POLY_SIDES) return null
+  // Every corner turns at least as far as the trace's Corners setting asks of one.
+  for (let k = 0; k < sides.length; k++) {
+    const into = sub(corners[k], corners[(k - 1 + sides.length) % sides.length])
+    const out = sub(corners[(k + 1) % sides.length], corners[k])
+    if ((Math.acos(Math.max(-1, Math.min(1, dot(norm(into), norm(out))))) * 180) / Math.PI < cornerAngle) return null
+  }
+  // Every corner close to the outline it stands for.
+  if (corners.some((c) => pts.every((p) => dist(p, c) > POLY_MOVE))) return null
+  const poly = polygon(corners, true)
+  const apart = apartFrom(outline)
+  return apart(dense(poly)) <= apart(dense(fitted)) ? poly : null
+}
+
+/** Distance from p to the line through a and b. */
+function offLine(p: Pt, a: Pt, b: Pt) {
+  const d = sub(b, a)
+  const l = len(d)
+  return l < 1e-9 ? dist(p, a) : Math.abs((p.x - a.x) * d.y - (p.y - a.y) * d.x) / l
+}
+
+/** The least-squares line through some points: their centroid and principal direction. */
+function fitLine(pts: Pt[]) {
+  const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length
+  const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length
+  let sxx = 0
+  let sxy = 0
+  let syy = 0
+  for (const p of pts) {
+    sxx += (p.x - cx) ** 2
+    sxy += (p.x - cx) * (p.y - cy)
+    syy += (p.y - cy) ** 2
+  }
+  const theta = 0.5 * Math.atan2(2 * sxy, sxx - syy)
+  return { at: { x: cx, y: cy }, dir: { x: Math.cos(theta), y: Math.sin(theta) } }
 }
 
 /** Shoelace area of a closed polygon (points[0] not repeated). */
