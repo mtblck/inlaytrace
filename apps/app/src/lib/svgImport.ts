@@ -16,9 +16,17 @@
  * subpath the right way round for how deep it's nested. A path drawing
  * several separate areas (or a stroke of several lines) is split into a
  * shape for each, so each selects on its own (lib/apart.ts).
+ *
+ * Groups and names are kept (as cleaned text, never markup): a <g> is a group,
+ * groups inside groups, and a named <g> directly in the file (how Illustrator
+ * and Affinity write a layer) or one Inkscape marks as a layer is a layer. A
+ * name is Inkscape's label, data-name, or the id as Illustrator spells a name
+ * (`Layer_x20_1`); ids a program numbered by itself (path12, g3) aren't names.
+ * A nameless group with one thing in it, or wrapped round the whole drawing,
+ * is left out, so a click still picks one shape.
  */
 import { mapPoints, parsePath, serializePath, type Pt, type Subpath } from './pathdata'
-import { multiply, parseTransform, type Matrix } from './doc'
+import { cleanName, multiply, nameOfSvgId, parseTransform, type Matrix } from './doc'
 import { areasOf } from './apart'
 import { checkGradient, meanOf, moveGradient, normalizeHex, type Gradient, type Trace, type TracedPath } from './svg'
 
@@ -75,9 +83,11 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
   if (doc.getElementsByTagName('style').length) note('style sheet (inline styles are read, <style> rules aren’t)')
 
   const paths: TracedPath[] = []
+  const groups: NonNullable<Trace['groups']> = {}
+  let groupCount = 0
   const inherit: Paint = { fill: '#000000', stroke: 'none', strokeWidth: '1', fillRule: 'nonzero', display: 'inline', visibility: 'visible' }
 
-  const walk = (el: Element, m: Matrix, parent: Paint) => {
+  const walk = (el: Element, m: Matrix, parent: Paint, group?: string) => {
     const name = el.localName
     if (SILENT.has(name)) return
     const paint = paintOf(el, parent)
@@ -99,7 +109,15 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
         break
       }
     if (CONTAINERS.has(name)) {
-      for (const child of Array.from(el.children)) walk(child, mat, paint)
+      let inside = group
+      if (name === 'g') {
+        inside = `i${++groupCount}`
+        const label = nameOf(el)
+        // A layer: marked as one (Inkscape), or named and directly in the file; and only inside layers.
+        const layer = (el.getAttribute('inkscape:groupmode') === 'layer' || (!!label && el.parentElement === root)) && (!group || !!groups[group].layer)
+        groups[inside] = { ...(label ? { name: label } : {}), ...(group ? { parent: group } : {}), ...(layer ? { layer: true as const } : {}) }
+      }
+      for (const child of Array.from(el.children)) walk(child, mat, paint, inside)
       return
     }
     if (UNSUPPORTED[name]) return note(UNSUPPORTED[name])
@@ -115,19 +133,21 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
     const fill = shade ? shade.fill : colourOf(paint.fill, ids, note)
     const gradient = shade?.gradient
     const stroke = colourOf(paint.stroke, ids, note, true)
+    const label = nameOf(el)
+    const kept = { ...(group ? { group } : {}), ...(label ? { name: label } : {}) }
     // A line has no inside to fill.
     if (fill && name !== 'line') {
       const closed = subs.map((s) => ({ ...s, closed: true }))
       const nonzero = paint.fillRule === 'evenodd' ? toNonzero(closed) : closed
       // Each separate area its own shape: a compound path (or an older Inlay
       // export, merged by its optimizer) would otherwise select as one.
-      for (const area of areasOf(nonzero)) paths.push({ d: serializePath(area), fill, ...(gradient ? { gradient } : {}) })
+      for (const area of areasOf(nonzero)) paths.push({ d: serializePath(area), fill, ...(gradient ? { gradient } : {}), ...kept })
     }
     const sw = Number.parseFloat(paint.strokeWidth)
     if (stroke && sw > 0) {
       const scale = Math.sqrt(Math.abs(mat[0] * mat[3] - mat[1] * mat[2]))
       const width = Math.round(sw * scale * 100) / 100
-      for (const sub of subs) paths.push({ d: serializePath([sub]), fill: stroke, stroke: width })
+      for (const sub of subs) paths.push({ d: serializePath([sub]), fill: stroke, stroke: width, ...kept })
     }
   }
   walk(root, origin, inherit)
@@ -174,14 +194,71 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
   }
 
   const notes = [...counts].map(([what, n]) => (n > 1 ? `${n} × ${what}` : what))
+  const tidy = tidyGroups(kept, groups)
   return {
-    trace: { width: Math.round(width * 1000) / 1000, height: Math.round(height * 1000) / 1000, paths: kept },
+    trace: { width: Math.round(width * 1000) / 1000, height: Math.round(height * 1000) / 1000, paths: tidy.paths, ...(Object.keys(tidy.groups).length ? { groups: tidy.groups } : {}) },
     notes,
     outside,
     ...(outside && outsideChoice ? { outsideChoice } : {}),
     ...(grown ? { grown } : {}),
     ...(size ? { size } : {}),
   }
+}
+
+/** Ids a program numbers by itself: not a name anyone gave. */
+const GENERIC_ID = /^(g|path|rect|circle|ellipse|line|polyline|polygon|svg|use|shape|layer|group|object|clip|mask|SVGID_?|XMLID_?)[-_]?\d*$/i
+
+/** What a shape or group is called in the file, if anything. */
+function nameOf(el: Element): string | undefined {
+  const id = el.getAttribute('id')
+  return cleanName(el.getAttribute('inkscape:label') ?? el.getAttribute('data-name') ?? (id && !GENERIC_ID.test(id) ? nameOfSvgId(id) : undefined))
+}
+
+/**
+ * The groups worth keeping: none that are empty, no nameless group holding a
+ * single thing, and no nameless group wrapped round every shape (a file's one
+ * outer <g>), which would make any click select the whole drawing.
+ */
+function tidyGroups(paths: TracedPath[], all: NonNullable<Trace['groups']>): { paths: TracedPath[]; groups: NonNullable<Trace['groups']> } {
+  let groups = { ...all }
+  let out = paths
+  for (let round = 0; round < 50; round++) {
+    // What each group holds directly (shapes, and groups with shapes in them), and in all.
+    const direct = new Map<string, number>()
+    const total = new Map<string, number>()
+    for (const p of out) {
+      if (p.group && groups[p.group]) direct.set(p.group, (direct.get(p.group) ?? 0) + 1)
+      for (let k = p.group, i = 0; k && groups[k] && i < 100; k = groups[k].parent, i++) total.set(k, (total.get(k) ?? 0) + 1)
+    }
+    for (const [g, v] of Object.entries(groups)) if (v.parent && groups[v.parent] && total.get(g)) direct.set(v.parent, (direct.get(v.parent) ?? 0) + 1)
+    const drop = new Set<string>()
+    for (const [g, v] of Object.entries(groups)) {
+      const n = total.get(g) ?? 0
+      if (!n || (!v.name && !v.layer && ((direct.get(g) ?? 0) < 2 || n === out.length))) drop.add(g)
+    }
+    if (!drop.size) break
+    // Whatever was in a dropped group moves up to the nearest group that stays.
+    const stays = (g: string | undefined) => {
+      let k = g
+      for (let i = 0; k && (drop.has(k) || !groups[k]) && i < 100; i++) k = groups[k]?.parent
+      return k && groups[k] && !drop.has(k) ? k : undefined
+    }
+    out = out.map((p) => {
+      if (!p.group || (groups[p.group] && !drop.has(p.group))) return p
+      const { group: _, ...rest } = p
+      const up = stays(p.group)
+      return up ? { ...rest, group: up } : rest
+    })
+    const next: typeof groups = {}
+    for (const [g, v] of Object.entries(groups)) {
+      if (drop.has(g)) continue
+      const { parent: _, ...rest } = v
+      const up = stays(v.parent)
+      next[g] = up ? { ...rest, parent: up } : rest
+    }
+    groups = next
+  }
+  return { paths: out, groups }
 }
 
 /** The box a path covers: a stroke's half width included. */

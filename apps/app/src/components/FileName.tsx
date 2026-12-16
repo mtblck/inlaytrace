@@ -54,7 +54,7 @@ export function FileName({ name, original, onRename }: { name: string; original:
   return (
     <button
       type="button"
-      className="group -mx-1 flex max-w-[calc(100%+0.5rem)] items-center gap-1.5 rounded-md px-1 text-left text-[13.5px] font-medium hover:bg-rule/40"
+      className="group -mx-1 flex min-h-6 max-w-[calc(100%+0.5rem)] items-center gap-1.5 rounded-md px-1 text-left text-[13.5px] font-medium hover:bg-rule/40"
       aria-label={`Rename ${name}`}
       title="Rename: downloads are named after it"
       onClick={start}

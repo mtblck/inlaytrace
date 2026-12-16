@@ -81,7 +81,7 @@ describe('the Pen', () => {
 })
 
 describe('addShape', () => {
-  const doc: Doc = { width: 10, height: 10, paths: [{ id: 'a', d: 'M0 0', fill: '#000000' }, { id: 'g1', d: 'M0 0', fill: '#000000', group: 'g' }, { id: 'g2', d: 'M0 0', fill: '#000000', group: 'g' }, { id: 'z', d: 'M0 0', fill: '#000000' }] } as Doc
+  const doc: Doc = { width: 10, height: 10, paths: [{ id: 'a', d: 'M0 0', fill: '#000000' }, { id: 'g1', d: 'M0 0', fill: '#000000', group: 'g7' }, { id: 'g2', d: 'M0 0', fill: '#000000', group: 'g7' }, { id: 'z', d: 'M0 0', fill: '#000000' }] } as Doc
   it('goes on top with nothing selected, a stroke only when asked', () => {
     const { doc: out, id } = addShape(doc, 'M1 1', '#ff0000', null)
     expect(out.paths.at(-1)).toEqual({ id, d: 'M1 1', fill: '#ff0000' })
