@@ -126,6 +126,8 @@ export function fitChain(points: Pt[], closed: boolean, o: FitOptions, fine?: Pt
 
 /** A closed outline this long or shorter, in px, may be a small polygon whose corners are too close to measure. */
 const SMALL_LOOP = 120
+/** From a JPEG, up to this long: its blur rounds a key's inside corner (an Enter key's notch) past measuring too. */
+const SMALL_LOSSY = 160
 /** And this long or longer: a mark smaller than that (a dot, an eye) is too few pixels to tell a polygon from a curve. */
 const POLY_LEAST = 24
 /** But a bar's outline from this long (px): long and thin, it is a rectangle however few its pixels. */
@@ -207,7 +209,7 @@ function smallPolygon(outline: Pt[], fitted: Cubic[], cornerAngle: number, lossy
   // The midpoints of a pixel staircase's steps lie within ~0.35 px of the true edge; its corners don't.
   const pts = resample(outline.map((p, i) => mul(add(p, outline[(i + 1) % outline.length]), 0.5)), true)
   const n = pts.length
-  if (n < POLY_BAR || n > SMALL_LOOP) return null
+  if (n < POLY_BAR || n > (lossy ? SMALL_LOSSY : SMALL_LOOP)) return null
   // The two points furthest apart start the split, as both are corners of any polygon through them.
   let a = 0
   let best = -1
