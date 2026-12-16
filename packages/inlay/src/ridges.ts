@@ -83,12 +83,16 @@ const CARRIES_ON = 0.8
 const BACK = 1.5
 /** A line that still shows (CARRY of its strongest) this many pixels past an end, over the color it lies on, is a piece of one that isn't followed: not drawn. */
 const RUNS_ON = 6
+/** But a line this long (px)… */
+const RUNS_LONG = 40
+/** …is drawn on to where it stops, if that is within this many px. */
+const RUNS_TO = 40
 /** A line is at least this long, in source pixels: without loss, and in a JPEG. */
 const LONG = [5, 9]
 /** This share of its profiles are at least half its mean strength. */
 const STEADY = 0.75
 /** Its middle wanders by no more than this (px, mean second difference): noise in step by chance does. */
-const WANDER = [0.45, 0.6]
+const WANDER = [0.45, 0.75]
 /** It differs from what it lies on by at least this at 1 px wide (OKLab): without loss, and in a JPEG. */
 const SHOWS = [0.02, 0.035]
 /** A palette color is the line's when the integral lies within this of the way to it (sine)… */
@@ -625,15 +629,24 @@ export function* thinLineSteps(labels: Int32Array, rgba: ArrayLike<number>, w: n
     // A stretch of a line that shows on past either end, over the same color, is a piece of something the
     // profiles can't follow (an outline between two shades): drawn, it is dashes.
     const unitS = [S[0] / size, S[1] / size, S[2] / size]
-    for (const [end, from] of [
-      [pts[0], pts[Math.min(4, pts.length - 1)]],
-      [pts[pts.length - 1], pts[Math.max(0, pts.length - 5)]],
-    ]) {
+    // But a long straight line that carries on straight, and then stops, is one line the profiles lost near its end
+    // (a JPEG's faint rule along a laptop's front): it is drawn on to where it stops, up to RUNS_TO px.
+    const longStraight = length >= RUNS_LONG * scale
+    for (const [first, end, from] of [
+      [true, pts[0], pts[Math.min(4, pts.length - 1)]],
+      [false, pts[pts.length - 1], pts[Math.max(0, pts.length - 5)]],
+    ] as const) {
       const far = hypot2(end.x - from.x, end.y - from.y) || 1
       const dir = { x: (end.x - from.x) / far, y: (end.y - from.y) / far }
       let on = 0
-      for (let t = 2; t < 2 + RUNS_ON && shows(end.x + t * dir.x, end.y + t * dir.y, dir, B, unitS, CARRY * top, l) === 1; t++) on++
-      if (on === RUNS_ON) return null
+      const most = longStraight ? RUNS_TO * scale : RUNS_ON
+      for (let t = 2; t < 2 + most && shows(end.x + t * dir.x, end.y + t * dir.y, dir, B, unitS, CARRY * top, l) === 1; t++) on++
+      if (on === most || (!longStraight && on === RUNS_ON)) return null
+      if (on >= RUNS_ON) {
+        const more = Array.from({ length: on + 1 }, (_, k) => ({ x: end.x + (k + 1) * dir.x, y: end.y + (k + 1) * dir.y }))
+        if (first) pts.unshift(...more.reverse())
+        else pts.push(...more)
+      }
     }
     // A line the labels draw is theirs.
     if (own >= DRAWN * m) return null
