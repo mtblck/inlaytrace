@@ -77,6 +77,8 @@ export function* peakPaletteSteps(
   const picked: { lab: Rgb; rgb: Rgb }[] = []
   const later: typeof sorted = []
   const small: typeof sorted = []
+  // Blends of two picked colors, left out as edges: a thin outline may be one only by its color (see apartBlends).
+  const aside: typeof sorted = []
   for (const it of sorted) {
     // A colour that waits keeps its place under the cap: thin mid-grey rules, a blend of black and white, aren't crowded out by smaller colours.
     // Except by a solid fill, which takes the place of the last one waiting: enlarged 2×, a poster's
@@ -110,7 +112,10 @@ export function* peakPaletteSteps(
     // neighbours, were dropped as edges and traced as the colours around them.
     const edge = (share < minShare || (flat !== null && share < EDGE_SHARE && flatAt(it) < EDGE_FLAT * it.weight)) && !(solid && it.solidWeight >= EDGE_SOLID * it.weight && standsApart(it.rgb, picked))
     const blend = isBlend(it.rgb, it.lab, picked, minDistance)
-    if (edge && blend) continue
+    if (edge && blend) {
+      if (width && share >= minDetail) aside.push(it)
+      continue
+    }
     // A blend with little solid inside waits until the walk is done, so it
     // can't shut out a real fill near it: enlarged 2×, a poster's anti-aliased
     // white-to-blue rain was heavier than the girl's skin, 0.06 away, and her
@@ -138,6 +143,9 @@ export function* peakPaletteSteps(
     picked.push(...(yield* closeFills(flat, opaque, picked, maxColors - picked.length, minDistance / 2, SMALL_SHARE, minDistance / 2, true)))
   yield
   if (flat && picked.length < maxColors) picked.push(...flatTints(flat, opaque, picked, maxColors - picked.length, minTint, minFlat))
+  // Then outlines in a color that only looks like a blend: see apartBlends.
+  if (flat && width && aside.length && picked.length < maxColors && flat.total >= FLAT_ART * inner)
+    picked.push(...apartBlends(rgba, width, reach, aside, picked, maxColors - picked.length, minDistance))
   // Last, in flat art, small solid colors of their own, judged against every color picked by now.
   if (flat && flat.total >= FLAT_ART * inner)
     for (const it of small) {
@@ -145,6 +153,71 @@ export function* peakPaletteSteps(
       if (picked.every((p) => distance(p.lab, it.lab) >= minDistance) && standsApart(it.rgb, picked) && !isBlend(it.rgb, it.lab, picked, minDistance)) picked.push({ lab: it.lab, rgb: it.rgb })
     }
   return picked.map((p) => toHex(p.rgb))
+}
+
+/**
+ * A thin outline's color can lie on the way between two of the picked colors (a blue-gray rule is about halfway
+ * from navy to a pale gray) and was left out as their anti-aliased edge, so the outline was traced in the colors
+ * around it, or not at all (a cloud drawn in green on white with a 1.5 px blue-gray outline). But a blend is where
+ * its two colors meet: here a color left out that way is picked, while there is room, when under APART_BESIDE of
+ * its pixels have both colors it is a blend of (by the color each pixel is nearest, but its own) within two pixels
+ * (`reach` at a time) of them. At most APART_TRIED
+ * are measured, heaviest first. On that cloud, the outline's color had 6–12% of its pixels beside navy and the
+ * case's gray; an anti-aliased edge has nearly all of them.
+ */
+function apartBlends(rgba: ArrayLike<number>, w: number, reach: number, aside: { rgb: Rgb; lab: Rgb }[], picked: { lab: Rgb; rgb: Rgb }[], room: number, minDistance: number) {
+  const n = rgba.length >> 2
+  const h = Math.floor(n / w)
+  const labs = new Float32Array(n * 3)
+  for (let i = 0; i < n; i++) oklabInto(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2], labs, i * 3)
+  const near = (i: number, lab: Rgb) => hypot3(labs[i * 3] - lab[0], labs[i * 3 + 1] - lab[1], labs[i * 3 + 2] - lab[2]) < minDistance / 2
+  // Each pixel's nearest picked color: a blend's two colors, noisy or not, are each nearest to themselves.
+  const nearest = new Int8Array(n)
+  for (let i = 0; i < n; i++) {
+    let best = Infinity
+    for (let k = 0; k < picked.length; k++) {
+      const q = picked[k].lab
+      const d = hypot3(labs[i * 3] - q[0], labs[i * 3 + 1] - q[1], labs[i * 3 + 2] - q[2])
+      if (d < best) (best = d), (nearest[i] = k)
+    }
+  }
+  const r = 2 * reach
+  const out: { lab: Rgb; rgb: Rgb }[] = []
+  for (const it of aside.slice(0, APART_TRIED)) {
+    if (out.length >= room) break
+    if (![...picked, ...out].every((p) => distance(p.lab, it.lab) >= minDistance) || !standsApart(it.rgb, [...picked, ...out])) continue
+    const pairs = blendPairs(it.rgb, it.lab, picked, minDistance)
+    let own = 0
+    const beside = new Int32Array(pairs.length)
+    for (let y = r; y < h - r; y++)
+      for (let x = r; x < w - r; x++) {
+        const i = y * w + x
+        if (!near(i, it.lab)) continue
+        own++
+        const seen = new Uint8Array(picked.length)
+        for (let dy = -r; dy <= r; dy++)
+          for (let dx = -r; dx <= r; dx++) {
+            const j = i + dy * w + dx
+            if (!near(j, it.lab)) seen[nearest[j]] = 1
+          }
+        pairs.forEach(([a, b], k) => {
+          if (seen[a] && seen[b]) beside[k]++
+        })
+      }
+    if (own && beside.every((c) => c < APART_BESIDE * own)) out.push({ lab: it.lab, rgb: it.rgb })
+  }
+  return out
+}
+/** See apartBlends. */
+const APART_BESIDE = 0.3
+const APART_TRIED = 4
+
+/** The pairs of picked colors (indexes) that `rgb` is a blend of, as `isBlend` judges one. */
+function blendPairs(rgb: Rgb, lab: Rgb, picked: { rgb: Rgb }[], tolerance: number) {
+  const pairs: [number, number][] = []
+  for (let i = 0; i < picked.length; i++)
+    for (let j = i + 1; j < picked.length; j++) if (isBlend(rgb, lab, [picked[i], picked[j]], tolerance)) pairs.push([i, j])
+  return pairs
 }
 
 /**
