@@ -162,10 +162,10 @@ const POLY_ROUND = 0.75
 const POLY_REACH = 0.45
 
 /**
- * The rectangle a small bar's outline (step midpoints) stands for: along its main axis (of the points' spread),
- * as long as the points reach along it, and as wide as its area over that length. Null if it is not long.
+ * The rectangle a small bar's outline stands for: along its main axis (of the points' spread),
+ * as long as the points reach along it, and as wide as `area` (the region's) over that length. Null if it is not long.
  */
-function rotatedBar(pts: Pt[]): Pt[] | null {
+function rotatedBar(pts: Pt[], area: number): Pt[] | null {
   const n = pts.length
   let cx = 0
   let cy = 0
@@ -191,7 +191,7 @@ function rotatedBar(pts: Pt[]): Pt[] | null {
     hi = Math.max(hi, t)
   }
   const length = hi - lo
-  const width = Math.abs(loopArea(pts)) / length
+  const width = area / length
   if (length < POLY_LONG * width) return null
   const mid = (lo + hi) / 2
   const at = (s: number, t: number) => ({ x: cx + u.x * (mid + s * length / 2) + v.x * t * width / 2, y: cy + u.y * (mid + s * length / 2) + v.y * t * width / 2 })
@@ -227,7 +227,7 @@ function smallPolygon(outline: Pt[], fitted: Cubic[], cornerAngle: number, lossy
   if (best * best >= POLY_LONG * Math.abs(loopArea(pts))) {
     // A bar (a port light, a dash) has ends too short for their corners to be found: the rectangle along its length
     // that has its area and length.
-    const bar = rotatedBar(pts)
+    const bar = rotatedBar(pts, Math.abs(loopArea(outline)))
     const shape = bar && rounded(bar, pts)
     const apart = apartFrom(outline)
     // Saved without loss, a bar's outline is the drawing's own: the rectangle has to fit it better (an eyebrow is curved).
