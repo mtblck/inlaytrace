@@ -35,6 +35,8 @@ export type CutProps = { eraserWidth: number; onEraserWidth: (w: number) => void
 type Props = {
   /** The Fill tool's colour and messages (components/Shapes.tsx), shown while it's the tool. */
   fillFields?: ReactNode
+  /** The Gradient tool's fields (components/Gradient.tsx). */
+  gradientFields?: ReactNode
   draw?: DrawProps
   cut?: CutProps
   /** The rail's tool (components/Workspace.tsx); the panel shows its properties. */
@@ -180,6 +182,7 @@ export function EditPanel(p: Props) {
       )}
 
       {p.tool === 'fill' && p.fillFields}
+      {p.tool === 'gradient' && p.gradientFields}
       {(p.tool === 'pen' || p.tool === 'shape') && p.draw && <DrawFields tool={p.tool} {...p.draw} />}
       {(p.tool === 'erase' || p.tool === 'knife') && p.cut && <CutFields tool={p.tool} {...p.cut} />}
 

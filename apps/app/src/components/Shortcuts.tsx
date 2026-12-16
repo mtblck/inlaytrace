@@ -53,6 +53,7 @@ export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row
       { keys: ['M'], does: 'Mirror' },
       { keys: ['F'], does: 'Fix in image: open Clean up zoomed on the selected shapes' },
       { keys: ['K'], does: 'Fill: fill a shape, or the area between shapes, with a color' },
+      { keys: ['G'], does: 'Gradient: drag across a selected shape to set where its gradient starts and stops' },
       { keys: ['Tab', '← ↑ → ↓', 'Enter'], does: 'Fill or pick by keyboard: focus the image, move the crosshair, fill (or pick) under it' },
       { keys: ['P'], does: 'Pen: click for corners, drag for curves, click the first node to close' },
       { keys: ['Enter', 'Esc'], does: 'Pen: end an open path as a line' },

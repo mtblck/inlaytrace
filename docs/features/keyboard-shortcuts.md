@@ -42,6 +42,7 @@ mode switches to Edit mode.
 | M | Mirror |
 | F | Fix in image: open Clean up zoomed on the selected shapes |
 | K | Fill: fill a shape, or the area between shapes, with a color |
+| G | Gradient: drag across a selected shape to set where its gradient starts and stops |
 | Tab, arrows, Enter | Fill or pick without a pointer: with Fill or the eyedropper on, Tab to the image, move the crosshair (⇧ for bigger steps), Enter fills or picks under it |
 | P | Pen: click for corners, drag for curves, click the first node to close |
 | Enter or Esc | Pen: end an open path as a line |

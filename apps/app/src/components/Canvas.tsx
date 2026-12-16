@@ -13,7 +13,7 @@ import { RULER_PX, type Guide } from '../lib/rulers'
 import { Rulers } from './Rulers'
 
 export type ViewMode = 'split' | 'difference' | 'vector'
-export type Tool = 'select' | 'nodes' | 'mirror' | 'fill' | 'pen' | 'shape' | 'erase' | 'knife'
+export type Tool = 'select' | 'nodes' | 'mirror' | 'fill' | 'gradient' | 'pen' | 'shape' | 'erase' | 'knife'
 /** How a click or marquee combines with the current selection: Shift adds (or toggles), Alt removes. */
 export type SelectMode = 'set' | 'add' | 'toggle' | 'subtract'
 export type Overlays = { paths: boolean; pathColor: string; nodes: boolean; nodeColor: string }
@@ -47,6 +47,11 @@ type Props = {
   selectedNodes: NodeRef[]
   axis: Axis | null
   onSelect: (id: string | null, mode?: SelectMode) => void
+  /**
+   * The Gradient tool: the selection's gradient line (`a` to `b`, SVG units; null
+   * when it has none yet), and a drag that sets it. `onDone` ends a drag (one undo step).
+   */
+  gradient?: { line: { a: Pt; b: Pt } | null; radial: boolean; onLine: (a: Pt, b: Pt) => void; onDone: () => void }
   onSelectNodes: (refs: NodeRef[], mode: SelectMode) => void
   /** A finished marquee, in SVG units: picking shapes it touches, or with ⌘/Ctrl held only those wholly inside. */
   onMarquee: (rect: Box, mode: SelectMode, how: MarqueeHow) => void
@@ -211,6 +216,7 @@ export function Canvas(props: Props) {
     if (!(at instanceof Element)) return false
     if ((tool === 'pen' || tool === 'shape' || tool === 'erase' || tool === 'knife') && props.draw && !props.picking) return true
     if (props.picking || tool === 'fill') return false
+    if (tool === 'gradient') return true
     if (at.closest('[role="slider"], [data-overlay="axis"]')) return true
     if (tool === 'select') return !!at.closest('[data-rotate-handle], [data-box-handle]') || selectedSet.has((at as SVGElement).dataset?.pathId ?? '')
     if (tool === 'nodes') return !!at.closest('[data-selected]') && !at.hasAttribute('data-outline-hit')
@@ -509,6 +515,8 @@ export function Canvas(props: Props) {
     return { x: p.x, y: p.y }
   }, [])
 
+  /** The Gradient tool's drag: which end of the line follows the pointer, and where the other end stays. `fresh`: a new line, not a handle. */
+  const gradientDrag = useRef<{ end: 'a' | 'b'; other: Pt; from: { x: number; y: number }; moved: boolean; fresh: boolean } | null>(null)
   const selectedSet = useMemo(() => new Set(props.selectedIds), [props.selectedIds])
   const selectedPaths = useMemo(() => props.paths.filter((p) => selectedSet.has(p.id)), [props.paths, selectedSet])
   // The Nodes tool edits one shape at a time.
@@ -947,6 +955,68 @@ export function Canvas(props: Props) {
               {!box && selectedPaths.length > 0 && (
                 <g data-selection-outline={selectedPaths.length} pointerEvents="none">
                   {selectedPaths.map((p) => (p === selected ? null : <SelectedOutline key={p.id} d={p.d} />))}
+                </g>
+              )}
+
+              {tool === 'gradient' && props.gradient && !props.picking && (
+                <g
+                  data-gradient-layer=""
+                  style={{ touchAction: 'none' }}
+                  onPointerMove={(e) => {
+                    const d = gradientDrag.current
+                    const at = toSvg(e)
+                    if (!d || !at) return
+                    if (!d.moved && Math.hypot(e.clientX - d.from.x, e.clientY - d.from.y) < 3) return
+                    d.moved = true
+                    if (d.end === 'b') props.gradient!.onLine(d.other, at)
+                    else props.gradient!.onLine(at, d.other)
+                  }}
+                  onPointerUp={(e) => {
+                    const d = gradientDrag.current
+                    gradientDrag.current = null
+                    if (!d) return
+                    if (d.moved) return props.gradient!.onDone()
+                    // A click, not a drag: select the shape under it (or nothing).
+                    if (!d.fresh) return
+                    const hit = document.elementsFromPoint(e.clientX, e.clientY).find((el) => (el as SVGElement).dataset?.pathId) as SVGElement | undefined
+                    props.onSelect(hit?.dataset.pathId ?? null, e.shiftKey ? 'toggle' : 'set')
+                  }}
+                  onPointerCancel={() => (gradientDrag.current = null)}
+                >
+                  {/* The whole canvas: a drag anywhere draws the gradient's line. */}
+                  <rect
+                    x={-1e5}
+                    y={-1e5}
+                    width={2e5}
+                    height={2e5}
+                    fill="transparent"
+                    style={{ cursor: 'crosshair', pointerEvents: 'all' }}
+                    onPointerDown={(e) => {
+                      const at = toSvg(e)
+                      if (!at || e.button !== 0) return
+                      e.currentTarget.setPointerCapture(e.pointerId)
+                      gradientDrag.current = { end: 'b', other: at, from: { x: e.clientX, y: e.clientY }, moved: false, fresh: true }
+                    }}
+                  />
+                  {props.gradient.line &&
+                    (() => {
+                      const { a, b } = props.gradient.line
+                      const grab = (end: 'a' | 'b') => (e: RPointerEvent<SVGCircleElement>) => {
+                        e.stopPropagation()
+                        e.currentTarget.setPointerCapture(e.pointerId)
+                        gradientDrag.current = { end, other: end === 'a' ? b : a, from: { x: e.clientX, y: e.clientY }, moved: false, fresh: false }
+                      }
+                      return (
+                        <g data-gradient-line={props.gradient.radial ? 'radial' : 'linear'}>
+                          {props.gradient.radial && <circle cx={a.x} cy={a.y} r={Math.hypot(b.x - a.x, b.y - a.y)} fill="none" stroke="rgb(0 0 0 / 0.6)" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" pointerEvents="none" />}
+                          <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="rgb(0 0 0 / 0.6)" strokeWidth={4} strokeLinecap="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                          <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#ffffff" strokeWidth={2} strokeLinecap="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                          {/* The start is hollow, the end solid: which way it runs at a glance. */}
+                          <circle cx={a.x} cy={a.y} r={7 * unit} fill="#ffffff" stroke="#16201c" strokeWidth={2} vectorEffect="non-scaling-stroke" style={{ cursor: 'move', pointerEvents: 'all' }} data-gradient-handle="a" onPointerDown={grab('a')} />
+                          <circle cx={b.x} cy={b.y} r={7 * unit} fill="#16201c" stroke="#ffffff" strokeWidth={2} vectorEffect="non-scaling-stroke" style={{ cursor: 'move', pointerEvents: 'all' }} data-gradient-handle="b" onPointerDown={grab('b')} />
+                        </g>
+                      )
+                    })()}
                 </g>
               )}
 

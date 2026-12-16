@@ -803,7 +803,7 @@ const rail = page.locator('[data-rail]')
   const st = await page.locator('[data-stage]').boundingBox()
   check(r && st && Math.abs(st.x - (r.x + r.width)) < 1, `the canvas starts where the docked rail ends (${r && r.x + r.width} vs ${st && st.x})`)
 }
-check((await rail.getByRole('radio').count()) === 8 && (await rail.getByRole('button', { name: 'Undo' }).count()) === 0, 'Edit mode shows the tool rail: Select, Node select, Mirror, Fill, Pen, Shape, Eraser and Knife')
+check((await rail.getByRole('radio').count()) === 9 && (await rail.getByRole('button', { name: 'Undo' }).count()) === 0, 'Edit mode shows the tool rail: Select, Node select, Mirror, Fill, Gradient, Pen, Shape, Eraser and Knife')
 {
   // The rail shows icons, or icons with names; the tools keep their names either way.
   const slim = (await rail.boundingBox()).width
@@ -1739,6 +1739,52 @@ if (process.env.FIXTURE) {
   await ly.close()
 }
 
+// ---- Gradient tool: add one, draw its line, add a stop, go radial ----
+{
+  const gp = await newPage({ width: 1440, height: 900 })
+  await gp.goto(url)
+  const file = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#eeeeee"/><rect id="Card" x="40" y="40" width="120" height="120" fill="#203b4e"/></svg>`
+  await gp.locator('input[type=file]').setInputFiles({ name: 'card.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
+  await gp.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await gp.keyboard.press('g')
+  const sheet = await gp.locator('svg[aria-label="Traced SVG"]').boundingBox()
+  const at = (x, y) => [sheet.x + (sheet.width * x) / 200, sheet.y + (sheet.height * y) / 200]
+  // The middle of the card: left of the panel, which lies over the drawing's right side.
+  await gp.mouse.click(...at(70, 100))
+  await openRow(gp, 'tool')
+  const fields = gp.locator('[data-gradient-fields]')
+  await fields.locator('[data-gradient-add]').click()
+  check((await gp.locator('[data-gradient-handle]').count()) === 2 && (await fields.locator('[data-gradient-stop]').count()) === 2, 'Add a gradient gives the shape one, with its line on the drawing and two stops')
+  let out = await exportSvg(gp)
+  check(/<linearGradient[^>]*x1="40"[^>]*x2="160"/.test(out) && /fill="url\(#/.test(out), 'it exports as a linear gradient across the shape')
+  // Drag down the card: the line follows, as one undo step.
+  await gp.mouse.move(...at(60, 50))
+  await gp.mouse.down()
+  await gp.mouse.move(...at(60, 100), { steps: 4 })
+  await gp.mouse.move(...at(60, 150), { steps: 4 })
+  await gp.mouse.up()
+  out = await exportSvg(gp)
+  const line = /<linearGradient[^>]*>/.exec(out)?.[0] ?? ''
+  const num = (k) => Number(new RegExp(` ${k}="([-\\d.]+)"`).exec(line)?.[1])
+  check(Math.abs(num('y1') - 50) < 2 && Math.abs(num('y2') - 150) < 2 && Math.abs(num('x1') - num('x2')) < 1, `a drag on the drawing sets where the gradient runs (${line})`)
+  // A click on the bar adds a stop; Radial keeps the stops.
+  const bar = await fields.locator('[data-gradient-bar]').boundingBox()
+  await gp.mouse.click(bar.x + bar.width / 2, bar.y + bar.height / 2)
+  check((await fields.locator('[data-gradient-stop]').count()) === 3, 'a click on the bar adds a stop')
+  await fields.getByRole('radio', { name: 'Radial', exact: true }).click()
+  out = await exportSvg(gp)
+  check(/<radialGradient/.test(out) && (out.match(/<stop /g) ?? []).length === 3, 'Radial keeps the three stops')
+  await gp.keyboard.press(`${MOD}+z`)
+  await gp.keyboard.press(`${MOD}+z`)
+  await gp.keyboard.press(`${MOD}+z`)
+  out = await exportSvg(gp)
+  check(/<linearGradient[^>]*x1="40"[^>]*x2="160"/.test(out), 'the drag undoes as one step')
+  await openRow(gp, 'tool')
+  await fields.locator('[data-gradient-remove]').click()
+  check(!/Gradient/.test(await exportSvg(gp)), 'Remove gradient leaves the shape flat')
+  await gp.close()
+}
+
 // ---- Shapes list, hide and lock, fill and stroke (#209), on a 2,500-shape drawing ----
 {
   const sp = await newPage({ width: 1440, height: 900 })
@@ -2293,7 +2339,7 @@ await mobile.getByRole('menuitemradio', { name: /Edit/ }).click()
 check((await dock.getAttribute('data-dock')) === 'edit', 'the Modes button switches to Edit')
 check((await dock.locator('[data-dock-slot]').allInnerTexts()).map((t) => t.trim()).join() === 'Select,Nodes,Combine,Draw', `Edit's dock has Select, Nodes, Combine and Draw (${(await dock.locator('[data-dock-slot]').allInnerTexts()).join()})`)
 await dock.locator('[data-dock-slot=draw]').click()
-check((await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio').allInnerTexts()).join() === 'Pen,Shape,Fill,Eraser,Knife', 'tapping Draw lists its tools')
+check((await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio').allInnerTexts()).join() === 'Pen,Shape,Fill,Gradient,Eraser,Knife', 'tapping Draw lists its tools')
 await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio', { name: 'Shape' }).click()
 check(
   (await mobile.locator('[data-dock-choice=shape]').getByRole('menuitemradio').allInnerTexts()).join() === 'Rectangle,Ellipse,Polygon,Line',

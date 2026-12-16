@@ -16,7 +16,7 @@ import { addColors, nearestColor, OWN_COLORS } from './lib/colors'
 import { swatchColors, swatchFile, type SwatchFormat } from './lib/swatches'
 import type { OutsideChoice } from './lib/svgImport'
 import { ACCEPTED, BLURRY, blurPixels, canTraceFiner, colourAt, hasColor, hasDarkBackground, loadSource, looksLikePhoto, pixelsOf, UPSCALE_BELOW, type Pixels, type Source } from './lib/image'
-import { formatBytes, normalizeHex, parseTrace, statsOf, withText, type Trace } from './lib/svg'
+import { checkGradient, formatBytes, meanOf, normalizeHex, parseTrace, statsOf, withText, type Gradient, type Trace } from './lib/svg'
 import {
   buildSvg,
   deletePath,
@@ -44,6 +44,7 @@ import {
   reserveIds,
   restoreInk,
   shownFill,
+  ownFill,
   visiblePaths,
   type Doc,
   type Edits,
@@ -52,6 +53,8 @@ import { push, redo, startHistory, undo, type History } from './lib/history'
 import { centreAxis, likelyAxis, mirrorDoc, type Axis } from './lib/mirror'
 import { booleanOp, type BooleanOp } from './lib/boolean'
 import { breakApart, breaksApart } from './lib/apart'
+import { GradientFields } from './components/Gradient'
+import { baked, defaultGradient, lineOf, withLine } from './lib/gradientEdit'
 import { BucketFields, ShapesList, StyleFields, type ShapeFlag, type StylePatch } from './components/Shapes'
 import { bucketFill } from './lib/bucket'
 import { addShape, SHAPE_DEFAULT, type ShapeKind, type ShapeSettings } from './lib/draw'
@@ -920,7 +923,7 @@ export default function App() {
   const lineTrace = useMemo(() => !!traced && hasStrokes(traced), [traced])
   // Strokes can't be mirrored or bound a fill: leave those tools if a trace turns into them.
   useEffect(() => {
-    if ((strokes && tool === 'mirror') || (lineTrace && (tool === 'fill' || tool === 'erase' || tool === 'knife'))) setTool('select')
+    if ((strokes && tool === 'mirror') || (lineTrace && (tool === 'fill' || tool === 'gradient' || tool === 'erase' || tool === 'knife'))) setTool('select')
   }, [strokes, lineTrace, tool])
 
   // Shapes that no longer exist (re-trace, undo past their creation), or are
@@ -1230,6 +1233,43 @@ export default function App() {
     const ids = new Set(selectedIds)
     editDoc((d) => ({ ...d, paths: d.paths.map((p) => (ids.has(p.id) ? stylePath(p, patch, edits.inks) : p)) }), key)
   }
+  /**
+   * The Gradient tool. It works on the selected filled shapes: each one's own
+   * gradient (its matrix folded in), or a first one made from its color. A
+   * shape's `fill` follows as the gradient's average, the ink it is listed under.
+   */
+  const fillable = useMemo(() => selectedPaths.filter((p) => !p.stroke), [selectedPaths])
+  const selectionGradient = useMemo(() => (fillable[0]?.gradient ? baked(fillable[0].gradient) : null), [fillable])
+  const changeGradient = (f: (g: Gradient) => Gradient, key: string) => {
+    const ids = new Set(selectedIds)
+    editDoc(
+      (d) => ({
+        ...d,
+        paths: d.paths.map((p) => {
+          if (!ids.has(p.id) || p.stroke) return p
+          const box = pathBounds(p.d)
+          const base = p.gradient ? baked(p.gradient) : box ? defaultGradient(box, p.fill) : null
+          const gradient = base ? checkGradient(f(base)) : null
+          return gradient ? { ...p, gradient, fill: ownFill(meanOf(gradient), edits.inks) } : p
+        }),
+      }),
+      key,
+    )
+  }
+  const removeGradient = () => {
+    const ids = new Set(selectedIds)
+    editDoc((d) => ({
+      ...d,
+      paths: d.paths.map((p) => {
+        if (!ids.has(p.id) || !p.gradient) return p
+        const { gradient: _, ...flat } = p
+        return flat
+      }),
+    }))
+  }
+  // A drag on the canvas is one undo step: its moves share a key until it ends.
+  const gradientSeq = useRef(0)
+  const gradientLine = useMemo(() => (selectionGradient ? lineOf(selectionGradient) : null), [selectionGradient])
   /** Group, ungroup and paint order: shape edits on the selection, each one undo step. */
   const groupSelection = () => selectedIds.length > 1 && editDoc((d) => groupPaths(d, selectedIds))
   const ungroupSelection = () => selectedIds.length && editDoc((d) => ungroupPaths(d, selectedIds))
@@ -1646,9 +1686,9 @@ export default function App() {
       } else if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
         e.preventDefault()
         setShortcutsOpen(true)
-      } else if (hasDoc && !e.shiftKey && (key === 'v' || key === 'a' || key === 'm' || key === 'k' || key === 'p' || key === 'u' || key === 'e' || key === 'c')) {
-        if (!(key === 'm' && strokes) && !(lineTrace && (key === 'k' || key === 'e' || key === 'c')))
-          chooseTool(({ v: 'select', a: 'nodes', m: 'mirror', k: 'fill', p: 'pen', u: 'shape', e: 'erase', c: 'knife' } as const)[key])
+      } else if (hasDoc && !e.shiftKey && (key === 'v' || key === 'a' || key === 'm' || key === 'k' || key === 'g' || key === 'p' || key === 'u' || key === 'e' || key === 'c')) {
+        if (!(key === 'm' && strokes) && !(lineTrace && (key === 'k' || key === 'g' || key === 'e' || key === 'c')))
+          chooseTool(({ v: 'select', a: 'nodes', m: 'mirror', k: 'fill', g: 'gradient', p: 'pen', u: 'shape', e: 'erase', c: 'knife' } as const)[key])
         setWorkMode('edit')
         startEditing()
       }
@@ -2014,7 +2054,7 @@ export default function App() {
             },
           },
           // Draw keeps its name and lists its five tools on the first tap: none of them is the obvious one to pick.
-          { ...withChoice(toolSlot('draw', 'Draw', DOCK_ICON.draw, editTools, ['pen', 'shape', 'fill', 'erase', 'knife'], tool, chooseTool), 'shape', shapeChoice), label: 'Draw', listFirst: true },
+          { ...withChoice(toolSlot('draw', 'Draw', DOCK_ICON.draw, editTools, ['pen', 'shape', 'fill', 'gradient', 'erase', 'knife'], tool, chooseTool), 'shape', shapeChoice), label: 'Draw', listFirst: true },
         ]
       : workMode === 'clean'
         ? [
@@ -2579,6 +2619,12 @@ export default function App() {
                     picking={!!picking}
                     onPick={onPick}
                     view={wide && viewMode && viewTool !== 'pick' ? viewTool : null}
+                    gradient={{
+                      line: gradientLine,
+                      radial: selectionGradient?.type === 'radial',
+                      onLine: (a, b) => changeGradient((g) => withLine(g, a, b), `gradient-line-${gradientSeq.current}`),
+                      onDone: () => gradientSeq.current++,
+                    }}
                     onFill={(at) => void fillAt(at)}
                     onAxis={moveAxis}
                     draw={{ shape, colour: fillColour, strokeWidth: drawStroke, onDrawn, eraserWidth, onErase, onKnife, penCommand, onPenNodes: setPenNodes }}
@@ -2783,6 +2829,7 @@ export default function App() {
               <EditPanel
                 tool={tool}
                 fillFields={<BucketFields colour={fillColour} onColour={setFillColour} inks={shownInks} busy={filling} error={fillError} />}
+                gradientFields={<GradientFields gradient={selectionGradient} shapes={fillable.length} onChange={changeGradient} onAdd={() => changeGradient((g) => g, 'gradient-add')} onRemove={removeGradient} />}
                 draw={{
                   shape,
                   onShape: setShape,
@@ -3154,6 +3201,7 @@ const EDIT_HINT: Record<Tool, string> = {
   nodes: 'Click a shape to show its nodes, then drag a node or its handles.',
   mirror: 'Drag the axis, then mirror one side onto the other.',
   fill: 'Click a shape, or a gap between shapes, to fill it with the color in hand.',
+  gradient: 'Click a shape, then drag across it to set where its gradient starts and stops.',
   pen: 'Click for corners, drag for curves. Click the first node to close the shape.',
   shape: 'Drag to draw. Shift keeps it square, round or at 45°.',
   erase: 'Drag over shapes to rub them out.',
