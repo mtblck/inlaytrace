@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest'
+import { joinTapers } from './tapers'
+import { fitChain, type Cubic } from './fit'
+import type { Rgb } from './palette'
+
+const W = 60
+const H = 40
+const GROUND: Rgb = [190, 192, 200]
+const INK: Rgb = [4, 4, 6]
+
+/** A picture and its labels, painted pixel by pixel: `at` gives each pixel's color and label. */
+function picture(at: (x: number, y: number) => { rgb: Rgb; label: number }) {
+  const rgba = new Uint8ClampedArray(W * H * 4)
+  const labels = new Int32Array(W * H)
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const p = at(x, y)
+      rgba.set([...p.rgb, 255], (y * W + x) * 4)
+      labels[y * W + x] = p.label
+    }
+  return { rgba, labels }
+}
+const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+
+/**
+ * A wedge of ink along row 20: 9 px tall at x = 5, narrowing to 1 px by x = 30, then one pixel tall and fading
+ * out to x = `to`. Where it fades (`dim` of the way back to the ground) the palette called it `as`.
+ */
+const wedge = (to: number, dim: number, as: number, gap?: [number, number]) =>
+  picture((x, y) => {
+    const half = x < 5 ? -1 : x <= 30 ? Math.round(((30 - x) / 25) * 4) : x <= to ? 0 : -1
+    if (Math.abs(y - 20) > half) return { rgb: GROUND, label: 0 }
+    const faded = x > 30 || (gap && x >= gap[0] && x <= gap[1])
+    return faded ? { rgb: mix(INK, GROUND, dim), label: as } : { rgb: INK, label: 1 }
+  })
+
+describe('joinTapers', () => {
+  const rgbs = [GROUND, INK, [96, 104, 120] as Rgb]
+
+  it("follows a taper's fading pixels out to its point", () => {
+    const { rgba, labels } = wedge(36, 0.45, 0)
+    expect(joinTapers(labels, W, H, rgba, rgbs)).toBe(true)
+    for (let x = 31; x <= 36; x++) expect(labels[20 * W + x]).toBe(1)
+    // And no further, nor any wider.
+    expect(labels[20 * W + 38]).toBe(0)
+    expect(labels[19 * W + 34]).toBe(0)
+  })
+
+  it('joins a taper across the pixels where it dimmed into another shade', () => {
+    // Its last stretch, x 31 to 36, is ink again past a dim gap the palette gave a slate.
+    const { rgba, labels } = picture((x, y) => {
+      const half = x < 5 ? -1 : x <= 26 ? Math.round(((30 - x) / 25) * 4) : x <= 36 ? 0 : -1
+      if (Math.abs(y - 20) > half) return { rgb: GROUND, label: 0 }
+      return x >= 27 && x <= 29 ? { rgb: mix(INK, GROUND, 0.5), label: 2 } : { rgb: INK, label: 1 }
+    })
+    expect(joinTapers(labels, W, H, rgba, rgbs)).toBe(true)
+    for (let x = 20; x <= 36; x++) expect(labels[20 * W + x]).toBe(1)
+  })
+
+  it('leaves the gray gap between two dark shapes alone', () => {
+    // Two keys a pixel apart; the gap's blur left dashes of a mid shade along it.
+    const key: Rgb = [44, 58, 102]
+    const mid: Rgb = [132, 157, 162]
+    const { rgba, labels } = picture((x, y) => {
+      if (y < 8 || y > 32 || x < 6 || x > 54) return { rgb: GROUND, label: 0 }
+      if (y === 20) return x % 5 < 2 ? { rgb: mid, label: 2 } : { rgb: mix(mid, GROUND, 0.4), label: 0 }
+      return { rgb: key, label: 1 }
+    })
+    const before = labels.slice()
+    expect(joinTapers(labels, W, H, rgba, [GROUND, key, mid])).toBe(false)
+    expect([...labels]).toEqual([...before])
+  })
+
+  it('does not take a stripe of another color for the taper of a brighter one', () => {
+    // A blue stripe between black and navy, with a few cyan pixels at its end: the stripe is nearer cyan than
+    // either side, all the way along.
+    const blue: Rgb = [8, 130, 240]
+    const cyan: Rgb = [30, 210, 250]
+    const navy: Rgb = [28, 66, 120]
+    const { rgba, labels } = picture((x, y) => {
+      if (y < 19) return { rgb: INK, label: 1 }
+      if (y > 21) return { rgb: navy, label: 3 }
+      return x >= 50 ? { rgb: cyan, label: 2 } : { rgb: blue, label: 0 }
+    })
+    const before = labels.slice()
+    joinTapers(labels, W, H, rgba, [blue, INK, cyan, navy])
+    expect([...labels]).toEqual([...before])
+  })
+
+  it("folds a taper's last stretch, labeled a second black, into the taper", () => {
+    const { rgba, labels } = wedge(38, 0, 2)
+    expect(joinTapers(labels, W, H, rgba, [GROUND, INK, [3, 7, 16]])).toBe(true)
+    for (let x = 31; x <= 38; x++) expect(labels[20 * W + x]).toBe(1)
+  })
+})
+
+describe('a point in a JPEG', () => {
+  const far = (cubics: Cubic[], p: { x: number; y: number }) => Math.min(...cubics.flatMap((c) => [c[0], c[3]]).map((q) => Math.hypot(q.x - p.x, q.y - p.y)))
+  // A taper 6 px wide at its base, 1.2 px at its end, 22 long, closed by a round end: what a
+  // point's outline is once blur has taken its last pixels.
+  const side = Array.from({ length: 45 }, (_, i) => ({ x: i / 2, y: 3 - (i * 2.4) / 44 }))
+  const cap = Array.from({ length: 7 }, (_, i) => ({ x: 22 + 0.6 * Math.sin(((i + 1) * Math.PI) / 8), y: 0.6 * Math.cos(((i + 1) * Math.PI) / 8) }))
+  const sliver = [...side, ...cap, ...side.map((p) => ({ x: p.x, y: -p.y })).reverse()]
+  const o = { tolerance: 1, cornerAngle: 60, smoothing: 1, shapes: false, snap: false }
+
+  it('keeps a node at the tip, no further out than the pixels that were followed go', () => {
+    expect(far(fitChain(sliver, true, { ...o, lossy: true, tips: [{ x: 22, y: 0 }] }), { x: 22.6, y: 0 })).toBeLessThanOrEqual(1.5 + 1e-6)
+    // Any other sliver's point is where its sides would meet, well past the round end.
+    expect(far(fitChain(sliver, true, { ...o, lossy: true }), { x: 22.6, y: 0 })).toBeGreaterThan(2)
+    expect(far(fitChain(sliver, true, o), { x: 22.6, y: 0 })).toBeGreaterThan(2)
+  })
+})

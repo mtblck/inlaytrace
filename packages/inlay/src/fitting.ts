@@ -25,6 +25,8 @@ const GRID_STEP = 512
 
 /** The edges of a thin line that meets another shape are fitted this closely (px) at most: they are its width apart. */
 const THIN_FIT = 0.3
+/** A chain that ends within this (px, each way) of a pixel a taper was followed through ends on that taper. */
+const TIP_BY = 3
 /** A chain placed along a thin line (bands.ts) is fitted this closely (px) at most: at a looser fit the straight
  * between its two ends, which are pixel corners still, stood in for its points and the line's width went with it. */
 const BAND_FIT = 0.3
@@ -271,6 +273,8 @@ type FitInput = {
   thin: ThinLine[]
   /** The middles of hairlines drawn as strokes over the shapes. */
   tracks?: Pt[][]
+  /** The pixels a taper was followed through to its point (tapers.ts). */
+  tips?: Pt[]
   /** Flat art in palette mode, whose edges are placed between pixels. */
   clean: boolean
   /** And saved without loss. */
@@ -282,7 +286,7 @@ type FitInput = {
  * moved (`moveJunctions`, `bridgeFeet`), each chain fitted, then any two that cross fitted again until they don't
  * (uncross.ts). Pauses through `regions` from 0.7, then through `fit`.
  */
-export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, compArea, gradientOf, faintPx, thin, tracks, clean, exact }: FitInput): Generator<TraceStep, { chains: Chain[]; fits: Cubic[][] }> {
+export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, compArea, gradientOf, faintPx, thin, tracks, tips, clean, exact }: FitInput): Generator<TraceStep, { chains: Chain[]; fits: Cubic[][] }> {
   const faintRegion = new Uint8Array(compLabel.length)
   if (faintPx) for (let i = 0; i < faintPx.length; i++) if (faintPx[i] && comp[i] !== VOID) faintRegion[comp[i]] = 1
   const chains = yield* within('regions', 0.7, findChains(comp, w, h))
@@ -316,6 +320,10 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
       if (line) edgesOf.set(line, (edgesOf.get(line) ?? 0) + 1)
     }
   const under = tracks?.length ? underStrokes(tracks, w, h) : null
+  // Whether a chain ends by pixels joinTapers followed (the clean-up can carry the taper on a pixel or two): a
+  // taper run out to nothing where three colors meet.
+  const onTip = (p: Pt) => !!tips?.some((t) => Math.abs(t.x - p.x) <= TIP_BY && Math.abs(t.y - p.y) <= TIP_BY)
+  const tapers = (c: Chain) => !!tips?.length && !c.closed && (onTip(c.pts[0]) || onTip(c.pts[c.pts.length - 1]))
   for (let k = 0; k < chains.length; k++) {
     if (k % FIT_STEP === 0) yield { stage: 'regions', done: 0.8 + (0.1 * k) / chains.length }
     const c = chains[k]
@@ -335,7 +343,8 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
     }
     const edge = !o.pixels && rgbOf && flatSides(c) ? edgePoints(c, comp, w, rgba, rgbOf, ink ? 'ink' : exact ? 'exact' : 'lossy') : undefined
     // Along a line the labels draw a pixel or two wide, both its edges from one middle and width (bands.ts).
-    const along = clean && !exact && !ink && !o.pixels && rgbOf && flatSides(c) ? bandPoints(c, comp, w, h, rgba, rgbOf, edge) : null
+    // A taper followed to where it runs out narrows to nothing: one width along it would end it blunt, a stub across.
+    const along = clean && !exact && !ink && !o.pixels && rgbOf && flatSides(c) && !tapers(c) ? bandPoints(c, comp, w, h, rgba, rgbOf, edge) : null
     if (along) band.add(k)
     read.push(along ? along.pts : edge)
   }
@@ -385,8 +394,8 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
     if (o.pixels || alongFrame(c, w, h)) return staircase(c.pts, c.closed)
     if (thinOf.size && thinEdge(c, thinOf)) return fitChain(c.pts, c.closed, { ...o, tolerance: Math.min(o.tolerance, THIN_FIT), shapes: false }, fine)
     if (slimEdge(c)) return fitChain(coarse.has(k) ? fine! : c.pts, c.closed, { ...o, tolerance: Math.min(o.tolerance, THIN_FIT), shapes: false }, coarse.has(k) ? undefined : fine)
-    if (band.has(k)) return fitChain(c.pts, c.closed, { ...o, tolerance: Math.min(o.tolerance, BAND_FIT), shapes: false, lossy: true }, fine)
-    return fitChain(coarse.has(k) ? fine! : c.pts, c.closed, read[k] && !exact ? { ...o, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT), lossy: true } : { ...o, lossy: !exact }, coarse.has(k) ? undefined : fine)
+    if (band.has(k)) return fitChain(c.pts, c.closed, { ...o, tolerance: Math.min(o.tolerance, BAND_FIT), shapes: false, lossy: true, tips }, fine)
+    return fitChain(coarse.has(k) ? fine! : c.pts, c.closed, read[k] && !exact ? { ...o, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT), lossy: true, tips } : { ...o, lossy: !exact, tips }, coarse.has(k) ? undefined : fine)
   }
   const fits: Cubic[][] = []
   for (let k = 0; k < chains.length; k++) {

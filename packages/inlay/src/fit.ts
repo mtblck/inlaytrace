@@ -59,6 +59,10 @@ export type FitOptions = {
   maxRounding?: number
   /** The outline was read from an image saved with loss (a JPEG), whose blur rounds a small bar's corners. */
   lossy?: boolean
+  /** The pixels a taper was followed through to its point (tapers.ts): a corner there is held to them. */
+  tips?: Pt[]
+  /** False to leave out the corners a JPEG's points get where the outline doubles back (the fit's own retry). */
+  points?: boolean
 }
 
 /** A cubic Bézier: start, two handles, end. A straight line has handles on the chord. */
@@ -485,7 +489,7 @@ function fitOnce(points: Pt[], closed: boolean, o: FitOptions, smoothLoop: boole
 
   // An open chain's ends are junctions, already nodes: a corner within
   // MIN_GAP px of one would only add a stub segment beside it.
-  const corners = smoothLoop ? [] : findCorners(pts, closed, o.cornerAngle, o.maxRounding).filter((c) => closed || (dist(c.at, pts[0]) >= MIN_GAP && dist(c.at, pts[n - 1]) >= MIN_GAP))
+  const corners = smoothLoop ? [] : findCorners(pts, closed, o.cornerAngle, o.maxRounding, o.tips).filter((c) => closed || (dist(c.at, pts[0]) >= MIN_GAP && dist(c.at, pts[n - 1]) >= MIN_GAP))
 
   // A shape's tip a few px from a junction (a facet between two thin lines that meet just past it): too near the
   // chain's end to measure as a corner, so the chain turned back on itself inside one run, and the fit cut straight
@@ -501,6 +505,32 @@ function fitOnce(points: Pt[], closed: boolean, o: FitOptions, smoothLoop: boole
         if (t !== null && t > most) (most = t), (best = i)
       }
       if (best >= 0 && !corners.some((c) => Math.abs(c.index - best) <= 2 * TIP_REACH)) corners.push({ index: best, at: pts[best] })
+    }
+    corners.sort((a, b) => a.index - b.index)
+  }
+  // A point: where the outline runs out along a taper and straight back (a whisker's tip, a fang's), it turns
+  // right round within a few px. Too tight to measure as two straight sides meeting, it was fitted as one smooth
+  // run, and the point came out as a round knob. The sharpest sample of such a turn is a corner.
+  let pointed = false
+  if (!smoothLoop && o.lossy && o.points !== false) {
+    const sharp: number[] = []
+    for (let i = closed ? 0 : 1; i < n - (closed ? 0 : 1); i++) {
+      const t = turn(pts, closed, i, POINT_REACH) ?? 0
+      sharp.push(t >= POINT_TURN ? t : 0)
+    }
+    const off = closed ? 0 : 1
+    for (let q = 0; q < sharp.length; q++) {
+      if (!sharp[q]) continue
+      // The run of sharp samples round the point: its middle is the tip.
+      let e = q
+      while (e + 1 < sharp.length && sharp[e + 1]) e++
+      const i = off + ((q + e) >> 1)
+      q = e
+      if (!closed && (dist(pts[i], pts[0]) < MIN_GAP || dist(pts[i], pts[n - 1]) < MIN_GAP)) continue
+      const near = corners.findIndex((c) => Math.min(Math.abs(c.index - i), closed ? n - Math.abs(c.index - i) : Infinity) <= 2 * POINT_REACH)
+      if (near >= 0 || corners.some((c) => dist(c.at, pts[i]) < MIN_GAP)) continue
+      corners.push({ index: i, at: pts[i] })
+      pointed = true
     }
     corners.sort((a, b) => a.index - b.index)
   }
@@ -559,7 +589,10 @@ function fitOnce(points: Pt[], closed: boolean, o: FitOptions, smoothLoop: boole
     run[run.length - 1] = to.at
     pushAll(out, fitBetween(smooth(run, false, o.smoothing ?? SMOOTH), o.tolerance, !!fine))
   }
-  return o.snap === false ? flatten(out) : snapLines(flatten(out), closed)
+  const made = flatten(out)
+  // A point that leaves a stub beside it (the fit of a short side starts with a kink) is no gain: without it.
+  if (pointed && made.some((c) => dist(c[0], c[3]) < STUB)) return fitOnce(points, closed, { ...o, points: false }, smoothLoop, fine)
+  return o.snap === false ? made : snapLines(made, closed)
 }
 
 /** Straight runs written as exact lines, so they serialise as L, not C. */
@@ -754,7 +787,7 @@ function turn(pts: Pt[], closed: boolean, i: number, r: number) {
   return (Math.acos(Math.max(-1, Math.min(1, dot(a, b)))) * 180) / Math.PI
 }
 
-function findCorners(pts: Pt[], closed: boolean, cornerAngle: number, maxRounding = MAX_ROUNDING): Corner[] {
+function findCorners(pts: Pt[], closed: boolean, cornerAngle: number, maxRounding = MAX_ROUNDING, tips?: Pt[]): Corner[] {
   const n = pts.length
   const score = new Array<number>(n).fill(0)
   const meet: (Pt | null)[] = new Array(n).fill(null)
@@ -795,10 +828,12 @@ function findCorners(pts: Pt[], closed: boolean, cornerAngle: number, maxRoundin
     // rounds a real corner by about a pixel; a stroke's round end by its
     // half-width (4 px on the sample's arc), which is a curve, not a corner.
     let d = Infinity
+    let tip = i
     for (let k = -R; k <= R; k++) {
       const j = closed ? (((i + k) % n) + n) % n : i + k
-      if (j >= 0 && j < n) d = Math.min(d, dist(pts[j], x))
+      if (j >= 0 && j < n && dist(pts[j], x) < d) (d = dist(pts[j], x)), (tip = j)
     }
+    const nearest = pts[tip]
     const rounding = d / Math.max(1e-6, reachOut)
     // A wide corner magnifies noise in that formula (at 120°, half a pixel of
     // JPEG error reads as 3 px of rounding), so an outline that passes within
@@ -810,7 +845,11 @@ function findCorners(pts: Pt[], closed: boolean, cornerAngle: number, maxRoundin
     // parallel) met 13 px past its pixels: a spike under every r and n.
     if (d > 0.5 / Math.tan(half) + 1) continue
     score[i] = bend
-    meet[i] = x
+    // Where a taper's fading pixels were followed to its point (tapers.ts), the outline already runs out to it,
+    // a pixel wide: the place its sides would meet is the point drawn half as long again, so the corner is held
+    // to POINT_PAST of the outline. Any other sliver's corner stays where its sides meet.
+    const followed = d > POINT_PAST && !!tips?.some((t) => dist(t, nearest) <= POINT_AT)
+    meet[i] = followed ? add(nearest, mul(norm(sub(x, nearest)), POINT_PAST)) : x
   }
   // Keep only the sharpest point within R of each candidate.
   const corners: Corner[] = []
@@ -854,6 +893,14 @@ function lightly(pts: Pt[], closed: boolean): Pt[] {
 const TIP_TURN = 100
 const TIP_REACH = 2.5
 const TIP_GAP = 2
+/** A turn of at least this (degrees) within POINT_REACH px each way is a point: the outline doubling back on itself. */
+const POINT_TURN = 140
+const POINT_REACH = 3
+/** A fitted piece shorter than this (px) is a stub. */
+const STUB = 3
+/** The corner of a point whose pixels were followed (one within POINT_AT px of the outline's tip) is placed no more than POINT_PAST px past the outline. */
+const POINT_AT = 1.5
+const POINT_PAST = 1.5
 const MIN_GAP = 4 // px: the closest two nodes may be where one of them is a junction
 const MIN_REACH = 4 // px: the least chain a corner can be measured on, near a junction
 const ARM_RMS = 0.6 // px: how far a corner's side may wander from a straight line

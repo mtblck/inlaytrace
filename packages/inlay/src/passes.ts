@@ -24,6 +24,7 @@ import { PHOTO_CLOSE_PAIR, PHOTO_INTERLEAVED, settleClosePairs, settleEdges, set
 import { faintStrokeSteps } from './veins'
 import { splitNecks } from './necks'
 import { fadedLines } from './faded'
+import { joinTapers } from './tapers'
 import { seamLines } from './seams'
 import { joinSameShade, ownShadeSteps } from './recolor'
 import { parsePath, type Pt, type Subpath } from './path'
@@ -73,6 +74,8 @@ export type Trace = Labelled & {
   thin: ThinLine[]
   /** The middles of the hairlines drawn as strokes, as points along each: the shapes under a stroke meet on it. */
   tracks: Pt[][]
+  /** The pixels joinTapers followed out to a point (their centers): the fit holds such a point's corner to them. */
+  tips: Pt[]
 }
 
 /** Each subpath as points along it, a curve in eight steps. */
@@ -200,6 +203,14 @@ const CLEAN: readonly Pass<Trace>[] = [
     needs: 'An image saved without loss.',
     leaves: "A line labeled as dashes joined up, so the passes after it don't clean it away dash by dash.",
     run: ({ labels, w, h, rgba, colors, drawn, sizes }) => joinDashes(labels, w, h, rgba, colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null)), sizes),
+  },
+  {
+    name: 'joinTapers',
+    // A JPEG's flat art: there a point fades into blends the palette gives other colors (lossless art keeps its points).
+    when: ({ marks, exact, o, photo }) => !!marks && !exact && !photo && !o.pixels,
+    needs: 'The labels as the palette gave them, before any clean-up reads a fading point as specks.',
+    leaves: 'A shape that narrows to a point joined to that point, and across the breaks where it dimmed, so the clean-up keeps it whole.',
+    run: ({ labels, w, h, rgba, colors, drawn, o, tips }) => joinTapers(labels, w, h, o.given ?? rgba, colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null)), o.scale, tips),
   },
   {
     name: 'despur',
@@ -475,7 +486,7 @@ export function* cleanSteps(l: Labelled): Generator<TraceStep, Trace> {
   // A small mark that stands out from what is around it is kept (see `standsOut`). Photos too: Poster's card kept
   // 15 more of 672 features, and its photos came 0.02 closer for 0.7% more bytes (`score:photos`).
   const marks: Marks | undefined = o.mode === 'palette' && !o.pixels ? { rgba, least: exact ? STAND_OUT : STAND_OUT_LOSSY, sizes, labs: allLabs!, flat: !photo, at: { stamp: null, n: 0, tip: [0, 0, 0], mean: [0, 0, 0] } } : undefined
-  const t: Trace = { ...l, photo, allLabs, labs, sizes, speck, marks, lines: [], gradientOf: new Map(), faintPx: null, thin: [], tracks: [] }
+  const t: Trace = { ...l, photo, allLabs, labs, sizes, speck, marks, lines: [], gradientOf: new Map(), faintPx: null, thin: [], tracks: [], tips: [] }
   yield* runPasses('clean', CLEAN, t)
   yield { stage: 'regions', done: 0 }
   yield* runPasses('regions', REGIONS, t)
