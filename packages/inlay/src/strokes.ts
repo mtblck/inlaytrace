@@ -307,7 +307,7 @@ const HAIR_SIDE = 0.1
 const HAIR_SELF = 0.2
 /** A blot where hairlines cross is at most this many pixels. */
 const HAIR_BLOT = 80
-/** A pixel lies on a faint line when it is lighter (or darker) by this than the pixels two steps to both sides. */
+/** A pixel lies on a faint light line when it is lighter by this than the pixels two steps to both sides. */
 const HAIR_RIDGE = 24
 
 /**
@@ -341,27 +341,33 @@ export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: numb
   const lum = (c: ArrayLike<number>, at = 0) => 0.299 * c[at] + 0.587 * c[at + 1] + 0.114 * c[at + 2]
   const line = new Uint8Array(n)
   // Where the picture itself shows a line the labels lost: beside a mid-tone shape a faint line's pixels took the
-  // shape's color. A pixel on it is lighter (1) or darker (2) than the pixels two steps to both sides, some way across.
+  // shape's color. A pixel on it is lighter than the pixels two steps to both sides, some way across. Light lines
+  // only: followed the same way, dark ones took the eye beside a face's outline into the line (face sheets, 4 of 920).
   const ridge = new Uint8Array(n)
   {
+    // Not through a small shape of its own (an eye beside an outline): that is a dot, and a line would erase it.
+    const rim = new Float64Array(whole.compArea.length)
+    for (let i = 0; i < n; i++) {
+      const c = whole.comp[i]
+      if (c < 0) continue
+      const x = i % w
+      if (x === 0 || whole.comp[i - 1] !== c) rim[c]++
+      if (x === w - 1 || whole.comp[i + 1] !== c) rim[c]++
+      if (i < w || whole.comp[i - w] !== c) rim[c]++
+      if (i + w >= n || whole.comp[i + w] !== c) rim[c]++
+    }
+    const dot = new Uint8Array(whole.compArea.length)
+    for (let c = 0; c < dot.length; c++) if (whole.compArea[c] <= HAIR_BLOT * k * k && (2 * whole.compArea[c]) / rim[c] > HAIR_WIDE * k) dot[c] = 1
     const lm = new Float32Array(n)
     for (let i = 0; i < n; i++) lm[i] = 0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2]
     for (let y = 2; y < h - 2; y++)
       for (let x = 2; x < w - 2; x++) {
         const i = y * w + x
-        if (!drawn[labels[i]] || skip?.(labels[i])) continue
-        // A dot stands out every way across; a line does not along itself.
-        let ups = 0
-        let downs = 0
+        if (!drawn[labels[i]] || skip?.(labels[i]) || dot[whole.comp[i]]) continue
         for (const d of [1, w, w + 1, w - 1]) {
           const v = lm[i]
-          const up = v - Math.max(lm[i - 2 * d], lm[i + 2 * d])
-          const down = Math.min(lm[i - 2 * d], lm[i + 2 * d]) - v
-          if (up >= HAIR_RIDGE && v >= lm[i - d] && v >= lm[i + d] && ++ups) ridge[i] |= 1
-          if (down >= HAIR_RIDGE && v <= lm[i - d] && v <= lm[i + d] && ++downs) ridge[i] |= 2
+          if (v - Math.max(lm[i - 2 * d], lm[i + 2 * d]) >= HAIR_RIDGE && v >= lm[i - d] && v >= lm[i + d]) ridge[i] = 1
         }
-        if (ups === 4) ridge[i] &= ~1
-        if (downs === 4) ridge[i] &= ~2
       }
   }
   const out: InlayPath[] = []
@@ -373,11 +379,7 @@ export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: numb
     // The line carries on through the faint pixels that touch it, corner to corner too (a pixel then bridges the step).
     {
       const own = lumOf(l)
-      const faint = (j: number) => {
-        if (!ridge[j] || ink[j] || line[j] || labels[j] === l) return false
-        const step = own - lumOf(labels[j])
-        return Math.abs(step) >= HAIR_BEYOND && (ridge[j] & (step > 0 ? 1 : 2)) !== 0
-      }
+      const faint = (j: number) => ridge[j] === 1 && !ink[j] && !line[j] && labels[j] !== l && own - lumOf(labels[j]) >= HAIR_BEYOND
       const stack: number[] = []
       for (let i = 0; i < n; i++) if (ink[i]) stack.push(i)
       while (stack.length) {
