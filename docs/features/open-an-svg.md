@@ -30,6 +30,15 @@ scale, reshape nodes, group, mirror, then export it like any trace.
 - A physical size: an SVG whose width is in inches, mm, cm, pt or pc exports
   at that size (grown with the artboard, at the same scale), instead of in
   pixels.
+- Layers, groups and names. A `<g>` is a group, groups inside groups too. A
+  named group directly in the file (how Illustrator and Affinity write a
+  layer) or one Inkscape marks as a layer opens as a layer. Names come from
+  Inkscape's label, `data-name`, or the id as Illustrator spells a name
+  (`Layer_x20_1` is "Layer 1"); ids a program numbered itself (`path12`) are
+  not names. A nameless group holding one thing, or wrapped round the whole
+  drawing, is left out, so a click still picks one shape. They show in the
+  [Layers list](editing-shapes.md#layers-find-name-hide-and-lock) and are
+  written back on export.
 - Linear and radial gradient fills, kept as gradients: stops borrowed from
   another gradient, bounding-box or user-space units, and every transform
   they sit under. They move with their shapes when you edit, and export to

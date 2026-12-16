@@ -1743,7 +1743,7 @@ if (process.env.FIXTURE) {
   await tree.locator('[data-layer-name="Art work"] button[aria-pressed]').first().click({ modifiers: ['Shift'] })
   check((await count()) === 3, `and the range follows the click the other way, from the same first row (${await count()} shapes)`)
   const out = await exportSvg(ly)
-  check(/id="Art_x20_work"/.test(out) && /id="Pair"/.test(out) && /id="Lone_x20_star"/.test(out) && /data-name="Background"|id="Background"/.test(out), 'the export keeps the layers, the group and the names')
+  check(/id="Art_x20_work"/.test(out) && /id="Pair"/.test(out) && /id="Lone_x20_star"/.test(out) && /<g id="Background"/.test(out), 'the export keeps the layers, the group and the names')
   await ly.close()
 }
 
@@ -1889,7 +1889,7 @@ if (process.env.FIXTURE) {
   await sp.waitForTimeout(1500)
   await sp.reload()
   await sp.locator('[data-shapes]').waitFor({ timeout: 15_000 })
-  await sp.locator('[data-shapes]').getByRole('radio', { name: 'Color', exact: true }).click()
+  check((await sp.locator('[data-shapes]').getByRole('radio', { name: 'Color', exact: true }).getAttribute('aria-checked')) === 'true', 'a reload keeps the list by color')
   check((await drawnCount()) === all - 1 && (await sp.locator('[data-shape-group="#eeeeee"] [data-flag="locked"][data-on]').count()) === 1, 'a reload keeps hidden and locked shapes')
   await sp.getByRole('button', { name: 'Show all', exact: true }).click()
   await sp.getByRole('button', { name: 'Unlock all', exact: true }).click()

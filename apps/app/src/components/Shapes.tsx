@@ -26,6 +26,7 @@ import { Section, Slider } from './Controls'
 export type ShapeFlag = 'hidden' | 'locked'
 export type StylePatch = { fill?: string; stroke?: number | null; opacity?: number }
 
+const LIST_BY = 'inlay:layers-by'
 /** Shapes listed at a time in one section; more on request. */
 const PAGE = 100
 
@@ -68,7 +69,22 @@ export function ShapesList(p: {
   onSelectIds: SelectIds
   onRename: (what: 'shape' | 'group', id: string, name: string) => void
 }) {
-  const [by, setBy] = useState<'layers' | 'colour'>('layers')
+  // Layers or colors: remembered, as the open row is.
+  const [by, setByState] = useState<'layers' | 'colour'>(() => {
+    try {
+      return localStorage.getItem(LIST_BY) === 'colour' ? 'colour' : 'layers'
+    } catch {
+      return 'layers'
+    }
+  })
+  const setBy = (v: 'layers' | 'colour') => {
+    setByState(v)
+    try {
+      localStorage.setItem(LIST_BY, v)
+    } catch {
+      // Private mode: the choice lasts the visit.
+    }
+  }
   const [sort, setSort] = useState<'order' | 'size'>('order')
   const [open, setOpen] = useState<Record<string, number>>({})
   // A section's order by size, worked out once per list of shapes, not every render.
@@ -158,7 +174,7 @@ export function ShapesList(p: {
     const shown = Math.max(open[`n:${key}`] ?? PAGE, depth ? 0 : reach)
     return (
       <>
-        {kids.slice(0, shown).map((k) => {
+        {kids.slice(0, shown).map((k, i) => {
           if (!isBranch(k)) {
             const n = byId.get(k.id)!.n
             return <ShapeRow key={k.id} id={k.id} n={n} d={k.d} fill={k.fill} name={k.name} depth={depth} hidden={p.hidden.has(k.id)} locked={p.locked.has(k.id)} selected={p.selected.has(k.id)} onPick={onPickOne} onFlag={p.onFlag} onRename={onRename} />
@@ -169,7 +185,7 @@ export function ShapesList(p: {
           const allLocked = k.ids.every((id) => p.locked.has(id))
           const picked = k.ids.every((id) => p.selected.has(id))
           return (
-            <li key={k.g} data-layer-row={k.layer ? 'layer' : 'group'} data-layer-name={label}>
+            <li key={`${k.g}:${i}`} data-layer-row={k.layer ? 'layer' : 'group'} data-layer-name={label}>
               <div className={`flex items-center gap-1 pr-2 ${picked ? 'bg-accent-dim' : ''}`} style={{ paddingLeft: 4 + depth * 14 }} data-picked={picked ? '' : undefined} data-row-key={`g:${k.g}`}>
                 <button className="grid size-6 shrink-0 place-items-center rounded text-ink-muted hover:bg-paper-sunk hover:text-ink" aria-expanded={isOpen} aria-label={`${isOpen ? 'Fold' : 'Open'} ${label}`} onClick={() => setOpen((o) => ({ ...o, [k.g]: isOpen ? 0 : 1 }))}>
                   <span aria-hidden="true" className={`transition-transform ${isOpen ? 'rotate-90' : ''}`}>
@@ -445,7 +461,7 @@ function Toggle<T extends string>(p: { label: string; value: T; options: [T, str
       <span className="text-ink-muted">{p.label}</span>
       <div role="radiogroup" aria-label={p.label} className="flex gap-px overflow-hidden rounded-md border border-rule bg-rule">
         {p.options.map(([v, l]) => (
-          <button key={v} role="radio" aria-checked={p.value === v} className={`px-2 py-0.5 ${p.value === v ? 'bg-ink text-paper' : 'bg-paper hover:bg-paper-sunk'}`} onClick={() => p.onChange(v)}>
+          <button key={v} role="radio" aria-checked={p.value === v} className={`px-2 py-1 ${p.value === v ? 'bg-ink text-paper' : 'bg-paper hover:bg-paper-sunk'}`} onClick={() => p.onChange(v)}>
             {l}
           </button>
         ))}

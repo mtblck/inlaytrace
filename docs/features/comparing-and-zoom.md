@@ -31,11 +31,14 @@ is skipped past 20,000 nodes, with a note; select a shape to see its own nodes.
 
 ## Rulers and guides
 
-The ruler button at the far right of the bar above the canvas (beside Split,
-Difference and Vector on a phone) turns on a ruler along the canvas's top and
-left edges, measured in the drawing's own pixels from its top left corner. It
-is there in Trace and Edit, not Clean up, and the choice is remembered in your
-browser. **Shift R** turns it on and off too.
+The **Rulers** dropdown in the header, beside View (a ruler button beside
+Split, Difference and Vector on a phone), turns on a ruler along the canvas's
+top and left edges, measured from the drawing's top left corner. It is there
+in Trace, Edit and Sticker & Cut, not Clean Up, and the choice is remembered
+in your browser. **Shift R** turns it on and off too. The dropdown also hides
+the guides without losing them, clears them, and sets the unit: pixels,
+inches or millimeters (inches and millimeters read at the export's size;
+a guide's own label stays in pixels).
 
 - **Make a guide** by dragging out of a ruler: the top ruler gives a horizontal
   guide, the left ruler a vertical one. A click on a ruler puts one on the

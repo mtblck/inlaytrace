@@ -272,7 +272,17 @@ function grouped(paths: ShownPath[], groups?: Record<string, GroupInfo>) {
     const name = cleanName(groups?.[n.g]?.name)
     // A group left with one member (the rest deleted) is just that member, unless it has a name to keep.
     if (!name && n.kids.length < 2) return n.kids.flatMap((k) => emit(k, pad))
-    return [`${pad}<g${named(name, n.g)}>`, ...n.kids.flatMap((k) => emit(k, `${pad}  `)), `${pad}</g>`]
+    const open = `${pad}<g${named(name, n.g)}>`
+    // A named group's only shape gets an id of its own (one no program reads as a name): the export's
+    // optimizer folds a group into a lone child that has none, and the name would land on the shape.
+    const only = n.kids.length === 1 && !('kids' in n.kids[0]) && !cleanName(n.kids[0].name) ? n.kids[0] : null
+    if (only) {
+      let k = 1
+      while (used.has(`shape${k}`)) k++
+      used.add(`shape${k}`)
+      return [open, `${pad}  ${pathMarkup(only).replace(/^<path/, `<path id="shape${k}"`)}`, `${pad}</g>`]
+    }
+    return [open, ...n.kids.flatMap((k) => emit(k, `${pad}  `)), `${pad}</g>`]
   }
   return root.kids.flatMap((k) => emit(k, ''))
 }

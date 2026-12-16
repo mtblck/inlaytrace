@@ -130,7 +130,7 @@ export function GradientFields(p: Props) {
       </div>
 
       {/* The stops: the bar shows the gradient, each stop a handle under its place on it. */}
-      <div className="px-2.5">
+      <div className="px-5 lg:px-2.5">
         <div
           ref={bar}
           className="relative h-7 cursor-copy rounded border border-rule"
@@ -157,7 +157,7 @@ export function GradientFields(p: Props) {
               aria-valuetext={`${Math.round(s.offset * 100)}%`}
               data-gradient-stop={i}
               data-picked={i === at ? '' : undefined}
-              className={`absolute top-full grid size-6 -translate-x-1/2 cursor-ew-resize touch-none place-items-center rounded-sm border bg-paper shadow-sm ${i === at ? 'z-10 border-ink ring-1 ring-ink' : 'border-rule'}`}
+              className={`absolute top-full grid size-11 -translate-x-1/2 lg:size-6 cursor-ew-resize touch-none place-items-center rounded-sm border bg-paper shadow-sm ${i === at ? 'z-10 border-ink ring-1 ring-ink' : 'border-rule'}`}
               style={{ left: `${s.offset * 100}%`, marginTop: 3 }}
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId)
@@ -186,7 +186,7 @@ export function GradientFields(p: Props) {
             </button>
           ))}
         </div>
-        <div className="h-8" />
+        <div className="h-13 lg:h-8" />
       </div>
 
       <div className="flex items-center gap-2 text-[13px]">

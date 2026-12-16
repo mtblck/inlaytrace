@@ -256,6 +256,8 @@ describe('groups and paint order', () => {
     expect(svg).toContain('<g id="Layer_x20_1_2" data-name="Layer 1">') // a second layer of the same name, its id still its own
     expect(svg).toContain('data-name="Sun &amp; &quot;moon&quot;"')
     expect(nameOfSvgId('Layer_x20_1')).toBe('Layer 1')
+    // The second layer's one shape has an id, so an optimizer can't fold the layer into it.
+    expect(svg).toMatch(/<g id="Layer_x20_1_2" data-name="Layer 1">\n {2}<path id="shape1"/)
     expect(nameOfSvgId(svgIdOf('1 día ☀'))).toBe('1 día ☀')
     // Grouping two shapes of a layer keeps the group in that layer; a new shape lands in the layer under it.
     const g = groupPaths(d, ['a', 'b'])
