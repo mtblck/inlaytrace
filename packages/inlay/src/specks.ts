@@ -183,6 +183,10 @@ export function joinDashes(labels: Int32Array, w: number, h: number, rgba: Array
   for (const { i, l } of found) if (groups(i, l) >= 2 && dashes(i, l)) labels[i] = l
 }
 
+/** A sliver touching this many regions, and of this many px or more, is a tray or grid between shapes: it stays. */
+const TRAY_SHAPES = 8
+const TRAY_AREA = 200
+
 /** Slivers up to this many pixels are judged by how they stand out (larger ones by DRAWN_SPAN and DRAWN_ON). */
 const MARK_MOST = 64
 
@@ -1156,6 +1160,8 @@ export function* mergeSlivers(labels: Int32Array, w: number, h: number, labs: (R
         const sliver = (2 * compArea[id]) / perimeter[id] < sizes.sliverWidth
         const line = onALine(id)
         if (!sliver && !line) continue
+        // A thin network between many shapes is drawn, not a smear of one's edge: a keyboard's tray showing between its keys.
+        if (sliver && !line && near.size >= TRAY_SHAPES && compArea[id] >= TRAY_AREA * sizes.k * sizes.k) continue
         const mine = labs[label[id]]
         if (!mine || [...near].some((n) => to[n] >= 0)) continue
         // A long sliver inside one broad shape is a line drawn on it (a leaf's vein), not a smear of its edge.

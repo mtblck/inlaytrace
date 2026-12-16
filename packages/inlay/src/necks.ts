@@ -16,6 +16,7 @@
  * the shape's color (a stem between two leaves) has no pixels toward the color around it, so it stays.
  */
 import { hexToRgb } from './palette'
+import { components } from './regions'
 
 /** A region this many pixels or smaller is looked at. */
 const NECK_MOST = 900
@@ -132,7 +133,8 @@ export function splitNecks(labels: Int32Array, rgba: ArrayLike<number>, w: numbe
     }
     for (const i of region) owner[i] = -1
   }
-  return partCorners(labels, rgba, w, h, rgb) || changed
+  const parted = partCorners(labels, rgba, w, h, rgb)
+  return closeRings(labels, w, h, drawn) || parted || changed
 }
 
 /**
@@ -195,5 +197,103 @@ function partCorners(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: 
         changed = true
       }
     }
+  return changed
+}
+
+/** A grid touching this many shapes of one color is a tray between them (a keyboard's, between its keys). */
+const RING_SHAPES = 8
+/** It is thin: area over half its outline, in pixels. */
+const RING_WIDE = 3
+/** The share of a shape's outline the tray has to hold; the rest, against one other region, is closed. */
+const RING_HELD = 0.6
+/** A shape this many pixels or smaller is looked at. */
+const RING_MOST = 400
+
+/**
+ * A small shape set in a tray (a key in a keyboard's) that touches the color outside the tray along a short stretch,
+ * where the JPEG thinned the tray's rim to nothing. Its outline is then two edges, against the tray and the outside,
+ * and neither is a closed outline (so the shape is not fitted whole: see `smallPolygon` in fit.ts), which draws it
+ * as a blob. The pixels of the outside region along that stretch take the tray's color: the rim, closed again.
+ */
+function closeRings(labels: Int32Array, w: number, h: number, drawn: boolean[]): boolean {
+  const n = w * h
+  const { comp, compLabel, compArea } = components(labels, w, h, () => true)
+  const count = compArea.length
+  const edge = new Float64Array(count)
+  for (let i = 0; i < n; i++) {
+    const x = i % w
+    if (x + 1 < w && comp[i + 1] !== comp[i]) { edge[comp[i]]++; edge[comp[i + 1]]++ }
+    if (i + w < n && comp[i + w] !== comp[i]) { edge[comp[i]]++; edge[comp[i + w]]++ }
+  }
+  // Trays: thin regions touching many shapes of one color.
+  const shapesOf = new Map<number, Map<number, Set<number>>>()
+  const note = (t: number, s: number) => {
+    if (compArea[s] > RING_MOST) return
+    let byLabel = shapesOf.get(t)
+    if (!byLabel) shapesOf.set(t, (byLabel = new Map()))
+    let set = byLabel.get(compLabel[s])
+    if (!set) byLabel.set(compLabel[s], (set = new Set()))
+    set.add(s)
+  }
+  for (let i = 0; i < n; i++) {
+    const x = i % w
+    if (x + 1 < w && comp[i + 1] !== comp[i]) { note(comp[i], comp[i + 1]); note(comp[i + 1], comp[i]) }
+    if (i + w < n && comp[i + w] !== comp[i]) { note(comp[i], comp[i + w]); note(comp[i + w], comp[i]) }
+  }
+  const tray = new Map<number, number>() // tray component → the shapes' label
+  for (const [t, byLabel] of shapesOf) {
+    if (!drawn[compLabel[t]] || (2 * compArea[t]) / edge[t] > RING_WIDE) continue
+    for (const [l, set] of byLabel) if (l !== compLabel[t] && set.size >= RING_SHAPES) tray.set(t, l)
+  }
+  if (!tray.size) return false
+  // Each small shape of a tray's label: who holds its outline.
+  const held = new Map<number, Map<number, number[]>>()
+  const add = (s: number, i: number) => {
+    let by = held.get(s)
+    if (!by) held.set(s, (by = new Map()))
+    let px = by.get(comp[i])
+    if (!px) by.set(comp[i], (px = []))
+    px.push(i)
+  }
+  const corner = new Map<number, number[]>()
+  const labelsOfTrays = new Set(tray.values())
+  for (let i = 0; i < n; i++) {
+    const s = comp[i]
+    if (compArea[s] > RING_MOST || !labelsOfTrays.has(compLabel[s])) continue
+    const x = i % w
+    if (x > 0 && comp[i - 1] !== s) add(s, i - 1)
+    if (x + 1 < w && comp[i + 1] !== s) add(s, i + 1)
+    if (i >= w && comp[i - w] !== s) add(s, i - w)
+    if (i + w < n && comp[i + w] !== s) add(s, i + w)
+    for (const j of [x > 0 ? i - w - 1 : -1, x + 1 < w ? i - w + 1 : -1, x > 0 ? i + w - 1 : -1, x + 1 < w ? i + w + 1 : -1])
+      if (j >= 0 && j < n && comp[j] !== s) {
+        let list = corner.get(s)
+        if (!list) corner.set(s, (list = []))
+        list.push(j)
+      }
+  }
+  let changed = false
+  for (const [s, by] of held) {
+    if (by.size === 1) {
+      // Held all round by the tray, but touching the outside at a corner.
+      const [t] = by.keys()
+      if (tray.get(t) !== compLabel[s]) continue
+      for (const i of corner.get(s) ?? [])
+        if (comp[i] !== t && labels[i] !== compLabel[s] && labels[i] !== compLabel[t]) {
+          labels[i] = compLabel[t]
+          changed = true
+        }
+      continue
+    }
+    if (by.size !== 2) continue
+    const [[a, pa], [b, pb]] = [...by]
+    const total = pa.length + pb.length
+    const [t, out, px] = tray.get(a) === compLabel[s] ? [a, b, pb] : tray.get(b) === compLabel[s] ? [b, a, pa] : [-1, -1, pa]
+    if (t < 0 || compLabel[out] === compLabel[s] || px.length > (1 - RING_HELD) * total) continue
+    for (const i of px) labels[i] = compLabel[t]
+    // And where the outside only touches the shape at a corner: four regions meeting at a point would still split its outline.
+    for (const i of corner.get(s) ?? []) if (comp[i] === out) labels[i] = compLabel[t]
+    changed = true
+  }
   return changed
 }

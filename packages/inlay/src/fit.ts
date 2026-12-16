@@ -156,6 +156,12 @@ const POLY_MOVE = 4
 const POLY_WINS = 1.15
 /** Opposite sides of a four-sided shape within this many degrees are drawn parallel. */
 const POLY_PARALLEL = 12
+/**
+ * In a JPEG, a four-sided shape whose opposite sides are parallel (a key cap seen at an angle) is kept off the region
+ * by up to this share of the curves: blur rounds its sharp ends past what the corner rounding allows for, and a
+ * curve follows that blur into a blob.
+ */
+const POLY_TILE_WINS = 1.8
 /** A small polygon's corner rounded by less than this, in px, stays sharp (anti-aliasing alone rounds by about half). */
 const POLY_ROUND = 0.75
 /** A rounded corner takes at most this share of either side. */
@@ -315,15 +321,20 @@ function smallPolygon(outline: Pt[], fitted: Cubic[], cornerAngle: number, lossy
     return meet.some((x) => !x) ? null : (meet as Pt[])
   }
   /** The polygon these sides make, rounded as the outline is; null if a corner is too gentle or off the outline. */
+  const tiles = new WeakSet<Cubic[]>()
   const draw = (of: Side[]): Cubic[] | null => {
+    let tile = false
     // A four-sided shape whose opposite sides nearly agree is a parallelogram (a key cap, a tile seen at an angle):
     // give each pair their shared direction, so pixel noise doesn't skew one side.
     if (of.length === 4) {
       of = [...of]
+      let parallel = false
       for (const k of [0, 1]) {
         const p = of[k]
         const q = of[k + 2]
         if (turnOf(p, q) >= POLY_PARALLEL) continue
+        if (k === 1) tile = parallel
+        parallel = true
         const along = dot(p.dir, q.dir) < 0 ? mul(q.dir, -1) : q.dir
         const dir = norm(add(p.dir, along))
         of[k] = { ...p, dir }
@@ -335,7 +346,9 @@ function smallPolygon(outline: Pt[], fitted: Cubic[], cornerAngle: number, lossy
     // Every corner turns at least as far as the trace's Corners setting asks of one, close to the outline it stands for.
     for (let k = 0; k < of.length; k++) if (turnAt(at, k) < cornerAngle) return null
     if (at.some((c) => pts.every((p) => dist(p, c) > POLY_MOVE))) return null
-    return rounded(at, pts)
+    const shape = rounded(at, pts)
+    if (tile) tiles.add(shape)
+    return shape
   }
   const apart = apartFrom(outline)
   let poly = draw(sides)
@@ -352,7 +365,7 @@ function smallPolygon(outline: Pt[], fitted: Cubic[], cornerAngle: number, lossy
     const simpler = draw(fewer)
     if (simpler && apart(dense(simpler)) <= POLY_WINS * off) poly = simpler
   }
-  return apart(dense(poly)) <= POLY_WINS * apart(dense(fitted)) ? poly : null
+  return apart(dense(poly)) <= (lossy && tiles.has(poly) ? POLY_TILE_WINS : POLY_WINS) * apart(dense(fitted)) ? poly : null
 }
 
 /**
