@@ -5,7 +5,7 @@
  * Nodes tool like a traced one. Pure functions; the canvas only feeds them
  * points.
  */
-import { newId, type Doc, type DocPath } from './doc'
+import { ancestry, newId, type Doc, type DocPath } from './doc'
 import { serializePath, type PathNode, type Pt, type Subpath } from './pathdata'
 import type { Box } from './transform'
 
@@ -147,18 +147,21 @@ export function penPath(nodes: PenNode[], closed: boolean): string {
  * `id` when the edit may run twice (a React state updater).
  */
 export function addShape(doc: Doc, d: string, colour: string, stroke: number | null, above: string[] = [], id = newId()): { doc: Doc; id: string } {
-  const path: DocPath = { id, d, fill: colour, ...(stroke ? { stroke } : {}) }
   const sel = new Set(above)
   let at = doc.paths.length
+  const tree = ancestry(doc)
   if (sel.size) {
     for (let i = doc.paths.length - 1; i >= 0; i--)
       if (sel.has(doc.paths[i].id)) {
         at = i + 1
         break
       }
-    // Not inside someone else's group: past the rest of a group the shape sits in.
-    const g = doc.paths[at - 1]?.group
-    while (g && at < doc.paths.length && doc.paths[at].group === g) at++
+    // Not inside someone else's group: past the rest of the group (and the groups in it) the shape sits in.
+    const g = tree.unit(doc.paths[at - 1]?.group)
+    while (g && at < doc.paths.length && tree.unit(doc.paths[at].group) === g) at++
   }
+  // In the layer of the shape just under it, so a layer's shapes stay together.
+  const layer = tree.layer(doc.paths[at - 1]?.group)
+  const path: DocPath = { id, d, fill: colour, ...(stroke ? { stroke } : {}), ...(layer ? { group: layer } : {}) }
   return { doc: { ...doc, paths: [...doc.paths.slice(0, at), path, ...doc.paths.slice(at)] }, id }
 }

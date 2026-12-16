@@ -29,8 +29,9 @@ export type Gradient = TracedGradient & { transform?: [number, number, number, n
  * and `fill` is its average colour: the ink it belongs to, and what anything
  * that can't draw a gradient draws.
  */
-export type TracedPath = { d: string; fill: string; stroke?: number; transform?: string; gradient?: Gradient }
-export type Trace = { width: number; height: number; paths: TracedPath[] }
+export type TracedPath = { d: string; fill: string; stroke?: number; transform?: string; gradient?: Gradient; group?: string; name?: string }
+/** `groups`: an opened SVG's groups and layers (svgImport.ts), by the ids its paths' `group` use; a trace has none. */
+export type Trace = { width: number; height: number; paths: TracedPath[]; groups?: Record<string, { name?: string; parent?: string; layer?: true }> }
 
 const HEX = /^#[0-9a-f]{6}$/
 const PATH_DATA = /^[\d\s,.eE+\-MmLlHhVvCcSsQqTtAaZz]*$/

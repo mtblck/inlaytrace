@@ -28,6 +28,8 @@ import {
   groupPaths,
   hasStrokes,
   reserveGroups,
+  renameGroup,
+  renamePath,
   ungroupPaths,
   withGroups,
   type Arrange,
@@ -961,6 +963,23 @@ export default function App() {
         setWorkMode('edit')
         startEditing()
       }
+    },
+    [startEditing],
+  )
+  /** Select exactly these shapes, whatever groups they're in: a group's row in the Layers list, or one shape inside a group. */
+  const selectIds = useCallback(
+    (picked: string[], how: SelectMode = 'set') => {
+      const ids = picked.filter((x) => selectableRef.current.has(x))
+      if (!ids.length) return
+      setSelectedIds((cur) => {
+        if (how === 'set') return ids
+        if (how === 'subtract') return cur.filter((x) => !ids.includes(x))
+        if (how === 'add') return [...cur, ...ids.filter((x) => !cur.includes(x))]
+        return ids.every((x) => cur.includes(x)) ? cur.filter((x) => !ids.includes(x)) : [...cur, ...ids.filter((x) => !cur.includes(x))]
+      })
+      setSelectedNodes([])
+      setWorkMode('edit')
+      startEditing()
     },
     [startEditing],
   )
@@ -2229,7 +2248,7 @@ export default function App() {
     workMode === 'sticker'
       ? [{ id: 'sticker', label: 'Sticker & cut lines' }]
       : workMode === 'edit'
-        ? [{ id: 'tool', label: `${toolRow?.label ?? 'Tool'} options`, icon: toolRow?.icon }, { id: 'shapes', label: 'Shapes & groups' }, { id: 'colors', label: 'Colors' }]
+        ? [{ id: 'tool', label: `${toolRow?.label ?? 'Tool'} options`, icon: toolRow?.icon }, { id: 'shapes', label: 'Layers' }, { id: 'colors', label: 'Colors' }]
         : workMode === 'clean'
           ? [{ id: 'tool', label: `${toolRow?.label ?? 'Tool'} options`, icon: toolRow?.icon }, { id: 'rotate', label: 'Rotate and flip' }, { id: 'levels', label: 'Levels' }, { id: 'cleaned', label: 'Cleaned image' }]
           : source?.svg
@@ -2823,7 +2842,7 @@ export default function App() {
               <StyleFields key={selectedIds.join(' ')} paths={selectedShown} defaultStroke={Math.max(1, Math.round(Math.max(doc.width, doc.height) / 200))} onStyle={styleSelection} />
             )}
             {doc && workMode === 'edit' && (
-              <ShapesList paths={shown} hidden={hiddenSet} locked={lockedSet} selected={selectedSet} onSelect={select} onFlag={flagShapes} onGroup={groupSelection} onUngroup={ungroupSelection} />
+              <ShapesList paths={shown} hidden={hiddenSet} locked={lockedSet} selected={selectedSet} onSelect={select} onFlag={flagShapes} onGroup={groupSelection} onUngroup={ungroupSelection} groups={doc?.groups} onSelectIds={selectIds} onRename={(what, id, name) => editDoc((d) => (what === 'group' ? renameGroup(d, id, name) : renamePath(d, id, name)))} />
             )}
             {doc && (
               <Inks

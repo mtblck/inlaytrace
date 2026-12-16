@@ -132,10 +132,10 @@ describe('groups in a saved session', () => {
     expect(back).toEqual(filled)
   })
 
-  it('flags whole groups, and only shapes that exist', () => {
+  it('flags just the shapes asked for, and only shapes that exist', () => {
     const doc = { width: 10, height: 10, paths: [{ id: 'a', d: 'M0 0Z', fill: '#000000', group: 'g1' }, { id: 'b', d: 'M0 0Z', fill: '#000000', group: 'g1' }, { id: 'c', d: 'M0 0Z', fill: '#000000' }] }
-    expect(flagIds(doc, [], ['a'], true).sort()).toEqual(['a', 'b'])
-    expect(flagIds(doc, ['a', 'b', 'c', 'gone'], ['b'], false)).toEqual(['c'])
+    expect(flagIds(doc, [], ['a'], true).sort()).toEqual(['a'])
+    expect(flagIds(doc, ['a', 'b', 'c', 'gone'], ['a', 'b'], false)).toEqual(['c'])
     expect(flagIds(doc, ['gone'], ['c'], true)).toEqual(['c'])
   })
 })

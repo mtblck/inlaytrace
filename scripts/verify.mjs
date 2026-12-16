@@ -1713,6 +1713,32 @@ if (process.env.FIXTURE) {
   await ob.close()
 }
 
+// ---- Layers: an opened SVG keeps its layers, groups and names ----
+{
+  const ly = await newPage({ width: 1440, height: 900 })
+  await ly.goto(url)
+  const r = (x, y, c) => `<rect x="${x}" y="${y}" width="30" height="30" fill="${c}"/>`
+  const file =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><g id="Layer_1" data-name="Background"><rect width="200" height="200" fill="#eeeeee"/></g>` +
+    `<g id="Art_x20_work"><g id="Pair">${r(20, 20, '#cc3311')}${r(60, 20, '#113388')}</g><path id="Lone_x20_star" d="M120 20L150 20L150 50Z" fill="#00aa00"/></g></svg>`
+  await ly.locator('input[type=file]').setInputFiles({ name: 'layers.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
+  await ly.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await openRow(ly, 'shapes')
+  const tree = ly.locator('[data-layers]')
+  const names = await tree.locator('> [data-layer-row="layer"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-layer-name')))
+  check(names.join() === 'Art work,Background', `an opened SVG lists its layers, the front first (${names.join()})`)
+  const art = tree.locator('[data-layer-name="Art work"]')
+  check((await art.locator('[data-layer-row="group"][data-layer-name="Pair"]').count()) === 1 && (await art.getByText('Lone star', { exact: true }).count()) === 1, 'with its group and its named shape inside the layer')
+  // A click on the drawing picks the group, never the whole layer.
+  const sheet = await ly.locator('svg[aria-label="Traced SVG"]').boundingBox()
+  await ly.mouse.click(sheet.x + sheet.width * (35 / 200), sheet.y + sheet.height * (35 / 200))
+  const picked = Number(await ly.locator('[data-selection-box]').getAttribute('data-selection-box'))
+  check(picked === 2, `clicking a shape selects its group, not its layer (${picked} shapes)`)
+  const out = await exportSvg(ly)
+  check(/id="Art_x20_work"/.test(out) && /id="Pair"/.test(out) && /id="Lone_x20_star"/.test(out) && /data-name="Background"|id="Background"/.test(out), 'the export keeps the layers, the group and the names')
+  await ly.close()
+}
+
 // ---- Shapes list, hide and lock, fill and stroke (#209), on a 2,500-shape drawing ----
 {
   const sp = await newPage({ width: 1440, height: 900 })
@@ -1725,6 +1751,9 @@ if (process.env.FIXTURE) {
   await sp.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
   await openRow(sp, 'shapes')
   const list = sp.locator('[data-shapes]')
+  // Layers first: the drawing front to back, a page of 100 rows at a time.
+  check((await list.locator('[data-layers] > [data-shape-row]').count()) === 100 && (await list.getByText('Show 200 more of 2401').count()) === 1, 'the Layers list shows a page of the 2,501 shapes, the front first')
+  await list.getByRole('radio', { name: 'Color', exact: true }).click()
   check((await list.locator('[data-shape-group]').count()) === 3, 'the Shapes list has a section per color')
   const drawnCount = () => sp.locator(VECTOR).count()
   const selectedCount = async () => ((await sp.locator('[data-selection-box]').count()) ? Number(await sp.locator('[data-selection-box]').getAttribute('data-selection-box')) : 0)
@@ -1739,12 +1768,26 @@ if (process.env.FIXTURE) {
   await list.locator('[data-shape-row]').nth(1).locator('button[aria-pressed]:not([data-flag])').click({ modifiers: ['Shift'] })
   check((await sp.locator('[data-selection-box] [data-selected-outline]').count()) === 2, 'two picked rows show both outlines on the drawing')
   await list.locator('[data-shapes-group]').click()
+  const groupRow = list.locator('[data-layer-row="group"]')
   check(
-    (await list.getByRole('radio', { name: 'Group', exact: true }).getAttribute('aria-checked')) === 'true' && (await list.locator('[data-shape-group^="Group "]').count()) === 1,
-    'Group in the Shapes list groups the picked shapes and lists them by group',
+    (await list.getByRole('radio', { name: 'Layers', exact: true }).getAttribute('aria-checked')) === 'true' && (await groupRow.count()) === 1,
+    'Group in the list groups the picked shapes and shows the group in Layers',
   )
+  // Rename it: double-click, type, Enter. The name is in the export, as the group's id.
+  await groupRow.locator('[data-row-name]').first().dblclick()
+  await sp.locator('[data-rename]').fill('Two squares')
+  await sp.keyboard.press('Enter')
+  check((await groupRow.getAttribute('data-layer-name')) === 'Two squares', 'a double-click renames a group')
+  const namedSvg = await exportSvg(sp)
+  check(/<g id="Two_x20_squares"[^>]* data-name="Two squares"/.test(namedSvg), 'the group exports under its name')
+  // Open it: its two shapes are rows of their own, and one can be picked alone.
+  await groupRow.getByRole('button', { name: 'Open Two squares' }).click()
+  await groupRow.locator('[data-shape-row] button[aria-pressed]:not([data-flag])').first().click()
+  check((await selectedCount()) === 1, 'a shape inside a group can be picked on its own from the list')
+  await groupRow.locator('button[aria-pressed]').first().click()
+  check((await selectedCount()) === 2, 'the group’s row selects everything in it')
   await list.locator('[data-shapes-ungroup]').click()
-  check((await list.locator('[data-shape-group^="Group "]').count()) === 0, 'Ungroup in the list takes them out again')
+  check((await groupRow.count()) === 0, 'Ungroup in the list takes them out again')
   // With another tool in hand the selection still shows, as outlines alone.
   await sp.keyboard.press('p')
   check((await sp.locator('[data-selection-outline]').getAttribute('data-selection-outline').catch(() => null)) === '2', 'the selection keeps its outlines under another tool')
@@ -1781,6 +1824,7 @@ if (process.env.FIXTURE) {
   await sp.waitForTimeout(1500)
   await sp.reload()
   await sp.locator('[data-shapes]').waitFor({ timeout: 15_000 })
+  await sp.locator('[data-shapes]').getByRole('radio', { name: 'Color', exact: true }).click()
   check((await drawnCount()) === all - 1 && (await sp.locator('[data-shape-group="#eeeeee"] [data-flag="locked"][data-on]').count()) === 1, 'a reload keeps hidden and locked shapes')
   await sp.getByRole('button', { name: 'Show all', exact: true }).click()
   await sp.getByRole('button', { name: 'Unlock all', exact: true }).click()

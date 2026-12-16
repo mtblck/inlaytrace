@@ -14,7 +14,7 @@
 import { PRESETS, settingsFor, type Settings } from '../engine/presets'
 import { checkGradient, normalizeHex } from './svg'
 import { addColors } from './colors'
-import { validOpacity, type Doc, type Edits } from './doc'
+import { checkGroups, cleanName, validOpacity, type Doc, type Edits } from './doc'
 import { checkCleanup } from './cleanup'
 import { checkSticker } from './sticker'
 import { fileTitle } from './image'
@@ -156,7 +156,7 @@ export function checkEdits(x: unknown): Edits {
   if (isObj(d) && typeof d.width === 'number' && typeof d.height === 'number' && Array.isArray(d.paths)) {
     const paths = d.paths
       .filter((p): p is Doc['paths'][number] => isObj(p) && typeof p.id === 'string' && typeof p.d === 'string' && typeof p.fill === 'string')
-      .map(({ id, d, fill, stroke, group, gradient, opacity }) => {
+      .map(({ id, d, fill, stroke, group, gradient, opacity, name }) => {
         const g = gradient === undefined ? null : checkGradient(gradient)
         return {
           id,
@@ -166,9 +166,11 @@ export function checkEdits(x: unknown): Edits {
           ...(typeof group === 'string' && /^g\d+$/.test(group) ? { group } : {}),
           ...(g ? { gradient: g } : {}),
           ...(validOpacity(opacity) ? { opacity } : {}),
+          ...(cleanName(name) ? { name: cleanName(name) } : {}),
         }
       })
-    doc = { width: d.width, height: d.height, paths }
+    const groups = checkGroups(d.groups, paths)
+    doc = { width: d.width, height: d.height, paths, ...(groups ? { groups } : {}) }
   }
   const cleanup = checkCleanup(x.cleanup)
   // Path ids only, as the doc uses them.
