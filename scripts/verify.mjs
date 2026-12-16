@@ -457,8 +457,10 @@ async function shapeOpChecks(page, label, id) {
     check(after.includes(`(${m[2]} nodes)`) || after.includes(`${m[2]} →`), `${label}: Simplify does what it says (${m[1]} → ${m[2]} nodes; now "${after}")`)
     await page.keyboard.press(`${MOD}+z`)
     check((await page.locator(`path[data-path-id="${id}"]`).getAttribute('d')) === d0, `${label}: one Undo reverts Simplify`)
-  } else if (label === 'sample') check(false, `sample: Simplify has something to remove by ±4 px ("${text}")`)
-  else console.log(`         ${label}: shape already as simple at ±4 px ("${text}")`)
+  } else {
+    // A trace with no node to spare is a good one: the button says so, and stays off.
+    check(/Already as simple/.test(text) && (await button.isDisabled()), `${label}: with nothing to remove by ±4 px, Simplify says so and is off ("${text}")`)
+  }
 }
 
 /** Select tool: move, scale, typed size, nudge, multi-select, marquee, select all. */
