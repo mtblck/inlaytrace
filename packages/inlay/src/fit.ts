@@ -61,6 +61,8 @@ export type FitOptions = {
   lossy?: boolean
   /** The pixels a taper was followed through to its point (tapers.ts): a corner there is held to them. */
   tips?: Pt[]
+  /** Stacked shapes (Poster): outlines of the bands a shaded picture was cut into, whose wobble is noise and not a scalloped edge. */
+  stacked?: boolean
   /** False to leave out the corners a JPEG's points get where the outline doubles back (the fit's own retry). */
   points?: boolean
 }
@@ -70,6 +72,8 @@ export type Cubic = [Pt, Pt, Pt, Pt]
 
 const R = 6 // arc length either side for measuring a turn, in px
 const END_TRIM = 3 // px at each end of a run that the straight-line test ignores
+/** A point this far (px) from the wide average of the outline round it is on a ripple, not on noise. */
+const RIPPLE = 0.7
 const SMOOTH = 12 // default half-window, in px, of the smoothing over the pixel staircase
 /**
  * A straight line is accepted at 1.5× the curve tolerance. Straight edges are
@@ -551,14 +555,14 @@ function fitOnce(points: Pt[], closed: boolean, o: FitOptions, smoothLoop: boole
     // A smooth loop (a circle, a blob): fit it from an arbitrary start, with
     // the same tangent leaving and arriving so the seam is invisible.
     if (n < 4) return polygon(pts, true)
-    let smoothed = smooth([...pts, pts[0]], true, o.smoothing ?? SMOOTH)
+    let smoothed = smooth([...pts, pts[0]], true, o.smoothing ?? SMOOTH, !o.stacked)
     // If it has straight stretches, start the loop where one begins, so the
     // seam is a natural node instead of a stub a pixel or two beside one.
     const first = straights(smoothed.true, smoothed.radius, o.tolerance)[0]
     if (first && first[0] > 0 && first[0] < n) {
       const k = first[0]
       const turned = [...pts.slice(k), ...pts.slice(0, k)]
-      smoothed = smooth([...turned, turned[0]], true, o.smoothing ?? SMOOTH)
+      smoothed = smooth([...turned, turned[0]], true, o.smoothing ?? SMOOTH, !o.stacked)
     }
     const run = smoothed.true
     const t = norm(sub(run[1], run[run.length - 2]))
@@ -587,7 +591,7 @@ function fitOnce(points: Pt[], closed: boolean, o: FitOptions, smoothLoop: boole
     }
     run[0] = from.at
     run[run.length - 1] = to.at
-    pushAll(out, fitBetween(smooth(run, false, o.smoothing ?? SMOOTH), o.tolerance, !!fine))
+    pushAll(out, fitBetween(smooth(run, false, o.smoothing ?? SMOOTH, !o.stacked), o.tolerance, !!fine))
   }
   const made = flatten(out)
   // A point that leaves a stub beside it (the fit of a short side starts with a kink) is no gain: without it.
@@ -986,9 +990,11 @@ type Smoothed = {
   minRadius: number
   /** Radius of curvature at each point (median-filtered), px; same indices as `true`. */
   radius: Float64Array
+  /** Whether any of the run is a ripple (a scalloped edge), which its wide average shows as a straight line. */
+  rippled?: boolean
 }
 
-function smooth(run: Pt[], loop: boolean, half: number): Smoothed {
+function smooth(run: Pt[], loop: boolean, half: number, ripple = true): Smoothed {
   const n = run.length
   // A small closed outline (a dot) shrinks under a wide window, so loops get
   // at most a sixteenth of their length. An open run's ends are pinned, so it
@@ -1031,7 +1037,38 @@ function smooth(run: Pt[], loop: boolean, half: number): Smoothed {
     return turn > 1e-6 ? span / turn : 1e9
   }
   const raw = new Float64Array(m)
-  for (let i = 0; i < m; i++) raw[i] = Math.max(radiusAt(i, r), radiusAt(i, 3 * r))
+  // …but a ripple (a row of teeth, a scalloped edge) bends one way and back within the wider span, and reads
+  // as straight over it. Where the outline stands RIPPLE px to one side of its own wide average, and swings half that
+  // to the other side and back within the span, the near scale is right.
+  const flatAt = (i: number) => flat[loop ? ((i % m) + m) % m : Math.max(0, Math.min(m - 1, i))]
+  const off = new Float64Array(m)
+  for (let i = 0; i < m; i++) {
+    const along = norm(sub(flatAt(i + 1), flatAt(i - 1)))
+    const out = sub(light[i], flat[i])
+    off[i] = along.x * out.y - along.y * out.x
+  }
+  const ripples = (i: number) => {
+    if (!ripple || Math.abs(off[i]) < RIPPLE) return false
+    // Three stretches at least, to one side, the other and back: one swing each way is an S-bend or a corner.
+    let runs = 0
+    let last = 0
+    for (let k = -3 * r; k <= 3 * r; k++) {
+      const j = i + k
+      if (!loop && (j < 0 || j >= m)) continue
+      const o = off[((j % m) + m) % m]
+      if (Math.abs(o) < RIPPLE / 2 || Math.sign(o) === last) continue
+      last = Math.sign(o)
+      runs++
+    }
+    return runs >= 3
+  }
+  let rippled = false
+  for (let i = 0; i < m; i++) {
+    const on = ripples(i)
+    if (on) rippled = true
+    // On a ripple a few pixels from crest to trough, even the near span reaches from one crest past the next.
+    raw[i] = on ? Math.min(radiusAt(i, r), radiusAt(i, 2)) : Math.max(radiusAt(i, r), radiusAt(i, 3 * r))
+  }
   // A 7-point running median: a real tight bend (a round end) spans a dozen
   // points, a pixel step's spike one or two.
   const allow = new Int32Array(m)
@@ -1064,14 +1101,15 @@ function smooth(run: Pt[], loop: boolean, half: number): Smoothed {
   const fitted = avg(reachAt)
   const close = (pts: Pt[]) => (loop ? [...pts, pts[0]] : pts)
   if (loop) radius[m] = radius[0]
-  return { flat: close(flat), true: close(fitted), minRadius, radius }
+  return { flat: close(flat), true: close(fitted), minRadius, radius, rippled }
 }
 
 // ---- Fitting ---------------------------------------------------------------------
 
 /** A run between two fixed points: a line if it is one, else curves with free end tangents. */
 function fitBetween(smoothed: Smoothed, tolerance: number, placed: boolean): Cubic[] {
-  const run = smoothed.flat
+  // A scalloped edge is no line, though its wide average is one.
+  const run = smoothed.rippled ? smoothed.true : smoothed.flat
   const a = run[0]
   const b = run[run.length - 1]
   // The last few px into a corner or junction are where anti-aliasing blurs

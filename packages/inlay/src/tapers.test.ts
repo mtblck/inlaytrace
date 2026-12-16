@@ -110,3 +110,34 @@ describe('a point in a JPEG', () => {
     expect(far(fitChain(sliver, true, o), { x: 22.6, y: 0 })).toBeGreaterThan(2)
   })
 })
+
+describe('a scalloped edge', () => {
+  // 2 px each way every 8 px, a point per pixel: a row of teeth, the edge of a stamp.
+  const wave = Array.from({ length: 81 }, (_, x) => ({ x, y: 2 * Math.sin((x * Math.PI) / 4) }))
+  const swing = (cubics: Cubic[]) => {
+    let lo = Infinity
+    let hi = -Infinity
+    for (const [a, b, c, d] of cubics)
+      for (let t = 0; t <= 1; t += 0.05) {
+        const y = (1 - t) ** 3 * a.y + 3 * (1 - t) ** 2 * t * b.y + 3 * (1 - t) * t * t * c.y + t ** 3 * d.y
+        if (y < lo) lo = y
+        if (y > hi) hi = y
+      }
+    return hi - lo
+  }
+  // Illustration's tolerance.
+  const o = { tolerance: 0.75, cornerAngle: 60, shapes: false, snap: false }
+
+  it('keeps its waves, where the smoothing over pixel steps would iron them flat', () => {
+    expect(swing(fitChain(wave, false, o))).toBeGreaterThan(2.5)
+  })
+
+  it('is still smoothed in stacked shapes, whose bands wobble on their own', () => {
+    expect(swing(fitChain(wave, false, { ...o, stacked: true }))).toBeLessThan(swing(fitChain(wave, false, o)) - 0.5)
+  })
+
+  it('leaves half a pixel of noise on a straight edge smoothed away', () => {
+    const noisy = Array.from({ length: 81 }, (_, x) => ({ x, y: 0.4 * Math.sin(x * 1.7) }))
+    expect(swing(fitChain(noisy, false, o))).toBeLessThan(0.5)
+  })
+})

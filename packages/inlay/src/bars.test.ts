@@ -66,6 +66,11 @@ describe('barRegions', () => {
     expect(Math.hypot(on.x - corner.x, on.y - corner.y)).toBeGreaterThan(0.5)
   })
 
+  it('leaves a row of teeth, as long and as full as a bar, to its own outline', () => {
+    // One side straight, the other scalloped 2 px deep every 8 px.
+    expect(barsOf(regions((along, across) => Math.abs(along) <= 16 && across >= -4 && across <= 3 + 2 * Math.sin((along * Math.PI) / 4))).size).toBe(0)
+  })
+
   it('leaves a lens of the same size to its own outline', () => {
     expect(barsOf(regions((along, across) => (along / 18) ** 2 + (across / 4) ** 2 <= 1)).size).toBe(0)
   })

@@ -103,6 +103,8 @@ const BAR_CORNER = 0.12
 const BAR_PILL = 3
 /** With at most this share of them in the middle half of its length. */
 const BAR_MIDDLE = 0.56
+/** And each long side within this many pixels of straight, its ends aside. */
+const BAR_EVEN = 2
 
 /**
  * The small straight bars that other shapes meet (a slot between a body and its edge): each as a line down its
@@ -164,6 +166,27 @@ export function barRegions(chains: Chain[], comp: Int32Array, w: number, compAre
     let inner = 0
     for (const i of pixels.get(r)!) if (Math.abs(((i % w) + 0.5 - cx) * u.x + (((i / w) | 0) + 0.5 - cy) * u.y - (lo + hi) / 2) <= length / 4) inner++
     if (inner > BAR_MIDDLE * n) continue
+    // Straight along both sides: a row of teeth fills its box as well as a bar does, but its sides rise and fall.
+    const span = Math.max(1, Math.floor(length))
+    const least = new Float64Array(span).fill(Infinity)
+    const most = new Float64Array(span).fill(-Infinity)
+    for (const i of pixels.get(r)!) {
+      const dx = (i % w) + 0.5 - cx
+      const dy = ((i / w) | 0) + 0.5 - cy
+      const b = Math.min(span - 1, Math.floor(dx * u.x + dy * u.y - lo))
+      const side = dy * u.x - dx * u.y
+      if (side < least[b]) least[b] = side
+      if (side > most[b]) most[b] = side
+    }
+    const ends = Math.min(Math.ceil(width / 2), (span - 1) >> 1)
+    let sideLo = [Infinity, -Infinity]
+    let sideHi = [Infinity, -Infinity]
+    for (let b = ends; b < span - ends; b++) {
+      if (least[b] === Infinity) continue
+      sideLo = [Math.min(sideLo[0], least[b]), Math.max(sideLo[1], least[b])]
+      sideHi = [Math.min(sideHi[0], most[b]), Math.max(sideHi[1], most[b])]
+    }
+    if (sideLo[1] - sideLo[0] > BAR_EVEN * k || sideHi[1] - sideHi[0] > BAR_EVEN * k) continue
     // The middle stops short of the ends by what the line is carried on past them.
     const at = (t: number): Pt => ({ x: cx + u.x * t, y: cy + u.y * t })
     // Round ends when the picture shows the corners of its box empty: just inside each corner, the color is
