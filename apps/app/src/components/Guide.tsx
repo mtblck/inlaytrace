@@ -346,7 +346,7 @@ function usePreviews(source: Source, extras: PreviewExtras, pick?: (guess: Prese
     // The guess reads a small copy; the cards are traced from a 512 px one. At 256 px a drawing's
     // outlines were a pixel or two wide, so Poster dropped them and the other looks came out rough.
     const small = pixelsOf(source, 256, false)
-    const guessed = guessLook(small.rgba, looksLikePhoto(source))
+    const guessed = guessLook(small.rgba, looksLikePhoto(source), small.width)
     const guess = pickNow.current ? pickNow.current(guessed) : guessed
     const card = pixelsOf(source, PREVIEW_EDGE, false)
     const dark = hasDarkBackground(source)

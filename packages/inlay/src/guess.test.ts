@@ -45,6 +45,22 @@ describe('guessPreset', () => {
     expect(guessPreset(drawn('broken.svg'))).toBe('lineart')
   })
 
+  it('picks Logo for a black shape shaded in grays, not Line art', () => {
+    // A black panel on white with gray facets inside it (a faceted stag): no color, mostly dark, but shaded.
+    const w = 256
+    const data = new Uint8ClampedArray(w * w * 4).fill(255)
+    for (let y = 64; y < 192; y++)
+      for (let x = 32; x < 224; x++) {
+        const facet = ((x >> 4) + (y >> 4)) % 3 === 0
+        const v = facet ? 120 : 10
+        data.set([v, v, v, 255], (y * w + x) * 4)
+      }
+    expect(guessPreset({ data, width: w, height: w })).toBe('logo')
+    // Without its width the old ink check still reads it as ink (the app's guide passes the width).
+    expect(looksInky(data)).toBe(true)
+    expect(looksInky(data, w)).toBe(false)
+  })
+
   it('picks Logo for flat color art, colored lines included', () => {
     for (const file of ['emblem.svg', 'pinwheel.svg', 'overlap.svg', 'junctions.svg']) expect(guessPreset(drawn(file)), file).toBe('logo')
   })
