@@ -52,6 +52,9 @@ export function ShapesList(p: {
   selected: ReadonlySet<string>
   onSelect: (id: string, how: SelectMode) => void
   onFlag: (flag: ShapeFlag, ids: string[], on: boolean) => void
+  /** Group the selected shapes, or take them out of their groups. */
+  onGroup: () => void
+  onUngroup: () => void
 }) {
   const [by, setBy] = useState<'colour' | 'group'>('colour')
   const [sort, setSort] = useState<'order' | 'size'>('order')
@@ -75,6 +78,7 @@ export function ShapesList(p: {
     return [...out.values()].sort((a, b) => (by === 'group' && (!a.key || !b.key) ? (a.key ? -1 : 1) : b.ids.length - a.ids.length))
   }, [p.paths, by])
 
+  const selectedGrouped = useMemo(() => p.paths.some((s) => s.group && p.selected.has(s.id)), [p.paths, p.selected])
   const anyHidden = p.hidden.size > 0
   const anyLocked = p.locked.size > 0
   return (
@@ -83,6 +87,14 @@ export function ShapesList(p: {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[12.5px]">
           <Toggle label="List by" value={by} options={[['colour', 'Color'], ['group', 'Group']]} onChange={setBy} />
           <Toggle label="Order" value={sort} options={[['order', 'Paint order'], ['size', 'Size']]} onChange={setSort} />
+        </div>
+        <div className="flex gap-2" data-shapes-grouping="">
+          <button className="btn grow" disabled={p.selected.size < 2} onClick={() => { p.onGroup(); setBy('group') }} data-shapes-group="">
+            Group{p.selected.size > 1 ? ` ${p.selected.size} shapes` : ''}
+          </button>
+          <button className="btn grow" disabled={!selectedGrouped} onClick={p.onUngroup} data-shapes-ungroup="">
+            Ungroup
+          </button>
         </div>
         <ul className="divide-y divide-rule-soft rounded-md border border-rule">
           {groups.map((g) => {
@@ -146,7 +158,7 @@ export function ShapesList(p: {
             )}
           </div>
         )}
-        <p className="field-hint">Click a shape to select it, ⇧ or {navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'}-click to add it. Hidden and locked shapes still export.</p>
+        <p className="field-hint">Click a shape to select it, ⇧ or {navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'}-click to add it; its outline shows on the drawing. Select two or more to group them. Hidden and locked shapes still export.</p>
       </div>
     </Section>
   )

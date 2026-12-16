@@ -1735,6 +1735,23 @@ if (process.env.FIXTURE) {
   check((await list.locator('[data-shape-row]').count()) === 100 && opened < 1500, `opening a color of 1,250 shapes lists a page of them quickly (${opened} ms)`)
   await list.locator('[data-shape-row]').first().locator('button[aria-pressed]:not([data-flag])').click()
   check((await selectedCount()) === 1, 'clicking a row selects its shape')
+  // Group from the list: two rows picked, Group, and the list shows the group.
+  await list.locator('[data-shape-row]').nth(1).locator('button[aria-pressed]:not([data-flag])').click({ modifiers: ['Shift'] })
+  check((await sp.locator('[data-selection-box] [data-selected-outline]').count()) === 2, 'two picked rows show both outlines on the drawing')
+  await list.locator('[data-shapes-group]').click()
+  check(
+    (await list.getByRole('radio', { name: 'Group', exact: true }).getAttribute('aria-checked')) === 'true' && (await list.locator('[data-shape-group^="Group "]').count()) === 1,
+    'Group in the Shapes list groups the picked shapes and lists them by group',
+  )
+  await list.locator('[data-shapes-ungroup]').click()
+  check((await list.locator('[data-shape-group^="Group "]').count()) === 0, 'Ungroup in the list takes them out again')
+  // With another tool in hand the selection still shows, as outlines alone.
+  await sp.keyboard.press('p')
+  check((await sp.locator('[data-selection-outline]').getAttribute('data-selection-outline').catch(() => null)) === '2', 'the selection keeps its outlines under another tool')
+  await sp.keyboard.press('v')
+  await openRow(sp, 'shapes')
+  await list.getByRole('radio', { name: 'Color', exact: true }).click()
+  await list.locator('[data-shape-row]').first().locator('button[aria-pressed]:not([data-flag])').click()
   // Fill and stroke: opacity sets the shape's own, in the export too.
   await openRow(sp, 'tool')
   check(await sp.locator('[data-style-fields]').isVisible(), 'a selection shows Fill and stroke, with its tool')

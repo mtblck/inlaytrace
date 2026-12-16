@@ -2823,7 +2823,7 @@ export default function App() {
               <StyleFields key={selectedIds.join(' ')} paths={selectedShown} defaultStroke={Math.max(1, Math.round(Math.max(doc.width, doc.height) / 200))} onStyle={styleSelection} />
             )}
             {doc && workMode === 'edit' && (
-              <ShapesList paths={shown} hidden={hiddenSet} locked={lockedSet} selected={selectedSet} onSelect={select} onFlag={flagShapes} />
+              <ShapesList paths={shown} hidden={hiddenSet} locked={lockedSet} selected={selectedSet} onSelect={select} onFlag={flagShapes} onGroup={groupSelection} onUngroup={ungroupSelection} />
             )}
             {doc && (
               <Inks

@@ -942,11 +942,19 @@ export function Canvas(props: Props) {
                 </g>
               )}
 
+              {/* Any other tool (and the Nodes tool's further shapes): the selection's outlines alone, so a
+                  shape picked in the Shapes list always shows on the drawing. */}
+              {!box && selectedPaths.length > 0 && (
+                <g data-selection-outline={selectedPaths.length} pointerEvents="none">
+                  {selectedPaths.map((p) => (p === selected ? null : <SelectedOutline key={p.id} d={p.d} />))}
+                </g>
+              )}
+
               {box && (
                 <g data-selection-box={props.selectedIds.length}>
                   {selectedPaths.length > 1 &&
-                    selectedPaths.map((p) => <path key={p.id} d={p.d} fill="none" stroke="var(--c-accent)" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />)}
-                  {selectedPaths.length === 1 && <path d={selectedPaths[0].d} fill="none" stroke="var(--c-accent)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
+                    selectedPaths.map((p) => <SelectedOutline key={p.id} d={p.d} />)}
+                  {selectedPaths.length === 1 && <SelectedOutline d={selectedPaths[0].d} />}
                   <rect x={box.x} y={box.y} width={box.w} height={box.h} fill="none" stroke="var(--c-accent)" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" pointerEvents="none" />
                   {(() => {
                     const top = handlePoint(box, { h: 0, v: -1 })
@@ -1213,4 +1221,17 @@ function moveAxis(axis: Axis, p: Pt, width: number, height: number): Axis {
   const clamp = (n: number, max: number) => Math.round(Math.min(max, Math.max(0, n)) * 10) / 10
   if (axis.orientation === 'rotation') return { ...axis, cx: clamp(p.x, width), cy: clamp(p.y, height) }
   return { ...axis, position: axis.orientation === 'vertical' ? clamp(p.x, width) : clamp(p.y, height) }
+}
+
+/**
+ * A selected shape's outline: the accent line over a dark one, so it shows on
+ * any fill (the accent alone is lost on a yellow or cream shape).
+ */
+function SelectedOutline({ d }: { d: string }) {
+  return (
+    <g pointerEvents="none" fill="none" data-selected-outline="">
+      <path d={d} stroke="rgb(0 0 0 / 0.6)" strokeWidth={4} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      <path d={d} stroke="var(--c-accent)" strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    </g>
+  )
 }
