@@ -26,7 +26,7 @@ import { splitNecks } from './necks'
 import { fadedLines } from './faded'
 import { seamLines } from './seams'
 import { joinSameShade, ownShadeSteps } from './recolor'
-import { strokesOf } from './strokes'
+import { hairlinesOf, strokesOf } from './strokes'
 import type { InlayOptions, InlayPath, TraceStage, TraceStep } from './inlay'
 
 /** What the passes share from the start: the image, the options, and the labels they rewrite in place. */
@@ -384,6 +384,17 @@ const REGIONS: readonly Pass<Trace>[] = [
     needs: 'A JPEG; every thin line found and drawn as a region.',
     leaves: "A thin line's faded stretch, labelled an in-between gray, in the line's own color; the fit reads its true width there.",
     run: ({ labels, w, h, colors, drawn, gradientOf }) => fadedLines(labels, w, h, colors, drawn, (l) => gradientOf.has(l)) > 0,
+  },
+  {
+    name: 'hairlinesOf',
+    when: ({ clean, exact, o }) => clean && !exact && !o.strokes && !o.photo && o.faint !== false,
+    needs: "A JPEG; every thin line whole and in its own color (seamLines, fadedLines), so a line's pieces are one network.",
+    leaves: 'Hairlines of any color (the white lines between a low-poly drawing\'s facets) as strokes (`lines`), their pixels handed to the shapes either side, which meet under them.',
+    run: (t) => {
+      const found = hairlinesOf(t.o.given ?? t.rgba, t.labels, t.w, t.h, t.colors, t.drawn, t.o, (l) => t.gradientOf.has(l))
+      t.lines = [...t.lines, ...found]
+      return found.length > 0
+    },
   },
   {
     name: 'ownShadeSteps',

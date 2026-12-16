@@ -23,14 +23,18 @@ import { hypot2 } from './hypot'
 import { finish, type Pauses } from './pause'
 
 /** The ink's skeleton as fitted subpaths (open, or closed for a loop), and the stroke width measured from the ink. `thinned` is the skeleton, if already thinned; it is pruned in place. */
-export function skeletonStrokes(ink: Uint8Array, w: number, h: number, o: { tolerance: number; cornerAngle: number }, thinned?: Uint8Array): { subs: Subpath[]; measured: number } {
+export function skeletonStrokes(ink: Uint8Array, w: number, h: number, o: { tolerance: number; cornerAngle: number; hair?: boolean }, thinned?: Uint8Array): { subs: Subpath[]; measured: number } {
   const skel = thinned ?? thin(ink, w, h)
   const measured = strokeWidthOf(skel, ink, w)
-  prune(skel, w, h, Math.max(3, Math.round(measured)))
+  prune(skel, w, h, o.hair ? 2 : Math.max(3, Math.round(measured)))
   const subs: Subpath[] = []
-  for (const c of joinStraight(refitJunctions(walk(skel, w, h), measured)).map((c) => refitCorners(c, measured, ink, w, h))) {
+  let chains = walk(skel, w, h)
+  chains = refitJunctions(chains, measured)
+  if (!o.hair) chains = joinStraight(chains)
+  chains = chains.map((c) => refitCorners(c, measured, ink, w, h))
+  for (const c of chains) {
     if (c.pts.length < 2) continue
-    const cubics = c.pts.length < 4 ? polyline(c.pts) : fitChain(c.pts, c.closed, { tolerance: o.tolerance, cornerAngle: o.cornerAngle, smoothing: 6 })
+    const cubics = c.pts.length < 4 ? polyline(c.pts) : fitChain(c.pts, c.closed, { tolerance: o.tolerance, cornerAngle: o.cornerAngle, smoothing: o.hair ? 2 : 6 })
     if (cubics.length) subs.push(toSubpath(cubics, c.closed))
   }
   return { subs, measured }

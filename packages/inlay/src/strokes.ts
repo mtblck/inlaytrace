@@ -1,6 +1,6 @@
 /** Outline art's lines (`strokes`): thin, long parts of a line color traced down their middle as round-capped strokes. */
 import { pointAt, type Cubic, type FitOptions } from './fit'
-import { oklab, type Rgb } from './palette'
+import { hexToRgb, oklab, type Rgb } from './palette'
 import { serializePath, type Pt, type Subpath } from './path'
 import { regionWidths, skeletonStrokes } from './skeleton'
 import { closeGaps } from './gaps'
@@ -291,6 +291,184 @@ function edgesOf(ink: Uint8Array, blocked: (i: number) => boolean, w: number, in
       if (i >= w) visit(i - w, next)
       if (i + w < n) visit(i + w, next)
     }
+    front = next
+  }
+}
+
+/** A hairline is at most this wide (px) and at least this long. */
+const HAIR_WIDEST = 4.5
+const HAIR_LONG = 30
+/** And its pieces are this wide at most on average: their area over their length. */
+const HAIR_WIDE = 1.7
+/** It is lighter or darker by this (0-255) than every color beside at least HAIR_SIDE of it. */
+const HAIR_BEYOND = 30
+const HAIR_SIDE = 0.1
+/** And has its own color (a broad part of it) beside at most this share of its outline. */
+const HAIR_SELF = 0.2
+/** A blot where hairlines cross is at most this many pixels. */
+const HAIR_BLOT = 80
+
+/**
+ * Hairlines of any color, the paper's too (the white lines between the facets of a low-poly drawing): the thin,
+ * long parts of each color traced down their middle as strokes, their pixels handed to the shapes either side,
+ * which meet under the line. A line a pixel or two wide has no edges worth fitting: as a region its two edges
+ * were fitted apart and it swelled, pinched and broke; as a stroke it is one path and one width.
+ */
+export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: number, h: number, colors: string[], drawn: boolean[], o: FitOptions & { scale?: number }, skip?: (label: number) => boolean): InlayPath[] {
+  const n = w * h
+  const k = Math.max(1, o.scale ?? 1)
+  const { thin, thick } = thinParts(labels, w, h, (l) => drawn[l], HAIR_WIDEST * k)
+  // Every part no wider than a hairline, long or short: a network of lines is short pieces between crossings, and
+  // each piece of ink is judged by its whole length below. And the blot where lines cross, wider than a line.
+  {
+    for (let i = 0; i < n; i++) if (!thick[i] && drawn[labels[i]]) thin[i] = 1
+    const blots = components(Int32Array.from(thick), w, h, (v) => v === 1)
+    const joins = new Uint8Array(blots.compArea.length)
+    for (let i = 0; i < n; i++) {
+      if (!thick[i] || blots.compArea[blots.comp[i]] > HAIR_BLOT * k * k) continue
+      const x = i % w
+      if ((x > 0 && thin[i - 1] && labels[i - 1] === labels[i]) || (x < w - 1 && thin[i + 1] && labels[i + 1] === labels[i]) || (i >= w && thin[i - w] && labels[i - w] === labels[i]) || (i + w < n && thin[i + w] && labels[i + w] === labels[i])) joins[blots.comp[i]] = 1
+    }
+    for (let i = 0; i < n; i++) if (thick[i] && joins[blots.comp[i]]) thin[i] = 1
+  }
+  const byLabel = new Map<number, number>()
+  for (let i = 0; i < n; i++) if (thin[i]) byLabel.set(labels[i], (byLabel.get(labels[i]) ?? 0) + 1)
+  const rgbs = colors.map((c) => (c ? hexToRgb(c) : null))
+  const lumOf = (j: number) => (rgbs[j] ? 0.299 * rgbs[j]![0] + 0.587 * rgbs[j]![1] + 0.114 * rgbs[j]![2] : 0)
+  const whole = components(labels, w, h, (l) => drawn[l])
+  const line = new Uint8Array(n)
+  const out: InlayPath[] = []
+  const found: { l: number; ink: Uint8Array; long: number }[] = []
+  for (const [l, area] of [...byLabel].sort((a, b) => b[1] - a[1])) {
+    if (area < HAIR_LONG * k || skip?.(l)) continue
+    const ink = new Uint8Array(n)
+    for (let i = 0; i < n; i++) if (thin[i] && labels[i] === l) ink[i] = 1
+    const pieces = components(Int32Array.from(ink), w, h, (v) => v === 1)
+    const { width, length, skel } = regionWidths(ink, w, h, pieces.comp, pieces.compArea.length)
+    // What lies beside each piece: a line is lighter or darker than everything beside it. A strip between two
+    // colors with its own color between theirs is a band of shading or an edge's blend, not a line.
+    const sides: Map<number, number>[] = Array.from({ length: pieces.compArea.length }, () => new Map())
+    const parts: Map<number, number>[] = Array.from({ length: pieces.compArea.length }, () => new Map())
+    const self = new Float64Array(pieces.compArea.length)
+    for (let i = 0; i < n; i++) {
+      if (!ink[i]) continue
+      const x = i % w
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+        if (j < 0 || j >= n || ink[j] || !drawn[labels[j]]) continue
+        // More of its own color beside it: it is the rim of a broad shape (a row along the image's edge), not a line.
+        if (labels[j] === l) {
+          self[pieces.comp[i]]++
+          continue
+        }
+        const m = sides[pieces.comp[i]]
+        m.set(labels[j], (m.get(labels[j]) ?? 0) + 1)
+        const r = parts[pieces.comp[i]]
+        r.set(whole.comp[j], (r.get(whole.comp[j]) ?? 0) + 1)
+      }
+    }
+    const own = lumOf(l)
+    const stands = (c: number) => {
+      let all = 0
+      for (const v of sides[c].values()) all += v
+      // Between two shapes or more. A line with one shape all round it (a stroke on paper) is drawn at its own
+      // width as a shape already (ridges.ts).
+      let apart = 0
+      for (const v of parts[c].values()) if (v >= HAIR_SIDE * all) apart++
+      if (apart < 2 || self[c] > HAIR_SELF * (all + self[c])) return false
+      let over = 0
+      let under = 0
+      for (const [j, v] of sides[c]) {
+        // Beside a gradient, a thin strip is the gradient's own band.
+        if (skip?.(j)) return false
+        if (v < HAIR_SIDE * all) continue
+        const d = own - lumOf(j)
+        if (d >= HAIR_BEYOND) over++
+        else if (d <= -HAIR_BEYOND) under++
+        else return false
+      }
+      return over + under > 0 && (over === 0 || under === 0)
+    }
+    const fits = (c: number) => width[c] > 0 && width[c] <= HAIR_WIDE * k && length[c] >= HAIR_LONG * k && stands(c)
+    let kept = 0
+    for (let i = 0; i < n; i++) {
+      if (!ink[i]) continue
+      if (fits(pieces.comp[i])) kept++
+      else ink[i] = skel[i] = 0
+    }
+    if (!kept) continue
+    let long = 0
+    for (let c = 0; c < pieces.compArea.length; c++) if (fits(c)) long += length[c]
+    const { subs, measured } = skeletonStrokes(ink, w, h, { ...o, hair: true }, skel)
+    if (!subs.length) continue
+    out.push({ d: serializePath(subs), fill: colors[l], stroke: measured })
+    found.push({ l, ink, long })
+    for (let i = 0; i < n; i++) if (ink[i]) line[i] = 1
+  }
+  if (!out.length) return out
+  growInto(labels, line, w, n)
+  // Each color's width, from how much of the line's color its pixels and the ones beside them hold (the shape now
+  // under each says what the rest of the pixel is): a hairline is thinner than the pixels it was labelled.
+  const lum = (c: ArrayLike<number>, at = 0) => 0.299 * c[at] + 0.587 * c[at + 1] + 0.114 * c[at + 2]
+  const rgb = colors.map((c) => (c ? hexToRgb(c) : null))
+  found.forEach(({ l, ink, long }, f) => {
+    const L = lum(rgb[l]!)
+    let sum = 0
+    const seen = new Uint8Array(n)
+    const add = (i: number) => {
+      if (seen[i]) return
+      seen[i] = 1
+      const under = rgb[labels[i]]
+      if (!under) return
+      const B = lum(under)
+      if (Math.abs(L - B) < 40) return void (sum += ink[i])
+      sum += Math.max(0, Math.min(1, (lum(rgba, i * 4) - B) / (L - B)))
+    }
+    for (let i = 0; i < n; i++) {
+      if (!ink[i]) continue
+      add(i)
+      const x = i % w
+      if (x > 0) add(i - 1)
+      if (x < w - 1) add(i + 1)
+      if (i >= w) add(i - w)
+      if (i + w < n) add(i + w)
+    }
+    const wide = long > 0 ? sum / long : (out[f].stroke as number)
+    out[f].stroke = Math.round(Math.max(0.5 * k, Math.min(out[f].stroke as number, wide)) * 100) / 100
+  })
+  return out
+}
+
+/** The shapes either side of `line` pixels grow into them, a pixel a step, so they meet under its middle. */
+function growInto(labels: Int32Array, line: Uint8Array, w: number, n: number): void {
+  const taken = new Uint8Array(n)
+  const queued = new Uint8Array(n)
+  for (let i = 0; i < n; i++) if (!line[i]) taken[i] = 1
+  let front: number[] = []
+  const push = (j: number, to: number[]) => {
+    if (taken[j] || queued[j]) return
+    queued[j] = 1
+    to.push(j)
+  }
+  const around = (i: number, to: number[]) => {
+    const x = i % w
+    if (x > 0) push(i - 1, to)
+    if (x < w - 1) push(i + 1, to)
+    if (i >= w) push(i - w, to)
+    if (i + w < n) push(i + w, to)
+  }
+  for (let i = 0; i < n; i++) if (taken[i]) around(i, front)
+  while (front.length) {
+    const grown: number[] = []
+    for (const i of front) {
+      const x = i % w
+      const from = x > 0 && taken[i - 1] ? i - 1 : x < w - 1 && taken[i + 1] ? i + 1 : i >= w && taken[i - w] ? i - w : i + w < n && taken[i + w] ? i + w : -1
+      if (from < 0) continue
+      labels[i] = labels[from]
+      grown.push(i)
+    }
+    const next: number[] = []
+    for (const i of grown) taken[i] = 1
+    for (const i of grown) around(i, next)
     front = next
   }
 }
