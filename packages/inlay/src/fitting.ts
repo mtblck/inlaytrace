@@ -35,6 +35,28 @@ const UNCROSS_WHOLE = [0, 24, Infinity, 24]
 const UNCROSS_PIXELS = 4
 const UNCROSS_LAST = 4
 
+/** A region this wide or less (px, twice its area over its outline's length) is a line a pixel or so wide. */
+const SLIM_WIDE = 1.5
+/** And at least this long (px, half its outline): a dot stays a dot. */
+const SLIM_LONG = 8
+
+/** 1 for each region about a pixel wide and long (SLIM_WIDE, SLIM_LONG). */
+function slimRegions(comp: Int32Array, w: number, h: number, compArea: number[]): Uint8Array {
+  const edges = new Int32Array(compArea.length)
+  for (let y = 0, i = 0; y < h; y++)
+    for (let x = 0; x < w; x++, i++) {
+      const a = comp[i]
+      if (a === VOID) continue
+      if (x === 0 || comp[i - 1] !== a) edges[a]++
+      if (x === w - 1 || comp[i + 1] !== a) edges[a]++
+      if (y === 0 || comp[i - w] !== a) edges[a]++
+      if (y === h - 1 || comp[i + w] !== a) edges[a]++
+    }
+  const slim = new Uint8Array(compArea.length)
+  for (let r = 0; r < compArea.length; r++) if (edges[r] && (2 * compArea[r]) / edges[r] <= SLIM_WIDE && edges[r] / 2 >= SLIM_LONG) slim[r] = 1
+  return slim
+}
+
 /** The regions that are one thin line's middle pixels and nothing else, each with its line. */
 function thinRegions(thin: ThinLine[], comp: Int32Array, compArea: number[]): Map<number, ThinLine> {
   const out = new Map<number, ThinLine>()
@@ -106,6 +128,10 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
     const [dark, light] = inkLevels(rgba, labels)
     rgbOf = (id: number) => (id === VOID ? [light, light, light] : [dark, dark, dark])
   }
+  // A region about a pixel wide (a rim drawn at a slant) has its two edges that far apart, as a thin line's. (Saved
+  // without loss, its edges are the pixel grid's and the usual fit keeps them apart.)
+  const slim = exact ? new Uint8Array(compArea.length) : slimRegions(comp, w, h, compArea)
+  const slimEdge = (c: Chain) => (c.left !== VOID && slim[c.left] === 1) || (c.right !== VOID && slim[c.right] === 1)
   const flatSides = (c: Chain) =>
     !gradientOf.has(compLabel[c.left]) && !gradientOf.has(compLabel[c.right]) && !(c.left !== VOID && faintRegion[c.left]) && !(c.right !== VOID && faintRegion[c.right])
   const read: (ReturnType<typeof edgePoints> | undefined)[] = []
@@ -150,6 +176,7 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
     if (loop) return turned(loop, c.pts)
     if (o.pixels || alongFrame(c, w, h)) return staircase(c.pts, c.closed)
     if (thinOf.size && thinEdge(c, thinOf)) return fitChain(c.pts, c.closed, { ...o, tolerance: Math.min(o.tolerance, THIN_FIT), shapes: false }, fine)
+    if (slimEdge(c)) return fitChain(coarse.has(k) ? fine! : c.pts, c.closed, { ...o, tolerance: Math.min(o.tolerance, THIN_FIT), shapes: false }, coarse.has(k) ? undefined : fine)
     return fitChain(coarse.has(k) ? fine! : c.pts, c.closed, read[k] && !exact ? { ...o, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT) } : o, coarse.has(k) ? undefined : fine)
   }
   const fits: Cubic[][] = []
@@ -227,7 +254,7 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
       const c = chains[k]
       const fine = placed[k]
       const pixels = closer >= UNCROSS.length
-      const thin = thinLoop.has(k) || (thinOf.size && thinEdge(c, thinOf))
+      const thin = thinLoop.has(k) || (thinOf.size && thinEdge(c, thinOf)) || slimEdge(c)
       const tolerance = (thin ? Math.min(o.tolerance, THIN_FIT) : o.tolerance * (read[k] && !exact ? LOSSY_FIT : 1)) * UNCROSS[Math.min(closer, UNCROSS.length - 1)]
       const opts: FitOptions = { ...o, tolerance, shapes: false, maxRounding: 0 }
       // The points it was fitted to where they are the chain's own, one for one (or replace it, bridged), ending

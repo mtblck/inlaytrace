@@ -188,7 +188,8 @@ const CLEAN: readonly Pass<Trace>[] = [
     when: ({ o }) => !o.pixels && !(o.mode === 'palette' && o.photo),
     needs: "Spurs gone, so a spur isn't joined on.",
     leaves: 'A one-pixel line at a slant joined at its corners, so it is no longer specks for mergeSpecks to erase.',
-    run: ({ labels, w, h, rgba, drawn }) => joinDiagonals(labels, w, h, rgba, drawn),
+    // A JPEG's blur leaves a thin line's staircase between two colors, not one: joined there too (`speck`).
+    run: ({ labels, w, h, rgba, drawn, speck, o, exact }) => joinDiagonals(labels, w, h, rgba, drawn, exact ? 0 : speck, o.given ?? rgba),
     pause: 0.1,
   },
   {
