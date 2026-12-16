@@ -572,7 +572,9 @@ function fitOnce(points: Pt[], closed: boolean, o: FitOptions, smoothLoop: boole
       const row = three(q - 2) || three(q - 1) || three(q)
       if (!row) continue
       const i = crests[q].i
-      if (!closed && (dist(pts[i], pts[0]) < MIN_GAP || dist(pts[i], pts[n - 1]) < MIN_GAP)) continue
+      // The last tooth of a row ends at a junction (the next shape's corner), nearer than two nodes otherwise sit:
+      // left out, its tip is rounded off into the junction.
+      if (!closed && (dist(pts[i], pts[0]) < CREST_GAP || dist(pts[i], pts[n - 1]) < CREST_GAP)) continue
       if (corners.some((c) => Math.min(Math.abs(c.index - i), closed ? n - Math.abs(c.index - i) : Infinity) <= POINT_REACH || dist(c.at, pts[i]) < CREST_GAP)) continue
       corners.push({ index: i, at: pts[i] })
     }
