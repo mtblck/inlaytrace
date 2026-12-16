@@ -883,7 +883,7 @@ tolerance of its own pixels, and where they run a pixel or less apart one can
 pass over the other: the shapes either side then overlap in a sliver, and the
 one between them turns inside out there. The pixel outlines never cross, so
 the fitted ones can be checked. Measured with the coverage test of
-`invariants.test.ts` (area covered by two shapes that should share none) on
+the invariants tests (area covered by two shapes that should share none) on
 every fixture with Logo, Illustration and Outline art, clean and as a JPEG
 (q72), at 320 px, and on three photos (chelsea, coffee, rocket) at 640 px:
 
@@ -940,7 +940,7 @@ px² everywhere (before any of this, 40.7 nested and 62.6 *Tiled* on chelsea in
 Illustration), with 2 to 10 edges a trace drawn as steps where they crossed, 4
 to 15 junctions put back, and none drawn as steps all along.
 
-`OVERLAP` in `invariants.test.ts` is now 0 px²: every fixture in the presets that cut shapes out, the
+`OVERLAP` in `invariants.testkit.ts` is now 0 px²: every fixture in the presets that cut shapes out, the
 three photos, and chelsea enlarged smoothly (CI runs Logo and Illustration),
 nested and *Tiled* (`INLAY_SLOW=1`: 82 of 82). That is what is checked, not a
 proof: the check tests polylines half a pixel a segment, so two curves could
@@ -1308,7 +1308,7 @@ edge shared, *Tiled* has to cut each one out, and the app's edits, cutters
 and stickers all take filled paths. A line that is a region with a
 measured width is none of that: one more shape, nested on what it crosses,
 its outline the one chain both it and its host (in *Tiled*, the hole) use.
-`invariants.test.ts` has a hairline card for it (level, slanted, curved,
+`invariants.fixtures.test.ts` has a hairline card for it (level, slanted, curved,
 crossing, on two colors; clean and through a JPEG; nested and tiled). So no
 new ADR. Labelling by coverage (splitting a pixel between two labels) was
 the other candidate, and fails for the same reason the labels do: there is

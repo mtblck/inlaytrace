@@ -54,8 +54,11 @@
  * can't see: gradients, and detail the card and the sheets don't draw. See
  * docs/how-it-works/measuring-quality.md, "score:detail".
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { encode as encodePng } from 'fast-png'
 import jpeg from 'jpeg-js'
 import { cleanOf, fetchFile, loadBenchmark, LOOKS, matchMask, renderOnWhite, root } from './lib/bench-files.mjs'
@@ -106,13 +109,41 @@ const QUALITY = { q72: 72, q45: 45 }
 const markScales = value('scale') ? [scale] : [1, 2]
 if (parts.includes('marks') && small) throw new Error('--small and the marks: the samples are large images; leave out --small.')
 
-const tracer = await startTracer()
-const { enlarge, closeBrowser } = scale > 1 || small || parts.includes('marks') ? await import('./lib/enlarge.mjs') : {}
+/** Runs this script for one part in a child process and takes its numbers and trace times. */
+async function measureApart(part) {
+  const dir = mkdtempSync(join(tmpdir(), 'score-detail-'))
+  const file = join(dir, `${part}.json`)
+  const rest = []
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--part' || args[i] === '--json') i++
+    else rest.push(args[i])
+  }
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), ...rest, '--part', part, '--json', file], {
+    env: { ...process.env, SCORE_DETAIL_PART: part },
+    stdio: ['ignore', 'ignore', 'inherit'],
+  })
+  const code = await new Promise((resolve, reject) => child.on('error', reject).on('exit', resolve))
+  if (code !== 0) throw new Error(`score:detail --part ${part} failed (exit ${code}).`)
+  const { timing: t, ...numbers } = JSON.parse(readFileSync(file, 'utf8'))
+  rmSync(dir, { recursive: true, force: true })
+  out[part] = numbers[part]
+  timing[part] = t[part]
+}
+
+const started = performance.now()
 const timing = {}
 const out = { scale, small, set: extra, bench: null, card: null, faces: null, marks: null }
+/**
+ * The parts this process measures. Given more than one, each runs in a process of its own, side by side (a part
+ * traces on one core), and this one merges their numbers into the tables: the same numbers, in about the time of
+ * the longest part.
+ */
+const run = parts.length > 1 && !process.env.SCORE_DETAIL_PART ? [] : parts
+if (!run.length) await Promise.all(parts.map(measureApart))
+const tracer = run.length ? await startTracer() : null
+const { enlarge, closeBrowser } = scale > 1 || small || run.includes('marks') ? await import('./lib/enlarge.mjs') : {}
 /** How the run enlarged its images, for the tables. */
 const at = small ? ` from ${small} px, enlarged ${+smallScale.toFixed(2)}×` : scale > 1 ? ` at ${scale}×` : ''
-const started = performance.now()
 
 /**
  * Pixels as `trace` takes them: as decoded at 1×, drawn at `scale` times the size in Chromium, or (`--small`) shrunk
@@ -182,7 +213,7 @@ async function traceSheet({ feats, width, cleanAt }, sources, input, preset, mor
 
 // ---- 1. Thin match on the benchmark ----
 
-if (parts.includes('bench')) {
+if (run.includes('bench')) {
   const { samples, originals } = await loadBenchmark(only)
   const rows = []
   timing.bench = {}
@@ -216,7 +247,7 @@ if (parts.includes('bench')) {
 
 // ---- 2. The feature card ----
 
-if (parts.includes('card')) {
+if (run.includes('card')) {
   const { svg, feats } = buildCard()
   addTruth(feats)
   const base = renderCard(svg)
@@ -259,7 +290,7 @@ const FACE_DIMS = ['kind', 'size', 'skin', 'bg', 'variant']
 /** Kept and right of a list of judged features. */
 const tally = (list) => ({ n: list.length, kept: list.filter((f) => f.kept).length, right: list.filter((f) => f.right).length })
 
-if (parts.includes('faces')) {
+if (run.includes('faces')) {
   const sheets = buildFaceSheets().map((sh) => {
     addTruth(sh.feats, sh)
     const big = renderCard(sh.svg, K, sh.width)
@@ -311,7 +342,7 @@ if (parts.includes('faces')) {
 
 // ---- 4. Marks: the small faces of the app's own samples ----
 
-if (parts.includes('marks')) {
+if (run.includes('marks')) {
   const { images } = loadMarks()
   out.marks = { images: [], runs: [] }
   timing.marks = {}
@@ -349,7 +380,7 @@ if (parts.includes('marks')) {
 }
 timing.seconds = Math.round((performance.now() - started) / 100) / 10
 await closeBrowser?.()
-await tracer.vite.close()
+await tracer?.vite.close()
 
 // ---- The tables ----
 
