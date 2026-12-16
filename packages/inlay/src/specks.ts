@@ -498,8 +498,8 @@ export function joinDiagonals(labels: Int32Array, w: number, h: number, rgba: Ar
  * and the corner pixel nearer its color joins it.
  */
 function joinSpeckDiagonals(labels: Int32Array, w: number, h: number, rgba: ArrayLike<number>, drawn: boolean[], speck: number) {
-  const { comp, compArea } = components(labels, w, h, () => true)
-  const lineLike = lineLikeOf(comp, w, h, compArea, speck)
+  const first = components(labels, w, h, () => true)
+  const firstLike = lineLikeOf(first.comp, w, h, first.compArea, speck)
   // Each label's color, as the mean of its pixels.
   const sum = new Map<number, number[]>()
   for (let i = 0; i < labels.length; i++) {
@@ -522,56 +522,110 @@ function joinSpeckDiagonals(labels: Int32Array, w: number, h: number, rgba: Arra
     const d = (u: number[], v: number[]) => Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2])
     return d(p, q) + d(p, r) < 1.1 * d(q, r)
   }
+  // A color between two others of the picture is a mid-tone, which a JPEG scatters as specks along every edge: only
+  // lines in the picture's own extremes are joined (a dark rim, not the gray its soft edge also is).
+  const labelsOf = [...means.keys()]
+  const midTone = new Map(labelsOf.map((a) => [a, labelsOf.some((b) => b !== a && labelsOf.some((c) => c !== a && c !== b && blend(a, b, c)))]))
   // Each pixel joined, then the label it had.
   const undo: number[] = []
-  for (let y = 0; y < h - 1; y++)
-    for (let x = 0; x < w - 1; x++) {
-      const tl = y * w + x
-      const tr = tl + 1
-      const bl = tl + w
-      const br = bl + 1
-      for (const [p, q, c1, c2] of [
-        [tl, br, tr, bl],
-        [tr, bl, tl, br],
-      ]) {
-        const a = labels[p]
-        if (labels[q] !== a || labels[c1] === a || labels[c2] === a || labels[c1] === labels[c2] || !drawn[a]) continue
-        if (comp[p] === comp[q] || !lineLike[comp[p]] || !lineLike[comp[q]] || blend(a, labels[c1], labels[c2])) continue
-        const c = dist(c1, a) <= dist(c2, a) ? c1 : c2
-        undo.push(c, labels[c])
-        labels[c] = a
-      }
-    }
-  // A pixel missing from such a line: one pixel of another color between two of its pieces (8-connected, each a speck),
-  // which don't touch, takes the line's color when it is nearer that than any other pixel there.
-  const again = components(labels, w, h, () => true)
-  const thin = lineLikeOf(again.comp, w, h, again.compArea, speck)
-  for (let y = 1; y < h - 1; y++)
-    for (let x = 1; x < w - 1; x++) {
-      const c = y * w + x
-      const own = labels[c]
-      for (let n = 0; n < 8; n++) {
-        const p = c + NEIGHBOURS[n][1] * w + NEIGHBOURS[n][0]
-        const a = labels[p]
-        if (a === own || !drawn[a] || !thin[again.comp[p]]) continue
-        let other = -1
-        for (let m = n + 1; m < 8 && other < 0; m++) {
-          const q = c + NEIGHBOURS[m][1] * w + NEIGHBOURS[m][0]
-          if (labels[q] !== a || again.comp[q] === again.comp[p] || !thin[again.comp[q]]) continue
-          if (Math.abs((p % w) - (q % w)) <= 1 && Math.abs(((p / w) | 0) - ((q / w) | 0)) <= 1) continue
-          other = q
+  // Twice: a faint stretch given the line's color can leave pieces that now meet at a corner.
+  for (let round = 0; round < 2; round++) {
+    const { comp, compArea } = round ? components(labels, w, h, () => true) : first
+    const lineLike = round ? lineLikeOf(comp, w, h, compArea, speck) : firstLike
+    for (let y = 0; y < h - 1; y++)
+      for (let x = 0; x < w - 1; x++) {
+        const tl = y * w + x
+        const tr = tl + 1
+        const bl = tl + w
+        const br = bl + 1
+        for (const [p, q, c1, c2] of [
+          [tl, br, tr, bl],
+          [tr, bl, tl, br],
+        ]) {
+          const a = labels[p]
+          if (labels[q] !== a || labels[c1] === a || labels[c2] === a || labels[c1] === labels[c2] || !drawn[a]) continue
+          if (comp[p] === comp[q] || !lineLike[comp[p]] || !lineLike[comp[q]] || midTone.get(a) || blend(a, labels[c1], labels[c2])) continue
+          const c = dist(c1, a) <= dist(c2, a) ? c1 : c2
+          undo.push(c, labels[c])
+          labels[c] = a
         }
-        if (other < 0 || dist(c, a) >= dist(c, own) * GAP_NEARER) continue
-        if (NEIGHBOURS.some(([dx, dy]) => {
-          const l = labels[c + dy * w + dx]
-          return l !== a && l !== own && blend(a, own, l)
-        }))
-          continue
-        undo.push(c, labels[c])
-        labels[c] = a
-        break
       }
+    // A pixel missing from such a line: one pixel of another color between two of its pieces (8-connected, each a speck),
+    // which don't touch, takes the line's color when it is nearer that than any other pixel there.
+    const again = components(labels, w, h, () => true)
+    const thin = lineLikeOf(again.comp, w, h, again.compArea, speck)
+    for (let y = 1; y < h - 1; y++)
+      for (let x = 1; x < w - 1; x++) {
+        const c = y * w + x
+        const own = labels[c]
+        for (let n = 0; n < 8; n++) {
+          const p = c + NEIGHBOURS[n][1] * w + NEIGHBOURS[n][0]
+          const a = labels[p]
+          if (a === own || !drawn[a] || midTone.get(a) || !thin[again.comp[p]]) continue
+          let other = -1
+          for (let m = n + 1; m < 8 && other < 0; m++) {
+            const q = c + NEIGHBOURS[m][1] * w + NEIGHBOURS[m][0]
+            if (labels[q] !== a || again.comp[q] === again.comp[p] || !thin[again.comp[q]]) continue
+            if (Math.abs((p % w) - (q % w)) <= 1 && Math.abs(((p / w) | 0) - ((q / w) | 0)) <= 1) continue
+            other = q
+          }
+          if (other < 0) continue
+          // Nearer the line than its own label, or labeled a blend of the line's color and one beside it (a thin
+          // outline color of the palette, which a dark line's soft edge also is).
+          const ofLine = (l: number) => l !== a && l !== own && blend(own, a, l)
+          if (dist(c, a) >= dist(c, own) * GAP_NEARER && !NEIGHBOURS.some(([dx, dy]) => ofLine(labels[c + dy * w + dx]))) continue
+          if (NEIGHBOURS.some(([dx, dy]) => {
+            const l = labels[c + dy * w + dx]
+            return l !== a && l !== own && blend(a, own, l)
+          }))
+            continue
+          undo.push(c, labels[c])
+          labels[c] = a
+          break
+        }
+      }
+    // A stretch of the line fainter than the rest, labeled a blend of its color and one beside it (in a JPEG a dark
+    // rim fades to the palette's thin-outline color for a few pixels): a speck of that blend between two pieces of
+    // the line, which don't touch, takes the line's color whole.
+    {
+      const { comp: c2, compArea: a2, compLabel: l2 } = components(labels, w, h, () => true)
+      const e2 = outlineLengths(c2, w, h, a2.length)
+      // A line of the rim's width here: up to two pixels (twice its area over its outline).
+      const slim = a2.map((area, r) => area < speck || (2 * area) / e2[r] <= 2)
+      const touches = new Map<number, Map<number, Set<number>>>()
+      for (let y = 1; y < h - 1; y++)
+        for (let x = 1; x < w - 1; x++) {
+          const i = y * w + x
+          const r = c2[i]
+          if (a2[r] >= speck) continue
+          // Within two pixels: the faint stretch can stop a pixel short of the line's next piece.
+          for (const [dx, dy] of NEAR_TWO) {
+            if (x + dx < 0 || x + dx >= w || y + dy < 0 || y + dy >= h) continue
+            const q = c2[i + dy * w + dx]
+            if (q === r || !slim[q] || !drawn[l2[q]]) continue
+            let by = touches.get(r)
+            if (!by) touches.set(r, (by = new Map()))
+            let set = by.get(l2[q])
+            if (!set) by.set(l2[q], (set = new Set()))
+            set.add(q)
+          }
+        }
+      const to = new Map<number, number>()
+      for (const [r, by] of touches)
+        for (const [a, pieces] of by) {
+          if (pieces.size < 2 || a === l2[r] || midTone.get(a)) continue
+          // Its own color a blend of the line's and another color of the picture.
+          if ([...means.keys()].some((l) => l !== a && l !== l2[r] && blend(l2[r], a, l))) to.set(r, a)
+        }
+      if (to.size)
+        for (let i = 0; i < w * h; i++) {
+          const a = to.get(c2[i])
+          if (a === undefined) continue
+          undo.push(i, labels[i])
+          labels[i] = a
+        }
     }
+  }
   // Kept only where they made a line: a piece a pixel or so wide and at least LINE_JOINED long. Specks joined into
   // anything else (a blot of a blurred eye's ring) go back as they were, for mergeSpecks and keepGlints to judge.
   if (!undo.length) return false
@@ -589,6 +643,8 @@ export const SLIM_WIDE = 1.5
 
 /** A line joined from specks is kept from this long (px, half its outline) up. */
 const LINE_JOINED = 16
+/** …and at most this wide (px, twice its area over its outline): a JPEG thickens a dark rim to two pixels in places. */
+const LINE_WIDE = 2
 
 /** Region outline lengths, in pixel edges. */
 function outlineLengths(comp: Int32Array, w: number, h: number, regions: number): Int32Array {
@@ -609,7 +665,7 @@ function outlineLengths(comp: Int32Array, w: number, h: number, regions: number)
 function longLines(comp: Int32Array, w: number, h: number, compArea: number[]): Uint8Array {
   const edges = outlineLengths(comp, w, h, compArea.length)
   const out = new Uint8Array(compArea.length)
-  for (let r = 0; r < compArea.length; r++) if ((2 * compArea[r]) / edges[r] <= SLIM_WIDE && edges[r] / 2 >= LINE_JOINED) out[r] = 1
+  for (let r = 0; r < compArea.length; r++) if ((2 * compArea[r]) / edges[r] <= LINE_WIDE && edges[r] / 2 >= LINE_JOINED) out[r] = 1
   return out
 }
 
@@ -617,9 +673,11 @@ function longLines(comp: Int32Array, w: number, h: number, compArea: number[]): 
 function lineLikeOf(comp: Int32Array, w: number, h: number, compArea: number[], speck: number): Uint8Array {
   const edges = outlineLengths(comp, w, h, compArea.length)
   const out = new Uint8Array(compArea.length)
-  for (let r = 0; r < compArea.length; r++) if (compArea[r] < speck || (edges[r] && (2 * compArea[r]) / edges[r] <= SLIM_WIDE)) out[r] = 1
+  for (let r = 0; r < compArea.length; r++) if (compArea[r] < speck || (edges[r] && (2 * compArea[r]) / edges[r] <= LINE_WIDE)) out[r] = 1
   return out
 }
+/** The offsets within two pixels (a 5 × 5 square, less its middle). */
+const NEAR_TWO = Array.from({ length: 25 }, (_, k) => [(k % 5) - 2, Math.floor(k / 5) - 2] as const).filter(([dx, dy]) => dx || dy)
 /** A gap pixel joins a line when it is at most this share of the way from the line's color to its own label's. */
 const GAP_NEARER = 2
 
