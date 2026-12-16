@@ -255,9 +255,10 @@ const CLEAN: readonly Pass<Trace>[] = [
   },
   {
     name: 'splitNecks',
-    when: ({ clean, o }) => clean && !o.photo,
-    needs: 'The clean-up done, so each small region is whole and its neighbor is the fill around it.',
-    leaves: 'Two small shapes joined where the thin gap between them faded (keys on a keyboard) parted by that gap again.',
+    // A JPEG: saved without loss, a gap a pixel wide keeps its color, and shapes that touch at a corner were drawn so.
+    when: ({ clean, exact, o }) => clean && !exact && !o.photo,
+    needs: 'A JPEG; the clean-up done, so each small region is whole and its neighbor is the fill around it.',
+    leaves: 'Two small shapes joined where the thin gap between them faded (keys on a keyboard), or touching only at a corner across it, parted by that gap again.',
     run: ({ labels, rgba, w, h, colors, drawn, o }) => splitNecks(labels, o.given ?? rgba, w, h, colors, drawn),
   },
   {

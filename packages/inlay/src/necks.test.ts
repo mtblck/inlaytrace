@@ -55,4 +55,15 @@ describe('two small shapes joined where the gap between them faded', () => {
     const { labels, rgba } = picture(30, 12, (x, y) => (y >= 3 && y < 9 && ((x >= 5 && x < 14) || (x >= 17 && x <= 25))) || (y === 6 && x >= 14 && x < 17), () => false)
     expect(splitNecks(labels, rgba, 30, 12, colors, [true, true])).toBe(false)
   })
+
+  it('parts two keys that touch only at a corner', () => {
+    const w = 30
+    const h = 18
+    const { labels, rgba } = picture(w, h, (x, y) => (x >= 5 && x <= 14 && y >= 3 && y <= 8) || (x >= 15 && x <= 24 && y >= 9 && y <= 14), () => false)
+    expect(splitNecks(labels, rgba, w, h, colors, [true, true])).toBe(true)
+    // No 2 × 2 block left with key on one diagonal and gap on the other.
+    const at = (x: number, y: number) => labels[y * w + x]
+    expect(at(14, 8) === 1 && at(15, 9) === 1).toBe(false)
+  })
 })
+

@@ -207,7 +207,7 @@ function smallPolygon(outline: Pt[], fitted: Cubic[], cornerAngle: number): Cubi
   }
   let sides = at.map((from, k) => side(from, at[(k + 1) % at.length]))
   const turnOf = (p: Side, q: Side) => (Math.acos(Math.min(1, Math.abs(dot(p.dir, q.dir)))) * 180) / Math.PI
-  let corners: Pt[] = []
+  let corners: Pt[]
   for (;;) {
     const m = sides.length
     // Two sides in nearly the same direction are one side.
@@ -249,31 +249,51 @@ function smallPolygon(outline: Pt[], fitted: Cubic[], cornerAngle: number): Cubi
     sides = gentlest === 0 ? [...sides.slice(1, before), merged] : [...sides.slice(0, before), merged, ...sides.slice(gentlest + 1)]
   }
   if (sides.length > POLY_SIDES) return null
-  // A four-sided shape whose opposite sides nearly agree is a parallelogram (a key cap, a tile seen at an angle):
-  // give each pair their shared direction, so pixel noise doesn't skew one side.
-  if (sides.length === 4) {
-    for (const k of [0, 1]) {
-      const p = sides[k]
-      const q = sides[k + 2]
-      if (turnOf(p, q) >= POLY_PARALLEL) continue
-      const along = dot(p.dir, q.dir) < 0 ? mul(q.dir, -1) : q.dir
-      const dir = norm(add(p.dir, along))
-      sides[k] = { ...p, dir }
-      sides[k + 2] = { ...q, dir: dot(q.dir, dir) < 0 ? mul(dir, -1) : dir }
-    }
-    const meet = sides.map((p, k) => {
-      const q = sides[(k + 3) % 4]
+  const meetAll = (of: Side[]) => {
+    const meet = of.map((p, k) => {
+      const q = of[(k - 1 + of.length) % of.length]
       return intersect(q.at, add(q.at, q.dir), p.at, add(p.at, p.dir))
     })
-    if (meet.some((x) => !x)) return null
-    corners = meet as Pt[]
+    return meet.some((x) => !x) ? null : (meet as Pt[])
   }
-  // Every corner turns at least as far as the trace's Corners setting asks of one.
-  for (let k = 0; k < sides.length; k++) if (turnAt(corners, k) < cornerAngle) return null
-  // Every corner close to the outline it stands for.
-  if (corners.some((c) => pts.every((p) => dist(p, c) > POLY_MOVE))) return null
-  const poly = rounded(corners, pts)
+  /** The polygon these sides make, rounded as the outline is; null if a corner is too gentle or off the outline. */
+  const draw = (of: Side[]): Cubic[] | null => {
+    // A four-sided shape whose opposite sides nearly agree is a parallelogram (a key cap, a tile seen at an angle):
+    // give each pair their shared direction, so pixel noise doesn't skew one side.
+    if (of.length === 4) {
+      of = [...of]
+      for (const k of [0, 1]) {
+        const p = of[k]
+        const q = of[k + 2]
+        if (turnOf(p, q) >= POLY_PARALLEL) continue
+        const along = dot(p.dir, q.dir) < 0 ? mul(q.dir, -1) : q.dir
+        const dir = norm(add(p.dir, along))
+        of[k] = { ...p, dir }
+        of[k + 2] = { ...q, dir: dot(q.dir, dir) < 0 ? mul(dir, -1) : dir }
+      }
+    }
+    const at = meetAll(of)
+    if (!at) return null
+    // Every corner turns at least as far as the trace's Corners setting asks of one, close to the outline it stands for.
+    for (let k = 0; k < of.length; k++) if (turnAt(at, k) < cornerAngle) return null
+    if (at.some((c) => pts.every((p) => dist(p, c) > POLY_MOVE))) return null
+    return rounded(at, pts)
+  }
   const apart = apartFrom(outline)
+  let poly = draw(sides)
+  if (!poly) return null
+  const off = apart(dense(poly))
+  // Five or six sides, two of them short, are often four with a corner blunted by the JPEG: of two near equals,
+  // the one with fewer sides. The shortest side goes, and the sides either side of it meet.
+  for (let fewer = sides; fewer.length > 4; ) {
+    const at = meetAll(fewer)
+    if (!at) break
+    let shortest = 0
+    for (let k = 1; k < fewer.length; k++) if (dist(at[k], at[(k + 1) % at.length]) < dist(at[shortest], at[(shortest + 1) % at.length])) shortest = k
+    fewer = fewer.filter((_, k) => k !== shortest)
+    const simpler = draw(fewer)
+    if (simpler && apart(dense(simpler)) <= POLY_WINS * off) poly = simpler
+  }
   return apart(dense(poly)) <= POLY_WINS * apart(dense(fitted)) ? poly : null
 }
 

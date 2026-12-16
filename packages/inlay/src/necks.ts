@@ -132,5 +132,68 @@ export function splitNecks(labels: Int32Array, rgba: ArrayLike<number>, w: numbe
     }
     for (const i of region) owner[i] = -1
   }
+  return partCorners(labels, rgba, w, h, rgb) || changed
+}
+
+/**
+ * Two small shapes of one color that touch only at a corner, across a gap: a 2 × 2 block with the shapes' color on
+ * one diagonal and the gap's on the other. Their outlines meet at that point, which makes it a junction of four
+ * edges, and neither shape is a closed outline any more (so neither is fitted whole: see `smallPolygon` in fit.ts).
+ * Of the two corner pixels, the one nearer the gap's color takes it.
+ */
+function partCorners(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, rgb: (number[] | null)[]): boolean {
+  const n = w * h
+  // Each pixel's region (4-connected), and each region's size.
+  const region = new Int32Array(n).fill(-1)
+  const size: number[] = []
+  const stack: number[] = []
+  for (let s = 0; s < n; s++) {
+    if (region[s] >= 0) continue
+    const id = size.length
+    let count = 0
+    region[s] = id
+    stack.push(s)
+    while (stack.length) {
+      const i = stack.pop()!
+      count++
+      const x = i % w
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w])
+        if (j >= 0 && j < n && region[j] < 0 && labels[j] === labels[s]) {
+          region[j] = id
+          stack.push(j)
+        }
+    }
+    size.push(count)
+  }
+  // How far a pixel lies from color a toward color b, 0 to 1.
+  const toward = (i: number, a: number[], b: number[]) => {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
+    const dd = d[0] ** 2 + d[1] ** 2 + d[2] ** 2 || 1
+    return ((rgba[i * 4] - a[0]) * d[0] + (rgba[i * 4 + 1] - a[1]) * d[1] + (rgba[i * 4 + 2] - a[2]) * d[2]) / dd
+  }
+  let changed = false
+  for (let y = 0; y < h - 1; y++)
+    for (let x = 0; x < w - 1; x++) {
+      const i = y * w + x
+      for (const [p, q, r, t] of [
+        [i, i + w + 1, i + 1, i + w],
+        [i + 1, i + w, i, i + w + 1],
+      ]) {
+        const shape = labels[p]
+        const gap = labels[r]
+        if (labels[q] !== shape || labels[t] !== gap || gap === shape || region[p] === region[q]) continue
+        if (region[r] !== region[t] || size[region[p]] > NECK_MOST || size[region[q]] > NECK_MOST) continue
+        const own = rgb[shape]
+        const out = rgb[gap]
+        if (!own || !out || Math.abs(out[0] - own[0]) + Math.abs(out[1] - own[1]) + Math.abs(out[2] - own[2]) < NECK_CONTRAST) continue
+        const k = toward(p, own, out) >= toward(q, own, out) ? p : q
+        // Not the last pixels of a shape.
+        if (size[region[k]] < 2 * NECK_LOBE) continue
+        labels[k] = gap
+        size[region[k]]--
+        region[k] = region[r]
+        changed = true
+      }
+    }
   return changed
 }
