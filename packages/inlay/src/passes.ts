@@ -387,11 +387,14 @@ const REGIONS: readonly Pass<Trace>[] = [
   },
   {
     name: 'hairlinesOf',
-    when: ({ clean, exact, o }) => clean && !exact && !o.strokes && !o.photo && o.faint !== false,
+    // Not tiled: there every shape is cut out and nothing overlaps, so a line stays a shape in a hole of its own.
+    when: ({ clean, exact, o }) => clean && !exact && !o.strokes && !o.photo && o.faint !== false && !!o.wholeBackground && !o.stacked,
     needs: "A JPEG; every thin line whole and in its own color (seamLines, fadedLines), so a line's pieces are one network.",
     leaves: 'Hairlines of any color (the white lines between a low-poly drawing\'s facets) as strokes (`lines`), their pixels handed to the shapes either side, which meet under them.',
     run: (t) => {
-      const found = hairlinesOf(t.o.given ?? t.rgba, t.labels, t.w, t.h, t.colors, t.drawn, t.o, (l) => t.gradientOf.has(l))
+      const placed = new Uint8Array(t.w * t.h)
+      for (const line of t.thin) for (const i of line.pixels) placed[i] = 1
+      const found = hairlinesOf(t.o.given ?? t.rgba, t.labels, t.w, t.h, t.colors, t.drawn, t.o, (l) => t.gradientOf.has(l), placed)
       t.lines = [...t.lines, ...found]
       return found.length > 0
     },

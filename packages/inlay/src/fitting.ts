@@ -75,6 +75,72 @@ function thinRegions(thin: ThinLine[], comp: Int32Array, compArea: number[]): Ma
   return out
 }
 
+/** A bar is a region of up to this many pixels (at 1x), this many times as long as wide, wider than a slim line. */
+const BAR_AREA = 400
+const BAR_LONG = 3
+/** And its pixels fill this much of the slanted rectangle round them. */
+const BAR_FILLS = 0.75
+/** With at most this share of them in the middle half of its length. */
+const BAR_MIDDLE = 0.56
+
+/**
+ * The small straight bars that other shapes meet (a slot between a body and its edge): each as a line down its
+ * middle with one width, so its edges, fitted a chain at a time, are one rectangle's. A bar alone on one shape
+ * is a closed outline and is fitted whole (fit.ts).
+ */
+export function barRegions(chains: Chain[], comp: Int32Array, w: number, compArea: number[], k: number, taken: Map<number, ThinLine>): void {
+  const edges = new Int32Array(compArea.length)
+  for (const c of chains) {
+    if (c.left !== VOID) edges[c.left]++
+    if (c.right !== VOID) edges[c.right]++
+  }
+  const sums = new Map<number, number[]>()
+  for (let r = 0; r < compArea.length; r++) if (edges[r] >= 2 && compArea[r] >= 12 && compArea[r] <= BAR_AREA * k * k && !taken.has(r)) sums.set(r, [0, 0, 0, 0, 0])
+  if (!sums.size) return
+  const pixels = new Map<number, number[]>()
+  for (let i = 0; i < comp.length; i++) {
+    const m = sums.get(comp[i])
+    if (!m) continue
+    const x = (i % w) + 0.5
+    const y = ((i / w) | 0) + 0.5
+    ;(m[0] += x), (m[1] += y), (m[2] += x * x), (m[3] += x * y), (m[4] += y * y)
+    const list = pixels.get(comp[i])
+    if (list) list.push(i)
+    else pixels.set(comp[i], [i])
+  }
+  for (const [r, m] of sums) {
+    const n = compArea[r]
+    const cx = m[0] / n
+    const cy = m[1] / n
+    const angle = Math.atan2(2 * (m[3] / n - cx * cy), m[2] / n - cx * cx - (m[4] / n - cy * cy)) / 2
+    const u = { x: Math.cos(angle), y: Math.sin(angle) }
+    let lo = Infinity
+    let hi = -Infinity
+    let near = Infinity
+    let far = -Infinity
+    for (const i of pixels.get(r)!) {
+      const dx = (i % w) + 0.5 - cx
+      const dy = ((i / w) | 0) + 0.5 - cy
+      const t = dx * u.x + dy * u.y
+      const s = dy * u.x - dx * u.y
+      if (t < lo) lo = t
+      if (t > hi) hi = t
+      if (s < near) near = s
+      if (s > far) far = s
+    }
+    const length = hi - lo + 1
+    const width = n / length
+    if (width <= SLIM_WIDE || length < BAR_LONG * width || n < BAR_FILLS * length * (far - near + 1)) continue
+    // As wide in its outer quarters as in the middle: a lens or a leaf holds more of itself in the middle half.
+    let inner = 0
+    for (const i of pixels.get(r)!) if (Math.abs(((i % w) + 0.5 - cx) * u.x + (((i / w) | 0) + 0.5 - cy) * u.y - (lo + hi) / 2) <= length / 4) inner++
+    if (inner > BAR_MIDDLE * n) continue
+    // The middle stops short of the ends by what the line is carried on past them.
+    const at = (t: number): Pt => ({ x: cx + u.x * t, y: cy + u.y * t })
+    taken.set(r, { pts: [at(lo), at((lo + hi) / 2), at(hi)], width, label: -1, host: -1, pixels: pixels.get(r)! })
+  }
+}
+
 /** The thin line a chain is an edge of, when one side of it is a thin line's region and the other isn't. */
 function thinEdge(c: Chain, thinOf: Map<number, ThinLine>): ThinLine | undefined {
   const l = thinOf.get(c.left)
@@ -143,6 +209,7 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
   // A region that is one thin line's middle pixels and nothing else has the line's own edges, its width apart
   // (ridges.ts): the loop round it whole, or each of its edges set onto the line's where another shape meets it.
   const thinOf = thinRegions(thin, comp, compArea)
+  if (clean && !exact && !o.pixels && o.mode !== 'binary') barRegions(chains, comp, w, compArea, Math.max(1, o.scale ?? 1), thinOf)
   const thinLoop = new Map<number, Cubic[]>()
   // How many chains bound each thin line's region: one closed chain is its whole outline.
   const edgesOf = new Map<ThinLine, number>()

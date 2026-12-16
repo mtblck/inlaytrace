@@ -29,3 +29,11 @@ Hairlines between shapes are drawn as strokes in a JPEG. A line under two pixels
 A hairline is now followed through the pixels where it runs beside a mid-tone shape and took that shape's color, so a network of lines between facets comes out whole instead of dashed, and two lines that run close together stay two lines.
 
 Exact shapes now include regular stars: a star of 3 to 8 points is drawn with equal points and straight sides, like the circles, rectangles and regular polygons before it.
+
+Straight hairlines are drawn straight, from where they meet to where they meet. The lines between a low-poly drawing's facets used to follow their skeleton, which wanders half a pixel and bends toward every crossing; each that keeps to one line is now that line, the point where lines meet is where they cross, and the short spurs and tiny loops thinning left at crossings are gone.
+
+A thin line alone on one shape (a laptop's front edge, a rule across a panel) is a stroke too, unless the line was already read from the picture with its own middle and width. One line that the palette split into two close colors along its length is one stroke in one color.
+
+`shapes: 'tiled'` keeps thin lines as cut-out shapes: Tiled promises that nothing overlaps, and a stroke lies on the shapes under it.
+
+A small straight bar that other shapes meet (a slot between a body and its edge) is fitted as one slanted rectangle, where its two edges, fitted apart, bulged and pinched.
