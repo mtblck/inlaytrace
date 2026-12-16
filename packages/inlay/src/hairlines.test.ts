@@ -34,4 +34,20 @@ describe('hairlinesOf', () => {
     expect(hairlinesOf(rgba, labels, w, h, colors, drawn, o)).toHaveLength(0)
     expect(labels[22 * w + 40]).toBe(0)
   })
+
+  it('follows the line through pixels that were labelled as the shape beside it', () => {
+    const { labels, rgba, w, h } = parted(1)
+    // The right half is gray shapes, and there the line is dim and took their label.
+    for (let y = 5; y < 35; y++)
+      for (let x = 40; x < 70; x++) {
+        labels[y * w + x] = 2
+        const v = y === 20 ? 190 : 120
+        rgba.set([v, v, v, 255], (y * w + x) * 4)
+      }
+    const lines = hairlinesOf(rgba, labels, w, h, ['#ffffff', '#141414', '#787878'], [true, true, true], o)
+    expect(lines).toHaveLength(1)
+    const xs = [...lines[0].d.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map((m) => +m[1])
+    expect(Math.max(...xs)).toBeGreaterThan(62)
+    expect(Math.min(...xs)).toBeLessThan(18)
+  })
 })

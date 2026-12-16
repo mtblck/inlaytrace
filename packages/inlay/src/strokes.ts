@@ -307,6 +307,8 @@ const HAIR_SIDE = 0.1
 const HAIR_SELF = 0.2
 /** A blot where hairlines cross is at most this many pixels. */
 const HAIR_BLOT = 80
+/** A pixel lies on a faint line when it is lighter (or darker) by this than the pixels two steps to both sides. */
+const HAIR_RIDGE = 24
 
 /**
  * Hairlines of any color, the paper's too (the white lines between the facets of a low-poly drawing): the thin,
@@ -336,13 +338,71 @@ export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: numb
   const rgbs = colors.map((c) => (c ? hexToRgb(c) : null))
   const lumOf = (j: number) => (rgbs[j] ? 0.299 * rgbs[j]![0] + 0.587 * rgbs[j]![1] + 0.114 * rgbs[j]![2] : 0)
   const whole = components(labels, w, h, (l) => drawn[l])
+  const lum = (c: ArrayLike<number>, at = 0) => 0.299 * c[at] + 0.587 * c[at + 1] + 0.114 * c[at + 2]
   const line = new Uint8Array(n)
+  // Where the picture itself shows a line the labels lost: beside a mid-tone shape a faint line's pixels took the
+  // shape's color. A pixel on it is lighter (1) or darker (2) than the pixels two steps to both sides, some way across.
+  const ridge = new Uint8Array(n)
+  {
+    const lm = new Float32Array(n)
+    for (let i = 0; i < n; i++) lm[i] = 0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2]
+    for (let y = 2; y < h - 2; y++)
+      for (let x = 2; x < w - 2; x++) {
+        const i = y * w + x
+        if (!drawn[labels[i]] || skip?.(labels[i])) continue
+        // A dot stands out every way across; a line does not along itself.
+        let ups = 0
+        let downs = 0
+        for (const d of [1, w, w + 1, w - 1]) {
+          const v = lm[i]
+          const up = v - Math.max(lm[i - 2 * d], lm[i + 2 * d])
+          const down = Math.min(lm[i - 2 * d], lm[i + 2 * d]) - v
+          if (up >= HAIR_RIDGE && v >= lm[i - d] && v >= lm[i + d] && ++ups) ridge[i] |= 1
+          if (down >= HAIR_RIDGE && v <= lm[i - d] && v <= lm[i + d] && ++downs) ridge[i] |= 2
+        }
+        if (ups === 4) ridge[i] &= ~1
+        if (downs === 4) ridge[i] &= ~2
+      }
+  }
   const out: InlayPath[] = []
   const found: { l: number; ink: Uint8Array; long: number }[] = []
   for (const [l, area] of [...byLabel].sort((a, b) => b[1] - a[1])) {
     if (area < HAIR_LONG * k || skip?.(l)) continue
     const ink = new Uint8Array(n)
     for (let i = 0; i < n; i++) if (thin[i] && labels[i] === l) ink[i] = 1
+    // The line carries on through the faint pixels that touch it, corner to corner too (a pixel then bridges the step).
+    {
+      const own = lumOf(l)
+      const faint = (j: number) => {
+        if (!ridge[j] || ink[j] || line[j] || labels[j] === l) return false
+        const step = own - lumOf(labels[j])
+        return Math.abs(step) >= HAIR_BEYOND && (ridge[j] & (step > 0 ? 1 : 2)) !== 0
+      }
+      const stack: number[] = []
+      for (let i = 0; i < n; i++) if (ink[i]) stack.push(i)
+      while (stack.length) {
+        const i = stack.pop()!
+        const x = i % w
+        const y = (i - x) / w
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx
+            const yy = y + dy
+            if ((!dx && !dy) || xx < 0 || yy < 0 || xx >= w || yy >= h) continue
+            const j = yy * w + xx
+            if (!faint(j)) continue
+            if (dx && dy && !ink[y * w + xx] && !ink[yy * w + x]) {
+              const a = y * w + xx
+              const b = yy * w + x
+              const pick = Math.abs(lum(rgba, a * 4) - own) <= Math.abs(lum(rgba, b * 4) - own) ? a : b
+              if (!drawn[labels[pick]] || line[pick]) continue
+              ink[pick] = 1
+            }
+            ink[j] = 1
+            stack.push(j)
+          }
+      }
+    }
     const pieces = components(Int32Array.from(ink), w, h, (v) => v === 1)
     const { width, length, skel } = regionWidths(ink, w, h, pieces.comp, pieces.compArea.length)
     // What lies beside each piece: a line is lighter or darker than everything beside it. A strip between two
@@ -373,7 +433,7 @@ export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: numb
       // Between two shapes or more. A line with one shape all round it (a stroke on paper) is drawn at its own
       // width as a shape already (ridges.ts).
       let apart = 0
-      for (const v of parts[c].values()) if (v >= HAIR_SIDE * all) apart++
+      for (const v of parts[c].values()) if (v >= Math.min(HAIR_SIDE * all, HAIR_LONG * k)) apart++
       if (apart < 2 || self[c] > HAIR_SELF * (all + self[c])) return false
       let over = 0
       let under = 0
@@ -408,7 +468,6 @@ export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: numb
   growInto(labels, line, w, n)
   // Each color's width, from how much of the line's color its pixels and the ones beside them hold (the shape now
   // under each says what the rest of the pixel is): a hairline is thinner than the pixels it was labelled.
-  const lum = (c: ArrayLike<number>, at = 0) => 0.299 * c[at] + 0.587 * c[at + 1] + 0.114 * c[at + 2]
   const rgb = colors.map((c) => (c ? hexToRgb(c) : null))
   found.forEach(({ l, ink, long }, f) => {
     const L = lum(rgb[l]!)
