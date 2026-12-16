@@ -50,7 +50,6 @@ type Group = { key: string; label: string; swatch: string | null; ids: string[] 
 type Branch = { g: string; info: GroupInfo; layer: boolean; kids: (Branch | ShownPath)[]; ids: string[] }
 const isBranch = (n: Branch | ShownPath): n is Branch => 'kids' in n
 export type SelectIds = (ids: string[], how: SelectMode) => void
-const howOf = (e: MouseEvent): SelectMode => (e.shiftKey || e.metaKey || e.ctrlKey ? 'toggle' : 'set')
 
 export function ShapesList(p: {
   /** Every shape, hidden ones too, in paint order (back to front). */
@@ -126,7 +125,33 @@ export function ShapesList(p: {
   const onRename = useCallback((what: 'shape' | 'group', id: string, name: string) => rename.current(what, id, name), [])
   const selectIds = useRef(p.onSelectIds)
   selectIds.current = p.onSelectIds
-  const onSelectOne = useCallback((id: string, how: SelectMode) => selectIds.current([id], how), [])
+  // Every group's shapes by its row's key, for a range that takes in a group's row.
+  const branchIds = useMemo(() => {
+    const out = new Map<string, string[]>()
+    const walk = (b: Branch) => b.kids.forEach((k) => isBranch(k) && (out.set(`g:${k.g}`, k.ids), walk(k)))
+    walk(tree)
+    return out
+  }, [tree])
+  const branches = useRef(branchIds)
+  branches.current = branchIds
+  /**
+   * A click on a row, as a file list takes one: plain selects it, ⌘ or Ctrl adds
+   * or drops it, and ⇧ selects every row on show from the last one clicked to
+   * this one (rows inside a folded group count with their group's row).
+   */
+  const anchor = useRef<string | null>(null)
+  const pick = useCallback((key: string, ids: string[], e: MouseEvent) => {
+    const rows = e.shiftKey && anchor.current ? [...(listRef.current?.querySelectorAll<HTMLElement>('[data-row-key]') ?? [])].map((el) => el.dataset.rowKey!) : []
+    const from = rows.indexOf(anchor.current ?? '')
+    const to = rows.indexOf(key)
+    if (from >= 0 && to >= 0) {
+      const between = rows.slice(Math.min(from, to), Math.max(from, to) + 1).flatMap((k) => (k.startsWith('g:') ? (branches.current.get(k) ?? []) : [k]))
+      return selectIds.current([...new Set(between)], 'set')
+    }
+    anchor.current = key
+    selectIds.current(ids, e.shiftKey || e.metaKey || e.ctrlKey ? 'toggle' : 'set')
+  }, [])
+  const onPickOne = useCallback((id: string, e: MouseEvent) => pick(id, [id], e), [pick])
 
   /** A level of the tree: its rows, a page at a time. A layer starts open, a group shut. */
   const level = (kids: (Branch | ShownPath)[], key: string, depth: number): ReactNode => {
@@ -136,7 +161,7 @@ export function ShapesList(p: {
         {kids.slice(0, shown).map((k) => {
           if (!isBranch(k)) {
             const n = byId.get(k.id)!.n
-            return <ShapeRow key={k.id} id={k.id} n={n} d={k.d} fill={k.fill} name={k.name} depth={depth} hidden={p.hidden.has(k.id)} locked={p.locked.has(k.id)} selected={p.selected.has(k.id)} onSelect={onSelectOne} onFlag={p.onFlag} onRename={onRename} />
+            return <ShapeRow key={k.id} id={k.id} n={n} d={k.d} fill={k.fill} name={k.name} depth={depth} hidden={p.hidden.has(k.id)} locked={p.locked.has(k.id)} selected={p.selected.has(k.id)} onPick={onPickOne} onFlag={p.onFlag} onRename={onRename} />
           }
           const isOpen = (open[k.g] ?? (k.layer ? 1 : 0)) > 0
           const label = k.info.name ?? (k.layer ? 'Layer' : `Group ${k.g.slice(1)}`)
@@ -145,7 +170,7 @@ export function ShapesList(p: {
           const picked = k.ids.every((id) => p.selected.has(id))
           return (
             <li key={k.g} data-layer-row={k.layer ? 'layer' : 'group'} data-layer-name={label}>
-              <div className={`flex items-center gap-1 pr-2 ${picked ? 'bg-accent-dim' : ''}`} style={{ paddingLeft: 4 + depth * 14 }} data-picked={picked ? '' : undefined}>
+              <div className={`flex items-center gap-1 pr-2 ${picked ? 'bg-accent-dim' : ''}`} style={{ paddingLeft: 4 + depth * 14 }} data-picked={picked ? '' : undefined} data-row-key={`g:${k.g}`}>
                 <button className="grid size-6 shrink-0 place-items-center rounded text-ink-muted hover:bg-paper-sunk hover:text-ink" aria-expanded={isOpen} aria-label={`${isOpen ? 'Fold' : 'Open'} ${label}`} onClick={() => setOpen((o) => ({ ...o, [k.g]: isOpen ? 0 : 1 }))}>
                   <span aria-hidden="true" className={`transition-transform ${isOpen ? 'rotate-90' : ''}`}>
                     ›
@@ -156,7 +181,7 @@ export function ShapesList(p: {
                   given={k.info.name}
                   className={`gap-2 py-1.5 text-[13px] ${k.layer ? 'font-semibold' : ''}`}
                   pressed={picked}
-                  onPick={(e) => p.onSelectIds(k.ids, howOf(e))}
+                  onPick={(e) => pick(`g:${k.g}`, k.ids, e)}
                   onRename={(name) => onRename('group', k.g, name)}
                   lead={<GroupIcon layer={k.layer} />}
                   trail={<span className="num ml-auto shrink-0 text-ink-muted">{k.ids.length}</span>}
@@ -235,7 +260,7 @@ export function ShapesList(p: {
                   <ul className="border-t border-rule-soft bg-paper-sunk/50 pb-1">
                     {ids.slice(0, shown).map((id) => {
                       const { s, n } = byId.get(id)!
-                      return <ShapeRow key={id} id={id} n={n} d={s.d} fill={s.fill} name={s.name} depth={1} hidden={p.hidden.has(id)} locked={p.locked.has(id)} selected={p.selected.has(id)} onSelect={p.onSelect} onFlag={p.onFlag} onRename={onRename} />
+                      return <ShapeRow key={id} id={id} n={n} d={s.d} fill={s.fill} name={s.name} depth={1} hidden={p.hidden.has(id)} locked={p.locked.has(id)} selected={p.selected.has(id)} onPick={onPickOne} onFlag={p.onFlag} onRename={onRename} />
                     })}
                     {ids.length > shown && (
                       <li className="px-2 pt-1">
@@ -264,7 +289,7 @@ export function ShapesList(p: {
             )}
           </div>
         )}
-        <p className="field-hint">Click a shape to select it, ⇧ or {navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'}-click to add it; its outline shows on the drawing. Select two or more to group them, and double-click a name (or press F2) to change it. The front of the drawing is at the top. Hidden and locked shapes still export.</p>
+        <p className="field-hint">Click a row to select it, {navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'}-click to add one, ⇧-click to select every row from the last one you clicked to this one; its outline shows on the drawing. Select two or more to group them, and double-click a name (or press F2) to change it. The front of the drawing is at the top. Hidden and locked shapes still export.</p>
       </div>
     </Section>
   )
@@ -281,7 +306,7 @@ const ShapeRow = memo(function ShapeRow(p: {
   hidden: boolean
   locked: boolean
   selected: boolean
-  onSelect: (id: string, how: SelectMode) => void
+  onPick: (id: string, e: MouseEvent) => void
   onFlag: (flag: ShapeFlag, ids: string[], on: boolean) => void
   onRename: (what: 'shape' | 'group', id: string, name: string) => void
 }) {
@@ -289,7 +314,7 @@ const ShapeRow = memo(function ShapeRow(p: {
   const off = p.hidden || p.locked
   const label = p.name ?? `Shape ${p.n}`
   return (
-    <li className={`flex items-center gap-2 pr-2 ${p.selected ? 'bg-accent-dim' : ''}`} style={{ paddingLeft: 10 + p.depth * 14 }} data-shape-row={p.id} data-picked={p.selected ? '' : undefined}>
+    <li className={`flex items-center gap-2 pr-2 ${p.selected ? 'bg-accent-dim' : ''}`} style={{ paddingLeft: 10 + p.depth * 14 }} data-shape-row={p.id} data-row-key={p.id} data-picked={p.selected ? '' : undefined}>
       <NameButton
         name={label}
         given={p.name}
@@ -297,7 +322,7 @@ const ShapeRow = memo(function ShapeRow(p: {
         pressed={p.selected}
         disabled={off}
         title={off ? `${p.hidden ? 'Hidden' : 'Locked'}: ${p.hidden ? 'show' : 'unlock'} it to select it` : undefined}
-        onPick={(e) => p.onSelect(p.id, howOf(e))}
+        onPick={(e) => p.onPick(p.id, e)}
         onRename={(name) => p.onRename('shape', p.id, name)}
         lead={<span aria-hidden="true" className="size-3 shrink-0 rounded-sm border border-rule" style={{ background: p.fill }} />}
         trail={
