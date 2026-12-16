@@ -22,6 +22,7 @@ import { closeInkGaps, mergedInto, mergeLabels } from './labels'
 import { despur, GROWN_MOST, joinDashes, joinDiagonals, keepGlints, mergeSlivers, mergeSpeckSteps, sizesAt, STAND_OUT, STAND_OUT_LOSSY, type CleanSizes, type Marks } from './specks'
 import { PHOTO_CLOSE_PAIR, PHOTO_INTERLEAVED, settleClosePairs, settleEdges, settleLines, settleStems, splitFringes } from './settle'
 import { faintStrokeSteps } from './veins'
+import { splitNecks } from './necks'
 import { joinSameShade, ownShadeSteps } from './recolor'
 import { strokesOf } from './strokes'
 import type { InlayOptions, InlayPath, TraceStage, TraceStep } from './inlay'
@@ -251,6 +252,13 @@ const CLEAN: readonly Pass<Trace>[] = [
     run: ({ labels, rgba, w, h, colors, drawn, o }) => settleEdges(labels, rgba, w, h, colors, drawn, o.lines),
     pause: 0.9,
     hook: 'cleaned',
+  },
+  {
+    name: 'splitNecks',
+    when: ({ clean, o }) => clean && !o.photo,
+    needs: 'The clean-up done, so each small region is whole and its neighbor is the fill around it.',
+    leaves: 'Two small shapes joined where the thin gap between them faded (keys on a keyboard) parted by that gap again.',
+    run: ({ labels, rgba, w, h, colors, drawn, o }) => splitNecks(labels, o.given ?? rgba, w, h, colors, drawn),
   },
   {
     name: 'strokesOf',

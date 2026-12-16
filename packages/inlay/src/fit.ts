@@ -107,7 +107,7 @@ export function fitChain(points: Pt[], closed: boolean, o: FitOptions, fine?: Pt
   if (!closed || !out.length) return out
   // A small loop's sides are shorter than the corner test's reach, so a key cap or a chip's
   // corners go unmeasured and it came out a rounded blob. Try it as a polygon too.
-  if (o.cornerAngle < 180 && out.some((c) => !isFlat(c))) {
+  if (o.cornerAngle < 180 && !shapes.has(out)) {
     const poly = smallPolygon(fine ?? points, out, o.cornerAngle)
     if (poly) return poly
   }
@@ -123,7 +123,9 @@ export function fitChain(points: Pt[], closed: boolean, o: FitOptions, fine?: Pt
 }
 
 /** A closed outline this long or shorter, in px, may be a small polygon whose corners are too close to measure. */
-const SMALL_LOOP = 80
+const SMALL_LOOP = 120
+/** And this long or longer: a mark smaller than that (a dot, an eye) is too few pixels to tell a polygon from a curve. */
+const POLY_LEAST = 24
 /** How far, in px, a small polygon's sides may stray from the outline when finding its corners. */
 const POLY_OFF = 0.75
 /** The most sides a small polygon is tried with. */
@@ -137,18 +139,30 @@ const POLY_SPLITS = 14
 /** Px at each end of a side left out of its line fit: the anti-aliased rounding at a corner. */
 const POLY_TRIM = 1.5
 /** A corner placed where two side lines meet may move this far, in px, from where the outline turned. */
-const POLY_MOVE = 2.5
+const POLY_MOVE = 4
+/**
+ * A small polygon is kept if it is off the region by no more than this share of what the curves are. Both are
+ * measured against the pixel staircase, whose steps make a close call a coin toss, and of two near equals the
+ * polygon is the shape that was drawn.
+ */
+const POLY_WINS = 1.15
+/** Opposite sides of a four-sided shape within this many degrees are drawn parallel. */
+const POLY_PARALLEL = 12
+/** A small polygon's corner rounded by less than this, in px, stays sharp (anti-aliasing alone rounds by about half). */
+const POLY_ROUND = 0.75
+/** A rounded corner takes at most this share of either side. */
+const POLY_REACH = 0.45
 
 /**
  * A small closed outline as a polygon, if it is one: corners where the outline turns, found by splitting it
  * until every point is within POLY_OFF of a side (Douglas–Peucker), then each corner moved to where the lines
- * fitted to its two sides meet. Kept only if it covers the region no worse than the curves fitted to it.
+ * fitted to its two sides meet. Kept if it covers the region about as well as the curves fitted to it (POLY_WINS).
  */
 function smallPolygon(outline: Pt[], fitted: Cubic[], cornerAngle: number): Cubic[] | null {
   // The midpoints of a pixel staircase's steps lie within ~0.35 px of the true edge; its corners don't.
   const pts = resample(outline.map((p, i) => mul(add(p, outline[(i + 1) % outline.length]), 0.5)), true)
   const n = pts.length
-  if (n < 8 || n > SMALL_LOOP) return null
+  if (n < POLY_LEAST || n > SMALL_LOOP) return null
   // The two points furthest apart start the split, as both are corners of any polygon through them.
   let a = 0
   let best = -1
@@ -216,22 +230,105 @@ function smallPolygon(outline: Pt[], fitted: Cubic[], cornerAngle: number): Cubi
       const l = dist(corners[k], corners[(k + 1) % m])
       if (l < POLY_SIDE && (shortest < 0 || l < dist(corners[shortest], corners[(shortest + 1) % m]))) shortest = k
     }
-    if (shortest < 0) break
+    if (shortest >= 0) {
+      if (m <= 3) return null
+      sides = sides.filter((_, k) => k !== shortest)
+      continue
+    }
+    // A corner turning less than the Corners setting asks of one is no corner: the sides either side are one.
+    let gentlest = -1
+    let least = Infinity
+    for (let k = 0; k < m; k++) {
+      const t = turnAt(corners, k)
+      if (t < least) [least, gentlest] = [t, k]
+    }
+    if (least >= cornerAngle) break
     if (m <= 3) return null
-    sides = sides.filter((_, k) => k !== shortest)
+    const before = (gentlest - 1 + m) % m
+    const merged = side(sides[before].from, sides[gentlest].to)
+    sides = gentlest === 0 ? [...sides.slice(1, before), merged] : [...sides.slice(0, before), merged, ...sides.slice(gentlest + 1)]
   }
   if (sides.length > POLY_SIDES) return null
-  // Every corner turns at least as far as the trace's Corners setting asks of one.
-  for (let k = 0; k < sides.length; k++) {
-    const into = sub(corners[k], corners[(k - 1 + sides.length) % sides.length])
-    const out = sub(corners[(k + 1) % sides.length], corners[k])
-    if ((Math.acos(Math.max(-1, Math.min(1, dot(norm(into), norm(out))))) * 180) / Math.PI < cornerAngle) return null
+  // A four-sided shape whose opposite sides nearly agree is a parallelogram (a key cap, a tile seen at an angle):
+  // give each pair their shared direction, so pixel noise doesn't skew one side.
+  if (sides.length === 4) {
+    for (const k of [0, 1]) {
+      const p = sides[k]
+      const q = sides[k + 2]
+      if (turnOf(p, q) >= POLY_PARALLEL) continue
+      const along = dot(p.dir, q.dir) < 0 ? mul(q.dir, -1) : q.dir
+      const dir = norm(add(p.dir, along))
+      sides[k] = { ...p, dir }
+      sides[k + 2] = { ...q, dir: dot(q.dir, dir) < 0 ? mul(dir, -1) : dir }
+    }
+    const meet = sides.map((p, k) => {
+      const q = sides[(k + 3) % 4]
+      return intersect(q.at, add(q.at, q.dir), p.at, add(p.at, p.dir))
+    })
+    if (meet.some((x) => !x)) return null
+    corners = meet as Pt[]
   }
+  // Every corner turns at least as far as the trace's Corners setting asks of one.
+  for (let k = 0; k < sides.length; k++) if (turnAt(corners, k) < cornerAngle) return null
   // Every corner close to the outline it stands for.
   if (corners.some((c) => pts.every((p) => dist(p, c) > POLY_MOVE))) return null
-  const poly = polygon(corners, true)
+  const poly = rounded(corners, pts)
   const apart = apartFrom(outline)
-  return apart(dense(poly)) <= apart(dense(fitted)) ? poly : null
+  return apart(dense(poly)) <= POLY_WINS * apart(dense(fitted)) ? poly : null
+}
+
+/**
+ * A polygon through its corners, each corner rounded as the outline is: by the radius that leaves the outline
+ * as far inside the sharp corner as it is (d / (1/sin(θ/2) − 1) at interior angle θ), when that is at least
+ * POLY_ROUND px. A key cap's corners are rounded by a pixel or two; drawn sharp, its narrow ends reached into
+ * the gaps between keys. Corners of the same interior angle share a radius.
+ */
+function rounded(corners: Pt[], pts: Pt[]): Cubic[] {
+  const m = corners.length
+  const info = corners.map((c, k) => {
+    const into = norm(sub(corners[(k - 1 + m) % m], c))
+    const out = norm(sub(corners[(k + 1) % m], c))
+    const interior = Math.acos(Math.max(-1, Math.min(1, dot(into, out))))
+    let d = Infinity
+    for (const p of pts) d = Math.min(d, dist(p, c))
+    // A sharp point's pixels stop where it is under a pixel wide, 0.5 / tan(θ/2) short of the tip: not rounding.
+    const miss = Math.max(0, d - 0.5 / Math.tan(interior / 2))
+    return { interior, into, out, r: miss / Math.max(1e-6, 1 / Math.sin(interior / 2) - 1) }
+  })
+  // Corners of the same angle (a parallelogram's opposite pair) share their mean radius.
+  const radius = info.map((a) => {
+    const like = info.filter((b) => Math.abs(b.interior - a.interior) < (POLY_FLAT * Math.PI) / 180)
+    return like.reduce((s, b) => s + b.r, 0) / like.length
+  })
+  const sideLen = corners.map((c, k) => dist(c, corners[(k + 1) % m]))
+  const ends = info.map((a, k) => {
+    if (radius[k] < POLY_ROUND) return null
+    // Where the arc meets each side, at most POLY_REACH of either side's length from the corner.
+    const reach = Math.min(radius[k] / Math.tan(a.interior / 2), POLY_REACH * sideLen[(k - 1 + m) % m], POLY_REACH * sideLen[k])
+    const r = reach * Math.tan(a.interior / 2)
+    const turn = Math.PI - a.interior
+    const handle = (4 / 3) * Math.tan(turn / 4) * r
+    const c = corners[k]
+    const from = add(c, mul(a.into, reach))
+    const to = add(c, mul(a.out, reach))
+    return [from, add(from, mul(a.into, -handle)), add(to, mul(a.out, -handle)), to] as Cubic
+  })
+  const out: Cubic[] = []
+  for (let k = 0; k < m; k++) {
+    const arc = ends[k]
+    const next = ends[(k + 1) % m]
+    if (arc) out.push(arc)
+    out.push(line(arc ? arc[3] : corners[k], next ? next[0] : corners[(k + 1) % m]))
+  }
+  return out
+}
+
+/** How far, in degrees, a polygon turns at corner k. */
+function turnAt(corners: Pt[], k: number) {
+  const m = corners.length
+  const into = norm(sub(corners[k], corners[(k - 1 + m) % m]))
+  const out = norm(sub(corners[(k + 1) % m], corners[k]))
+  return (Math.acos(Math.max(-1, Math.min(1, dot(into, out)))) * 180) / Math.PI
 }
 
 /** Distance from p to the line through a and b. */
@@ -256,6 +353,10 @@ function fitLine(pts: Pt[]) {
   const theta = 0.5 * Math.atan2(2 * sxy, sxx - syy)
   return { at: { x: cx, y: cy }, dir: { x: Math.cos(theta), y: Math.sin(theta) } }
 }
+
+/** Fits that are an exact shape (a circle, a rectangle, a regular polygon): left as they are. */
+const shapes = new WeakSet<Cubic[]>()
+const fitted = (cubics: Cubic[]) => (shapes.add(cubics), cubics)
 
 /** Shoelace area of a closed polygon (points[0] not repeated). */
 function loopArea(pts: Pt[]) {
@@ -298,13 +399,13 @@ function fitOnce(points: Pt[], closed: boolean, o: FitOptions, smoothLoop: boole
   if (closed && o.shapes) {
     const at = corners.map((c) => c.at)
     const shape = fitShape(fine ?? points, at)
-    if (shape) return shape.cubics
+    if (shape) return fitted(shape.cubics)
     // Near enough to a shape to be worth drawing both (#147): keep the shape if it covers the region as well as the free fit does.
     const loose = fitShape(fine ?? points, at, 'loose')
     if (loose) {
       const free = fitOnce(points, closed, { ...o, shapes: false }, smoothLoop, fine)
       const apart = apartFrom(fine ?? points)
-      return apart(dense(loose.cubics)) <= LOOSE_WINS * apart(dense(free)) ? loose.cubics : free
+      return apart(dense(loose.cubics)) <= LOOSE_WINS * apart(dense(free)) ? fitted(loose.cubics) : free
     }
   }
 
