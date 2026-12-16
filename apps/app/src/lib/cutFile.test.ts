@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest'
+import { buildCutDxf, buildCutSvg, cutLines, CUT_RED, SCORE_BLUE } from './cutFile'
+import type { Drawable } from './vectorExport'
+
+const rect = (x0: number, y0: number, x1: number, y1: number) => `M${x0} ${y0}L${x1} ${y0}L${x1} ${y1}L${x0} ${y1}Z`
+/** Two tiles side by side on a page-wide background: they share the edge x = 50. */
+const tiles: Drawable = {
+  width: 100,
+  height: 60,
+  background: null,
+  paths: [
+    { d: rect(0, 0, 100, 60), fill: '#ffffff' },
+    { d: rect(20, 10, 50, 50), fill: '#ff8800' },
+    // The same edge, run the other way, as the tracer writes a neighbor.
+    { d: 'M50 50L50 10L80 10L80 50Z', fill: '#0088ff' },
+  ],
+}
+const edgeCount = (subs: { nodes: unknown[]; closed: boolean }[]) => subs.reduce((n, s) => n + s.nodes.length - (s.closed ? 0 : 1), 0)
+
+describe('the laser cut file', () => {
+  it('writes an edge two shapes share once, and leaves the page frame out', () => {
+    const { cut, score } = cutLines(tiles)
+    // 4 + 4 edges less the shared one; the background's four lie on the frame.
+    expect(edgeCount(cut)).toBe(7)
+    expect(score).toEqual([])
+    const xs = cut.flatMap((s) => s.nodes.map((n) => n.x))
+    expect(Math.min(...xs)).toBe(20)
+    expect(Math.max(...xs)).toBe(80)
+  })
+
+  it('keeps the frame when asked', () => {
+    expect(edgeCount(cutLines(tiles, { frame: true }).cut)).toBe(11)
+  })
+
+  it('counts a curved edge run either way as one', () => {
+    const lens: Drawable = {
+      width: 100,
+      height: 100,
+      background: null,
+      paths: [
+        { d: 'M20 50C20 20 80 20 80 50L20 50Z', fill: '#111111' },
+        { d: 'M80 50C80 20 20 20 20 50L20 80L80 80Z', fill: '#eeeeee' },
+      ],
+    }
+    // The arc and the chord of the first; the second adds three sides and shares the arc.
+    expect(edgeCount(cutLines(lens).cut)).toBe(5)
+  })
+
+  it('joins edges end to end into loops', () => {
+    const one: Drawable = { width: 100, height: 60, background: null, paths: [{ d: rect(20, 10, 50, 50), fill: '#ff8800' }] }
+    const { cut } = cutLines(one)
+    expect(cut).toHaveLength(1)
+    expect(cut[0].closed).toBe(true)
+    expect(cut[0].nodes).toHaveLength(4)
+  })
+
+  it('makes strokes score lines, less the stretches a cut already follows', () => {
+    const lined: Drawable = {
+      ...tiles,
+      paths: [
+        ...tiles.paths,
+        // Down the shared edge and on past the tiles; and one across open ground.
+        { d: 'M50.2 10L50.2 58', fill: '#000000', stroke: 1 },
+        { d: 'M5 55L95 55', fill: '#000000', stroke: 1 },
+      ],
+    }
+    const { cut, score } = cutLines(lined)
+    expect(edgeCount(cut)).toBe(7)
+    expect(score).toHaveLength(2)
+    const down = score.find((s) => s.nodes[0].x === s.nodes[1].x)!
+    const ys = down.nodes.map((n) => n.y).sort((a, b) => a - b)
+    expect(ys[0]).toBeGreaterThan(49)
+    expect(ys[0]).toBeLessThan(51.5)
+    expect(ys[1]).toBe(58)
+    const across = score.find((s) => s !== down)!
+    expect(across.nodes.map((n) => n.x).sort((a, b) => a - b)).toEqual([5, 95])
+  })
+
+  it('cuts a sticker along its edge and scores the art on it', () => {
+    const sticker: Drawable = { ...tiles, paths: tiles.paths.slice(1), sticker: { backing: rect(-5, -5, 105, 65), fill: '#ffffff', cut: rect(-4, -4, 104, 64), box: { x: -5, y: -5, width: 110, height: 70 } } }
+    const { cut, score } = cutLines(sticker)
+    expect(cut).toHaveLength(1)
+    expect(cut[0].nodes[0]).toMatchObject({ x: -4, y: -4 })
+    expect(edgeCount(score)).toBe(7)
+    expect(buildCutSvg(sticker, { width: 110, height: 70, unit: 'mm' })).toContain('viewBox="-5 -5 110 70"')
+  })
+
+  it('writes an SVG of hairlines with no fills, at the export size', () => {
+    const svg = buildCutSvg({ ...tiles, paths: [...tiles.paths, { d: 'M5 55L95 55', fill: '#000000', stroke: 1 }] }, { width: 200, height: 120, unit: 'mm' })
+    expect(svg).toContain('width="200mm" height="120mm" viewBox="0 0 100 60"')
+    expect(svg).toContain(`<g id="Cut" fill="none" stroke="${CUT_RED}"`)
+    expect(svg).toContain(`<g id="Score" fill="none" stroke="${SCORE_BLUE}"`)
+    expect(svg).not.toMatch(/fill="#/)
+    // 0.001 in is 0.0254 mm; 2 mm to a drawing unit here.
+    expect(Number(/stroke-width="([^"]+)"/.exec(svg)![1])).toBeCloseTo(0.0127, 4)
+  })
+
+  it('writes a DXF with CUT and SCORE layers, red and blue', () => {
+    const dxf = buildCutDxf({ ...tiles, paths: [...tiles.paths, { d: 'M5 55L95 55', fill: '#000000', stroke: 1 }] }, { width: 200, height: 120, unit: 'mm' })
+    expect(dxf).toContain('LAYER\n2\nSCORE\n70\n0\n62\n5\n')
+    expect(dxf).toContain('LAYER\n2\nCUT\n70\n0\n62\n1\n')
+    expect(dxf).not.toContain('INK_')
+    expect(dxf.match(/\nPOLYLINE\n/g)!.length).toBe(cutLines(tiles).cut.length + 1)
+  })
+})

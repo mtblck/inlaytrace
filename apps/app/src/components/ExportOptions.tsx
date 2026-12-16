@@ -20,6 +20,8 @@ type Props = {
   onEps: () => void
   /** Curves as true arcs, or as short straight pieces for software that reads no arcs. */
   onDxf: (curves: 'arcs' | 'lines') => void
+  /** The laser cut file: outlines only, each shared edge once, as an SVG or a DXF (its curves as the DXF's). */
+  onCut: (format: 'svg' | 'dxf', curves: 'arcs' | 'lines') => void
   /** The colours as swatches; there are none to give with nothing drawn. */
   onSwatches: (format: SwatchFormat) => void
   hasSwatches: boolean
@@ -160,6 +162,23 @@ export function ExportOptions(p: Props) {
             <option value="lines">Straight segments</option>
           </select>
         </label>
+        <div className="flex items-center gap-2" data-cut-file="">
+          <span className="field-label shrink-0">Laser cut</span>
+          <div className="grid flex-1 grid-cols-2 gap-2">
+            {(['svg', 'dxf'] as const).map((format) => (
+              <button
+                key={format}
+                className="btn"
+                aria-label={`Laser cut ${format.toUpperCase()}`}
+                disabled={p.disabled}
+                onClick={() => p.onCut(format, dxf.curves === 'lines' ? 'lines' : 'arcs')}
+                title={`A cut file as ${format.toUpperCase()}: outlines only, no fills, as hairlines. Cut lines are red and score lines blue, and an edge two shapes share is written once, so the laser never cuts a line twice`}
+              >
+                {format.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="flex items-center gap-2" data-swatches="">
           <span className="field-label shrink-0">Swatches</span>
           <div className="grid flex-1 grid-cols-3 gap-2">

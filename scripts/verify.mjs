@@ -917,7 +917,7 @@ await page.getByRole('radio', { name: 'Split' }).click()
   const svgMm = await exportSvg(page)
   check(/^<svg[^>]* width="100mm" height="100mm"/.test(svgMm) && /viewBox="0 0 640 640"/.test(svgMm), 'the SVG opens at 100 mm and keeps its viewBox')
   const grab = async (name) => {
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name }).click()])
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name, exact: true }).click()])
     const buf = readFileSync(await dl.path())
     if (shots) writeFileSync(join(shots, dl.suggestedFilename()), buf)
     return { buf, name: dl.suggestedFilename() }
@@ -931,6 +931,14 @@ await page.getByRole('radio', { name: 'Split' }).click()
   const dxf = await grab('DXF')
   const dxfText = dxf.buf.toString()
   check(dxf.name === 'sample-badge.dxf' && dxfText.includes('$ACADVER\n1\nAC1009') && dxfText.includes('$INSUNITS\n70\n4') && /\nLAYER\n2\nINK_[0-9A-F]{6}\n/.test(dxfText) && dxfText.trimEnd().endsWith('EOF'), 'DXF downloads in mm, one layer per color')
+  const cutSvg = await grab('Laser cut SVG')
+  const cutText = cutSvg.buf.toString()
+  check(
+    cutSvg.name === 'sample-badge-cut.svg' && /^<svg[^>]* width="100mm" height="100mm"/.test(cutText) && cutText.includes('<g id="Cut" fill="none" stroke="#ff0000"') && !/fill="#/.test(cutText),
+    'the laser cut SVG is red hairlines with no fills, at 100 mm',
+  )
+  const cutDxf = await grab('Laser cut DXF')
+  check(cutDxf.name === 'sample-badge-cut.dxf' && cutDxf.buf.toString().includes('\nLAYER\n2\nCUT\n70\n0\n62\n1\n') && !cutDxf.buf.toString().includes('INK_'), 'the laser cut DXF has a red CUT layer and no color layers')
   await page.getByLabel('PNG resolution').selectOption('150')
   const png = await grab(/^PNG/)
   const dims = [png.buf.readUInt32BE(16), png.buf.readUInt32BE(20)]

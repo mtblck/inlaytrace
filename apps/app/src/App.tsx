@@ -84,6 +84,7 @@ import { PanelHandle } from './components/PanelHandle'
 import { ToolBar } from './components/ToolBar'
 import { clearSession, loadSession, newSessionId, saveImage, saveState } from './lib/session'
 import { buildDxf, buildEps, buildPdf, pngPixels, withSize, type ExportSize } from './lib/vectorExport'
+import { buildCutDxf, buildCutSvg } from './lib/cutFile'
 import { marginLabel, sideOf, withoutBackground, STICKER_SHAPES, pageSize, stickerOptions, withoutCutLine, type StickerShapes } from './lib/sticker'
 import { StickerPanel } from './components/Sticker'
 import { Row, RowsProvider } from './components/Rows'
@@ -1653,6 +1654,9 @@ export default function App() {
   }
   const downloadPdf = () => savePage(new Blob([buildPdf(drawable(), page, fileBase) as BlobPart], { type: 'application/pdf' }), `${fileBase}.pdf`)
   const downloadDxf = (curves: 'arcs' | 'lines' = 'arcs') => savePage(new Blob([buildDxf(drawable(), page, { curves })], { type: 'application/dxf' }), `${fileBase}.dxf`)
+  /** The laser cut file: outlines only, each shared edge once, red cuts and blue score lines. */
+  const downloadCut = (format: 'svg' | 'dxf', curves: 'arcs' | 'lines' = 'arcs') =>
+    savePage(format === 'svg' ? new Blob([buildCutSvg(drawable(), page)], { type: 'image/svg+xml' }) : new Blob([buildCutDxf(drawable(), page, { curves })], { type: 'application/dxf' }), `${fileBase}-cut.${format}`)
   /** The colours as drawn (#192), so a designer can take the palette into other tools. */
   const downloadSwatches = (format: SwatchFormat) => {
     const f = swatchFile(format, swatchColors(shown, edits.background), fileBase)
@@ -2647,6 +2651,7 @@ export default function App() {
                     onPdf={downloadPdf}
                     onEps={downloadEps}
                     onDxf={downloadDxf}
+                    onCut={downloadCut}
                     onSwatches={downloadSwatches}
                     hasSwatches={shown.length > 0 || !!edits.background}
                   />

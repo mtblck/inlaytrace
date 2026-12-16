@@ -401,16 +401,25 @@ export function arcsOfCubic(a: DxfVertex, b: { x: number; y: number }, c: { x: n
  * Closed outlines are closed polylines; a cutter cuts holes as their own loops.
  */
 export function buildDxf(drawing: Drawable, size: ExportSize, o: { curves?: 'arcs' | 'lines' } = {}): string {
-  const page = pageOf(drawing)
-  const sx = size.width / page.width
-  const sy = size.height / page.height
-  const map = (p: { x: number; y: number }) => [(p.x - page.x) * sx, size.height - (p.y - page.y) * sy]
   // A sticker's backing on a BACKING layer, first; its cut line on a CUT (or CutContour) layer, last.
   const sticker = drawing.sticker
   const cutLayer = sticker?.cutContour ? CUT_CONTOUR : CUT_LAYER
-  const layerName = (hex: string) => (hex === cutLayer || hex === BACKING_LAYER ? hex : `INK_${hex.slice(1).toUpperCase()}`)
-  const paths = [...(sticker?.backing ? [{ d: sticker.backing, fill: BACKING_LAYER }] : []), ...drawing.paths, ...(sticker?.cut ? [{ d: sticker.cut, fill: cutLayer }] : [])]
-  const layers = [...new Set(paths.map((p) => p.fill))]
+  const cutAci = !sticker?.cutColor || sticker.cutColor === CUT_HEX ? 6 : nearestAci(sticker.cutColor)
+  const items = [
+    ...(sticker?.backing ? [{ d: sticker.backing, layer: BACKING_LAYER, aci: nearestAci(sticker.fill) }] : []),
+    ...drawing.paths.map((p) => ({ d: p.d, layer: `INK_${p.fill.slice(1).toUpperCase()}`, aci: nearestAci(p.fill) })),
+    ...(sticker?.cut ? [{ d: sticker.cut, layer: cutLayer, aci: cutAci }] : []),
+  ]
+  return dxfOf(items, pageOf(drawing), size, o)
+}
+
+/** Paths on named layers as a DXF R12 file: what buildDxf and the laser cut file both write. */
+export function dxfOf(paths: { d: string; layer: string; aci: number }[], page: { x: number; y: number; width: number; height: number }, size: ExportSize, o: { curves?: 'arcs' | 'lines' } = {}): string {
+  const sx = size.width / page.width
+  const sy = size.height / page.height
+  const map = (p: { x: number; y: number }) => [(p.x - page.x) * sx, size.height - (p.y - page.y) * sy]
+  const layers = new Map<string, number>()
+  for (const p of paths) if (!layers.has(p.layer)) layers.set(p.layer, p.aci)
   const out: (string | number)[] = []
   const g = (code: number, value: string | number) => out.push(code, value)
   // Header: units for programs that read them ($INSUNITS: 1 in, 4 mm; 0 unitless for px and pt).
@@ -431,12 +440,12 @@ export function buildDxf(drawing: Drawable, size: ExportSize, o: { curves?: 'arc
   g(2, 'TABLES')
   g(0, 'TABLE')
   g(2, 'LAYER')
-  g(70, layers.length)
-  for (const hex of layers) {
+  g(70, layers.size)
+  for (const [name, aci] of layers) {
     g(0, 'LAYER')
-    g(2, layerName(hex))
+    g(2, name)
     g(70, 0)
-    g(62, hex === cutLayer ? (!sticker?.cutColor || sticker.cutColor === CUT_HEX ? 6 : nearestAci(sticker.cutColor)) : nearestAci(hex === BACKING_LAYER ? sticker!.fill : hex))
+    g(62, aci)
     g(6, 'CONTINUOUS')
   }
   g(0, 'ENDTAB')
@@ -471,7 +480,7 @@ export function buildDxf(drawing: Drawable, size: ExportSize, o: { curves?: 'arc
       // A closed loop ends where it starts; the closed flag draws that edge.
       if (s.closed && pts.length > 1) pts.pop()
       g(0, 'POLYLINE')
-      g(8, layerName(path.fill))
+      g(8, path.layer)
       g(66, 1)
       g(10, 0)
       g(20, 0)
@@ -479,14 +488,14 @@ export function buildDxf(drawing: Drawable, size: ExportSize, o: { curves?: 'arc
       g(70, s.closed ? 1 : 0)
       for (const p of pts) {
         g(0, 'VERTEX')
-        g(8, layerName(path.fill))
+        g(8, path.layer)
         g(10, fmt(p.x))
         g(20, fmt(p.y))
         g(30, 0)
         if (p.bulge) g(42, Math.round(p.bulge * 1e6) / 1e6)
       }
       g(0, 'SEQEND')
-      g(8, layerName(path.fill))
+      g(8, path.layer)
     }
   }
   g(0, 'ENDSEC')
