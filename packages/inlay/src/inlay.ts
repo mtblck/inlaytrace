@@ -255,10 +255,10 @@ export function* traceSteps(rgba: ArrayLike<number>, w: number, h: number, o: In
   // The passes over the labels, in order (passes.ts), to the final regions.
   const regions = new RegionMap(labels, w, h, (l) => drawn[l])
   const pieces = new RegionMap(labels, w, h, () => true)
-  const { lines, gradientOf, faintPx, thin } = yield* cleanSteps({ rgba, w, h, o, labels, colors, drawn, clean, exact, mergedFrom, regions, pieces })
+  const { lines, gradientOf, faintPx, thin, tracks } = yield* cleanSteps({ rgba, w, h, o, labels, colors, drawn, clean, exact, mergedFrom, regions, pieces })
   yield { stage: 'regions', done: 0.7 }
   const { comp, compLabel, compArea } = regions.get()
-  const { chains, fits } = yield* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, compArea, gradientOf, faintPx, thin, clean, exact })
+  const { chains, fits } = yield* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, compArea, gradientOf, faintPx, thin, tracks, clean, exact })
   const shapes = yield* shapeSteps(chains, fits, comp, compLabel, compArea, colors, gradientOf, w, h, o)
   // Lines on top, over the seams of the shapes that meet under them.
   return { width: w, height: h, paths: [...shapes, ...lines] }

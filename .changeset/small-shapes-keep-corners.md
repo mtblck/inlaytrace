@@ -37,3 +37,9 @@ A thin line alone on one shape (a laptop's front edge, a rule across a panel) is
 `shapes: 'tiled'` keeps thin lines as cut-out shapes: Tiled promises that nothing overlaps, and a stroke lies on the shapes under it.
 
 A small straight bar that other shapes meet (a slot between a body and its edge) is fitted as one slanted rectangle, where its two edges, fitted apart, bulged and pinched.
+
+A dark hairline is followed round a corner. Where a line turns and thins, its corner pixels took the color of the shape beside it and the line came out as two strokes that stopped short; two long pieces of one line are now joined through the dark pixels between them, so a line that comes back beside itself (the front edge of a laptop) is one stroke. Its long straight stretches are written as straight lines and each turn between them as one curve.
+
+The shapes under a hairline's stroke meet on the stroke's middle. Read from the pixels, their shared edge was read off the line's own dark or light pixels, to one side of it, and a sliver of the wrong shape showed beside the stroke.
+
+A small bar with round ends is a pill: when the picture shows the corners of the bar's box empty, its ends are half circles and the shapes that meet it meet it on them; a bar with square ends stays a rectangle.

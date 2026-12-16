@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { findChains } from './chains'
-import { barRegions } from './fitting'
+import { barRegions, underStrokes } from './fitting'
 import { finish } from './pause'
-import type { ThinLine } from './ridges'
+import { ontoThin, type ThinLine } from './ridges'
 
 const W = 120
 const H = 90
@@ -28,7 +28,13 @@ function regions(inside: (along: number, across: number) => boolean) {
 
 function barsOf({ comp, area }: ReturnType<typeof regions>) {
   const taken = new Map<number, ThinLine>()
-  barRegions(finish(findChains(comp, W, H)), comp, W, area, 1, taken)
+  // The picture: each region in a flat color of its own.
+  const shades: [number, number, number][] = [
+    [232, 231, 236],
+    [163, 227, 197],
+    [44, 58, 101],
+  ]
+  barRegions(finish(findChains(comp, W, H)), comp, W, area, 1, taken, { at: (p) => shades[comp[Math.floor(p.y) * W + Math.floor(p.x)]], of: (r) => shades[r] })
   return taken
 }
 
@@ -43,7 +49,38 @@ describe('barRegions', () => {
     expect(Math.abs(Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 6) % Math.PI).toBeLessThan(0.05)
   })
 
+  it('gives a bar whose pixels show round ends the outline of a pill', () => {
+    const square = barsOf(regions((along, across) => Math.abs(along) <= 18 && Math.abs(across) <= 2.5)).get(2)!
+    expect(square.round).toBe(false)
+    const pill = barsOf(regions((along, across) => Math.abs(across) <= 2.5 && (Math.abs(along) <= 15.5 || Math.hypot(Math.abs(along) - 15.5, across) <= 2.5))).get(2)!
+    expect(pill.round).toBe(true)
+    // A point past the end and off to one side lands on the half circle there, not on a square corner.
+    const [a, , b] = pill.pts
+    const len = Math.hypot(b.x - a.x, b.y - a.y)
+    const dir = { x: (b.x - a.x) / len, y: (b.y - a.y) / len }
+    const tip = { x: b.x + dir.x * 0.5, y: b.y + dir.y * 0.5 }
+    const center = { x: tip.x - (dir.x * pill.width) / 2, y: tip.y - (dir.y * pill.width) / 2 }
+    const corner = { x: tip.x - (dir.y * pill.width) / 2, y: tip.y + (dir.x * pill.width) / 2 }
+    const on = ontoThin(pill, corner)
+    expect(Math.hypot(on.x - center.x, on.y - center.y)).toBeCloseTo(pill.width / 2, 5)
+    expect(Math.hypot(on.x - corner.x, on.y - corner.y)).toBeGreaterThan(0.5)
+  })
+
   it('leaves a lens of the same size to its own outline', () => {
     expect(barsOf(regions((along, across) => (along / 18) ** 2 + (across / 4) ** 2 <= 1)).size).toBe(0)
+  })
+})
+
+describe('underStrokes', () => {
+  it('moves an edge that runs under a stroke onto the stroke, and leaves one that only crosses it', () => {
+    const under = underStrokes([[{ x: 10, y: 20.4 }, { x: 70, y: 20.4 }]], W, H)
+    const chain = (pts: { x: number; y: number }[]) => ({ pts, closed: false, left: 0, right: 1, from: 0, to: 1 }) as never
+    const along = Array.from({ length: 30 }, (_, k) => ({ x: 15 + 2 * k, y: k % 2 ? 21 : 20 }))
+    const moved = under(chain(along))!
+    expect(moved).toBeDefined()
+    expect(moved[0]).toEqual(along[0])
+    for (const p of moved.slice(1, -1)) expect(p.y).toBeCloseTo(20.4, 5)
+    const across = Array.from({ length: 30 }, (_, k) => ({ x: 40, y: 5 + k }))
+    expect(under(chain(across))).toBeUndefined()
   })
 })

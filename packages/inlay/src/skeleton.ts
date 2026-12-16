@@ -37,7 +37,11 @@ export function skeletonStrokes(ink: Uint8Array, w: number, h: number, o: { tole
   chains = chains.map((c) => refitCorners(c, measured, ink, w, h))
   for (const c of chains) {
     if (c.pts.length < 2) continue
-    const cubics = c.pts.length < 4 ? polyline(c.pts) : fitChain(c.pts, c.closed, { tolerance: o.tolerance, cornerAngle: o.cornerAngle, smoothing: o.hair ? 2 : 6 })
+    const fit = (pts: Pt[], closed: boolean) => (pts.length < 4 ? polyline(pts) : fitChain(pts, closed, { tolerance: o.tolerance, cornerAngle: o.cornerAngle, smoothing: o.hair ? 2 : 6 }))
+    // A hairline that turns a corner: its long straight stretches as lines, and each turn between them one smooth
+    // curve (two straight stretches that meet sharply have no turn between them: they meet at a point).
+    const parts = o.hair && !c.closed && c.pts.length >= 4 ? straightParts(c.pts, 4) : null
+    const cubics = parts ? parts.flatMap((part) => (part.straight ? polyline(part.pts) : part.pts.length < 4 ? polyline(part.pts) : fitChain(part.pts, false, { tolerance: o.tolerance, cornerAngle: 179, smoothing: 2 }))) : fit(c.pts, c.closed)
     if (cubics.length) subs.push(toSubpath(cubics, c.closed))
   }
   return { subs, measured }
@@ -77,27 +81,10 @@ const LINE_MEET = 2.5
  */
 function straightLines<C extends { pts: Pt[]; closed: boolean }>(chains: C[]): C[] {
   const key = (p: Pt) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`
-  type Line = { c: Pt; d: Pt }
   const lines = new Map<{ pts: Pt[] }, Line>()
   for (const ch of chains) {
-    const pts = ch.pts
-    if (ch.closed || pts.length < 4) continue
-    const a = pts[0]
-    const b = pts[pts.length - 1]
-    if (hypot2(b.x - a.x, b.y - a.y) < 2 * LINE_ENDS + 2) continue
-    const inner = pts.filter((p) => hypot2(p.x - a.x, p.y - a.y) >= LINE_ENDS && hypot2(p.x - b.x, p.y - b.y) >= LINE_ENDS)
-    if (inner.length < 3) continue
-    let cx = 0
-    let cy = 0
-    for (const p of inner) (cx += p.x / inner.length), (cy += p.y / inner.length)
-    let xx = 0
-    let xy = 0
-    let yy = 0
-    for (const p of inner) (xx += (p.x - cx) ** 2), (xy += (p.x - cx) * (p.y - cy)), (yy += (p.y - cy) ** 2)
-    const angle = Math.atan2(2 * xy, xx - yy) / 2
-    const d = { x: Math.cos(angle), y: Math.sin(angle) }
-    if (inner.some((p) => Math.abs((p.x - cx) * -d.y + (p.y - cy) * d.x) > LINE_OFF)) continue
-    lines.set(ch, { c: { x: cx, y: cy }, d })
+    const line = ch.closed ? null : lineOf(ch.pts)
+    if (line) lines.set(ch, line)
   }
   if (!lines.size) return chains
   const ends = new Map<string, { at: Pt; lines: Line[]; set: ((p: Pt) => void)[] }>()
@@ -135,6 +122,85 @@ function straightLines<C extends { pts: Pt[]; closed: boolean }>(chains: C[]): C
     for (const put of set) put({ x: p.x, y: p.y })
   }
   return chains
+}
+
+/** A straight stretch within a longer hairline is at least this long (px). */
+const PART_LONG = 16
+
+type Line = { c: Pt; d: Pt }
+
+/** The line `pts` keep to (within LINE_OFF, their ends' pull left out), if they do. */
+function lineOf(pts: Pt[]): Line | null {
+  if (pts.length < 4) return null
+  const a = pts[0]
+  const b = pts[pts.length - 1]
+  if (hypot2(b.x - a.x, b.y - a.y) < 2 * LINE_ENDS + 2) return null
+  const inner = pts.filter((p) => hypot2(p.x - a.x, p.y - a.y) >= LINE_ENDS && hypot2(p.x - b.x, p.y - b.y) >= LINE_ENDS)
+  if (inner.length < 3) return null
+  let cx = 0
+  let cy = 0
+  for (const p of inner) (cx += p.x / inner.length), (cy += p.y / inner.length)
+  let xx = 0
+  let xy = 0
+  let yy = 0
+  for (const p of inner) (xx += (p.x - cx) ** 2), (xy += (p.x - cx) * (p.y - cy)), (yy += (p.y - cy) ** 2)
+  const angle = Math.atan2(2 * xy, xx - yy) / 2
+  const d = { x: Math.cos(angle), y: Math.sin(angle) }
+  if (inner.some((p) => Math.abs((p.x - cx) * -d.y + (p.y - cy) * d.x) > LINE_OFF)) return null
+  return { c: { x: cx, y: cy }, d }
+}
+
+const onto = (l: Line, p: Pt): Pt => {
+  const t = (p.x - l.c.x) * l.d.x + (p.y - l.c.y) * l.d.y
+  return { x: l.c.x + t * l.d.x, y: l.c.y + t * l.d.y }
+}
+
+/**
+ * `pts` with each long straight stretch reduced to its two ends on its line, found by splitting at the point
+ * furthest from the chord. Where two straight stretches meet, they meet where their lines cross.
+ */
+function straightParts(pts: Pt[], depth: number): { pts: Pt[]; straight: boolean }[] | null {
+  const parts: { pts: Pt[]; line: Line | null }[] = []
+  const split = (run: Pt[], left: number) => {
+    const a = run[0]
+    const b = run[run.length - 1]
+    const len = hypot2(b.x - a.x, b.y - a.y)
+    const line = len >= PART_LONG ? lineOf(run) : null
+    if (line || left === 0 || run.length < 4 || len < PART_LONG) return void parts.push({ pts: run, line })
+    let far = 0
+    let at = -1
+    for (let i = 1; i < run.length - 1; i++) {
+      const d = Math.abs((run[i].x - a.x) * (b.y - a.y) - (run[i].y - a.y) * (b.x - a.x)) / len
+      if (d > far) (far = d), (at = i)
+    }
+    if (at < 2 || at > run.length - 3) return void parts.push({ pts: run, line: null })
+    split(run.slice(0, at + 1), left - 1)
+    split(run.slice(at), left - 1)
+  }
+  split(pts, depth)
+  if (!parts.some((p) => p.line)) return null
+  const out: { pts: Pt[]; straight: boolean }[] = []
+  for (let k = 0; k < parts.length; k++) {
+    const { pts: run, line } = parts[k]
+    const before = k > 0 ? parts[k - 1].line : null
+    // Where this part starts: on its line, at the crossing with the line before it, or as the part before left it.
+    let start = run[0]
+    if (line && before) {
+      const det = before.d.x * line.d.y - before.d.y * line.d.x
+      if (Math.abs(det) > 0.2) {
+        const t = ((line.c.x - before.c.x) * line.d.y - (line.c.y - before.c.y) * line.d.x) / det
+        const meet = { x: before.c.x + t * before.d.x, y: before.c.y + t * before.d.y }
+        if (hypot2(meet.x - start.x, meet.y - start.y) <= LINE_MEET) start = meet
+      } else start = onto(line, start)
+    } else if (line) start = onto(line, start)
+    else if (before) start = onto(before, start)
+    if (k > 0) {
+      const last = out[out.length - 1].pts
+      last[last.length - 1] = start
+    }
+    out.push(line ? { pts: [start, onto(line, run[run.length - 1])], straight: true } : { pts: [start, ...run.slice(1)], straight: false })
+  }
+  return out
 }
 
 /** A hairline's free end is carried on at most this far (px) to the end of its ink. */

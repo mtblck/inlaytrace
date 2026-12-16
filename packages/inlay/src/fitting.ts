@@ -5,6 +5,7 @@
 import { fitChain, type Cubic, type FitOptions } from './fit'
 import { crossingSteps, Crossings, splice } from './uncross'
 import { hexToRgb, type Rgb } from './palette'
+import { hypot2 } from './hypot'
 import { type Pt } from './path'
 import { type Gradient } from './gradient'
 import { within } from './pause'
@@ -75,11 +76,29 @@ function thinRegions(thin: ThinLine[], comp: Int32Array, compArea: number[]): Ma
   return out
 }
 
+/** The picture's color at a point between pixels (a pixel's center at its index plus a half). */
+function colorAt(rgba: ArrayLike<number>, w: number, h: number, p: Pt): Rgb {
+  const x = Math.max(0, Math.min(w - 1.001, p.x - 0.5))
+  const y = Math.max(0, Math.min(h - 1.001, p.y - 0.5))
+  const x0 = Math.floor(x)
+  const y0 = Math.floor(y)
+  const fx = x - x0
+  const fy = y - y0
+  const x1 = Math.min(w - 1, x0 + 1)
+  const y1 = Math.min(h - 1, y0 + 1)
+  const at = (k: number) => (rgba[(y0 * w + x0) * 4 + k] * (1 - fx) + rgba[(y0 * w + x1) * 4 + k] * fx) * (1 - fy) + (rgba[(y1 * w + x0) * 4 + k] * (1 - fx) + rgba[(y1 * w + x1) * 4 + k] * fx) * fy
+  return [at(0), at(1), at(2)]
+}
+
 /** A bar is a region of up to this many pixels (at 1x), this many times as long as wide, wider than a slim line. */
 const BAR_AREA = 400
 const BAR_LONG = 3
 /** And its pixels fill this much of the slanted rectangle round them. */
 const BAR_FILLS = 0.75
+/** Its ends are round when the picture is a neighbor's color this share of its width in from each corner of its box. */
+const BAR_CORNER = 0.12
+/** And only on a bar this wide (px) or more: a thinner one shows no ends. */
+const BAR_PILL = 3
 /** With at most this share of them in the middle half of its length. */
 const BAR_MIDDLE = 0.56
 
@@ -88,11 +107,19 @@ const BAR_MIDDLE = 0.56
  * middle with one width, so its edges, fitted a chain at a time, are one rectangle's. A bar alone on one shape
  * is a closed outline and is fitted whole (fit.ts).
  */
-export function barRegions(chains: Chain[], comp: Int32Array, w: number, compArea: number[], k: number, taken: Map<number, ThinLine>): void {
+export function barRegions(chains: Chain[], comp: Int32Array, w: number, compArea: number[], k: number, taken: Map<number, ThinLine>, shade?: { at: (p: Pt) => Rgb; of: (region: number) => Rgb }): void {
   const edges = new Int32Array(compArea.length)
+  const sides = new Map<number, Set<number>>()
+  const beside = (a: number, b: number) => {
+    if (a === VOID || b === VOID) return
+    const set = sides.get(a) ?? new Set()
+    sides.set(a, set.add(b))
+  }
   for (const c of chains) {
     if (c.left !== VOID) edges[c.left]++
     if (c.right !== VOID) edges[c.right]++
+    beside(c.left, c.right)
+    beside(c.right, c.left)
   }
   const sums = new Map<number, number[]>()
   for (let r = 0; r < compArea.length; r++) if (edges[r] >= 2 && compArea[r] >= 12 && compArea[r] <= BAR_AREA * k * k && !taken.has(r)) sums.set(r, [0, 0, 0, 0, 0])
@@ -137,7 +164,75 @@ export function barRegions(chains: Chain[], comp: Int32Array, w: number, compAre
     if (inner > BAR_MIDDLE * n) continue
     // The middle stops short of the ends by what the line is carried on past them.
     const at = (t: number): Pt => ({ x: cx + u.x * t, y: cy + u.y * t })
-    taken.set(r, { pts: [at(lo), at((lo + hi) / 2), at(hi)], width, label: -1, host: -1, pixels: pixels.get(r)! })
+    // Round ends when the picture shows the corners of its box empty: just inside each corner, the color is
+    // nearer a neighbor's than the bar's own (a half circle leaves that point outside it).
+    let round = false
+    if (shade && width >= BAR_PILL) {
+      const v = { x: -u.y, y: u.x }
+      const own = shade.of(r)
+      const beside = [...(sides.get(r) ?? [])].map((id) => shade.of(id))
+      let empty = 0
+      for (const end of [lo - 0.5 + width * BAR_CORNER, hi + 0.5 - width * BAR_CORNER])
+        for (const side of [-1, 1]) {
+          const p = { x: cx + u.x * end + v.x * side * width * (0.5 - BAR_CORNER), y: cy + u.y * end + v.y * side * width * (0.5 - BAR_CORNER) }
+          const c = shade.at(p)
+          const far = (q: Rgb) => Math.abs(c[0] - q[0]) + Math.abs(c[1] - q[1]) + Math.abs(c[2] - q[2])
+          if (beside.some((q) => far(q) < far(own))) empty++
+        }
+      round = empty >= 3
+    }
+    taken.set(r, { pts: [at(lo), at((lo + hi) / 2), at(hi)], width, label: -1, host: -1, pixels: pixels.get(r)!, round })
+  }
+}
+
+/** A chain runs under a stroke when this share of its turns are within TRACK_NEAR px of the stroke's middle. */
+const TRACK_SHARE = 0.8
+const TRACK_NEAR = 1.6
+
+/** For a chain that runs under a hairline's stroke, its points moved onto the stroke's middle (its ends stay). */
+export function underStrokes(tracks: Pt[][], w: number, h: number): (c: Chain) => Pt[] | undefined {
+  // Each pixel near a stroke's segment holds that segment.
+  const segs: [Pt, Pt][] = []
+  const near = new Int32Array(w * h).fill(-1)
+  for (const pts of tracks)
+    for (let k = 1; k < pts.length; k++) {
+      const a = pts[k - 1]
+      const b = pts[k]
+      const id = segs.push([a, b]) - 1
+      const steps = Math.max(1, Math.ceil(hypot2(b.x - a.x, b.y - a.y)))
+      for (let s = 0; s <= steps; s++) {
+        const x = Math.floor(a.x + ((b.x - a.x) * s) / steps)
+        const y = Math.floor(a.y + ((b.y - a.y) * s) / steps)
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (x + dx >= 0 && y + dy >= 0 && x + dx < w && y + dy < h) near[(y + dy) * w + x + dx] = id
+      }
+    }
+  const foot = (p: Pt): Pt | null => {
+    let best: Pt | null = null
+    let bd = TRACK_NEAR
+    for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) {
+      const x = Math.floor(p.x) + dx
+      const y = Math.floor(p.y) + dy
+      if (x < 0 || y < 0 || x >= w || y >= h) continue
+      const at = near[y * w + x]
+      if (at < 0) continue
+      for (let id = Math.max(0, at - 1); id <= Math.min(segs.length - 1, at + 1); id++) {
+        const [a, b] = segs[id]
+        const len2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2
+        const t = len2 < 1e-12 ? 0 : Math.min(1, Math.max(0, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / len2))
+        const f = { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) }
+        const d = hypot2(p.x - f.x, p.y - f.y)
+        if (d < bd) (bd = d), (best = f)
+      }
+    }
+    return best
+  }
+  return (c) => {
+    if (c.pts.length < 4) return undefined
+    const feet = c.pts.map(foot)
+    let on = 0
+    for (const f of feet) if (f) on++
+    if (on < TRACK_SHARE * feet.length) return undefined
+    return c.pts.map((p, j) => (!c.closed && (j === 0 || j === c.pts.length - 1) ? p : (feet[j] ?? p)))
   }
 }
 
@@ -174,6 +269,8 @@ type FitInput = {
   faintPx: Uint8Array | null
   /** The thin lines found in the image (ridges.ts). */
   thin: ThinLine[]
+  /** The middles of hairlines drawn as strokes over the shapes. */
+  tracks?: Pt[][]
   /** Flat art in palette mode, whose edges are placed between pixels. */
   clean: boolean
   /** And saved without loss. */
@@ -185,7 +282,7 @@ type FitInput = {
  * moved (`moveJunctions`, `bridgeFeet`), each chain fitted, then any two that cross fitted again until they don't
  * (uncross.ts). Pauses through `regions` from 0.7, then through `fit`.
  */
-export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, compArea, gradientOf, faintPx, thin, clean, exact }: FitInput): Generator<TraceStep, { chains: Chain[]; fits: Cubic[][] }> {
+export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, compArea, gradientOf, faintPx, thin, tracks, clean, exact }: FitInput): Generator<TraceStep, { chains: Chain[]; fits: Cubic[][] }> {
   const faintRegion = new Uint8Array(compLabel.length)
   if (faintPx) for (let i = 0; i < faintPx.length; i++) if (faintPx[i] && comp[i] !== VOID) faintRegion[comp[i]] = 1
   const chains = yield* within('regions', 0.7, findChains(comp, w, h))
@@ -209,7 +306,7 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
   // A region that is one thin line's middle pixels and nothing else has the line's own edges, its width apart
   // (ridges.ts): the loop round it whole, or each of its edges set onto the line's where another shape meets it.
   const thinOf = thinRegions(thin, comp, compArea)
-  if (clean && !exact && !o.pixels && o.mode !== 'binary') barRegions(chains, comp, w, compArea, Math.max(1, o.scale ?? 1), thinOf)
+  if (clean && !exact && !o.pixels && o.mode !== 'binary') barRegions(chains, comp, w, compArea, Math.max(1, o.scale ?? 1), thinOf, rgbOf ? { at: (p) => colorAt(rgba, w, h, p), of: rgbOf } : undefined)
   const thinLoop = new Map<number, Cubic[]>()
   // How many chains bound each thin line's region: one closed chain is its whole outline.
   const edgesOf = new Map<ThinLine, number>()
@@ -218,6 +315,7 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
       const line = thinEdge(c, thinOf)
       if (line) edgesOf.set(line, (edgesOf.get(line) ?? 0) + 1)
     }
+  const under = tracks?.length ? underStrokes(tracks, w, h) : null
   for (let k = 0; k < chains.length; k++) {
     if (k % FIT_STEP === 0) yield { stage: 'regions', done: 0.8 + (0.1 * k) / chains.length }
     const c = chains[k]
@@ -226,6 +324,13 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
       const loop = c.closed && edgesOf.get(line) === 1 ? thinOutline(line, o) : []
       if (loop.length) thinLoop.set(k, loop)
       read.push(loop.length ? undefined : c.pts.map((p, j) => (!c.closed && (j === 0 || j === c.pts.length - 1) ? p : ontoThin(line, p))))
+      continue
+    }
+    // An edge that runs under a hairline's stroke lies on the stroke's middle: read from the pixels it would be
+    // read off the line's own dark or light pixels, to one side of it, and show beside the stroke.
+    const onto = under?.(c)
+    if (onto) {
+      read.push(onto)
       continue
     }
     const edge = !o.pixels && rgbOf && flatSides(c) ? edgePoints(c, comp, w, rgba, rgbOf, ink ? 'ink' : exact ? 'exact' : 'lossy') : undefined
@@ -240,6 +345,33 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
   yield { stage: 'regions', done: 0.95 }
   // A JPEG's three-color blend where a stroke lands on a shape says little: the shape's outline carries on through.
   const { placed, coarse } = clean && !exact && !o.pixels ? bridgeFeet(chains, moved, read, w, h) : { placed: moved, coarse: new Set<number>() }
+  // A pill has no corners: the junctions on its outline go onto its round ends, with every chain that ends there,
+  // and its own edges follow.
+  {
+    const on = new Map<number, Pt>()
+    const pills: [number, ThinLine][] = []
+    chains.forEach((c, k) => {
+      const line = thinOf.size ? thinEdge(c, thinOf) : undefined
+      if (!line?.round || c.closed) return
+      pills.push([k, line])
+      const pts = placed[k] ?? c.pts
+      if (!on.has(c.from)) on.set(c.from, ontoThin(line, pts[0]))
+      if (!on.has(c.to)) on.set(c.to, ontoThin(line, pts[pts.length - 1]))
+    })
+    if (on.size) {
+      chains.forEach((c, k) => {
+        if (c.closed || c.pts.length < 2) return
+        const from = on.get(c.from)
+        const to = on.get(c.to)
+        if (!from && !to) return
+        const out = [...(placed[k] ?? c.pts)]
+        if (from) out[0] = from
+        if (to) out[out.length - 1] = to
+        placed[k] = out
+      })
+      for (const [k, line] of pills) placed[k] = placed[k]!.map((p, j, all) => (j === 0 || j === all.length - 1 ? p : ontoThin(line, p)))
+    }
+  }
   /**
    * Chain k fitted. Points read from a JPEG are closer to the edge than the pixel grid was, and a curve allowed a
    * whole pixel off them gave that back (a disc traced 0.8 px small at its nodes), so those chains are fitted more

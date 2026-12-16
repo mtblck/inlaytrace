@@ -94,6 +94,34 @@ describe('hairlinesOf', () => {
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(55)
   })
 
+  it('follows a dark line round a corner where its pixels took the color of the shape beside it', () => {
+    // A level line, a short upright stretch at its right end that was labelled as the green beside it, and a
+    // second level line back from the foot of that stretch.
+    const w = 90
+    const h = 50
+    const labels = new Int32Array(w * h)
+    const rgba = new Uint8ClampedArray(w * h * 4)
+    const set = (x: number, y: number, c: number[], l: number) => {
+      rgba.set([...c, 255], (y * w + x) * 4)
+      labels[y * w + x] = l
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) set(x, y, y < 20 ? [232, 231, 236] : [163, 227, 197], y < 20 ? 0 : 1)
+    const ink = [132, 157, 162]
+    for (let x = 10; x <= 70; x++) set(x, 20, ink, 2)
+    for (let x = 10; x <= 70; x++) set(x, 32, ink, 2)
+    for (let y = 21; y < 32; y++) set(70, y, ink, 1)
+    const lines = hairlinesOf(rgba, labels, w, h, ['#e8e7ec', '#a3e3c5', '#849da2'], [true, true, true], o)
+    expect(lines).toHaveLength(1)
+    // One stroke, there and back: it reaches the corner and has straight stretches along both lines.
+    expect(lines[0].d.match(/M/g)).toHaveLength(1)
+    const pts = [...lines[0].d.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map((m) => [+m[1], +m[2]])
+    expect(Math.max(...pts.map((p) => p[0]))).toBeGreaterThan(69)
+    expect(pts.some(([, y]) => Math.abs(y - 20.5) < 0.6)).toBe(true)
+    expect(pts.some(([, y]) => Math.abs(y - 32.5) < 0.6)).toBe(true)
+    expect(lines[0].d).toMatch(/L/)
+    for (let y = 22; y < 31; y++) expect(labels[y * w + 70]).toBe(1)
+  })
+
   it('draws straight lines straight, to the point where they meet', () => {
     // Dark shapes parted by two slanted white lines that cross at (40, 20).
     const w = 80

@@ -39,7 +39,7 @@ import type { Pt } from './path'
 import { finish, rows, type Pauses } from './pause'
 
 /** A thin line found in the pixels: its middle (in the image's coordinates, a pixel's center at its index plus a half), its width in pixels, its label, and the label it lies on. */
-export type ThinLine = { pts: Pt[]; width: number; label: number; host: number; pixels: number[] }
+export type ThinLine = { pts: Pt[]; width: number; label: number; host: number; pixels: number[]; /** Its ends are half circles (a pill), not square. */ round?: boolean }
 
 export type ThinOptions = {
   /** Saved without loss: finer limits. */
@@ -763,6 +763,7 @@ export function thinOutline(line: ThinLine, fit: FitOptions): Cubic[] {
 
 /** `p` moved onto the outline of a thin line: to half its width from its middle, on the side `p` is, and no further past its ends than they are. */
 export function ontoThin(line: ThinLine, p: Pt): Pt {
+  if (line.round) return ontoPill(line, p)
   const pts = middle(line)
   let bd = Infinity
   let foot = pts[0]
@@ -783,4 +784,21 @@ export function ontoThin(line: ThinLine, p: Pt): Pt {
   const along = (p.x - foot.x) * dir.x + (p.y - foot.y) * dir.y
   const off = Math.abs(along) > 1e-6 ? Math.max(-d, Math.min(d, across)) : across < 0 ? -d : d
   return { x: foot.x - off * dir.y, y: foot.y + off * dir.x }
+}
+
+/** `p` moved onto the outline of a pill: half the line's width from its middle, which stops that far short of each end. */
+function ontoPill(line: ThinLine, p: Pt): Pt {
+  const d = line.width / 2
+  const all = middle(line)
+  const a0 = all[0]
+  const b0 = all[all.length - 1]
+  const dir = unit(b0.x - a0.x, b0.y - a0.y)
+  const len = hypot2(b0.x - a0.x, b0.y - a0.y)
+  const inset = Math.min(d, len / 2)
+  const a = { x: a0.x + dir.x * inset, y: a0.y + dir.y * inset }
+  const t = Math.min(len - 2 * inset, Math.max(0, (p.x - a.x) * dir.x + (p.y - a.y) * dir.y))
+  const foot = { x: a.x + dir.x * t, y: a.y + dir.y * t }
+  const away = hypot2(p.x - foot.x, p.y - foot.y)
+  const out = away > 1e-6 ? { x: (p.x - foot.x) / away, y: (p.y - foot.y) / away } : { x: -dir.y, y: dir.x }
+  return { x: foot.x + out.x * d, y: foot.y + out.y * d }
 }

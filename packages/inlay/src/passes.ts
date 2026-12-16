@@ -26,6 +26,7 @@ import { splitNecks } from './necks'
 import { fadedLines } from './faded'
 import { seamLines } from './seams'
 import { joinSameShade, ownShadeSteps } from './recolor'
+import { parsePath, type Pt, type Subpath } from './path'
 import { hairlinesOf, strokesOf } from './strokes'
 import type { InlayOptions, InlayPath, TraceStage, TraceStep } from './inlay'
 
@@ -70,6 +71,31 @@ export type Trace = Labelled & {
   faintPx: Uint8Array | null
   /** Thin lines found in the image (ridges.ts). */
   thin: ThinLine[]
+  /** The middles of the hairlines drawn as strokes, as points along each: the shapes under a stroke meet on it. */
+  tracks: Pt[][]
+}
+
+/** Each subpath as points along it, a curve in eight steps. */
+function flatten(subs: Subpath[]): Pt[][] {
+  return subs.map(({ nodes }) => {
+    const out: Pt[] = nodes.length ? [{ x: nodes[0].x, y: nodes[0].y }] : []
+    for (let k = 1; k < nodes.length; k++) {
+      const a = nodes[k - 1]
+      const b = nodes[k]
+      if (!a.out && !b.in) {
+        out.push({ x: b.x, y: b.y })
+        continue
+      }
+      const c1 = a.out ?? a
+      const c2 = b.in ?? b
+      for (let s = 1; s <= 8; s++) {
+        const t = s / 8
+        const u = 1 - t
+        out.push({ x: u * u * u * a.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * b.x, y: u * u * u * a.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * b.y })
+      }
+    }
+    return out
+  })
 }
 
 /** One pass. */
@@ -396,6 +422,7 @@ const REGIONS: readonly Pass<Trace>[] = [
       for (const line of t.thin) for (const i of line.pixels) placed[i] = 1
       const found = hairlinesOf(t.o.given ?? t.rgba, t.labels, t.w, t.h, t.colors, t.drawn, t.o, (l) => t.gradientOf.has(l), placed)
       t.lines = [...t.lines, ...found]
+      for (const line of found) t.tracks.push(...flatten(parsePath(line.d)))
       return found.length > 0
     },
   },
@@ -448,7 +475,7 @@ export function* cleanSteps(l: Labelled): Generator<TraceStep, Trace> {
   // A small mark that stands out from what is around it is kept (see `standsOut`). Photos too: Poster's card kept
   // 15 more of 672 features, and its photos came 0.02 closer for 0.7% more bytes (`score:photos`).
   const marks: Marks | undefined = o.mode === 'palette' && !o.pixels ? { rgba, least: exact ? STAND_OUT : STAND_OUT_LOSSY, sizes, labs: allLabs!, flat: !photo, at: { stamp: null, n: 0, tip: [0, 0, 0], mean: [0, 0, 0] } } : undefined
-  const t: Trace = { ...l, photo, allLabs, labs, sizes, speck, marks, lines: [], gradientOf: new Map(), faintPx: null, thin: [] }
+  const t: Trace = { ...l, photo, allLabs, labs, sizes, speck, marks, lines: [], gradientOf: new Map(), faintPx: null, thin: [], tracks: [] }
   yield* runPasses('clean', CLEAN, t)
   yield { stage: 'regions', done: 0 }
   yield* runPasses('regions', REGIONS, t)
