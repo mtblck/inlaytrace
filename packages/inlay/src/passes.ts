@@ -23,6 +23,7 @@ import { despur, GROWN_MOST, joinDashes, joinDiagonals, keepGlints, mergeSlivers
 import { PHOTO_CLOSE_PAIR, PHOTO_INTERLEAVED, settleClosePairs, settleEdges, settleLines, settleStems, splitFringes } from './settle'
 import { faintStrokeSteps } from './veins'
 import { splitNecks } from './necks'
+import { seamLines } from './seams'
 import { joinSameShade, ownShadeSteps } from './recolor'
 import { strokesOf } from './strokes'
 import type { InlayOptions, InlayPath, TraceStage, TraceStep } from './inlay'
@@ -368,6 +369,13 @@ const REGIONS: readonly Pass<Trace>[] = [
       return found
     },
     at: 0.55,
+  },
+  {
+    name: 'seamLines',
+    when: ({ clean, exact, o }) => clean && !exact && !o.strokes && !o.photo && o.faint !== false,
+    needs: 'A JPEG; the thin lines over one color found, so what is left is a line between two.',
+    leaves: "A thin line along the seam between two colors (a laptop case's edge on its base), which the clean-up took as dashes, as a region a pixel wide.",
+    run: ({ labels, rgba, w, h, colors, drawn, o, gradientOf }) => seamLines(labels, o.given ?? rgba, w, h, colors, drawn, (l) => gradientOf.has(l)) > 0,
   },
   {
     name: 'ownShadeSteps',
