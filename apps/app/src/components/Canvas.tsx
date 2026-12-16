@@ -13,7 +13,7 @@ import { RULER_PX, type Guide } from '../lib/rulers'
 import { Rulers } from './Rulers'
 
 export type ViewMode = 'split' | 'difference' | 'vector'
-export type Tool = 'select' | 'nodes' | 'mirror' | 'fill' | 'pen' | 'shape' | 'erase' | 'knife'
+export type Tool = 'select' | 'nodes' | 'mirror' | 'fill' | 'gradient' | 'pen' | 'shape' | 'erase' | 'knife'
 /** How a click or marquee combines with the current selection: Shift adds (or toggles), Alt removes. */
 export type SelectMode = 'set' | 'add' | 'toggle' | 'subtract'
 export type Overlays = { paths: boolean; pathColor: string; nodes: boolean; nodeColor: string }
@@ -47,6 +47,11 @@ type Props = {
   selectedNodes: NodeRef[]
   axis: Axis | null
   onSelect: (id: string | null, mode?: SelectMode) => void
+  /**
+   * The Gradient tool: the selection's gradient line (`a` to `b`, SVG units; null
+   * when it has none yet), and a drag that sets it. `onDone` ends a drag (one undo step).
+   */
+  gradient?: { line: { a: Pt; b: Pt } | null; radial: boolean; onLine: (a: Pt, b: Pt) => void; onDone: () => void }
   onSelectNodes: (refs: NodeRef[], mode: SelectMode) => void
   /** A finished marquee, in SVG units: picking shapes it touches, or with ⌘/Ctrl held only those wholly inside. */
   onMarquee: (rect: Box, mode: SelectMode, how: MarqueeHow) => void
@@ -64,6 +69,8 @@ type Props = {
   /** The eyedropper is armed: the next click on the image picks a colour from the original there (SVG units). */
   picking: boolean
   onPick: (at: Pt) => void
+  /** A view tool in hand (Trace, Sticker & Cut): a mouse drag moves around the image, or a click zooms in (Alt or Shift: out). */
+  view?: 'move' | 'zoom' | null
   /** The Fill tool's click (SVG units): fill the shape or the area there. */
   onFill: (at: Pt) => void
   /** The mirror axis or turn centre, dragged to a new place. */
@@ -73,7 +80,7 @@ type Props = {
   /** The Pen and Shape tools (#210), the Eraser and the Knife (#211): their settings and what they hand back. */
   draw?: Omit<DrawLayerProps, 'tool' | 'width' | 'height' | 'unit' | 'toSvg'>
   /** Rulers along the top and left, and the guides dragged out of them; null or absent hides both. */
-  rulers?: { guides: Guide[]; onGuides: (next: Guide[]) => void } | null
+  rulers?: { guides: Guide[]; onGuides: (next: Guide[]) => void; per?: number; hideGuides?: boolean } | null
 }
 
 // On-screen sizes, constant at every zoom: divided by the sheet's scale to get
@@ -198,8 +205,8 @@ export function Canvas(props: Props) {
   const anchor = useRef<{ x: number; y: number } | null>(null)
   const target = useRef(scale)
   const pointer = useRef<{ x: number; y: number } | null>(null)
-  const live = useRef({ scale, fitScale, onZoom: props.onZoom })
-  live.current = { scale, fitScale, onZoom: props.onZoom }
+  const live = useRef({ scale, fitScale, onZoom: props.onZoom, view: props.view ?? null })
+  live.current = { scale, fitScale, onZoom: props.onZoom, view: props.picking ? null : (props.view ?? null) }
   /** Whether a finger held still goes through as a press (not with Fill or the eyedropper, which act on a tap). */
   const holdPasses = useRef<() => boolean>(() => true)
   holdPasses.current = () => !props.picking && tool !== 'fill'
@@ -209,6 +216,7 @@ export function Canvas(props: Props) {
     if (!(at instanceof Element)) return false
     if ((tool === 'pen' || tool === 'shape' || tool === 'erase' || tool === 'knife') && props.draw && !props.picking) return true
     if (props.picking || tool === 'fill') return false
+    if (tool === 'gradient') return true
     if (at.closest('[role="slider"], [data-overlay="axis"]')) return true
     if (tool === 'select') return !!at.closest('[data-rotate-handle], [data-box-handle]') || selectedSet.has((at as SVGElement).dataset?.pathId ?? '')
     if (tool === 'nodes') return !!at.closest('[data-selected]') && !at.hasAttribute('data-outline-hit')
@@ -438,6 +446,37 @@ export function Canvas(props: Props) {
       else return
       e.preventDefault()
     }
+    // ---- A view tool in hand: the mouse moves around the image or zooms, and nothing under it is clicked ----
+    let viewDrag: { id: number; x: number; y: number; left: number; top: number } | null = null
+    const onViewDown = (e: PointerEvent) => {
+      const view = live.current.view
+      if (!view || e.pointerType === 'touch' || e.button !== 0) return
+      // The Split handle still drags.
+      if (e.target instanceof Element && e.target.closest('[role="slider"]')) return
+      e.stopPropagation()
+      e.preventDefault()
+      if (view === 'zoom') {
+        const { fitScale } = live.current
+        return zoomTo(effective(step(target.current, fitScale, e.altKey || e.shiftKey ? -1 : 1), fitScale), { x: e.clientX, y: e.clientY })
+      }
+      viewDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: mat.scrollLeft, top: mat.scrollTop }
+      mat.setPointerCapture(e.pointerId)
+      mat.dataset.viewDrag = ''
+    }
+    const onViewMove = (e: PointerEvent) => {
+      if (!viewDrag || e.pointerId !== viewDrag.id) return
+      mat.scrollLeft = viewDrag.left - (e.clientX - viewDrag.x)
+      mat.scrollTop = viewDrag.top - (e.clientY - viewDrag.y)
+    }
+    const onViewUp = (e: PointerEvent) => {
+      if (!viewDrag || e.pointerId !== viewDrag.id) return
+      viewDrag = null
+      delete mat.dataset.viewDrag
+    }
+    mat.addEventListener('pointerdown', onViewDown, true)
+    mat.addEventListener('pointermove', onViewMove)
+    mat.addEventListener('pointerup', onViewUp)
+    mat.addEventListener('pointercancel', onViewUp)
     mat.addEventListener('wheel', onWheel, { passive: false })
     mat.addEventListener('gesturestart', onGestureStart)
     mat.addEventListener('gesturechange', onGestureChange)
@@ -456,6 +495,10 @@ export function Canvas(props: Props) {
       mat.removeEventListener('pointercancel', onTouchUp, true)
       mat.removeEventListener('contextmenu', onContextMenu)
       mat.removeEventListener('wheel', onWheel)
+      mat.removeEventListener('pointerdown', onViewDown, true)
+      mat.removeEventListener('pointermove', onViewMove)
+      mat.removeEventListener('pointerup', onViewUp)
+      mat.removeEventListener('pointercancel', onViewUp)
       mat.removeEventListener('gesturestart', onGestureStart)
       mat.removeEventListener('gesturechange', onGestureChange)
       mat.removeEventListener('scroll', onScroll)
@@ -472,6 +515,8 @@ export function Canvas(props: Props) {
     return { x: p.x, y: p.y }
   }, [])
 
+  /** The Gradient tool's drag: which end of the line follows the pointer, and where the other end stays. `fresh`: a new line, not a handle. */
+  const gradientDrag = useRef<{ end: 'a' | 'b'; other: Pt; from: { x: number; y: number }; moved: boolean; fresh: boolean } | null>(null)
   const selectedSet = useMemo(() => new Set(props.selectedIds), [props.selectedIds])
   const selectedPaths = useMemo(() => props.paths.filter((p) => selectedSet.has(p.id)), [props.paths, selectedSet])
   // The Nodes tool edits one shape at a time.
@@ -745,6 +790,7 @@ export function Canvas(props: Props) {
         // With rulers, the canvas starts past them, so they never cover the drawing.
         style={props.rulers ? { top: RULER_PX, left: RULER_PX } : undefined}
         data-zoom={Math.round(scale * 1000) / 1000}
+        data-view={props.picking ? undefined : (props.view ?? undefined)}
         onPointerMove={(e) => (pointer.current = { x: e.clientX, y: e.clientY })}
         onPointerLeave={() => (pointer.current = null)}
       >
@@ -904,11 +950,81 @@ export function Canvas(props: Props) {
                 </g>
               )}
 
+              {/* Any other tool (and the Nodes tool's further shapes): the selection's outlines alone, so a
+                  shape picked in the Shapes list always shows on the drawing. */}
+              {!box && selectedPaths.length > 0 && (
+                <g data-selection-outline={selectedPaths.length} pointerEvents="none">
+                  {selectedPaths.map((p) => (p === selected ? null : <SelectedOutline key={p.id} d={p.d} />))}
+                </g>
+              )}
+
+              {tool === 'gradient' && props.gradient && !props.picking && (
+                <g
+                  data-gradient-layer=""
+                  style={{ touchAction: 'none' }}
+                  onPointerMove={(e) => {
+                    const d = gradientDrag.current
+                    const at = toSvg(e)
+                    if (!d || !at) return
+                    if (!d.moved && Math.hypot(e.clientX - d.from.x, e.clientY - d.from.y) < 3) return
+                    d.moved = true
+                    if (d.end === 'b') props.gradient!.onLine(d.other, at)
+                    else props.gradient!.onLine(at, d.other)
+                  }}
+                  onPointerUp={(e) => {
+                    const d = gradientDrag.current
+                    gradientDrag.current = null
+                    if (!d) return
+                    if (d.moved) return props.gradient!.onDone()
+                    // A click, not a drag: select the shape under it (or nothing).
+                    if (!d.fresh) return
+                    const hit = document.elementsFromPoint(e.clientX, e.clientY).find((el) => (el as SVGElement).dataset?.pathId) as SVGElement | undefined
+                    props.onSelect(hit?.dataset.pathId ?? null, e.shiftKey ? 'toggle' : 'set')
+                  }}
+                  onPointerCancel={() => (gradientDrag.current = null)}
+                >
+                  {/* The whole canvas: a drag anywhere draws the gradient's line. */}
+                  <rect
+                    x={-1e5}
+                    y={-1e5}
+                    width={2e5}
+                    height={2e5}
+                    fill="transparent"
+                    style={{ cursor: 'crosshair', pointerEvents: 'all' }}
+                    onPointerDown={(e) => {
+                      const at = toSvg(e)
+                      if (!at || e.button !== 0) return
+                      e.currentTarget.setPointerCapture(e.pointerId)
+                      gradientDrag.current = { end: 'b', other: at, from: { x: e.clientX, y: e.clientY }, moved: false, fresh: true }
+                    }}
+                  />
+                  {props.gradient.line &&
+                    (() => {
+                      const { a, b } = props.gradient.line
+                      const grab = (end: 'a' | 'b') => (e: RPointerEvent<SVGCircleElement>) => {
+                        e.stopPropagation()
+                        e.currentTarget.setPointerCapture(e.pointerId)
+                        gradientDrag.current = { end, other: end === 'a' ? b : a, from: { x: e.clientX, y: e.clientY }, moved: false, fresh: false }
+                      }
+                      return (
+                        <g data-gradient-line={props.gradient.radial ? 'radial' : 'linear'}>
+                          {props.gradient.radial && <circle cx={a.x} cy={a.y} r={Math.hypot(b.x - a.x, b.y - a.y)} fill="none" stroke="rgb(0 0 0 / 0.6)" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" pointerEvents="none" />}
+                          <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="rgb(0 0 0 / 0.6)" strokeWidth={4} strokeLinecap="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                          <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#ffffff" strokeWidth={2} strokeLinecap="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                          {/* The start is hollow, the end solid: which way it runs at a glance. */}
+                          <circle cx={a.x} cy={a.y} r={7 * unit} fill="#ffffff" stroke="#16201c" strokeWidth={2} vectorEffect="non-scaling-stroke" style={{ cursor: 'move', pointerEvents: 'all' }} data-gradient-handle="a" onPointerDown={grab('a')} />
+                          <circle cx={b.x} cy={b.y} r={7 * unit} fill="#16201c" stroke="#ffffff" strokeWidth={2} vectorEffect="non-scaling-stroke" style={{ cursor: 'move', pointerEvents: 'all' }} data-gradient-handle="b" onPointerDown={grab('b')} />
+                        </g>
+                      )
+                    })()}
+                </g>
+              )}
+
               {box && (
                 <g data-selection-box={props.selectedIds.length}>
                   {selectedPaths.length > 1 &&
-                    selectedPaths.map((p) => <path key={p.id} d={p.d} fill="none" stroke="var(--c-accent)" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />)}
-                  {selectedPaths.length === 1 && <path d={selectedPaths[0].d} fill="none" stroke="var(--c-accent)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
+                    selectedPaths.map((p) => <SelectedOutline key={p.id} d={p.d} />)}
+                  {selectedPaths.length === 1 && <SelectedOutline d={selectedPaths[0].d} />}
                   <rect x={box.x} y={box.y} width={box.w} height={box.h} fill="none" stroke="var(--c-accent)" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" pointerEvents="none" />
                   {(() => {
                     const top = handlePoint(box, { h: 0, v: -1 })
@@ -1034,7 +1150,7 @@ export function Canvas(props: Props) {
         </div>
       </div>
       {props.rulers && (
-        <Rulers ref={rulersRef} mat={matRef} sheet={sheetRef} measure={rulersMeasure} view={view} unit={unit} width={width} height={height} guides={props.rulers.guides} onGuides={props.rulers.onGuides} />
+        <Rulers ref={rulersRef} mat={matRef} sheet={sheetRef} measure={rulersMeasure} view={view} unit={unit} width={width} height={height} guides={props.rulers.guides} onGuides={props.rulers.onGuides} per={props.rulers.per} hideGuides={props.rulers.hideGuides} />
       )}
     </>
   )
@@ -1175,4 +1291,17 @@ function moveAxis(axis: Axis, p: Pt, width: number, height: number): Axis {
   const clamp = (n: number, max: number) => Math.round(Math.min(max, Math.max(0, n)) * 10) / 10
   if (axis.orientation === 'rotation') return { ...axis, cx: clamp(p.x, width), cy: clamp(p.y, height) }
   return { ...axis, position: axis.orientation === 'vertical' ? clamp(p.x, width) : clamp(p.y, height) }
+}
+
+/**
+ * A selected shape's outline: the accent line over a dark one, so it shows on
+ * any fill (the accent alone is lost on a yellow or cream shape).
+ */
+function SelectedOutline({ d }: { d: string }) {
+  return (
+    <g pointerEvents="none" fill="none" data-selected-outline="">
+      <path d={d} stroke="rgb(0 0 0 / 0.6)" strokeWidth={4} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      <path d={d} stroke="var(--c-accent)" strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    </g>
+  )
 }

@@ -4,12 +4,12 @@ order: 7
 
 # Export
 
-**Download SVG** is pinned to the foot of the panel, under live **Paths**,
-**Nodes** and **Size**, in every mode (Clean up's is **Download PNG**, the
-cleaned image). The other ways out are in the panel's **Export** row.
-
-The panel's sections are rows that fold to one line with a summary, and only
-one is open at a time: click a row's title to open it.
+**Download SVG** is in the header in every mode (Clean Up's is **Download
+PNG**, the cleaned image). The arrow beside it opens **Export**: a dialog
+with every other way out as a card (SVG, PDF, EPS, DXF, PNG, the two zips and
+swatches), each saying what it is for, with the size settings beside them.
+On a phone, Download SVG is in the panel's top row and the rest are in its
+**Export** row ([The workspace](workspace.md)).
 
 | Button | Gives you |
 | --- | --- |

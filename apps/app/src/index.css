@@ -455,6 +455,24 @@
 }
 
 /* On the light header's grey, hovers take a deeper grey so they still show. */
-:root:not([data-theme='dark']) header.app-header {
+:root:not([data-theme='dark']) .app-header {
   --c-paper-sunk: #dae0dc;
+}
+
+/* A view tool in hand (Move, Zoom): its cursor over the whole canvas, whatever is under it; the Split handle keeps its own. */
+.mat[data-view='move'],
+.mat[data-view='move'] * {
+  cursor: grab !important;
+}
+.mat[data-view='move'][data-view-drag],
+.mat[data-view='move'][data-view-drag] * {
+  cursor: grabbing !important;
+}
+.mat[data-view='zoom'],
+.mat[data-view='zoom'] * {
+  cursor: zoom-in !important;
+}
+.mat[data-view] [role='slider'],
+.mat[data-view] [role='slider'] * {
+  cursor: ew-resize !important;
 }

@@ -58,8 +58,11 @@ With shapes selected, *Arrange* in the Edit panel:
 - **Group** (⌘G) makes the selection one group: clicking any of its shapes
   selects them all, and a marquee that catches one catches the group. The
   members move together to where the topmost of them was painted, so the
-  picture only changes where one sat between two others. **Ungroup** (⇧⌘G)
-  undoes it. A group exports as a `<g>` around its paths.
+  picture only changes where one sat between two others. Grouping a group
+  with other shapes keeps it as a group inside the new one. **Ungroup**
+  (⇧⌘G) undoes one level, so the groups inside come out whole. A group
+  exports as a `<g>` around its paths. Group and Ungroup are also buttons in
+  the Layers list.
 - **Break apart** makes each separate area of the selected shapes a shape of
   its own (its holes stay with it), in the same color and place in the paint
   order. It's on when a selected shape has more than one area, as Unite or
@@ -231,20 +234,56 @@ visible, unlocked shape. Lines (strokes) are left alone, since they have no
 inside, and both tools are off for traces made of lines. Each drag is one undo
 step.
 
-## Shapes: find, hide and lock
+## Gradient (G): shade a shape
 
-The *Shapes* list in the Edit panel lists every shape, by color (as the
-Colors list groups them) or by group, in paint order or biggest first. Open
-a color or group to list its shapes; a big one lists a page at a time. Click
-a row to select its shape, even one too small to click on the canvas; ⇧ or
-⌘/Ctrl-click adds it to the selection.
+Select a filled shape with the **Gradient** tool, then drag across it: the
+gradient runs from where you press to where you let go. Its line stays on the
+drawing with a handle at each end (hollow at the start, solid at the end) to
+adjust. The tool's row in the panel has:
+
+- **Linear** or **Radial**, and **Reverse**.
+- **The stop bar.** Click it to add a stop (16 at most), in the color the
+  gradient already has there. Drag a stop, or use the arrow keys (⇧ for
+  bigger steps), to move it between its neighbors; Delete removes it.
+- The picked stop's **color** and place, **Remove stop** and **Remove
+  gradient**. **Add a gradient** starts a flat shape off with its own color
+  fading across its width.
+
+The bar under the header has the quick ones: style, the picked stop's color,
+the **angle** of a linear gradient (it turns the line about its middle),
+Reverse and Remove. Changes apply to every selected shape, and one drag is
+one undo step. SVG, PDF and EPS keep gradients; DXF and cutting machines
+don't. Stops are solid colors, and outline-only shapes can't take a gradient.
+A gradient on a shape that was skewed or stretched unevenly is replaced by the
+nearest plain one when you edit it.
+
+## Layers: find, name, hide and lock
+
+The *Layers* list in the Edit panel is the drawing as a tree, the front at
+the top: layers, the groups in them (and in each other), and every shape. A
+layer holds shapes and groups without selecting as one: a click on the
+drawing picks a shape or its outermost group, never its whole layer. Layers
+come from an [opened SVG](open-an-svg.md); a trace starts with none.
+
+- **Click a row** to select its shape, or everything in its group or layer.
+  **⇧-click** selects every row from the last one you clicked to this one;
+  **⌘/Ctrl-click** adds or drops one row. Open a group to pick one shape
+  inside it on its own. A selected shape's outline shows on the drawing under
+  any tool, and the list scrolls to what you pick there.
+- **Double-click a name** (or press F2) to rename a layer, group or shape.
+  Names export as ids, spelled the way Illustrator spells them, so they read
+  back as names there, in Affinity and in Inkscape.
+- **List by Color** instead lists every shape by color (as the Colors list
+  groups them), in paint order or biggest first: it finds shapes too small to
+  click. The choice is remembered.
+- A long list shows a page at a time.
 
 - **The eye hides** a shape from the canvas while you work on what's behind it.
 - **The padlock locks** it: still drawn, but clicks and marquees go through it,
   so it can't be moved by accident.
-- The buttons on a color or group's row hide or lock all of it; *Show all*
-  and *Unlock all* undo the lot. A shape in a group hides and locks with its
-  group, so a group never splits.
+- The buttons on a layer's, group's or color's row hide or lock all of it;
+  *Show all* and *Unlock all* undo the lot. One shape of a group can be hidden
+  or locked on its own.
 
 Hidden and locked are editing state only: both still export, as usual. They
 undo like any edit and are saved with the session. They're kept by shape, so,

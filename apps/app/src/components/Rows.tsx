@@ -41,7 +41,8 @@ type RowProps = {
 }
 
 /**
- * One row. Closed, its body stays mounted but hidden, so a picker or a half-typed
+ * One row. Its header is the same height open or closed, so the name and the
+ * arrow never move when it opens. Closed, its body stays mounted but hidden, so a picker or a half-typed
  * field keeps its state. Outside a RowsProvider it is a plain section, always open.
  */
 export function Row({ id, title, summary, action, tool, phone, section, children }: RowProps) {
@@ -51,14 +52,14 @@ export function Row({ id, title, summary, action, tool, phone, section, children
   return (
     <section className="border-b border-rule" data-phone={phone} data-section={section} data-row={id} data-open={open ? '' : undefined}>
       {rows ? (
-        <div className={`flex items-center gap-2 px-5 ${open ? 'pt-4 pb-1' : ''}`}>
+        <div className="flex items-center gap-2 px-5">
           <h2 className="min-w-0 flex-1 text-[13px] font-semibold text-ink">
             <button
               type="button"
               aria-expanded={open}
               aria-controls={bodyId}
               onClick={() => rows.onOpen(open ? null : id)}
-              className={`group -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-md px-2 text-left ${open ? 'py-1' : 'py-3'} hover:bg-paper-sunk`}
+              className={`group -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-md px-2 py-3 text-left hover:bg-paper-sunk`}
             >
               <span className="flex shrink-0 items-center gap-2">
                 {tool && <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />}
@@ -78,7 +79,7 @@ export function Row({ id, title, summary, action, tool, phone, section, children
           {action}
         </div>
       )}
-      <div id={bodyId} hidden={!open} className="px-5 pt-3 pb-5">
+      <div id={bodyId} hidden={!open} className="px-5 pt-1 pb-5">
         {children}
       </div>
     </section>

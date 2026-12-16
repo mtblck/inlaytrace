@@ -50,6 +50,32 @@ describe('importing an SVG', () => {
     expect(trace.paths.every((p) => p.fill === '#529c91')).toBe(true)
   })
 
+  it('keeps layers, groups and names, and drops groups that only wrap', () => {
+    const r = '<rect width="5" height="5"/>'
+    const file = svg(
+      `<g id="Layer_1" data-name="Back layer"><g id="Trees_x20_&amp;_x20_hills">${r}${r}</g><g>${r}</g><path id="Sun" d="M0 0L5 0L5 5Z"/><g id="g12">${r}${r}</g></g>` +
+        `<g inkscape:groupmode="layer" inkscape:label="Front" id="layer2" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"><g></g>${r}</g>`,
+    )
+    const { trace } = importSvg(file)
+    const g = trace.groups!
+    const named = (name: string) => Object.keys(g).find((k) => g[k].name === name)!
+    expect(Object.values(g).map((v) => v.name).sort()).toEqual(['Back layer', 'Front', 'Trees & hills', undefined].sort())
+    expect(g[named('Back layer')].layer && g[named('Front')].layer).toBe(true)
+    expect(g[named('Trees & hills')]).toEqual({ name: 'Trees & hills', parent: named('Back layer') })
+    expect(trace.paths.map((p) => p.name)).toEqual([undefined, undefined, undefined, 'Sun', undefined, undefined, undefined])
+    // The lone rect's nameless group is gone: it sits in the layer itself.
+    expect(trace.paths[2].group).toBe(named('Back layer'))
+    const doc = docFromTrace(trace)
+    expect(Object.keys(doc.groups!).every((k) => /^g\d+$/.test(k))).toBe(true)
+    const out = buildSvg(doc)
+    expect(out).toContain('<g id="Back_x20_layer" data-name="Back layer">')
+    expect(out).toContain('<path id="Sun"')
+    // Opened again, the same structure.
+    expect(Object.values(importSvg(out).trace.groups!).map((v) => v.name).sort()).toEqual(['Back layer', 'Front', 'Trees & hills', undefined].sort())
+    // One nameless <g> round everything is no group at all.
+    expect(importSvg(svg(`<g transform="scale(2)">${r}${r}</g>`)).trace.groups).toBeUndefined()
+  })
+
   it('keeps strokes as strokes, their width scaled by the transform', () => {
     const { trace } = importSvg(svg('<g transform="scale(2)"><line x1="0" y1="0" x2="10" y2="0" stroke="#123456" stroke-width="3"/></g>'))
     expect(trace.paths).toEqual([{ d: 'M0 0L20 0', fill: '#123456', stroke: 6 }])

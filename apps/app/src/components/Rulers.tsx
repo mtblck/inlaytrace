@@ -29,6 +29,10 @@ type Props = {
   height: number
   guides: Guide[]
   onGuides: (next: Guide[]) => void
+  /** The ruler's units per SVG unit, when it reads in inches or millimeters at the export size (1: the drawing's own pixels). */
+  per?: number
+  /** Guides are kept but not drawn. */
+  hideGuides?: boolean
 }
 
 /** A press must travel this far before it drags a guide; a shorter one on a ruler is a click. */
@@ -235,12 +239,12 @@ export function Rulers(props: Props) {
           </svg>
         </button>
       </div>
-      <Ruler axis="x" length={p.view.w} origin={p.origin.x} ppu={ppu} size={p.width} start={start} move={move} end={end} onKey={onRulerKey} onAdd={(axis) => addAtCenter(axis, true)} />
-      <Ruler axis="y" length={p.view.h} origin={p.origin.y} ppu={ppu} size={p.height} start={start} move={move} end={end} onKey={onRulerKey} onAdd={(axis) => addAtCenter(axis, true)} />
+      <Ruler axis="x" length={p.view.w} origin={p.origin.x} ppu={ppu} per={p.per ?? 1} size={p.width} start={start} move={move} end={end} onKey={onRulerKey} onAdd={(axis) => addAtCenter(axis, true)} />
+      <Ruler axis="y" length={p.view.h} origin={p.origin.y} ppu={ppu} per={p.per ?? 1} size={p.height} start={start} move={move} end={end} onKey={onRulerKey} onAdd={(axis) => addAtCenter(axis, true)} />
 
       {/* The guides, over the canvas; only the lines themselves take the pointer. */}
       <div ref={layer} className="pointer-events-none absolute right-0 bottom-0 z-[5] overflow-hidden" style={{ top: RULER_PX, left: RULER_PX }} data-guides={p.guides.length}>
-        {shown.map((g) => {
+        {(p.hideGuides ? shown.filter((g) => g.dragging) : shown).map((g) => {
           // Over its ruler, about to be removed: held at the canvas's edge, faded, so the cue stays in sight.
           const at = g.out ? hit / 2 : screenOf(g.axis, g.at)
           const vertical = g.axis === 'x'
@@ -292,6 +296,8 @@ function Ruler(p: {
   length: number
   origin: number
   ppu: number
+  /** Ruler units per SVG unit: the ticks and numbers are in ruler units. */
+  per: number
   size: number
   start: (e: RPointerEvent<HTMLElement>, id: null, axis: Guide['axis'], at: number) => void
   move: (e: RPointerEvent<HTMLElement>) => void
@@ -302,10 +308,12 @@ function Ruler(p: {
   const across = p.axis === 'x'
   // The top ruler makes horizontal guides (positions along y), the left one vertical guides.
   const makes: Guide['axis'] = across ? 'y' : 'x'
-  const steps = tickSteps(p.ppu)
+  // Screen pixels per ruler unit.
+  const ppr = p.ppu / p.per
+  const steps = tickSteps(ppr)
   const len = Math.max(0, p.length)
-  const list = len > 0 ? ticks(-p.origin / p.ppu, (len - p.origin) / p.ppu, steps) : []
-  const pos = (at: number) => Math.round(p.origin + at * p.ppu) + 0.5
+  const list = len > 0 ? ticks(-p.origin / ppr, (len - p.origin) / ppr, steps) : []
+  const pos = (at: number) => Math.round(p.origin + at * ppr) + 0.5
   let path = ''
   for (const t of list) {
     const s = pos(t.at)

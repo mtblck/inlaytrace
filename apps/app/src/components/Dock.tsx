@@ -131,6 +131,8 @@ export const DOCK_ICON = {
 
 /** Each mode's icon: in the mode picker, and on the Modes button for the mode in use. */
 const modeIcon = (size: number): Record<WorkMode, ReactNode> => ({
+  // A wide screen's mode only (components/Studio.tsx): the dock never offers it.
+  sticker: svg(<path d="M4 4h16v10l-6 6H4zM20 14h-6v6" />, size),
   trace: svg(
     <>
       <path d="M4 18c3-9 6-12 8-12s3 3 2 6-1 6 6 6" />

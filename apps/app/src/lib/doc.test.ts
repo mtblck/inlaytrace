@@ -4,6 +4,14 @@ import {
   arrange,
   groupPaths,
   ungroupPaths,
+  ancestry,
+  checkGroups,
+  dissolveGroup,
+  groupMembers,
+  nameOfSvgId,
+  renameGroup,
+  renamePath,
+  svgIdOf,
   withGroups,
   type Doc,
   buildSvg,
@@ -207,6 +215,58 @@ describe('groups and paint order', () => {
     expect(order(arrange(doc('abcde'), ['b', 'd'], 'front'))).toBe('acebd')
     expect(order(arrange(doc('abcde'), ['b', 'd'], 'back'))).toBe('bdace')
     expect(order(arrange(doc('abcde'), ['e'], 'forward'))).toBe('abcde') // already on top
+  })
+
+  it('groups a group with a shape as a group inside a group, and ungroups one level at a time', () => {
+    const inner = groupPaths(doc('abcde'), ['b', 'c']) // a [b c] d e
+    const outer = groupPaths(inner, ['b', 'e']) // a d [[b c] e]
+    expect(order(outer)).toBe('adbce')
+    const [gb, ge] = [outer.paths.find((p) => p.id === 'b')!.group!, outer.paths.find((p) => p.id === 'e')!.group!]
+    expect(gb).not.toBe(ge)
+    expect(outer.groups![gb].parent).toBe(ge)
+    expect(withGroups(outer, ['c']).sort()).toEqual(['b', 'c', 'e'])
+    expect(groupMembers(outer, ge).sort()).toEqual(['b', 'c', 'e'])
+    expect(groupPaths(outer, ['b', 'e'])).toBe(outer) // already one group
+    expect(buildSvg(outer)).toMatch(/<g id="g\d+">\n {2}<g id="g\d+">\n {4}<path[^>]*\/>\n {4}<path[^>]*\/>\n {2}<\/g>\n {2}<path[^>]*\/>\n<\/g>/)
+    const once = ungroupPaths(outer, ['e'])
+    expect(withGroups(once, ['c']).sort()).toEqual(['b', 'c']) // the inner group comes out whole
+    expect(withGroups(once, ['e'])).toEqual(['e'])
+    expect(arrange(outer, ['a'], 'forward').paths.map((p) => p.id).join('')).toBe('dabce')
+    expect(order(arrange(outer, ['a'], 'front'))).toBe('dbcea')
+  })
+
+  it('a layer holds groups and shapes without selecting as one, and names are written as ids', () => {
+    const d: Doc = {
+      width: 10,
+      height: 10,
+      paths: [
+        { id: 'a', d: 'M0 0L1 0L1 1Z', fill: '#000000', group: 'g1', name: 'Sun & "moon"' },
+        { id: 'b', d: 'M0 0L1 0L1 1Z', fill: '#000000', group: 'g2' },
+        { id: 'c', d: 'M0 0L1 0L1 1Z', fill: '#000000', group: 'g2' },
+        { id: 'e', d: 'M0 0L1 0L1 1Z', fill: '#000000', group: 'g3' },
+      ],
+      groups: { g1: { name: 'Layer 1', layer: true }, g2: { parent: 'g1' }, g3: { name: 'Layer 1', layer: true } },
+    }
+    expect(withGroups(d, ['a'])).toEqual(['a'])
+    expect(withGroups(d, ['b']).sort()).toEqual(['b', 'c'])
+    const tree = ancestry(d)
+    expect([tree.layer('g2'), tree.unit('g2'), tree.unit('g1'), tree.isLayer('g1'), tree.isLayer('g2')]).toEqual(['g1', 'g2', undefined, true, false])
+    const svg = buildSvg(d)
+    expect(svg).toContain('<g id="Layer_x20_1" data-name="Layer 1">')
+    expect(svg).toContain('<g id="Layer_x20_1_2" data-name="Layer 1">') // a second layer of the same name, its id still its own
+    expect(svg).toContain('data-name="Sun &amp; &quot;moon&quot;"')
+    expect(nameOfSvgId('Layer_x20_1')).toBe('Layer 1')
+    // The second layer's one shape has an id, so an optimizer can't fold the layer into it.
+    expect(svg).toMatch(/<g id="Layer_x20_1_2" data-name="Layer 1">\n {2}<path id="shape1"/)
+    expect(nameOfSvgId(svgIdOf('1 día ☀'))).toBe('1 día ☀')
+    // Grouping two shapes of a layer keeps the group in that layer; a new shape lands in the layer under it.
+    const g = groupPaths(d, ['a', 'b'])
+    const made = g.paths.find((p) => p.id === 'a')!.group!
+    expect(g.groups![made].parent).toBe('g1')
+    expect(renameGroup(d, 'g2', '  Peaks\n ').groups!.g2).toEqual({ parent: 'g1', name: 'Peaks' })
+    expect(renamePath(d, 'a', '').paths[0].name).toBeUndefined()
+    expect(dissolveGroup(d, 'g2').paths.map((p) => p.group)).toEqual(['g1', 'g1', 'g1', 'g3'])
+    expect(checkGroups({ g1: { name: '<b>x', parent: 'g1', layer: true }, bad: {}, g9: {} }, d.paths)).toEqual({ g1: { name: '<b>x', layer: true } })
   })
 
   it('moves a group as one, and steps past a whole group', () => {
