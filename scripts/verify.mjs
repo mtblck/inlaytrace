@@ -72,6 +72,8 @@ const check = (ok, message) => {
 async function newPage(viewport, colorScheme = 'light', options = {}) {
   const context = await browser.newContext({ viewport, colorScheme, acceptDownloads: true, ...options })
   const page = await context.newPage()
+  // A minute for every wait: with the five parts at once a CI runner has taken over Playwright's 30 s for a trace.
+  page.setDefaultTimeout(60_000)
   page.on('console', (m) => m.type() === 'error' && failures.push(`console: ${m.text()}`))
   page.on('pageerror', (e) => failures.push(`pageerror: ${e.message}`))
   await page.addInitScript(() =>
