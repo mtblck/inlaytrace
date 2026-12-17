@@ -119,11 +119,19 @@ describe('boostLines', () => {
     expect([lines[20 * w + 29], lines[20 * w + 30], lines[20 * w + 20], lines[10 * w + 10]]).toEqual([1, 1, 0, 0])
   })
 
-  it('darkens a strong line only a little, so it keeps its color', () => {
+  it('leaves a strong line as it is, so it keeps its color', () => {
     const brow = image(w, h, (x) => (x === 29 || x === 30 ? [140, 90, 58] : [243, 214, 164]))
     const r = boostLines(brow, w, h, 2)[(20 * w + 29) * 4]
-    expect(r).toBeGreaterThan(90)
-    expect(r).toBeLessThan(140)
+    expect(r).toBe(140)
+  })
+
+  it('never darkens a dark outline to black', () => {
+    // A navy line 28 levels below a blue ground: darkened by a flat 30 it went black.
+    const navy = image(w, h, (x) => (x === 29 || x === 30 ? [10, 22, 51] : [30, 53, 93]))
+    const out = boostLines(navy, w, h, 2)
+    const at = (20 * w + 29) * 4
+    expect(out[at + 2]).toBeGreaterThan(40)
+    expect(out[at + 2]).toBeLessThanOrEqual(51)
   })
 
   it('still finds two lines drawn close together: the paint between them is no speck', () => {

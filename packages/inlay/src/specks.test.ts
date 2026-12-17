@@ -137,3 +137,44 @@ describe('small marks in flat art', () => {
     expect(s.at(8, 8)).toBe(4)
   })
 })
+
+describe('a speck beside a smaller speck of another color', () => {
+  const INK: Colour = [1, 1, 14]
+  const HAIR: Colour = [124, 78, 51]
+  const BLUE: Colour = [30, 53, 93]
+  const PALER: Colour = [42, 77, 122]
+  const key: Record<string, [number, Colour?]> = { '.': [0], h: [1], u: [2], v: [3] }
+
+  it('does not take its color: a pocket of hair between outlines stays hair, three blue pixels beside it or not', () => {
+    // 14 px of hair and 3 of blue, both specks: the hair is nearer the blue than the ink, and the two together are no
+    // speck. The blue waits a pass (a paler pixel has just joined it), so the hair's turn comes first.
+    const s = scene(face(['hhhhuv', 'hhhhu.', 'hhhhu.', 'hh....']), [INK, HAIR, BLUE, PALER], key)
+    mergeSpecks(s.labels, s.w, s.h, SPECK, s.labs)
+    expect([s.at(6, 6), s.at(9, 8), s.at(7, 9)]).toEqual([1, 1, 1])
+    expect([...s.labels]).not.toContain(2)
+  })
+})
+
+describe('a speck named for the wrong color', () => {
+  const HAIR: Colour = [228, 133, 83]
+  const PALE_HAIR: Colour = [190, 139, 114]
+  const SKY: Colour = [195, 211, 227]
+  const FACE: Colour = [220, 190, 171]
+  // Left half hair, right half a pale sky, nearer the face's color than the hair is; `p` is paler hair labeled as the face's color.
+  const rows = (mark: string) => Array.from({ length: 20 }, (_, y) => Array.from({ length: 20 }, (_, x) => (y >= 8 && y < 11 && x >= 8 && x < 14 ? mark : x < 10 ? 'o' : 'd')).join(''))
+
+  it('joins the color beside it that its pixels are, not the nearest to its label', () => {
+    const s = scene(rows('p'), [HAIR, SKY, FACE], { o: [0], d: [1], p: [2, PALE_HAIR] })
+    mergeSpecks(s.labels, s.w, s.h, 64, s.labs, false, s.marks())
+    expect([...s.labels]).not.toContain(2)
+    expect([s.at(8, 9), s.at(13, 9)]).toEqual([0, 0])
+  })
+
+  it('leaves a speck that is its color to the usual rules', () => {
+    const s = scene(rows('p'), [HAIR, SKY, FACE], { o: [0], d: [1], p: [2] })
+    mergeSpecks(s.labels, s.w, s.h, 64, s.labs, false, s.marks())
+    expect([...s.labels]).not.toContain(2)
+    expect([s.at(8, 9), s.at(13, 9)]).toEqual([1, 1])
+  })
+})
+

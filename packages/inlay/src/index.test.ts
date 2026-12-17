@@ -22,7 +22,7 @@ describe('the public API', () => {
     expect(Object.keys(inlay).sort()).toEqual(['centerline', 'clearCaches', 'exactPalette', 'guessPreset', 'oklab', 'peakPalette', 'presets', 'quantizePalette', 'sticker', 'stickerSvg', 'toSvg', 'trace', 'traceAsync', 'traceInlay', 'traceWarnings'].sort())
   })
   it('exports the building blocks from inlaytrace/experimental, and only there', () => {
-    const blocks = ['backgroundsOf', 'boostLines', 'deblur', 'detectSymmetry', 'detectSymmetryAsync', 'edgeBlur', 'fitChain', 'inColor', 'isFlat', 'looksInky', 'looksLikePhoto', 'mapPoints', 'noiseLevel', 'parsePath', 'pointAt', 'serializePath', 'shadeLevel', 'smoothShading']
+    const blocks = ['backgroundsOf', 'boostLines', 'deblur', 'detectSymmetry', 'detectSymmetryAsync', 'edgeBlur', 'fitChain', 'inColor', 'isFlat', 'isPhotograph', 'looksInky', 'looksLikePhoto', 'mapPoints', 'noiseLevel', 'parsePath', 'pointAt', 'serializePath', 'shadeLevel', 'smoothShading']
     expect(Object.keys(experimental).sort()).toEqual(blocks)
     for (const name of blocks) expect(inlay).not.toHaveProperty(name)
   })

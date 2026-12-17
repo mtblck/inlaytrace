@@ -32,13 +32,15 @@ export const lookOf = (preset: PresetId): Look => [...LOOKS, ...MORE_LOOKS].find
 export const presetNameOf = (look: Look) => presetById(look.id).label
 
 /**
- * The look to start on: Photo bands for a photo, Black lines for ink on paper
- * (the package's `looksInky`, on a small copy), otherwise Flat colors. The
- * package's `guessPreset` makes the same guess from the pixels alone; the
- * app's photo check (lib/image `looksLikePhoto`) also knows an opened SVG.
+ * The look to start on: Photo bands for a photo, Smooth colors for a drawing
+ * in many colors (a film poster, a detailed cartoon: as Flat colors its small
+ * shapes came out hard-edged), Black lines for ink on paper (the package's
+ * `looksInky`, on a small copy), otherwise Flat colors. The package's
+ * `guessPreset` makes the same guess from the pixels alone; the app's check
+ * (lib/image `manyColored`) also knows an opened SVG.
  */
-export function guessLook(rgba: ArrayLike<number>, photo: boolean, width?: number): PresetId {
-  if (photo) return 'photo'
+export function guessLook(rgba: ArrayLike<number>, many: 'photo' | 'drawing' | null, width?: number): PresetId {
+  if (many) return many === 'photo' ? 'photo' : 'illustration'
   return looksInky(rgba, width) ? 'lineart' : 'logo'
 }
 

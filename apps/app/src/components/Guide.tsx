@@ -8,7 +8,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboard
 import { TraceClient } from '../engine/client'
 import { maxTraceEdge, smoothingOn, toTraceOptions, type PresetId, type Settings } from '../engine/presets'
 import { bestSettings, chosenEdge, FINE_BY_DEFAULT, chosenInk, chosenSpeck, COLOUR_RANGE, edgeChoices, guessLook, INK_CHOICES, lookOf, LOOKS, MORE_LOOKS, presetNameOf, previewSettings, speckChoices, type Choice, type PreviewExtras } from '../lib/guide'
-import { hasColor, hasDarkBackground, looksLikePhoto, pixelsOf, type Source } from '../lib/image'
+import { hasColor, hasDarkBackground, manyColored, pixelsOf, type Source } from '../lib/image'
 import { MARGINS, STICKER_DEFAULTS, type StickerSettings } from '../lib/sticker'
 import { formatBytes } from '../lib/svg'
 import { guessWith, sampleNamed, type Sample } from '../lib/sample'
@@ -346,7 +346,7 @@ function usePreviews(source: Source, extras: PreviewExtras, pick?: (guess: Prese
     // The guess reads a small copy; the cards are traced from a 512 px one. At 256 px a drawing's
     // outlines were a pixel or two wide, so Poster dropped them and the other looks came out rough.
     const small = pixelsOf(source, 256, false)
-    const guessed = guessLook(small.rgba, looksLikePhoto(source), small.width)
+    const guessed = guessLook(small.rgba, manyColored(source), small.width)
     const guess = pickNow.current ? pickNow.current(guessed) : guessed
     const card = pixelsOf(source, PREVIEW_EDGE, false)
     const dark = hasDarkBackground(source)

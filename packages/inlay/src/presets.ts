@@ -8,7 +8,7 @@
  */
 import { centerline } from './centerline'
 import { run, toSvg, traceSteps, type InlayOptions, type InlayResult, type TraceStep } from './inlay'
-import { exactPaletteSteps, normalizeHex, oklab, peakPaletteSteps, quantizePaletteSteps } from './palette'
+import { exactPaletteSteps, lineInks, normalizeHex, oklab, peakPaletteSteps, quantizePaletteSteps } from './palette'
 import { deblurSteps } from './deblur'
 import { boostLines, smoothSteps, SIGMA_COLOR } from './smooth'
 import { drive, within, type AbortSignalLike, type Pauses } from './pause'
@@ -254,6 +254,10 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
     const more = yield* within('palette', 0.7, peakPaletteSteps(px, colors + 1, { width, scale }))
     if (hasInkOf(px, lines, more)) palette = more
   }
+  // A count that held the palette back is a limit you set: shapes get colors of their own only when it left room (the line inks added next fill room, they don't mark a limit).
+  const room = palette.length < colors
+  // And the inks of thin drawn lines no color was picked for, while there is room under the cap.
+  if (!own && picker === 'peak' && palette.length < colors) palette = [...palette, ...lineInks(px, width, palette, scale).slice(0, colors - palette.length)]
   yield { stage: 'palette', done: 0.8 }
   // Pixel art is its exact colours, which cover all of it. When they cover
   // little (a photo, or art saved as JPEG), the most common exact colours are
@@ -282,8 +286,7 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
     gradients: gradients && !pixels,
     // Your own colours are all kept: none is folded into another as a faint shade of it.
     faint: !own,
-    // A count that held the palette back is a limit you set: shapes get colors of their own only when it left room.
-    shades: !own && picker === 'peak' && palette.length < colors ? SHADES : 0,
+    shades: !own && picker === 'peak' && room ? SHADES : 0,
     closeGaps: !!o.closeGaps,
     scale,
     ...(lines ? { lines } : {}),

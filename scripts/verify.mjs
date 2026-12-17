@@ -72,6 +72,8 @@ const check = (ok, message) => {
 async function newPage(viewport, colorScheme = 'light', options = {}) {
   const context = await browser.newContext({ viewport, colorScheme, acceptDownloads: true, ...options })
   const page = await context.newPage()
+  // A minute for every wait: with the five parts at once a CI runner has taken over Playwright's 30 s for a trace.
+  page.setDefaultTimeout(60_000)
   page.on('console', (m) => m.type() === 'error' && failures.push(`console: ${m.text()}`))
   page.on('pageerror', (e) => failures.push(`pageerror: ${e.message}`))
   await page.addInitScript(() =>
@@ -89,7 +91,8 @@ const trySample = async (scope) => {
 
 async function traced(page) {
   // Attached, not visible: a phone's dock shows the export panel, where this line is, only in its Export view.
-  await page.getByText(/Traced in [\d,]+ ms$/).waitFor({ state: 'attached', timeout: 30_000 })
+  // A minute: the cardinal photo takes 7 to 8 s alone, and with the five parts at once a CI runner has passed 30 s.
+  await page.getByText(/Traced in [\d,]+ ms$/).waitFor({ state: 'attached', timeout: 60_000 })
 }
 
 /** Run an action that should cause a new trace, and wait for that trace. */
@@ -1356,6 +1359,8 @@ if (runs('editor')) {
   await ask.waitFor({ timeout: 15_000 })
   await so.getByRole('button', { name: /^Delete/ }).click()
   await ask.waitFor({ state: 'detached', timeout: 15_000 })
+  // The drawing is redrawn a moment after the dialog goes: give it time to settle on two shapes.
+  for (let i = 0; i < 50 && (await so.locator(VECTOR).count()) !== 2; i++) await so.waitForTimeout(100)
   check((await so.locator(VECTOR).count()) === 2, 'deleted, the drawing keeps only what was on the artboard')
   await so.close()
 }
@@ -1978,6 +1983,12 @@ if (runs('site')) {
   check((await ph.getByRole('radio', { name: /^Poster/ }).getAttribute('aria-checked')) === 'true' && (await ph.locator('[data-photo-hint]').count()) === 0, 'Use Poster picks it, and the suggestion goes')
   await ph.getByRole('radio', { name: /^Logo/ }).click()
   check((await ph.locator('[data-photo-hint]').count()) === 0, 'a preset picked by hand is left alone: no suggestion comes back')
+  // A painted poster has as many colors as a photo, but flat paint: Illustration suits it, not Poster.
+  await ph.locator('input[type=file]').setInputFiles(new URL('../apps/app/public/samples/pumpkin-patch.webp', import.meta.url).pathname)
+  await ph.locator('[data-drawing-hint]').waitFor({ timeout: 15_000 })
+  check((await ph.locator('[data-photo-hint]').count()) === 0, 'a drawing in many colors on Logo suggests Illustration, not Poster')
+  await ph.getByRole('button', { name: 'Use Illustration' }).click()
+  check((await ph.getByRole('radio', { name: /^Illustration/ }).getAttribute('aria-checked')) === 'true' && (await ph.locator('[data-drawing-hint]').count()) === 0, 'Use Illustration picks it, and the suggestion goes')
   await ph.close()
 }
 

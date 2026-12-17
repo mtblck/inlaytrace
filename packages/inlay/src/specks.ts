@@ -751,6 +751,11 @@ const SPECK_MIN = 6
  * 10% closer to the photo for 4% more bytes (`score:photos`).
  */
 const SPECK_NEAR = 0.1
+/** Flat art: a speck is named for the wrong color when its pixels' mean is this share as far from a color beside it as from its own label's, or less (the strand: 0.47). */
+const SPECK_MISNAMED = 0.5
+const SEEN = [0, 0, 0]
+/** Flat art: a speck this far (OKLab) from another speck is another color altogether (two shades of one ink are 0.11 apart, hair brown and navy 0.17 to 0.2). */
+const SPECK_APART = 0.15
 /**
  * Whether a colour is a blend of two of the colours `around` it: on the way
  * from one to the other, give or take a tenth. A photo's clusters include the
@@ -899,6 +904,8 @@ function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: numb
     const end = start[id + 1]
     const own = labels[pixels[begin]]
     const votes = new Map<number, number>()
+    // The largest region of each label it touches.
+    const largest = new Map<number, number>()
     let joined = 0
     for (let k = begin; k < end; k++) {
       const i = pixels[k]
@@ -906,8 +913,10 @@ function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: numb
       const y = (i - x) / w
       const vote = (j: number) => {
         const l = labels[j]
-        if (l !== own) votes.set(l, (votes.get(l) ?? 0) + 1)
-        else if (comp[j] !== id) joined++
+        if (l !== own) {
+          votes.set(l, (votes.get(l) ?? 0) + 1)
+          if (compArea[comp[j]] > (largest.get(l) ?? 0)) largest.set(l, compArea[comp[j]])
+        } else if (comp[j] !== id) joined++
       }
       if (x > 0) vote(i - 1)
       if (x < w - 1) vote(i + 1)
@@ -918,6 +927,27 @@ function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: numb
     // it is part of a larger region now: the next pass decides whether it's
     // still small. (Flat art only: on photos waiting kept regions that, merged
     // a pass early as before, cost nothing visible.)
+    // Flat art: a speck named for the wrong color. Its pixels, taken together, are much nearer a color beside it than
+    // its label's (a paler strand of orange hair, named the skin's color): it joins that one, whatever else has
+    // joined it meanwhile, or the wait leaves it large enough to stay.
+    if (marks?.flat && labs?.[own] && !photo) {
+      let r = 0
+      let g = 0
+      let b = 0
+      for (let k = begin; k < end; k++) (r += marks.rgba[pixels[k] * 4]), (g += marks.rgba[pixels[k] * 4 + 1]), (b += marks.rgba[pixels[k] * 4 + 2])
+      const n = end - begin
+      oklabInto(r / n, g / n, b / n, SEEN, 0)
+      const from = (l: number) => (labs[l] ? hypot3(labs[l]![0] - SEEN[0], labs[l]![1] - SEEN[1], labs[l]![2] - SEEN[2]) : Infinity)
+      let to = -1
+      let least = SPECK_MISNAMED * from(own)
+      for (const l of votes.keys()) if (from(l) < least) (least = from(l)), (to = l)
+      // …unless it is a mark on that one color that stands out from it (a soft pupil on skin, most of it the blend around its core): the rule below keeps those.
+      if (to >= 0 && !(votes.size === 1 && standsOut(labels, marks, w, h, Array.from(pixels.subarray(begin, end)), to, before) > 0)) {
+        for (let k = begin; k < end; k++) labels[pixels[k]] = to
+        changed = true
+        continue
+      }
+    }
     if (joined && labs && !photo) continue
     // A mark on one colour that stands out from it: a dot, an eye, a faint line. Kept when it is as long as a speck
     // is wide, or (a dot) from an area growing faster than the speck's (DOT_SHAPE), so raising Speckle still clears dust and small text.
@@ -946,8 +976,15 @@ function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: numb
         return lab ? hypot3(lab[0] - mine[0], lab[1] - mine[1], lab[2] - mine[2]) : Infinity
       }
       let near = Infinity
+      // Flat art: not a smaller speck of another color altogether, while there is anything else beside it. That speck
+      // is still waiting for its own turn, and the two together would be a shape of its color that neither was: a
+      // pocket of brown hair between two outlines, joined to three blue pixels, came out as a blue blot. (A larger
+      // one may be a line's next piece, in its other shade.)
+      const lesser = (l: number) => !photo && largest.get(l)! < end - begin && far(l) > SPECK_APART
+      const apart = [...votes.keys()].some((l) => !lesser(l))
       for (const [l, v] of votes) {
         const d = far(l)
+        if (apart && lesser(l)) continue
         if (d < near || (d === near && v > most)) (near = d), (most = v), (best = l)
       }
       // Nothing around it is anywhere near its colour: a letter, not noise.

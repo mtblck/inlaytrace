@@ -6,7 +6,7 @@
  * scaled down before tracing. The SVG is then emitted at the traced size; it is
  * a vector, so its display size is free to change afterwards.
  */
-import { inColor, looksLikePhoto as photoPixels } from 'inlaytrace/experimental'
+import { inColor, isPhotograph, looksLikePhoto as photoPixels } from 'inlaytrace/experimental'
 import { importSvg, type OutsideChoice, type SvgImport } from './svgImport'
 
 export type Source = {
@@ -241,6 +241,31 @@ export function looksLikePhoto(source: Source): boolean {
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(source.bitmap, 0, 0, width, height)
   return photoPixels(ctx.getImageData(0, 0, width, height))
+}
+
+/** The photograph test reads the middle of the image, this many px across at most and never shrunk: shrinking averages a photo's grain away. */
+const KIND_EDGE = 1024
+const kinds = new WeakMap<Source, 'photo' | 'drawing' | null>()
+
+/**
+ * What a many-colored image is: a `photo` (grain and soft shading, the package's `isPhotograph`), which Poster
+ * suits, or a `drawing` (a film poster, a detailed cartoon: flat paint, however many colors), which Illustration
+ * does. Null for anything with few colors, and for an SVG opened to edit. Measured once per image.
+ */
+export function manyColored(source: Source): 'photo' | 'drawing' | null {
+  if (kinds.has(source)) return kinds.get(source)!
+  let kind: 'photo' | 'drawing' | null = null
+  if (looksLikePhoto(source)) {
+    const width = Math.min(source.bitmap.width, KIND_EDGE)
+    const height = Math.min(source.bitmap.height, KIND_EDGE)
+    const ctx = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!
+    ctx.drawImage(source.bitmap, (source.bitmap.width - width) >> 1, (source.bitmap.height - height) >> 1, width, height, 0, 0, width, height)
+    const middle = ctx.getImageData(0, 0, width, height)
+    // A middle too plain to judge (a photo's clear sky) leaves it a photo, as it was taken for before this test.
+    kind = isPhotograph(middle) || !photoPixels(middle) ? 'photo' : 'drawing'
+  }
+  kinds.set(source, kind)
+  return kind
 }
 
 export function baseName(name: string) {
