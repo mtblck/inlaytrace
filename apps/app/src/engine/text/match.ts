@@ -447,8 +447,6 @@ function bestFont(styles: FontStyle[], lines: Measured[][]) {
   return best
 }
 
-/** A word's first letter goes against its height's verdict (full capital or small) when it overlaps this much better the other way. */
-const LEAD_SURE = 0.1
 /** Whether the top fifth of a word's ink holds under half the ink, row for row, of the rest: one tall letter before shorter ones. */
 function topLight(w: Measured) {
   const row = (j: number) => {
@@ -546,19 +544,20 @@ function lineFits(style: FontStyle, words: Measured[], track = 0): Fit[] {
   return own.map(({ word }) => {
     const s = size / word.k
     const dy = (baseline - word.y) / word.k
-    // In small capitals, with or without a full capital first, whichever overlaps better at the line's size: a
-    // pointed first letter (an A) stands no taller than the rest by its ink's box.
-    const ways = word.low ? [0, 1].map((from) => ({ from, ratio: word.low!.ratio })) : [undefined]
+    // The slides are in the image's pixels at most: an enlarged word's are a part of one.
+    const wide = Math.max(1, 1 / word.k)
+    // In small capitals, with or without a full capital first. A word as tall as its line's tallest has one
+    // (`smallCaps`); a shorter one may still: by its ink's box a pointed first letter (an A) stands no taller than the
+    // rest. So that one is drawn both ways and judged over the first letter alone, where the two differ.
+    const ways = word.low ? (word.low.from ? [word.low] : [0, 1].map((from) => ({ from, ratio: word.low!.ratio }))) : [undefined]
     const tried = ways.map((low) => {
       const { commands, box } = layout(style, word.text, track, low)
       const centre = (word.ink.x0 + word.ink.x1) / 2 - ((box.x0 + box.x1) / 2) * s
-      const fit = SLIDES.map((d) => ({ word, s, dx: centre + d, dy, iou: overlap(word, moved(commands, s, centre + d, dy)) })).reduce((a, b) => (b.iou > a.iou ? b : a))
-      // Judged over the first letter alone, where the two differ (the rest only shifts by its change of width).
-      const first = low ? overlap(word, moved(commands, s, fit.dx, dy), Math.ceil(fit.dx + ((style.font.charToGlyph([...word.text][0]).advanceWidth ?? 0) * 1000 * s) / style.font.unitsPerEm)) : 0
+      const fit = SLIDES.map((d) => d * wide).map((d) => ({ word, s, dx: centre + d, dy, iou: overlap(word, moved(commands, s, centre + d, dy)) })).reduce((a, b) => (b.iou > a.iou ? b : a))
+      const first = ways.length > 1 ? overlap(word, moved(commands, s, fit.dx, dy), Math.ceil(fit.dx + ((style.font.charToGlyph([...word.text][0]).advanceWidth ?? 0) * 1000 * s) / style.font.unitsPerEm)) : 0
       return { low, fit, first }
     })
-    // The word's height has said which (`smallCaps`); the other way wins only by a clear margin.
-    const best = tried.reduce((a, b) => (b.first > a.first + (b.low?.from === word.low?.from ? -LEAD_SURE : LEAD_SURE) ? b : a))
+    const best = tried.reduce((a, b) => (b.first > a.first ? b : a))
     word.low = best.low
     return best.fit
   })
