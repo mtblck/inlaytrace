@@ -124,6 +124,53 @@ describe('recognizing text', () => {
     expect(matchText(img.rgba, img.width, img.height, [line], CANDIDATES)).toEqual([])
   })
 
+  it('finds the font of small capitals, and draws the full capitals full size', () => {
+    const img = blank(900, 90, () => [20, 40, 80])
+    const s = style('PlayfairDisplay-700')
+    const line: OcrLine = { words: [] }
+    let x = 20
+    // "Welcome to a World Where" in small capitals three quarters as tall: OCR reads capitals.
+    for (const [text, lead] of [['WELCOME', 1], ['TO', 0], ['A', 0], ['WORLD', 1], ['WHERE', 1]] as const) {
+      const commands: PathCommand[] = []
+      let n = 0
+      for (const ch of text) {
+        const size = n++ < lead ? 40 : 30
+        const g = s.font.charToGlyph(ch)
+        commands.push(...g.getPath(x, 60, size).commands)
+        x += ((g.advanceWidth ?? 0) * size) / s.font.unitsPerEm
+      }
+      const cover = rasterize(commands, img.width, img.height)
+      const box = { x0: Infinity, y0: Infinity, x1: -1, y1: -1 }
+      for (let i = 0; i < cover.length; i++) {
+        if (!cover[i]) continue
+        for (let c = 0; c < 3; c++) img.rgba[i * 4 + c] = Math.round(img.rgba[i * 4 + c] * (1 - cover[i]) + 255 * cover[i])
+        if (cover[i] < 0.25) continue
+        box.x0 = Math.min(box.x0, i % img.width)
+        box.y0 = Math.min(box.y0, Math.floor(i / img.width))
+        box.x1 = Math.max(box.x1, (i % img.width) + 1)
+        box.y1 = Math.max(box.y1, Math.floor(i / img.width) + 1)
+      }
+      line.words.push({ text, conf: 95, box })
+      x += 14
+    }
+    const [run] = matchText(img.rgba, img.width, img.height, [line], CANDIDATES)
+    expect(run.text).toBe('WELCOME TO A WORLD WHERE')
+    expect(run.family).toBe('Playfair Display')
+    expect(run.score).toBeGreaterThan(0.8)
+    // The size is the full capitals', and the outlines cover the drawing: the W at 40 px and the small letters at 30.
+    expect(Math.abs(run.size - 40)).toBeLessThan(2)
+    const drawn = rasterize(parseD(run.d), img.width, img.height)
+    let both = 0
+    let either = 0
+    for (let i = 0; i < drawn.length; i++) {
+      const lit = img.rgba[i * 4] > 140 ? 1 : 0
+      const on = drawn[i] > 0.5 ? 1 : 0
+      both += lit & on
+      either += lit | on
+    }
+    expect(both / either).toBeGreaterThan(0.8)
+  })
+
   it('finds the font of letter-spaced capitals, and spaces its outlines the same', () => {
     const img = blank(700, 90, () => [20, 40, 80])
     const spaced = (words: string[]) => {

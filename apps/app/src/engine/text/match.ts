@@ -47,11 +47,17 @@ const MAX_HEIGHT = 40
 const BUSY_INK = 0.5
 /** …and a row of a word in capitals belongs to it from this share of its fullest row's ink. */
 const CAPS_ROW = 0.3
+/** …and the rows above, holding a taller first letter's top alone, when the topmost of them is this inked across that letter (a capital's top: a serif, a bar, two stems). */
+const LEAD_TOP = 0.3
 /** A word on artwork is redrawn only when OCR read it with at least this confidence (0–100). */
 const BUSY_CONFIDENCE = 80
 /** A word under this tall (image pixels of ink) is small: in a block that matched, it passes from SMALL_SCORE. */
 const SMALL_WORD = 16
 const SMALL_SCORE = 0.4
+/** A word whose box is under this tall (image pixels) is measured enlarged to about this, */
+const FINE_BELOW = 20
+/** by this at most. */
+const FINE_MOST = 3
 /** Words this short (in compared pixels) say too little about the font to judge it. */
 const MIN_HEIGHT = 6
 /** Words per block the font is judged on (the longest). */
@@ -108,7 +114,12 @@ type Measured = OcrWord & {
   bg: Rgba
   /** The background around the word is one colour, so painting the word out leaves no mark. */
   flat: boolean
+  /** Set in small capitals: the letters from `from` on are capitals drawn `ratio` as tall. */
+  low?: Low
 }
+
+/** Small capitals: the letters from `from` on (0, or 1 after a full capital) are drawn `ratio` as tall. */
+type Low = { from: number; ratio: number }
 
 /** Over white, so transparent pixels read as paper rather than black. */
 function rgbAt(rgba: ArrayLike<number>, i: number): [number, number, number] {
@@ -140,11 +151,46 @@ function measure(rgba: ArrayLike<number>, width: number, height: number, word: O
   const W = Math.min(width, word.box.x1 + pad) - x
   const H = Math.min(height, word.box.y1 + pad) - y
   if (W < 3 || H < 3) return null
+  const bg = edgeColour(rgba, width, height, { x0: x, y0: y, x1: x + W, y1: y + H })
+  // Small text is measured enlarged: at its own size a letter's edge, and so its height and the font's size, is known to a pixel in six.
+  const up = H < FINE_BELOW ? Math.min(FINE_MOST, Math.ceil(FINE_BELOW / H)) : 1
+  const crop = { x0: x, y0: y, x1: x + W, y1: y + H }
+  if (up > 1) {
+    rgba = enlarged(rgba, width, x, y, W, H, up)
+    width = W * up
+    return measured(rgba, width, 0, 0, W * up, H * up, word, crop, bg, up)
+  }
+  return measured(rgba, width, x, y, W, H, word, crop, bg, 1)
+}
+
+/** A `W` × `H` piece of `rgba` at (`x`, `y`), `up` times the size, smoothly (bilinear). */
+function enlarged(rgba: ArrayLike<number>, width: number, x: number, y: number, W: number, H: number, up: number) {
+  const out = new Float32Array(W * up * H * up * 4)
+  for (let j = 0; j < H * up; j++) {
+    const fy = Math.min(H - 1, Math.max(0, (j + 0.5) / up - 0.5))
+    const y0 = Math.floor(fy)
+    const y1 = Math.min(H - 1, y0 + 1)
+    for (let i = 0; i < W * up; i++) {
+      const fx = Math.min(W - 1, Math.max(0, (i + 0.5) / up - 0.5))
+      const x0 = Math.floor(fx)
+      const x1 = Math.min(W - 1, x0 + 1)
+      for (let c = 0; c < 4; c++) {
+        const at = (yy: number, xx: number) => rgba[((y + yy) * width + x + xx) * 4 + c]
+        const top = at(y0, x0) + (at(y0, x1) - at(y0, x0)) * (fx - x0)
+        const low = at(y1, x0) + (at(y1, x1) - at(y1, x0)) * (fx - x0)
+        out[(j * W * up + i) * 4 + c] = top + (low - top) * (fy - y0)
+      }
+    }
+  }
+  return out
+}
+
+/** `word` measured off the `W` × `H` piece of `rgba` at (`x`, `y`), which is its `crop` of the image `up` times the size. */
+function measured(rgba: ArrayLike<number>, width: number, x: number, y: number, W: number, H: number, word: OcrWord, crop: Box, bg: Rgba, up: number): Measured | null {
   // The background: the median of the box's edge.
   const ring = edge(width, { x0: x, y0: y, x1: x + W, y1: y + H })
   const ringRgb = ring.map((i) => rgbAt(rgba, i))
   const bgRgb = [0, 1, 2].map((c) => median(ringRgb.map((p) => p[c]))) as [number, number, number]
-  const bg = edgeColour(rgba, width, height, { x0: x, y0: y, x1: x + W, y1: y + H })
   const flat = ringRgb.filter((p) => dist(p, bgRgb) < 24).length >= 0.9 * ringRgb.length
   // Distance from the background, and the ink's colour from the strongest pixels.
   const d = new Float32Array(W * H)
@@ -161,7 +207,7 @@ function measure(rgba: ArrayLike<number>, width: number, height: number, word: O
   const colour = [0, 1, 2].map((c) => strong.reduce((s, p) => s + p[c], 0) / strong.length) as [number, number, number]
   const full = dist(colour, bgRgb) || 1
   // Soft coverage, at compared size.
-  const k = Math.max(1, Math.ceil(H / MAX_HEIGHT))
+  const k = Math.max(1, Math.ceil(H / MAX_HEIGHT / (up > 1 ? FINE_MOST : 1)))
   const w = Math.ceil(W / k)
   const h = Math.ceil(H / k)
   const cover = new Float32Array(w * h)
@@ -195,10 +241,37 @@ function measure(rgba: ArrayLike<number>, width: number, height: number, word: O
       return sum
     })
     const least = CAPS_ROW * Math.max(...rows)
+    const top = ink.y0
     while (ink.y1 - ink.y0 > 1 && rows[ink.y0] < least) ink.y0++
     while (ink.y1 - ink.y0 > 1 && rows[ink.y1 - 1] < least) ink.y1--
+    // Small capitals after a full one: the rows above them hold the first letter's top alone. They are the word's
+    // where the first letter's own width is as inked as it is lower down.
+    const lead = Math.min(w, ink.x0 + (ink.y1 - top))
+    const first = (j: number) => {
+      let sum = 0
+      for (let i = ink.x0; i < lead; i++) sum += cover[j * w + i]
+      return sum
+    }
+    let fullest = 0
+    for (let j = ink.y0; j < ink.y1; j++) fullest = Math.max(fullest, first(j))
+    let y0 = ink.y0
+    while (y0 > top && first(y0 - 1) >= CAPS_ROW * fullest) y0--
+    if (first(y0) >= LEAD_TOP * fullest) ink.y0 = y0
+    // Across, only what those rows hold: the streak's ends reach past the word's.
+    let x0 = w
+    let x1 = -1
+    for (let j = ink.y0; j < ink.y1; j++)
+      for (let i = 0; i < w; i++)
+        if (cover[j * w + i] > 0.5) {
+          x0 = Math.min(x0, i)
+          x1 = Math.max(x1, i + 1)
+        }
+    if (x1 > x0) {
+      ink.x0 = x0
+      ink.x1 = x1
+    }
   }
-  return { ...word, crop: { x0: x, y0: y, x1: x + W, y1: y + H }, x, y, w, h, k, cover, ink, area, colour, bg, flat }
+  return { ...word, crop, x: crop.x0, y: crop.y0, w, h, k: k / up, cover, ink, area: area / (up * up), colour, bg, flat }
 }
 
 // ---- Fonts --------------------------------------------------------------------------
@@ -212,10 +285,10 @@ let laidOut = new WeakMap<FontStyle, Map<string, Laid>>()
  * advances and kerning only: opentype.js can't read some fonts' substitution
  * tables, and matching doesn't need ligatures.
  */
-function layout(style: FontStyle, text: string, track = 0): Laid {
+function layout(style: FontStyle, text: string, track = 0, low?: Low): Laid {
   let cache = laidOut.get(style)
   if (!cache) laidOut.set(style, (cache = new Map()))
-  const key = track ? `${text}\n${track}` : text
+  const key = track || low ? `${text}\n${track}\n${low ? `${low.from} ${low.ratio}` : ''}` : text
   let laid = cache.get(key)
   if (laid) return laid
   const { font } = style
@@ -223,11 +296,14 @@ function layout(style: FontStyle, text: string, track = 0): Laid {
   const commands: PathCommand[] = []
   let x = 0
   let prev = null
+  let at = 0
   for (const ch of text) {
     const g = font.charToGlyph(ch)
-    if (prev) x += font.getKerningValue(prev, g) * scale + track
-    commands.push(...g.getPath(x, 0, 1000).commands)
-    x += (g.advanceWidth ?? 0) * scale
+    // A small capital is the capital, smaller: few of our fonts carry drawn ones, and at the sizes small capitals are set the difference is under a pixel.
+    const by = low && at++ >= low.from ? low.ratio : 1
+    if (prev) x += font.getKerningValue(prev, g) * scale * by + track
+    commands.push(...g.getPath(x, 0, 1000 * by).commands)
+    x += (g.advanceWidth ?? 0) * scale * by
     prev = g
   }
   const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
@@ -259,7 +335,7 @@ const covers = (style: FontStyle, text: string) => [...text].every((ch) => ch ==
 
 /** `word` drawn in `style`, scaled (times `nudge`) and centred onto its ink box: scale, offsets, overlap. */
 function fit(style: FontStyle, word: Measured, nudge: number, track = 0) {
-  const { commands, box } = layout(style, word.text, track)
+  const { commands, box } = layout(style, word.text, track, word.low)
   const s = ((word.ink.y1 - word.ink.y0) / (box.y1 - box.y0)) * nudge
   const dx = (word.ink.x0 + word.ink.x1) / 2 - ((box.x0 + box.x1) / 2) * s
   const dy = (word.ink.y0 + word.ink.y1) / 2 - ((box.y0 + box.y1) / 2) * s
@@ -267,11 +343,13 @@ function fit(style: FontStyle, word: Measured, nudge: number, track = 0) {
 }
 
 /** Soft IoU of `commands`, drawn at compared size, with the word's ink. */
-function overlap(word: Measured, commands: PathCommand[]) {
-  const drawn = rasterize(commands, word.w, word.h)
+function overlap(word: Measured, commands: PathCommand[], columns = word.w) {
+  // An enlarged word's pixels are already a part of the image's: fewer samples each do.
+  const drawn = rasterize(commands, word.w, word.h, word.k < 1 ? 2 : 4)
   let both = 0
   let either = 0
   for (let i = 0; i < drawn.length; i++) {
+    if (i % word.w >= columns) continue
     const a = drawn[i]
     const b = word.cover[i]
     both += a < b ? a : b
@@ -291,7 +369,7 @@ function rank(styles: FontStyle[], words: Measured[], nudges: number[], spaced =
     // Proportions from the font's metrics alone rule most fonts out without drawing.
     let off = 0
     for (const w of words) {
-      const { box } = layout(style, w.text, track)
+      const { box } = layout(style, w.text, track, w.low)
       off += Math.abs(Math.log((box.x1 - box.x0) / (box.y1 - box.y0) / ((w.ink.x1 - w.ink.x0) / (w.ink.y1 - w.ink.y0)))) * w.area
     }
     if (off / total > ASPECT_SLACK) continue
@@ -316,7 +394,7 @@ function tracking(style: FontStyle, words: Measured[]): number | null {
   for (const w of words) {
     const gaps = [...w.text].length - 1
     if (gaps < 2) continue
-    const { box } = layout(style, w.text)
+    const { box } = layout(style, w.text, 0, w.low)
     const wide = ((w.ink.x1 - w.ink.x0) / (w.ink.y1 - w.ink.y0)) * (box.y1 - box.y0)
     each.push((wide - (box.x1 - box.x0)) / gaps)
   }
@@ -326,7 +404,8 @@ function tracking(style: FontStyle, words: Measured[]): number | null {
 }
 
 /** The best style for a block's words, how well it matched, and the letter-spacing it was drawn with. */
-function bestFont(styles: FontStyle[], words: Measured[]) {
+function bestFont(styles: FontStyle[], lines: Measured[][]) {
+  const words = lines.flat()
   const judged = words
     .filter((w) => w.ink.y1 - w.ink.y0 >= MIN_HEIGHT && /[A-Za-z0-9]{2}/.test(w.text))
     .sort((a, b) => b.text.length - a.text.length)
@@ -337,10 +416,75 @@ function bestFont(styles: FontStyle[], words: Measured[]) {
     return rank(quick.map((r) => r.style), judged, NUDGES, spaced)[0] ?? null
   }
   const plain = pick(false)
-  if (plain && plain.score >= MIN_SCORE) return plain
+  // A word of capitals shorter than its line's others says small capitals, however well plain capitals did.
+  const mixed = !!smallCaps(lines, 1)?.some((low, i) => low?.from === 0 && /[A-Z]{2}/.test(words[i].text))
+  if (plain && plain.score >= MIN_SCORE && !mixed) return plain
   // Letter-spaced (a poster's line of capitals): no font fits its words as set, so each is tried spaced out to fit.
-  const spaced = pick(true)
-  return spaced && (!plain || spaced.score > plain.score) ? spaced : plain
+  const spaced = plain && plain.score >= MIN_SCORE ? null : pick(true)
+  let best = spaced && (!plain || spaced.score > plain.score) ? spaced : plain
+  if (best && best.score >= MIN_SCORE && !mixed) return best
+  // …or most words' top rows hold far less ink than the rest (a first letter's top alone).
+  if (!mixed && 2 * judged.filter(topLight).length < judged.length) return best
+  // Small capitals: OCR reads them as capitals, and no font's capitals fit a word whose first letter stands taller than the rest.
+  let lows: (Low | undefined)[] | null = null
+  // Which fonts, at a middling height; then which height, for the few best of them.
+  let few: FontStyle[][] | null = null
+  for (const ratio of LOW_RATIOS) {
+    const set = smallCaps(lines, ratio)
+    if (!set) break
+    words.forEach((w, i) => (w.low = set[i]))
+    // Set tight and letter-spaced, both.
+    for (const spacedOut of [false, true]) {
+      const got = few ? rank(few[+spacedOut], judged, NUDGES, spacedOut)[0] : pick(spacedOut)
+      if (got && (!best || got.score > best.score)) {
+        best = got
+        lows = set
+      }
+    }
+    few ??= [false, true].map((spacedOut) => rank(styles, judged, [1], spacedOut).slice(0, LOW_STYLES).map((r) => r.style))
+  }
+  words.forEach((w, i) => (w.low = lows?.[i]))
+  return best
+}
+
+/** A word's first letter goes against its height's verdict (full capital or small) when it overlaps this much better the other way. */
+const LEAD_SURE = 0.1
+/** Whether the top fifth of a word's ink holds under half the ink, row for row, of the rest: one tall letter before shorter ones. */
+function topLight(w: Measured) {
+  const row = (j: number) => {
+    let sum = 0
+    for (let i = w.ink.x0; i < w.ink.x1; i++) sum += w.cover[j * w.w + i]
+    return sum
+  }
+  const split = w.ink.y0 + Math.max(1, Math.round((w.ink.y1 - w.ink.y0) * 0.2))
+  let top = 0
+  let rest = 0
+  for (let j = w.ink.y0; j < w.ink.y1; j++) j < split ? (top += row(j)) : (rest += row(j))
+  return w.ink.y1 > split && top / (split - w.ink.y0) < 0.5 * (rest / (w.ink.y1 - split))
+}
+
+/** Small capitals are tried at these heights, as a share of the capitals'. */
+const LOW_RATIOS = [0.8, 0.7, 0.75, 0.85]
+/** …the first by every font, the rest by the best few of them. */
+const LOW_STYLES = 8
+/** A word in capitals this much shorter than its line's tallest is all small capitals. */
+const LOW_WORD = 0.88
+
+/**
+ * How a block's words (its lines' words, in order) would be set as small capitals `ratio` as tall, or null when they
+ * can't be: a word not in capitals, or none of two letters. A word as tall as its line's tallest starts with a full
+ * capital; a shorter one is small capitals all through ("to", "a", "is" in a title).
+ */
+function smallCaps(lines: Measured[][], ratio: number): (Low | undefined)[] | null {
+  const words = lines.flat()
+  if (!words.some((w) => /[A-Z]{2}/.test(w.text)) || words.some((w) => /[a-z]/.test(w.text))) return null
+  const tall = (w: Measured) => (w.ink.y1 - w.ink.y0) * w.k
+  const out: (Low | undefined)[] = []
+  for (const line of lines) {
+    const most = Math.max(...line.map(tall))
+    for (const w of line) out.push(/[A-Z]/.test(w.text) ? { from: tall(w) <= LOW_WORD * most ? 0 : 1, ratio } : undefined)
+  }
+  return out
 }
 
 // ---- Blocks and lines -------------------------------------------------------------------
@@ -400,18 +544,30 @@ function lineFits(style: FontStyle, words: Measured[], track = 0): Fit[] {
   const size = median(own.map(({ word, s }) => s * word.k))
   const baseline = median(own.map(({ word, dy }) => word.y + dy * word.k))
   return own.map(({ word }) => {
-    const { commands, box } = layout(style, word.text, track)
     const s = size / word.k
     const dy = (baseline - word.y) / word.k
-    const centre = (word.ink.x0 + word.ink.x1) / 2 - ((box.x0 + box.x1) / 2) * s
-    return SLIDES.map((d) => ({ word, s, dx: centre + d, dy, iou: overlap(word, moved(commands, s, centre + d, dy)) })).reduce((a, b) => (b.iou > a.iou ? b : a))
+    // In small capitals, with or without a full capital first, whichever overlaps better at the line's size: a
+    // pointed first letter (an A) stands no taller than the rest by its ink's box.
+    const ways = word.low ? [0, 1].map((from) => ({ from, ratio: word.low!.ratio })) : [undefined]
+    const tried = ways.map((low) => {
+      const { commands, box } = layout(style, word.text, track, low)
+      const centre = (word.ink.x0 + word.ink.x1) / 2 - ((box.x0 + box.x1) / 2) * s
+      const fit = SLIDES.map((d) => ({ word, s, dx: centre + d, dy, iou: overlap(word, moved(commands, s, centre + d, dy)) })).reduce((a, b) => (b.iou > a.iou ? b : a))
+      // Judged over the first letter alone, where the two differ (the rest only shifts by its change of width).
+      const first = low ? overlap(word, moved(commands, s, fit.dx, dy), Math.ceil(fit.dx + ((style.font.charToGlyph([...word.text][0]).advanceWidth ?? 0) * 1000 * s) / style.font.unitsPerEm)) : 0
+      return { low, fit, first }
+    })
+    // The word's height has said which (`smallCaps`); the other way wins only by a clear margin.
+    const best = tried.reduce((a, b) => (b.first > a.first + (b.low?.from === word.low?.from ? -LEAD_SURE : LEAD_SURE) ? b : a))
+    word.low = best.low
+    return best.fit
   })
 }
 
 /** One line's outlines, placed as fitted, in the image's pixels. */
 function outline(style: FontStyle, line: Fit[], track = 0) {
   const commands: PathCommand[] = []
-  for (const { word, s, dx, dy } of line) commands.push(...moved(layout(style, word.text, track).commands, s * word.k, word.x + dx * word.k, word.y + dy * word.k))
+  for (const { word, s, dx, dy } of line) commands.push(...moved(layout(style, word.text, track, word.low).commands, s * word.k, word.x + dx * word.k, word.y + dy * word.k))
   return { size: line[0].s * line[0].word.k * 1000, d: pathData(commands) }
 }
 
@@ -426,7 +582,7 @@ export function matchText(rgba: ArrayLike<number>, width: number, height: number
   const measured = lines.map((l) => l.words.map((w) => measure(rgba, width, height, w)).filter((w): w is Measured => !!w)).filter((l) => l.length)
   const runs: TextRun[] = []
   for (const block of blocks(measured)) {
-    const best = bestFont(styles, block.lines.flat())
+    const best = bestFont(styles, block.lines)
     if (!best) continue
     const { style, track } = best
     const fitted = block.lines.map((l) => l.filter((w) => covers(style, w.text))).map((l) => (l.length ? lineFits(style, l, track) : []))

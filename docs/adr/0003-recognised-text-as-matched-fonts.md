@@ -54,12 +54,18 @@ experimental, and a block that matches no font well stays traced.
 - Fonts outside Google Fonts (Helvetica, Futura, Proxima Nova) come back as the
   nearest lookalike. Small or damaged text is often a lookalike too.
 - Horizontal Latin text only, for now: no rotated, curved or vertical text, no
-  small capitals, no ligatures (opentype.js can't read some fonts' substitution
+  ligatures (opentype.js can't read some fonts' substitution
   tables, so we lay out text ourselves). Since December 2026 letter-spacing is
   fitted when no font matches the words as set, and text on artwork, a gradient
   or a photo is redrawn when OCR read it with confidence 80 or more: its ink is
   measured by nearness to the ink's color, and only its letters are painted out,
   each pixel from the picture nearest it. Before that it stayed traced.
+  Small capitals are matched too: OCR reads them as capitals, so when a line's
+  words of capitals differ in height, or their tops hold one letter alone, each
+  font is also tried with the letters after the first (or all of them, for a
+  short word) drawn 70 to 85% as tall. They are the font's capitals made
+  smaller, not drawn small capitals. Words under 20 px tall are measured on an
+  enlarged copy, so a 6 px letter's edges are placed finer than a pixel.
 - Revisit if the curated list keeps missing common fonts, if speed matters more
   (a learned shortlist), or if a font picker per block lands (the user choosing
   among the top matches).

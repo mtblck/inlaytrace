@@ -104,7 +104,7 @@ Optional steps run before tracing, in your browser:
   traced. Letter-spaced text is matched with its spacing. Text over artwork (a
   poster's title line across the picture) is redrawn too when the OCR is sure of
   it, and only its letters are painted out, each from the picture beside it;
-  small capitals stay traced. Works best on clear text over a flat color, 18 px tall and up: on a
+  small capitals are matched as smaller capitals after a full one. Works best on clear text over a flat color, 18 px tall and up: on a
   benchmark of 60 images it picked the right family 56 times and the weight
   54, with the size within about 1%, but small text in a damaged JPEG is often
   a lookalike. The text shapes are ordinary shapes: recolor, edit or delete
