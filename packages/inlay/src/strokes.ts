@@ -326,6 +326,8 @@ const HAIR_GROUND = 0.8
 const HAIR_ALIKE = 24
 /** A pixel lies on a faint light line when it is lighter by this than the pixels two steps to both sides. */
 const HAIR_RIDGE = 24
+/** A hairline is one width all along: a piece with more pixels than this share of its length deeper inside than half of HAIR_WIDE is a brush line that swells, and stays a shape. */
+const HAIR_SWELL = 0.03
 
 /**
  * Hairlines of any color, the paper's too (the white lines between the facets of a low-poly drawing): the thin,
@@ -732,10 +734,22 @@ export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: numb
       return over + under > 0 && (over === 0 || under === 0)
     }
     const fits = (c: number) => width[c] > 0 && width[c] <= HAIR_WIDE * k && length[c] >= HAIR_LONG * k && stands(c)
+    // A drawn line swells: count the pixels deeper inside than a hairline's half width.
+    const b = Math.ceil((HAIR_WIDE * k) / 2)
+    const deep = new Float64Array(pieces.compArea.length)
+    for (let i = 0; i < n; i++) {
+      if (!ink[i]) continue
+      const x = i % w
+      const y = (i - x) / w
+      let full = x >= b && y >= b && x < w - b && y < h - b
+      for (let dy = -b; dy <= b && full; dy++) for (let dx = -b; dx <= b && full; dx++) if (!ink[i + dy * w + dx]) full = false
+      if (full) deep[pieces.comp[i]]++
+    }
+    const even = (c: number) => deep[c] <= HAIR_SWELL * length[c]
     let kept = 0
     for (let i = 0; i < n; i++) {
       if (!ink[i]) continue
-      if (fits(pieces.comp[i])) kept++
+      if (fits(pieces.comp[i]) && even(pieces.comp[i])) kept++
       else ink[i] = skel[i] = 0
     }
     if (!kept) continue

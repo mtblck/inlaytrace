@@ -122,7 +122,11 @@ function smoothRow(src: Uint8ClampedArray, out: Uint8ClampedArray, y: number, wi
 const LINE_DEPTH = 6
 /** And darkened by this many times that depth, */
 const LINE_GAIN = 2
-/** but by no more than this: a line already well apart from its sides (brows on skin) keeps its colour. */
+/**
+ * until it is this far below its sides, and no further: a line already well apart from them (brows on skin, a dark
+ * blue outline on blue) keeps its colour. Darkened by a flat 30 whatever its depth, a navy outline went black
+ * wherever it was thin, and stayed navy where it was broad.
+ */
 const LINE_MAX = 30
 /** A line is kept only when it spans this many times the radius (bounding-box diagonal): texture is short. */
 const LINE_SPAN = 4
@@ -136,7 +140,7 @@ const GRAIN = 1.25
  * it labels as one of them and is lost. A black-hat filter (the image's
  * closing minus the image, over `radius` px) finds lines up to about twice
  * that wide that are darker than both sides; each is darkened by twice its
- * depth, at most LINE_MAX, colour kept, so it labels apart from both sides.
+ * depth, to LINE_MAX below its sides at most, colour kept, so it labels apart from both sides.
  * Only lines that run a while are kept: brick, foliage and brush texture are
  * dark too, but short. And only lines deeper than the grain around them: a
  * print's stipple is dark specks and light ones alike (see GRAIN). When `lines` (one entry per pixel) is given, each
@@ -227,7 +231,7 @@ export function boostLines(rgba: ArrayLike<number>, width: number, height: numbe
     }
     if (hypot2(x1 - x0, y1 - y0) < span) continue
     for (const i of piece) {
-      const target = Math.max(0, lum[i] - Math.min(LINE_MAX, LINE_GAIN * depth[i]))
+      const target = Math.max(0, lum[i] - Math.max(0, Math.min(LINE_MAX - depth[i], LINE_GAIN * depth[i])))
       const f = lum[i] > 0 ? target / lum[i] : 0
       out[i * 4] *= f
       out[i * 4 + 1] *= f

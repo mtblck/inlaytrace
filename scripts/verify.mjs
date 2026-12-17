@@ -1978,6 +1978,12 @@ if (runs('site')) {
   check((await ph.getByRole('radio', { name: /^Poster/ }).getAttribute('aria-checked')) === 'true' && (await ph.locator('[data-photo-hint]').count()) === 0, 'Use Poster picks it, and the suggestion goes')
   await ph.getByRole('radio', { name: /^Logo/ }).click()
   check((await ph.locator('[data-photo-hint]').count()) === 0, 'a preset picked by hand is left alone: no suggestion comes back')
+  // A painted poster has as many colors as a photo, but flat paint: Illustration suits it, not Poster.
+  await ph.locator('input[type=file]').setInputFiles(new URL('../apps/app/public/samples/pumpkin-patch.webp', import.meta.url).pathname)
+  await ph.locator('[data-drawing-hint]').waitFor({ timeout: 15_000 })
+  check((await ph.locator('[data-photo-hint]').count()) === 0, 'a drawing in many colors on Logo suggests Illustration, not Poster')
+  await ph.getByRole('button', { name: 'Use Illustration' }).click()
+  check((await ph.getByRole('radio', { name: /^Illustration/ }).getAttribute('aria-checked')) === 'true' && (await ph.locator('[data-drawing-hint]').count()) === 0, 'Use Illustration picks it, and the suggestion goes')
   await ph.close()
 }
 

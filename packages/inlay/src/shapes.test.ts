@@ -230,6 +230,13 @@ describe('a small polygon keeps its corners', () => {
     expect(curves(d)).toBeGreaterThan(0)
   })
 
+  it('leaves a dot round in a picture enlarged before tracing, where it is a diamond of pixels', () => {
+    // A 5 px pupil enlarged twice: big enough for the least sizes at 1×, though nothing more is known of its shape.
+    const diamond = paint((x, y) => Math.abs(x - 50) + Math.abs(y - 50) < 5)
+    expect(curves(shapeOf(diamond, { shapes: false }))).toBe(0)
+    expect(curves(shapeOf(diamond, { shapes: false, scale: 2 }))).toBeGreaterThan(0)
+  })
+
   it('leaves a key cap curved when the Corners setting asks for sharper turns than it has', () => {
     const d = shapeOf(paint(inParallelogram({ x: 40, y: 50 }, { x: 10, y: -5 }, { x: 6, y: 3 })), { shapes: false, cornerAngle: 135 })
     expect(curves(d)).toBeGreaterThan(0)

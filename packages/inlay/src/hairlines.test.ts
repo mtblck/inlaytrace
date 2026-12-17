@@ -38,6 +38,19 @@ describe('hairlinesOf', () => {
     expect(labels[22 * w + 40]).toBe(0)
   })
 
+  it('leaves a brush line, which swells along its length, as a shape', () => {
+    // Thin on average, but 4 px wide for a stretch: as a stroke of one width it lost its swell, and a face's
+    // painted outlines came out as stiff lines.
+    const { labels, rgba, w, h } = parted(1)
+    for (let y = 19; y < 23; y++)
+      for (let x = 30; x < 38; x++) {
+        labels[y * w + x] = 0
+        rgba.set([255, 255, 255, 255], (y * w + x) * 4)
+      }
+    expect(hairlinesOf(rgba, labels, w, h, colors, drawn, o)).toHaveLength(0)
+    expect(labels[20 * w + 50]).toBe(0)
+  })
+
   it('follows the line through pixels that were labelled as the shape beside it', () => {
     const { labels, rgba, w, h } = parted(1)
     // The right half is gray shapes, and there the line is dim and took their label.

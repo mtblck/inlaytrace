@@ -9,13 +9,14 @@ const px = (n: number, r: number, g: number, b: number, a = 255) => Array.from({
 describe('guide', () => {
   it('guesses Photo bands for a photo, Black lines for ink, else Flat colors', () => {
     const ink = [...px(90, 255, 255, 255), ...px(10, 0, 0, 0)]
-    expect(guessLook(ink, true)).toBe('photo')
-    expect(guessLook(ink, false)).toBe('lineart')
-    expect(guessLook(px(100, 30, 120, 200), false)).toBe('logo')
+    expect(guessLook(ink, 'photo')).toBe('photo')
+    expect(guessLook(ink, 'drawing')).toBe('illustration')
+    expect(guessLook(ink, null)).toBe('lineart')
+    expect(guessLook(px(100, 30, 120, 200), null)).toBe('logo')
     // A dark gray drawing on pale gray, half of it dark, is a drawing in gray, not ink.
-    expect(guessLook([...px(50, 230, 230, 235), ...px(50, 35, 38, 45)], false)).toBe('logo')
+    expect(guessLook([...px(50, 230, 230, 235), ...px(50, 35, 38, 45)], null)).toBe('logo')
     // But a black silhouette is ink, however much of it there is.
-    expect(guessLook([...px(50, 255, 255, 255), ...px(50, 5, 5, 5)], false)).toBe('lineart')
+    expect(guessLook([...px(50, 255, 255, 255), ...px(50, 5, 5, 5)], null)).toBe('lineart')
   })
 
   it('turns on what makes the best artwork, sized to the image', () => {

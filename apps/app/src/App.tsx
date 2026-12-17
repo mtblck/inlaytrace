@@ -15,7 +15,7 @@ import { canMerge, canSetText, canSmooth, isInk, maxTraceEdge, ownPaletteOf, PRE
 import { addColors, nearestColor, OWN_COLORS } from './lib/colors'
 import { swatchColors, swatchFile, type SwatchFormat } from './lib/swatches'
 import type { OutsideChoice } from './lib/svgImport'
-import { ACCEPTED, BLURRY, blurPixels, canTraceFiner, colourAt, hasColor, hasDarkBackground, loadSource, looksLikePhoto, pixelsOf, UPSCALE_BELOW, type Pixels, type Source } from './lib/image'
+import { ACCEPTED, BLURRY, blurPixels, canTraceFiner, colourAt, hasColor, hasDarkBackground, loadSource, manyColored, pixelsOf, UPSCALE_BELOW, type Pixels, type Source } from './lib/image'
 import { checkGradient, formatBytes, meanOf, normalizeHex, parseTrace, statsOf, withText, type Gradient, type Trace } from './lib/svg'
 import {
   buildSvg,
@@ -153,7 +153,7 @@ export default function App() {
   const [settings, setSettings] = useState<Settings>(() => settingsFor('logo'))
   const settingsRef = useRef(settings)
   settingsRef.current = settings
-  /** Whether a preset was chosen for the image on screen; until one is, a photo gets the Poster suggestion. */
+  /** Whether a preset was chosen for the image on screen; until one is, a photo gets the Poster suggestion and a many-colored drawing Illustration's. */
   const [presetPicked, setPresetPicked] = useState(false)
   const [trace, setTrace] = useState<Trace | null>(null)
   /** The settings the trace on screen was made with (the guide's Colors stepper starts on what it found). */
@@ -1946,7 +1946,7 @@ export default function App() {
     }
   }
 
-  const photo = useMemo(() => !!source && looksLikePhoto(source), [source])
+  const many = useMemo(() => (source ? manyColored(source) : null), [source])
   // Measured on the image as given (or as cleaned up), never enlarged: enlarging alone softens edges.
   const smoothable = canSmooth(settings.preset)
   // Measured in the worker, asked for when a trace comes back and once per image: it is only a hint,
@@ -1963,7 +1963,8 @@ export default function App() {
     })
   }
   const blurry = smoothable && !!base && blurOf?.source === base && blurOf.px > BLURRY
-  const suggestPoster = photo && !presetPicked && settings.preset !== 'photo'
+  // A photo is pointed to Poster from any other preset; a drawing in many colors to Illustration from Logo, the preset the app opens on.
+  const suggest = presetPicked ? null : many === 'photo' && settings.preset !== 'photo' ? ('photo' as const) : many === 'drawing' && settings.preset === 'logo' ? ('illustration' as const) : null
 
   /** `extra`: settings to set with it, over what a preset keeps (the guided trace's defaults). */
   const choosePreset = (id: PresetId, extra: Partial<Settings> = {}) => {
@@ -2942,7 +2943,7 @@ export default function App() {
                 onChange={changeSettings}
                 onPreset={choosePreset}
                 onGuide={() => setGuideOpen(true)}
-                suggestPoster={suggestPoster}
+                suggest={suggest}
                 shaded={shadedNow}
                 measuredStroke={settings.preset === 'centerline' && settings.strokeWidth === 0 ? (trace?.paths[0]?.stroke ?? null) : null}
                 prep={{ smallImage: !!base && Math.max(base.bitmap.width, base.bitmap.height) < UPSCALE_BELOW, finer: !!base && settings.preset !== 'pixel' && canTraceFiner(base, maxTraceEdge(settings.preset)), textPreset: canSetText(settings.preset), smoothable: canSmooth(settings.preset), blurry, smoothed: smoothedNow && canSmooth(settings.preset), text: wantText && preparedNow ? preparedNow.text : null, status: prepStatus, error: prepError }}

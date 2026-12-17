@@ -6,7 +6,7 @@
  * scaled down before tracing. The SVG is then emitted at the traced size; it is
  * a vector, so its display size is free to change afterwards.
  */
-import { inColor, looksLikePhoto as photoPixels } from 'inlaytrace/experimental'
+import { inColor, isPhotograph, looksLikePhoto as photoPixels } from 'inlaytrace/experimental'
 import { importSvg, type OutsideChoice, type SvgImport } from './svgImport'
 
 export type Source = {
@@ -241,6 +241,20 @@ export function looksLikePhoto(source: Source): boolean {
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(source.bitmap, 0, 0, width, height)
   return photoPixels(ctx.getImageData(0, 0, width, height))
+}
+
+/** The photograph test reads a copy this long at most: its grain and soft shading are gone from a small one. */
+const KIND_EDGE = 1600
+
+/**
+ * What a many-colored image is: a `photo` (grain and soft shading, the package's `isPhotograph`), which Poster
+ * suits, or a `drawing` (a film poster, a detailed cartoon: flat paint, however many colors), which Illustration
+ * does. Null for anything with few colors, and for an SVG opened to edit.
+ */
+export function manyColored(source: Source): 'photo' | 'drawing' | null {
+  if (!looksLikePhoto(source)) return null
+  const { rgba, width, height } = pixelsOf(source, KIND_EDGE, false)
+  return isPhotograph({ data: rgba, width, height }) ? 'photo' : 'drawing'
 }
 
 export function baseName(name: string) {
