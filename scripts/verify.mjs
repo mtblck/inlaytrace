@@ -4,6 +4,7 @@
  *   npm run build && npm run preview &
  *   npm run verify                                   # local preview
  *   npm run verify -- https://inlaytrace.com/app/
+ *   npm run verify -- --only editor,site             # some parts: desktop, editor, guide, phone, site
  *
  * Checks the app at the URL, then the site (landing page and docs) at that
  * URL's origin. Under mattblack.space the origin is the portfolio, so the site
@@ -20,11 +21,46 @@ import { chromium } from 'playwright'
 import { unzipSync } from 'fflate'
 import { encode as encodePng } from 'fast-png'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const url = process.argv[2] ?? 'http://localhost:4173/app/'
+const args = process.argv.slice(2)
+const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : null
+const url = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--only') ?? 'http://localhost:4173/app/'
 const shots = process.env.SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
+
+// ---- Side by side ---------------------------------------------------------
+// The checks come in parts that share nothing (each opens its own pages), and each part runs in a copy of this
+// script with its own browser, all at once: about a minute in all, where one after another took four. Each copy's
+// output is printed whole, in this order. `--only editor,site` runs some of them; VERIFY_PART=<part> runs one
+// in this process.
+// `site` is the landing page and docs, plus three short app checks to even out the parts.
+const PARTS = ['desktop', 'editor', 'guide', 'phone', 'site']
+const unknown = (only ?? []).filter((p) => !PARTS.includes(p))
+if (unknown.length) throw new Error(`--only: no part ${unknown.join(', ')}. The parts: ${PARTS.join(', ')}.`)
+const PART = process.env.VERIFY_PART
+/** Whether this copy runs the checks of `part`. */
+const runs = (part) => part === PART
+if (!PART) {
+  console.log(`\n  verify ${url}\n`)
+  const started = Date.now()
+  const results = await Promise.all(
+    (only ?? PARTS).map(async (part) => {
+      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), url], { env: { ...process.env, VERIFY_PART: part }, stdio: ['ignore', 'pipe', 'pipe'] })
+      let out = ''
+      child.stdout.on('data', (d) => (out += d))
+      child.stderr.on('data', (d) => (out += d))
+      const code = await new Promise((resolve) => child.on('exit', (c) => resolve(c ?? 1)).on('error', () => resolve(1)))
+      return { part, out, code }
+    }),
+  )
+  for (const { part, out } of results) console.log(`  ---- ${part}\n${out.trimEnd()}\n`)
+  const failed = results.filter((r) => r.code !== 0).map((r) => r.part)
+  console.log(failed.length ? `\n  Failed: ${failed.join(', ')}.\n` : `\n  All checks passed (${Math.round((Date.now() - started) / 1000)} s).\n`)
+  process.exit(failed.length ? 1 : 0)
+}
 
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {})
 const failures = []
@@ -716,438 +752,439 @@ async function editorChecks(page, label, n) {
   check(stillSymmetric < 2, `${label}: Keep editing leaves the edits in place`)
 }
 
-console.log(`\n  verify ${url}\n`)
-
-// ---- Desktop, sample image ------------------------------------------------
-const page = await newPage({ width: 1440, height: 900 })
-// Inlay is free (ADR 0004): the app has no reason to call its API.
-const apiRequests = []
-page.on('request', (r) => new URL(r.url()).pathname.startsWith('/api/') && apiRequests.push(new URL(r.url()).pathname))
-const response = await page.goto(url)
-check(response?.ok(), `page loads (${response?.status()})`)
-const csp = response?.headers()['content-security-policy'] ?? ''
-check(!csp.includes("'wasm-unsafe-eval'"), "the app page's CSP allows no WebAssembly (only the AI worker may)")
-check(/worker-src[^;]*'self'/.test(csp) && !csp.includes("'sha256-"), "the app gets its own CSP (workers allowed), not the site's")
-check((await page.getByRole('link', { name: 'Inlay', exact: true }).getAttribute('href')) === '/', 'the Inlay wordmark leads to the landing page')
-const privacyLink = page.getByRole('navigation', { name: 'About Inlay' }).getByRole('link', { name: 'Privacy' })
-check((await privacyLink.getAttribute('href')) === '/privacy/' && (await privacyLink.getAttribute('target')) === '_blank', 'the app links to the privacy page, in a new tab')
-check((await page.getByRole('navigation', { name: 'About Inlay' }).getByRole('link', { name: /Support/ }).count()) === 0, 'the sidebar footer leaves Support to the header')
-await shot(page, '01-empty')
-
-await trySample(page)
-await traced(page)
 const VECTOR = 'svg[aria-label="Traced SVG"] path'
 const INKS = 'aside li[data-ink]'
-const pathCount = await page.locator(VECTOR).count()
-check(pathCount > 3, `sample traced into ${pathCount} paths`)
-const inkCount = await page.locator(INKS).count()
-check(inkCount >= 5 && inkCount <= 8, `logo preset found ${inkCount} inks (5 in the art, cap 8)`)
-await shot(page, '02-split')
 
-// Rulers: drag a guide out of the top ruler; it soft-snaps to the center, and dropping it back on the ruler removes it.
-{
-  await rulerMenu(page, 'Show rulers')
-  const top = page.locator('[data-ruler="top"]')
-  const t = await top.boundingBox()
-  const mid = await page.locator('[data-ruler="left"] [data-ruler-center]').boundingBox()
-  const cy = mid.y + mid.height / 2
-  await page.mouse.move(t.x + 200, t.y + 10)
-  await page.mouse.down()
-  await page.mouse.move(t.x + 200, cy - 60, { steps: 4 })
-  await page.mouse.move(t.x + 200, cy + 4, { steps: 2 })
-  await page.mouse.up()
-  const guide = page.getByRole('slider', { name: 'Horizontal guide' })
-  check((await guide.getAttribute('aria-valuetext')) === 'Center', `a guide dragged out of the top ruler snaps to the center (${await guide.getAttribute('aria-valuetext')})`)
-  await guide.focus()
-  await page.keyboard.press('Shift+ArrowDown')
-  check((await guide.getAttribute('aria-valuetext')) === 'Y 330', `Shift ↓ moves the guide 10 px (${await guide.getAttribute('aria-valuetext')})`)
-  const g = await guide.boundingBox()
-  await page.mouse.move(t.x + 300, g.y + g.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(t.x + 300, t.y + 6, { steps: 4 })
-  await page.mouse.up()
-  check((await page.locator('[data-guide-id]').count()) === 0, 'dropping a guide on its ruler removes it')
-  // The Rulers dropdown: hide the guides, clear them, and read the rulers in inches at the export size (640 px = 6.67 in).
-  await page.locator('[data-ruler="top"]').focus()
-  await page.keyboard.press('Enter')
-  check((await page.locator('[data-guide-id]').count()) === 1, 'Enter on a ruler adds a guide (for the checks below)')
-  await rulerMenu(page, 'Show guides')
-  check((await page.locator('[data-guide-id]').count()) === 0 && (await page.locator('[data-guides]').getAttribute('data-guides')) === '1', 'Show guides, unticked, hides the guides and keeps them')
-  await rulerMenu(page, 'Show guides')
-  check((await page.locator('[data-guide-id]').count()) === 1, 'and ticked again shows them')
-  await rulerMenu(page, 'Clear guides')
-  check((await page.locator('[data-guides]').getAttribute('data-guides')) === '0', 'Clear guides removes them')
-  const numbers = async () => (await top.locator('text').allTextContents()).map(Number)
-  const pxMax = Math.max(...(await numbers()))
-  await rulerMenu(page, 'Inches')
-  const inMax = Math.max(...(await numbers()))
-  check(pxMax >= 400 && inMax > 3 && inMax < 12, `the rulers read in inches at the export size (up to ${pxMax} in pixels, ${inMax} in inches)`)
-  await rulerMenu(page, 'Pixels')
-  await rulerMenu(page, 'Show rulers')
-  check((await top.count()) === 0, 'Show rulers, unticked, hides the rulers again')
-}
+// ---- Desktop, sample image ------------------------------------------------
+if (runs('desktop')) {
+  const page = await newPage({ width: 1440, height: 900 })
+  // Inlay is free (ADR 0004): the app has no reason to call its API.
+  const apiRequests = []
+  page.on('request', (r) => new URL(r.url()).pathname.startsWith('/api/') && apiRequests.push(new URL(r.url()).pathname))
+  const response = await page.goto(url)
+  check(response?.ok(), `page loads (${response?.status()})`)
+  const csp = response?.headers()['content-security-policy'] ?? ''
+  check(!csp.includes("'wasm-unsafe-eval'"), "the app page's CSP allows no WebAssembly (only the AI worker may)")
+  check(/worker-src[^;]*'self'/.test(csp) && !csp.includes("'sha256-"), "the app gets its own CSP (workers allowed), not the site's")
+  check((await page.getByRole('link', { name: 'Inlay', exact: true }).getAttribute('href')) === '/', 'the Inlay wordmark leads to the landing page')
+  const privacyLink = page.getByRole('navigation', { name: 'About Inlay' }).getByRole('link', { name: 'Privacy' })
+  check((await privacyLink.getAttribute('href')) === '/privacy/' && (await privacyLink.getAttribute('target')) === '_blank', 'the app links to the privacy page, in a new tab')
+  check((await page.getByRole('navigation', { name: 'About Inlay' }).getByRole('link', { name: /Support/ }).count()) === 0, 'the sidebar footer leaves Support to the header')
+  await shot(page, '01-empty')
 
-// The view: Split to compare, then Vector once editing starts, unless you chose.
-const viewIs = async (name) => (await page.locator('[data-pick="View"]').getAttribute('data-value')) === name.toLowerCase()
-check(await viewIs('Split'), 'a new image opens on Split')
-// The workspace shell (#198): modes above the canvas, Edit's tools in a rail beside it.
-const modes = (await page.locator('[data-pick="Mode"]').getAttribute('data-items')).split(' ')
-check(modes.join() === 'clean,trace,edit,sticker', `the Mode dropdown offers Clean up, Trace, Edit and Sticker & Cut (${modes.join(', ')})`)
-check((await page.locator('[data-rail]').getByRole('radio').allInnerTexts()).join() === 'Move,Zoom,Eyedropper' && (await page.locator('[data-rail] [data-fill-swatch]').count()) === 1, 'Trace has the rail too: Move, Zoom and Eyedropper, then the swatch')
-const stageBox = async () => JSON.stringify(await page.locator('[data-stage]').boundingBox())
-const traceStage = await stageBox()
-await setMode(page, 'Edit')
-check((await stageBox()) === traceStage, `the canvas keeps its place and size in Edit: the tool rail is docked in every mode (${traceStage} vs ${await stageBox()})`)
-check(await viewIs('Vector'), 'starting to edit switches to Vector, hiding the original')
-const rail = page.locator('[data-rail]')
-{
-  const r = await rail.boundingBox()
-  const st = await page.locator('[data-stage]').boundingBox()
-  check(r && st && Math.abs(st.x - (r.x + r.width)) < 1, `the canvas starts where the docked rail ends (${r && r.x + r.width} vs ${st && st.x})`)
-}
-check((await rail.getByRole('radio').count()) === 9 && (await rail.getByRole('button', { name: 'Undo' }).count()) === 0, 'Edit mode shows the tool rail: Select, Node select, Mirror, Fill, Gradient, Pen, Shape, Eraser and Knife')
-{
-  // The rail shows icons, or icons with names; the tools keep their names either way.
-  const slim = (await rail.boundingBox()).width
-  await rail.getByRole('button', { name: 'Show tool names' }).click()
-  const named = (await rail.boundingBox()).width
-  check(slim < 60 && named > 150 && (await rail.getByRole('radio', { name: 'Select', exact: true }).count()) === 1, `Show tool names widens the rail (${slim} -> ${named} px)`)
-  await rail.getByRole('button', { name: 'Icons only' }).click()
-  check((await rail.boundingBox()).width === slim, 'Icons only folds it again')
-}
-// The mode bar: the modes, then Split/Difference/Vector, then Undo and Redo.
-const modeBar = page.locator('[data-workspace]')
-check((await modeBar.locator('[data-pick="View"]').count()) === 1 && (await modeBar.getByRole('group', { name: 'History' }).getByRole('button', { name: 'Undo' }).count()) === 1, 'the header holds the View dropdown and Undo and Redo')
-await rail.getByRole('radio', { name: 'Node select' }).click()
-check((await page.locator('#panel-edit h2').first().innerText()) === 'Node select', 'the panel follows the rail’s tool')
-// Leaving Edit puts its tools away: back on Select, nothing selected, so Delete can't act unseen.
-await page.keyboard.press(`${MOD}+a`)
-const shapesBefore = await page.locator('path[data-path-id]').count()
-check((await page.locator('[data-selection-box]').count()) > 0, 'a selection in Edit mode (for the check below)')
-await setMode(page, 'Trace')
-check((await page.locator('[data-rail]').getByRole('radio', { name: 'Select', exact: true }).count()) === 0 && (await page.locator('[data-selection-box]').count()) === 0, 'leaving Edit puts its tools away and clears the selection')
-await page.keyboard.press('Delete')
-check((await page.locator('path[data-path-id]').count()) === shapesBefore, 'Delete in Trace mode removes nothing')
-await setMode(page, 'Edit')
-check((await rail.getByRole('radio', { name: 'Select', exact: true }).getAttribute('aria-checked')) === 'true', 'coming back to Edit starts on Select')
-await setView(page, 'Split')
-await setMode(page, 'Trace')
-await setMode(page, 'Edit')
-check(await viewIs('Split'), 'a view picked afterwards sticks')
-await setMode(page, 'Trace')
-
-for (const mode of ['Difference', 'Vector']) {
-  await setView(page, mode)
-  await shot(page, `03-${mode.toLowerCase()}`)
-}
-await setView(page, 'Split')
-
-// Preset change re-traces.
-await retrace(page, () => page.getByRole('radio', { name: /Line art/ }).click())
-check((await page.locator(INKS).count()) === 1, 'line art traces to a single ink')
-await retrace(page, () => page.getByRole('radio', { name: /Pixel art/ }).click())
-{
-  // Pixel art goes through Inlay's staircase: every coordinate a whole pixel, only straight lines.
-  const ds = await page.locator(VECTOR).evaluateAll((els) => els.map((e) => e.getAttribute('d')))
-  const fractional = ds.join(' ').match(/\d+\.\d+/g) ?? []
-  check(ds.length > 3 && fractional.length === 0 && !ds.some((d) => /[CQSA]/i.test(d)), `pixel art is drawn on whole pixels with straight lines (${ds.length} paths)`)
-}
-await retrace(page, () => page.getByRole('radio', { name: /^Poster/ }).click())
-{
-  // Poster is Inlay too (#53): a quantized palette, stacked by default (cut out loses accuracy on photos); Cut out re-traces with holes cut.
-  const stacked = await page.locator(VECTOR).count()
-  check(stacked > 3, `Poster traces with Inlay, no WebAssembly (${stacked} paths)`)
-  await openRow(page, 'adjust')
-  const shapes = page.getByRole('radiogroup', { name: 'Shapes' })
-  check((await shapes.getByRole('radio', { name: 'Stacked' }).getAttribute('aria-checked')) === 'true', 'Poster stacks shapes by default')
-  await retrace(page, () => shapes.getByRole('radio', { name: 'Cut out' }).click())
-  const subpaths = await page.locator(VECTOR).evaluateAll((els) => els.reduce((n, e) => n + (e.getAttribute('d').match(/M/g) ?? []).length, 0))
-  check(subpaths > stacked, `Cut out gives shapes with holes (${subpaths} subpaths in ${await page.locator(VECTOR).count()} paths)`)
-  await openRow(page, 'type')
-}
-await retrace(page, () => page.getByRole('radio', { name: /^Logo/ }).click())
-
-// ---- Colours: replace and remove ------------------------------------------
-await setMode(page, 'Edit')
-const firstInk = page.locator(INKS).first()
-const bgHex = await firstInk.getAttribute('data-ink')
-await openRow(page, 'colors')
-await page.locator(INKS).nth(1).locator('input[type=color]').fill('#123456')
-check((await page.locator(`${VECTOR}[fill="#123456"]`).count()) > 0, 'replacing a color updates the preview')
-await firstInk.getByRole('button', { name: /^Remove/ }).click()
-await page.getByText('Restore all').waitFor()
-check((await page.locator(`${VECTOR}[fill="${bgHex}"]`).count()) === 0, `removing ${bgHex} drops its shapes`)
-await shot(page, '04-colours-edited')
-
-// Export.
-await page.getByText(/Traced in [\d,]+ ms$/).waitFor() // optimised numbers are in
-const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download SVG' }).click()])
-const svg = readFileSync(await download.path(), 'utf8')
-check(download.suggestedFilename() === 'sample-badge.svg', `download named ${download.suggestedFilename()}`)
-check(/<svg[^>]*viewBox="0 0 640 640"/.test(svg), 'exported SVG has a viewBox')
-check(svg.includes('#123456'), 'export carries the replaced color')
-const corner = await alphaAt(page, svg, 2, 2)
-check(corner === 0, `removed background exports as transparent (corner alpha ${corner})`)
-const sizeShown = await page.locator('[data-stat="size"]').innerText()
-console.log(`         exported ${svg.length.toLocaleString()} bytes, panel shows ${sizeShown}`)
-
-await openRow(page, 'export')
-const [zip] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download layers' }).click()])
-check(zip.suggestedFilename() === 'sample-badge-layers.zip', 'layers download is a zip')
-await closeExport(page)
-
-// ---- Background: behind everything, shows where a colour was removed ---------
-await openRow(page, 'colors')
-await page.getByRole('button', { name: 'Add background' }).click()
-await page.getByLabel('Background color').fill('#ff00ff')
-check((await page.locator('svg[aria-label="Traced SVG"] rect[data-background]').getAttribute('fill')) === '#ff00ff', 'background shows in the preview')
-await setView(page, 'Vector')
-await shot(page, '04c-background')
-const withBg = await exportSvg(page)
-// SVGO may write the rect as a path and shorten the colour; either way it comes first.
-check(/<svg[^>]*>\s*<(rect|path)[^>]*fill="#(ff00ff|f0f)"/.test(withBg), 'background exports as the first element')
-check((await alphaAt(page, withBg, 2, 2)) === 255, 'the removed color now shows the background')
-await page.keyboard.press('Control+z')
-check((await page.locator('svg[aria-label="Traced SVG"] rect[data-background]').getAttribute('fill')) === '#ffffff', 'Undo reverts the color first')
-await page.keyboard.press('Control+z')
-await page.getByRole('button', { name: 'Add background' }).waitFor()
-check((await page.locator('rect[data-background]').count()) === 0, 'then takes the background away')
-
-// ---- Eyedropper and merge ------------------------------------------------------
-{
-  const hexOf = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
-  const apart = (a, b) => Math.max(...hexOf(a).map((v, i) => Math.abs(v - hexOf(b)[i])))
-  // Pick, for ink 3, the colour under the middle of an ink-4 shape.
-  const target = page.locator(INKS).nth(2)
-  const targetHex = await target.getAttribute('data-ink')
-  const sourceHex = await page.locator(INKS).nth(3).getAttribute('data-ink')
-  const sourceId = await page.locator(`${VECTOR}[fill="${sourceHex}"]`).first().evaluate((el) => {
-    const i = [...el.parentNode.querySelectorAll('path')].indexOf(el)
-    return document.querySelectorAll('path[data-path-id]')[i].dataset.pathId
-  })
-  const spot = await pointOn(page, sourceId)
-  await target.getByRole('button', { name: /Pick a color/ }).click()
-  await page.locator('[data-picking]').waitFor()
-  await page.keyboard.press('Escape')
-  check((await page.locator('[data-picking]').count()) === 0, 'Esc puts the eyedropper away')
-  // From the keyboard (#223): arm it, Tab to the image, Esc; focus goes back to the pipette, not the page.
-  const pipette = target.getByRole('button', { name: /Pick a color/ })
-  await pipette.focus()
-  await page.keyboard.press('Enter')
-  await page.locator('[data-picker]').focus()
-  await page.keyboard.press('Escape')
-  check(await pipette.evaluate((el) => el === document.activeElement), 'putting the eyedropper away from the image hands focus back to its button')
-  await target.getByRole('button', { name: /Pick a color/ }).click()
-  await page.mouse.click(spot.x, spot.y)
-  const shown = (await target.locator('.font-mono').first().innerText()).trim()
-  check(shown !== targetHex && apart(shown, sourceHex) <= 24, `the eyedropper picks from the original: ${targetHex} → ${shown} (the ${sourceHex} area)`)
-  await page.keyboard.press('Control+z')
-  check((await target.locator('.font-mono').first().innerText()).trim() === targetHex, 'one Undo takes the picked color back')
-
-  // Merge ink 4 into ink 3: one fewer colour, listed as merged, and Unmerge brings it back.
-  const before = await page.locator(INKS).count()
-  await retrace(page, async () => {
-    await page.locator(INKS).nth(3).getByRole('button', { name: /^Merge/ }).click()
-    await page.getByRole('button', { name: `Merge into ${targetHex}` }).click()
-  })
-  const after = await page.locator(INKS).count()
-  check(after === before - 1 && (await page.locator(`[data-merged="${sourceHex}"]`).count()) === 1, `merging re-traces with one color fewer (${before} → ${after})`)
-  check((await page.locator(`${VECTOR}[fill="${sourceHex}"]`).count()) === 0, 'and no shape keeps the merged color')
-  await shot(page, '04f-merged')
-  await retrace(page, () => page.getByRole('button', { name: `Unmerge ${sourceHex}` }).click())
-  check((await page.locator(INKS).count()) === before, 'Unmerge brings the color back')
-}
-await setView(page, 'Split')
-
-// ---- Export size and formats ------------------------------------------------------
-{
-  await openRow(page, 'export')
-  await shot(page, '04g-export-options')
-  await page.getByLabel('Export unit').selectOption('mm')
-  const w = page.getByLabel('Export width')
-  const h = page.getByLabel('Export height')
-  check(Math.abs(Number(await w.inputValue()) - (640 * 25.4) / 96) < 0.02, `switching to mm converts the size (${await w.inputValue()} mm for 640 px)`)
-  await w.fill('100')
-  check(Number(await h.inputValue()) === 100, 'height follows the drawing’s proportions (100 × 100 mm)')
-  const svgMm = await exportSvg(page)
-  check(/^<svg[^>]* width="100mm" height="100mm"/.test(svgMm) && /viewBox="0 0 640 640"/.test(svgMm), 'the SVG opens at 100 mm and keeps its viewBox')
-  const grab = async (name) => {
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name, exact: true }).click()])
-    const buf = readFileSync(await dl.path())
-    if (shots) writeFileSync(join(shots, dl.suggestedFilename()), buf)
-    return { buf, name: dl.suggestedFilename() }
-  }
-  const pdf = await grab('Download PDF')
-  const pdfText = pdf.buf.toString('latin1')
-  const pt = Math.round(((100 * 72) / 25.4) * 1000) / 1000
-  check(pdf.name === 'sample-badge.pdf' && pdfText.startsWith('%PDF-1.4') && pdfText.includes(`/MediaBox [0 0 ${pt} ${pt}]`), `PDF downloads as a ${pt} pt page (100 mm)`)
-  const eps = await grab('Download EPS')
-  check(eps.name === 'sample-badge.eps' && eps.buf.toString().startsWith('%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 284 284'), 'EPS downloads with a 100 mm bounding box')
-  const dxf = await grab('Download DXF')
-  const dxfText = dxf.buf.toString()
-  check(dxf.name === 'sample-badge.dxf' && dxfText.includes('$ACADVER\n1\nAC1009') && dxfText.includes('$INSUNITS\n70\n4') && /\nLAYER\n2\nINK_[0-9A-F]{6}\n/.test(dxfText) && dxfText.trimEnd().endsWith('EOF'), 'DXF downloads in mm, one layer per color')
-  const cutSvg = await grab('Download SVG for laser cutting')
-  const cutText = cutSvg.buf.toString()
-  check(
-    cutSvg.name === 'sample-badge-cut.svg' && /^<svg[^>]* width="100mm" height="100mm"/.test(cutText) && cutText.includes('<g id="Cut" fill="none" stroke="#ff0000"') && !/fill="#/.test(cutText),
-    'the laser cut SVG is red hairlines with no fills, at 100 mm',
-  )
-  const cutDxf = await grab('Download DXF for laser cutting')
-  check(cutDxf.name === 'sample-badge-cut.dxf' && cutDxf.buf.toString().includes('\nLAYER\n2\nCUT\n70\n0\n62\n1\n') && !cutDxf.buf.toString().includes('INK_'), 'the laser cut DXF has a red CUT layer and no color layers')
-  await page.getByLabel('PNG resolution').selectOption('150')
-  const png = await grab(/^PNG/)
-  const dims = [png.buf.readUInt32BE(16), png.buf.readUInt32BE(20)]
-  check(png.buf.subarray(1, 4).toString() === 'PNG' && dims[0] === 591 && dims[1] === 591, `PNG renders at 150 dpi: ${dims.join(' × ')} px for 100 mm`)
-  await page.getByRole('button', { name: 'Reset to the traced size' }).click()
-  check((await w.inputValue()) === '640' && (await page.getByLabel('Export unit').inputValue()) === 'px', 'Reset goes back to the traced size')
-  await closeExport(page)
-}
-
-// ---- The session survives a reload ------------------------------------------------
-{
-  // A change, then a reload straight away: the save that waits 600 ms for
-  // more changes is written as the page unloads (a quick reload lost it).
-  await setMode(page, 'Edit')
-  await openRow(page, 'colors')
-  await page.locator(INKS).nth(2).locator('input[type=color]').fill('#654321')
-  await page.reload()
+  await trySample(page)
   await traced(page)
-  await fileMenu(page)
-  check((await page.locator('[data-session]').getAttribute('data-session')) === 'restored', 'a reload restores the session, and says so')
-  check((await page.locator('[data-file-menu] .truncate').first().innerText()) === 'sample-badge' && (await page.locator(`${VECTOR}[fill="#123456"]`).count()) > 0, 'with the same image and its color edits')
-  check((await page.locator(`${VECTOR}[fill="#654321"]`).count()) > 0, 'including a change made just before the reload')
-  await page.keyboard.press('Escape') // shut the image menu
-  await setView(page, 'Split')
-}
+  const pathCount = await page.locator(VECTOR).count()
+  check(pathCount > 3, `sample traced into ${pathCount} paths`)
+  const inkCount = await page.locator(INKS).count()
+  check(inkCount >= 5 && inkCount <= 8, `logo preset found ${inkCount} inks (5 in the art, cap 8)`)
+  await shot(page, '02-split')
 
-// Keyboard: the split handle is a real slider.
-const handle = page.getByRole('slider', { name: /Comparison split/ })
-await handle.focus()
-await page.keyboard.press('End')
-check((await handle.getAttribute('aria-valuenow')) === '100', 'split handle responds to the keyboard')
-await handle.blur()
-
-// The shortcuts panel: ? opens it, Esc closes it.
-await page.keyboard.press('Shift+Slash')
-const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
-await dialog.waitFor()
-check((await dialog.locator('kbd').count()) > 15, `? opens the shortcuts panel (${await dialog.locator('kbd').count()} keys listed)`)
-check((await dialog.locator('[data-shortcuts-mode]').evaluateAll((els) => els.map((e) => e.dataset.shortcutsMode))).join() === 'Clean up mode,Edit mode,Every mode', 'the shortcuts panel lists shortcuts per mode')
-await shot(page, '04d-shortcuts')
-await page.keyboard.press('Escape')
-const closed = await dialog.waitFor({ state: 'hidden', timeout: 3000 }).then(() => true, () => false)
-check(closed, 'Esc closes the shortcuts panel')
-
-// Each preset's description shows in full under its name (side by side, they were cut off).
-const cut = await page.getByRole('radiogroup', { name: 'Image type' }).locator('.field-hint').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))
-check(cut.length === 0, `every preset's description fits (${cut.join(', ') || 'none cut off'})`)
-
-// Inlay is free: the header has a tip button (tipjar) opening a menu of Ko-fi and the GitHub repo, each in a new tab, and nothing to sign in to or buy.
-const tip = page.locator('header button.tipjar')
-await tip.click()
-const tipLinks = await page.locator('.tipjar-list a').evaluateAll((els) => els.map((a) => `${a.getAttribute('href')} ${a.getAttribute('target')}`))
-check(
-  (await tip.innerText()).includes('Support') && tipLinks.join() === 'https://ko-fi.com/mtblck _blank,https://github.com/mtblck/inlaytrace _blank' && (await page.locator('.tipjar-list').isVisible()),
-  `the header's Support button opens Ko-fi and the GitHub repo, in new tabs (${tipLinks.join(', ')})`,
-)
-await page.keyboard.press('Escape')
-check(apiRequests.length === 0, `the app never calls /api: no sign-in, credits or HD (${apiRequests.join(', ') || 'no calls'})`)
-
-// Header icons: the keyboard opens the same panel; the tooltip shows on keyboard focus; sun/moon switches theme.
-const kb = page.getByRole('button', { name: 'Keyboard shortcuts' })
-await kb.click()
-await dialog.waitFor()
-await page.keyboard.press('Escape')
-await dialog.waitFor({ state: 'hidden' })
-await kb.focus()
-await page.keyboard.press('Shift+Tab')
-await page.keyboard.press('Tab')
-await page.waitForTimeout(400)
-const tipOpacity = await kb.locator('span').evaluate((el) => getComputedStyle(el).opacity)
-check(tipOpacity === '1', `the keyboard icon opens the panel, and its tooltip shows on keyboard focus (opacity ${tipOpacity})`)
-await page.getByRole('button', { name: 'Use dark theme' }).click()
-const themed = await page.evaluate(() => document.documentElement.dataset.theme)
-await shot(page, '04e-dark-header')
-await page.getByRole('button', { name: 'Use light theme' }).click()
-check(themed === 'dark' && (await page.evaluate(() => document.documentElement.dataset.theme)) !== 'dark', 'the moon switches to dark, then the sun back to light')
-await kb.blur()
-
-// ---- Zoom ---------------------------------------------------------------------
-{
-  const readout = () => page.locator('[data-zoom-readout]').innerText()
-  const scale = async () => Number(await page.locator('[data-zoom]').getAttribute('data-zoom'))
-  const fitPct = await readout()
-  check((await page.getByRole('button', { name: 'Fit' }).getAttribute('aria-pressed')) === 'true', `opens at fit (${fitPct})`)
-  await page.getByRole('button', { name: '100%' }).click()
-  check((await scale()) === 1 && (await readout()) === '100%', '100% shows one image pixel per screen pixel')
-  // + steps by √2, but stops at fit when a step would cross it.
-  const fit = Number(fitPct.replace('%', '')) / 100
-  await page.getByRole('button', { name: 'Zoom in' }).click()
-  const stepped = await scale()
-  const expected = fit > 1 && fit < Math.SQRT2 ? fit : Math.SQRT2
-  check(Math.abs(stepped - expected) < 0.01, `+ steps by √2, stopping at fit if it crosses it (100% → ${await readout()})`)
-  await page.getByRole('slider', { name: 'Zoom' }).fill('2')
-  check((await readout()) === '400%', `slider sets the zoom (${await readout()})`)
-  const sheetW = (await page.locator('[data-zoom] .checker').boundingBox()).width
-  check(Math.abs(sheetW - 640 * 4) <= 1, `sheet is drawn at 400% (${Math.round(sheetW)} px for a 640 px image)`)
-
-  // Wheel with Ctrl (what a trackpad pinch sends) zooms around the cursor.
-  await page.getByRole('button', { name: 'Fit' }).click()
-  const mat = await page.locator('[data-zoom]').boundingBox()
-  const cx = mat.x + mat.width * 0.3
-  const cy = mat.y + mat.height * 0.35
-  const fracAt = async () => {
-    const b = await page.locator('[data-zoom] .checker').boundingBox()
-    return [(cx - b.x) / b.width, (cy - b.y) / b.height]
+  // Rulers: drag a guide out of the top ruler; it soft-snaps to the center, and dropping it back on the ruler removes it.
+  {
+    await rulerMenu(page, 'Show rulers')
+    const top = page.locator('[data-ruler="top"]')
+    const t = await top.boundingBox()
+    const mid = await page.locator('[data-ruler="left"] [data-ruler-center]').boundingBox()
+    const cy = mid.y + mid.height / 2
+    await page.mouse.move(t.x + 200, t.y + 10)
+    await page.mouse.down()
+    await page.mouse.move(t.x + 200, cy - 60, { steps: 4 })
+    await page.mouse.move(t.x + 200, cy + 4, { steps: 2 })
+    await page.mouse.up()
+    const guide = page.getByRole('slider', { name: 'Horizontal guide' })
+    check((await guide.getAttribute('aria-valuetext')) === 'Center', `a guide dragged out of the top ruler snaps to the center (${await guide.getAttribute('aria-valuetext')})`)
+    await guide.focus()
+    await page.keyboard.press('Shift+ArrowDown')
+    check((await guide.getAttribute('aria-valuetext')) === 'Y 330', `Shift ↓ moves the guide 10 px (${await guide.getAttribute('aria-valuetext')})`)
+    const g = await guide.boundingBox()
+    await page.mouse.move(t.x + 300, g.y + g.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(t.x + 300, t.y + 6, { steps: 4 })
+    await page.mouse.up()
+    check((await page.locator('[data-guide-id]').count()) === 0, 'dropping a guide on its ruler removes it')
+    // The Rulers dropdown: hide the guides, clear them, and read the rulers in inches at the export size (640 px = 6.67 in).
+    await page.locator('[data-ruler="top"]').focus()
+    await page.keyboard.press('Enter')
+    check((await page.locator('[data-guide-id]').count()) === 1, 'Enter on a ruler adds a guide (for the checks below)')
+    await rulerMenu(page, 'Show guides')
+    check((await page.locator('[data-guide-id]').count()) === 0 && (await page.locator('[data-guides]').getAttribute('data-guides')) === '1', 'Show guides, unticked, hides the guides and keeps them')
+    await rulerMenu(page, 'Show guides')
+    check((await page.locator('[data-guide-id]').count()) === 1, 'and ticked again shows them')
+    await rulerMenu(page, 'Clear guides')
+    check((await page.locator('[data-guides]').getAttribute('data-guides')) === '0', 'Clear guides removes them')
+    const numbers = async () => (await top.locator('text').allTextContents()).map(Number)
+    const pxMax = Math.max(...(await numbers()))
+    await rulerMenu(page, 'Inches')
+    const inMax = Math.max(...(await numbers()))
+    check(pxMax >= 400 && inMax > 3 && inMax < 12, `the rulers read in inches at the export size (up to ${pxMax} in pixels, ${inMax} in inches)`)
+    await rulerMenu(page, 'Pixels')
+    await rulerMenu(page, 'Show rulers')
+    check((await top.count()) === 0, 'Show rulers, unticked, hides the rulers again')
   }
-  await page.mouse.move(cx, cy)
-  const before = await fracAt()
-  const s0 = await scale()
-  await page.mouse.wheel(0, 10) // plain scroll: no zoom
-  check((await scale()) === s0, 'plain scrolling over the canvas does not zoom')
-  await page.keyboard.down('Control')
-  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -40)
-  await page.keyboard.up('Control')
-  await page.waitForTimeout(100)
-  const after = await fracAt()
-  const drift = Math.max(Math.abs(after[0] - before[0]), Math.abs(after[1] - before[1])) * 100
-  const s1 = await scale()
-  check(s1 > s0 * 2, `ctrl+wheel (trackpad pinch) zooms in (${Math.round(s0 * 100)}% → ${Math.round(s1 * 100)}%)`)
-  check(drift < 0.5, `the point under the cursor stays put (${drift.toFixed(2)}% drift)`)
-  await shot(page, '04b-zoomed')
 
-  // Keyboard: Ctrl+- steps out, Ctrl+0 fits, with the pointer over the canvas.
-  await page.keyboard.press('Control+Minus')
-  check((await scale()) < s1, 'Ctrl+− zooms out')
-  await page.keyboard.press('Control+0')
-  check((await page.getByRole('button', { name: 'Fit' }).getAttribute('aria-pressed')) === 'true', 'Ctrl+0 returns to fit')
-}
-
-// ---- Editor: overlays, node drag, undo/redo, mirror ------------------------
-await editorChecks(page, 'sample', '05')
-
-// Opening another image clears history, so the prompt must not promise Undo.
-await page.locator('input[type=file]').setInputFiles({ name: 'other.png', mimeType: 'image/png', buffer: await page.screenshot() })
-const prompt = await page.getByRole('alertdialog').innerText()
-check(!/\bundo\b/i.test(prompt) && /can.t be undone/i.test(prompt), `opening an image after edits warns it can't be undone`)
-await page.getByRole('button', { name: 'Keep editing' }).click()
-check((await page.locator('[data-file-menu] .truncate').first().innerText()) === 'sample-badge', 'Keep editing keeps the current image')
-
-// A colour changed while a discard prompt is open survives confirming it.
-await setMode(page, 'Trace')
-await retrace(page, async () => {
-  await page.getByRole('radio', { name: /^Logo/ }).click()
-  await page.getByRole('alertdialog').waitFor()
+  // The view: Split to compare, then Vector once editing starts, unless you chose.
+  const viewIs = async (name) => (await page.locator('[data-pick="View"]').getAttribute('data-value')) === name.toLowerCase()
+  check(await viewIs('Split'), 'a new image opens on Split')
+  // The workspace shell (#198): modes above the canvas, Edit's tools in a rail beside it.
+  const modes = (await page.locator('[data-pick="Mode"]').getAttribute('data-items')).split(' ')
+  check(modes.join() === 'clean,trace,edit,sticker', `the Mode dropdown offers Clean up, Trace, Edit and Sticker & Cut (${modes.join(', ')})`)
+  check((await page.locator('[data-rail]').getByRole('radio').allInnerTexts()).join() === 'Move,Zoom,Eyedropper' && (await page.locator('[data-rail] [data-fill-swatch]').count()) === 1, 'Trace has the rail too: Move, Zoom and Eyedropper, then the swatch')
+  const stageBox = async () => JSON.stringify(await page.locator('[data-stage]').boundingBox())
+  const traceStage = await stageBox()
   await setMode(page, 'Edit')
+  check((await stageBox()) === traceStage, `the canvas keeps its place and size in Edit: the tool rail is docked in every mode (${traceStage} vs ${await stageBox()})`)
+  check(await viewIs('Vector'), 'starting to edit switches to Vector, hiding the original')
+  const rail = page.locator('[data-rail]')
+  {
+    const r = await rail.boundingBox()
+    const st = await page.locator('[data-stage]').boundingBox()
+    check(r && st && Math.abs(st.x - (r.x + r.width)) < 1, `the canvas starts where the docked rail ends (${r && r.x + r.width} vs ${st && st.x})`)
+  }
+  check((await rail.getByRole('radio').count()) === 9 && (await rail.getByRole('button', { name: 'Undo' }).count()) === 0, 'Edit mode shows the tool rail: Select, Node select, Mirror, Fill, Gradient, Pen, Shape, Eraser and Knife')
+  {
+    // The rail shows icons, or icons with names; the tools keep their names either way.
+    const slim = (await rail.boundingBox()).width
+    await rail.getByRole('button', { name: 'Show tool names' }).click()
+    const named = (await rail.boundingBox()).width
+    check(slim < 60 && named > 150 && (await rail.getByRole('radio', { name: 'Select', exact: true }).count()) === 1, `Show tool names widens the rail (${slim} -> ${named} px)`)
+    await rail.getByRole('button', { name: 'Icons only' }).click()
+    check((await rail.boundingBox()).width === slim, 'Icons only folds it again')
+  }
+  // The mode bar: the modes, then Split/Difference/Vector, then Undo and Redo.
+  const modeBar = page.locator('[data-workspace]')
+  check((await modeBar.locator('[data-pick="View"]').count()) === 1 && (await modeBar.getByRole('group', { name: 'History' }).getByRole('button', { name: 'Undo' }).count()) === 1, 'the header holds the View dropdown and Undo and Redo')
+  await rail.getByRole('radio', { name: 'Node select' }).click()
+  check((await page.locator('#panel-edit h2').first().innerText()) === 'Node select', 'the panel follows the rail’s tool')
+  // Leaving Edit puts its tools away: back on Select, nothing selected, so Delete can't act unseen.
+  await page.keyboard.press(`${MOD}+a`)
+  const shapesBefore = await page.locator('path[data-path-id]').count()
+  check((await page.locator('[data-selection-box]').count()) > 0, 'a selection in Edit mode (for the check below)')
+  await setMode(page, 'Trace')
+  check((await page.locator('[data-rail]').getByRole('radio', { name: 'Select', exact: true }).count()) === 0 && (await page.locator('[data-selection-box]').count()) === 0, 'leaving Edit puts its tools away and clears the selection')
+  await page.keyboard.press('Delete')
+  check((await page.locator('path[data-path-id]').count()) === shapesBefore, 'Delete in Trace mode removes nothing')
+  await setMode(page, 'Edit')
+  check((await rail.getByRole('radio', { name: 'Select', exact: true }).getAttribute('aria-checked')) === 'true', 'coming back to Edit starts on Select')
+  await setView(page, 'Split')
+  await setMode(page, 'Trace')
+  await setMode(page, 'Edit')
+  check(await viewIs('Split'), 'a view picked afterwards sticks')
+  await setMode(page, 'Trace')
+
+  for (const mode of ['Difference', 'Vector']) {
+    await setView(page, mode)
+    await shot(page, `03-${mode.toLowerCase()}`)
+  }
+  await setView(page, 'Split')
+
+  // Preset change re-traces.
+  await retrace(page, () => page.getByRole('radio', { name: /Line art/ }).click())
+  check((await page.locator(INKS).count()) === 1, 'line art traces to a single ink')
+  await retrace(page, () => page.getByRole('radio', { name: /Pixel art/ }).click())
+  {
+    // Pixel art goes through Inlay's staircase: every coordinate a whole pixel, only straight lines.
+    const ds = await page.locator(VECTOR).evaluateAll((els) => els.map((e) => e.getAttribute('d')))
+    const fractional = ds.join(' ').match(/\d+\.\d+/g) ?? []
+    check(ds.length > 3 && fractional.length === 0 && !ds.some((d) => /[CQSA]/i.test(d)), `pixel art is drawn on whole pixels with straight lines (${ds.length} paths)`)
+  }
+  await retrace(page, () => page.getByRole('radio', { name: /^Poster/ }).click())
+  {
+    // Poster is Inlay too (#53): a quantized palette, stacked by default (cut out loses accuracy on photos); Cut out re-traces with holes cut.
+    const stacked = await page.locator(VECTOR).count()
+    check(stacked > 3, `Poster traces with Inlay, no WebAssembly (${stacked} paths)`)
+    await openRow(page, 'adjust')
+    const shapes = page.getByRole('radiogroup', { name: 'Shapes' })
+    check((await shapes.getByRole('radio', { name: 'Stacked' }).getAttribute('aria-checked')) === 'true', 'Poster stacks shapes by default')
+    await retrace(page, () => shapes.getByRole('radio', { name: 'Cut out' }).click())
+    const subpaths = await page.locator(VECTOR).evaluateAll((els) => els.reduce((n, e) => n + (e.getAttribute('d').match(/M/g) ?? []).length, 0))
+    check(subpaths > stacked, `Cut out gives shapes with holes (${subpaths} subpaths in ${await page.locator(VECTOR).count()} paths)`)
+    await openRow(page, 'type')
+  }
+  await retrace(page, () => page.getByRole('radio', { name: /^Logo/ }).click())
+
+  // ---- Colours: replace and remove ------------------------------------------
+  await setMode(page, 'Edit')
+  const firstInk = page.locator(INKS).first()
+  const bgHex = await firstInk.getAttribute('data-ink')
   await openRow(page, 'colors')
-  await page.locator(INKS).nth(1).locator('input[type=color]').fill('#00ff7f')
-  await page.getByRole('button', { name: 'Discard edits and re-trace' }).click()
-})
-check((await page.locator(`${VECTOR}[fill="#00ff7f"]`).count()) > 0, 'a color changed while the prompt was open survives confirming it')
-check((await page.locator('[data-edited]').count()) === 0, 'confirming re-attaches the drawing to the trace')
+  await page.locator(INKS).nth(1).locator('input[type=color]').fill('#123456')
+  check((await page.locator(`${VECTOR}[fill="#123456"]`).count()) > 0, 'replacing a color updates the preview')
+  await firstInk.getByRole('button', { name: /^Remove/ }).click()
+  await page.getByText('Restore all').waitFor()
+  check((await page.locator(`${VECTOR}[fill="${bgHex}"]`).count()) === 0, `removing ${bgHex} drops its shapes`)
+  await shot(page, '04-colours-edited')
+
+  // Export.
+  await page.getByText(/Traced in [\d,]+ ms$/).waitFor() // optimised numbers are in
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download SVG' }).click()])
+  const svg = readFileSync(await download.path(), 'utf8')
+  check(download.suggestedFilename() === 'sample-badge.svg', `download named ${download.suggestedFilename()}`)
+  check(/<svg[^>]*viewBox="0 0 640 640"/.test(svg), 'exported SVG has a viewBox')
+  check(svg.includes('#123456'), 'export carries the replaced color')
+  const corner = await alphaAt(page, svg, 2, 2)
+  check(corner === 0, `removed background exports as transparent (corner alpha ${corner})`)
+  const sizeShown = await page.locator('[data-stat="size"]').innerText()
+  console.log(`         exported ${svg.length.toLocaleString()} bytes, panel shows ${sizeShown}`)
+
+  await openRow(page, 'export')
+  const [zip] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download layers' }).click()])
+  check(zip.suggestedFilename() === 'sample-badge-layers.zip', 'layers download is a zip')
+  await closeExport(page)
+
+  // ---- Background: behind everything, shows where a colour was removed ---------
+  await openRow(page, 'colors')
+  await page.getByRole('button', { name: 'Add background' }).click()
+  await page.getByLabel('Background color').fill('#ff00ff')
+  check((await page.locator('svg[aria-label="Traced SVG"] rect[data-background]').getAttribute('fill')) === '#ff00ff', 'background shows in the preview')
+  await setView(page, 'Vector')
+  await shot(page, '04c-background')
+  const withBg = await exportSvg(page)
+  // SVGO may write the rect as a path and shorten the colour; either way it comes first.
+  check(/<svg[^>]*>\s*<(rect|path)[^>]*fill="#(ff00ff|f0f)"/.test(withBg), 'background exports as the first element')
+  check((await alphaAt(page, withBg, 2, 2)) === 255, 'the removed color now shows the background')
+  await page.keyboard.press('Control+z')
+  check((await page.locator('svg[aria-label="Traced SVG"] rect[data-background]').getAttribute('fill')) === '#ffffff', 'Undo reverts the color first')
+  await page.keyboard.press('Control+z')
+  await page.getByRole('button', { name: 'Add background' }).waitFor()
+  check((await page.locator('rect[data-background]').count()) === 0, 'then takes the background away')
+
+  // ---- Eyedropper and merge ------------------------------------------------------
+  {
+    const hexOf = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+    const apart = (a, b) => Math.max(...hexOf(a).map((v, i) => Math.abs(v - hexOf(b)[i])))
+    // Pick, for ink 3, the colour under the middle of an ink-4 shape.
+    const target = page.locator(INKS).nth(2)
+    const targetHex = await target.getAttribute('data-ink')
+    const sourceHex = await page.locator(INKS).nth(3).getAttribute('data-ink')
+    const sourceId = await page.locator(`${VECTOR}[fill="${sourceHex}"]`).first().evaluate((el) => {
+      const i = [...el.parentNode.querySelectorAll('path')].indexOf(el)
+      return document.querySelectorAll('path[data-path-id]')[i].dataset.pathId
+    })
+    const spot = await pointOn(page, sourceId)
+    await target.getByRole('button', { name: /Pick a color/ }).click()
+    await page.locator('[data-picking]').waitFor()
+    await page.keyboard.press('Escape')
+    check((await page.locator('[data-picking]').count()) === 0, 'Esc puts the eyedropper away')
+    // From the keyboard (#223): arm it, Tab to the image, Esc; focus goes back to the pipette, not the page.
+    const pipette = target.getByRole('button', { name: /Pick a color/ })
+    await pipette.focus()
+    await page.keyboard.press('Enter')
+    await page.locator('[data-picker]').focus()
+    await page.keyboard.press('Escape')
+    check(await pipette.evaluate((el) => el === document.activeElement), 'putting the eyedropper away from the image hands focus back to its button')
+    await target.getByRole('button', { name: /Pick a color/ }).click()
+    await page.mouse.click(spot.x, spot.y)
+    const shown = (await target.locator('.font-mono').first().innerText()).trim()
+    check(shown !== targetHex && apart(shown, sourceHex) <= 24, `the eyedropper picks from the original: ${targetHex} → ${shown} (the ${sourceHex} area)`)
+    await page.keyboard.press('Control+z')
+    check((await target.locator('.font-mono').first().innerText()).trim() === targetHex, 'one Undo takes the picked color back')
+
+    // Merge ink 4 into ink 3: one fewer colour, listed as merged, and Unmerge brings it back.
+    const before = await page.locator(INKS).count()
+    await retrace(page, async () => {
+      await page.locator(INKS).nth(3).getByRole('button', { name: /^Merge/ }).click()
+      await page.getByRole('button', { name: `Merge into ${targetHex}` }).click()
+    })
+    const after = await page.locator(INKS).count()
+    check(after === before - 1 && (await page.locator(`[data-merged="${sourceHex}"]`).count()) === 1, `merging re-traces with one color fewer (${before} → ${after})`)
+    check((await page.locator(`${VECTOR}[fill="${sourceHex}"]`).count()) === 0, 'and no shape keeps the merged color')
+    await shot(page, '04f-merged')
+    await retrace(page, () => page.getByRole('button', { name: `Unmerge ${sourceHex}` }).click())
+    check((await page.locator(INKS).count()) === before, 'Unmerge brings the color back')
+  }
+  await setView(page, 'Split')
+
+  // ---- Export size and formats ------------------------------------------------------
+  {
+    await openRow(page, 'export')
+    await shot(page, '04g-export-options')
+    await page.getByLabel('Export unit').selectOption('mm')
+    const w = page.getByLabel('Export width')
+    const h = page.getByLabel('Export height')
+    check(Math.abs(Number(await w.inputValue()) - (640 * 25.4) / 96) < 0.02, `switching to mm converts the size (${await w.inputValue()} mm for 640 px)`)
+    await w.fill('100')
+    check(Number(await h.inputValue()) === 100, 'height follows the drawing’s proportions (100 × 100 mm)')
+    const svgMm = await exportSvg(page)
+    check(/^<svg[^>]* width="100mm" height="100mm"/.test(svgMm) && /viewBox="0 0 640 640"/.test(svgMm), 'the SVG opens at 100 mm and keeps its viewBox')
+    const grab = async (name) => {
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name, exact: true }).click()])
+      const buf = readFileSync(await dl.path())
+      if (shots) writeFileSync(join(shots, dl.suggestedFilename()), buf)
+      return { buf, name: dl.suggestedFilename() }
+    }
+    const pdf = await grab('Download PDF')
+    const pdfText = pdf.buf.toString('latin1')
+    const pt = Math.round(((100 * 72) / 25.4) * 1000) / 1000
+    check(pdf.name === 'sample-badge.pdf' && pdfText.startsWith('%PDF-1.4') && pdfText.includes(`/MediaBox [0 0 ${pt} ${pt}]`), `PDF downloads as a ${pt} pt page (100 mm)`)
+    const eps = await grab('Download EPS')
+    check(eps.name === 'sample-badge.eps' && eps.buf.toString().startsWith('%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 284 284'), 'EPS downloads with a 100 mm bounding box')
+    const dxf = await grab('Download DXF')
+    const dxfText = dxf.buf.toString()
+    check(dxf.name === 'sample-badge.dxf' && dxfText.includes('$ACADVER\n1\nAC1009') && dxfText.includes('$INSUNITS\n70\n4') && /\nLAYER\n2\nINK_[0-9A-F]{6}\n/.test(dxfText) && dxfText.trimEnd().endsWith('EOF'), 'DXF downloads in mm, one layer per color')
+    const cutSvg = await grab('Download SVG for laser cutting')
+    const cutText = cutSvg.buf.toString()
+    check(
+      cutSvg.name === 'sample-badge-cut.svg' && /^<svg[^>]* width="100mm" height="100mm"/.test(cutText) && cutText.includes('<g id="Cut" fill="none" stroke="#ff0000"') && !/fill="#/.test(cutText),
+      'the laser cut SVG is red hairlines with no fills, at 100 mm',
+    )
+    const cutDxf = await grab('Download DXF for laser cutting')
+    check(cutDxf.name === 'sample-badge-cut.dxf' && cutDxf.buf.toString().includes('\nLAYER\n2\nCUT\n70\n0\n62\n1\n') && !cutDxf.buf.toString().includes('INK_'), 'the laser cut DXF has a red CUT layer and no color layers')
+    await page.getByLabel('PNG resolution').selectOption('150')
+    const png = await grab(/^PNG/)
+    const dims = [png.buf.readUInt32BE(16), png.buf.readUInt32BE(20)]
+    check(png.buf.subarray(1, 4).toString() === 'PNG' && dims[0] === 591 && dims[1] === 591, `PNG renders at 150 dpi: ${dims.join(' × ')} px for 100 mm`)
+    await page.getByRole('button', { name: 'Reset to the traced size' }).click()
+    check((await w.inputValue()) === '640' && (await page.getByLabel('Export unit').inputValue()) === 'px', 'Reset goes back to the traced size')
+    await closeExport(page)
+  }
+
+  // ---- The session survives a reload ------------------------------------------------
+  {
+    // A change, then a reload straight away: the save that waits 600 ms for
+    // more changes is written as the page unloads (a quick reload lost it).
+    await setMode(page, 'Edit')
+    await openRow(page, 'colors')
+    await page.locator(INKS).nth(2).locator('input[type=color]').fill('#654321')
+    await page.reload()
+    await traced(page)
+    await fileMenu(page)
+    check((await page.locator('[data-session]').getAttribute('data-session')) === 'restored', 'a reload restores the session, and says so')
+    check((await page.locator('[data-file-menu] .truncate').first().innerText()) === 'sample-badge' && (await page.locator(`${VECTOR}[fill="#123456"]`).count()) > 0, 'with the same image and its color edits')
+    check((await page.locator(`${VECTOR}[fill="#654321"]`).count()) > 0, 'including a change made just before the reload')
+    await page.keyboard.press('Escape') // shut the image menu
+    await setView(page, 'Split')
+  }
+
+  // Keyboard: the split handle is a real slider.
+  const handle = page.getByRole('slider', { name: /Comparison split/ })
+  await handle.focus()
+  await page.keyboard.press('End')
+  check((await handle.getAttribute('aria-valuenow')) === '100', 'split handle responds to the keyboard')
+  await handle.blur()
+
+  // The shortcuts panel: ? opens it, Esc closes it.
+  await page.keyboard.press('Shift+Slash')
+  const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  await dialog.waitFor()
+  check((await dialog.locator('kbd').count()) > 15, `? opens the shortcuts panel (${await dialog.locator('kbd').count()} keys listed)`)
+  check((await dialog.locator('[data-shortcuts-mode]').evaluateAll((els) => els.map((e) => e.dataset.shortcutsMode))).join() === 'Clean up mode,Edit mode,Every mode', 'the shortcuts panel lists shortcuts per mode')
+  await shot(page, '04d-shortcuts')
+  await page.keyboard.press('Escape')
+  const closed = await dialog.waitFor({ state: 'hidden', timeout: 3000 }).then(() => true, () => false)
+  check(closed, 'Esc closes the shortcuts panel')
+
+  // Each preset's description shows in full under its name (side by side, they were cut off).
+  const cut = await page.getByRole('radiogroup', { name: 'Image type' }).locator('.field-hint').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))
+  check(cut.length === 0, `every preset's description fits (${cut.join(', ') || 'none cut off'})`)
+
+  // Inlay is free: the header has a tip button (tipjar) opening a menu of Ko-fi and the GitHub repo, each in a new tab, and nothing to sign in to or buy.
+  const tip = page.locator('header button.tipjar')
+  await tip.click()
+  const tipLinks = await page.locator('.tipjar-list a').evaluateAll((els) => els.map((a) => `${a.getAttribute('href')} ${a.getAttribute('target')}`))
+  check(
+    (await tip.innerText()).includes('Support') && tipLinks.join() === 'https://ko-fi.com/mtblck _blank,https://github.com/mtblck/inlaytrace _blank' && (await page.locator('.tipjar-list').isVisible()),
+    `the header's Support button opens Ko-fi and the GitHub repo, in new tabs (${tipLinks.join(', ')})`,
+  )
+  await page.keyboard.press('Escape')
+  check(apiRequests.length === 0, `the app never calls /api: no sign-in, credits or HD (${apiRequests.join(', ') || 'no calls'})`)
+
+  // Header icons: the keyboard opens the same panel; the tooltip shows on keyboard focus; sun/moon switches theme.
+  const kb = page.getByRole('button', { name: 'Keyboard shortcuts' })
+  await kb.click()
+  await dialog.waitFor()
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+  await kb.focus()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await page.waitForTimeout(400)
+  const tipOpacity = await kb.locator('span').evaluate((el) => getComputedStyle(el).opacity)
+  check(tipOpacity === '1', `the keyboard icon opens the panel, and its tooltip shows on keyboard focus (opacity ${tipOpacity})`)
+  await page.getByRole('button', { name: 'Use dark theme' }).click()
+  const themed = await page.evaluate(() => document.documentElement.dataset.theme)
+  await shot(page, '04e-dark-header')
+  await page.getByRole('button', { name: 'Use light theme' }).click()
+  check(themed === 'dark' && (await page.evaluate(() => document.documentElement.dataset.theme)) !== 'dark', 'the moon switches to dark, then the sun back to light')
+  await kb.blur()
+
+  // ---- Zoom ---------------------------------------------------------------------
+  {
+    const readout = () => page.locator('[data-zoom-readout]').innerText()
+    const scale = async () => Number(await page.locator('[data-zoom]').getAttribute('data-zoom'))
+    const fitPct = await readout()
+    check((await page.getByRole('button', { name: 'Fit' }).getAttribute('aria-pressed')) === 'true', `opens at fit (${fitPct})`)
+    await page.getByRole('button', { name: '100%' }).click()
+    check((await scale()) === 1 && (await readout()) === '100%', '100% shows one image pixel per screen pixel')
+    // + steps by √2, but stops at fit when a step would cross it.
+    const fit = Number(fitPct.replace('%', '')) / 100
+    await page.getByRole('button', { name: 'Zoom in' }).click()
+    const stepped = await scale()
+    const expected = fit > 1 && fit < Math.SQRT2 ? fit : Math.SQRT2
+    check(Math.abs(stepped - expected) < 0.01, `+ steps by √2, stopping at fit if it crosses it (100% → ${await readout()})`)
+    await page.getByRole('slider', { name: 'Zoom' }).fill('2')
+    check((await readout()) === '400%', `slider sets the zoom (${await readout()})`)
+    const sheetW = (await page.locator('[data-zoom] .checker').boundingBox()).width
+    check(Math.abs(sheetW - 640 * 4) <= 1, `sheet is drawn at 400% (${Math.round(sheetW)} px for a 640 px image)`)
+
+    // Wheel with Ctrl (what a trackpad pinch sends) zooms around the cursor.
+    await page.getByRole('button', { name: 'Fit' }).click()
+    const mat = await page.locator('[data-zoom]').boundingBox()
+    const cx = mat.x + mat.width * 0.3
+    const cy = mat.y + mat.height * 0.35
+    const fracAt = async () => {
+      const b = await page.locator('[data-zoom] .checker').boundingBox()
+      return [(cx - b.x) / b.width, (cy - b.y) / b.height]
+    }
+    await page.mouse.move(cx, cy)
+    const before = await fracAt()
+    const s0 = await scale()
+    await page.mouse.wheel(0, 10) // plain scroll: no zoom
+    check((await scale()) === s0, 'plain scrolling over the canvas does not zoom')
+    await page.keyboard.down('Control')
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -40)
+    await page.keyboard.up('Control')
+    await page.waitForTimeout(100)
+    const after = await fracAt()
+    const drift = Math.max(Math.abs(after[0] - before[0]), Math.abs(after[1] - before[1])) * 100
+    const s1 = await scale()
+    check(s1 > s0 * 2, `ctrl+wheel (trackpad pinch) zooms in (${Math.round(s0 * 100)}% → ${Math.round(s1 * 100)}%)`)
+    check(drift < 0.5, `the point under the cursor stays put (${drift.toFixed(2)}% drift)`)
+    await shot(page, '04b-zoomed')
+
+    // Keyboard: Ctrl+- steps out, Ctrl+0 fits, with the pointer over the canvas.
+    await page.keyboard.press('Control+Minus')
+    check((await scale()) < s1, 'Ctrl+− zooms out')
+    await page.keyboard.press('Control+0')
+    check((await page.getByRole('button', { name: 'Fit' }).getAttribute('aria-pressed')) === 'true', 'Ctrl+0 returns to fit')
+  }
+
+  // ---- Editor: overlays, node drag, undo/redo, mirror ------------------------
+  await editorChecks(page, 'sample', '05')
+
+  // Opening another image clears history, so the prompt must not promise Undo.
+  await page.locator('input[type=file]').setInputFiles({ name: 'other.png', mimeType: 'image/png', buffer: await page.screenshot() })
+  const prompt = await page.getByRole('alertdialog').innerText()
+  check(!/\bundo\b/i.test(prompt) && /can.t be undone/i.test(prompt), `opening an image after edits warns it can't be undone`)
+  await page.getByRole('button', { name: 'Keep editing' }).click()
+  check((await page.locator('[data-file-menu] .truncate').first().innerText()) === 'sample-badge', 'Keep editing keeps the current image')
+
+  // A colour changed while a discard prompt is open survives confirming it.
+  await setMode(page, 'Trace')
+  await retrace(page, async () => {
+    await page.getByRole('radio', { name: /^Logo/ }).click()
+    await page.getByRole('alertdialog').waitFor()
+    await setMode(page, 'Edit')
+    await openRow(page, 'colors')
+    await page.locator(INKS).nth(1).locator('input[type=color]').fill('#00ff7f')
+    await page.getByRole('button', { name: 'Discard edits and re-trace' }).click()
+  })
+  check((await page.locator(`${VECTOR}[fill="#00ff7f"]`).count()) > 0, 'a color changed while the prompt was open survives confirming it')
+  check((await page.locator('[data-edited]').count()) === 0, 'confirming re-attaches the drawing to the trace')
+}
 
 // ---- Optional real-world fixture ------------------------------------------
-if (process.env.FIXTURE) {
+if (runs('desktop') && process.env.FIXTURE) {
   // A fresh page, so the sample's edits don't trigger the discard prompt.
   const fx = await newPage({ width: 1440, height: 900 })
   await fx.goto(url)
@@ -1162,7 +1199,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Exact shapes: on by default for flat art, and can be turned off -------
-{
+if (runs('desktop')) {
   const ex = await newPage({ width: 1440, height: 900 })
   await ex.goto(url)
   await trySample(ex)
@@ -1181,7 +1218,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Gradients by themselves: Logo draws a shaded image's shades, until told not to -------
-{
+if (runs('desktop')) {
   const gr = await newPage({ width: 1440, height: 900 })
   // A shaded drawing as a PNG: the score's gradient fixture, pictured in the page.
   await gr.setContent(`<body style="margin:0">${readFileSync(new URL('./fixtures/gradients.svg', import.meta.url), 'utf8').replace('<svg ', '<svg width="640" height="640" ')}</body>`)
@@ -1202,7 +1239,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Sample picker: four images, each opening on the look that suits it --------
-{
+if (runs('phone')) {
   const sp = await newPage({ width: 1440, height: 900 })
   await sp.goto(url)
   await sp.getByRole('button', { name: 'Try a sample' }).click()
@@ -1228,7 +1265,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Groups and paint order ------------------------------------------------
-{
+if (runs('editor')) {
   const gp = await newPage({ width: 1440, height: 900 })
   await gp.goto(url)
   await trySample(gp)
@@ -1260,7 +1297,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Opening an SVG to edit ---------------------------------------------------
-{
+if (runs('editor')) {
   const sv = await newPage({ width: 1440, height: 900 })
   await sv.goto(url)
   const file = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
@@ -1288,7 +1325,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- An SVG with shapes outside its artboard, sized in inches -------------------------
-{
+if (runs('editor')) {
   const so = await newPage({ width: 1440, height: 900 })
   await so.goto(url)
   const file = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="2in" height="2in">
@@ -1324,7 +1361,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Fill tool (#193): colour in a traced line drawing ---------------------------------
-{
+if (runs('editor')) {
   const fp = await newPage({ width: 1440, height: 900 })
   await fp.goto(url)
   await fp.locator('input[type=file]').setInputFiles({ name: 'colouring.png', mimeType: 'image/png', buffer: Buffer.from(await fixturePng(fp, 'colouring.svg'), 'base64') })
@@ -1367,7 +1404,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Pen and Shape tools (#210): draw new shapes ----------------------------------------
-{
+if (runs('editor')) {
   const dp = await newPage({ width: 1440, height: 900 })
   await dp.goto(url)
   const file = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#eeeeee"/><rect x="20" y="20" width="40" height="40" fill="#113388"/></svg>'
@@ -1471,7 +1508,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Shared edges (#212): a node moved on an edge two shapes share moves in both ----------
-{
+if (runs('editor')) {
   const ep = await newPage({ width: 1440, height: 900 })
   await ep.goto(url)
   const file = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><path d="M20 20L100 20L100 100L20 100Z" fill="#cc3333"/><path d="M100 20L180 20L180 100L100 100Z" fill="#3333cc"/></svg>'
@@ -1506,7 +1543,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Separate areas: an SVG's compound path opens as a shape per area; Break apart splits one ----
-{
+if (runs('editor')) {
   const bp = await newPage({ width: 1440, height: 900 })
   await bp.goto(url)
   // One path, two squares far apart (as SVGO's mergePaths used to write a trace's same-colored neighbors).
@@ -1539,7 +1576,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Align, distribute and snap (#213) ------------------------------------------------
-{
+if (runs('editor')) {
   const al = await newPage({ width: 1440, height: 900 })
   await al.goto(url)
   const file = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><path d="M20 20L50 20L50 50L20 50Z" fill="#aa1111"/><path d="M80 40L110 40L110 70L80 70Z" fill="#11aa11"/><path d="M150 60L170 60L170 80L150 80Z" fill="#1111aa"/></svg>'
@@ -1601,7 +1638,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- The rail's rows: one open at a time, the tool row follows the tool, the page never grows ----------
-{
+if (runs('editor')) {
   const rp = await newPage({ width: 1280, height: 720 })
   await rp.goto(url)
   await trySample(rp)
@@ -1691,7 +1728,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Group by object (#195): an icon sheet comes apart into one group per icon ----------
-{
+if (runs('editor')) {
   const ob = await newPage({ width: 1440, height: 900 })
   await ob.goto(url)
   await ob.locator('input[type=file]').setInputFiles({ name: 'icons.png', mimeType: 'image/png', buffer: Buffer.from(await fixturePng(ob, 'icons.svg'), 'base64') })
@@ -1724,7 +1761,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Layers: an opened SVG keeps its layers, groups and names ----
-{
+if (runs('editor')) {
   const ly = await newPage({ width: 1440, height: 900 })
   await ly.goto(url)
   const r = (x, y, c) => `<rect x="${x}" y="${y}" width="30" height="30" fill="${c}"/>`
@@ -1758,7 +1795,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Gradient tool: add one, draw its line, add a stop, go radial ----
-{
+if (runs('editor')) {
   const gp = await newPage({ width: 1440, height: 900 })
   await gp.goto(url)
   const file = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#eeeeee"/><rect id="Card" x="40" y="40" width="120" height="120" fill="#203b4e"/></svg>`
@@ -1815,7 +1852,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Shapes list, hide and lock, fill and stroke (#209), on a 2,500-shape drawing ----
-{
+if (runs('editor')) {
   const sp = await newPage({ width: 1440, height: 900 })
   await sp.goto(url)
   // A pale background, then a 50 × 50 grid of small squares in two colours.
@@ -1908,7 +1945,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Soft shading as gradients -------------------------------------------------
-{
+if (runs('desktop')) {
   const gr = await newPage({ width: 1440, height: 900 })
   await gr.goto(url)
   await gr.locator('input[type=file]').setInputFiles({ name: 'shaded.png', mimeType: 'image/png', buffer: Buffer.from(await fixturePng(gr, 'shaded.svg'), 'base64') })
@@ -1928,7 +1965,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- A photo gets the Poster suggestion -----------------------------------------
-{
+if (runs('site')) {
   const ph = await newPage({ width: 1440, height: 900 })
   await ph.goto(url)
   await ph.locator('input[type=file]').setInputFiles({ name: 'emblem.png', mimeType: 'image/png', buffer: Buffer.from(await fixturePng(ph, 'emblem.svg'), 'base64') })
@@ -1945,7 +1982,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Batch: several images, one zip --------------------------------------------
-{
+if (runs('site')) {
   const bt = await newPage({ width: 1440, height: 900 })
   await bt.goto(url)
   const a = Buffer.from(await fixturePng(bt, 'emblem.svg'), 'base64')
@@ -1971,7 +2008,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Guided trace: a look by eye, tidy up, a sticker --------------------------------
-{
+if (runs('guide')) {
   const gd = await newPage({ width: 1440, height: 900 })
   const guideUrl = new URL(url)
   guideUrl.searchParams.set('guide', '')
@@ -2071,7 +2108,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Target size: search the settings for a file that fits -------------------
-{
+if (runs('guide')) {
   const ts = await newPage({ width: 1440, height: 900 })
   await ts.goto(url)
   await trySample(ts)
@@ -2099,7 +2136,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Symmetry: detected, offered, enforced ---------------------------------
-{
+if (runs('guide')) {
   const sym = await newPage({ width: 1440, height: 900 })
   await sym.goto(url)
   const png = (file) => fixturePng(sym, file)
@@ -2143,7 +2180,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Centerline: single strokes ----------------------------------------------
-{
+if (runs('site')) {
   const cl = await newPage({ width: 1440, height: 900 })
   await cl.goto(url)
   await cl.locator('input[type=file]').setInputFiles({ name: 'drawing.png', mimeType: 'image/png', buffer: Buffer.from(await fixturePng(cl, 'strokes.svg'), 'base64') })
@@ -2170,7 +2207,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- AI preparation: background removal and upscaling, in the browser -------
-{
+if (runs('editor')) {
   const ai = await newPage({ width: 1440, height: 900 })
   const requests = []
   ai.on('request', (r) => requests.push(new URL(r.url())))
@@ -2269,7 +2306,7 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Installable, and works offline -----------------------------------------
-{
+if (runs('phone')) {
   const off = await newPage({ width: 1280, height: 800 })
   await off.goto(url)
   const manifestHref = await off.locator('link[rel="manifest"]').getAttribute('href')
@@ -2287,174 +2324,176 @@ if (process.env.FIXTURE) {
 }
 
 // ---- Dark theme and mobile ------------------------------------------------
-const dark = await newPage({ width: 1440, height: 900 }, 'dark')
-await dark.goto(url)
-check((await dark.evaluate(() => document.documentElement.dataset.theme)) === 'dark', 'dark preference applied before paint')
-await trySample(dark)
-await traced(dark)
-await shot(dark, '08-dark')
-// Start over forgets the session: empty now, and still empty after a reload.
-await dark.waitForTimeout(800)
-await dark.reload()
-await traced(dark)
-await fileMenu(dark)
-check((await dark.locator('[data-session]').getAttribute('data-session')) === 'restored', 'the restored note shows after a reload')
-await dark.getByRole('button', { name: 'Start over' }).click() // the image menu is open from the check above
-check((await dark.getByRole('alertdialog').innerText()).includes('can’t be undone'), 'Start over asks first')
-await dark.getByRole('alertdialog').getByRole('button', { name: 'Start over' }).click()
-await dark.getByRole('button', { name: 'Try a sample' }).waitFor()
-await dark.reload()
-// Long enough for a restore to have landed, if there were anything to restore.
-await dark.waitForTimeout(2500)
-check((await dark.getByRole('button', { name: 'Try a sample' }).count()) === 1, 'Start over clears the saved session: a reload stays empty')
-// A file opened while a restore is still loading wins over the restore.
-await trySample(dark)
-await traced(dark)
-await dark.waitForTimeout(800)
-await dark.reload()
-await dark.locator('input[type=file]').setInputFiles({ name: 'dropped.png', mimeType: 'image/png', buffer: await dark.screenshot({ clip: { x: 0, y: 0, width: 200, height: 120 } }) })
-await traced(dark)
-await dark.waitForTimeout(1500)
-check((await dark.locator('[data-file-menu] .truncate').first().innerText()) === 'dropped', `an image opened during a restore isn't replaced by it (${await dark.locator('[data-file-menu] .truncate').first().innerText()})`)
+if (runs('phone')) {
+  const dark = await newPage({ width: 1440, height: 900 }, 'dark')
+  await dark.goto(url)
+  check((await dark.evaluate(() => document.documentElement.dataset.theme)) === 'dark', 'dark preference applied before paint')
+  await trySample(dark)
+  await traced(dark)
+  await shot(dark, '08-dark')
+  // Start over forgets the session: empty now, and still empty after a reload.
+  await dark.waitForTimeout(800)
+  await dark.reload()
+  await traced(dark)
+  await fileMenu(dark)
+  check((await dark.locator('[data-session]').getAttribute('data-session')) === 'restored', 'the restored note shows after a reload')
+  await dark.getByRole('button', { name: 'Start over' }).click() // the image menu is open from the check above
+  check((await dark.getByRole('alertdialog').innerText()).includes('can’t be undone'), 'Start over asks first')
+  await dark.getByRole('alertdialog').getByRole('button', { name: 'Start over' }).click()
+  await dark.getByRole('button', { name: 'Try a sample' }).waitFor()
+  await dark.reload()
+  // Long enough for a restore to have landed, if there were anything to restore.
+  await dark.waitForTimeout(2500)
+  check((await dark.getByRole('button', { name: 'Try a sample' }).count()) === 1, 'Start over clears the saved session: a reload stays empty')
+  // A file opened while a restore is still loading wins over the restore.
+  await trySample(dark)
+  await traced(dark)
+  await dark.waitForTimeout(800)
+  await dark.reload()
+  await dark.locator('input[type=file]').setInputFiles({ name: 'dropped.png', mimeType: 'image/png', buffer: await dark.screenshot({ clip: { x: 0, y: 0, width: 200, height: 120 } }) })
+  await traced(dark)
+  await dark.waitForTimeout(1500)
+  check((await dark.locator('[data-file-menu] .truncate').first().innerText()) === 'dropped', `an image opened during a restore isn't replaced by it (${await dark.locator('[data-file-menu] .truncate').first().innerText()})`)
 
-const mobile = await newPage({ width: 390, height: 844 })
-await mobile.goto(url)
-await trySample(mobile)
-await traced(mobile)
-const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-check(overflow <= 0, `no horizontal scroll on a phone (${overflow}px)`)
-await shot(mobile, '09-mobile')
-// The phone's dock: Trace's panel one part at a time, and the Modes button for the others.
-const dock = mobile.locator('[data-dock]')
-check(await dock.isVisible(), 'a phone has the dock at the foot of the screen')
-check((await mobile.locator('[data-workspace]').isHidden()) && (await mobile.locator('[data-rail]').count()) === 0, 'and no mode tabs or tool rail above the canvas')
-check(await mobile.getByRole('radiogroup', { name: 'Image type' }).isVisible(), 'Trace opens on Type')
-check(await mobile.locator('[data-section="adjust"]').isHidden(), 'with Adjust put away')
-await dock.locator('[data-dock-slot=tune]').click()
-check((await mobile.locator('[data-section="adjust"]').isVisible()) && (await mobile.getByRole('radiogroup', { name: 'Image type' }).isHidden()), 'Tune shows Adjust instead')
-const canvasTop = (await mobile.locator('main > div').first().boundingBox()).y
-await mobile.locator('aside').evaluate((a) => a.scrollTo({ top: 400 }))
-check((await mobile.locator('main > div').first().boundingBox()).y === canvasTop, 'the canvas stays put while the panel scrolls')
-check(await mobile.getByRole('button', { name: 'Download SVG' }).isVisible(), 'Download stays in reach')
-check((await mobile.locator('[data-mode-button]').innerText()).trim() === 'Modes', 'the dock’s middle slot is labeled Modes')
-await mobile.locator('[data-mode-button]').click()
-{
-  const tops = await mobile.locator('[data-mode-picker] [role=menuitemradio]').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
-  check(tops.length >= 2 && new Set(tops).size === 1, `the modes sit in one row (${tops.join()})`)
-}
-await mobile.getByRole('menuitemradio', { name: /Trace/ }).click()
-// The panel's grip: dragged down, the panel tucks away under the canvas, leaving the view row and Download.
-{
-  const grip = await mobile.locator('[data-panel-handle]').boundingBox()
-  const tall = (await mobile.locator('main > div').first().boundingBox()).height
-  await mobile.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
-  await mobile.mouse.down()
-  await mobile.mouse.move(grip.x + grip.width / 2, grip.y + 200, { steps: 6 })
-  await mobile.mouse.up()
-  check((await mobile.locator('aside').getAttribute('data-panel')) === 'gone', 'dragging the panel’s grip down tucks the panel away')
+  const mobile = await newPage({ width: 390, height: 844 })
+  await mobile.goto(url)
+  await trySample(mobile)
+  await traced(mobile)
+  const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  check(overflow <= 0, `no horizontal scroll on a phone (${overflow}px)`)
+  await shot(mobile, '09-mobile')
+  // The phone's dock: Trace's panel one part at a time, and the Modes button for the others.
+  const dock = mobile.locator('[data-dock]')
+  check(await dock.isVisible(), 'a phone has the dock at the foot of the screen')
+  check((await mobile.locator('[data-workspace]').isHidden()) && (await mobile.locator('[data-rail]').count()) === 0, 'and no mode tabs or tool rail above the canvas')
+  check(await mobile.getByRole('radiogroup', { name: 'Image type' }).isVisible(), 'Trace opens on Type')
+  check(await mobile.locator('[data-section="adjust"]').isHidden(), 'with Adjust put away')
+  await dock.locator('[data-dock-slot=tune]').click()
+  check((await mobile.locator('[data-section="adjust"]').isVisible()) && (await mobile.getByRole('radiogroup', { name: 'Image type' }).isHidden()), 'Tune shows Adjust instead')
+  const canvasTop = (await mobile.locator('main > div').first().boundingBox()).y
+  await mobile.locator('aside').evaluate((a) => a.scrollTo({ top: 400 }))
+  check((await mobile.locator('main > div').first().boundingBox()).y === canvasTop, 'the canvas stays put while the panel scrolls')
+  check(await mobile.getByRole('button', { name: 'Download SVG' }).isVisible(), 'Download stays in reach')
+  check((await mobile.locator('[data-mode-button]').innerText()).trim() === 'Modes', 'the dock’s middle slot is labeled Modes')
+  await mobile.locator('[data-mode-button]').click()
+  {
+    const tops = await mobile.locator('[data-mode-picker] [role=menuitemradio]').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+    check(tops.length >= 2 && new Set(tops).size === 1, `the modes sit in one row (${tops.join()})`)
+  }
+  await mobile.getByRole('menuitemradio', { name: /Trace/ }).click()
+  // The panel's grip: dragged down, the panel tucks away under the canvas, leaving the view row and Download.
+  {
+    const grip = await mobile.locator('[data-panel-handle]').boundingBox()
+    const tall = (await mobile.locator('main > div').first().boundingBox()).height
+    await mobile.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+    await mobile.mouse.down()
+    await mobile.mouse.move(grip.x + grip.width / 2, grip.y + 200, { steps: 6 })
+    await mobile.mouse.up()
+    check((await mobile.locator('aside').getAttribute('data-panel')) === 'gone', 'dragging the panel’s grip down tucks the panel away')
+    check(
+      (await mobile.locator('main > div').first().boundingBox()).height > tall + 150 &&
+        (await mobile.getByRole('button', { name: 'Download SVG' }).isVisible()) &&
+        (await mobile.getByRole('radio', { name: 'Vector' }).isVisible()) &&
+        (await mobile.getByRole('radiogroup', { name: 'Image type' }).isHidden()),
+      'the canvas takes the room, with the view row and Download still showing',
+    )
+    await shot(mobile, '09-mobile-tucked')
+    await dock.locator('[data-dock-slot=type]').click()
+    check((await mobile.locator('aside').getAttribute('data-panel')) === null && (await mobile.getByRole('radiogroup', { name: 'Image type' }).isVisible()), 'a dock button brings the panel back')
+  }
+  await mobile.locator('[data-mode-button]').click()
+  await mobile.getByRole('menuitemradio', { name: /Edit/ }).click()
+  check((await dock.getAttribute('data-dock')) === 'edit', 'the Modes button switches to Edit')
+  check((await dock.locator('[data-dock-slot]').allInnerTexts()).map((t) => t.trim()).join() === 'Select,Nodes,Combine,Draw', `Edit's dock has Select, Nodes, Combine and Draw (${(await dock.locator('[data-dock-slot]').allInnerTexts()).join()})`)
+  await dock.locator('[data-dock-slot=draw]').click()
+  check((await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio').allInnerTexts()).join() === 'Pen,Shape,Fill,Gradient,Eraser,Knife', 'tapping Draw lists its tools')
+  await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio', { name: 'Shape' }).click()
   check(
-    (await mobile.locator('main > div').first().boundingBox()).height > tall + 150 &&
-      (await mobile.getByRole('button', { name: 'Download SVG' }).isVisible()) &&
-      (await mobile.getByRole('radio', { name: 'Vector' }).isVisible()) &&
-      (await mobile.getByRole('radiogroup', { name: 'Image type' }).isHidden()),
-    'the canvas takes the room, with the view row and Download still showing',
+    (await mobile.locator('[data-dock-choice=shape]').getByRole('menuitemradio').allInnerTexts()).join() === 'Rectangle,Ellipse,Polygon,Line',
+    'picking Shape swaps the list for the shapes',
   )
-  await shot(mobile, '09-mobile-tucked')
-  await dock.locator('[data-dock-slot=type]').click()
-  check((await mobile.locator('aside').getAttribute('data-panel')) === null && (await mobile.getByRole('radiogroup', { name: 'Image type' }).isVisible()), 'a dock button brings the panel back')
-}
-await mobile.locator('[data-mode-button]').click()
-await mobile.getByRole('menuitemradio', { name: /Edit/ }).click()
-check((await dock.getAttribute('data-dock')) === 'edit', 'the Modes button switches to Edit')
-check((await dock.locator('[data-dock-slot]').allInnerTexts()).map((t) => t.trim()).join() === 'Select,Nodes,Combine,Draw', `Edit's dock has Select, Nodes, Combine and Draw (${(await dock.locator('[data-dock-slot]').allInnerTexts()).join()})`)
-await dock.locator('[data-dock-slot=draw]').click()
-check((await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio').allInnerTexts()).join() === 'Pen,Shape,Fill,Gradient,Eraser,Knife', 'tapping Draw lists its tools')
-await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio', { name: 'Shape' }).click()
-check(
-  (await mobile.locator('[data-dock-choice=shape]').getByRole('menuitemradio').allInnerTexts()).join() === 'Rectangle,Ellipse,Polygon,Line',
-  'picking Shape swaps the list for the shapes',
-)
-await mobile.getByRole('menuitemradio', { name: 'Polygon' }).click()
-check(
-  (await mobile.locator('[data-dock-list]').count()) === 0 &&
-    (await dock.locator('[data-dock-slot=draw]').innerText()).trim() === 'Draw' &&
-    (await dock.locator('[data-dock-slot=draw]').getAttribute('aria-pressed')) === 'true',
-  'picking a shape closes the list, and Draw keeps its name',
-)
-check(await mobile.locator('[data-tool-bar=shape]').getByLabel('Sides').isVisible(), 'the canvas’s tool bar shows the polygon’s sides')
-await mobile.locator('[data-tool-more]').click()
-await mobile.waitForTimeout(500)
-check(await mobile.getByRole('radiogroup', { name: 'Shape' }).isVisible(), 'and More opens the panel at the Shape tool’s settings')
-await shot(mobile, '10-mobile-edit')
+  await mobile.getByRole('menuitemradio', { name: 'Polygon' }).click()
+  check(
+    (await mobile.locator('[data-dock-list]').count()) === 0 &&
+      (await dock.locator('[data-dock-slot=draw]').innerText()).trim() === 'Draw' &&
+      (await dock.locator('[data-dock-slot=draw]').getAttribute('aria-pressed')) === 'true',
+    'picking a shape closes the list, and Draw keeps its name',
+  )
+  check(await mobile.locator('[data-tool-bar=shape]').getByLabel('Sides').isVisible(), 'the canvas’s tool bar shows the polygon’s sides')
+  await mobile.locator('[data-tool-more]').click()
+  await mobile.waitForTimeout(500)
+  check(await mobile.getByRole('radiogroup', { name: 'Shape' }).isVisible(), 'and More opens the panel at the Shape tool’s settings')
+  await shot(mobile, '10-mobile-edit')
 
-// Touch on the edit canvas: two fingers pinch to zoom and one slides to pan, and neither selects; a tap does.
-{
-  const tp = await newPage({ width: 390, height: 844 }, 'light', { hasTouch: true, isMobile: true })
-  await tp.goto(url)
-  await trySample(tp)
-  await traced(tp)
-  await tp.locator('[data-mode-button]').click()
-  await tp.getByRole('menuitemradio', { name: /Edit/ }).click()
-  const cdp = await tp.context().newCDPSession(tp)
-  const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) })
-  const selected = () => tp.evaluate(() => Number(document.querySelector('[data-selection-box]')?.getAttribute('data-selection-box') ?? 0))
-  const zoom = () => tp.evaluate(() => Number(document.querySelector('.mat').getAttribute('data-zoom')))
-  const r = await tp.locator('.mat').boundingBox()
-  const [cx, cy] = [r.x + r.width / 2, r.y + r.height / 2]
-  const z0 = await zoom()
-  await touch('touchStart', [[cx - 20, cy]])
-  await touch('touchStart', [[cx - 20, cy], [cx + 20, cy]])
-  for (let i = 1; i <= 8; i++) await touch('touchMove', [[cx - 20 - i * 8, cy], [cx + 20 + i * 8, cy]])
-  await touch('touchEnd', [])
-  await tp.waitForTimeout(200)
-  check((await zoom()) > z0 * 2 && (await selected()) === 0, `a pinch on the canvas zooms (${z0}× to ${await zoom()}×) and selects nothing`)
-  const scrolled = () => tp.locator('.mat').evaluate((m) => m.scrollLeft + m.scrollTop)
-  const s0 = await scrolled()
-  await touch('touchStart', [[cx, cy]])
-  for (let i = 1; i <= 6; i++) await touch('touchMove', [[cx - i * 10, cy - i * 6]])
-  await touch('touchEnd', [])
-  await tp.waitForTimeout(200)
-  check((await scrolled()) !== s0 && (await selected()) === 0, 'one finger sliding pans the canvas and selects nothing')
-  await touch('touchStart', [[cx, cy]])
-  await touch('touchEnd', [])
-  await tp.waitForTimeout(200)
-  check((await selected()) === 1, 'a tap selects the shape under it')
-  const undo = tp.getByRole('button', { name: 'Undo' }).first()
-  const undoOn = () => undo.isEnabled()
-  check(!(await undoOn()), 'and changes nothing')
-  // One finger sliding from the selected shape drags it.
-  await touch('touchStart', [[cx, cy]])
-  for (let i = 1; i <= 6; i++) await touch('touchMove', [[cx + i * 6, cy]])
-  await touch('touchEnd', [])
-  await tp.waitForTimeout(200)
-  check((await undoOn()) && (await selected()) === 1, 'one finger sliding from the selected shape moves it')
-  await undo.click()
-  await tp.waitForTimeout(200)
-  // Clear the selection with a tap where the first pinch landed's margin is, then touch and hold: the press goes through.
-  await touch('touchStart', [[r.x + 4, r.y + 4]])
-  await touch('touchEnd', [])
-  await tp.waitForTimeout(200)
-  const before = await selected()
-  await touch('touchStart', [[cx, cy]])
-  await tp.waitForTimeout(600)
-  for (let i = 1; i <= 6; i++) await touch('touchMove', [[cx + i * 6, cy + i * 3]])
-  await touch('touchEnd', [])
-  await tp.waitForTimeout(200)
-  check((await selected()) >= 1 && (await undoOn()), `touch and hold, then slide, works like a mouse drag: it picks up the shape and moves it (${before} → ${await selected()} selected)`)
-  // A cancelled touch mid-hold leaves nothing behind.
-  await undo.click()
-  await tp.waitForTimeout(200)
-  await touch('touchStart', [[cx, cy]])
-  await touch('touchCancel', [])
-  await tp.waitForTimeout(200)
-  check(!(await undoOn()), 'a cancelled touch changes nothing')
-  await tp.close()
+  // Touch on the edit canvas: two fingers pinch to zoom and one slides to pan, and neither selects; a tap does.
+  {
+    const tp = await newPage({ width: 390, height: 844 }, 'light', { hasTouch: true, isMobile: true })
+    await tp.goto(url)
+    await trySample(tp)
+    await traced(tp)
+    await tp.locator('[data-mode-button]').click()
+    await tp.getByRole('menuitemradio', { name: /Edit/ }).click()
+    const cdp = await tp.context().newCDPSession(tp)
+    const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) })
+    const selected = () => tp.evaluate(() => Number(document.querySelector('[data-selection-box]')?.getAttribute('data-selection-box') ?? 0))
+    const zoom = () => tp.evaluate(() => Number(document.querySelector('.mat').getAttribute('data-zoom')))
+    const r = await tp.locator('.mat').boundingBox()
+    const [cx, cy] = [r.x + r.width / 2, r.y + r.height / 2]
+    const z0 = await zoom()
+    await touch('touchStart', [[cx - 20, cy]])
+    await touch('touchStart', [[cx - 20, cy], [cx + 20, cy]])
+    for (let i = 1; i <= 8; i++) await touch('touchMove', [[cx - 20 - i * 8, cy], [cx + 20 + i * 8, cy]])
+    await touch('touchEnd', [])
+    await tp.waitForTimeout(200)
+    check((await zoom()) > z0 * 2 && (await selected()) === 0, `a pinch on the canvas zooms (${z0}× to ${await zoom()}×) and selects nothing`)
+    const scrolled = () => tp.locator('.mat').evaluate((m) => m.scrollLeft + m.scrollTop)
+    const s0 = await scrolled()
+    await touch('touchStart', [[cx, cy]])
+    for (let i = 1; i <= 6; i++) await touch('touchMove', [[cx - i * 10, cy - i * 6]])
+    await touch('touchEnd', [])
+    await tp.waitForTimeout(200)
+    check((await scrolled()) !== s0 && (await selected()) === 0, 'one finger sliding pans the canvas and selects nothing')
+    await touch('touchStart', [[cx, cy]])
+    await touch('touchEnd', [])
+    await tp.waitForTimeout(200)
+    check((await selected()) === 1, 'a tap selects the shape under it')
+    const undo = tp.getByRole('button', { name: 'Undo' }).first()
+    const undoOn = () => undo.isEnabled()
+    check(!(await undoOn()), 'and changes nothing')
+    // One finger sliding from the selected shape drags it.
+    await touch('touchStart', [[cx, cy]])
+    for (let i = 1; i <= 6; i++) await touch('touchMove', [[cx + i * 6, cy]])
+    await touch('touchEnd', [])
+    await tp.waitForTimeout(200)
+    check((await undoOn()) && (await selected()) === 1, 'one finger sliding from the selected shape moves it')
+    await undo.click()
+    await tp.waitForTimeout(200)
+    // Clear the selection with a tap where the first pinch landed's margin is, then touch and hold: the press goes through.
+    await touch('touchStart', [[r.x + 4, r.y + 4]])
+    await touch('touchEnd', [])
+    await tp.waitForTimeout(200)
+    const before = await selected()
+    await touch('touchStart', [[cx, cy]])
+    await tp.waitForTimeout(600)
+    for (let i = 1; i <= 6; i++) await touch('touchMove', [[cx + i * 6, cy + i * 3]])
+    await touch('touchEnd', [])
+    await tp.waitForTimeout(200)
+    check((await selected()) >= 1 && (await undoOn()), `touch and hold, then slide, works like a mouse drag: it picks up the shape and moves it (${before} → ${await selected()} selected)`)
+    // A cancelled touch mid-hold leaves nothing behind.
+    await undo.click()
+    await tp.waitForTimeout(200)
+    await touch('touchStart', [[cx, cy]])
+    await touch('touchCancel', [])
+    await tp.waitForTimeout(200)
+    check(!(await undoOn()), 'a cancelled touch changes nothing')
+    await tp.close()
+  }
 }
 
 // ---- The site: landing page and docs ----------------------------------------
 const siteOrigin = process.env.SITE ?? (new URL(url).hostname.endsWith('mattblack.space') ? null : new URL('/', url).href)
 // ---- Clean up (#199, #200, #203): edit the image, then trace it --------------
-{
+if (runs('phone')) {
   const cp = await newPage({ width: 1280, height: 860 })
   await cp.goto(url)
   await trySample(cp)
@@ -2663,7 +2702,7 @@ const siteOrigin = process.env.SITE ?? (new URL(url).hostname.endsWith('mattblac
   await pp.close()
 }
 
-if (siteOrigin) {
+if (runs('site') && siteOrigin) {
   console.log(`\n  site ${siteOrigin}\n`)
   const landing = await newPage({ width: 1440, height: 900 })
   const res = await landing.goto(siteOrigin)
@@ -2828,7 +2867,7 @@ await browser.close()
 
 const unexpected = failures.filter((f) => f.startsWith('console') || f.startsWith('pageerror'))
 for (const f of unexpected) console.log(`  FAIL  ${f}`)
-console.log(failures.length ? `\n  ${failures.length} problem(s).\n` : '\n  All checks passed.\n')
+console.log(failures.length ? `\n  ${failures.length} problem(s) in ${PART}.\n` : `\n  ${PART}: all checks passed.\n`)
 // On GitHub Actions each problem is also an annotation, readable on the PR and from the API without the log.
 if (process.env.GITHUB_ACTIONS) for (const f of failures) console.log(`::error title=verify::${f.replace(/\r?\n/g, ' ').slice(0, 900)}`)
 process.exit(failures.length ? 1 : 0)
