@@ -77,6 +77,8 @@ export type Trace = Labelled & {
   tracks: Pt[][]
   /** The pixels joinTapers followed out to a point (their centers): the fit holds such a point's corner to them. */
   tips: Pt[]
+  /** The picture's lines were drawn by hand (hairlinesOf found much of them swelling): its small marks are fitted as curves, never as polygons or bars. */
+  brushed: boolean
 }
 
 /** Each subpath as points along it, a curve in eight steps. */
@@ -441,7 +443,7 @@ const REGIONS: readonly Pass<Trace>[] = [
     run: (t) => {
       const placed = new Uint8Array(t.w * t.h)
       for (const line of t.thin) for (const i of line.pixels) placed[i] = 1
-      const found = hairlinesOf(t.o.given ?? t.rgba, t.labels, t.w, t.h, t.colors, t.drawn, t.o, (l) => t.gradientOf.has(l), placed)
+      const found = hairlinesOf(t.o.given ?? t.rgba, t.labels, t.w, t.h, t.colors, t.drawn, t.o, (l) => t.gradientOf.has(l), placed, t)
       t.lines = [...t.lines, ...found]
       for (const line of found) t.tracks.push(...flatten(parsePath(line.d)))
       return found.length > 0
@@ -496,7 +498,7 @@ export function* cleanSteps(l: Labelled): Generator<TraceStep, Trace> {
   // A small mark that stands out from what is around it is kept (see `standsOut`). Photos too: Poster's card kept
   // 15 more of 672 features, and its photos came 0.02 closer for 0.7% more bytes (`score:photos`).
   const marks: Marks | undefined = o.mode === 'palette' && !o.pixels ? { rgba, least: exact ? STAND_OUT : STAND_OUT_LOSSY, sizes, labs: allLabs!, flat: !photo, at: { stamp: null, n: 0, tip: [0, 0, 0], mean: [0, 0, 0] } } : undefined
-  const t: Trace = { ...l, photo, allLabs, labs, sizes, speck, marks, lines: [], gradientOf: new Map(), faintPx: null, thin: [], tracks: [], tips: [] }
+  const t: Trace = { ...l, photo, allLabs, labs, sizes, speck, marks, lines: [], gradientOf: new Map(), faintPx: null, thin: [], tracks: [], tips: [], brushed: false }
   yield* runPasses('clean', CLEAN, t)
   yield { stage: 'regions', done: 0 }
   yield* runPasses('regions', REGIONS, t)

@@ -337,12 +337,16 @@ const HAIR_DRAWN = 0.1
  * which meet under the line. A line a pixel or two wide has no edges worth fitting: as a region its two edges
  * were fitted apart and it swelled, pinched and broke; as a stroke it is one path and one width.
  */
-export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: number, h: number, colors: string[], drawn: boolean[], o: FitOptions & { scale?: number }, skip?: (label: number) => boolean, placed?: Uint8Array): InlayPath[] {
+export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: number, h: number, colors: string[], drawn: boolean[], o: FitOptions & { scale?: number }, skip?: (label: number) => boolean, placed?: Uint8Array, verdict?: { brushed: boolean }): InlayPath[] {
   // Where much of a picture's line work swells, all of it was drawn by hand: its even stretches are the same brush,
   // and as strokes they were stiff pieces in the middle of a smooth outline (half the edge of a mouth).
   const tally = { run: 0, brushed: 0 }
   hairlines(rgba, Int32Array.from(labels), w, h, colors, drawn, o, skip, placed, tally)
-  if (tally.brushed > HAIR_DRAWN * tally.run) return []
+  if (tally.brushed > HAIR_DRAWN * tally.run) {
+    // The fit is told too (`verdict`): a brush dash is no bar, and a dot no polygon.
+    if (verdict) verdict.brushed = true
+    return []
+  }
   return hairlines(rgba, labels, w, h, colors, drawn, o, skip, placed)
 }
 

@@ -65,8 +65,11 @@ describe('hairlinesOf', () => {
         labels[y * w + x] = 1
         rgba.set([20, 20, 20, 255], (y * w + x) * 4)
       }
-    expect(hairlinesOf(rgba, labels, w, h, colors, drawn, o)).toHaveLength(0)
+    const verdict = { brushed: false }
+    expect(hairlinesOf(rgba, labels, w, h, colors, drawn, o, undefined, undefined, verdict)).toHaveLength(0)
     expect(labels[20 * w + 50]).toBe(0)
+    // And it says so, for the fit: there a dash is no bar and a dot no polygon.
+    expect(verdict.brushed).toBe(true)
   })
 
   it('follows the line through pixels that were labelled as the shape beside it', () => {
