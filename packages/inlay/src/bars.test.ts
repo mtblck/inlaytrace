@@ -1,6 +1,10 @@
+import { Resvg } from '@resvg/resvg-js'
+import jpeg from 'jpeg-js'
 import { describe, expect, it } from 'vitest'
 import { findChains } from './chains'
 import { barRegions, underStrokes } from './fitting'
+import { trace } from './index'
+import { parsePath } from './path'
 import { finish } from './pause'
 import { ontoThin, type ThinLine } from './ridges'
 
@@ -102,5 +106,32 @@ describe('underStrokes', () => {
     expect(under(chain(across))).toBeUndefined()
     // A small shape that sits on the stroke keeps its outline: moved onto the line it would have no area.
     expect(under({ ...(chain(along) as object), closed: true } as never)).toBeUndefined()
+  })
+})
+
+describe('a pill in a trace', () => {
+  it('ends on half circles where the shapes on both sides meet it', () => {
+    // A light case over a green base, and on their seam a navy slot with round ends, 30 px long and 6 px wide.
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90"><rect width="120" height="90" fill="#e8e7ec"/><rect y="45" width="120" height="45" fill="#a3e3c5"/><rect x="45" y="42" width="30" height="6" rx="3" fill="#2c3a65"/></svg>`
+    const r = new Resvg(svg, { fitTo: { mode: 'width', value: 120 }, background: '#ffffff', font: { loadSystemFonts: false } }).render()
+    const px = Uint8Array.from(r.pixels)
+    // Dimmed pixels and a JPEG's loss, so the trace reads it as a JPEG.
+    for (let i = 0; i < px.length; i += 20) for (let k = 0; k < 3; k++) px[i + k] = Math.max(0, px[i + k] - 20)
+    const d = jpeg.decode(jpeg.encode({ data: px, width: r.width, height: r.height }, 90).data, { useTArray: true, formatAsRGBA: true })
+    const out = trace({ data: d.data, width: d.width, height: d.height }, { preset: 'logo' })
+    const slot = out.paths.filter((p) => {
+      const [red, green, blue] = [1, 3, 5].map((k) => parseInt(p.fill.slice(k, k + 2), 16))
+      return red < 90 && green < 100 && blue > 60 && blue < 140
+    })
+    expect(slot).toHaveLength(1)
+    const nodes = parsePath(slot[0].d).flatMap((sub) => sub.nodes)
+    // Every node lies on the pill: within its half width (and a little) of the slot's middle line, the ends too.
+    for (const n of nodes) {
+      const x = Math.min(72, Math.max(48, n.x))
+      expect(Math.hypot(n.x - x, n.y - 45)).toBeLessThan(3.6)
+    }
+    // And the two seams end on its round ends, at the slot's height.
+    const ends = nodes.filter((n) => Math.abs(n.y - 45) < 1 && (n.x < 47 || n.x > 73))
+    expect(ends.length).toBeGreaterThanOrEqual(2)
   })
 })

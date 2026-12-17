@@ -76,6 +76,17 @@ describe('the laser cut file', () => {
     expect(across.nodes.map((n) => n.x).sort((a, b) => a - b)).toEqual([5, 95])
   })
 
+  it('drops a curved stroke that lies on a cut, and keeps one whole that only starts on it', () => {
+    const arch = 'M10 30C30 5 50 5 70 30'
+    const curved = (stroke: string): Drawable => ({ width: 100, height: 60, background: null, paths: [{ d: `${arch}L70 50L10 50Z`, fill: '#ff8800' }, { d: stroke, fill: '#000000', stroke: 1 }] })
+    expect(cutLines(curved(arch)).score).toEqual([])
+    // Leaves the arch after its first few pixels: far less than most of it is covered.
+    const { score } = cutLines(curved('M10 30C30 5 50 25 70 45'))
+    expect(score).toHaveLength(1)
+    expect(score[0].nodes.map((n) => [n.x, n.y])).toEqual([[10, 30], [70, 45]])
+    expect(score[0].nodes[0].out).toEqual({ x: 30, y: 5 })
+  })
+
   it('cuts a sticker along its edge and scores the art on it', () => {
     const sticker: Drawable = { ...tiles, paths: tiles.paths.slice(1), sticker: { backing: rect(-5, -5, 105, 65), fill: '#ffffff', cut: rect(-4, -4, 104, 64), box: { x: -5, y: -5, width: 110, height: 70 } } }
     const { cut, score } = cutLines(sticker)
