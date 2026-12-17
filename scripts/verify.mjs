@@ -89,7 +89,8 @@ const trySample = async (scope) => {
 
 async function traced(page) {
   // Attached, not visible: a phone's dock shows the export panel, where this line is, only in its Export view.
-  await page.getByText(/Traced in [\d,]+ ms$/).waitFor({ state: 'attached', timeout: 30_000 })
+  // A minute: the cardinal photo takes 7 to 8 s alone, and with the five parts at once a CI runner has passed 30 s.
+  await page.getByText(/Traced in [\d,]+ ms$/).waitFor({ state: 'attached', timeout: 60_000 })
 }
 
 /** Run an action that should cause a new trace, and wait for that trace. */
