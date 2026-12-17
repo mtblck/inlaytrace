@@ -51,6 +51,24 @@ describe('hairlinesOf', () => {
     expect(labels[20 * w + 50]).toBe(0)
   })
 
+  it('draws no strokes at all in a picture where much of the line work swells', () => {
+    // One even line and one brush line: the even one is the same hand, and as a stroke it was a stiff piece of
+    // an outline whose other half stayed a shape (the top edge of a mouth).
+    const w = 80
+    const h = 80
+    const labels = new Int32Array(w * h)
+    const rgba = new Uint8ClampedArray(w * h * 4).fill(255)
+    for (let y = 5; y < 75; y++)
+      for (let x = 10; x < 70; x++) {
+        const gap = y === 20 || y === 50 || (y >= 49 && y < 53 && x >= 30 && x < 38)
+        if (gap) continue
+        labels[y * w + x] = 1
+        rgba.set([20, 20, 20, 255], (y * w + x) * 4)
+      }
+    expect(hairlinesOf(rgba, labels, w, h, colors, drawn, o)).toHaveLength(0)
+    expect(labels[20 * w + 50]).toBe(0)
+  })
+
   it('follows the line through pixels that were labelled as the shape beside it', () => {
     const { labels, rgba, w, h } = parted(1)
     // The right half is gray shapes, and there the line is dim and took their label.

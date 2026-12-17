@@ -328,6 +328,8 @@ const HAIR_ALIKE = 24
 const HAIR_RIDGE = 24
 /** A hairline is one width all along: a piece with more pixels than this share of its length deeper inside than half of HAIR_WIDE is a brush line that swells, and stays a shape. */
 const HAIR_SWELL = 0.03
+/** A picture with more than this share of its lines' length in pieces that swell is drawn by hand, and none of its lines are strokes: a film poster measured 0.20 to 0.25, a faceted stag 0.014, an isometric laptop 0. */
+const HAIR_DRAWN = 0.1
 
 /**
  * Hairlines of any color, the paper's too (the white lines between the facets of a low-poly drawing): the thin,
@@ -336,6 +338,16 @@ const HAIR_SWELL = 0.03
  * were fitted apart and it swelled, pinched and broke; as a stroke it is one path and one width.
  */
 export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: number, h: number, colors: string[], drawn: boolean[], o: FitOptions & { scale?: number }, skip?: (label: number) => boolean, placed?: Uint8Array): InlayPath[] {
+  // Where much of a picture's line work swells, all of it was drawn by hand: its even stretches are the same brush,
+  // and as strokes they were stiff pieces in the middle of a smooth outline (half the edge of a mouth).
+  const tally = { run: 0, brushed: 0 }
+  hairlines(rgba, Int32Array.from(labels), w, h, colors, drawn, o, skip, placed, tally)
+  if (tally.brushed > HAIR_DRAWN * tally.run) return []
+  return hairlines(rgba, labels, w, h, colors, drawn, o, skip, placed)
+}
+
+/** `hairlinesOf`'s work. With a `tally`, it only measures: the length of every line found, and of those that swell. */
+function hairlines(rgba: ArrayLike<number>, labels: Int32Array, w: number, h: number, colors: string[], drawn: boolean[], o: FitOptions & { scale?: number }, skip?: (label: number) => boolean, placed?: Uint8Array, tally?: { run: number; brushed: number }): InlayPath[] {
   const n = w * h
   const k = Math.max(1, o.scale ?? 1)
   const { thin, thick } = thinParts(labels, w, h, (l) => drawn[l], HAIR_WIDEST * k)
@@ -748,6 +760,14 @@ export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: numb
       if (full) deep[pieces.comp[i]]++
     }
     const even = (c: number) => deep[c] <= HAIR_SWELL * length[c]
+    if (tally) {
+      for (let c = 0; c < pieces.compArea.length; c++) {
+        if (!fits(c)) continue
+        tally.run += length[c]
+        if (!even(c)) tally.brushed += length[c]
+      }
+      continue
+    }
     let kept = 0
     for (let i = 0; i < n; i++) {
       if (!ink[i]) continue

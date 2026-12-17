@@ -8,7 +8,7 @@
  */
 import { centerline } from './centerline'
 import { run, toSvg, traceSteps, type InlayOptions, type InlayResult, type TraceStep } from './inlay'
-import { exactPaletteSteps, normalizeHex, oklab, peakPaletteSteps, quantizePaletteSteps } from './palette'
+import { exactPaletteSteps, lineInks, normalizeHex, oklab, peakPaletteSteps, quantizePaletteSteps } from './palette'
 import { deblurSteps } from './deblur'
 import { boostLines, smoothSteps, SIGMA_COLOR } from './smooth'
 import { drive, within, type AbortSignalLike, type Pauses } from './pause'
@@ -254,6 +254,8 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
     const more = yield* within('palette', 0.7, peakPaletteSteps(px, colors + 1, { width, scale }))
     if (hasInkOf(px, lines, more)) palette = more
   }
+  // And the inks of thin drawn lines no color was picked for, while there is room under the cap.
+  if (!own && picker === 'peak' && palette.length < colors) palette = [...palette, ...lineInks(px, width, palette, scale).slice(0, colors - palette.length)]
   yield { stage: 'palette', done: 0.8 }
   // Pixel art is its exact colours, which cover all of it. When they cover
   // little (a photo, or art saved as JPEG), the most common exact colours are
