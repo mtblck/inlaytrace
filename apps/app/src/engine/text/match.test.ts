@@ -259,14 +259,17 @@ describe('recognizing text', () => {
   })
 
   it('paints out only the letters of a word on artwork, each pixel from the picture beside it', () => {
-    // Left half blue, right half green, with a white bar across both.
+    // Left half blue, right half green, with a white bar across both (the letter), and a white spot of the picture's below it.
     const img = blank(40, 20, (x) => (x < 20 ? [0, 0, 200] : [0, 200, 0]))
     for (let y = 8; y < 11; y++) for (let x = 6; x < 34; x++) img.rgba.set([255, 255, 255, 255], (y * 40 + x) * 4)
-    paintOut(img.rgba, 40, 20, [{ text: 'a', family: 'X', weight: 400, size: 10, fill: '#ffffff', d: '', score: 1, boxes: [{ x0: 2, y0: 4, x1: 38, y1: 16, bg: [0, 0, 200, 255], ink: [255, 255, 255] }] }])
+    for (let y = 14; y < 16; y++) for (let x = 10; x < 13; x++) img.rgba.set([255, 255, 255, 255], (y * 40 + x) * 4)
+    paintOut(img.rgba, 40, 20, [{ text: 'a', family: 'X', weight: 400, size: 10, fill: '#ffffff', d: 'M6 8L34 8L34 11L6 11Z', score: 1, boxes: [{ x0: 2, y0: 4, x1: 38, y1: 16, bg: [0, 0, 200, 255], ink: [255, 255, 255] }] }])
     const at = (x: number, y: number) => [...img.rgba.slice((y * 40 + x) * 4, (y * 40 + x) * 4 + 3)]
     expect(at(10, 9)).toEqual([0, 0, 200])
     expect(at(30, 9)).toEqual([0, 200, 0])
     expect(at(30, 5)).toEqual([0, 200, 0])
+    // The picture's own white, clear of the letter, stays.
+    expect(at(11, 14)).toEqual([255, 255, 255])
   })
 })
 

@@ -260,7 +260,9 @@ export function manyColored(source: Source): 'photo' | 'drawing' | null {
     const height = Math.min(source.bitmap.height, KIND_EDGE)
     const ctx = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!
     ctx.drawImage(source.bitmap, (source.bitmap.width - width) >> 1, (source.bitmap.height - height) >> 1, width, height, 0, 0, width, height)
-    kind = isPhotograph(ctx.getImageData(0, 0, width, height)) ? 'photo' : 'drawing'
+    const middle = ctx.getImageData(0, 0, width, height)
+    // A middle too plain to judge (a photo's clear sky) leaves it a photo, as it was taken for before this test.
+    kind = isPhotograph(middle) || !photoPixels(middle) ? 'photo' : 'drawing'
   }
   kinds.set(source, kind)
   return kind

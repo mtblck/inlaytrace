@@ -941,7 +941,8 @@ function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: numb
       let to = -1
       let least = SPECK_MISNAMED * from(own)
       for (const l of votes.keys()) if (from(l) < least) (least = from(l)), (to = l)
-      if (to >= 0) {
+      // …unless it is a mark on that one color that stands out from it (a soft pupil on skin, most of it the blend around its core): the rule below keeps those.
+      if (to >= 0 && !(votes.size === 1 && standsOut(labels, marks, w, h, Array.from(pixels.subarray(begin, end)), to, before) > 0)) {
         for (let k = begin; k < end; k++) labels[pixels[k]] = to
         changed = true
         continue

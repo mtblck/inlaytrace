@@ -7,7 +7,7 @@
  * font cold, every candidate draws the same words, scaled onto the word's
  * ink, and the one whose ink overlaps best wins (soft IoU). The same pass
  * gives the size and the position. On 60 images of known fonts, against all
- * the bundled styles, this picked the right family 56 times and the weight 54,
+ * the bundled styles, this picked the right family 57 times and the weight 54,
  * with sizes within about 1%. On shrunk JPEGs (a 70-family trial) it held at
  * 18 px and up, 31 of 36, but got under half right below that. A block that matches no font well enough stays
  * traced, which also screens out OCR's misreads of artwork.
@@ -54,6 +54,10 @@ const BUSY_CONFIDENCE = 80
 /** A word under this tall (image pixels of ink) is small: in a block that matched, it passes from SMALL_SCORE. */
 const SMALL_WORD = 16
 const SMALL_SCORE = 0.4
+/** In a line that matches as a whole, a word passes from this much under its own mark. */
+const LINE_SLACK = 0.1
+/** …and a block of nothing but small words matches from this. */
+const SMALL_BLOCK = 0.45
 /** A word whose box is under this tall (image pixels) is measured enlarged to about this, */
 const FINE_BELOW = 20
 /** by this at most. */
@@ -114,6 +118,8 @@ type Measured = OcrWord & {
   bg: Rgba
   /** The background around the word is one colour, so painting the word out leaves no mark. */
   flat: boolean
+  /** Measured on a copy of its crop enlarged this many times (1: as it is). */
+  up: number
   /** Set in small capitals: the letters from `from` on are capitals drawn `ratio` as tall. */
   low?: Low
 }
@@ -207,7 +213,7 @@ function measured(rgba: ArrayLike<number>, width: number, x: number, y: number, 
   const colour = [0, 1, 2].map((c) => strong.reduce((s, p) => s + p[c], 0) / strong.length) as [number, number, number]
   const full = dist(colour, bgRgb) || 1
   // Soft coverage, at compared size.
-  const k = Math.max(1, Math.ceil(H / MAX_HEIGHT / (up > 1 ? FINE_MOST : 1)))
+  const k = up > 1 ? 1 : Math.max(1, Math.ceil(H / MAX_HEIGHT))
   const w = Math.ceil(W / k)
   const h = Math.ceil(H / k)
   const cover = new Float32Array(w * h)
@@ -244,6 +250,22 @@ function measured(rgba: ArrayLike<number>, width: number, x: number, y: number, 
     const top = ink.y0
     while (ink.y1 - ink.y0 > 1 && rows[ink.y0] < least) ink.y0++
     while (ink.y1 - ink.y0 > 1 && rows[ink.y1 - 1] < least) ink.y1--
+    // Across, only what those rows hold: the streak's ends reach past the word's.
+    const across = () => {
+      let x0 = w
+      let x1 = -1
+      for (let j = ink.y0; j < ink.y1; j++)
+        for (let i = 0; i < w; i++)
+          if (cover[j * w + i] > 0.5) {
+            x0 = Math.min(x0, i)
+            x1 = Math.max(x1, i + 1)
+          }
+      if (x1 > x0) {
+        ink.x0 = x0
+        ink.x1 = x1
+      }
+    }
+    across()
     // Small capitals after a full one: the rows above them hold the first letter's top alone. They are the word's
     // where the first letter's own width is as inked as it is lower down.
     const lead = Math.min(w, ink.x0 + (ink.y1 - top))
@@ -255,23 +277,13 @@ function measured(rgba: ArrayLike<number>, width: number, x: number, y: number, 
     let fullest = 0
     for (let j = ink.y0; j < ink.y1; j++) fullest = Math.max(fullest, first(j))
     let y0 = ink.y0
-    while (y0 > top && first(y0 - 1) >= CAPS_ROW * fullest) y0--
-    if (first(y0) >= LEAD_TOP * fullest) ink.y0 = y0
-    // Across, only what those rows hold: the streak's ends reach past the word's.
-    let x0 = w
-    let x1 = -1
-    for (let j = ink.y0; j < ink.y1; j++)
-      for (let i = 0; i < w; i++)
-        if (cover[j * w + i] > 0.5) {
-          x0 = Math.min(x0, i)
-          x1 = Math.max(x1, i + 1)
-        }
-    if (x1 > x0) {
-      ink.x0 = x0
-      ink.x1 = x1
+    while (fullest > 0 && y0 > top && first(y0 - 1) >= CAPS_ROW * fullest) y0--
+    if (fullest > 0 && y0 < ink.y0 && first(y0) >= LEAD_TOP * fullest) {
+      ink.y0 = y0
+      across()
     }
   }
-  return { ...word, crop, x: crop.x0, y: crop.y0, w, h, k: k / up, cover, ink, area: area / (up * up), colour, bg, flat }
+  return { ...word, crop, x: crop.x0, y: crop.y0, w, h, k: k / up, up, cover, ink, area: area / (up * up), colour, bg, flat }
 }
 
 // ---- Fonts --------------------------------------------------------------------------
@@ -342,10 +354,30 @@ function fit(style: FontStyle, word: Measured, nudge: number, track = 0) {
   return { s, dx, dy, iou: overlap(word, moved(commands, s, dx, dy)) }
 }
 
+/** Coverage `W` × `H`, `up` times the size, as `enlarged` spreads the image (bilinear). */
+function spread(cover: Float32Array, W: number, H: number, up: number) {
+  const out = new Float32Array(W * up * H * up)
+  for (let j = 0; j < H * up; j++) {
+    const fy = Math.min(H - 1, Math.max(0, (j + 0.5) / up - 0.5))
+    const y0 = Math.floor(fy)
+    const y1 = Math.min(H - 1, y0 + 1)
+    for (let i = 0; i < W * up; i++) {
+      const fx = Math.min(W - 1, Math.max(0, (i + 0.5) / up - 0.5))
+      const x0 = Math.floor(fx)
+      const x1 = Math.min(W - 1, x0 + 1)
+      const top = cover[y0 * W + x0] + (cover[y0 * W + x1] - cover[y0 * W + x0]) * (fx - x0)
+      const low = cover[y1 * W + x0] + (cover[y1 * W + x1] - cover[y1 * W + x0]) * (fx - x0)
+      out[j * W * up + i] = top + (low - top) * (fy - y0)
+    }
+  }
+  return out
+}
+
 /** Soft IoU of `commands`, drawn at compared size, with the word's ink. */
 function overlap(word: Measured, commands: PathCommand[], columns = word.w) {
-  // An enlarged word's pixels are already a part of the image's: fewer samples each do.
-  const drawn = rasterize(commands, word.w, word.h, word.k < 1 ? 2 : 4)
+  // An enlarged word's ink was sampled at the image's pixels and then spread between them, so the font's is too:
+  // drawn sharp at the enlarged size it would read thinner than the same letters in the image, and a bolder weight would win.
+  const drawn = word.up > 1 ? spread(rasterize(moved(commands, 1 / word.up, 0, 0), word.w / word.up, word.h / word.up), word.w / word.up, word.h / word.up, word.up) : rasterize(commands, word.w, word.h)
   let both = 0
   let either = 0
   for (let i = 0; i < drawn.length; i++) {
@@ -590,12 +622,22 @@ export function matchText(rgba: ArrayLike<number>, width: number, height: number
     const all = fitted.flat()
     const area = all.reduce((s, f) => s + f.word.area, 0)
     const score = Math.max(best.score, area ? all.reduce((s, f) => s + f.iou * f.word.area, 0) / area : 0)
-    if (score < MIN_SCORE) continue
+    // A block of small words throughout is held to a little less, as a small word is below: nothing in it can do better.
+    const small = all.length > 0 && all.every((f) => (f.word.ink.y1 - f.word.ink.y0) * f.word.k < SMALL_WORD)
+    if (score < (small ? SMALL_BLOCK : MIN_SCORE)) continue
     // On artwork the letters alone are painted out (`paintOut`), so those words stay too. A small word's own match
     // runs low even in the right font (a 12 px capital's hairlines are half a pixel), so in a block that matched it passes lower.
     // …if OCR was sure of them: lettering drawn into a picture reads as some word or other, and matches some font or other.
-    const passes = (f: Fit) => (f.word.flat || f.word.conf >= BUSY_CONFIDENCE) && f.iou >= ((f.word.ink.y1 - f.word.ink.y0) * f.word.k < SMALL_WORD ? SMALL_SCORE : MIN_SCORE)
-    const kept = fitted.map((l) => l.filter(passes)).filter((l) => l.length)
+    const passMark = (f: Fit) => ((f.word.ink.y1 - f.word.ink.y0) * f.word.k < SMALL_WORD ? SMALL_SCORE : MIN_SCORE)
+    const passes = (f: Fit) => (f.word.flat || f.word.conf >= BUSY_CONFIDENCE) && f.iou >= passMark(f)
+    // A line that matches as a whole keeps a word a little under its mark too: half a line set as type beside half traced
+    // reads worse than either, and artwork misread as a word matches far worse than that.
+    const whole = (l: Fit[]) => {
+      const ink = l.reduce((s, f) => s + f.word.area, 0)
+      return ink > 0 && l.reduce((s, f) => s + f.iou * f.word.area, 0) / ink >= (small ? SMALL_BLOCK : MIN_SCORE)
+    }
+    const sure = (f: Fit) => f.word.flat || f.word.conf >= BUSY_CONFIDENCE
+    const kept = fitted.map((l) => (whole(l) ? l.filter((f) => sure(f) && (passes(f) || f.iou >= passMark(f) - LINE_SLACK)) : l.filter(passes))).filter((l) => l.length)
     if (!kept.length) continue
     const fill = hex([0, 1, 2].map((c) => median(kept.flat().map((f) => f.word.colour[c]))))
     for (const fits of kept) {
@@ -625,6 +667,22 @@ export function rebackground(rgba: ArrayLike<number>, width: number, height: num
   for (const run of runs) for (const b of run.boxes) b.bg = edgeColour(rgba, width, height, b)
 }
 
+/** …within this many pixels (of the image the text was matched on) of a redrawn letter. */
+const INK_REACH = 2
+
+/** The commands of a run's `d`, as `pathData` wrote them. */
+function outlines(d: string): PathCommand[] {
+  const out: PathCommand[] = []
+  for (const [, type, rest] of d.matchAll(/([MLQCZ])([^MLQCZ]*)/g)) {
+    const v = rest.trim() ? rest.trim().split(/\s+/).map(Number) : []
+    if (type === 'Z') out.push({ type: 'Z' })
+    else if (type === 'Q') out.push({ type: 'Q', x1: v[0], y1: v[1], x: v[2], y: v[3] })
+    else if (type === 'C') out.push({ type: 'C', x1: v[0], y1: v[1], x2: v[2], y2: v[3], x: v[4], y: v[5] })
+    else out.push({ type: type as 'M' | 'L', x: v[0], y: v[1] })
+  }
+  return out
+}
+
 /** On artwork, a pixel is the text's from this near its ink's colour (0 the background's, 1 the ink's): its soft edge too. */
 const INK_NEAR = 0.3
 
@@ -636,7 +694,8 @@ const INK_NEAR = 0.3
  * row or column that is the picture's.
  */
 export function paintOut(rgba: Uint8ClampedArray, width: number, height: number, runs: TextRun[], scale = 1) {
-  for (const run of runs)
+  for (const run of runs) {
+    const glyphs = run.boxes.some((b) => b.ink) ? outlines(run.d) : []
     for (const b of run.boxes) {
       const x0 = Math.max(0, Math.floor(b.x0 * scale))
       const y0 = Math.max(0, Math.floor(b.y0 * scale))
@@ -650,11 +709,21 @@ export function paintOut(rgba: Uint8ClampedArray, width: number, height: number,
       const h = y1 - y0
       if (w < 1 || h < 1) continue
       const full = dist(b.ink, b.bg) || 1
+      // Only where the redrawn letters are, or just beside them: the picture in the box may hold the ink's color too
+      // (a pale face behind a white title), and is not the text's to take.
+      const drawn = rasterize(moved(glyphs, scale, -x0, -y0), w, h, 2)
+      const reach = Math.max(INK_REACH, Math.round(INK_REACH * scale))
+      const beside = new Uint8Array(w * h)
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          if (!drawn[y * w + x]) continue
+          for (let dy = Math.max(0, y - reach); dy <= Math.min(h - 1, y + reach); dy++) beside.fill(1, dy * w + Math.max(0, x - reach), dy * w + Math.min(w - 1, x + reach) + 1)
+        }
       const text = new Uint8Array(w * h)
       for (let y = 0; y < h; y++)
         for (let x = 0; x < w; x++) {
           const i = ((y0 + y) * width + x0 + x) * 4
-          if (1 - dist([rgba[i], rgba[i + 1], rgba[i + 2]], b.ink) / full >= INK_NEAR) text[y * w + x] = 1
+          if (beside[y * w + x] && 1 - dist([rgba[i], rgba[i + 1], rgba[i + 2]], b.ink) / full >= INK_NEAR) text[y * w + x] = 1
         }
       // Grown by the soft edge's width.
       const grow = Math.max(1, Math.round(scale))
@@ -665,7 +734,9 @@ export function paintOut(rgba: Uint8ClampedArray, width: number, height: number,
           for (let dy = -grow; dy <= grow; dy++)
             for (let dx = -grow; dx <= grow; dx++) if (x + dx >= 0 && x + dx < w && y + dy >= 0 && y + dy < h) mask[(y + dy) * w + x + dx] = 1
         }
-      const from = rgba.slice()
+      // The box as it was, to fill from.
+      const from = new Uint8ClampedArray(w * h * 4)
+      for (let y = 0; y < h; y++) from.set(rgba.subarray(((y0 + y) * width + x0) * 4, ((y0 + y) * width + x1) * 4), y * w * 4)
       for (let y = 0; y < h; y++)
         for (let x = 0; x < w; x++) {
           if (!mask[y * w + x]) continue
@@ -680,7 +751,7 @@ export function paintOut(rgba: Uint8ClampedArray, width: number, height: number,
               const nx = x + dx
               const ny = y + dy
               if (nx < 0 || nx >= w || ny < 0 || ny >= h || mask[ny * w + nx]) continue
-              source = ((y0 + ny) * width + x0 + nx) * 4
+              source = (ny * w + nx) * 4
               break
             }
           const at = ((y0 + y) * width + x0 + x) * 4
@@ -688,4 +759,5 @@ export function paintOut(rgba: Uint8ClampedArray, width: number, height: number,
           else for (let c = 0; c < 4; c++) rgba[at + c] = from[source + c]
         }
     }
+  }
 }
