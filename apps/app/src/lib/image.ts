@@ -243,18 +243,27 @@ export function looksLikePhoto(source: Source): boolean {
   return photoPixels(ctx.getImageData(0, 0, width, height))
 }
 
-/** The photograph test reads a copy this long at most: its grain and soft shading are gone from a small one. */
-const KIND_EDGE = 1600
+/** The photograph test reads the middle of the image, this many px across at most and never shrunk: shrinking averages a photo's grain away. */
+const KIND_EDGE = 1024
+const kinds = new WeakMap<Source, 'photo' | 'drawing' | null>()
 
 /**
  * What a many-colored image is: a `photo` (grain and soft shading, the package's `isPhotograph`), which Poster
  * suits, or a `drawing` (a film poster, a detailed cartoon: flat paint, however many colors), which Illustration
- * does. Null for anything with few colors, and for an SVG opened to edit.
+ * does. Null for anything with few colors, and for an SVG opened to edit. Measured once per image.
  */
 export function manyColored(source: Source): 'photo' | 'drawing' | null {
-  if (!looksLikePhoto(source)) return null
-  const { rgba, width, height } = pixelsOf(source, KIND_EDGE, false)
-  return isPhotograph({ data: rgba, width, height }) ? 'photo' : 'drawing'
+  if (kinds.has(source)) return kinds.get(source)!
+  let kind: 'photo' | 'drawing' | null = null
+  if (looksLikePhoto(source)) {
+    const width = Math.min(source.bitmap.width, KIND_EDGE)
+    const height = Math.min(source.bitmap.height, KIND_EDGE)
+    const ctx = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!
+    ctx.drawImage(source.bitmap, (source.bitmap.width - width) >> 1, (source.bitmap.height - height) >> 1, width, height, 0, 0, width, height)
+    kind = isPhotograph(ctx.getImageData(0, 0, width, height)) ? 'photo' : 'drawing'
+  }
+  kinds.set(source, kind)
+  return kind
 }
 
 export function baseName(name: string) {

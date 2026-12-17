@@ -341,6 +341,7 @@ export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: numb
   const { thin, thick } = thinParts(labels, w, h, (l) => drawn[l], HAIR_WIDEST * k)
   // Every part no wider than a hairline, long or short: a network of lines is short pieces between crossings, and
   // each piece of ink is judged by its whole length below. And the blot where lines cross, wider than a line.
+  const blot = new Uint8Array(n)
   {
     for (let i = 0; i < n; i++) if (!thick[i] && drawn[labels[i]]) thin[i] = 1
     const blots = components(Int32Array.from(thick), w, h, (v) => v === 1)
@@ -350,7 +351,7 @@ export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: numb
       const x = i % w
       if ((x > 0 && thin[i - 1] && labels[i - 1] === labels[i]) || (x < w - 1 && thin[i + 1] && labels[i + 1] === labels[i]) || (i >= w && thin[i - w] && labels[i - w] === labels[i]) || (i + w < n && thin[i + w] && labels[i + w] === labels[i])) joins[blots.comp[i]] = 1
     }
-    for (let i = 0; i < n; i++) if (thick[i] && joins[blots.comp[i]]) thin[i] = 1
+    for (let i = 0; i < n; i++) if (thick[i] && joins[blots.comp[i]]) thin[i] = blot[i] = 1
   }
   const byLabel = new Map<number, number>()
   for (let i = 0; i < n; i++) if (thin[i]) byLabel.set(labels[i], (byLabel.get(labels[i]) ?? 0) + 1)
@@ -734,11 +735,12 @@ export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: numb
       return over + under > 0 && (over === 0 || under === 0)
     }
     const fits = (c: number) => width[c] > 0 && width[c] <= HAIR_WIDE * k && length[c] >= HAIR_LONG * k && stands(c)
-    // A drawn line swells: count the pixels deeper inside than a hairline's half width.
+    // A drawn line swells: count the pixels deeper inside than a hairline's half width, but for the blots where
+    // lines cross, which every network has.
     const b = Math.ceil((HAIR_WIDE * k) / 2)
     const deep = new Float64Array(pieces.compArea.length)
     for (let i = 0; i < n; i++) {
-      if (!ink[i]) continue
+      if (!ink[i] || blot[i]) continue
       const x = i % w
       const y = (i - x) / w
       let full = x >= b && y >= b && x < w - b && y < h - b

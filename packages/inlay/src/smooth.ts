@@ -125,7 +125,8 @@ const LINE_GAIN = 2
 /**
  * until it is this far below its sides, and no further: a line already well apart from them (brows on skin, a dark
  * blue outline on blue) keeps its colour. Darkened by a flat 30 whatever its depth, a navy outline went black
- * wherever it was thin, and stayed navy where it was broad.
+ * wherever it was thin, and stayed navy where it was broad. (Keeping a line's middle a little darker than its soft
+ * edge, a quarter level per level of depth, was tried: the navy went black again.)
  */
 const LINE_MAX = 30
 /** A line is kept only when it spans this many times the radius (bounding-box diagonal): texture is short. */
@@ -231,7 +232,7 @@ export function boostLines(rgba: ArrayLike<number>, width: number, height: numbe
     }
     if (hypot2(x1 - x0, y1 - y0) < span) continue
     for (const i of piece) {
-      const target = Math.max(0, lum[i] - Math.max(0, Math.min(LINE_MAX - depth[i], LINE_GAIN * depth[i])))
+      const target = Math.max(0, lum[i] - Math.max(0, Math.min(LINE_GAIN * depth[i], LINE_MAX - depth[i])))
       const f = lum[i] > 0 ? target / lum[i] : 0
       out[i * 4] *= f
       out[i * 4 + 1] *= f

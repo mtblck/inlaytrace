@@ -120,7 +120,7 @@ export function fitChain(points: Pt[], closed: boolean, o: FitOptions, fine?: Pt
   // A small loop's sides are shorter than the corner test's reach, so a key cap or a chip's
   // corners go unmeasured and it came out a rounded blob. Try it as a polygon too.
   if (o.cornerAngle < 180 && o.polygons !== false && !shapes.has(out)) {
-    const poly = smallPolygon(fine ?? points, out, o.cornerAngle, o.lossy, Math.max(1, (o as { scale?: number }).scale ?? 1))
+    const poly = smallPolygon(fine ?? points, out, o.cornerAngle, o.lossy, grownBy((o as { scale?: number }).scale))
     if (poly) return poly
   }
   // A thin closed shape can collapse: the ends of a 3 px stem (an i, a dash)
@@ -221,6 +221,9 @@ function rotatedBar(pts: Pt[], area: number): Pt[] | null {
  * until every point is within POLY_OFF of a side (Douglas–Peucker), then each corner moved to where the lines
  * fitted to its two sides meet. Kept if it covers the region about as well as the curves fitted to it (POLY_WINS).
  */
+/** The least sizes of a small polygon grow with the picture up to twice, as the clean-up's do (specks.ts GROWN_MOST): past that it is its own full size, or the sizes would pass the most a small loop may be. */
+const grownBy = (scale = 1) => (scale > 1 && scale <= 2 ? scale : 1)
+
 function smallPolygon(outline: Pt[], fitted: Cubic[], cornerAngle: number, lossy = false, scale = 1): Cubic[] | null {
   // The midpoints of a pixel staircase's steps lie within ~0.35 px of the true edge; its corners don't.
   const pts = resample(outline.map((p, i) => mul(add(p, outline[(i + 1) % outline.length]), 0.5)), true)
