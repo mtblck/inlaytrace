@@ -751,6 +751,9 @@ const SPECK_MIN = 6
  * 10% closer to the photo for 4% more bytes (`score:photos`).
  */
 const SPECK_NEAR = 0.1
+/** Flat art: a speck is named for the wrong color when its pixels' mean is this share as far from a color beside it as from its own label's, or less (the strand: 0.47). */
+const SPECK_MISNAMED = 0.5
+const SEEN = [0, 0, 0]
 /** Flat art: a speck this far (OKLab) from another speck is another color altogether (two shades of one ink are 0.11 apart, hair brown and navy 0.17 to 0.2). */
 const SPECK_APART = 0.15
 /**
@@ -924,6 +927,26 @@ function mergeSpecksOnce(labels: Int32Array, w: number, h: number, minArea: numb
     // it is part of a larger region now: the next pass decides whether it's
     // still small. (Flat art only: on photos waiting kept regions that, merged
     // a pass early as before, cost nothing visible.)
+    // Flat art: a speck named for the wrong color. Its pixels, taken together, are much nearer a color beside it than
+    // its label's (a paler strand of orange hair, named the skin's color): it joins that one, whatever else has
+    // joined it meanwhile, or the wait leaves it large enough to stay.
+    if (marks?.flat && labs?.[own] && !photo) {
+      let r = 0
+      let g = 0
+      let b = 0
+      for (let k = begin; k < end; k++) (r += marks.rgba[pixels[k] * 4]), (g += marks.rgba[pixels[k] * 4 + 1]), (b += marks.rgba[pixels[k] * 4 + 2])
+      const n = end - begin
+      oklabInto(r / n, g / n, b / n, SEEN, 0)
+      const from = (l: number) => (labs[l] ? hypot3(labs[l]![0] - SEEN[0], labs[l]![1] - SEEN[1], labs[l]![2] - SEEN[2]) : Infinity)
+      let to = -1
+      let least = SPECK_MISNAMED * from(own)
+      for (const l of votes.keys()) if (from(l) < least) (least = from(l)), (to = l)
+      if (to >= 0) {
+        for (let k = begin; k < end; k++) labels[pixels[k]] = to
+        changed = true
+        continue
+      }
+    }
     if (joined && labs && !photo) continue
     // A mark on one colour that stands out from it: a dot, an eye, a faint line. Kept when it is as long as a speck
     // is wide, or (a dot) from an area growing faster than the speck's (DOT_SHAPE), so raising Speckle still clears dust and small text.

@@ -154,3 +154,27 @@ describe('a speck beside a smaller speck of another color', () => {
     expect([...s.labels]).not.toContain(2)
   })
 })
+
+describe('a speck named for the wrong color', () => {
+  const HAIR: Colour = [228, 133, 83]
+  const PALE_HAIR: Colour = [190, 139, 114]
+  const SKY: Colour = [195, 211, 227]
+  const FACE: Colour = [220, 190, 171]
+  // Left half hair, right half a pale sky, nearer the face's color than the hair is; `p` is paler hair labeled as the face's color.
+  const rows = (mark: string) => Array.from({ length: 20 }, (_, y) => Array.from({ length: 20 }, (_, x) => (y >= 8 && y < 11 && x >= 8 && x < 14 ? mark : x < 10 ? 'o' : 'd')).join(''))
+
+  it('joins the color beside it that its pixels are, not the nearest to its label', () => {
+    const s = scene(rows('p'), [HAIR, SKY, FACE], { o: [0], d: [1], p: [2, PALE_HAIR] })
+    mergeSpecks(s.labels, s.w, s.h, 64, s.labs, false, s.marks())
+    expect([...s.labels]).not.toContain(2)
+    expect([s.at(8, 9), s.at(13, 9)]).toEqual([0, 0])
+  })
+
+  it('leaves a speck that is its color to the usual rules', () => {
+    const s = scene(rows('p'), [HAIR, SKY, FACE], { o: [0], d: [1], p: [2] })
+    mergeSpecks(s.labels, s.w, s.h, 64, s.labs, false, s.marks())
+    expect([...s.labels]).not.toContain(2)
+    expect([s.at(8, 9), s.at(13, 9)]).toEqual([1, 1])
+  })
+})
+
