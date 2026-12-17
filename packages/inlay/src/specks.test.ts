@@ -137,3 +137,20 @@ describe('small marks in flat art', () => {
     expect(s.at(8, 8)).toBe(4)
   })
 })
+
+describe('a speck beside a smaller speck of another color', () => {
+  const INK: Colour = [1, 1, 14]
+  const HAIR: Colour = [124, 78, 51]
+  const BLUE: Colour = [30, 53, 93]
+  const PALER: Colour = [42, 77, 122]
+  const key: Record<string, [number, Colour?]> = { '.': [0], h: [1], u: [2], v: [3] }
+
+  it('does not take its color: a pocket of hair between outlines stays hair, three blue pixels beside it or not', () => {
+    // 14 px of hair and 3 of blue, both specks: the hair is nearer the blue than the ink, and the two together are no
+    // speck. The blue waits a pass (a paler pixel has just joined it), so the hair's turn comes first.
+    const s = scene(face(['hhhhuv', 'hhhhu.', 'hhhhu.', 'hh....']), [INK, HAIR, BLUE, PALER], key)
+    mergeSpecks(s.labels, s.w, s.h, SPECK, s.labs)
+    expect([s.at(6, 6), s.at(9, 8), s.at(7, 9)]).toEqual([1, 1, 1])
+    expect([...s.labels]).not.toContain(2)
+  })
+})
