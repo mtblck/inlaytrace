@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CUT_OVERLAPS } from '../lib/cutFile'
 import { usePersisted } from '../lib/persisted'
 import type { SwatchFormat } from '../lib/swatches'
 import { convert, pngPixels, UNITS, type ExportSize, type Unit } from '../lib/vectorExport'
@@ -25,6 +26,8 @@ type Props = {
   /** The colours as swatches; there are none to give with nothing drawn. */
   onSwatches: (format: SwatchFormat) => void
   hasSwatches: boolean
+  /** The shapes are stacked, so a cut file would hold the outlines hidden under them too. */
+  cutOverlaps?: boolean
 }
 
 const SWATCHES: [SwatchFormat, string, string][] = [
@@ -179,6 +182,7 @@ export function ExportOptions(p: Props) {
             ))}
           </div>
         </div>
+        {p.cutOverlaps && <p className="text-[12.5px] text-ink-muted" data-cut-overlaps="">{CUT_OVERLAPS}</p>}
         <div className="flex items-center gap-2" data-swatches="">
           <span className="field-label shrink-0">Swatches</span>
           <div className="grid flex-1 grid-cols-3 gap-2">

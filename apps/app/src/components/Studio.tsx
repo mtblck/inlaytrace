@@ -6,6 +6,7 @@
  * (components/Dock.tsx).
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { CUT_OVERLAPS } from '../lib/cutFile'
 import { usePersisted } from '../lib/persisted'
 import type { SwatchFormat } from '../lib/swatches'
 import { convert, pngPixels, UNITS, type ExportSize, type Unit } from '../lib/vectorExport'
@@ -300,6 +301,8 @@ type ExportProps = {
   objectsError: string | null
   onSwatches: (format: SwatchFormat) => void
   hasSwatches: boolean
+  /** The shapes are stacked, so a cut file would hold the outlines hidden under them too. */
+  cutOverlaps?: boolean
   /** What the sticker adds to each file, when it is on. */
   sticker: string | null
 }
@@ -438,7 +441,7 @@ export function ExportDialog(p: ExportProps) {
           'PDF',
           'For print shops and sharing',
           'A vector PDF, one page at the export size.',
-          <button className="btn" disabled={p.disabled} onClick={p.onPdf} aria-label="PDF">
+          <button className="btn" disabled={p.disabled} onClick={p.onPdf}>
             Download PDF
           </button>,
         )}
@@ -446,7 +449,7 @@ export function ExportDialog(p: ExportProps) {
           'EPS',
           'For print and cutting software',
           'Encapsulated PostScript, for older print and sign-making tools.',
-          <button className="btn" disabled={p.disabled} onClick={p.onEps} aria-label="EPS">
+          <button className="btn" disabled={p.disabled} onClick={p.onEps}>
             Download EPS
           </button>,
         )}
@@ -455,7 +458,7 @@ export function ExportDialog(p: ExportProps) {
           'For CAD, CNC and laser cutting',
           'One layer per color. For pieces that fit edge to edge, trace Logo, Illustration or Outline art with Shapes: Tiled.',
           <>
-            <button className="btn" disabled={p.disabled} onClick={() => p.onDxf(curves)} aria-label="DXF">
+            <button className="btn" disabled={p.disabled} onClick={() => p.onDxf(curves)}>
               Download DXF
             </button>
             <select
@@ -476,10 +479,11 @@ export function ExportDialog(p: ExportProps) {
           'Outlines only, no fills, as hairlines. Cut lines are red and score lines blue, and an edge two shapes share is written once, so the laser never cuts a line twice.',
           <>
             {(['svg', 'dxf'] as const).map((format) => (
-              <button key={format} className="btn" disabled={p.disabled} onClick={() => p.onCut(format, curves)} aria-label={`Laser cut ${format.toUpperCase()}`}>
+              <button key={format} className="btn" disabled={p.disabled} onClick={() => p.onCut(format, curves)} aria-label={`Download ${format.toUpperCase()} for laser cutting`}>
                 Download {format.toUpperCase()}
               </button>
             ))}
+            {p.cutOverlaps && <p className="basis-full text-[12.5px] text-ink-muted" data-cut-overlaps="">{CUT_OVERLAPS}</p>}
           </>,
         )}
 
@@ -528,7 +532,7 @@ export function ExportDialog(p: ExportProps) {
           'ZIP',
           'One SVG per color',
           'Each ink as its own file, for layered vinyl, screen printing and multi-color cuts.',
-          <button className="btn" disabled={p.disabled} onClick={p.onLayers} aria-label="Layers (.zip)">
+          <button className="btn" disabled={p.disabled} onClick={p.onLayers}>
             Download layers
           </button>,
         )}
@@ -537,7 +541,7 @@ export function ExportDialog(p: ExportProps) {
           'One SVG per object',
           'Each icon or sticker on the sheet as its own file, cropped to it.',
           <>
-            <button className="btn" disabled={p.disabled} onClick={p.onObjects} aria-label="Objects (.zip)" data-objects-zip="">
+            <button className="btn" disabled={p.disabled} onClick={p.onObjects} data-objects-zip="">
               Download objects
             </button>
             {p.objectsError && (

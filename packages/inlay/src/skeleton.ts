@@ -37,7 +37,7 @@ export function skeletonStrokes(ink: Uint8Array, w: number, h: number, o: { tole
   chains = chains.map((c) => refitCorners(c, measured, ink, w, h))
   for (const c of chains) {
     if (c.pts.length < 2) continue
-    const fit = (pts: Pt[], closed: boolean) => (pts.length < 4 ? polyline(pts) : fitChain(pts, closed, { tolerance: o.tolerance, cornerAngle: o.cornerAngle, smoothing: o.hair ? 2 : 6 }))
+    const fit = (pts: Pt[], closed: boolean) => (pts.length < 4 ? polyline(pts) : fitChain(pts, closed, { tolerance: o.tolerance, cornerAngle: o.cornerAngle, smoothing: o.hair ? 2 : 6, polygons: false }))
     // A hairline that turns a corner: its long straight stretches as lines, and each turn between them one smooth
     // curve (two straight stretches that meet sharply have no turn between them: they meet at a point).
     const parts = o.hair && !c.closed && c.pts.length >= 4 ? straightParts(c.pts, 4) : null

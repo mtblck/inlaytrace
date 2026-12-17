@@ -166,6 +166,11 @@ describe('DXF', () => {
     // Counterclockwise with y up, a quarter turn: tan(90° / 4).
     expect(pts[0].bulge).toBeCloseTo(Math.tan(Math.PI / 8), 3)
   })
+  it('writes a curve with no size as its one end point', () => {
+    const pts: DxfVertex[] = [{ x: 10, y: 10 }]
+    arcsOfCubic(pts[0], { x: 10, y: 10 }, { x: 10, y: 10 }, { x: 10, y: 10 }, DXF_TOLERANCE, pts)
+    expect(pts).toHaveLength(2)
+  })
   it('keeps an S curve within the tolerance, in far fewer vertices than straight pieces', () => {
     const [a, b, c, d] = [{ x: 0, y: 0 }, { x: 120, y: 10 }, { x: -20, y: 90 }, { x: 100, y: 100 }]
     const pts: DxfVertex[] = [{ ...a }]

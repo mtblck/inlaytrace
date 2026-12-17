@@ -422,7 +422,8 @@ export function joinTapers(labels: Int32Array, w: number, h: number, rgba: Array
         for (const q of piece) {
           let best = -1
           let bd = Infinity
-          for (const m of [q - 1, q + 1, q - w, q + w]) {
+          const x = q % w
+          for (const m of [x > 0 ? q - 1 : -1, x < w - 1 ? q + 1 : -1, q - w, q + w]) {
             if (m < 0 || m >= n || labels[m] === own || !rgbs[labels[m]]) continue
             const d = far(q, rgbs[labels[m]]!)
             if (d < bd) (bd = d), (best = labels[m])

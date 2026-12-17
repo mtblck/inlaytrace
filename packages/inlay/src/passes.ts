@@ -81,11 +81,12 @@ export type Trace = Labelled & {
 
 /** Each subpath as points along it, a curve in eight steps. */
 function flatten(subs: Subpath[]): Pt[][] {
-  return subs.map(({ nodes }) => {
+  return subs.map(({ nodes, closed }) => {
     const out: Pt[] = nodes.length ? [{ x: nodes[0].x, y: nodes[0].y }] : []
-    for (let k = 1; k < nodes.length; k++) {
+    // A closed line's last stretch runs back to its first node.
+    for (let k = 1; k < nodes.length + (closed && nodes.length > 1 ? 1 : 0); k++) {
       const a = nodes[k - 1]
-      const b = nodes[k]
+      const b = nodes[k % nodes.length]
       if (!a.out && !b.in) {
         out.push({ x: b.x, y: b.y })
         continue

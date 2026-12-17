@@ -113,6 +113,7 @@ const BAR_EVEN = 2
  */
 export function barRegions(chains: Chain[], comp: Int32Array, w: number, compArea: number[], k: number, taken: Map<number, ThinLine>, shade?: { at: (p: Pt) => Rgb; of: (region: number) => Rgb }): void {
   const edges = new Int32Array(compArea.length)
+  const holed = new Set<number>()
   const sides = new Map<number, Set<number>>()
   const beside = (a: number, b: number) => {
     if (a === VOID || b === VOID) return
@@ -122,11 +123,14 @@ export function barRegions(chains: Chain[], comp: Int32Array, w: number, compAre
   for (const c of chains) {
     if (c.left !== VOID) edges[c.left]++
     if (c.right !== VOID) edges[c.right]++
+    // A closed chain beside other chains is the loop round a mark inside the region (or the region's own outline
+    // with one): moved onto the bar's outline, the mark would cover the bar. Such a region is no bar.
+    if (c.closed) for (const r of [c.left, c.right]) if (r !== VOID) holed.add(r)
     beside(c.left, c.right)
     beside(c.right, c.left)
   }
   const sums = new Map<number, number[]>()
-  for (let r = 0; r < compArea.length; r++) if (edges[r] >= 2 && compArea[r] >= 12 && compArea[r] <= BAR_AREA * k * k && !taken.has(r)) sums.set(r, [0, 0, 0, 0, 0])
+  for (let r = 0; r < compArea.length; r++) if (edges[r] >= 2 && !holed.has(r) && compArea[r] >= 12 && compArea[r] <= BAR_AREA * k * k && !taken.has(r)) sums.set(r, [0, 0, 0, 0, 0])
   if (!sums.size) return
   const pixels = new Map<number, number[]>()
   for (let i = 0; i < comp.length; i++) {
@@ -252,12 +256,13 @@ export function underStrokes(tracks: Pt[][], w: number, h: number): (c: Chain) =
     return best
   }
   return (c) => {
-    if (c.pts.length < 4) return undefined
+    // A whole loop moved onto the line would have no area left: a small shape on a hairline keeps its outline.
+    if (c.closed || c.pts.length < 4) return undefined
     const feet = c.pts.map(foot)
     let on = 0
     for (const f of feet) if (f) on++
     if (on < TRACK_SHARE * feet.length) return undefined
-    return c.pts.map((p, j) => (!c.closed && (j === 0 || j === c.pts.length - 1) ? p : (feet[j] ?? p)))
+    return c.pts.map((p, j) => (j === 0 || j === c.pts.length - 1 ? p : (feet[j] ?? p)))
   }
 }
 
@@ -343,6 +348,9 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
       if (line) edgesOf.set(line, (edgesOf.get(line) ?? 0) + 1)
     }
   const under = tracks?.length ? underStrokes(tracks, w, h) : null
+  // The rules for flat art a JPEG blurred (points, crests, small polygons read more freely): not Line art's one
+  // edge, a photo's shades or pixel art, whose `exact` is never set.
+  const lossy = clean && !exact && !ink && !o.pixels
   // Whether a chain ends by pixels joinTapers followed (the clean-up can carry the taper on a pixel or two): a
   // taper run out to nothing where three colors meet.
   const onTip = (p: Pt) => !!tips?.some((t) => Math.abs(t.x - p.x) <= TIP_BY && Math.abs(t.y - p.y) <= TIP_BY)
@@ -418,7 +426,7 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
     if (thinOf.size && thinEdge(c, thinOf)) return fitChain(c.pts, c.closed, { ...o, tolerance: Math.min(o.tolerance, THIN_FIT), shapes: false }, fine)
     if (slimEdge(c)) return fitChain(coarse.has(k) ? fine! : c.pts, c.closed, { ...o, tolerance: Math.min(o.tolerance, THIN_FIT), shapes: false }, coarse.has(k) ? undefined : fine)
     if (band.has(k)) return fitChain(c.pts, c.closed, { ...o, tolerance: Math.min(o.tolerance, BAND_FIT), shapes: false, lossy: true, tips }, fine)
-    return fitChain(coarse.has(k) ? fine! : c.pts, c.closed, read[k] && !exact ? { ...o, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT), lossy: true, tips } : { ...o, lossy: !exact, tips }, coarse.has(k) ? undefined : fine)
+    return fitChain(coarse.has(k) ? fine! : c.pts, c.closed, read[k] && !exact ? { ...o, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT), lossy, tips } : { ...o, lossy, tips }, coarse.has(k) ? undefined : fine)
   }
   const fits: Cubic[][] = []
   for (let k = 0; k < chains.length; k++) {
@@ -497,7 +505,7 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
       const pixels = closer >= UNCROSS.length
       const thin = thinLoop.has(k) || (thinOf.size && thinEdge(c, thinOf)) || slimEdge(c)
       const tolerance = (thin ? Math.min(o.tolerance, THIN_FIT) : (band.has(k) ? Math.min(o.tolerance, BAND_FIT) : o.tolerance) * (band.has(k) ? 1 : read[k] && !exact ? LOSSY_FIT : 1)) * UNCROSS[Math.min(closer, UNCROSS.length - 1)]
-      const opts: FitOptions = { ...o, tolerance, shapes: false, maxRounding: 0, lossy: !exact }
+      const opts: FitOptions = { ...o, tolerance, shapes: false, maxRounding: 0, lossy }
       // The points it was fitted to where they are the chain's own, one for one (or replace it, bridged), ending
       // where its junctions are now.
       let pts = !pixels && fine && (coarse.has(k) || band.has(k) || fine.length === c.pts.length) ? fine : c.pts

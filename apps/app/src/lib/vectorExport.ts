@@ -360,7 +360,11 @@ export function arcsOfCubic(a: DxfVertex, b: { x: number; y: number }, c: { x: n
   const dy = d.y - a.y
   const chord = Math.hypot(dx, dy)
   if (depth > 16) return void out.push({ x: d.x, y: d.y })
-  if (chord < 1e-9) return split()
+  if (chord < 1e-9) {
+    // No chord: a loop back to its start is split, a curve with nothing to it is its end point.
+    if (Math.hypot(b.x - a.x, b.y - a.y) <= tol && Math.hypot(c.x - a.x, c.y - a.y) <= tol) return void out.push({ x: d.x, y: d.y })
+    return split()
+  }
   const off = Math.max(Math.abs((b.x - a.x) * dy - (b.y - a.y) * dx), Math.abs((c.x - a.x) * dy - (c.y - a.y) * dx)) / chord
   // Straight within the tolerance (the handles lie along the chord, not past its ends).
   const along = (p: { x: number; y: number }) => ((p.x - a.x) * dx + (p.y - a.y) * dy) / (chord * chord)

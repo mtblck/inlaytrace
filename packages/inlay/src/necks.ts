@@ -95,7 +95,7 @@ export function splitNecks(labels: Int32Array, rgba: ArrayLike<number>, w: numbe
       // A lobe is a shape, not a stretch of line: some of it lies a pixel deep inside it all round.
       const mine = new Set(members)
       let deep = 0
-      for (const j of members) if (AROUND.every((d) => mine.has(j + d))) deep++
+      for (const j of members) if (j % w > 0 && j % w < w - 1 && AROUND.every((d) => mine.has(j + d))) deep++
       if (members.length >= NECK_LOBE && deep >= NECK_DEEP) {
         big++
         for (const j of members) owner[j] = lobes

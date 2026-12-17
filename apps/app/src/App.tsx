@@ -1761,6 +1761,8 @@ export default function App() {
   const downloadPdf = () => savePage(new Blob([buildPdf(drawable(), page, fileBase) as BlobPart], { type: 'application/pdf' }), `${fileBase}.pdf`)
   const downloadDxf = (curves: 'arcs' | 'lines' = 'arcs') => savePage(new Blob([buildDxf(drawable(), page, { curves })], { type: 'application/dxf' }), `${fileBase}.dxf`)
   /** The laser cut file: outlines only, each shared edge once, red cuts and blue score lines. */
+  /** Stacked shapes run on under one another, and a cut file has every outline whole, the hidden stretches too. */
+  const cutOverlaps = !source?.svg && (tracedWith ?? settings).shapes === 'stacked'
   const downloadCut = (format: 'svg' | 'dxf', curves: 'arcs' | 'lines' = 'arcs') =>
     savePage(format === 'svg' ? new Blob([buildCutSvg(drawable(), page)], { type: 'image/svg+xml' }) : new Blob([buildCutDxf(drawable(), page, { curves })], { type: 'application/dxf' }), `${fileBase}-cut.${format}`)
   /** The colours as drawn (#192), so a designer can take the palette into other tools. */
@@ -2454,6 +2456,7 @@ export default function App() {
           onEps={downloadEps}
           onDxf={downloadDxf}
           onCut={downloadCut}
+          cutOverlaps={cutOverlaps}
           onLayers={downloadLayers}
           onObjects={downloadObjects}
           objectsError={objectsError}
@@ -2534,6 +2537,7 @@ export default function App() {
         accept={ACCEPTED.join(',')}
         multiple
         className="sr-only"
+        aria-hidden="true"
         tabIndex={-1}
         onChange={(e) => {
           const files = [...(e.target.files ?? [])]
@@ -3003,6 +3007,7 @@ export default function App() {
                     onEps={downloadEps}
                     onDxf={downloadDxf}
                     onCut={downloadCut}
+                    cutOverlaps={cutOverlaps}
                     onSwatches={downloadSwatches}
                     hasSwatches={shown.length > 0 || !!edits.background}
                   />

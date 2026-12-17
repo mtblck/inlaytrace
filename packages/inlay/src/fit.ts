@@ -47,6 +47,8 @@ export type FitOptions = {
    * or a regular polygon as that exact shape (see shapes.ts). Default false.
    */
   shapes?: boolean
+  /** Whether a small closed loop is tried as a polygon. Default true; false for a line's middle, which is no outline. */
+  polygons?: boolean
   /**
    * Make lines within 1° of horizontal, vertical or 45° exactly that (see
    * `snapLines`). Default true; exact shapes are never snapped.
@@ -117,7 +119,7 @@ export function fitChain(points: Pt[], closed: boolean, o: FitOptions, fine?: Pt
   if (!closed || !out.length) return out
   // A small loop's sides are shorter than the corner test's reach, so a key cap or a chip's
   // corners go unmeasured and it came out a rounded blob. Try it as a polygon too.
-  if (o.cornerAngle < 180 && !shapes.has(out)) {
+  if (o.cornerAngle < 180 && o.polygons !== false && !shapes.has(out)) {
     const poly = smallPolygon(fine ?? points, out, o.cornerAngle, o.lossy)
     if (poly) return poly
   }

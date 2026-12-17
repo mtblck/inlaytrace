@@ -189,6 +189,9 @@ export function cutLines(drawing: Drawable, o: { frame?: boolean } = {}): { cut:
   return { cut: parsePath(sticker.cut ?? sticker.backing), score: [...art, ...lines] }
 }
 
+/** Shown by the Laser cut buttons when the trace is stacked. */
+export const CUT_OVERLAPS = 'These shapes are stacked, so the file also holds the outlines hidden under them. For a cut file, set Shapes to Cut out or Tiled.'
+
 const pageOf = (d: Drawable) => d.sticker?.box ?? { x: 0, y: 0, width: d.width, height: d.height }
 const fmt = (n: number) => String(Math.round(n * 1000) / 1000)
 

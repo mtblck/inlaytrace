@@ -639,7 +639,7 @@ export function* thinLineSteps(labels: Int32Array, rgba: ArrayLike<number>, w: n
       const far = hypot2(end.x - from.x, end.y - from.y) || 1
       const dir = { x: (end.x - from.x) / far, y: (end.y - from.y) / far }
       let on = 0
-      const most = longStraight ? RUNS_TO * scale : RUNS_ON
+      const most = longStraight ? Math.round(RUNS_TO * scale) : RUNS_ON
       for (let t = 2; t < 2 + most && shows(end.x + t * dir.x, end.y + t * dir.y, dir, B, unitS, CARRY * top, l) === 1; t++) on++
       if (on === most || (!longStraight && on === RUNS_ON)) return null
       if (on >= RUNS_ON) {

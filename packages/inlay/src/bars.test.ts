@@ -33,6 +33,7 @@ function barsOf({ comp, area }: ReturnType<typeof regions>) {
     [232, 231, 236],
     [163, 227, 197],
     [44, 58, 101],
+    [250, 250, 250],
   ]
   barRegions(finish(findChains(comp, W, H)), comp, W, area, 1, taken, { at: (p) => shades[comp[Math.floor(p.y) * W + Math.floor(p.x)]], of: (r) => shades[r] })
   return taken
@@ -74,6 +75,18 @@ describe('barRegions', () => {
   it('leaves a lens of the same size to its own outline', () => {
     expect(barsOf(regions((along, across) => (along / 18) ** 2 + (across / 4) ** 2 <= 1)).size).toBe(0)
   })
+
+  it('leaves a bar with a mark inside it to its own outline: the mark moved onto the bar would cover it', () => {
+    const r = regions((along, across) => Math.abs(along) <= 18 && Math.abs(across) <= 2.5)
+    // A 2 x 2 px glint in the middle of the bar, a region of its own.
+    for (const [x, y] of [[59, 44], [60, 44], [59, 45], [60, 45]]) {
+      expect(r.comp[y * W + x]).toBe(2)
+      r.comp[y * W + x] = 3
+      r.area[2]--
+    }
+    r.area.push(4)
+    expect(barsOf(r).get(2)).toBeUndefined()
+  })
 })
 
 describe('underStrokes', () => {
@@ -87,5 +100,7 @@ describe('underStrokes', () => {
     for (const p of moved.slice(1, -1)) expect(p.y).toBeCloseTo(20.4, 5)
     const across = Array.from({ length: 30 }, (_, k) => ({ x: 40, y: 5 + k }))
     expect(under(chain(across))).toBeUndefined()
+    // A small shape that sits on the stroke keeps its outline: moved onto the line it would have no area.
+    expect(under({ ...(chain(along) as object), closed: true } as never)).toBeUndefined()
   })
 })

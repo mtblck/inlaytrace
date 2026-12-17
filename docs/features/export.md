@@ -64,7 +64,9 @@ and offers PNG, PDF, EPS, DXF and swatches.
   `CUT` in the DXF) and **score lines blue** (`#0000ff`; `Score`, `SCORE`).
   Every shape's outline is a cut, and an edge two shapes share is written
   once, so the laser never goes over a line twice; the kept edges are joined
-  end to end into long paths. That holds for Cut out and Tiled alike. A stroke
+  end to end into long paths. That holds for Cut out and Tiled alike. Stacked shapes (Poster's default)
+  run on under one another, so their hidden outlines would be cut too: the app says so
+  by the buttons, and Cut out or Tiled is the setting for a cut file. A stroke
   (a Centerline trace, or a thin line drawn on top of the shapes) is a score
   line, less any stretch a cut already follows. The picture's own rectangle is
   left out. With a sticker, its edge (the cut line, or the backing's outline)

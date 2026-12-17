@@ -892,7 +892,7 @@ const sizeShown = await page.locator('[data-stat="size"]').innerText()
 console.log(`         exported ${svg.length.toLocaleString()} bytes, panel shows ${sizeShown}`)
 
 await openRow(page, 'export')
-const [zip] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Layers (.zip)' }).click()])
+const [zip] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download layers' }).click()])
 check(zip.suggestedFilename() === 'sample-badge-layers.zip', 'layers download is a zip')
 await closeExport(page)
 
@@ -977,22 +977,22 @@ await setView(page, 'Split')
     if (shots) writeFileSync(join(shots, dl.suggestedFilename()), buf)
     return { buf, name: dl.suggestedFilename() }
   }
-  const pdf = await grab('PDF')
+  const pdf = await grab('Download PDF')
   const pdfText = pdf.buf.toString('latin1')
   const pt = Math.round(((100 * 72) / 25.4) * 1000) / 1000
   check(pdf.name === 'sample-badge.pdf' && pdfText.startsWith('%PDF-1.4') && pdfText.includes(`/MediaBox [0 0 ${pt} ${pt}]`), `PDF downloads as a ${pt} pt page (100 mm)`)
-  const eps = await grab('EPS')
+  const eps = await grab('Download EPS')
   check(eps.name === 'sample-badge.eps' && eps.buf.toString().startsWith('%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 284 284'), 'EPS downloads with a 100 mm bounding box')
-  const dxf = await grab('DXF')
+  const dxf = await grab('Download DXF')
   const dxfText = dxf.buf.toString()
   check(dxf.name === 'sample-badge.dxf' && dxfText.includes('$ACADVER\n1\nAC1009') && dxfText.includes('$INSUNITS\n70\n4') && /\nLAYER\n2\nINK_[0-9A-F]{6}\n/.test(dxfText) && dxfText.trimEnd().endsWith('EOF'), 'DXF downloads in mm, one layer per color')
-  const cutSvg = await grab('Laser cut SVG')
+  const cutSvg = await grab('Download SVG for laser cutting')
   const cutText = cutSvg.buf.toString()
   check(
     cutSvg.name === 'sample-badge-cut.svg' && /^<svg[^>]* width="100mm" height="100mm"/.test(cutText) && cutText.includes('<g id="Cut" fill="none" stroke="#ff0000"') && !/fill="#/.test(cutText),
     'the laser cut SVG is red hairlines with no fills, at 100 mm',
   )
-  const cutDxf = await grab('Laser cut DXF')
+  const cutDxf = await grab('Download DXF for laser cutting')
   check(cutDxf.name === 'sample-badge-cut.dxf' && cutDxf.buf.toString().includes('\nLAYER\n2\nCUT\n70\n0\n62\n1\n') && !cutDxf.buf.toString().includes('INK_'), 'the laser cut DXF has a red CUT layer and no color layers')
   await page.getByLabel('PNG resolution').selectOption('150')
   const png = await grab(/^PNG/)
