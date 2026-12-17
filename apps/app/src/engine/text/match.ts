@@ -33,8 +33,8 @@ export type TextRun = {
   d: string
   /** How well the font's ink matched the image's, 0–1. */
   score: number
-  /** The words' boxes, which paintOut fills with their background. */
-  boxes: (Box & { bg: [number, number, number, number] })[]
+  /** The words' boxes, which paintOut fills with their background; one on artwork carries its `ink`, and only pixels of that colour are painted out, each with the picture's colour nearest it. */
+  boxes: (Box & { bg: [number, number, number, number]; ink?: [number, number, number] })[]
 }
 
 /** Words OCR read with less confidence than this (0–100) are left to the tracer. */
@@ -43,6 +43,15 @@ const MIN_CONFIDENCE = 30
 export const MIN_SCORE = 0.5
 /** Words are compared at most this tall: bigger only costs time. */
 const MAX_HEIGHT = 40
+/** On a background that isn't flat, a pixel is ink from this near the ink's colour (0 the background's, 1 the ink's). */
+const BUSY_INK = 0.5
+/** …and a row of a word in capitals belongs to it from this share of its fullest row's ink. */
+const CAPS_ROW = 0.3
+/** A word on artwork is redrawn only when OCR read it with at least this confidence (0–100). */
+const BUSY_CONFIDENCE = 80
+/** A word under this tall (image pixels of ink) is small: in a block that matched, it passes from SMALL_SCORE. */
+const SMALL_WORD = 16
+const SMALL_SCORE = 0.4
 /** Words this short (in compared pixels) say too little about the font to judge it. */
 const MIN_HEIGHT = 6
 /** Words per block the font is judged on (the longest). */
@@ -158,7 +167,9 @@ function measure(rgba: ArrayLike<number>, width: number, height: number, word: O
   const cover = new Float32Array(w * h)
   for (let j = 0; j < H; j++)
     for (let i = 0; i < W; i++) {
-      const v = Math.min(1, d[j * W + i] / full)
+      // On artwork, how near the ink's own colour, from halfway: the picture behind the letters is no flat ground to measure from.
+      const near = flat ? Math.min(1, d[j * W + i] / full) : Math.max(0, 1 - dist(rgbAt(rgba, ((y + j) * width + x + i) * 4), colour) / full)
+      const v = flat ? near : near < BUSY_INK ? 0 : near
       cover[Math.floor(j / k) * w + Math.floor(i / k)] += (v < 0.12 ? 0 : v) / (k * k)
     }
   // The ink's box at half coverage, where an anti-aliased edge really is.
@@ -175,6 +186,18 @@ function measure(rgba: ArrayLike<number>, width: number, height: number, word: O
       ink.y1 = Math.max(ink.y1, j + 1)
     }
   if (ink.x1 < 0) return null
+  // Capitals on artwork: every row from their tops to the baseline is well inked, so a row with little ink above or
+  // below is the picture's (a streak of rain crossing the word), not the word's.
+  if (!flat && /^[A-Z0-9.,!?&'-]+$/.test(word.text)) {
+    const rows = Array.from({ length: h }, (_, j) => {
+      let sum = 0
+      for (let i = 0; i < w; i++) sum += cover[j * w + i]
+      return sum
+    })
+    const least = CAPS_ROW * Math.max(...rows)
+    while (ink.y1 - ink.y0 > 1 && rows[ink.y0] < least) ink.y0++
+    while (ink.y1 - ink.y0 > 1 && rows[ink.y1 - 1] < least) ink.y1--
+  }
   return { ...word, crop: { x0: x, y0: y, x1: x + W, y1: y + H }, x, y, w, h, k, cover, ink, area, colour, bg, flat }
 }
 
@@ -185,14 +208,15 @@ type Laid = { commands: PathCommand[]; box: Box }
 let laidOut = new WeakMap<FontStyle, Map<string, Laid>>()
 
 /**
- * `text` in `style` at 1000 px from the origin, with its ink box. Characters,
+ * `text` in `style` at 1000 px from the origin, with its ink box, `track` more (1000ths of the size) between letters. Characters,
  * advances and kerning only: opentype.js can't read some fonts' substitution
  * tables, and matching doesn't need ligatures.
  */
-function layout(style: FontStyle, text: string): Laid {
+function layout(style: FontStyle, text: string, track = 0): Laid {
   let cache = laidOut.get(style)
   if (!cache) laidOut.set(style, (cache = new Map()))
-  let laid = cache.get(text)
+  const key = track ? `${text}\n${track}` : text
+  let laid = cache.get(key)
   if (laid) return laid
   const { font } = style
   const scale = 1000 / font.unitsPerEm
@@ -201,7 +225,7 @@ function layout(style: FontStyle, text: string): Laid {
   let prev = null
   for (const ch of text) {
     const g = font.charToGlyph(ch)
-    if (prev) x += font.getKerningValue(prev, g) * scale
+    if (prev) x += font.getKerningValue(prev, g) * scale + track
     commands.push(...g.getPath(x, 0, 1000).commands)
     x += (g.advanceWidth ?? 0) * scale
     prev = g
@@ -218,7 +242,7 @@ function layout(style: FontStyle, text: string): Laid {
       }
     }
   laid = { commands, box }
-  cache.set(text, laid)
+  cache.set(key, laid)
   return laid
 }
 
@@ -234,8 +258,8 @@ function moved(commands: PathCommand[], s: number, dx: number, dy: number): Path
 const covers = (style: FontStyle, text: string) => [...text].every((ch) => ch === ' ' || style.font.charToGlyphIndex(ch) > 0)
 
 /** `word` drawn in `style`, scaled (times `nudge`) and centred onto its ink box: scale, offsets, overlap. */
-function fit(style: FontStyle, word: Measured, nudge: number) {
-  const { commands, box } = layout(style, word.text)
+function fit(style: FontStyle, word: Measured, nudge: number, track = 0) {
+  const { commands, box } = layout(style, word.text, track)
   const s = ((word.ink.y1 - word.ink.y0) / (box.y1 - box.y0)) * nudge
   const dx = (word.ink.x0 + word.ink.x1) / 2 - ((box.x0 + box.x1) / 2) * s
   const dy = (word.ink.y0 + word.ink.y1) / 2 - ((box.y0 + box.y1) / 2) * s
@@ -256,35 +280,67 @@ function overlap(word: Measured, commands: PathCommand[]) {
   return either ? both / either : 0
 }
 
-/** Each style's ink overlap with `words` (weighted by their ink), best first. */
-function rank(styles: FontStyle[], words: Measured[], nudges: number[]) {
+/** Each style's ink overlap with `words` (weighted by their ink), best first. `spaced`: with the letter-spacing that fits the words (`tracking`). */
+function rank(styles: FontStyle[], words: Measured[], nudges: number[], spaced = false) {
   const total = words.reduce((s, w) => s + w.area, 0)
-  const out: { style: FontStyle; score: number }[] = []
+  const out: { style: FontStyle; score: number; track: number }[] = []
   for (const style of styles) {
     if (!words.every((w) => covers(style, w.text))) continue
+    const track = spaced ? tracking(style, words) : 0
+    if (track === null) continue
     // Proportions from the font's metrics alone rule most fonts out without drawing.
     let off = 0
     for (const w of words) {
-      const { box } = layout(style, w.text)
+      const { box } = layout(style, w.text, track)
       off += Math.abs(Math.log((box.x1 - box.x0) / (box.y1 - box.y0) / ((w.ink.x1 - w.ink.x0) / (w.ink.y1 - w.ink.y0)))) * w.area
     }
     if (off / total > ASPECT_SLACK) continue
     let score = 0
-    for (const w of words) score += Math.max(...nudges.map((n) => fit(style, w, n).iou)) * w.area
-    out.push({ style, score: score / total })
+    for (const w of words) score += Math.max(...nudges.map((n) => fit(style, w, n, track).iou)) * w.area
+    out.push({ style, score: score / total, track })
   }
   return out.sort((a, b) => b.score - a.score)
 }
 
-/** The best style for a block's words, and how well it matched. */
+/** Letter-spaced text is spaced by at least this (1000ths of its size): less is the font's own fit, */
+const TRACK_LEAST = 40
+/** and at most this: wider apart, the letters are no word. */
+const TRACK_MOST = 600
+
+/**
+ * The letter-spacing (1000ths of the size) that makes `style`'s words as wide as the image's, at their height: the
+ * median over the words of three letters or more. Null when the words aren't spaced out at all, or too far.
+ */
+function tracking(style: FontStyle, words: Measured[]): number | null {
+  const each: number[] = []
+  for (const w of words) {
+    const gaps = [...w.text].length - 1
+    if (gaps < 2) continue
+    const { box } = layout(style, w.text)
+    const wide = ((w.ink.x1 - w.ink.x0) / (w.ink.y1 - w.ink.y0)) * (box.y1 - box.y0)
+    each.push((wide - (box.x1 - box.x0)) / gaps)
+  }
+  if (!each.length) return null
+  const track = Math.round(median(each) / 10) * 10
+  return track >= TRACK_LEAST && track <= TRACK_MOST ? track : null
+}
+
+/** The best style for a block's words, how well it matched, and the letter-spacing it was drawn with. */
 function bestFont(styles: FontStyle[], words: Measured[]) {
   const judged = words
     .filter((w) => w.ink.y1 - w.ink.y0 >= MIN_HEIGHT && /[A-Za-z0-9]{2}/.test(w.text))
     .sort((a, b) => b.text.length - a.text.length)
     .slice(0, JUDGED_WORDS)
   if (!judged.length) return null
-  const quick = rank(styles, judged, [1]).slice(0, SHORTLIST)
-  return rank(quick.map((r) => r.style), judged, NUDGES)[0] ?? null
+  const pick = (spaced: boolean) => {
+    const quick = rank(styles, judged, [1], spaced).slice(0, SHORTLIST)
+    return rank(quick.map((r) => r.style), judged, NUDGES, spaced)[0] ?? null
+  }
+  const plain = pick(false)
+  if (plain && plain.score >= MIN_SCORE) return plain
+  // Letter-spaced (a poster's line of capitals): no font fits its words as set, so each is tried spaced out to fit.
+  const spaced = pick(true)
+  return spaced && (!plain || spaced.score > plain.score) ? spaced : plain
 }
 
 // ---- Blocks and lines -------------------------------------------------------------------
@@ -325,8 +381,8 @@ function pathData(commands: PathCommand[]) {
 }
 
 /** `word`'s best fit in `style` over the scale nudges. */
-function bestFit(style: FontStyle, word: Measured) {
-  return NUDGES.map((n) => fit(style, word, n)).reduce((a, b) => (b.iou > a.iou ? b : a))
+function bestFit(style: FontStyle, word: Measured, track = 0) {
+  return NUDGES.map((n) => fit(style, word, n, track)).reduce((a, b) => (b.iou > a.iou ? b : a))
 }
 
 type Fit = { word: Measured; s: number; dx: number; dy: number; iou: number }
@@ -338,13 +394,13 @@ type Fit = { word: Measured; s: number; dx: number; dy: number; iou: number }
  * (under half coverage in small, light text) leaves short, so the word is
  * drawn too small and looks like a bad match; the line's consensus isn't fooled.
  */
-function lineFits(style: FontStyle, words: Measured[]): Fit[] {
-  const own = words.map((word) => ({ word, ...bestFit(style, word) }))
+function lineFits(style: FontStyle, words: Measured[], track = 0): Fit[] {
+  const own = words.map((word) => ({ word, ...bestFit(style, word, track) }))
   // In image pixels: the line's scale (per layout unit), and its baseline.
   const size = median(own.map(({ word, s }) => s * word.k))
   const baseline = median(own.map(({ word, dy }) => word.y + dy * word.k))
   return own.map(({ word }) => {
-    const { commands, box } = layout(style, word.text)
+    const { commands, box } = layout(style, word.text, track)
     const s = size / word.k
     const dy = (baseline - word.y) / word.k
     const centre = (word.ink.x0 + word.ink.x1) / 2 - ((box.x0 + box.x1) / 2) * s
@@ -353,9 +409,9 @@ function lineFits(style: FontStyle, words: Measured[]): Fit[] {
 }
 
 /** One line's outlines, placed as fitted, in the image's pixels. */
-function outline(style: FontStyle, line: Fit[]) {
+function outline(style: FontStyle, line: Fit[], track = 0) {
   const commands: PathCommand[] = []
-  for (const { word, s, dx, dy } of line) commands.push(...moved(layout(style, word.text).commands, s * word.k, word.x + dx * word.k, word.y + dy * word.k))
+  for (const { word, s, dx, dy } of line) commands.push(...moved(layout(style, word.text, track).commands, s * word.k, word.x + dx * word.k, word.y + dy * word.k))
   return { size: line[0].s * line[0].word.k * 1000, d: pathData(commands) }
 }
 
@@ -372,20 +428,24 @@ export function matchText(rgba: ArrayLike<number>, width: number, height: number
   for (const block of blocks(measured)) {
     const best = bestFont(styles, block.lines.flat())
     if (!best) continue
-    const { style } = best
-    const fitted = block.lines.map((l) => l.filter((w) => covers(style, w.text))).map((l) => (l.length ? lineFits(style, l) : []))
+    const { style, track } = best
+    const fitted = block.lines.map((l) => l.filter((w) => covers(style, w.text))).map((l) => (l.length ? lineFits(style, l, track) : []))
     // The font's match, judged both ways: small, soft text can fail the words' own fits
     // (which the font was picked by) and still match well at its lines' size.
     const all = fitted.flat()
     const area = all.reduce((s, f) => s + f.word.area, 0)
     const score = Math.max(best.score, area ? all.reduce((s, f) => s + f.iou * f.word.area, 0) / area : 0)
     if (score < MIN_SCORE) continue
-    const kept = fitted.map((l) => l.filter((f) => f.word.flat && f.iou >= MIN_SCORE)).filter((l) => l.length)
+    // On artwork the letters alone are painted out (`paintOut`), so those words stay too. A small word's own match
+    // runs low even in the right font (a 12 px capital's hairlines are half a pixel), so in a block that matched it passes lower.
+    // …if OCR was sure of them: lettering drawn into a picture reads as some word or other, and matches some font or other.
+    const passes = (f: Fit) => (f.word.flat || f.word.conf >= BUSY_CONFIDENCE) && f.iou >= ((f.word.ink.y1 - f.word.ink.y0) * f.word.k < SMALL_WORD ? SMALL_SCORE : MIN_SCORE)
+    const kept = fitted.map((l) => l.filter(passes)).filter((l) => l.length)
     if (!kept.length) continue
     const fill = hex([0, 1, 2].map((c) => median(kept.flat().map((f) => f.word.colour[c]))))
     for (const fits of kept) {
       const line = fits.map((f) => f.word)
-      const { size, d } = outline(style, fits)
+      const { size, d } = outline(style, fits, track)
       runs.push({
         text: line.map((w) => w.text).join(' '),
         family: style.family,
@@ -394,7 +454,7 @@ export function matchText(rgba: ArrayLike<number>, width: number, height: number
         fill,
         d,
         score: Math.round(score * 1000) / 1000,
-        boxes: line.map((w) => ({ ...w.crop, bg: w.bg })),
+        boxes: line.map((w) => (w.flat ? { ...w.crop, bg: w.bg } : { ...w.crop, bg: w.bg, ink: w.colour.map(Math.round) as [number, number, number] })),
       })
     }
   }
@@ -410,13 +470,67 @@ export function rebackground(rgba: ArrayLike<number>, width: number, height: num
   for (const run of runs) for (const b of run.boxes) b.bg = edgeColour(rgba, width, height, b)
 }
 
+/** On artwork, a pixel is the text's from this near its ink's colour (0 the background's, 1 the ink's): its soft edge too. */
+const INK_NEAR = 0.3
+
 /**
  * Fills each run's word boxes with their background, so the tracer doesn't
- * draw the text as well. `scale` takes the runs' pixels to `rgba`'s.
+ * draw the text as well. `scale` takes the runs' pixels to `rgba`'s. A word on
+ * artwork (its box has `ink`) loses only its letters: each pixel near the ink's
+ * colour, and those around it, takes the colour of the nearest pixel along its
+ * row or column that is the picture's.
  */
 export function paintOut(rgba: Uint8ClampedArray, width: number, height: number, runs: TextRun[], scale = 1) {
   for (const run of runs)
-    for (const b of run.boxes)
-      for (let y = Math.max(0, Math.floor(b.y0 * scale)); y < Math.min(height, Math.ceil(b.y1 * scale)); y++)
-        for (let x = Math.max(0, Math.floor(b.x0 * scale)); x < Math.min(width, Math.ceil(b.x1 * scale)); x++) rgba.set(b.bg, (y * width + x) * 4)
+    for (const b of run.boxes) {
+      const x0 = Math.max(0, Math.floor(b.x0 * scale))
+      const y0 = Math.max(0, Math.floor(b.y0 * scale))
+      const x1 = Math.min(width, Math.ceil(b.x1 * scale))
+      const y1 = Math.min(height, Math.ceil(b.y1 * scale))
+      if (!b.ink) {
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) rgba.set(b.bg, (y * width + x) * 4)
+        continue
+      }
+      const w = x1 - x0
+      const h = y1 - y0
+      if (w < 1 || h < 1) continue
+      const full = dist(b.ink, b.bg) || 1
+      const text = new Uint8Array(w * h)
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const i = ((y0 + y) * width + x0 + x) * 4
+          if (1 - dist([rgba[i], rgba[i + 1], rgba[i + 2]], b.ink) / full >= INK_NEAR) text[y * w + x] = 1
+        }
+      // Grown by the soft edge's width.
+      const grow = Math.max(1, Math.round(scale))
+      const mask = new Uint8Array(w * h)
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          if (!text[y * w + x]) continue
+          for (let dy = -grow; dy <= grow; dy++)
+            for (let dx = -grow; dx <= grow; dx++) if (x + dx >= 0 && x + dx < w && y + dy >= 0 && y + dy < h) mask[(y + dy) * w + x + dx] = 1
+        }
+      const from = rgba.slice()
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          if (!mask[y * w + x]) continue
+          let source = -1
+          for (let r = 1; r < Math.max(w, h) && source < 0; r++)
+            for (const [dx, dy] of [
+              [-r, 0],
+              [r, 0],
+              [0, -r],
+              [0, r],
+            ]) {
+              const nx = x + dx
+              const ny = y + dy
+              if (nx < 0 || nx >= w || ny < 0 || ny >= h || mask[ny * w + nx]) continue
+              source = ((y0 + ny) * width + x0 + nx) * 4
+              break
+            }
+          const at = ((y0 + y) * width + x0 + x) * 4
+          if (source < 0) rgba.set(b.bg, at)
+          else for (let c = 0; c < 4; c++) rgba[at + c] = from[source + c]
+        }
+    }
 }

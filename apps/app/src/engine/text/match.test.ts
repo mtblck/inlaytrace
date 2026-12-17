@@ -96,10 +96,71 @@ describe('recognizing text', () => {
     expect(MIN_SCORE).toBeGreaterThan(0)
   })
 
-  it("keeps text traced on a busy background, where painting it out would leave a mark", () => {
+  it('redraws text on a busy background too, and paints out its letters alone', () => {
     const img = blank(560, 120, (x) => [255 - (x % 120), 180, 90 + (x % 90)])
     const line = draw(img, style('Montserrat-700'), ['Fresh', 'coffee'], 36, 20, 70, [20, 20, 20])
+    const runs = matchText(img.rgba, img.width, img.height, [line], CANDIDATES)
+    expect(runs.map((r) => [r.text, r.family, r.weight])).toEqual([['Fresh coffee', 'Montserrat', 700]])
+    expect(runs[0].boxes.every((b) => !!b.ink)).toBe(true)
+    const before = img.rgba.slice()
+    paintOut(img.rgba, img.width, img.height, runs)
+    const dark = (rgba: Uint8ClampedArray) => {
+      let n = 0
+      for (let i = 0; i < rgba.length; i += 4) if (rgba[i] < 90 && rgba[i + 1] < 90) n++
+      return n
+    }
+    expect(dark(before)).toBeGreaterThan(1000)
+    expect(dark(img.rgba)).toBe(0)
+    // The stripes behind the word are still there: a pixel between two letters is as it was.
+    const box = runs[0].boxes[0]
+    const corner = (box.y0 * img.width + box.x0) * 4
+    expect([...img.rgba.slice(corner, corner + 3)]).toEqual([...before.slice(corner, corner + 3)])
+  })
+
+  it('leaves a word on a busy background traced when OCR was unsure of it: lettering drawn into a picture', () => {
+    const img = blank(560, 120, (x) => [255 - (x % 120), 180, 90 + (x % 90)])
+    const line = draw(img, style('Montserrat-700'), ['Fresh', 'coffee'], 36, 20, 70, [20, 20, 20])
+    for (const w of line.words) w.conf = 60
     expect(matchText(img.rgba, img.width, img.height, [line], CANDIDATES)).toEqual([])
+  })
+
+  it('finds the font of letter-spaced capitals, and spaces its outlines the same', () => {
+    const img = blank(700, 90, () => [20, 40, 80])
+    const spaced = (words: string[]) => {
+      // As `draw`, with 8 px more between letters.
+      const s = style('PlayfairDisplay-700')
+      const line: OcrLine = { words: [] }
+      let x = 20
+      for (const text of words) {
+        const commands: PathCommand[] = []
+        for (const ch of text) {
+          const g = s.font.charToGlyph(ch)
+          commands.push(...g.getPath(x, 60, 40).commands)
+          x += ((g.advanceWidth ?? 0) * 40) / s.font.unitsPerEm + 8
+        }
+        const cover = rasterize(commands, img.width, img.height)
+        const box = { x0: Infinity, y0: Infinity, x1: -1, y1: -1 }
+        for (let i = 0; i < cover.length; i++) {
+          if (!cover[i]) continue
+          for (let c = 0; c < 3; c++) img.rgba[i * 4 + c] = Math.round(img.rgba[i * 4 + c] * (1 - cover[i]) + 255 * cover[i])
+          if (cover[i] < 0.25) continue
+          box.x0 = Math.min(box.x0, i % img.width)
+          box.y0 = Math.min(box.y0, Math.floor(i / img.width))
+          box.x1 = Math.max(box.x1, (i % img.width) + 1)
+          box.y1 = Math.max(box.y1, Math.floor(i / img.width) + 1)
+        }
+        line.words.push({ text, conf: 95, box })
+        x += 16
+      }
+      return line
+    }
+    const line = spaced(['STUDIO', 'GHIBLI', 'FILM'])
+    const [run] = matchText(img.rgba, img.width, img.height, [line], CANDIDATES)
+    expect([run.text, run.family, run.weight]).toEqual(['STUDIO GHIBLI FILM', 'Playfair Display', 700])
+    expect(run.score).toBeGreaterThan(0.8)
+    // Its outlines cover the image's letters: the last letter of the first word ends where the image's does.
+    const xs = [...run.d.matchAll(/[MLQC ]?(-?[\d.]+) (-?[\d.]+)/g)].map((m) => Number(m[1]))
+    expect(Math.abs(Math.max(...xs) - line.words[2].box.x1)).toBeLessThan(3)
   })
 
   it('keeps columns side by side apart, each in its own font', () => {
@@ -148,6 +209,17 @@ describe('recognizing text', () => {
     const red = (x: number, y: number) => img.rgba[(y * 40 + x) * 4] === 255
     expect(red(4, 2) && red(9, 7)).toBe(true)
     expect(red(3, 2) || red(10, 7) || red(4, 8)).toBe(false)
+  })
+
+  it('paints out only the letters of a word on artwork, each pixel from the picture beside it', () => {
+    // Left half blue, right half green, with a white bar across both.
+    const img = blank(40, 20, (x) => (x < 20 ? [0, 0, 200] : [0, 200, 0]))
+    for (let y = 8; y < 11; y++) for (let x = 6; x < 34; x++) img.rgba.set([255, 255, 255, 255], (y * 40 + x) * 4)
+    paintOut(img.rgba, 40, 20, [{ text: 'a', family: 'X', weight: 400, size: 10, fill: '#ffffff', d: '', score: 1, boxes: [{ x0: 2, y0: 4, x1: 38, y1: 16, bg: [0, 0, 200, 255], ink: [255, 255, 255] }] }])
+    const at = (x: number, y: number) => [...img.rgba.slice((y * 40 + x) * 4, (y * 40 + x) * 4 + 3)]
+    expect(at(10, 9)).toEqual([0, 0, 200])
+    expect(at(30, 9)).toEqual([0, 200, 0])
+    expect(at(30, 5)).toEqual([0, 200, 0])
   })
 })
 
