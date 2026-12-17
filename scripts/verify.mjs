@@ -1359,6 +1359,8 @@ if (runs('editor')) {
   await ask.waitFor({ timeout: 15_000 })
   await so.getByRole('button', { name: /^Delete/ }).click()
   await ask.waitFor({ state: 'detached', timeout: 15_000 })
+  // The drawing is redrawn a moment after the dialog goes: give it time to settle on two shapes.
+  for (let i = 0; i < 50 && (await so.locator(VECTOR).count()) !== 2; i++) await so.waitForTimeout(100)
   check((await so.locator(VECTOR).count()) === 2, 'deleted, the drawing keeps only what was on the artboard')
   await so.close()
 }
