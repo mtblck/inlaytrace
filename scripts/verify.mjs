@@ -457,8 +457,10 @@ async function shapeOpChecks(page, label, id) {
     check(after.includes(`(${m[2]} nodes)`) || after.includes(`${m[2]} →`), `${label}: Simplify does what it says (${m[1]} → ${m[2]} nodes; now "${after}")`)
     await page.keyboard.press(`${MOD}+z`)
     check((await page.locator(`path[data-path-id="${id}"]`).getAttribute('d')) === d0, `${label}: one Undo reverts Simplify`)
-  } else if (label === 'sample') check(false, `sample: Simplify has something to remove by ±4 px ("${text}")`)
-  else console.log(`         ${label}: shape already as simple at ±4 px ("${text}")`)
+  } else {
+    // A trace with no node to spare is a good one: the button says so, and stays off.
+    check(/Already as simple/.test(text) && (await button.isDisabled()), `${label}: with nothing to remove by ±4 px, Simplify says so and is off ("${text}")`)
+  }
 }
 
 /** Select tool: move, scale, typed size, nudge, multi-select, marquee, select all. */
@@ -890,7 +892,7 @@ const sizeShown = await page.locator('[data-stat="size"]').innerText()
 console.log(`         exported ${svg.length.toLocaleString()} bytes, panel shows ${sizeShown}`)
 
 await openRow(page, 'export')
-const [zip] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Layers (.zip)' }).click()])
+const [zip] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download layers' }).click()])
 check(zip.suggestedFilename() === 'sample-badge-layers.zip', 'layers download is a zip')
 await closeExport(page)
 
@@ -970,20 +972,28 @@ await setView(page, 'Split')
   const svgMm = await exportSvg(page)
   check(/^<svg[^>]* width="100mm" height="100mm"/.test(svgMm) && /viewBox="0 0 640 640"/.test(svgMm), 'the SVG opens at 100 mm and keeps its viewBox')
   const grab = async (name) => {
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name }).click()])
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name, exact: true }).click()])
     const buf = readFileSync(await dl.path())
     if (shots) writeFileSync(join(shots, dl.suggestedFilename()), buf)
     return { buf, name: dl.suggestedFilename() }
   }
-  const pdf = await grab('PDF')
+  const pdf = await grab('Download PDF')
   const pdfText = pdf.buf.toString('latin1')
   const pt = Math.round(((100 * 72) / 25.4) * 1000) / 1000
   check(pdf.name === 'sample-badge.pdf' && pdfText.startsWith('%PDF-1.4') && pdfText.includes(`/MediaBox [0 0 ${pt} ${pt}]`), `PDF downloads as a ${pt} pt page (100 mm)`)
-  const eps = await grab('EPS')
+  const eps = await grab('Download EPS')
   check(eps.name === 'sample-badge.eps' && eps.buf.toString().startsWith('%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 284 284'), 'EPS downloads with a 100 mm bounding box')
-  const dxf = await grab('DXF')
+  const dxf = await grab('Download DXF')
   const dxfText = dxf.buf.toString()
   check(dxf.name === 'sample-badge.dxf' && dxfText.includes('$ACADVER\n1\nAC1009') && dxfText.includes('$INSUNITS\n70\n4') && /\nLAYER\n2\nINK_[0-9A-F]{6}\n/.test(dxfText) && dxfText.trimEnd().endsWith('EOF'), 'DXF downloads in mm, one layer per color')
+  const cutSvg = await grab('Download SVG for laser cutting')
+  const cutText = cutSvg.buf.toString()
+  check(
+    cutSvg.name === 'sample-badge-cut.svg' && /^<svg[^>]* width="100mm" height="100mm"/.test(cutText) && cutText.includes('<g id="Cut" fill="none" stroke="#ff0000"') && !/fill="#/.test(cutText),
+    'the laser cut SVG is red hairlines with no fills, at 100 mm',
+  )
+  const cutDxf = await grab('Download DXF for laser cutting')
+  check(cutDxf.name === 'sample-badge-cut.dxf' && cutDxf.buf.toString().includes('\nLAYER\n2\nCUT\n70\n0\n62\n1\n') && !cutDxf.buf.toString().includes('INK_'), 'the laser cut DXF has a red CUT layer and no color layers')
   await page.getByLabel('PNG resolution').selectOption('150')
   const png = await grab(/^PNG/)
   const dims = [png.buf.readUInt32BE(16), png.buf.readUInt32BE(20)]
@@ -1642,7 +1652,7 @@ if (process.env.FIXTURE) {
   // Export: the arrow beside Download opens every format in one dialog.
   await rp.locator('[data-export-open]').click()
   const exportCards = await rp.locator('[data-export-dialog] [data-export-card]').evaluateAll((els) => els.map((e) => e.dataset.exportCard).join())
-  check(exportCards === 'SVG,PDF,EPS,DXF,PNG,ZIP,ZIP,Swatches' && (await rp.locator('[data-row="export"]').count()) === 0, `Export is a dialog of format cards, no longer a row (${exportCards})`)
+  check(exportCards === 'SVG,PDF,EPS,DXF,Laser cut,PNG,ZIP,ZIP,Swatches' && (await rp.locator('[data-row="export"]').count()) === 0, `Export is a dialog of format cards, no longer a row (${exportCards})`)
   await closeExport(rp)
   // The context bar under the header: the tool in hand, and its options while the panel's tool row isn't showing them.
   const bar = rp.getByRole('toolbar', { name: 'Tool options' })
@@ -2457,8 +2467,19 @@ const siteOrigin = process.env.SITE ?? (new URL(url).hostname.endsWith('mattblac
   await setMode(cp, 'Edit')
   await cp.keyboard.press('v')
   const shape = cp.locator('svg[aria-label="Traced SVG"] path').last()
-  const sb = await shape.boundingBox()
-  await cp.mouse.click(sb.x + sb.width / 2, sb.y + sb.height / 2)
+  // A point on the shape itself: the middle of a notched shape's box can lie just outside it.
+  const on = await shape.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    for (const fy of [0.35, 0.65, 0.5, 0.2, 0.8])
+      for (const fx of [0.35, 0.65, 0.5, 0.2, 0.8]) {
+        const x = r.x + r.width * fx
+        const y = r.y + r.height * fy
+        const at = new DOMPoint(x, y).matrixTransform(el.getScreenCTM().inverse())
+        if (el.isPointInFill(at)) return { x, y }
+      }
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+  })
+  await cp.mouse.click(on.x, on.y)
   await cp.getByRole('button', { name: 'Fix in image' }).click()
   await cp.locator('[data-clean-canvas]').waitFor()
   await cp.waitForTimeout(300)

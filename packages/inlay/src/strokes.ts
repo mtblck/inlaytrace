@@ -1,6 +1,6 @@
 /** Outline art's lines (`strokes`): thin, long parts of a line color traced down their middle as round-capped strokes. */
 import { pointAt, type Cubic, type FitOptions } from './fit'
-import { oklab, type Rgb } from './palette'
+import { hexToRgb, oklab, type Rgb } from './palette'
 import { serializePath, type Pt, type Subpath } from './path'
 import { regionWidths, skeletonStrokes } from './skeleton'
 import { closeGaps } from './gaps'
@@ -291,6 +291,564 @@ function edgesOf(ink: Uint8Array, blocked: (i: number) => boolean, w: number, in
       if (i >= w) visit(i - w, next)
       if (i + w < n) visit(i + w, next)
     }
+    front = next
+  }
+}
+
+/** A hairline is at most this wide (px) and at least this long. */
+const HAIR_WIDEST = 4.5
+const HAIR_LONG = 30
+/** And its pieces are this wide at most on average: their area over their length. */
+const HAIR_WIDE = 1.7
+/** It is lighter or darker by this (0-255) than every color beside at least HAIR_SIDE of it. */
+const HAIR_BEYOND = 30
+const HAIR_SIDE = 0.1
+/** And has its own color (a broad part of it) beside at most this share of its outline. */
+const HAIR_SELF = 0.2
+/** A blot where hairlines cross is at most this many pixels. */
+const HAIR_BLOT = 80
+/** A lone hairline is at most this many times as long as its box is across. */
+const HAIR_WINDING = 1.4
+/** Two pieces of a dark line are joined through at most this many dark pixels (px) that took another color. */
+const HAIR_BRIDGE = 24
+/** A gap this short (px) in a dashed stretch is closed to a piece of at least HAIR_BIT pixels. */
+const HAIR_GAP = 3
+const HAIR_BIT = 2
+/** A thin piece of another color carries a line on when at most this many of its pixels touch the line. */
+const HAIR_TOUCH = 8
+/** …where each has an end: at most HAIR_END_MOST of its pixels within HAIR_END px, and ours runs on within HAIR_IN_LINE px of their line. */
+const HAIR_END = 8
+const HAIR_END_MOST = 18
+const HAIR_IN_LINE = 2
+/** …and both lie on one shape: this share of what is beside each, near where they touch, is that shape. */
+const HAIR_GROUND = 0.8
+/** Two colors are one line's when no channel differs by more than this (0-255). */
+const HAIR_ALIKE = 24
+/** A pixel lies on a faint light line when it is lighter by this than the pixels two steps to both sides. */
+const HAIR_RIDGE = 24
+
+/**
+ * Hairlines of any color, the paper's too (the white lines between the facets of a low-poly drawing): the thin,
+ * long parts of each color traced down their middle as strokes, their pixels handed to the shapes either side,
+ * which meet under the line. A line a pixel or two wide has no edges worth fitting: as a region its two edges
+ * were fitted apart and it swelled, pinched and broke; as a stroke it is one path and one width.
+ */
+export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: number, h: number, colors: string[], drawn: boolean[], o: FitOptions & { scale?: number }, skip?: (label: number) => boolean, placed?: Uint8Array): InlayPath[] {
+  const n = w * h
+  const k = Math.max(1, o.scale ?? 1)
+  const { thin, thick } = thinParts(labels, w, h, (l) => drawn[l], HAIR_WIDEST * k)
+  // Every part no wider than a hairline, long or short: a network of lines is short pieces between crossings, and
+  // each piece of ink is judged by its whole length below. And the blot where lines cross, wider than a line.
+  {
+    for (let i = 0; i < n; i++) if (!thick[i] && drawn[labels[i]]) thin[i] = 1
+    const blots = components(Int32Array.from(thick), w, h, (v) => v === 1)
+    const joins = new Uint8Array(blots.compArea.length)
+    for (let i = 0; i < n; i++) {
+      if (!thick[i] || blots.compArea[blots.comp[i]] > HAIR_BLOT * k * k) continue
+      const x = i % w
+      if ((x > 0 && thin[i - 1] && labels[i - 1] === labels[i]) || (x < w - 1 && thin[i + 1] && labels[i + 1] === labels[i]) || (i >= w && thin[i - w] && labels[i - w] === labels[i]) || (i + w < n && thin[i + w] && labels[i + w] === labels[i])) joins[blots.comp[i]] = 1
+    }
+    for (let i = 0; i < n; i++) if (thick[i] && joins[blots.comp[i]]) thin[i] = 1
+  }
+  const byLabel = new Map<number, number>()
+  for (let i = 0; i < n; i++) if (thin[i]) byLabel.set(labels[i], (byLabel.get(labels[i]) ?? 0) + 1)
+  const rgbs = colors.map((c) => (c ? hexToRgb(c) : null))
+  const lumOf = (j: number) => (rgbs[j] ? 0.299 * rgbs[j]![0] + 0.587 * rgbs[j]![1] + 0.114 * rgbs[j]![2] : 0)
+  const whole = components(labels, w, h, (l) => drawn[l])
+  const lum = (c: ArrayLike<number>, at = 0) => 0.299 * c[at] + 0.587 * c[at + 1] + 0.114 * c[at + 2]
+  const line = new Uint8Array(n)
+  // Where the picture itself shows a line the labels lost: beside a mid-tone shape a faint line's pixels took the
+  // shape's color. A pixel on it is lighter than the pixels two steps to both sides, some way across. Light lines
+  // only: followed the same way, dark ones took the eye beside a face's outline into the line (face sheets, 4 of 920).
+  const ridge = new Uint8Array(n)
+  // And the dark ones, followed only from one piece of a line to another close by (below).
+  const furrow = new Uint8Array(n)
+  {
+    // Not through a small shape of its own (an eye beside an outline): that is a dot, and a line would erase it.
+    const rim = new Float64Array(whole.compArea.length)
+    for (let i = 0; i < n; i++) {
+      const c = whole.comp[i]
+      if (c < 0) continue
+      const x = i % w
+      if (x === 0 || whole.comp[i - 1] !== c) rim[c]++
+      if (x === w - 1 || whole.comp[i + 1] !== c) rim[c]++
+      if (i < w || whole.comp[i - w] !== c) rim[c]++
+      if (i + w >= n || whole.comp[i + w] !== c) rim[c]++
+    }
+    const dot = new Uint8Array(whole.compArea.length)
+    for (let c = 0; c < dot.length; c++) if (whole.compArea[c] <= HAIR_BLOT * k * k && (2 * whole.compArea[c]) / rim[c] > HAIR_WIDE * k) dot[c] = 1
+    const lm = new Float32Array(n)
+    for (let i = 0; i < n; i++) lm[i] = 0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2]
+    for (let y = 2; y < h - 2; y++)
+      for (let x = 2; x < w - 2; x++) {
+        const i = y * w + x
+        if (!drawn[labels[i]] || skip?.(labels[i]) || dot[whole.comp[i]]) continue
+        for (const d of [1, w, w + 1, w - 1]) {
+          const v = lm[i]
+          if (v - Math.max(lm[i - 2 * d], lm[i + 2 * d]) >= HAIR_RIDGE && v >= lm[i - d] && v >= lm[i + d]) ridge[i] = 1
+          if (Math.min(lm[i - 2 * d], lm[i + 2 * d]) - v >= HAIR_RIDGE && v <= lm[i - d] && v <= lm[i + d]) furrow[i] = 1
+        }
+      }
+  }
+  // The thin parts as pieces of one color each: a line that changes color along its length is two of them, end to end.
+  const bits = components(
+    Int32Array.from(labels, (v, i) => (thin[i] ? v : -1)),
+    w,
+    h,
+    (v) => v >= 0 && drawn[v],
+  )
+  const out: InlayPath[] = []
+  const found: { l: number; tone: Int32Array; ink: Uint8Array; comp: Int32Array; length: ArrayLike<number>; labelled: ArrayLike<number>; lines: Map<number, Subpath[]>; measured: number }[] = []
+  for (const [l, area] of [...byLabel].sort((a, b) => b[1] - a[1])) {
+    if (area < HAIR_LONG * k || skip?.(l)) continue
+    const ink = new Uint8Array(n)
+    // With the thin parts of the colors next to its own: one line a pixel wide comes out of the palette in two
+    // close colors along its length, and is one line.
+    const like = rgbs.map((c, j) => j === l || (!!c && !!rgbs[l] && drawn[j] && !skip?.(j) && Math.max(Math.abs(c[0] - rgbs[l]![0]), Math.abs(c[1] - rgbs[l]![1]), Math.abs(c[2] - rgbs[l]![2])) <= HAIR_ALIKE))
+    for (let i = 0; i < n; i++) if (thin[i] && like[labels[i]] && !line[i]) ink[i] = 1
+    // And with a thin piece of another color that only touches it at an end (a few pixels of contact: a line beside
+    // a line touches all along): one line the palette gave two colors, which is drawn in the color most of it has.
+    {
+      const touch = new Map<number, number>()
+      const where = new Map<number, number>()
+      for (let i = 0; i < n; i++) {
+        if (!ink[i]) continue
+        const x = i % w
+        const y = (i - x) / w
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const q = (y + dy) * w + x + dx
+            if (x + dx < 0 || y + dy < 0 || x + dx >= w || y + dy >= h || ink[q] || line[q] || bits.comp[q] < 0 || like[labels[q]] || skip?.(labels[q])) continue
+            touch.set(bits.comp[q], (touch.get(bits.comp[q]) ?? 0) + 1)
+            if (!where.has(bits.comp[q])) where.set(bits.comp[q], q)
+          }
+      }
+      const joins = new Set<number>()
+      // End to end, and carrying on the same way: round the place they touch each is an end (few pixels near it,
+      // where the middle of a line has a line's worth both ways) and both run one way there.
+      const near = (q: number, of: (i: number) => boolean, reach: number) => {
+        const x = q % w
+        const y = (q - x) / w
+        const pts: Pt[] = []
+        for (let yy = Math.max(0, y - reach); yy <= Math.min(h - 1, y + reach); yy++) for (let xx = Math.max(0, x - reach); xx <= Math.min(w - 1, x + reach); xx++) if (of(yy * w + xx)) pts.push({ x: xx, y: yy })
+        return pts
+      }
+      const way = (pts: Pt[]) => {
+        let cx = 0
+        let cy = 0
+        for (const p of pts) (cx += p.x / pts.length), (cy += p.y / pts.length)
+        let xx = 0
+        let xy = 0
+        let yy = 0
+        for (const p of pts) (xx += (p.x - cx) ** 2), (xy += (p.x - cx) * (p.y - cy)), (yy += (p.y - cy) ** 2)
+        return Math.atan2(2 * xy, xx - yy) / 2
+      }
+      for (const [c, v] of touch) {
+        if (v > HAIR_TOUCH * k || bits.compArea[c] < HAIR_LONG * k) continue
+        const q = where.get(c)!
+        const theirs = (i: number) => bits.comp[i] === c
+        const end = Math.round(HAIR_END * k)
+        const a = near(q, theirs, 2 * end)
+        if (near(q, theirs, end).length > HAIR_END_MOST * k || a.length < 4) continue
+        // Our side of it: this line's pixels that lie along their way on from where they touch (another line of
+        // this color may run close by).
+        const dir = way(a)
+        const x0 = q % w
+        const y0 = (q - x0) / w
+        const along = (reach: number) => near(q, (i) => ink[i] === 1, reach).filter((p) => Math.abs((p.x - x0) * -Math.sin(dir) + (p.y - y0) * Math.cos(dir)) <= HAIR_IN_LINE * k)
+        if (along(end).length > HAIR_END_MOST * k || along(2 * end).length < HAIR_END * k) continue
+        // Both on one ground: a line across one shape that changes color, not the outlines of two shapes that meet.
+        const ground = (pts: Pt[]) => {
+          const votes = new Map<number, number>()
+          let all = 0
+          for (const p of pts)
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+              const xx = p.x + dx
+              const yy = p.y + dy
+              if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue
+              const j = yy * w + xx
+              if (ink[j] || bits.comp[j] === c || !drawn[labels[j]]) continue
+              votes.set(labels[j], (votes.get(labels[j]) ?? 0) + 1)
+              all++
+            }
+          for (const [label, v] of votes) if (v >= HAIR_GROUND * all) return label
+          return -1
+        }
+        const under = ground(a)
+        if (under < 0 || ground(along(2 * end)) !== under) continue
+        // And itself a hairline: about as many pixels as it is long, end to end.
+        let x1 = w
+        let y1 = h
+        let x2 = -1
+        let y2 = -1
+        for (let i = 0; i < n; i++) {
+          if (bits.comp[i] !== c) continue
+          const x = i % w
+          const y = (i - x) / w
+          if (x < x1) x1 = x
+          if (y < y1) y1 = y
+          if (x > x2) x2 = x
+          if (y > y2) y2 = y
+        }
+        if (bits.compArea[c] > HAIR_WIDE * k * HAIR_WINDING * hypot2(x2 - x1 + 1, y2 - y1 + 1)) continue
+        joins.add(c)
+      }
+      if (joins.size) for (let i = 0; i < n; i++) if (!line[i] && joins.has(bits.comp[i])) ink[i] = 1
+    }
+    // The line carries on through the faint pixels that touch it, corner to corner too (a pixel then bridges the step).
+    {
+      const own = lumOf(l)
+      const faint = (j: number) => ridge[j] === 1 && !ink[j] && !line[j] && labels[j] !== l && own - lumOf(labels[j]) >= HAIR_BEYOND
+      const stack: number[] = []
+      for (let i = 0; i < n; i++) if (ink[i]) stack.push(i)
+      while (stack.length) {
+        const i = stack.pop()!
+        const x = i % w
+        const y = (i - x) / w
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx
+            const yy = y + dy
+            if ((!dx && !dy) || xx < 0 || yy < 0 || xx >= w || yy >= h) continue
+            const j = yy * w + xx
+            if (!faint(j)) continue
+            if (dx && dy && !ink[y * w + xx] && !ink[yy * w + x]) {
+              const a = y * w + xx
+              const b = yy * w + x
+              const pick = Math.abs(lum(rgba, a * 4) - own) <= Math.abs(lum(rgba, b * 4) - own) ? a : b
+              if (!drawn[labels[pick]] || line[pick]) continue
+              ink[pick] = 1
+            }
+            ink[j] = 1
+            stack.push(j)
+          }
+      }
+    }
+    // Two pieces of a dark line joined through the few dark pixels between them that took a lighter shape's color
+    // (where a line turns a corner and thins): a short way only, and only to reach another piece, so the line
+    // never runs on into a dot beside it.
+    // First the gaps of a pixel or two in a dashed stretch, to any piece; then the longer way, between two long pieces.
+    for (const [reach, least] of [
+      [HAIR_GAP, HAIR_BIT],
+      [HAIR_BRIDGE, HAIR_LONG],
+    ]) {
+      const own = lumOf(l)
+      // The pieces as they are now, corner to corner too (a slanted line a pixel wide is steps that touch at corners).
+      const before = { comp: new Int32Array(n).fill(-1), compArea: [] as number[] }
+      for (let i = 0; i < n; i++) {
+        if (!ink[i] || before.comp[i] >= 0) continue
+        const id = before.compArea.push(0) - 1
+        const stack = [i]
+        before.comp[i] = id
+        while (stack.length) {
+          const p = stack.pop()!
+          before.compArea[id]++
+          const x = p % w
+          const y = (p - x) / w
+          for (let dy = -1; dy <= 1; dy++)
+            for (let dx = -1; dx <= 1; dx++) {
+              const q = (y + dy) * w + x + dx
+              if (x + dx < 0 || y + dy < 0 || x + dx >= w || y + dy >= h || !ink[q] || before.comp[q] >= 0) continue
+              before.comp[q] = id
+              stack.push(q)
+            }
+        }
+      }
+      const from = new Int32Array(n).fill(-1)
+      const origin = new Int32Array(n).fill(-1)
+      const steps = new Int32Array(n)
+      const root = new Int32Array(n).fill(-1)
+      // Two ends of one piece count as two pieces when the way between them along the line is many times the way
+      // across (a line that comes back beside itself round a corner).
+      const farAlong = (a: number, b: number, across: number) => {
+        const most = 4 * across + 8
+        const seen = new Map<number, number>([[a, 0]])
+        const queue = [a]
+        for (let q = 0; q < queue.length; q++) {
+          const p = queue[q]
+          const dist = seen.get(p)!
+          if (p === b) return false
+          if (dist >= most) continue
+          for (const r of around(p)) if (ink[r] && !seen.has(r)) seen.set(r, dist + 1), queue.push(r)
+        }
+        return true
+      }
+      const other = (i: number, j: number) => ink[j] === 1 && before.comp[j] >= 0 && (before.comp[j] !== origin[i] || farAlong(root[i], j, steps[i]))
+      let front: number[] = []
+      const open = (j: number) => furrow[j] === 1 && !ink[j] && !line[j] && origin[j] < 0 && lumOf(labels[j]) - own >= HAIR_BEYOND
+      const around = (i: number) => {
+        const x = i % w
+        const y = (i - x) / w
+        const out: number[] = []
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && x + dx >= 0 && y + dy >= 0 && x + dx < w && y + dy < h) out.push((y + dy) * w + x + dx)
+        return out
+      }
+      for (let i = 0; i < n; i++)
+        if (ink[i] && before.compArea[before.comp[i]] >= HAIR_LONG * k)
+          for (const j of around(i))
+            if (open(j)) {
+              origin[j] = before.comp[i]
+              root[j] = i
+              steps[j] = 1
+              front.push(j)
+            }
+      const joined: number[] = []
+      const corners: number[] = []
+      while (front.length) {
+        const next: number[] = []
+        for (const i of front) {
+          let met = false
+          for (const j of around(i)) if (before.compArea[before.comp[j]] >= least * k && other(i, j)) met = true
+          if (met) {
+            joined.push(i)
+            continue
+          }
+          // Or the way out from another piece, coming the other way.
+          for (const j of around(i))
+            if (!met && !ink[j] && origin[j] >= 0 && root[j] !== root[i] && steps[i] + steps[j] <= reach * k && before.compArea[before.comp[root[j]]] >= least * k && other(i, root[j])) {
+              met = true
+              joined.push(j)
+              const c = (((i / w) | 0) * w + (j % w))
+              const d = (((j / w) | 0) * w + (i % w))
+              if (i % w !== j % w && ((i / w) | 0) !== ((j / w) | 0) && !ink[c] && !ink[d]) corners.push(lum(rgba, c * 4) <= lum(rgba, d * 4) ? c : d)
+            }
+          if (met) {
+            joined.push(i)
+            continue
+          }
+          if (steps[i] >= reach * k) continue
+          for (const j of around(i))
+            if (open(j)) {
+              origin[j] = origin[i]
+              root[j] = root[i]
+              from[j] = i
+              steps[j] = steps[i] + 1
+              next.push(j)
+            }
+        }
+        front = next
+      }
+      // The pixels of each way across, and at a step corner to corner the darker of the two pixels beside it, so
+      // the line is one piece edge to edge.
+      const step = (a: number, b: number) => {
+        if (b < 0 || a % w === b % w || ((a / w) | 0) === ((b / w) | 0)) return
+        const c = ((a / w) | 0) * w + (b % w)
+        const d = ((b / w) | 0) * w + (a % w)
+        if (!ink[c] && !ink[d]) ink[lum(rgba, c * 4) <= lum(rgba, d * 4) ? c : d] = 1
+      }
+      // Where an end of the way touches its piece only corner to corner, that step too.
+      const tie = (i: number, far: boolean) => {
+        const of = (j: number) => ink[j] === 1 && before.comp[j] >= 0 && (far ? before.compArea[before.comp[j]] >= least * k && other(i, j) : before.comp[j] === origin[i])
+        const near = around(i).filter(of)
+        if (near.length && !near.some((j) => j % w === i % w || ((j / w) | 0) === ((i / w) | 0))) step(i, near[0])
+      }
+      // A short bit of the line that a way ended on touches the rest of its line only corner to corner: that step too.
+      if (joined.length) {
+        const four = components(Int32Array.from(ink), w, h, (v) => v === 1)
+        const bits = new Set<number>()
+        for (const end of joined) {
+          let i = end
+          while (from[i] >= 0) i = from[i]
+          for (const r of [root[i], ...around(end).filter((j) => ink[j] === 1)]) if (four.compArea[four.comp[r]] < HAIR_LONG * k) bits.add(four.comp[r])
+        }
+        if (bits.size)
+          for (let i = 0; i < n; i++) {
+            if (!ink[i] || !bits.has(four.comp[i])) continue
+            for (const j of around(i)) if (ink[j] && four.comp[j] !== four.comp[i]) step(i, j)
+          }
+      }
+      for (const c of corners) ink[c] = 1
+      for (const end of joined) {
+        tie(end, true)
+        for (let i = end; i >= 0; i = from[i]) {
+          if (from[i] < 0) tie(i, false)
+          ink[i] = 1
+          step(i, from[i])
+        }
+      }
+    }
+    const pieces = components(Int32Array.from(ink), w, h, (v) => v === 1)
+    const { width, length, skel } = regionWidths(ink, w, h, pieces.comp, pieces.compArea.length)
+    // What lies beside each piece: a line is lighter or darker than everything beside it. A strip between two
+    // colors with its own color between theirs is a band of shading or an edge's blend, not a line.
+    const sides: Map<number, number>[] = Array.from({ length: pieces.compArea.length }, () => new Map())
+    const parts: Map<number, number>[] = Array.from({ length: pieces.compArea.length }, () => new Map())
+    const self = new Float64Array(pieces.compArea.length)
+    const onPlaced = new Float64Array(pieces.compArea.length)
+    const box = new Float64Array(pieces.compArea.length * 4)
+    for (let c = 0; c < pieces.compArea.length; c++) (box[c * 4] = w), (box[c * 4 + 1] = h), (box[c * 4 + 2] = -1), (box[c * 4 + 3] = -1)
+    for (let i = 0; i < n; i++) {
+      if (!ink[i]) continue
+      const c = pieces.comp[i] * 4
+      const x = i % w
+      const y = (i - x) / w
+      if (x < box[c]) box[c] = x
+      if (y < box[c + 1]) box[c + 1] = y
+      if (x > box[c + 2]) box[c + 2] = x
+      if (y > box[c + 3]) box[c + 3] = y
+    }
+    if (placed) for (let i = 0; i < n; i++) if (ink[i] && placed[i]) onPlaced[pieces.comp[i]]++
+    for (let i = 0; i < n; i++) {
+      if (!ink[i]) continue
+      const x = i % w
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+        if (j < 0 || j >= n || ink[j] || !drawn[labels[j]]) continue
+        // More of its own color beside it: it is the rim of a broad shape (a row along the image's edge), not a line.
+        if (like[labels[j]]) {
+          self[pieces.comp[i]]++
+          continue
+        }
+        const m = sides[pieces.comp[i]]
+        m.set(labels[j], (m.get(labels[j]) ?? 0) + 1)
+        const r = parts[pieces.comp[i]]
+        r.set(whole.comp[j], (r.get(whole.comp[j]) ?? 0) + 1)
+      }
+    }
+    const own = lumOf(l)
+    const stands = (c: number) => {
+      let all = 0
+      for (const v of sides[c].values()) all += v
+      // Beside a shape for a line's length at least (between two, or on one all round: a stroke on paper), and not
+      // the rim of its own color.
+      let apart = 0
+      for (const v of parts[c].values()) if (v >= Math.min(HAIR_SIDE * all, HAIR_LONG * k)) apart++
+      if (apart < 1 || self[c] > HAIR_SELF * (all + self[c])) return false
+      // A lone line already read from the picture, with its true middle, width and ends (ridges.ts), stays that shape.
+      // Only when it is that line and nothing more: with more pixels to it, it is fitted as any region, edge by edge.
+      if (apart < 2 && placed && onPlaced[c] === pieces.compArea[c]) return false
+      // And a lone piece is one line, about as long as it reaches: lettering is many times longer than its box.
+      if (apart < 2 && length[c] > HAIR_WINDING * hypot2(box[c * 4 + 2] - box[c * 4] + 1, box[c * 4 + 3] - box[c * 4 + 1] + 1)) return false
+      let over = 0
+      let under = 0
+      for (const [j, v] of sides[c]) {
+        // Beside a gradient, a thin strip is the gradient's own band.
+        if (skip?.(j)) return false
+        if (v < HAIR_SIDE * all) continue
+        const d = own - lumOf(j)
+        if (d >= HAIR_BEYOND) over++
+        else if (d <= -HAIR_BEYOND) under++
+        else return false
+      }
+      return over + under > 0 && (over === 0 || under === 0)
+    }
+    const fits = (c: number) => width[c] > 0 && width[c] <= HAIR_WIDE * k && length[c] >= HAIR_LONG * k && stands(c)
+    let kept = 0
+    for (let i = 0; i < n; i++) {
+      if (!ink[i]) continue
+      if (fits(pieces.comp[i])) kept++
+      else ink[i] = skel[i] = 0
+    }
+    if (!kept) continue
+    const { subs, measured } = skeletonStrokes(ink, w, h, { ...o, hair: true, rgba }, skel)
+    if (!subs.length) continue
+    // Each piece (a line, or a network of them) keeps its own subpaths: its width is its own, read below.
+    const lines = new Map<number, Subpath[]>()
+    for (const sub of subs) {
+      const at = sub.nodes[sub.nodes.length >> 1]
+      let piece = -1
+      for (let r = 0; r <= 3 && piece < 0; r++)
+        for (let dy = -r; dy <= r && piece < 0; dy++)
+          for (let dx = -r; dx <= r; dx++) {
+            const x = Math.floor(at.x) + dx
+            const y = Math.floor(at.y) + dy
+            if (x < 0 || y < 0 || x >= w || y >= h || !ink[y * w + x]) continue
+            piece = pieces.comp[y * w + x]
+            break
+          }
+      lines.set(piece, [...(lines.get(piece) ?? []), sub])
+    }
+    // Each piece's color: the one most of its thin pixels were labelled.
+    const tone = new Int32Array(pieces.compArea.length).fill(l)
+    {
+      const votes = new Map<number, number>()
+      const most = new Float64Array(pieces.compArea.length)
+      for (let i = 0; i < n; i++) {
+        if (!ink[i] || !thin[i] || bits.comp[i] < 0) continue
+        const c = pieces.comp[i]
+        const key = c * colors.length + labels[i]
+        const v = (votes.get(key) ?? 0) + 1
+        votes.set(key, v)
+        if (v > most[c]) (most[c] = v), (tone[c] = labels[i])
+      }
+    }
+    found.push({ l, tone, ink, comp: pieces.comp, length, labelled: width, lines, measured })
+    for (let i = 0; i < n; i++) if (ink[i]) line[i] = 1
+  }
+  if (!found.length) return out
+  growInto(labels, line, w, n)
+  // Each color's width, from how much of the line's color its pixels and the ones beside them hold (the shape now
+  // under each says what the rest of the pixel is): a hairline is thinner than the pixels it was labelled.
+  const rgb = colors.map((c) => (c ? hexToRgb(c) : null))
+  for (const { l, tone, ink, comp, length, labelled, lines, measured } of found) {
+    const sum = new Float64Array(length.length)
+    const seen = new Uint8Array(n)
+    const add = (i: number, c: number) => {
+      if (seen[i]) return
+      seen[i] = 1
+      const under = rgb[labels[i]]
+      if (!under) return
+      const B = lum(under)
+      const L = lum(rgb[tone[c]] ?? rgb[l]!)
+      if (Math.abs(L - B) < 40) return void (sum[c] += ink[i])
+      sum[c] += Math.max(0, Math.min(1, (lum(rgba, i * 4) - B) / (L - B)))
+    }
+    for (let i = 0; i < n; i++) {
+      if (!ink[i]) continue
+      const c = comp[i]
+      add(i, c)
+      const x = i % w
+      if (x > 0) add(i - 1, c)
+      if (x < w - 1) add(i + 1, c)
+      if (i >= w) add(i - w, c)
+      if (i + w < n) add(i + w, c)
+    }
+    // One path a width (to a tenth of a pixel), so lines of one width stay one path.
+    const byWidth = new Map<string, { width: number; fill: string; subs: Subpath[] }>()
+    for (const [c, subs] of lines) {
+      // Its pixels and the ones beside them hold at most a pixel more than was labelled (half a pixel a side).
+      const wide = c >= 0 && length[c] > 0 ? Math.min(labelled[c] + k, sum[c] / length[c]) : measured
+      const width = Math.round(Math.max(0.5 * k, wide) * 10) / 10
+      const fill = colors[c >= 0 ? tone[c] : l] ?? colors[l]
+      const entry = byWidth.get(fill + width) ?? { width, fill, subs: [] }
+      byWidth.set(fill + width, entry)
+      entry.subs.push(...subs)
+    }
+    for (const { width, fill, subs } of byWidth.values()) out.push({ d: serializePath(subs), fill, stroke: width })
+  }
+  return out
+}
+
+/** The shapes either side of `line` pixels grow into them, a pixel a step, so they meet under its middle. */
+function growInto(labels: Int32Array, line: Uint8Array, w: number, n: number): void {
+  const taken = new Uint8Array(n)
+  const queued = new Uint8Array(n)
+  for (let i = 0; i < n; i++) if (!line[i]) taken[i] = 1
+  let front: number[] = []
+  const push = (j: number, to: number[]) => {
+    if (taken[j] || queued[j]) return
+    queued[j] = 1
+    to.push(j)
+  }
+  const around = (i: number, to: number[]) => {
+    const x = i % w
+    if (x > 0) push(i - 1, to)
+    if (x < w - 1) push(i + 1, to)
+    if (i >= w) push(i - w, to)
+    if (i + w < n) push(i + w, to)
+  }
+  for (let i = 0; i < n; i++) if (taken[i]) around(i, front)
+  while (front.length) {
+    const grown: number[] = []
+    for (const i of front) {
+      const x = i % w
+      const from = x > 0 && taken[i - 1] ? i - 1 : x < w - 1 && taken[i + 1] ? i + 1 : i >= w && taken[i - w] ? i - w : i + w < n && taken[i + w] ? i + w : -1
+      if (from < 0) continue
+      labels[i] = labels[from]
+      grown.push(i)
+    }
+    const next: number[] = []
+    for (const i of grown) taken[i] = 1
+    for (const i of grown) around(i, next)
     front = next
   }
 }

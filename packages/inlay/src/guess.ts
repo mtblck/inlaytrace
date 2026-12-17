@@ -65,14 +65,23 @@ export function coverColors(rgba: ArrayLike<number>): number {
   return k
 }
 
+/** Gray pixels (lightness between these) inside the dark, away from the paper: a drawing shaded in gray… */
+const INK_GRAY = [64, 200]
+/** …no nearer the paper (lighter than INK_GRAY's top) than this many pixels, where a line's soft edge is… */
+const INK_AWAY = 2
+/** …this share of the dark pixels or more, and it is a gray drawing (a faceted stag in grays on black), not ink. */
+const INK_GRAYS = 0.1
+
 /**
  * Whether an image is ink on paper: almost no pixel has color, and some are
  * dark: either few, or nearly all of them black. Measured on a small copy
  * (RGBA), transparent pixels left out. A dark gray truck on pale gray (half its
  * pixels dark, few black) is a drawing in gray, not ink: as Line art it came
- * out a black blot.
+ * out a black blot. Given the copy's `width`, gray shading inside the dark
+ * (INK_GRAYS) also says it isn't ink: Line art drew a faceted black stag's gray
+ * facets as solid black.
  */
-export function looksInky(rgba: ArrayLike<number>): boolean {
+export function looksInky(rgba: ArrayLike<number>, width?: number): boolean {
   let opaque = 0
   let dark = 0
   let black = 0
@@ -84,7 +93,26 @@ export function looksInky(rgba: ArrayLike<number>): boolean {
     if (luma < 32) black++
   }
   // Mostly dark is still ink when the dark is black (a silhouette, a stencil).
-  return opaque > 0 && !inColor(rgba) && dark / opaque > 0.01 && (dark / opaque < 0.35 || black / dark > 0.8)
+  const inky = opaque > 0 && !inColor(rgba) && dark / opaque > 0.01 && (dark / opaque < 0.35 || black / dark > 0.8)
+  return inky && !(width && grayInside(rgba, width) >= INK_GRAYS * dark)
+}
+
+/** How many opaque pixels are gray (INK_GRAY) and at least INK_AWAY px from any lighter pixel. */
+function grayInside(rgba: ArrayLike<number>, w: number): number {
+  const h = Math.floor(rgba.length / 4 / w)
+  const luma = new Float32Array(w * h)
+  for (let i = 0; i < w * h; i++) luma[i] = rgba[i * 4 + 3] < 128 ? 255 : 0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2]
+  let gray = 0
+  for (let y = INK_AWAY; y < h - INK_AWAY; y++)
+    for (let x = INK_AWAY; x < w - INK_AWAY; x++) {
+      const l = luma[y * w + x]
+      if (l < INK_GRAY[0] || l > INK_GRAY[1]) continue
+      let away = true
+      for (let dy = -INK_AWAY; dy <= INK_AWAY && away; dy++)
+        for (let dx = -INK_AWAY; dx <= INK_AWAY && away; dx++) if (luma[(y + dy) * w + x + dx] > INK_GRAY[1]) away = false
+      if (away) gray++
+    }
+  return gray
 }
 
 /**
@@ -160,7 +188,7 @@ export function isPhotograph(image: ImageLike): boolean {
 /**
  * The preset to start an image on: `poster` for a photo; `illustration` for
  * art with many colors that isn't one (a detailed painting, gradient art);
- * `lineart` for ink on paper (almost no color, some dark lines); otherwise
+ * `lineart` for ink on paper (almost no color, some dark lines, not shaded in gray); otherwise
  * `logo`. It reads two small copies of the image, and the full size only when
  * it has many colors.
  *
@@ -170,5 +198,6 @@ export function isPhotograph(image: ImageLike): boolean {
  */
 export function guessPreset(image: ImageLike): PresetName {
   if (looksLikePhoto(image)) return isPhotograph(image) ? 'poster' : 'illustration'
-  return looksInky(shrink(image, INK_EDGE).data) ? 'lineart' : 'logo'
+  const small = shrink(image, INK_EDGE)
+  return looksInky(small.data, small.width) ? 'lineart' : 'logo'
 }

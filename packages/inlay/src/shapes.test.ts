@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { traceRaw as trace, type InlayOptions } from './inlay'
 import { pointAt, type Cubic } from './fit'
-import { parsePath } from './path'
+import { parsePath, type Pt } from './path'
 import { apartFrom, areaApart } from './shapes'
 
 /** A two-colour picture of a shape, anti-aliased like a real render (4×4 samples a pixel). */
@@ -101,6 +101,28 @@ describe('exact shapes', () => {
     }
   })
 
+  it('draw a regular star with equal points', () => {
+    for (const [n, R, r, turn] of [
+      [5, 32, 13, 0.3],
+      [6, 30, 17, 0.1],
+      [8, 34, 20, 0.7],
+    ]) {
+      const v = Array.from({ length: 2 * n }, (_, i) => ({ x: 50.2 + (i % 2 ? r : R) * Math.cos(turn + (i * Math.PI) / n), y: 49.8 + (i % 2 ? r : R) * Math.sin(turn + (i * Math.PI) / n) }))
+      const px = paint((x, y) => {
+        let inside = false
+        for (let i = 0, j = v.length - 1; i < v.length; j = i++) if (v[i].y > y !== v[j].y > y && x < ((v[j].x - v[i].x) * (y - v[i].y)) / (v[j].y - v[i].y) + v[i].x) inside = !inside
+        return inside
+      })
+      const nodes = parsePath(shapeOf(px))[0].nodes
+      expect(nodes).toHaveLength(2 * n)
+      expect(nodes.every((p) => !p.in && !p.out)).toBe(true)
+      const sides = nodes.map((a, i) => Math.hypot(nodes[(i + 1) % nodes.length].x - a.x, nodes[(i + 1) % nodes.length].y - a.y))
+      expect(Math.max(...sides) - Math.min(...sides)).toBeLessThan(0.05)
+      // Every corner within half a pixel of a true one.
+      for (const p of nodes) expect(Math.min(...v.map((q) => Math.hypot(q.x - p.x, q.y - p.y)))).toBeLessThan(0.5)
+    }
+  })
+
   it('draw a small hexagon as a hexagon, not a circle, and a small circle as a circle (#147)', () => {
     for (const R of [5, 6, 8]) {
       const hexagon = paint((x, y) => {
@@ -183,5 +205,33 @@ describe('exact shapes', () => {
     const hole = paper.find((sp) => !sp.nodes.some((n) => n.x === 0 && n.y === 0))!
     const key = (n: { x: number; y: number }) => `${n.x},${n.y}`
     expect(new Set(hole.nodes.map(key))).toEqual(new Set(disc.nodes.map(key)))
+  })
+})
+
+describe('a small polygon keeps its corners', () => {
+  /** Inside the parallelogram at o spanned by a and b. */
+  const inParallelogram = (o: Pt, a: Pt, b: Pt) => (x: number, y: number) => {
+    const den = a.x * b.y - a.y * b.x
+    const u = ((x - o.x) * b.y - (y - o.y) * b.x) / den
+    const v = (a.x * (y - o.y) - a.y * (x - o.x)) / den
+    return u >= 0 && u <= 1 && v >= 0 && v <= 1
+  }
+  const curves = (d: string) => parsePath(d).flatMap((s) => s.nodes).filter((n) => n.in || n.out).length
+
+  it('draws a key cap from an isometric keyboard as four straight sides', () => {
+    // 12 × 6 px across: its sides are shorter than the 3–9 px the corner test measures on, so it was a rounded blob.
+    const d = shapeOf(paint(inParallelogram({ x: 40, y: 50 }, { x: 10, y: -5 }, { x: 6, y: 3 })), { shapes: false })
+    expect(curves(d)).toBe(0)
+    expect(parsePath(d)[0].nodes.length).toBe(4)
+  })
+
+  it('leaves a small dot round', () => {
+    const d = shapeOf(paint((x, y) => Math.hypot(x - 50.3, y - 49.6) < 5), { shapes: false })
+    expect(curves(d)).toBeGreaterThan(0)
+  })
+
+  it('leaves a key cap curved when the Corners setting asks for sharper turns than it has', () => {
+    const d = shapeOf(paint(inParallelogram({ x: 40, y: 50 }, { x: 10, y: -5 }, { x: 6, y: 3 })), { shapes: false, cornerAngle: 135 })
+    expect(curves(d)).toBeGreaterThan(0)
   })
 })

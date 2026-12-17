@@ -37,9 +37,9 @@ export const presetNameOf = (look: Look) => presetById(look.id).label
  * package's `guessPreset` makes the same guess from the pixels alone; the
  * app's photo check (lib/image `looksLikePhoto`) also knows an opened SVG.
  */
-export function guessLook(rgba: ArrayLike<number>, photo: boolean): PresetId {
+export function guessLook(rgba: ArrayLike<number>, photo: boolean, width?: number): PresetId {
   if (photo) return 'photo'
-  return looksInky(rgba) ? 'lineart' : 'logo'
+  return looksInky(rgba, width) ? 'lineart' : 'logo'
 }
 
 /** A three-way choice over one setting. `value` reads which option the settings are on (the nearest). */

@@ -264,7 +264,9 @@ shape painted on another is written whole beneath it (the background under
 everything, a leaf under its veins), so no seam shows through, which also suits
 layered vinyl and print. *Tiled* (those three looks) cuts every shape out, so
 none overlaps another: for pieces cut on their own, such as inlay, marquetry
-and knockout screen print. In Poster, *Cut out* is tiled. *Stacked* draws each shape whole, one on another: in flat
+and knockout screen print. Cut out, a JPEG's hairlines (the white lines between a low-poly drawing's facets, a
+thin rule across a panel) are strokes laid over the shapes, which meet under them; Tiled keeps each line a shape
+in a gap of its own. In Poster, *Cut out* is tiled. *Stacked* draws each shape whole, one on another: in flat
 art a shape partly hidden behind another is completed (a disc behind a bar
 stays a disc); in Poster larger shapes come first, and each shape reaches
 under the neighbors drawn after it, so no hairline seam shows. Poster stacks

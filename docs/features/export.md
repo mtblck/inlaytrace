@@ -49,11 +49,30 @@ and offers PNG, PDF, EPS, DXF and swatches.
 - **DXF**: for CAD, CNC routers and laser cutters. One layer per color (named
   for it, `INK_1E3C8C`, with the nearest CAD color; a gradient shape is on its
   average color's layer), every outline a closed
-  polyline and every Centerline stroke an open one. Curves are flattened to
+  polyline and every Centerline stroke an open one. Curves are true arcs (a
+  bulge on the polyline's vertices, which a cutter follows in one smooth move)
   within 0.05 px of the drawing (0.05 mm on a 640 px trace exported at
   640 mm), at the export size in its unit, with millimeters and inches named
-  in the header. It's DXF R12, which every CAD and cutting program reads;
+  in the header. A size that stretches the drawing gets short straight pieces
+  instead, within the same 0.05 px, since a stretched arc is no longer an arc. **DXF curves** under the button
+  switches every curve to those straight segments, for software that opens the arcs wrong. It's DXF R12, which every CAD and cutting program reads;
   checked by opening it with ezdxf, whose audit finds nothing to fix.
+
+- **Laser cut** (SVG or DXF): the drawing as a cut file. Outlines only, no
+  fills, every line a hairline (0.001 in) in the colors laser software picks
+  operations by: **cut lines red** (`#ff0000`; group `Cut` in the SVG, layer
+  `CUT` in the DXF) and **score lines blue** (`#0000ff`; `Score`, `SCORE`).
+  Every shape's outline is a cut, and an edge two shapes share is written
+  once, so the laser never goes over a line twice; the kept edges are joined
+  end to end into long paths. That holds for Cut out and Tiled alike. Stacked shapes (Poster's default)
+  run on under one another, so their hidden outlines would be cut too: the app says so
+  by the buttons, and Cut out or Tiled is the setting for a cut file. A stroke
+  (a Centerline trace, or a thin line drawn on top of the shapes) is a score
+  line, less any stretch a cut already follows. The picture's own rectangle is
+  left out. With a sticker, its edge (the cut line, or the backing's outline)
+  is the cut and the art is scored on the piece. It's at the export size in
+  its unit, the DXF's curves follow **DXF curves**, and the file is named
+  `<name>-cut`. Built by `apps/app/src/lib/cutFile.ts`.
 
 - **Swatches**: the colors as drawn, so you can take a palette into other
   tools: `.ase` (Adobe Swatch Exchange, for Illustrator, Photoshop and

@@ -23,17 +23,313 @@ import { hypot2 } from './hypot'
 import { finish, type Pauses } from './pause'
 
 /** The ink's skeleton as fitted subpaths (open, or closed for a loop), and the stroke width measured from the ink. `thinned` is the skeleton, if already thinned; it is pruned in place. */
-export function skeletonStrokes(ink: Uint8Array, w: number, h: number, o: { tolerance: number; cornerAngle: number }, thinned?: Uint8Array): { subs: Subpath[]; measured: number } {
+export function skeletonStrokes(ink: Uint8Array, w: number, h: number, o: { tolerance: number; cornerAngle: number; hair?: boolean; rgba?: ArrayLike<number> }, thinned?: Uint8Array): { subs: Subpath[]; measured: number } {
   const skel = thinned ?? thin(ink, w, h)
   const measured = strokeWidthOf(skel, ink, w)
-  prune(skel, w, h, Math.max(3, Math.round(measured)))
+  prune(skel, w, h, o.hair ? 2 : Math.max(3, Math.round(measured)))
   const subs: Subpath[] = []
-  for (const c of joinStraight(refitJunctions(walk(skel, w, h), measured)).map((c) => refitCorners(c, measured, ink, w, h))) {
+  let chains = walk(skel, w, h)
+  if (o.hair) reachEnds(chains, ink, w, h)
+  if (o.hair && o.rgba) placeOnRidge(chains, o.rgba, w, h)
+  if (o.hair) chains = straightLines(dropSpurs(chains))
+  chains = refitJunctions(chains, measured)
+  if (!o.hair) chains = joinStraight(chains)
+  chains = chains.map((c) => refitCorners(c, measured, ink, w, h))
+  for (const c of chains) {
     if (c.pts.length < 2) continue
-    const cubics = c.pts.length < 4 ? polyline(c.pts) : fitChain(c.pts, c.closed, { tolerance: o.tolerance, cornerAngle: o.cornerAngle, smoothing: 6 })
+    const fit = (pts: Pt[], closed: boolean) => (pts.length < 4 ? polyline(pts) : fitChain(pts, closed, { tolerance: o.tolerance, cornerAngle: o.cornerAngle, smoothing: o.hair ? 2 : 6, polygons: false }))
+    // A hairline that turns a corner: its long straight stretches as lines, and each turn between them one smooth
+    // curve (two straight stretches that meet sharply have no turn between them: they meet at a point).
+    const parts = o.hair && !c.closed && c.pts.length >= 4 ? straightParts(c.pts, 4) : null
+    const cubics = parts ? parts.flatMap((part) => (part.straight ? polyline(part.pts) : part.pts.length < 4 ? polyline(part.pts) : fitChain(part.pts, false, { tolerance: o.tolerance, cornerAngle: 179, smoothing: 2 }))) : fit(c.pts, c.closed)
     if (cubics.length) subs.push(toSubpath(cubics, c.closed))
   }
   return { subs, measured }
+}
+
+/** A hairline's spur (a branch with a free end) or loop shorter than this (px) is a blot's skeleton, not a line. */
+const SPUR_SHORT = 5
+const LOOP_SHORT = 12
+
+/** The chains without the short spurs and tiny loops that thinning leaves where lines cross. */
+function dropSpurs<C extends { pts: Pt[]; closed: boolean }>(chains: C[]): C[] {
+  const key = (p: Pt) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`
+  const lengthOf = (pts: Pt[]) => pts.slice(1).reduce((s, p, i) => s + hypot2(p.x - pts[i].x, p.y - pts[i].y), 0)
+  const count = new Map<string, number>()
+  for (const c of chains) if (!c.closed && c.pts.length) for (const p of [c.pts[0], c.pts[c.pts.length - 1]]) count.set(key(p), (count.get(key(p)) ?? 0) + 1)
+  return chains.filter((c) => {
+    if (c.pts.length < 2) return true
+    const a = key(c.pts[0])
+    const b = key(c.pts[c.pts.length - 1])
+    if (c.closed || a === b) return lengthOf(c.pts) >= LOOP_SHORT
+    const free = (count.get(a) === 1 ? 1 : 0) + (count.get(b) === 1 ? 1 : 0)
+    return free !== 1 || lengthOf(c.pts) >= SPUR_SHORT
+  })
+}
+
+/** A hairline is straight when its skeleton keeps within this (px) of one line, its ends' pull toward a junction left out. */
+const LINE_OFF = 0.75
+const LINE_ENDS = 2
+/** Where straight hairlines meet moves at most this far (px) to where their lines cross. */
+const LINE_MEET = 2.5
+
+/**
+ * The straight hairlines drawn straight, from where they meet to where they meet. A network of lines between
+ * facets is straight strokes between sharp points; their skeleton wanders half a pixel and bends toward every
+ * junction. Each chain that keeps to one line is that line, and each meeting point is where the lines into it
+ * cross (the nearest point to all of them), which every chain ending there then ends at.
+ */
+function straightLines<C extends { pts: Pt[]; closed: boolean }>(chains: C[]): C[] {
+  const key = (p: Pt) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`
+  const lines = new Map<{ pts: Pt[] }, Line>()
+  for (const ch of chains) {
+    const line = ch.closed ? null : lineOf(ch.pts)
+    if (line) lines.set(ch, line)
+  }
+  if (!lines.size) return chains
+  const ends = new Map<string, { at: Pt; lines: Line[]; set: ((p: Pt) => void)[] }>()
+  for (const ch of chains) {
+    if (ch.closed || ch.pts.length < 2) continue
+    for (const first of [true, false]) {
+      const at = first ? ch.pts[0] : ch.pts[ch.pts.length - 1]
+      const k = key(at)
+      const e = ends.get(k) ?? { at, lines: [], set: [] }
+      ends.set(k, e)
+      const line = lines.get(ch)
+      if (line) e.lines.push(line)
+      e.set.push((p) => (first ? (ch.pts[0] = p) : (ch.pts[ch.pts.length - 1] = p)))
+    }
+  }
+  for (const ch of lines.keys()) ch.pts.splice(1, ch.pts.length - 2)
+  for (const { at, lines: into, set } of ends.values()) {
+    if (!into.length) continue
+    // The point nearest every line, held a little to where the skeleton met: two lines nearly parallel cross far away.
+    const hold = 0.05
+    let a11 = hold
+    let a12 = 0
+    let a22 = hold
+    let b1 = hold * at.x
+    let b2 = hold * at.y
+    for (const { c, d } of into) {
+      const nx = -d.y
+      const ny = d.x
+      const r = nx * c.x + ny * c.y
+      ;(a11 += nx * nx), (a12 += nx * ny), (a22 += ny * ny), (b1 += nx * r), (b2 += ny * r)
+    }
+    const det = a11 * a22 - a12 * a12
+    const p = { x: (a22 * b1 - a12 * b2) / det, y: (a11 * b2 - a12 * b1) / det }
+    if (hypot2(p.x - at.x, p.y - at.y) > LINE_MEET) continue
+    for (const put of set) put({ x: p.x, y: p.y })
+  }
+  return chains
+}
+
+/** A straight stretch within a longer hairline is at least this long (px). */
+const PART_LONG = 16
+
+type Line = { c: Pt; d: Pt }
+
+/** The line `pts` keep to (within LINE_OFF, their ends' pull left out), if they do. */
+function lineOf(pts: Pt[]): Line | null {
+  if (pts.length < 4) return null
+  const a = pts[0]
+  const b = pts[pts.length - 1]
+  if (hypot2(b.x - a.x, b.y - a.y) < 2 * LINE_ENDS + 2) return null
+  const inner = pts.filter((p) => hypot2(p.x - a.x, p.y - a.y) >= LINE_ENDS && hypot2(p.x - b.x, p.y - b.y) >= LINE_ENDS)
+  if (inner.length < 3) return null
+  let cx = 0
+  let cy = 0
+  for (const p of inner) (cx += p.x / inner.length), (cy += p.y / inner.length)
+  let xx = 0
+  let xy = 0
+  let yy = 0
+  for (const p of inner) (xx += (p.x - cx) ** 2), (xy += (p.x - cx) * (p.y - cy)), (yy += (p.y - cy) ** 2)
+  const angle = Math.atan2(2 * xy, xx - yy) / 2
+  const d = { x: Math.cos(angle), y: Math.sin(angle) }
+  if (inner.some((p) => Math.abs((p.x - cx) * -d.y + (p.y - cy) * d.x) > LINE_OFF)) return null
+  return { c: { x: cx, y: cy }, d }
+}
+
+const onto = (l: Line, p: Pt): Pt => {
+  const t = (p.x - l.c.x) * l.d.x + (p.y - l.c.y) * l.d.y
+  return { x: l.c.x + t * l.d.x, y: l.c.y + t * l.d.y }
+}
+
+/**
+ * `pts` with each long straight stretch reduced to its two ends on its line, found by splitting at the point
+ * furthest from the chord. Where two straight stretches meet, they meet where their lines cross.
+ */
+function straightParts(pts: Pt[], depth: number): { pts: Pt[]; straight: boolean }[] | null {
+  const parts: { pts: Pt[]; line: Line | null }[] = []
+  const split = (run: Pt[], left: number) => {
+    const a = run[0]
+    const b = run[run.length - 1]
+    const len = hypot2(b.x - a.x, b.y - a.y)
+    const line = len >= PART_LONG ? lineOf(run) : null
+    if (line || left === 0 || run.length < 4 || len < PART_LONG) return void parts.push({ pts: run, line })
+    let far = 0
+    let at = -1
+    for (let i = 1; i < run.length - 1; i++) {
+      const d = Math.abs((run[i].x - a.x) * (b.y - a.y) - (run[i].y - a.y) * (b.x - a.x)) / len
+      if (d > far) (far = d), (at = i)
+    }
+    if (at < 2 || at > run.length - 3) return void parts.push({ pts: run, line: null })
+    split(run.slice(0, at + 1), left - 1)
+    split(run.slice(at), left - 1)
+  }
+  split(pts, depth)
+  if (!parts.some((p) => p.line)) return null
+  const out: { pts: Pt[]; straight: boolean }[] = []
+  for (let k = 0; k < parts.length; k++) {
+    const { pts: run, line } = parts[k]
+    const before = k > 0 ? parts[k - 1].line : null
+    // Where this part starts: on its line, at the crossing with the line before it, or as the part before left it.
+    let start = run[0]
+    if (line && before) {
+      const det = before.d.x * line.d.y - before.d.y * line.d.x
+      if (Math.abs(det) > 0.2) {
+        const t = ((line.c.x - before.c.x) * line.d.y - (line.c.y - before.c.y) * line.d.x) / det
+        const meet = { x: before.c.x + t * before.d.x, y: before.c.y + t * before.d.y }
+        if (hypot2(meet.x - start.x, meet.y - start.y) <= LINE_MEET) start = meet
+      } else start = onto(line, start)
+    } else if (line) start = onto(line, start)
+    else if (before) start = onto(before, start)
+    if (k > 0) {
+      const last = out[out.length - 1].pts
+      last[last.length - 1] = start
+    }
+    out.push(line ? { pts: [start, onto(line, run[run.length - 1])], straight: true } : { pts: [start, ...run.slice(1)], straight: false })
+  }
+  return out
+}
+
+/** A hairline's free end is carried on at most this far (px) to the end of its ink. */
+const END_REACH = 8
+
+/**
+ * Thinning and pruning eat a line's ends back by a few pixels, which a line 30 px long shows. Each free end
+ * (one no other line meets) carries straight on, a pixel a step, while the ink does.
+ */
+function reachEnds(chains: { pts: Pt[]; closed: boolean }[], ink: Uint8Array, w: number, h: number): void {
+  const ends = new Map<string, number>()
+  const key = (p: Pt) => `${p.x},${p.y}`
+  for (const c of chains) if (!c.closed && c.pts.length) for (const p of [c.pts[0], c.pts[c.pts.length - 1]]) ends.set(key(p), (ends.get(key(p)) ?? 0) + 1)
+  for (const c of chains) {
+    if (c.closed || c.pts.length < 4) continue
+    for (const first of [true, false]) {
+      const m = c.pts.length
+      const end = first ? c.pts[0] : c.pts[m - 1]
+      if (ends.get(key(end))! > 1) continue
+      const back = first ? c.pts[Math.min(m - 1, 4)] : c.pts[Math.max(0, m - 5)]
+      const d = hypot2(end.x - back.x, end.y - back.y)
+      if (d < 1e-6) continue
+      const ux = (end.x - back.x) / d
+      const uy = (end.y - back.y) / d
+      const more: Pt[] = []
+      for (let k = 1; k <= END_REACH; k++) {
+        const x = end.x + k * ux
+        const y = end.y + k * uy
+        if (x < 0 || y < 0 || x >= w || y >= h || !ink[Math.floor(y) * w + Math.floor(x)]) break
+        more.push({ x, y })
+      }
+      // And to the edge of its last pixel, not that pixel's middle.
+      const last = more[more.length - 1] ?? end
+      more.push({ x: last.x + ux / 2, y: last.y + uy / 2 })
+      if (first) c.pts.unshift(...more.reverse())
+      else c.pts.push(...more)
+    }
+  }
+}
+
+/** A hairline's middle is looked for this far (px) to each side of its skeleton, and moved at most RIDGE_MOVE. */
+const RIDGE_REACH = 2.5
+const RIDGE_MOVE = 1
+/** Its profile across must stand this far (0-255, summed over half-pixel steps) off the shapes beside it to be read. */
+const RIDGE_LEAST = 24
+
+/**
+ * Moves each skeleton point (a pixel center) across the line to where the picture has the line's middle: the
+ * centroid of its brightness profile, measured off the straight ramp between the shapes either side. A hairline
+ * that falls between two pixel rows is drawn there, straight, where its skeleton steps from one row to the other.
+ * The offsets are evened along the line; a point where lines meet stays, and the points next to it ease in.
+ */
+function placeOnRidge(chains: { pts: Pt[]; closed: boolean }[], rgba: ArrayLike<number>, w: number, h: number): void {
+  const lum = (x: number, y: number) => {
+    // Bilinear between pixel centers.
+    const fx = Math.max(0, Math.min(w - 1, x - 0.5))
+    const fy = Math.max(0, Math.min(h - 1, y - 0.5))
+    const x0 = Math.floor(fx)
+    const y0 = Math.floor(fy)
+    const x1 = Math.min(w - 1, x0 + 1)
+    const y1 = Math.min(h - 1, y0 + 1)
+    const at = (px: number, py: number) => 0.299 * rgba[(py * w + px) * 4] + 0.587 * rgba[(py * w + px) * 4 + 1] + 0.114 * rgba[(py * w + px) * 4 + 2]
+    const tx = fx - x0
+    const ty = fy - y0
+    return (at(x0, y0) * (1 - tx) + at(x1, y0) * tx) * (1 - ty) + (at(x0, y1) * (1 - tx) + at(x1, y1) * tx) * ty
+  }
+  const ends = new Map<string, number>()
+  const key = (p: Pt) => `${p.x},${p.y}`
+  for (const c of chains) {
+    if (c.closed || !c.pts.length) continue
+    for (const p of [c.pts[0], c.pts[c.pts.length - 1]]) ends.set(key(p), (ends.get(key(p)) ?? 0) + 1)
+  }
+  const steps = Math.round(RIDGE_REACH * 2)
+  for (const c of chains) {
+    const m = c.pts.length
+    if (m < 4) continue
+    const met = c.closed ? [false, false] : [ends.get(key(c.pts[0]))! > 1, ends.get(key(c.pts[m - 1]))! > 1]
+    const off = new Float64Array(m)
+    const nx = new Float64Array(m)
+    const ny = new Float64Array(m)
+    for (let i = 0; i < m; i++) {
+      const a = c.closed ? c.pts[(i - 3 + m) % m] : c.pts[Math.max(0, i - 3)]
+      const b = c.closed ? c.pts[(i + 3) % m] : c.pts[Math.min(m - 1, i + 3)]
+      const d = hypot2(b.x - a.x, b.y - a.y)
+      if (d < 1e-6) continue
+      nx[i] = -(b.y - a.y) / d
+      ny[i] = (b.x - a.x) / d
+      const p = c.pts[i]
+      const v: number[] = []
+      for (let k = -steps; k <= steps; k++) v.push(lum(p.x + (k / 2) * nx[i], p.y + (k / 2) * ny[i]))
+      // Off the ramp between the two sides.
+      const e = v.map((x, k) => x - (v[0] + ((v[2 * steps] - v[0]) * k) / (2 * steps)))
+      let peak = steps
+      for (let k = steps - 2; k <= steps + 2; k++) if (Math.abs(e[k]) > Math.abs(e[peak])) peak = k
+      const sign = e[peak] > 0 ? 1 : -1
+      const top = sign * e[peak]
+      // The line's own profile: out from the peak while it still stands off the ramp (a second line close by is not it).
+      let sum = 0
+      let moment = 0
+      for (const dir of [-1, 1])
+        for (let k = dir < 0 ? peak : peak + 1; k >= 1 && k < 2 * steps; k += dir) {
+          const x = sign * e[k]
+          if (x < 0.25 * top) break
+          sum += x
+          moment += x * ((k - steps) / 2)
+        }
+      if (sum >= RIDGE_LEAST) off[i] = Math.max(-RIDGE_MOVE, Math.min(RIDGE_MOVE, moment / sum))
+    }
+    // Evened along the line, and eased in from a point where lines meet.
+    const even = new Float64Array(m)
+    for (let i = 0; i < m; i++) {
+      let sum = 0
+      let n = 0
+      for (let k = -2; k <= 2; k++) {
+        const j = c.closed ? (i + k + m) % m : i + k
+        if (j < 0 || j >= m) continue
+        sum += off[j]
+        n++
+      }
+      even[i] = sum / n
+    }
+    for (let i = 0; i < m; i++) {
+      let ease = 1
+      if (met[0]) ease = Math.min(ease, i / 3)
+      if (met[1]) ease = Math.min(ease, (m - 1 - i) / 3)
+      const t = even[i] * Math.max(0, ease)
+      c.pts[i] = { x: c.pts[i].x + t * nx[i], y: c.pts[i].y + t * ny[i] }
+    }
+  }
 }
 
 // ---- Width ---------------------------------------------------------------------

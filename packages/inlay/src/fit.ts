@@ -47,6 +47,8 @@ export type FitOptions = {
    * or a regular polygon as that exact shape (see shapes.ts). Default false.
    */
   shapes?: boolean
+  /** Whether a small closed loop is tried as a polygon. Default true; false for a line's middle, which is no outline. */
+  polygons?: boolean
   /**
    * Make lines within 1° of horizontal, vertical or 45° exactly that (see
    * `snapLines`). Default true; exact shapes are never snapped.
@@ -57,6 +59,14 @@ export type FitOptions = {
    * At 0 a corner goes no further than 3 px from the outline's pixels, so it can't reach into a neighbor (#375).
    */
   maxRounding?: number
+  /** The outline was read from an image saved with loss (a JPEG), whose blur rounds a small bar's corners. */
+  lossy?: boolean
+  /** The pixels a taper was followed through to its point (tapers.ts): a corner there is held to them. */
+  tips?: Pt[]
+  /** Stacked shapes (Poster): outlines of the bands a shaded picture was cut into, whose wobble is noise and not a scalloped edge. */
+  stacked?: boolean
+  /** False to leave out the corners a JPEG's points get where the outline doubles back (the fit's own retry). */
+  points?: boolean
 }
 
 /** A cubic Bézier: start, two handles, end. A straight line has handles on the chord. */
@@ -64,6 +74,8 @@ export type Cubic = [Pt, Pt, Pt, Pt]
 
 const R = 6 // arc length either side for measuring a turn, in px
 const END_TRIM = 3 // px at each end of a run that the straight-line test ignores
+/** A point this far (px) from the wide average of the outline round it is on a ripple, not on noise. */
+const RIPPLE = 0.7
 const SMOOTH = 12 // default half-window, in px, of the smoothing over the pixel staircase
 /**
  * A straight line is accepted at 1.5× the curve tolerance. Straight edges are
@@ -105,6 +117,12 @@ export function isFlat([p0, c1, c2, p3]: Cubic) {
 export function fitChain(points: Pt[], closed: boolean, o: FitOptions, fine?: Pt[]): Cubic[] {
   const out = fitOnce(points, closed, o, false, fine)
   if (!closed || !out.length) return out
+  // A small loop's sides are shorter than the corner test's reach, so a key cap or a chip's
+  // corners go unmeasured and it came out a rounded blob. Try it as a polygon too.
+  if (o.cornerAngle < 180 && o.polygons !== false && !shapes.has(out)) {
+    const poly = smallPolygon(fine ?? points, out, o.cornerAngle, o.lossy)
+    if (poly) return poly
+  }
   // A thin closed shape can collapse: the ends of a 3 px stem (an i, a dash)
   // are too narrow to measure as corners, so its two long sides were fitted
   // between the same two nodes, as one line, and the shape had no area at
@@ -115,6 +133,331 @@ export function fitChain(points: Pt[], closed: boolean, o: FitOptions, fine?: Pt
   if (loop.length && Math.abs(loopArea(sampled(loop))) >= want / 2) return loop
   return polygon(turns(points), true)
 }
+
+/** A closed outline this long or shorter, in px, may be a small polygon whose corners are too close to measure. */
+const SMALL_LOOP = 120
+/** From a JPEG, up to this long: its blur rounds a key's inside corner (an Enter key's notch) past measuring too. */
+const SMALL_LOSSY = 160
+/** And this long or longer: a mark smaller than that (a dot, an eye) is too few pixels to tell a polygon from a curve. */
+const POLY_LEAST = 24
+/** But a bar's outline from this long (px): long and thin, it is a rectangle however few its pixels. */
+const POLY_BAR = 14
+/** A bar is at least this many times as long as wide: its length squared over its area. */
+const POLY_LONG = 3
+/** How far, in px, a small polygon's sides may stray from the outline when finding its corners. */
+const POLY_OFF = 0.75
+/** The most sides a small polygon is tried with. */
+const POLY_SIDES = 6
+/** The shortest side, in px, a small polygon may have; a shorter one is a rounded corner. */
+const POLY_SIDE = 3
+/** Two sides turning less than this, in degrees, are one. */
+const POLY_FLAT = 20
+/** The most corners the outline is split at before sides are joined. */
+const POLY_SPLITS = 14
+/** Px at each end of a side left out of its line fit: the anti-aliased rounding at a corner. */
+const POLY_TRIM = 1.5
+/** A corner placed where two side lines meet may move this far, in px, from where the outline turned. */
+const POLY_MOVE = 4
+/**
+ * A small polygon is kept if it is off the region by no more than this share of what the curves are. Both are
+ * measured against the pixel staircase, whose steps make a close call a coin toss, and of two near equals the
+ * polygon is the shape that was drawn.
+ */
+const POLY_WINS = 1.15
+/** Opposite sides of a four-sided shape within this many degrees are drawn parallel. */
+const POLY_PARALLEL = 12
+/**
+ * In a JPEG, a four-sided shape whose opposite sides are parallel (a key cap seen at an angle) is kept off the region
+ * by up to this share of the curves: blur rounds its sharp ends past what the corner rounding allows for, and a
+ * curve follows that blur into a blob.
+ */
+const POLY_TILE_WINS = 1.8
+/** A small polygon's corner rounded by less than this, in px, stays sharp (anti-aliasing alone rounds by about half). */
+const POLY_ROUND = 0.75
+/** A rounded corner takes at most this share of either side. */
+const POLY_REACH = 0.45
+
+/**
+ * The rectangle a small bar's outline stands for: along its main axis (of the points' spread),
+ * as long as the points reach along it, and as wide as `area` (the region's) over that length. Null if it is not long.
+ */
+function rotatedBar(pts: Pt[], area: number): Pt[] | null {
+  const n = pts.length
+  let cx = 0
+  let cy = 0
+  for (const p of pts) (cx += p.x / n), (cy += p.y / n)
+  let xx = 0
+  let xy = 0
+  let yy = 0
+  for (const p of pts) {
+    const dx = p.x - cx
+    const dy = p.y - cy
+    xx += dx * dx
+    xy += dx * dy
+    yy += dy * dy
+  }
+  const angle = Math.atan2(2 * xy, xx - yy) / 2
+  const u = { x: Math.cos(angle), y: Math.sin(angle) }
+  const v = { x: -u.y, y: u.x }
+  let lo = Infinity
+  let hi = -Infinity
+  for (const p of pts) {
+    const t = (p.x - cx) * u.x + (p.y - cy) * u.y
+    lo = Math.min(lo, t)
+    hi = Math.max(hi, t)
+  }
+  const length = hi - lo
+  const width = area / length
+  if (length < POLY_LONG * width) return null
+  const mid = (lo + hi) / 2
+  const at = (s: number, t: number) => ({ x: cx + u.x * (mid + s * length / 2) + v.x * t * width / 2, y: cy + u.y * (mid + s * length / 2) + v.y * t * width / 2 })
+  const corners = [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)]
+  // The outline's own turning direction.
+  return Math.sign(loopArea(corners)) === Math.sign(loopArea(pts)) ? corners : corners.reverse()
+}
+
+/**
+ * A small closed outline as a polygon, if it is one: corners where the outline turns, found by splitting it
+ * until every point is within POLY_OFF of a side (Douglas–Peucker), then each corner moved to where the lines
+ * fitted to its two sides meet. Kept if it covers the region about as well as the curves fitted to it (POLY_WINS).
+ */
+function smallPolygon(outline: Pt[], fitted: Cubic[], cornerAngle: number, lossy = false): Cubic[] | null {
+  // The midpoints of a pixel staircase's steps lie within ~0.35 px of the true edge; its corners don't.
+  const pts = resample(outline.map((p, i) => mul(add(p, outline[(i + 1) % outline.length]), 0.5)), true)
+  const n = pts.length
+  if (n < POLY_BAR || n > (lossy ? SMALL_LOSSY : SMALL_LOOP)) return null
+  // The two points furthest apart start the split, as both are corners of any polygon through them.
+  let a = 0
+  let best = -1
+  for (let i = 0; i < n; i++) {
+    const d = dist(pts[i], pts[0])
+    if (d > best) [best, a] = [d, i]
+  }
+  let b = a
+  best = -1
+  for (let i = 0; i < n; i++) {
+    const d = dist(pts[i], pts[a])
+    if (d > best) [best, b] = [d, i]
+  }
+  // Under POLY_LEAST, only a bar: a mark at least POLY_LONG times as long as it is wide (a port light, a dash).
+  if (best * best >= POLY_LONG * Math.abs(loopArea(pts))) {
+    // A bar (a port light, a dash) has ends too short for their corners to be found: the rectangle along its length
+    // that has its area and length.
+    const bar = rotatedBar(pts, Math.abs(loopArea(outline)))
+    const shape = bar && rounded(bar, pts)
+    const apart = apartFrom(outline)
+    // Saved without loss, a bar's outline is the drawing's own: the rectangle has to fit it better (an eyebrow is curved).
+    if (shape && apart(dense(shape)) <= (lossy ? POLY_WINS : 1) * apart(dense(fitted))) return shape
+  }
+  if (n < POLY_LEAST) return null
+  const keep = new Set([a, b])
+  const split = (from: number, to: number) => {
+    const span = (to - from + n) % n
+    if (span < 2) return
+    let far = -1
+    let at = -1
+    for (let k = 1; k < span; k++) {
+      const i = (from + k) % n
+      const d = offLine(pts[i], pts[from], pts[to])
+      if (d > far) [far, at] = [d, i]
+    }
+    if (far <= POLY_OFF) return
+    keep.add(at)
+    if (keep.size > POLY_SPLITS) return
+    split(from, at)
+    split(at, to)
+  }
+  split(a, b)
+  split(b, a)
+  if (keep.size < 3 || keep.size > POLY_SPLITS) return null
+  const at = [...keep].sort((x, y) => x - y)
+  // Each side as the run of outline it covers and the line fitted to it, away from the rounded corners.
+  type Side = { from: number; to: number; at: Pt; dir: Pt }
+  const side = (from: number, to: number): Side => {
+    const span = (to - from + n) % n
+    const run: Pt[] = []
+    for (let s = 0; s <= span; s++) if (Math.min(s, span - s) >= POLY_TRIM || span < 2 * POLY_TRIM + 2) run.push(pts[(from + s) % n])
+    return { from, to, ...fitLine(run.length >= 2 ? run : [pts[from], pts[to]]) }
+  }
+  let sides = at.map((from, k) => side(from, at[(k + 1) % at.length]))
+  const turnOf = (p: Side, q: Side) => (Math.acos(Math.min(1, Math.abs(dot(p.dir, q.dir)))) * 180) / Math.PI
+  let corners: Pt[]
+  for (;;) {
+    const m = sides.length
+    // Two sides in nearly the same direction are one side.
+    const flat = sides.findIndex((p, k) => turnOf(p, sides[(k + 1) % m]) < POLY_FLAT)
+    if (flat >= 0 && m > 3) {
+      const next = (flat + 1) % m
+      const merged = side(sides[flat].from, sides[next].to)
+      sides = next === 0 ? [...sides.slice(1, flat), merged] : [...sides.slice(0, flat), merged, ...sides.slice(next + 1)]
+      continue
+    }
+    const meet = sides.map((p, k) => {
+      const q = sides[(k - 1 + m) % m]
+      return intersect(q.at, add(q.at, q.dir), p.at, add(p.at, p.dir))
+    })
+    if (meet.some((x) => !x)) return null
+    corners = meet as Pt[]
+    // A side shorter than a corner's rounding is that rounding, cut across: the sides either side of it meet.
+    let shortest = -1
+    for (let k = 0; k < m; k++) {
+      const l = dist(corners[k], corners[(k + 1) % m])
+      if (l < POLY_SIDE && (shortest < 0 || l < dist(corners[shortest], corners[(shortest + 1) % m]))) shortest = k
+    }
+    if (shortest >= 0) {
+      if (m <= 3) return null
+      sides = sides.filter((_, k) => k !== shortest)
+      continue
+    }
+    // A corner turning less than the Corners setting asks of one is no corner: the sides either side are one.
+    let gentlest = -1
+    let least = Infinity
+    for (let k = 0; k < m; k++) {
+      const t = turnAt(corners, k)
+      if (t < least) [least, gentlest] = [t, k]
+    }
+    if (least >= cornerAngle) break
+    if (m <= 3) return null
+    const before = (gentlest - 1 + m) % m
+    const merged = side(sides[before].from, sides[gentlest].to)
+    sides = gentlest === 0 ? [...sides.slice(1, before), merged] : [...sides.slice(0, before), merged, ...sides.slice(gentlest + 1)]
+  }
+  if (sides.length > POLY_SIDES) return null
+  const meetAll = (of: Side[]) => {
+    const meet = of.map((p, k) => {
+      const q = of[(k - 1 + of.length) % of.length]
+      return intersect(q.at, add(q.at, q.dir), p.at, add(p.at, p.dir))
+    })
+    return meet.some((x) => !x) ? null : (meet as Pt[])
+  }
+  /** The polygon these sides make, rounded as the outline is; null if a corner is too gentle or off the outline. */
+  const tiles = new WeakSet<Cubic[]>()
+  const draw = (of: Side[]): Cubic[] | null => {
+    let tile = false
+    // A four-sided shape whose opposite sides nearly agree is a parallelogram (a key cap, a tile seen at an angle):
+    // give each pair their shared direction, so pixel noise doesn't skew one side.
+    if (of.length === 4) {
+      of = [...of]
+      let parallel = false
+      for (const k of [0, 1]) {
+        const p = of[k]
+        const q = of[k + 2]
+        if (turnOf(p, q) >= POLY_PARALLEL) continue
+        if (k === 1) tile = parallel
+        parallel = true
+        const along = dot(p.dir, q.dir) < 0 ? mul(q.dir, -1) : q.dir
+        const dir = norm(add(p.dir, along))
+        of[k] = { ...p, dir }
+        of[k + 2] = { ...q, dir: dot(q.dir, dir) < 0 ? mul(dir, -1) : dir }
+      }
+    }
+    const at = meetAll(of)
+    if (!at) return null
+    // Every corner turns at least as far as the trace's Corners setting asks of one, close to the outline it stands for.
+    for (let k = 0; k < of.length; k++) if (turnAt(at, k) < cornerAngle) return null
+    if (at.some((c) => pts.every((p) => dist(p, c) > POLY_MOVE))) return null
+    const shape = rounded(at, pts)
+    if (tile) tiles.add(shape)
+    return shape
+  }
+  const apart = apartFrom(outline)
+  let poly = draw(sides)
+  if (!poly) return null
+  const off = apart(dense(poly))
+  // Five or six sides, two of them short, are often four with a corner blunted by the JPEG: of two near equals,
+  // the one with fewer sides. The shortest side goes, and the sides either side of it meet.
+  for (let fewer = sides; fewer.length > 4; ) {
+    const at = meetAll(fewer)
+    if (!at) break
+    let shortest = 0
+    for (let k = 1; k < fewer.length; k++) if (dist(at[k], at[(k + 1) % at.length]) < dist(at[shortest], at[(shortest + 1) % at.length])) shortest = k
+    fewer = fewer.filter((_, k) => k !== shortest)
+    const simpler = draw(fewer)
+    if (simpler && apart(dense(simpler)) <= POLY_WINS * off) poly = simpler
+  }
+  return apart(dense(poly)) <= (lossy && tiles.has(poly) ? POLY_TILE_WINS : POLY_WINS) * apart(dense(fitted)) ? poly : null
+}
+
+/**
+ * A polygon through its corners, each corner rounded as the outline is: by the radius that leaves the outline
+ * as far inside the sharp corner as it is (d / (1/sin(θ/2) − 1) at interior angle θ), when that is at least
+ * POLY_ROUND px. A key cap's corners are rounded by a pixel or two; drawn sharp, its narrow ends reached into
+ * the gaps between keys. Corners of the same interior angle share a radius.
+ */
+function rounded(corners: Pt[], pts: Pt[]): Cubic[] {
+  const m = corners.length
+  const info = corners.map((c, k) => {
+    const into = norm(sub(corners[(k - 1 + m) % m], c))
+    const out = norm(sub(corners[(k + 1) % m], c))
+    const interior = Math.acos(Math.max(-1, Math.min(1, dot(into, out))))
+    let d = Infinity
+    for (const p of pts) d = Math.min(d, dist(p, c))
+    // A sharp point's pixels stop where it is under a pixel wide, 0.5 / tan(θ/2) short of the tip: not rounding.
+    const miss = Math.max(0, d - 0.5 / Math.tan(interior / 2))
+    return { interior, into, out, r: miss / Math.max(1e-6, 1 / Math.sin(interior / 2) - 1) }
+  })
+  // Corners of the same angle (a parallelogram's opposite pair) share their mean radius.
+  const radius = info.map((a) => {
+    const like = info.filter((b) => Math.abs(b.interior - a.interior) < (POLY_FLAT * Math.PI) / 180)
+    return like.reduce((s, b) => s + b.r, 0) / like.length
+  })
+  const sideLen = corners.map((c, k) => dist(c, corners[(k + 1) % m]))
+  const ends = info.map((a, k) => {
+    if (radius[k] < POLY_ROUND) return null
+    // Where the arc meets each side, at most POLY_REACH of either side's length from the corner.
+    const reach = Math.min(radius[k] / Math.tan(a.interior / 2), POLY_REACH * sideLen[(k - 1 + m) % m], POLY_REACH * sideLen[k])
+    const r = reach * Math.tan(a.interior / 2)
+    const turn = Math.PI - a.interior
+    const handle = (4 / 3) * Math.tan(turn / 4) * r
+    const c = corners[k]
+    const from = add(c, mul(a.into, reach))
+    const to = add(c, mul(a.out, reach))
+    return [from, add(from, mul(a.into, -handle)), add(to, mul(a.out, -handle)), to] as Cubic
+  })
+  const out: Cubic[] = []
+  for (let k = 0; k < m; k++) {
+    const arc = ends[k]
+    const next = ends[(k + 1) % m]
+    if (arc) out.push(arc)
+    out.push(line(arc ? arc[3] : corners[k], next ? next[0] : corners[(k + 1) % m]))
+  }
+  return out
+}
+
+/** How far, in degrees, a polygon turns at corner k. */
+function turnAt(corners: Pt[], k: number) {
+  const m = corners.length
+  const into = norm(sub(corners[k], corners[(k - 1 + m) % m]))
+  const out = norm(sub(corners[(k + 1) % m], corners[k]))
+  return (Math.acos(Math.max(-1, Math.min(1, dot(into, out)))) * 180) / Math.PI
+}
+
+/** Distance from p to the line through a and b. */
+function offLine(p: Pt, a: Pt, b: Pt) {
+  const d = sub(b, a)
+  const l = len(d)
+  return l < 1e-9 ? dist(p, a) : Math.abs((p.x - a.x) * d.y - (p.y - a.y) * d.x) / l
+}
+
+/** The least-squares line through some points: their centroid and principal direction. */
+function fitLine(pts: Pt[]) {
+  const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length
+  const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length
+  let sxx = 0
+  let sxy = 0
+  let syy = 0
+  for (const p of pts) {
+    sxx += (p.x - cx) ** 2
+    sxy += (p.x - cx) * (p.y - cy)
+    syy += (p.y - cy) ** 2
+  }
+  const theta = 0.5 * Math.atan2(2 * sxy, sxx - syy)
+  return { at: { x: cx, y: cy }, dir: { x: Math.cos(theta), y: Math.sin(theta) } }
+}
+
+/** Fits that are an exact shape (a circle, a rectangle, a regular polygon): left as they are. */
+const shapes = new WeakSet<Cubic[]>()
+const fitted = (cubics: Cubic[]) => (shapes.add(cubics), cubics)
 
 /** Shoelace area of a closed polygon (points[0] not repeated). */
 function loopArea(pts: Pt[]) {
@@ -152,18 +495,103 @@ function fitOnce(points: Pt[], closed: boolean, o: FitOptions, smoothLoop: boole
 
   // An open chain's ends are junctions, already nodes: a corner within
   // MIN_GAP px of one would only add a stub segment beside it.
-  const corners = smoothLoop ? [] : findCorners(pts, closed, o.cornerAngle, o.maxRounding).filter((c) => closed || (dist(c.at, pts[0]) >= MIN_GAP && dist(c.at, pts[n - 1]) >= MIN_GAP))
+  const corners = smoothLoop ? [] : findCorners(pts, closed, o.cornerAngle, o.maxRounding, o.tips).filter((c) => closed || (dist(c.at, pts[0]) >= MIN_GAP && dist(c.at, pts[n - 1]) >= MIN_GAP))
 
+  // A shape's tip a few px from a junction (a facet between two thin lines that meet just past it): too near the
+  // chain's end to measure as a corner, so the chain turned back on itself inside one run, and the fit cut straight
+  // across the tip. Where placed points turn back that sharply near an end, that point is a corner.
+  if (!closed && fine && !smoothLoop) {
+    for (const end of [0, n - 1]) {
+      let best = -1
+      let most = TIP_TURN
+      for (let i = 1; i < n - 1; i++) {
+        const gap = dist(pts[i], pts[end])
+        if (Math.abs(i - end) > 2 * MIN_GAP || gap < TIP_GAP) continue
+        const t = turn(pts, false, i, TIP_REACH)
+        if (t !== null && t > most) (most = t), (best = i)
+      }
+      if (best >= 0 && !corners.some((c) => Math.abs(c.index - best) <= 2 * TIP_REACH)) corners.push({ index: best, at: pts[best] })
+    }
+    corners.sort((a, b) => a.index - b.index)
+  }
+  // A point: where the outline runs out along a taper and straight back (a whisker's tip, a fang's), it turns
+  // right round within a few px. Too tight to measure as two straight sides meeting, it was fitted as one smooth
+  // run, and the point came out as a round knob. The sharpest sample of such a turn is a corner.
+  let pointed = false
+  if (!smoothLoop && o.lossy && o.points !== false) {
+    const sharp: number[] = []
+    for (let i = closed ? 0 : 1; i < n - (closed ? 0 : 1); i++) {
+      const t = turn(pts, closed, i, POINT_REACH) ?? 0
+      sharp.push(t >= POINT_TURN ? t : 0)
+    }
+    const off = closed ? 0 : 1
+    for (let q = 0; q < sharp.length; q++) {
+      if (!sharp[q]) continue
+      // The run of sharp samples round the point: its middle is the tip.
+      let e = q
+      while (e + 1 < sharp.length && sharp[e + 1]) e++
+      const i = off + ((q + e) >> 1)
+      q = e
+      if (!closed && (dist(pts[i], pts[0]) < MIN_GAP || dist(pts[i], pts[n - 1]) < MIN_GAP)) continue
+      const near = corners.findIndex((c) => Math.min(Math.abs(c.index - i), closed ? n - Math.abs(c.index - i) : Infinity) <= 2 * POINT_REACH)
+      if (near >= 0 || corners.some((c) => dist(c.at, pts[i]) < MIN_GAP)) continue
+      corners.push({ index: i, at: pts[i] })
+      pointed = true
+    }
+    corners.sort((a, b) => a.index - b.index)
+  }
+  // A row of crests: where the outline turns sharply one way, the other and back every few px (teeth, a saw
+  // edge), each crest bends within a pixel or two, tighter than the pixels can show a curve. Fitted smooth, the
+  // row is a soft wave; each crest is a corner.
+  if (!smoothLoop && o.lossy && o.points !== false && !o.stacked) {
+    const least = Math.max(o.cornerAngle, CREST_TURN)
+    const crests: { i: number; side: number }[] = []
+    for (let i = closed ? 0 : 1; i < n - (closed ? 0 : 1); i++) {
+      if ((turn(pts, closed, i, POINT_REACH) ?? 0) < least) continue
+      // The run of sharp samples round the crest: its middle is the crest.
+      let e = i
+      while (e + 1 < n - (closed ? 0 : 1) && (turn(pts, closed, e + 1, POINT_REACH) ?? 0) >= least) e++
+      const at = (i + e) >> 1
+      i = e
+      const before = along(pts, closed, at, -POINT_REACH)
+      const after = along(pts, closed, at, POINT_REACH)
+      if (!before || !after) continue
+      const u = sub(pts[at], before)
+      const v = sub(after, pts[at])
+      crests.push({ i: at, side: Math.sign(u.x * v.y - u.y * v.x) })
+    }
+    // Kept where three in a row alternate, each within CREST_APART px of the next, the middle one standing
+    // CREST_DEEP px off the line through the other two: a wobble along a noisy edge turns as sharply, a pixel deep.
+    const next = (a: number, b: number) => crests[a].side === -crests[b].side && dist(pts[crests[a].i], pts[crests[b].i]) <= CREST_APART
+    const three = (a: number) => {
+      if (a < 0 || a + 2 >= crests.length || !next(a, a + 1) || !next(a + 1, a + 2)) return false
+      const p = pts[crests[a].i]
+      const along = norm(sub(pts[crests[a + 2].i], p))
+      const out = sub(pts[crests[a + 1].i], p)
+      return Math.abs(along.x * out.y - along.y * out.x) >= CREST_DEEP
+    }
+    for (let q = 0; q < crests.length; q++) {
+      const row = three(q - 2) || three(q - 1) || three(q)
+      if (!row) continue
+      const i = crests[q].i
+      // The last tooth of a row ends at a junction (the next shape's corner), nearer than two nodes otherwise sit:
+      // left out, its tip is rounded off into the junction.
+      if (!closed && (dist(pts[i], pts[0]) < CREST_GAP || dist(pts[i], pts[n - 1]) < CREST_GAP)) continue
+      if (corners.some((c) => Math.min(Math.abs(c.index - i), closed ? n - Math.abs(c.index - i) : Infinity) <= POINT_REACH || dist(c.at, pts[i]) < CREST_GAP)) continue
+      corners.push({ index: i, at: pts[i] })
+    }
+    corners.sort((a, b) => a.index - b.index)
+  }
   if (closed && o.shapes) {
     const at = corners.map((c) => c.at)
     const shape = fitShape(fine ?? points, at)
-    if (shape) return shape.cubics
+    if (shape) return fitted(shape.cubics)
     // Near enough to a shape to be worth drawing both (#147): keep the shape if it covers the region as well as the free fit does.
     const loose = fitShape(fine ?? points, at, 'loose')
     if (loose) {
       const free = fitOnce(points, closed, { ...o, shapes: false }, smoothLoop, fine)
       const apart = apartFrom(fine ?? points)
-      return apart(dense(loose.cubics)) <= LOOSE_WINS * apart(dense(free)) ? loose.cubics : free
+      return apart(dense(loose.cubics)) <= LOOSE_WINS * apart(dense(free)) ? fitted(loose.cubics) : free
     }
   }
 
@@ -171,14 +599,14 @@ function fitOnce(points: Pt[], closed: boolean, o: FitOptions, smoothLoop: boole
     // A smooth loop (a circle, a blob): fit it from an arbitrary start, with
     // the same tangent leaving and arriving so the seam is invisible.
     if (n < 4) return polygon(pts, true)
-    let smoothed = smooth([...pts, pts[0]], true, o.smoothing ?? SMOOTH)
+    let smoothed = smooth([...pts, pts[0]], true, o.smoothing ?? SMOOTH, !o.stacked)
     // If it has straight stretches, start the loop where one begins, so the
     // seam is a natural node instead of a stub a pixel or two beside one.
     const first = straights(smoothed.true, smoothed.radius, o.tolerance)[0]
     if (first && first[0] > 0 && first[0] < n) {
       const k = first[0]
       const turned = [...pts.slice(k), ...pts.slice(0, k)]
-      smoothed = smooth([...turned, turned[0]], true, o.smoothing ?? SMOOTH)
+      smoothed = smooth([...turned, turned[0]], true, o.smoothing ?? SMOOTH, !o.stacked)
     }
     const run = smoothed.true
     const t = norm(sub(run[1], run[run.length - 2]))
@@ -207,9 +635,12 @@ function fitOnce(points: Pt[], closed: boolean, o: FitOptions, smoothLoop: boole
     }
     run[0] = from.at
     run[run.length - 1] = to.at
-    pushAll(out, fitBetween(smooth(run, false, o.smoothing ?? SMOOTH), o.tolerance, !!fine))
+    pushAll(out, fitBetween(smooth(run, false, o.smoothing ?? SMOOTH, !o.stacked), o.tolerance, !!fine))
   }
-  return o.snap === false ? flatten(out) : snapLines(flatten(out), closed)
+  const made = flatten(out)
+  // A point that leaves a stub beside it (the fit of a short side starts with a kink) is no gain: without it.
+  if (pointed && made.some((c) => dist(c[0], c[3]) < STUB)) return fitOnce(points, closed, { ...o, points: false }, smoothLoop, fine)
+  return o.snap === false ? made : snapLines(made, closed)
 }
 
 /** Straight runs written as exact lines, so they serialise as L, not C. */
@@ -404,7 +835,7 @@ function turn(pts: Pt[], closed: boolean, i: number, r: number) {
   return (Math.acos(Math.max(-1, Math.min(1, dot(a, b)))) * 180) / Math.PI
 }
 
-function findCorners(pts: Pt[], closed: boolean, cornerAngle: number, maxRounding = MAX_ROUNDING): Corner[] {
+function findCorners(pts: Pt[], closed: boolean, cornerAngle: number, maxRounding = MAX_ROUNDING, tips?: Pt[]): Corner[] {
   const n = pts.length
   const score = new Array<number>(n).fill(0)
   const meet: (Pt | null)[] = new Array(n).fill(null)
@@ -445,10 +876,12 @@ function findCorners(pts: Pt[], closed: boolean, cornerAngle: number, maxRoundin
     // rounds a real corner by about a pixel; a stroke's round end by its
     // half-width (4 px on the sample's arc), which is a curve, not a corner.
     let d = Infinity
+    let tip = i
     for (let k = -R; k <= R; k++) {
       const j = closed ? (((i + k) % n) + n) % n : i + k
-      if (j >= 0 && j < n) d = Math.min(d, dist(pts[j], x))
+      if (j >= 0 && j < n && dist(pts[j], x) < d) (d = dist(pts[j], x)), (tip = j)
     }
+    const nearest = pts[tip]
     const rounding = d / Math.max(1e-6, reachOut)
     // A wide corner magnifies noise in that formula (at 120°, half a pixel of
     // JPEG error reads as 3 px of rounding), so an outline that passes within
@@ -460,7 +893,11 @@ function findCorners(pts: Pt[], closed: boolean, cornerAngle: number, maxRoundin
     // parallel) met 13 px past its pixels: a spike under every r and n.
     if (d > 0.5 / Math.tan(half) + 1) continue
     score[i] = bend
-    meet[i] = x
+    // Where a taper's fading pixels were followed to its point (tapers.ts), the outline already runs out to it,
+    // a pixel wide: the place its sides would meet is the point drawn half as long again, so the corner is held
+    // to POINT_PAST of the outline. Any other sliver's corner stays where its sides meet.
+    const followed = d > POINT_PAST && !!tips?.some((t) => dist(t, nearest) <= POINT_AT)
+    meet[i] = followed ? add(nearest, mul(norm(sub(x, nearest)), POINT_PAST)) : x
   }
   // Keep only the sharpest point within R of each candidate.
   const corners: Corner[] = []
@@ -500,6 +937,23 @@ function lightly(pts: Pt[], closed: boolean): Pt[] {
   })
 }
 
+/** A turn of at least this (degrees) within TIP_REACH px each way, at least TIP_GAP px from a chain's end, is a tip. */
+const TIP_TURN = 100
+const TIP_REACH = 2.5
+const TIP_GAP = 2
+/** A turn of at least this (degrees) within POINT_REACH px each way is a point: the outline doubling back on itself. */
+const POINT_TURN = 140
+const POINT_REACH = 3
+/** A crest in a row of them turns at least this (degrees, and the corner angle) within POINT_REACH px, lies within CREST_APART px of the next, and no nearer than CREST_GAP px to another corner. */
+const CREST_TURN = 60
+const CREST_APART = 8
+const CREST_GAP = 2.5
+const CREST_DEEP = 2
+/** A fitted piece shorter than this (px) is a stub. */
+const STUB = 3
+/** The corner of a point whose pixels were followed (one within POINT_AT px of the outline's tip) is placed no more than POINT_PAST px past the outline. */
+const POINT_AT = 1.5
+const POINT_PAST = 1.5
 const MIN_GAP = 4 // px: the closest two nodes may be where one of them is a junction
 const MIN_REACH = 4 // px: the least chain a corner can be measured on, near a junction
 const ARM_RMS = 0.6 // px: how far a corner's side may wander from a straight line
@@ -585,9 +1039,11 @@ type Smoothed = {
   minRadius: number
   /** Radius of curvature at each point (median-filtered), px; same indices as `true`. */
   radius: Float64Array
+  /** Whether any of the run is a ripple (a scalloped edge), which its wide average shows as a straight line. */
+  rippled?: boolean
 }
 
-function smooth(run: Pt[], loop: boolean, half: number): Smoothed {
+function smooth(run: Pt[], loop: boolean, half: number, ripple = true): Smoothed {
   const n = run.length
   // A small closed outline (a dot) shrinks under a wide window, so loops get
   // at most a sixteenth of their length. An open run's ends are pinned, so it
@@ -630,7 +1086,38 @@ function smooth(run: Pt[], loop: boolean, half: number): Smoothed {
     return turn > 1e-6 ? span / turn : 1e9
   }
   const raw = new Float64Array(m)
-  for (let i = 0; i < m; i++) raw[i] = Math.max(radiusAt(i, r), radiusAt(i, 3 * r))
+  // …but a ripple (a row of teeth, a scalloped edge) bends one way and back within the wider span, and reads
+  // as straight over it. Where the outline stands RIPPLE px to one side of its own wide average, and swings half that
+  // to the other side and back within the span, the near scale is right.
+  const flatAt = (i: number) => flat[loop ? ((i % m) + m) % m : Math.max(0, Math.min(m - 1, i))]
+  const off = new Float64Array(m)
+  for (let i = 0; i < m; i++) {
+    const along = norm(sub(flatAt(i + 1), flatAt(i - 1)))
+    const out = sub(light[i], flat[i])
+    off[i] = along.x * out.y - along.y * out.x
+  }
+  const ripples = (i: number) => {
+    if (!ripple || Math.abs(off[i]) < RIPPLE) return false
+    // Three stretches at least, to one side, the other and back: one swing each way is an S-bend or a corner.
+    let runs = 0
+    let last = 0
+    for (let k = -3 * r; k <= 3 * r; k++) {
+      const j = i + k
+      if (!loop && (j < 0 || j >= m)) continue
+      const o = off[((j % m) + m) % m]
+      if (Math.abs(o) < RIPPLE / 2 || Math.sign(o) === last) continue
+      last = Math.sign(o)
+      runs++
+    }
+    return runs >= 3
+  }
+  let rippled = false
+  for (let i = 0; i < m; i++) {
+    const on = ripples(i)
+    if (on) rippled = true
+    // On a ripple a few pixels from crest to trough, even the near span reaches from one crest past the next.
+    raw[i] = on ? Math.min(radiusAt(i, r), radiusAt(i, 2)) : Math.max(radiusAt(i, r), radiusAt(i, 3 * r))
+  }
   // A 7-point running median: a real tight bend (a round end) spans a dozen
   // points, a pixel step's spike one or two.
   const allow = new Int32Array(m)
@@ -663,14 +1150,15 @@ function smooth(run: Pt[], loop: boolean, half: number): Smoothed {
   const fitted = avg(reachAt)
   const close = (pts: Pt[]) => (loop ? [...pts, pts[0]] : pts)
   if (loop) radius[m] = radius[0]
-  return { flat: close(flat), true: close(fitted), minRadius, radius }
+  return { flat: close(flat), true: close(fitted), minRadius, radius, rippled }
 }
 
 // ---- Fitting ---------------------------------------------------------------------
 
 /** A run between two fixed points: a line if it is one, else curves with free end tangents. */
 function fitBetween(smoothed: Smoothed, tolerance: number, placed: boolean): Cubic[] {
-  const run = smoothed.flat
+  // A scalloped edge is no line, though its wide average is one.
+  const run = smoothed.rippled ? smoothed.true : smoothed.flat
   const a = run[0]
   const b = run[run.length - 1]
   // The last few px into a corner or junction are where anti-aliasing blurs

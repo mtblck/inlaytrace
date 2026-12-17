@@ -39,7 +39,7 @@ import type { Pt } from './path'
 import { finish, rows, type Pauses } from './pause'
 
 /** A thin line found in the pixels: its middle (in the image's coordinates, a pixel's center at its index plus a half), its width in pixels, its label, and the label it lies on. */
-export type ThinLine = { pts: Pt[]; width: number; label: number; host: number; pixels: number[] }
+export type ThinLine = { pts: Pt[]; width: number; label: number; host: number; pixels: number[]; /** Its ends are half circles (a pill), not square. */ round?: boolean }
 
 export type ThinOptions = {
   /** Saved without loss: finer limits. */
@@ -83,12 +83,16 @@ const CARRIES_ON = 0.8
 const BACK = 1.5
 /** A line that still shows (CARRY of its strongest) this many pixels past an end, over the color it lies on, is a piece of one that isn't followed: not drawn. */
 const RUNS_ON = 6
+/** But a line this long (px)… */
+const RUNS_LONG = 40
+/** …is drawn on to where it stops, if that is within this many px. */
+const RUNS_TO = 40
 /** A line is at least this long, in source pixels: without loss, and in a JPEG. */
 const LONG = [5, 9]
 /** This share of its profiles are at least half its mean strength. */
 const STEADY = 0.75
 /** Its middle wanders by no more than this (px, mean second difference): noise in step by chance does. */
-const WANDER = [0.45, 0.6]
+const WANDER = [0.45, 0.75]
 /** It differs from what it lies on by at least this at 1 px wide (OKLab): without loss, and in a JPEG. */
 const SHOWS = [0.02, 0.035]
 /** A palette color is the line's when the integral lies within this of the way to it (sine)… */
@@ -625,15 +629,24 @@ export function* thinLineSteps(labels: Int32Array, rgba: ArrayLike<number>, w: n
     // A stretch of a line that shows on past either end, over the same color, is a piece of something the
     // profiles can't follow (an outline between two shades): drawn, it is dashes.
     const unitS = [S[0] / size, S[1] / size, S[2] / size]
-    for (const [end, from] of [
-      [pts[0], pts[Math.min(4, pts.length - 1)]],
-      [pts[pts.length - 1], pts[Math.max(0, pts.length - 5)]],
-    ]) {
+    // But a long straight line that carries on straight, and then stops, is one line the profiles lost near its end
+    // (a JPEG's faint rule along a laptop's front): it is drawn on to where it stops, up to RUNS_TO px.
+    const longStraight = length >= RUNS_LONG * scale
+    for (const [first, end, from] of [
+      [true, pts[0], pts[Math.min(4, pts.length - 1)]],
+      [false, pts[pts.length - 1], pts[Math.max(0, pts.length - 5)]],
+    ] as const) {
       const far = hypot2(end.x - from.x, end.y - from.y) || 1
       const dir = { x: (end.x - from.x) / far, y: (end.y - from.y) / far }
       let on = 0
-      for (let t = 2; t < 2 + RUNS_ON && shows(end.x + t * dir.x, end.y + t * dir.y, dir, B, unitS, CARRY * top, l) === 1; t++) on++
-      if (on === RUNS_ON) return null
+      const most = longStraight ? Math.round(RUNS_TO * scale) : RUNS_ON
+      for (let t = 2; t < 2 + most && shows(end.x + t * dir.x, end.y + t * dir.y, dir, B, unitS, CARRY * top, l) === 1; t++) on++
+      if (on === most || (!longStraight && on === RUNS_ON)) return null
+      if (on >= RUNS_ON) {
+        const more = Array.from({ length: on + 1 }, (_, k) => ({ x: end.x + (k + 1) * dir.x, y: end.y + (k + 1) * dir.y }))
+        if (first) pts.unshift(...more.reverse())
+        else pts.push(...more)
+      }
     }
     // A line the labels draw is theirs.
     if (own >= DRAWN * m) return null
@@ -750,6 +763,7 @@ export function thinOutline(line: ThinLine, fit: FitOptions): Cubic[] {
 
 /** `p` moved onto the outline of a thin line: to half its width from its middle, on the side `p` is, and no further past its ends than they are. */
 export function ontoThin(line: ThinLine, p: Pt): Pt {
+  if (line.round) return ontoPill(line, p)
   const pts = middle(line)
   let bd = Infinity
   let foot = pts[0]
@@ -770,4 +784,21 @@ export function ontoThin(line: ThinLine, p: Pt): Pt {
   const along = (p.x - foot.x) * dir.x + (p.y - foot.y) * dir.y
   const off = Math.abs(along) > 1e-6 ? Math.max(-d, Math.min(d, across)) : across < 0 ? -d : d
   return { x: foot.x - off * dir.y, y: foot.y + off * dir.x }
+}
+
+/** `p` moved onto the outline of a pill: half the line's width from its middle, which stops that far short of each end. */
+function ontoPill(line: ThinLine, p: Pt): Pt {
+  const d = line.width / 2
+  const all = middle(line)
+  const a0 = all[0]
+  const b0 = all[all.length - 1]
+  const dir = unit(b0.x - a0.x, b0.y - a0.y)
+  const len = hypot2(b0.x - a0.x, b0.y - a0.y)
+  const inset = Math.min(d, len / 2)
+  const a = { x: a0.x + dir.x * inset, y: a0.y + dir.y * inset }
+  const t = Math.min(len - 2 * inset, Math.max(0, (p.x - a.x) * dir.x + (p.y - a.y) * dir.y))
+  const foot = { x: a.x + dir.x * t, y: a.y + dir.y * t }
+  const away = hypot2(p.x - foot.x, p.y - foot.y)
+  const out = away > 1e-6 ? { x: (p.x - foot.x) / away, y: (p.y - foot.y) / away } : { x: -dir.y, y: dir.x }
+  return { x: foot.x + out.x * d, y: foot.y + out.y * d }
 }

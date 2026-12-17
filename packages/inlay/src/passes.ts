@@ -22,8 +22,14 @@ import { closeInkGaps, mergedInto, mergeLabels } from './labels'
 import { despur, GROWN_MOST, joinDashes, joinDiagonals, keepGlints, mergeSlivers, mergeSpeckSteps, sizesAt, STAND_OUT, STAND_OUT_LOSSY, type CleanSizes, type Marks } from './specks'
 import { PHOTO_CLOSE_PAIR, PHOTO_INTERLEAVED, settleClosePairs, settleEdges, settleLines, settleStems, splitFringes } from './settle'
 import { faintStrokeSteps } from './veins'
+import { splitNecks } from './necks'
+import { fadedLines } from './faded'
+import { joinTapers } from './tapers'
+import { ownPatches } from './shadows'
+import { seamLines } from './seams'
 import { joinSameShade, ownShadeSteps } from './recolor'
-import { strokesOf } from './strokes'
+import { parsePath, type Pt, type Subpath } from './path'
+import { hairlinesOf, strokesOf } from './strokes'
 import type { InlayOptions, InlayPath, TraceStage, TraceStep } from './inlay'
 
 /** What the passes share from the start: the image, the options, and the labels they rewrite in place. */
@@ -67,6 +73,34 @@ export type Trace = Labelled & {
   faintPx: Uint8Array | null
   /** Thin lines found in the image (ridges.ts). */
   thin: ThinLine[]
+  /** The middles of the hairlines drawn as strokes, as points along each: the shapes under a stroke meet on it. */
+  tracks: Pt[][]
+  /** The pixels joinTapers followed out to a point (their centers): the fit holds such a point's corner to them. */
+  tips: Pt[]
+}
+
+/** Each subpath as points along it, a curve in eight steps. */
+function flatten(subs: Subpath[]): Pt[][] {
+  return subs.map(({ nodes, closed }) => {
+    const out: Pt[] = nodes.length ? [{ x: nodes[0].x, y: nodes[0].y }] : []
+    // A closed line's last stretch runs back to its first node.
+    for (let k = 1; k < nodes.length + (closed && nodes.length > 1 ? 1 : 0); k++) {
+      const a = nodes[k - 1]
+      const b = nodes[k % nodes.length]
+      if (!a.out && !b.in) {
+        out.push({ x: b.x, y: b.y })
+        continue
+      }
+      const c1 = a.out ?? a
+      const c2 = b.in ?? b
+      for (let s = 1; s <= 8; s++) {
+        const t = s / 8
+        const u = 1 - t
+        out.push({ x: u * u * u * a.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * b.x, y: u * u * u * a.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * b.y })
+      }
+    }
+    return out
+  })
 }
 
 /** One pass. */
@@ -173,6 +207,14 @@ const CLEAN: readonly Pass<Trace>[] = [
     run: ({ labels, w, h, rgba, colors, drawn, sizes }) => joinDashes(labels, w, h, rgba, colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null)), sizes),
   },
   {
+    name: 'joinTapers',
+    // A JPEG's flat art: there a point fades into blends the palette gives other colors (lossless art keeps its points).
+    when: ({ marks, exact, o, photo }) => !!marks && !exact && !photo && !o.pixels,
+    needs: 'The labels as the palette gave them, before any clean-up reads a fading point as specks.',
+    leaves: 'A shape that narrows to a point joined to that point, and across the breaks where it dimmed, so the clean-up keeps it whole.',
+    run: ({ labels, w, h, rgba, colors, drawn, o, tips }) => joinTapers(labels, w, h, o.given ?? rgba, colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null)), o.scale, tips),
+  },
+  {
     name: 'despur',
     // A lone pixel in pixel art is deliberate, not a stray.
     when: ({ o }) => !o.pixels,
@@ -187,7 +229,8 @@ const CLEAN: readonly Pass<Trace>[] = [
     when: ({ o }) => !o.pixels && !(o.mode === 'palette' && o.photo),
     needs: "Spurs gone, so a spur isn't joined on.",
     leaves: 'A one-pixel line at a slant joined at its corners, so it is no longer specks for mergeSpecks to erase.',
-    run: ({ labels, w, h, rgba, drawn }) => joinDiagonals(labels, w, h, rgba, drawn),
+    // A JPEG's blur leaves a thin line's staircase between two colors, not one: joined there too (`speck`).
+    run: ({ labels, w, h, rgba, drawn, speck, o, exact }) => joinDiagonals(labels, w, h, rgba, drawn, exact ? 0 : speck, o.given ?? rgba),
     pause: 0.1,
   },
   {
@@ -209,6 +252,14 @@ const CLEAN: readonly Pass<Trace>[] = [
     at: 0.3,
     keepsPieces: true,
     hook: 'specks',
+  },
+  {
+    name: 'ownPatches',
+    // A JPEG's flat art: lossless art has no such blends, and a photo's shades are its own.
+    when: ({ marks, exact, o, photo }) => !!marks && !exact && !photo && !o.pixels,
+    needs: 'Specks merged, so what is left that small was kept for standing out.',
+    leaves: 'A small patch whose pixels are nearer the shape beside it than the color it was named for, given to that shape.',
+    run: ({ labels, w, h, rgba, colors, drawn, o }) => ownPatches(labels, w, h, o.given ?? rgba, colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null)), o.scale),
   },
   {
     name: 'closeInkGaps, then mergeSpecks again',
@@ -251,6 +302,14 @@ const CLEAN: readonly Pass<Trace>[] = [
     run: ({ labels, rgba, w, h, colors, drawn, o }) => settleEdges(labels, rgba, w, h, colors, drawn, o.lines),
     pause: 0.9,
     hook: 'cleaned',
+  },
+  {
+    name: 'splitNecks',
+    // A JPEG: saved without loss, a gap a pixel wide keeps its color, and shapes that touch at a corner were drawn so.
+    when: ({ clean, exact, o }) => clean && !exact && !o.photo,
+    needs: 'A JPEG; the clean-up done, so each small region is whole and its neighbor is the fill around it.',
+    leaves: 'Two small shapes joined where the thin gap between them faded (keys on a keyboard), or touching only at a corner across it, parted by that gap again.',
+    run: ({ labels, rgba, w, h, colors, drawn, o }) => splitNecks(labels, o.given ?? rgba, w, h, colors, drawn),
   },
   {
     name: 'strokesOf',
@@ -360,6 +419,35 @@ const REGIONS: readonly Pass<Trace>[] = [
     at: 0.55,
   },
   {
+    name: 'seamLines',
+    when: ({ clean, exact, o }) => clean && !exact && !o.strokes && !o.photo && o.faint !== false,
+    needs: 'A JPEG; the thin lines over one color found, so what is left is a line between two.',
+    leaves: "A thin line along the seam between two colors (a laptop case's edge on its base), which the clean-up took as dashes, as a region a pixel wide.",
+    run: ({ labels, rgba, w, h, colors, drawn, o, gradientOf }) => seamLines(labels, o.given ?? rgba, w, h, colors, drawn, (l) => gradientOf.has(l)) > 0,
+  },
+  {
+    name: 'fadedLines',
+    when: ({ clean, exact, o }) => clean && !exact && !o.strokes && !o.photo && o.faint !== false,
+    needs: 'A JPEG; every thin line found and drawn as a region.',
+    leaves: "A thin line's faded stretch, labelled an in-between gray, in the line's own color; the fit reads its true width there.",
+    run: ({ labels, w, h, colors, drawn, gradientOf }) => fadedLines(labels, w, h, colors, drawn, (l) => gradientOf.has(l)) > 0,
+  },
+  {
+    name: 'hairlinesOf',
+    // Not tiled: there every shape is cut out and nothing overlaps, so a line stays a shape in a hole of its own.
+    when: ({ clean, exact, o }) => clean && !exact && !o.strokes && !o.photo && o.faint !== false && !!o.wholeBackground && !o.stacked,
+    needs: "A JPEG; every thin line whole and in its own color (seamLines, fadedLines), so a line's pieces are one network.",
+    leaves: 'Hairlines of any color (the white lines between a low-poly drawing\'s facets) as strokes (`lines`), their pixels handed to the shapes either side, which meet under them.',
+    run: (t) => {
+      const placed = new Uint8Array(t.w * t.h)
+      for (const line of t.thin) for (const i of line.pixels) placed[i] = 1
+      const found = hairlinesOf(t.o.given ?? t.rgba, t.labels, t.w, t.h, t.colors, t.drawn, t.o, (l) => t.gradientOf.has(l), placed)
+      t.lines = [...t.lines, ...found]
+      for (const line of found) t.tracks.push(...flatten(parsePath(line.d)))
+      return found.length > 0
+    },
+  },
+  {
     name: 'ownShadeSteps',
     when: ({ clean, o }) => clean && !!o.shades,
     needs: 'Every other region final, so each shape is measured whole.',
@@ -408,7 +496,7 @@ export function* cleanSteps(l: Labelled): Generator<TraceStep, Trace> {
   // A small mark that stands out from what is around it is kept (see `standsOut`). Photos too: Poster's card kept
   // 15 more of 672 features, and its photos came 0.02 closer for 0.7% more bytes (`score:photos`).
   const marks: Marks | undefined = o.mode === 'palette' && !o.pixels ? { rgba, least: exact ? STAND_OUT : STAND_OUT_LOSSY, sizes, labs: allLabs!, flat: !photo, at: { stamp: null, n: 0, tip: [0, 0, 0], mean: [0, 0, 0] } } : undefined
-  const t: Trace = { ...l, photo, allLabs, labs, sizes, speck, marks, lines: [], gradientOf: new Map(), faintPx: null, thin: [] }
+  const t: Trace = { ...l, photo, allLabs, labs, sizes, speck, marks, lines: [], gradientOf: new Map(), faintPx: null, thin: [], tracks: [], tips: [] }
   yield* runPasses('clean', CLEAN, t)
   yield { stage: 'regions', done: 0 }
   yield* runPasses('regions', REGIONS, t)

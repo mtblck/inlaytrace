@@ -44,7 +44,7 @@ export const LOSSY_FIT = 0.7
 /** …and the edges of line art's ink. */
 export const INK_FIT = 0.5
 /** Runs of cracks at least this long either side of a turn make it a corner. */
-const CORNER_RUN = 3
+export const CORNER_RUN = 3
 /** A pixel within this much (per channel, 0–255) of its colour is solid. */
 export const SOLID = 3
 /** Two colours closer than this (RGB) are too alike to place an edge between by blending. */

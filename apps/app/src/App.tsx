@@ -90,6 +90,7 @@ import { PanelHandle } from './components/PanelHandle'
 import { Num, ToolBar, ToolFields } from './components/ToolBar'
 import { clearSession, loadSession, newSessionId, saveImage, saveState } from './lib/session'
 import { buildDxf, buildEps, buildPdf, convert, pngPixels, withSize, type ExportSize } from './lib/vectorExport'
+import { buildCutDxf, buildCutSvg } from './lib/cutFile'
 import { marginLabel, sideOf, withoutBackground, STICKER_SHAPES, pageSize, stickerOptions, withoutCutLine, type StickerShapes } from './lib/sticker'
 import { StickerPanel } from './components/Sticker'
 import { Row, RowsProvider } from './components/Rows'
@@ -1758,7 +1759,12 @@ export default function App() {
     return { width: doc!.width, height: doc!.height, background: edits.background ? normalizeHex(edits.background) : null, paths: sticker ? withoutBackground(paths, doc!.width, doc!.height) : paths, sticker }
   }
   const downloadPdf = () => savePage(new Blob([buildPdf(drawable(), page, fileBase) as BlobPart], { type: 'application/pdf' }), `${fileBase}.pdf`)
-  const downloadDxf = () => savePage(new Blob([buildDxf(drawable(), page)], { type: 'application/dxf' }), `${fileBase}.dxf`)
+  const downloadDxf = (curves: 'arcs' | 'lines' = 'arcs') => savePage(new Blob([buildDxf(drawable(), page, { curves })], { type: 'application/dxf' }), `${fileBase}.dxf`)
+  /** The laser cut file: outlines only, each shared edge once, red cuts and blue score lines. */
+  /** Stacked shapes run on under one another, and a cut file has every outline whole, the hidden stretches too. */
+  const cutOverlaps = !source?.svg && (tracedWith ?? settings).shapes === 'stacked'
+  const downloadCut = (format: 'svg' | 'dxf', curves: 'arcs' | 'lines' = 'arcs') =>
+    savePage(format === 'svg' ? new Blob([buildCutSvg(drawable(), page)], { type: 'image/svg+xml' }) : new Blob([buildCutDxf(drawable(), page, { curves })], { type: 'application/dxf' }), `${fileBase}-cut.${format}`)
   /** The colours as drawn (#192), so a designer can take the palette into other tools. */
   const downloadSwatches = (format: SwatchFormat) => {
     const f = swatchFile(format, swatchColors(shown, edits.background), fileBase)
@@ -2449,6 +2455,8 @@ export default function App() {
           onPdf={downloadPdf}
           onEps={downloadEps}
           onDxf={downloadDxf}
+          onCut={downloadCut}
+          cutOverlaps={cutOverlaps}
           onLayers={downloadLayers}
           onObjects={downloadObjects}
           objectsError={objectsError}
@@ -2529,6 +2537,7 @@ export default function App() {
         accept={ACCEPTED.join(',')}
         multiple
         className="sr-only"
+        aria-hidden="true"
         tabIndex={-1}
         onChange={(e) => {
           const files = [...(e.target.files ?? [])]
@@ -2997,6 +3006,8 @@ export default function App() {
                     onPdf={downloadPdf}
                     onEps={downloadEps}
                     onDxf={downloadDxf}
+                    onCut={downloadCut}
+                    cutOverlaps={cutOverlaps}
                     onSwatches={downloadSwatches}
                     hasSwatches={shown.length > 0 || !!edits.background}
                   />

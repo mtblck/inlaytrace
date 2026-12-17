@@ -12,6 +12,7 @@ const faq = [
   { q: 'SVG or DXF?', a: 'Either. LightBurn and most laser software open both. DXF is the one CAD and CNC programs expect, and it opens at the size you set, in millimeters or inches.' },
   { q: 'Are the outlines closed?', a: 'Yes. Every filled shape is a closed outline, in the SVG and as a closed polyline in the DXF, so it cuts out cleanly.' },
   { q: 'Will the pieces fit together edge to edge?', a: 'Set up for laser cutting traces with Shapes: Tiled, which cuts every shape out so pieces butt along one shared edge, for inlay and marquetry. With Cut out, a shape runs on whole under the shapes on it, so a shape inside another overlaps it.' },
+  { q: 'Is there a file with just the cut lines?', a: 'Yes. Laser cut, under Size and other formats, downloads an SVG or DXF with outlines only: red hairlines to cut, blue ones to score, and an edge two shapes share written once, so the laser never cuts a line twice.' },
   { q: 'Can I give each color its own power or speed?', a: 'Yes. The DXF has one layer per color, named for it (INK_1E3C8C), with the nearest CAD color, so each can get its own settings.' },
   { q: 'Is it free, and is my image uploaded?', a: 'It is free, with no account or watermark, and the image never leaves your device: tracing runs in your browser.' },
   { q: 'Can I engrave a single line instead of an outline?', a: 'Yes: Single-line strokes traces down the middle of each line, for scoring and engraving in one pass. See single-line SVG.' },
@@ -47,7 +48,7 @@ const faq = [
     <h2 id="dxf-title">What's in the DXF</h2>
     <div class="cols">
       <div><h3>One layer per color</h3><p>Named for the color, with the nearest CAD color, so you can set power and speed by layer.</p></div>
-      <div><h3>Closed polylines</h3><p>Every outline is closed, and single-line strokes are open polylines. Curves are flattened to within 0.05 px of the drawing.</p></div>
+      <div><h3>Closed polylines</h3><p>Every outline is closed, and single-line strokes are open polylines. Curves are true arcs within 0.05 px of the drawing, so the cutter moves smoothly.</p></div>
       <div><h3>Real units</h3><p>DXF R12, which every CAD and cutting program reads, at the export size, with millimeters or inches named in the header.</p></div>
       <div><h3>Stickers too</h3><p>A sticker's backing and its cut line get their own BACKING and CUT layers.</p></div>
     </div>

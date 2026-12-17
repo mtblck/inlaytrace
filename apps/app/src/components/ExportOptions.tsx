@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { CUT_OVERLAPS } from '../lib/cutFile'
+import { usePersisted } from '../lib/persisted'
 import type { SwatchFormat } from '../lib/swatches'
 import { convert, pngPixels, UNITS, type ExportSize, type Unit } from '../lib/vectorExport'
 
@@ -17,10 +19,15 @@ type Props = {
   pngError: string | null
   onPdf: () => void
   onEps: () => void
-  onDxf: () => void
+  /** Curves as true arcs, or as short straight pieces for software that reads no arcs. */
+  onDxf: (curves: 'arcs' | 'lines') => void
+  /** The laser cut file: outlines only, each shared edge once, as an SVG or a DXF (its curves as the DXF's). */
+  onCut: (format: 'svg' | 'dxf', curves: 'arcs' | 'lines') => void
   /** The colours as swatches; there are none to give with nothing drawn. */
   onSwatches: (format: SwatchFormat) => void
   hasSwatches: boolean
+  /** The shapes are stacked, so a cut file would hold the outlines hidden under them too. */
+  cutOverlaps?: boolean
 }
 
 const SWATCHES: [SwatchFormat, string, string][] = [
@@ -38,6 +45,7 @@ const round = (n: number) => Math.round(n * 100) / 100
  */
 export function ExportOptions(p: Props) {
   const [scale, setScale] = useState(2)
+  const [dxf, setDxf] = usePersisted<{ curves: 'arcs' | 'lines' }>('inlay:dxf', { curves: 'arcs' })
   const [dpi, setDpi] = useState(300)
   const [draft, setDraft] = useState<{ k: 'width' | 'height'; v: string } | null>(null)
   const physical = p.size.unit !== 'px'
@@ -141,10 +149,40 @@ export function ExportOptions(p: Props) {
           <button className="btn" disabled={p.disabled} onClick={p.onEps} title="Encapsulated PostScript, for print and cutting software">
             EPS
           </button>
-          <button className="btn" disabled={p.disabled} onClick={p.onDxf} title="DXF for CAD, CNC and laser cutting: one layer per color, curves as polylines. For pieces that fit together edge to edge, trace Logo, Illustration or Outline art with Shapes: Tiled">
+          <button className="btn" disabled={p.disabled} onClick={() => p.onDxf(dxf.curves === 'lines' ? 'lines' : 'arcs')} title="DXF for CAD, CNC and laser cutting: one layer per color, curves as true arcs or straight segments (DXF curves, below). For pieces that fit together edge to edge, trace Logo, Illustration or Outline art with Shapes: Tiled">
             DXF
           </button>
         </div>
+        <label className="flex items-center gap-2">
+          <span className="field-label shrink-0">DXF curves</span>
+          <select
+            className="min-w-0 flex-1 rounded-md border border-rule bg-paper px-1.5 py-1 text-[13px]"
+            value={dxf.curves === 'lines' ? 'lines' : 'arcs'}
+            onChange={(e) => setDxf({ curves: e.target.value === 'lines' ? 'lines' : 'arcs' })}
+            title="True arcs stay smooth at any size. Choose straight segments if your cutter or CAD software opens the arcs wrong"
+          >
+            <option value="arcs">True arcs</option>
+            <option value="lines">Straight segments</option>
+          </select>
+        </label>
+        <div className="flex items-center gap-2" data-cut-file="">
+          <span className="field-label shrink-0">Laser cut</span>
+          <div className="grid flex-1 grid-cols-2 gap-2">
+            {(['svg', 'dxf'] as const).map((format) => (
+              <button
+                key={format}
+                className="btn"
+                aria-label={`Laser cut ${format.toUpperCase()}`}
+                disabled={p.disabled}
+                onClick={() => p.onCut(format, dxf.curves === 'lines' ? 'lines' : 'arcs')}
+                title={`A cut file as ${format.toUpperCase()}: outlines only, no fills, as hairlines. Cut lines are red and score lines blue, and an edge two shapes share is written once, so the laser never cuts a line twice`}
+              >
+                {format.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
+        {p.cutOverlaps && <p className="text-[12.5px] text-ink-muted" data-cut-overlaps="">{CUT_OVERLAPS}</p>}
         <div className="flex items-center gap-2" data-swatches="">
           <span className="field-label shrink-0">Swatches</span>
           <div className="grid flex-1 grid-cols-3 gap-2">

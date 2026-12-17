@@ -119,3 +119,17 @@ describe('nodes between cubics settle where the curves fit best', () => {
     }
   })
 })
+
+describe('a tip near a chain\'s end', () => {
+  it('is a corner, not cut across', () => {
+    // A facet's edge along a thin line, round its tip and 3 px back to the junction: placed points, as bands.ts gives.
+    const fine: Pt[] = []
+    for (let x = 0; x <= 20; x++) fine.push({ x, y: 0.5 * x })
+    fine.push({ x: 20.5, y: 10.5 }, { x: 19.5, y: 11.2 }, { x: 18.5, y: 12 }, { x: 18, y: 13 })
+    const pts: Pt[] = [fine[0], { x: 20, y: 10 }, { x: 18, y: 13 }]
+    const fit = fitChain(pts, false, { tolerance: 0.3, cornerAngle: 45, shapes: false }, fine)
+    // Some node lies at the tip: the fit used to run straight from the first point to the last, 4 px inside it.
+    const nearest = Math.min(...fit.map((c: Cubic) => Math.hypot(c[3].x - 20.5, c[3].y - 10.5)))
+    expect(nearest).toBeLessThan(1)
+  })
+})
