@@ -2786,8 +2786,9 @@ Poster's card keeps 117 / 105 / 114 against 76 / 78 / 57, but on the three
 photos it is the 3–8 times the bytes that people see, and at normal size
 there is little to tell apart.
 
-So the guide turns it on for Logo and Line art only (`FINE_BY_DEFAULT` in
-`lib/guide.ts`) and leaves it off for Illustration, Outline art and Poster;
+So the guide turned it on for Logo and Line art only (`FINE_BY_DEFAULT` in
+`lib/guide.ts`) and left it off for Illustration, Outline art and Poster
+(Illustration joined them on 17 December 2026, below);
 Pixel art is never enlarged, and the switch is in every look as before. Set
 by the guide, it is `autoFine`, like `autoSmooth` and `autoGradients`:
 picking another look follows that look's default, until the switch is
