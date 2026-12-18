@@ -13,7 +13,7 @@
  * tens of milliseconds. One that hasn't stopped STOP_GRACE after it started
  * has its worker replaced, as an error would.
  */
-import type { StickerOptions } from 'inlaytrace'
+import type { StickerOptions, TraceStage } from 'inlaytrace'
 import type { Settings, TraceOptions } from './presets'
 import type { WorkerRequest, WorkerResponse } from './worker'
 
@@ -42,6 +42,8 @@ export class TraceClient {
   private busy = false
   private inFlight?: Pending
   private waiting = new Map<Channel, Pending>()
+  /** Hears each stage the running trace reaches (palette, label, … fit), and null when a trace starts. */
+  onStage?: (stage: TraceStage | null) => void
   private grace?: ReturnType<typeof setTimeout>
 
   /**
@@ -55,6 +57,7 @@ export class TraceClient {
     worker.onmessage = (e: MessageEvent<WorkerResponse>) => {
       if (this.worker !== worker) return
       if (e.data.type === 'started') this.started(e.data.id)
+      else if (e.data.type === 'stage') this.staged(e.data.id, e.data.stage)
       else this.settle(e.data)
     }
     worker.onerror = (e) => {
@@ -155,6 +158,12 @@ export class TraceClient {
     if (running.stopped) this.wait(running)
   }
 
+  /** The trace running has reached `stage`: told to `onStage`, unless it was stopped. */
+  private staged(id: number, stage: TraceStage) {
+    const running = this.inFlight
+    if (running?.id === id && !running.stopped) this.onStage?.(stage)
+  }
+
   /** Give the worker STOP_GRACE to drop `running`, then replace it. */
   private wait(running: Pending) {
     const worker = this.worker
@@ -178,6 +187,7 @@ export class TraceClient {
     this.waiting.delete(channel)
     this.busy = true
     this.inFlight = next
+    if (channel === 'trace') this.onStage?.(null)
     const request = next.make()
     const transfer = 'rgba' in request ? [request.rgba] : []
     this.ensureWorker().postMessage(request, transfer)

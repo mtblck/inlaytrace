@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { zipSync, strToU8 } from 'fflate'
-import type { StickerOptions } from 'inlaytrace'
+import type { StickerOptions, TraceStage } from 'inlaytrace'
 import { TraceClient } from './engine/client'
 import { TracePool } from './engine/pool'
 import { BatchDialog } from './components/Batch'
@@ -96,6 +96,7 @@ import { StickerPanel } from './components/Sticker'
 import { Row, RowsProvider } from './components/Rows'
 import { Guide } from './components/Guide'
 import { bestSettings, fineFor, guideSkipped, setGuideSkipped } from './lib/guide'
+import { useTraceLine } from './lib/traceLines'
 import { findUse } from './lib/uses'
 import { IconButton, KeyboardIcon, MoonIcon, RedoIcon, RulerIcon, SunIcon, UndoIcon } from './components/IconButton'
 import { AXIS_CHOICES, axisFor, EditPanel, SHAPE_KINDS } from './components/EditPanel'
@@ -123,6 +124,12 @@ const keepOwnColors = (s: Settings): Settings => ({ ...settingsFor('logo'), ownC
 
 export default function App() {
   const client = useMemo(() => new TraceClient(), [])
+  // Where the running trace has got to, for the line the canvas shows meanwhile (lib/traceLines).
+  const [traceStage, setTraceStage] = useState<TraceStage | null>(null)
+  useEffect(() => {
+    client.onStage = setTraceStage
+    return () => void (client.onStage = undefined)
+  }, [client])
   useEffect(() => () => client.dispose(), [client])
   const prepClient = useMemo(() => new PrepClient(), [])
   useEffect(() => () => prepClient.stop(), [prepClient])
@@ -1709,6 +1716,7 @@ export default function App() {
   }, [client, svg, trace])
 
   const fresh = optimized?.from === svg ? optimized.svg : null
+  const traceLine = useTraceLine(status.kind === 'tracing', traceStage)
   /** What the canvas is waiting on, if anything. Optimising counts once per trace, not after every edit. */
   const busy = prepStatus
     ? STAGE[prepStatus.stage]
@@ -2489,6 +2497,7 @@ export default function App() {
           plainSvg={plainSvg}
           svg={svg}
           working={prepStatus ? STAGE[prepStatus.stage] : status.kind === 'tracing' ? 'Tracing' : null}
+          workingLine={!prepStatus && status.kind === 'tracing' ? traceLine : null}
           textFound={wantText && preparedNow ? (preparedNow.text.length ? `Set as type: ${fontsUsed(preparedNow.text)}.` : 'No text matched a font well enough, so it’s traced.') : null}
           prepError={prepError}
           stats={stats}
@@ -2647,7 +2656,17 @@ export default function App() {
                     <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
                       <div key={busy} role="status" className="busy flex items-center gap-2.5 rounded-full border border-rule bg-paper px-4 py-2 text-[13.5px] font-medium shadow-md" data-busy={busy}>
                         <span className="spinner" aria-hidden="true" />
-                        {busy}…
+                        {/* A trace says what the tracer is up to, lightly; a screen reader hears "Tracing" once, not every line. */}
+                        {busy === 'Tracing' && traceLine ? (
+                          <>
+                            <span className="sr-only">Tracing…</span>
+                            <span aria-hidden="true" data-trace-line="">
+                              {traceLine}…
+                            </span>
+                          </>
+                        ) : (
+                          `${busy}…`
+                        )}
                       </div>
                     </div>
                   )}
@@ -2722,6 +2741,7 @@ export default function App() {
             <Empty
               editFirst={editEntry}
               loading={!!source && !trace && status.kind !== 'error'}
+              line={traceLine}
               error={loadError ?? (status.kind === 'error' ? status.message : null)}
               onChoose={() => fileInput.current?.click()}
               onSample={openSample}
@@ -3066,7 +3086,7 @@ const COMPARE_HINT = {
   vector: 'The SVG on its own, over a check pattern where it is transparent.',
 } as const
 
-function Empty(props: { editFirst: boolean; loading: boolean; error: string | null; onChoose: () => void; onSample: (sample: Sample) => Promise<void>; onGuide: () => void }) {
+function Empty(props: { editFirst: boolean; loading: boolean; line: string | null; error: string | null; onChoose: () => void; onSample: (sample: Sample) => Promise<void>; onGuide: () => void }) {
   const [samples, setSamples] = useState(false)
   // Back from the samples puts focus back on the button that opened them.
   const tryButton = useRef<HTMLButtonElement>(null)
@@ -3080,7 +3100,17 @@ function Empty(props: { editFirst: boolean; loading: boolean; error: string | nu
       <div className={`w-full rounded-2xl border-2 border-dashed border-on-mat/45 bg-mat-panel text-center ${samples ? 'max-w-xl px-4 py-6 sm:px-8 sm:py-8' : 'max-w-lg px-6 py-10 sm:px-10 sm:py-14'}`}>
         {props.loading ? (
           <p className="text-[15px] text-on-mat" aria-live="polite">
-            Tracing…
+            {/* The tracer's step, told lightly (lib/traceLines); a screen reader hears "Tracing" once. */}
+            {props.line ? (
+              <>
+                <span className="sr-only">Tracing…</span>
+                <span aria-hidden="true" data-trace-line="">
+                  {props.line}…
+                </span>
+              </>
+            ) : (
+              'Tracing…'
+            )}
           </p>
         ) : samples ? (
           <>

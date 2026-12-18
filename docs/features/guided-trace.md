@@ -79,7 +79,9 @@ The look it starts on is marked for the job (*Best for a plotter*) instead of
    Pixel art also shows *Trace at 2× for fine detail*; it is switched off,
    with a note saying why, for an image of 3200 px or more (tracing tops out
    there with it) or under 512 px (enlarged anyway). While a change re-traces, what's
-   running shows beside the *Tidy it up* heading.
+   running shows beside the *Tidy it up* heading: during the trace itself, the
+   tracer's current step, told lightly ("Deciding which blues are really the
+   same blue…"). The canvas of the full app says the same.
 
    *Lines only* starts on for an image in color, so Black lines and
    Single-line strokes draw its outlines, not its shadows and dark fills.
@@ -91,8 +93,8 @@ The look it starts on is marked for the job (*Best for a plotter*) instead of
    An image opened in the guide starts on whatever makes the best artwork,
    and each can be turned off: **Upscale 4× with AI** for an image under
    512 px (every look but Pixel art), **Trace at 2× for fine detail** for one
-   from 512 px up to 3200 px in Flat colors and Black lines (where it pays:
-   thin lines and small marks; in the other looks it took 3–4 times as long
+   from 512 px up to 3200 px in Flat colors, Black lines and Smooth colors (where it pays:
+   thin lines and small marks, and the faces on a film poster; in the other looks it took 3–4 times as long
    and a file 2–3 times the size for little change, so it starts off there,
    and the switch says so; the pumpkin-patch sample starts with it on in every
    look, since its smallest faces' eyes are lost at 1×), and **Remove blur** and **Keep painted outlines**

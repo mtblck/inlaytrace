@@ -2794,6 +2794,13 @@ picking another look follows that look's default, until the switch is
 touched; the full app's own default stays off. Each look's card traces at the
 scale choosing it would, from one set of pixels per scale.
 
+Illustration joined the set on 17 December 2026, at Matt's call: a film
+poster's face (eyes, brows, the line round a mouth) only came out right at
+2×, in about four times the time (11 s to 50 s on a 767 × 1024 poster in the
+sandbox). To make the wait read as work, the canvas and the guide now show the
+tracer's current stage in a light line (`lib/traceLines.ts`, fed by the
+worker's `stage` messages); a screen reader still hears only "Tracing".
+
 **Outline art at 2×, measured (Dec 10, 2026).** Outline art wasn't in the
 table above. The same method (the guide's Remove blur and Keep painted
 outlines on, Node, one run each; the Logo row for fox-mascot came out at 3.1 s,

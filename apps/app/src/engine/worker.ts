@@ -6,7 +6,7 @@
  * run with an abort signal, pausing every few milliseconds, so the message is read and they stop
  * at the next pause (#371). The rest run straight through.
  */
-import { sticker, type StickerOptions } from 'inlaytrace'
+import { sticker, type StickerOptions, type TraceStage } from 'inlaytrace'
 import { detectSymmetryAsync, edgeBlur, type Symmetry } from 'inlaytrace/experimental'
 import { runTraceAsync } from './run'
 import { SVGO } from './svgo'
@@ -39,6 +39,8 @@ export type WorkerResponse =
   | { type: 'cancelled'; id: number }
   /** A trace or symmetry search has started (the client counts its grace for a `cancel` from here). Not an answer. */
   | { type: 'started'; id: number }
+  /** The trace running has reached this stage of its work. */
+  | { type: 'stage'; id: number; stage: TraceStage }
 
 declare const self: DedicatedWorkerGlobalScope
 
@@ -58,7 +60,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       const start = performance.now()
       running.set(req.id, controller)
       post({ type: 'started', id: req.id })
-      const { svg, smoothed, shaded } = await runTraceAsync(new Uint8Array(req.rgba), req.width, req.height, req.options, controller.signal)
+      const { svg, smoothed, shaded } = await runTraceAsync(new Uint8Array(req.rgba), req.width, req.height, req.options, controller.signal, (stage) => post({ type: 'stage', id: req.id, stage }))
       post({ type: 'traced', id: req.id, svg, smoothed, shaded, ms: Math.round(performance.now() - start) })
     } else if (req.type === 'candidate') {
       svgo ??= import('svgo/browser')
