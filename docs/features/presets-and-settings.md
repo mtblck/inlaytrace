@@ -52,8 +52,8 @@ Optional steps run before tracing, in your browser:
   lines and small features survive, like the eyes and mouths on a painted
   poster. Not AI. Slower (about 2.5× on an 820 × 1162 poster, 3–4× on most
   images), and the file is bigger (2–3×; 3–8× in Poster). Off by default in
-  the full app; the guided trace turns it on for Logo and Line art, where it
-  pays most, and leaves it off for Illustration, Outline art and Poster until
+  the full app; the guided trace turns it on for Logo, Line art and Illustration, where it
+  pays most, and leaves it off for Outline art and Poster until
   you turn it on (picking another look in the guide follows that look's
   default, until you touch the switch). The pumpkin-patch sample opens with
   it on, in the guide and the full app: in Outline art at 1× the smallest

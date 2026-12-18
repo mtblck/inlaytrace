@@ -31,8 +31,8 @@ describe('guide', () => {
     expect(previewSettings('illustration', false).deblur).toBe(false)
   })
 
-  it('traces at 2× by default only in Logo and Line art, and only from 512 px to the cap', () => {
-    const on = { logo: true, lineart: true, illustration: false, outline: false, photo: false, centerline: false, pixel: false } as const
+  it('traces at 2× by default only in Logo, Line art and Illustration, and only from 512 px to the cap', () => {
+    const on = { logo: true, lineart: true, illustration: true, outline: false, photo: false, centerline: false, pixel: false } as const
     for (const [id, fine] of Object.entries(on) as [keyof typeof on, boolean][]) {
       expect(bestSettings(1000, id).fineDetail).toBe(fine)
       expect(bestSettings(1000, id).autoFine).toBe(true)
@@ -41,12 +41,13 @@ describe('guide', () => {
       expect(previewSettings(id, false, bestSettings(1000, 'illustration')).fineDetail).toBe(fine)
       expect(previewSettings(id, false, bestSettings(1000, 'logo')).fineDetail).toBe(fine)
     }
-    expect([...FINE_BY_DEFAULT].sort()).toEqual(['lineart', 'logo'])
+    expect([...FINE_BY_DEFAULT].sort()).toEqual(['illustration', 'lineart', 'logo'])
   })
 
   it('carries 2× to a new look by its default while the guide set it, and as set once touched', () => {
     const auto = bestSettings(1000, 'logo')
-    expect(fineFor(auto, 'illustration')).toBe(false)
+    expect(fineFor(auto, 'outline')).toBe(false)
+    expect(fineFor(auto, 'illustration')).toBe(true)
     expect(fineFor(auto, 'lineart')).toBe(true)
     expect(fineFor({ ...auto, fineDetail: false }, 'logo')).toBe(true)
     // Touched by hand (autoFine off): on stays on in Poster, off stays off in Logo.

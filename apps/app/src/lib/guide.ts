@@ -87,14 +87,16 @@ export function chosenInk(s: Settings): Choice<number | 'auto'> | null {
 /**
  * The looks the guide traces at 2× by default, where it pays. Line art gains
  * most (PerfectVector's lemon: 96.75 to 97.96% within 32 levels, thin lines
- * 72 to 82%) and Logo keeps small marks; Illustration, Outline art and Poster
- * took 3–4× the time and 2–3× the bytes (Poster up to 8×) for little or nothing
- * at normal size (Outline art: the same cost, and on the benchmark and the
- * feature card no gain at all, Dec 2026), and Pixel art is never enlarged.
- * Each still offers the switch; the pumpkin sample starts with it on
- * (lib/sample, through `bestSettings`'s `own`).
+ * 72 to 82%) and Logo keeps small marks. Illustration joined them in Dec 2026,
+ * at 3–4× the time and 2–3× the bytes: a film poster's face (eyes, brows, the
+ * outline round a mouth) only comes out right at 2×, and the canvas now says
+ * what the tracer is doing meanwhile (lib/traceLines). Outline art and Poster
+ * cost the same (Poster up to 8× the bytes) for little or nothing at normal
+ * size (Outline art: on the benchmark and the feature card no gain at all),
+ * and Pixel art is never enlarged. Each still offers the switch; the pumpkin
+ * sample starts with it on (lib/sample, through `bestSettings`'s `own`).
  */
-export const FINE_BY_DEFAULT: ReadonlySet<PresetId> = new Set(['logo', 'lineart'])
+export const FINE_BY_DEFAULT: ReadonlySet<PresetId> = new Set(['logo', 'lineart', 'illustration'])
 
 /**
  * Trace at 2× for a preset chosen with these settings: its own default

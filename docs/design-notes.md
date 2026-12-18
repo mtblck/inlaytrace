@@ -2786,13 +2786,21 @@ Poster's card keeps 117 / 105 / 114 against 76 / 78 / 57, but on the three
 photos it is the 3–8 times the bytes that people see, and at normal size
 there is little to tell apart.
 
-So the guide turns it on for Logo and Line art only (`FINE_BY_DEFAULT` in
-`lib/guide.ts`) and leaves it off for Illustration, Outline art and Poster;
+So the guide turned it on for Logo and Line art only (`FINE_BY_DEFAULT` in
+`lib/guide.ts`) and left it off for Illustration, Outline art and Poster
+(Illustration joined them on 17 December 2026, below);
 Pixel art is never enlarged, and the switch is in every look as before. Set
 by the guide, it is `autoFine`, like `autoSmooth` and `autoGradients`:
 picking another look follows that look's default, until the switch is
 touched; the full app's own default stays off. Each look's card traces at the
 scale choosing it would, from one set of pixels per scale.
+
+Illustration joined the set on 17 December 2026, at Matt's call: a film
+poster's face (eyes, brows, the line round a mouth) only came out right at
+2×, in about four times the time (11 s to 50 s on a 767 × 1024 poster in the
+sandbox). To make the wait read as work, the canvas and the guide now show the
+tracer's current stage in a light line (`lib/traceLines.ts`, fed by the
+worker's `stage` messages); a screen reader still hears only "Tracing".
 
 **Outline art at 2×, measured (Dec 10, 2026).** Outline art wasn't in the
 table above. The same method (the guide's Remove blur and Keep painted
