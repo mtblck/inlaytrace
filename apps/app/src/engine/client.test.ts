@@ -47,6 +47,21 @@ describe('TraceClient', () => {
     expect(await p).toMatchObject({ id: req.id })
   })
 
+  it('tells the running trace’s stages, starting each trace from none, and drops a stopped trace’s', () => {
+    const c = new TraceClient()
+    const stages: unknown[] = []
+    c.onStage = (s) => stages.push(s)
+    void trace(c)
+    const first = made[0].posted[0].id
+    made[0].reply({ type: 'stage', id: first, stage: 'palette' })
+    expect(stages).toEqual([null, 'palette'])
+    // A second trace stops the first: it starts from none at once, though the worker is still busy.
+    void trace(c)
+    expect(stages.at(-1)).toBeNull()
+    made[0].reply({ type: 'stage', id: first, stage: 'fit' })
+    expect(stages.at(-1)).toBeNull()
+  })
+
   it('keeps one waiting request per channel: a newer one supersedes it with null', async () => {
     const c = new TraceClient()
     const first = c.optimize('<svg/>') // in flight

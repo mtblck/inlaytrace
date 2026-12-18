@@ -132,6 +132,8 @@ export class TraceClient {
       this.waiting.set(channel, { channel, id, make: () => make(id), resolve })
       const running = this.inFlight
       if (running && !running.stopped && stops(running.channel, channel)) this.stop(running)
+      // A trace that has to wait its turn must not open on the last trace's closing stage.
+      if (channel === 'trace') this.onStage?.(null)
       this.pump()
     })
   }
