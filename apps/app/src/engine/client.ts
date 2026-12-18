@@ -189,7 +189,6 @@ export class TraceClient {
     this.waiting.delete(channel)
     this.busy = true
     this.inFlight = next
-    if (channel === 'trace') this.onStage?.(null)
     const request = next.make()
     const transfer = 'rgba' in request ? [request.rgba] : []
     this.ensureWorker().postMessage(request, transfer)
