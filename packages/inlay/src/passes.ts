@@ -14,7 +14,7 @@
  */
 import { hexToRgb, oklab, type Rgb } from './palette'
 import { faintShadeSteps, shadingSteps, type Gradient } from './gradient'
-import { stage } from './stages'
+import { passHook, stage } from './stages'
 import { within, type Pauses } from './pause'
 import { thinLineSteps, type ThinLine } from './ridges'
 import { RegionMap, VOID } from './regions'
@@ -134,10 +134,13 @@ type Pass<T> = {
 
 /** Run passes in order, each when its gate holds. */
 function* runPasses<T extends Labelled>(stageName: TraceStage, passes: readonly Pass<T>[], t: T): Generator<TraceStep, void> {
+  const hook = passHook()
   for (const p of passes) {
     if (p.pause !== undefined) yield { stage: stageName, done: p.pause }
-    if (p.when(t)) {
+    if (p.when(t) && !hook?.skip.has(p.name)) {
+      const started = hook?.took && performance.now()
       const changed = p.steps ? yield* within(stageName, p.at!, p.steps(t)) : p.run!(t)
+      if (started !== undefined) hook!.took!(p.name, performance.now() - started, changed !== false)
       if (changed !== false) {
         t.regions.changed()
         if (!p.keepsPieces) t.pieces.changed()
@@ -271,7 +274,7 @@ const CLEAN: readonly Pass<Trace>[] = [
     run: ({ labels, w, h, rgba, colors, drawn, o, pieces }) => fadedEnds(labels, w, h, o.given ?? rgba, colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null)), o.scale, pieces),
   },
   {
-    name: 'closeInkGaps, then mergeSpecks again',
+    name: 'closeInkGaps',
     when: ({ o }) => o.mode === 'binary' && !!o.closeGaps,
     needs: "Line art's ink cleaned of specks, so a gap is between real ends.",
     leaves: 'Small breaks in a line joined; joins can close off a pocket of paper too small to keep, so specks again.',
@@ -483,6 +486,9 @@ const REGIONS: readonly Pass<Trace>[] = [
     pause: 0.6,
   },
 ]
+
+/** Every pass's name, in order (`scripts/ablate.mjs` leaves them out one at a time). */
+export const PASS_NAMES: readonly string[] = [...SETTLE, ...CLEAN, ...REGIONS].map((p) => p.name)
 
 /**
  * The passes over the labels, from the labels as picked to the final regions, pausing as they go. Returns what
