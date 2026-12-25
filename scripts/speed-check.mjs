@@ -49,8 +49,11 @@ const [base, head] = await Promise.all(positionals.map((dir) => import(pathToFil
 const trace = (build, image, preset) => {
   build.clearCaches()
   const from = performance.now()
-  const { svg } = build.trace(image, { preset })
-  return { ms: performance.now() - from, svg }
+  const traced = build.trace(image, { preset })
+  const ms = performance.now() - from
+  const svg = build.toSvg(traced)
+  if (!svg.includes('<path')) throw new Error(`${preset}: no paths in the SVG`)
+  return { ms, svg }
 }
 
 const rows = images.map(([name, image, preset]) => {
