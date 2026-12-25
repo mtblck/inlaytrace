@@ -12,9 +12,9 @@ import { pathToFileURL } from 'node:url'
 // Under the tests' jsdom environment import.meta.url isn't a file: URL, so fall
 // back to the working directory (npm scripts and vitest run from the repo root).
 const require = createRequire(import.meta.url.startsWith('file:') ? import.meta.url : pathToFileURL(`${process.cwd()}/`).href)
-const { vectorize_rgba } = require('@visioncortex/vtracer/pkg/vtracer_wasm.js')
+const { convertPixels } = require('@visioncortex/vtracer')
 
-/** Trace RGBA pixels with VTracer's own options (camelCase, as its wasm binding takes them) to SVG markup. */
+/** Trace RGBA pixels with VTracer's own options (camelCase, see its README) to SVG markup. */
 export function vtracer(rgba, width, height, options) {
-  return vectorize_rgba(rgba, width, height, options)
+  return convertPixels(rgba, width, height, options)
 }

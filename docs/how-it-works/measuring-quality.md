@@ -39,12 +39,12 @@ Current results:
 
 | Preset | Tracer | Wrong pixels at 4× | Past 24 | Regions | Nodes | Size |
 | --- | --- | --- | --- | --- | --- | --- |
-| Logo | shared edges, exact shapes | 0.54% | 0.75% | 12/12 | 181 | 5.6 KB |
-| Illustration | shared edges, exact shapes, stacked | 0.49% | 0.70% | 12/12 | 195 | 6.4 KB |
-| Poster | shared edges, quantized, stacked | 0.81% | 1.79% | 12/12 | 725 | 23.0 KB |
+| Logo | shared edges, exact shapes | 0.47% | 0.69% | 12/12 | 135 | 3.9 KB |
+| Illustration | shared edges, exact shapes, stacked | 0.40% | 0.62% | 12/12 | 151 | 4.5 KB |
+| Poster | shared edges, quantized, stacked | 0.74% | 1.41% | 12/12 | 654 | 20.3 KB |
 
-Exact shapes (#37) took Logo from 0.70% / 177 nodes and Illustration from
-0.59% / 201: the badge's big disc is now a true circle rather than four fitted
+Exact shapes (#37) took Logo from 0.70% / 177 nodes to 0.54% / 181 and
+Illustration from 0.59% / 201 to 0.49% / 195: the badge's big disc is now a true circle rather than four fitted
 curves. The sun overlaps the mountains, so its outline isn't one closed edge and
 stays fitted.
 
@@ -226,22 +226,23 @@ with the photo, as the mean per-channel difference (0–255).
 
 | Average of 3 photos | Mean error | Paths | Nodes | Size | Time |
 | --- | --- | --- | --- | --- | --- |
-| VTracer (Poster before) | 14.27 | 511 | 9,164 | 212.6 KB | 420 ms |
-| Inlay (Poster now) | 9.16 | 239 | 6,265 | 195.3 KB | 650 ms |
+| VTracer 1.0.0 (Poster's old settings) | 14.65 | 502 | 8,918 | 206.6 KB | 490 ms |
+| Inlay (Poster now) | 9.01 | 241 | 5,993 | 186.1 KB | 1,060 ms |
 
-Inlay is closer on every photo (14.04 → 9.75 on the cat, 13.79 → 10.69 on the
-coffee cup, 14.98 → 7.04 on the rocket), with under half the paths, in a file
-8% smaller on average (smaller on the cat and the coffee cup, larger on the
-rocket); it's about 55% slower. `VARIANTS=more,noise` adds the configurations tried
+Inlay is closer on every photo (15.04 → 9.53 on the cat, 14.04 → 10.60 on the
+coffee cup, 14.88 → 6.90 on the rocket), with under half the paths, in a file
+10% smaller on average (smaller on the cat and the coffee cup, larger on the
+rocket); it takes about twice as long (times waver from run to run). `VARIANTS=more,noise` adds the configurations tried
 along the way (more colors, smaller specks, a looser tolerance, a slight blur
 before tracing).
 
 **The landing page's figures** come from `npm run site:assets`, which runs the
 same measurement on the same badge, for Inlay (the Logo preset) and for VTracer
-with the settings the Logo preset used before Inlay. Nodes are counted the same
+with the settings the Logo preset used before Inlay, and at the closest of 80
+settings. Nodes are counted the same
 way (path commands). Re-run it after a tracer change and commit
-`apps/site/src/data/sample.json`. Re-measured in October 2026, VTracer comes out at 0.85%
-and 271 nodes; the 0.86% and 259 in the Inlay history were measured when it was
+`apps/site/src/data/sample.json`. VTracer 1.0.0 comes out at 0.94%
+and 269 nodes, or 0.58% and 2,415 at its closest; the 0.86% and 259 in the Inlay history were measured when it was
 still the Logo tracer.
 
 **JPEG noise matters.** Different browsers encode the sample's JPEG

@@ -39,8 +39,8 @@ that the traces don't get worse.
   [Measuring quality](how-it-works/measuring-quality.md) say, run before and
   after the change:
   - `npm run score`: no wrong-pixels figure at 4× (each preset on each
-    fixture) rises by more than 0.05 of a percentage point: 0.54% may become
-    0.59%, not 0.60%;
+    fixture) rises by more than 0.05 of a percentage point: 0.47% may become
+    0.52%, not 0.53%;
   - `npm run score`: each preset's nodes, added up over the fixtures, grow by
     no more than 5%, so a change can't buy accuracy with a much heavier file;
   - `npm run score:bench`: Inlay's average pixel match over the eight images
