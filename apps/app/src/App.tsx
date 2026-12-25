@@ -1,16 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import type { StickerOptions, TraceStage } from 'inlaytrace'
-import { TraceClient } from './engine/client'
 import { BatchDialog } from './components/Batch'
 import { FileName } from './components/FileName'
-import { PrepClient } from './engine/prepClient'
-import type { PrepStage } from './engine/prep'
-import { paintOut, type TextRun } from './engine/text/match'
-import { canMerge, canSetText, canSmooth, maxTraceEdge, ownPaletteOf, PRESETS, settingsFor, toTraceOptions, type PresetId, type Settings } from './engine/presets'
-import { addColors, nearestColor, OWN_COLORS } from './lib/colors'
+import { canMerge, canSetText, canSmooth, maxTraceEdge, PRESETS, settingsFor, type PresetId, type Settings } from './engine/presets'
+import { addColors, OWN_COLORS } from './lib/colors'
 import type { OutsideChoice } from './lib/svgImport'
-import { ACCEPTED, BLURRY, blurPixels, canTraceFiner, colourAt, loadSource, manyColored, pixelsOf, UPSCALE_BELOW, type Pixels, type Source } from './lib/image'
-import { checkGradient, formatBytes, meanOf, normalizeHex, parseTrace, statsOf, withText, type Gradient, type Trace } from './lib/svg'
+import { ACCEPTED, canTraceFiner, colourAt, loadSource, manyColored, UPSCALE_BELOW, type Source } from './lib/image'
+import { checkGradient, formatBytes, meanOf, normalizeHex, statsOf, type Gradient } from './lib/svg'
 import {
   buildSvg,
   deletePath,
@@ -39,11 +34,10 @@ import {
   shownFill,
   ownFill,
   visiblePaths,
-  type Doc,
   type Edits,
 } from './lib/doc'
 import { push, redo, startHistory, undo, type History } from './lib/history'
-import { centreAxis, likelyAxis, mirrorDoc, type Axis } from './lib/mirror'
+import { centreAxis, mirrorDoc, type Axis } from './lib/mirror'
 import { booleanOp, type BooleanOp } from './lib/boolean'
 import { breakApart, breaksApart } from './lib/apart'
 import { GradientBar, GradientFields } from './components/Gradient'
@@ -57,7 +51,7 @@ import { groupByObject } from './lib/objects'
 import { alignMoves, distributeMoves, type AlignHow, type DistributeHow } from './lib/align'
 import { SNAP_DEFAULT, type SnapSettings } from './lib/snap'
 import type { PenCommand } from './components/DrawLayer'
-import { addOp, BRUSH_DEFAULT, BRUSH_MAX, BRUSH_MIN, FILL_DEFAULT, MAX_OPS, pixelOps, type BrushSettings, type CleanupOp, type FillSettings } from './lib/cleanup'
+import { addOp, BRUSH_DEFAULT, BRUSH_MAX, BRUSH_MIN, FILL_DEFAULT, MAX_OPS, type BrushSettings, type CleanupOp, type FillSettings } from './lib/cleanup'
 import type { CleanFocus, CleanTool, CropDraft } from './components/CleanUp'
 /** The eyedropper's target for the Pen and Shape tools' colour (#210). */
 const DRAW_COLOUR = 'draw-colour'
@@ -82,7 +76,7 @@ import { PanelHandle } from './components/PanelHandle'
 import { Num, ToolBar, ToolFields } from './components/ToolBar'
 import { clearSession, loadSession, newSessionId, saveImage, saveState } from './lib/session'
 import { convert, type ExportSize } from './lib/vectorExport'
-import { marginLabel, sideOf, withoutBackground, STICKER_SHAPES, stickerOptions, type StickerShapes } from './lib/sticker'
+import { marginLabel, STICKER_SHAPES } from './lib/sticker'
 import { StickerPanel } from './components/Sticker'
 import { Row, RowsProvider } from './components/Rows'
 import { Guide } from './components/Guide'
@@ -102,15 +96,13 @@ import { ZoomControl } from './components/ZoomControl'
 import { CLEAN_HINT, COMPARE_HINT, EDIT_HINT, MODE_HINT, VIEWS } from './lib/hints'
 import { MAX_PNG_PIXELS, save } from './lib/save'
 import { useTheme } from './lib/theme'
+import { useOptimized, usePipeline, useSticker } from './state/pipeline'
 import { useExports } from './state/useExports'
 import { useSizeSearch } from './state/useSizeSearch'
 
 /** The parts of Trace's panel a phone shows one at a time (the dock's buttons). */
 type PhoneView = 'image' | 'type' | 'tune' | 'export'
 
-type Status = { kind: 'idle' } | { kind: 'tracing' } | { kind: 'done'; ms: number } | { kind: 'opened' } | { kind: 'error'; message: string }
-
-const NO_TEXT: TextRun[] = []
 // Clean up is loaded the first time it opens, with the replay it runs.
 const CleanCanvas = lazy(() => import('./components/CleanUp').then((m) => ({ default: m.CleanCanvas })))
 const CleanPanel = lazy(() => import('./components/CleanUp').then((m) => ({ default: m.CleanPanel })))
@@ -123,24 +115,6 @@ const keysOf = <T extends object, K extends keyof T>(o: T, keys: K[]) => Object.
 const keepOwnColors = (s: Settings): Settings => ({ ...settingsFor('logo'), ownColors: s.ownColors, useOwnColors: s.useOwnColors })
 
 export default function App() {
-  const client = useMemo(() => new TraceClient(), [])
-  // Where the running trace has got to, for the line the canvas shows meanwhile (lib/traceLines).
-  const [traceStage, setTraceStage] = useState<TraceStage | null>(null)
-  useEffect(() => {
-    client.onStage = setTraceStage
-    return () => void (client.onStage = undefined)
-  }, [client])
-  useEffect(() => () => client.dispose(), [client])
-  const prepClient = useMemo(() => new PrepClient(), [])
-  useEffect(() => () => prepClient.stop(), [prepClient])
-  // `text`: lines found in the image, drawn as type (recognise text), in the prepared image's pixels.
-  // The worker's result as it came back (`prepRaw`), then with the mask strokes laid over it (`prepared`, keyed by both).
-  type PrepRaw = { key: string; source: Source; rgba: Uint8ClampedArray; width: number; height: number; text: TextRun[] }
-  const [prepRaw, setPrepRaw] = useState<PrepRaw | null>(null)
-  const prepRawRef = useRef<PrepRaw | null>(null)
-  const [prepared, setPrepared] = useState<{ key: string; mask: string; source: Source; text: TextRun[] } | null>(null)
-  const [prepStatus, setPrepStatus] = useState<{ stage: PrepStage; done: number; total: number } | null>(null)
-  const [prepError, setPrepError] = useState<string | null>(null)
   const sizeSearch = useSizeSearch()
   const cancelSize = sizeSearch.cancel
   /** Several images dropped or chosen at once, waiting to be batch traced. */
@@ -164,11 +138,6 @@ export default function App() {
   const [guessed, setGuessed] = useState<PresetId | null>(null)
   /** Whether you last picked a look other than the app's guess: later images then open in yours, with the guess only suggested. */
   const ownLook = useRef(false)
-  const [trace, setTrace] = useState<Trace | null>(null)
-  /** The settings the trace on screen was made with (the guide's Colors stepper starts on what it found). */
-  const [tracedWith, setTracedWith] = useState<Settings | null>(null)
-  const [traceCount, setTraceCount] = useState(0)
-  const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const [loadError, setLoadError] = useState<string | null>(null)
   const [history, setHistory] = useState<History<Edits>>(() => startHistory(NO_EDITS))
   const edits = history.present
@@ -295,19 +264,8 @@ export default function App() {
     if (opener?.isConnected && (!active || active === document.body)) opener.focus()
   }, [armed])
   const [axis, setAxis] = useState<Axis | null>(null)
-  /** The likeliest symmetry in the traced pixels, and which pixels it was found in. */
-  const [detected, setDetected] = useState<{ pixels: Pixels; axis: (Axis & { score: number }) | null } | null>(null)
   /** Whether the user has moved the axis since this image opened; until then a detected one replaces it. */
   const axisTouched = useRef(false)
-  const symmetryOf = useRef<Pixels | null>(null)
-  /** How soft the image's edges measured (`edgeBlur`), the image it was asked for, and the asking (set further down, where what it needs is known). */
-  const [blurOf, setBlurOf] = useState<{ source: Source; px: number } | null>(null)
-  /** Whether the last trace smoothed the image's noise away first (asked for, or because it measured noisy). */
-  const [smoothedNow, setSmoothedNow] = useState(false)
-  /** Whether the last trace found soft shading and so drew gradients unasked (Logo and Poster). */
-  const [shadedNow, setShadedNow] = useState(false)
-  const blurAsked = useRef<Source | null>(null)
-  const askBlur = useRef(() => {})
   const [mirroring, setMirroring] = useState(false)
   const [mirrorError, setMirrorError] = useState<string | null>(null)
   /** An action that would throw away shape edits, waiting for the user to confirm. */
@@ -319,7 +277,6 @@ export default function App() {
     nodeColor: '#2f6fd6',
   })
   const dragSeq = useRef(0)
-  const [optimized, setOptimized] = useState<{ from: string; svg: string; trace: Trace } | null>(null)
   const [mode, setMode] = useState<ViewMode>('split')
   /** Screen px per original px, or null to fit; see lib/zoom. */
   const [zoom, setZoom] = useState<Zoom>(null)
@@ -350,7 +307,29 @@ export default function App() {
    */
   const [exportSize, setExportSize] = useState<{ width: number; unit: ExportSize['unit'] } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
-  const pixelCache = useRef<{ source: Source; maxEdge: number; upscale: boolean; fine: boolean; pixels: Pixels } | null>(null)
+
+  // ---- From the image to its trace (state/pipeline) -------------------------------
+  // Clean up (#199) edits the image before tracing, as a list of ops in the
+  // edits (so Undo and the session carry it). The trace follows the list
+  // outside the mode; inside it, the list it was traced from is held while the
+  // canvas previews the new one, so leaving the mode re-traces once.
+  const cleanup = edits.cleanup ?? NO_CLEANUP
+  const [heldCleanup, setHeldCleanup] = useState<CleanupOp[] | null>(null)
+  const tracedCleanup = workMode === 'clean' && heldCleanup ? heldCleanup : cleanup
+  const pipeline = usePipeline(source, tracedCleanup, cleanup, settings, {
+    onError: setLoadError,
+    // Once per image, not per retrace as the settings change; never the sample or a restored session.
+    onTraced: (s) => countTrace.current && track('traced', s.name),
+    onSymmetry: (found) => {
+      if (axisTouched.current) return
+      // An untouched axis follows the image: the detected one, or (none
+      // found) back to the center, since these pixels may be another size.
+      if (!found) return setAxis(null)
+      const { score: _, ...axis } = found
+      setAxis(axis as Axis)
+    },
+  })
+  const { client, base, trace, traceSource, traceText, status, prep, reset: resetTrace } = pipeline
 
   // ---- Loading ------------------------------------------------------------
   /** The original file, kept so the session can be saved on this device. */
@@ -392,9 +371,7 @@ export default function App() {
         if (prev) URL.revokeObjectURL(prev.url)
         return next
       })
-      setTrace(null)
-      // The last image's error or "Traced in" isn't about this one.
-      setStatus({ kind: 'idle' })
+      resetTrace()
       setPresetPicked(!!restore || !!start?.picked)
       const guess = restore || start || next.svg || ownLook.current ? null : lookFor(next)
       setGuessed(guess)
@@ -421,7 +398,6 @@ export default function App() {
       setSelectedIds([])
       setSelectedNodes([])
       setAxis(null)
-      setDetected(null)
       cancelSize()
       axisTouched.current = false
       setTool('select')
@@ -436,7 +412,7 @@ export default function App() {
     } catch (error) {
       if (seq === openSeq.current) setLoadError(error instanceof Error ? error.message : String(error))
     }
-  }, [])
+  }, [cancelSize, resetTrace])
 
   // ---- The session, kept on this device ----------------------------------------
   /** 'restored' after bringing back a previous visit; 'saved' once this session is in storage. */
@@ -515,7 +491,7 @@ export default function App() {
           if (prev) URL.revokeObjectURL(prev.url)
           return null
         })
-        setTrace(null)
+        resetTrace()
         setHistory(startHistory(NO_EDITS))
         setSelectedIds([])
         setSelectedNodes([])
@@ -601,56 +577,9 @@ export default function App() {
   }, [open])
 
   // ---- Clean up -----------------------------------------------------------------
-  // Clean up (#199) edits the image before tracing, as a list of ops in the
-  // edits (so Undo and the session carry it). The trace follows the list
-  // outside the mode; inside it, the list it was traced from is held while the
-  // canvas previews the new one, so leaving the mode re-traces once.
-  const cleanup = edits.cleanup ?? NO_CLEANUP
-  const [heldCleanup, setHeldCleanup] = useState<CleanupOp[] | null>(null)
-  const tracedCleanup = workMode === 'clean' && heldCleanup ? heldCleanup : cleanup
   const cleanable = !!source && !source.svg
-  // Written out once per list, not per render: strokes make it long.
-  const tracedJson = useMemo(() => JSON.stringify(tracedCleanup), [tracedCleanup])
-  const cleanupJson = useMemo(() => JSON.stringify(cleanup), [cleanup])
   /** The list differs from the one traced: leaving Clean up re-traces. Compared by content, so undoing back to it counts as no change. */
-  const cleanupPending = cleanupJson !== tracedJson
-  // Mask strokes (#204) change no pixels, so they're left out of the cleaned image's key: painting the mask doesn't run background removal again.
-  const tracedPixels = useMemo(() => pixelOps(tracedCleanup), [tracedCleanup])
-  const tracedPixelJson = useMemo(() => JSON.stringify(tracedPixels), [tracedPixels])
-  const cleanupPixelJson = useMemo(() => JSON.stringify(pixelOps(cleanup)), [cleanup])
-  const cleanKey = cleanable && tracedPixels.length ? `${source!.url}|${tracedPixelJson}` : null
-  const [cleaned, setCleaned] = useState<{ key: string; source: Source } | null>(null)
-  useEffect(() => {
-    const drop = (prev: { source: Source } | null) => {
-      if (prev && prev.source !== source) {
-        URL.revokeObjectURL(prev.source.url)
-        prev.source.bitmap.close()
-      }
-    }
-    // Nothing to clean (none, or another image): let the last cleaned image go.
-    if (!cleanKey || !source) return void setCleaned((prev) => (drop(prev), null))
-    let live = true
-    const ops = tracedPixels
-    void import('./lib/cleanupRun')
-      .then((m) => m.cleanedSource(source, ops))
-      .then((s) => {
-        if (!live) return void (URL.revokeObjectURL(s.url), s.bitmap.close())
-        setCleaned((prev) => (drop(prev), { key: cleanKey, source: s }))
-      })
-      .catch((error) => {
-        if (!live) return
-        // Trace the original rather than nothing, and say why.
-        setLoadError(`Clean-up couldn’t be applied (${error instanceof Error ? error.message : String(error)}), so the original is traced.`)
-        setCleaned((prev) => (drop(prev), { key: cleanKey, source }))
-      })
-    return () => {
-      live = false
-    }
-    // The key names the source and the list.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cleanKey, source])
-  /** The image the rest of the pipeline sees: the cleaned one once it's ready, or the original when there's nothing to clean. */
-  const base = !source ? null : cleanKey ? (cleaned?.key === cleanKey ? cleaned.source : null) : source
+  const cleanupPending = pipeline.cleanupStale
   const [cleanTool, setCleanTool] = useState<CleanTool>('crop')
   const [cropDraft, setCropDraft] = useState<CropDraft | null>(null)
   const [showOriginal, setShowOriginal] = useState(false)
@@ -701,159 +630,6 @@ export default function App() {
     setCropDraft(null)
   }
 
-  // ---- AI preparation ---------------------------------------------------------
-  // Background removal and 4× upscaling run before tracing, in a worker of
-  // their own, and give a prepared copy of the image that's traced (and
-  // compared against) instead. Upscaling only applies to small images.
-  // Recognising text finds lines to draw as type; the tracer gets the image
-  // with them painted out.
-  const wantUpscale = settings.aiUpscale && !!base && Math.max(base.bitmap.width, base.bitmap.height) < UPSCALE_BELOW
-  const wantText = settings.recogniseText && canSetText(settings.preset) && !!base && !base.svg
-  const prepKey = base && (settings.removeBackground || wantUpscale || wantText) ? `${base.url}|${settings.removeBackground}|${settings.removeBackground && settings.ignoreHoles}|${wantUpscale}|${wantText}` : null
-  useEffect(() => {
-    const source = base
-    if (!source || !prepKey) {
-      prepClient.stop()
-      setPrepStatus(null)
-      setPrepError(null)
-      return
-    }
-    if (prepRawRef.current?.key === prepKey) {
-      // Back to a copy already made: stop anything still running for another one.
-      prepClient.stop()
-      setPrepStatus(null)
-      setPrepError(null)
-      return
-    }
-    let live = true
-    setPrepError(null)
-    setPrepStatus({ stage: settings.removeBackground ? 'background' : wantUpscale ? 'upscale' : 'textData', done: 0, total: 0 })
-    const native = pixelsOf(source, Infinity, false)
-    void prepClient
-      .prepare(native.rgba, native.width, native.height, { background: settings.removeBackground, ignoreHoles: settings.ignoreHoles, upscale: wantUpscale, text: wantText }, (stage, done, total) => live && setPrepStatus({ stage, done, total }))
-      .then(async (r) => {
-        if (!live || !r) return
-        if (r instanceof Error) {
-          setPrepStatus(null)
-          setPrepError(r.message)
-          return
-        }
-        prepRawRef.current = { key: prepKey, source, rgba: r.rgba, width: r.width, height: r.height, text: r.text }
-        // Background removal, upscaling or text recognition finished: once per image.
-        track('ai_cleanup', source.name)
-        setPrepRaw(prepRawRef.current)
-        setPrepStatus(null)
-      })
-    return () => {
-      live = false
-    }
-    // Settings other than the steps don't change what's prepared.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [base, prepKey, prepClient])
-  // The Keep and Remove strokes over the mask (#204): the traced list's, so they apply on leaving Clean up, like its other changes.
-  const maskKey = settings.removeBackground && tracedCleanup.some((o) => o.kind === 'mask') ? tracedJson : ''
-  useEffect(() => {
-    const raw = prepRaw
-    if (!raw || !source) return
-    let live = true
-    void (async () => {
-      const rgba = maskKey ? (await import('./lib/cleanupRun')).withMaskStrokes(raw.rgba, raw.width, raw.height, source, tracedCleanup) : raw.rgba
-      const img = new ImageData(rgba as Uint8ClampedArray<ArrayBuffer>, raw.width, raw.height)
-      const canvas = new OffscreenCanvas(raw.width, raw.height)
-      canvas.getContext('2d')!.putImageData(img, 0, 0)
-      const [bitmap, blob] = await Promise.all([createImageBitmap(img), canvas.convertToBlob({ type: 'image/png' })])
-      if (!live) return void bitmap.close()
-      setPrepared((prev) => {
-        if (prev) URL.revokeObjectURL(prev.source.url)
-        return { key: raw.key, mask: maskKey, source: { ...raw.source, url: URL.createObjectURL(blob), bitmap }, text: raw.text }
-      })
-    })()
-    return () => {
-      live = false
-    }
-    // maskKey names the strokes (and the list they're carried through).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prepRaw, maskKey])
-  const preparedNow = prepared?.key === prepKey && prepared.mask === maskKey ? prepared : null
-  /** What gets traced: the prepared image when a step is on (none until it's ready), else the (cleaned) original. */
-  const traceSource = prepKey ? (preparedNow?.source ?? null) : base
-  const foundText = wantText && preparedNow ? preparedNow.text : NO_TEXT
-  /** Background removal's mask for Clean up to show and paint over, while the image it was made from is the one on screen. */
-  const cleanMask = settings.removeBackground && prepRaw?.key === prepKey && cleanupPixelJson === tracedPixelJson ? prepRaw : null
-  // Tracing to your own colours: text set as type takes the nearest of them too.
-  const ownKey = ownPaletteOf(settings)?.join() ?? ''
-  const traceText = useMemo(() => {
-    const own = ownKey ? ownKey.split(',') : null
-    return own && foundText.length ? foundText.map((r) => ({ ...r, fill: nearestColor(r.fill, own) })) : foundText
-  }, [foundText, ownKey])
-
-  // ---- Tracing ------------------------------------------------------------
-  useEffect(() => {
-    if (!traceSource) return
-    const source = traceSource
-    // An SVG opened to edit isn't traced: its own shapes are the drawing.
-    if (source.svg) {
-      setTrace(source.svg.trace)
-      setTraceCount((n) => n + 1)
-      setStatus({ kind: 'opened' })
-      return
-    }
-    const timer = setTimeout(async () => {
-      const maxEdge = maxTraceEdge(settings.preset)
-      const upscale = settings.preset !== 'pixel'
-      let cached = pixelCache.current
-      const fine = settings.fineDetail
-      if (!cached || cached.source !== source || cached.maxEdge !== maxEdge || cached.upscale !== upscale || cached.fine !== fine) {
-        cached = { source, maxEdge, upscale, fine, pixels: pixelsOf(source, maxEdge, upscale, fine) }
-        pixelCache.current = cached
-      }
-      const { rgba, width, height } = cached.pixels
-      setStatus({ kind: 'tracing' })
-      // Text drawn as type is painted out of what's traced, so it isn't drawn twice.
-      let traced = rgba
-      if (traceText.length) paintOut((traced = rgba.slice()), width, height, traceText, width / source.bitmap.width)
-      const res = await client.trace(traced, width, height, toTraceOptions(settings, cached.pixels.upscale))
-      if (!res) return // superseded by a newer request
-      askBlur.current()
-      if (symmetryOf.current !== cached.pixels) {
-        // Once per set of pixels, not per trace: settings don't change the answer.
-        // Asked after the trace, so detection never delays the first preview.
-        const pixels = (symmetryOf.current = cached.pixels)
-        void client.symmetry(rgba, width, height).then((res) => {
-          if (symmetryOf.current !== pixels) return
-          // Dropped (the worker restarted) or failed: the next trace asks again.
-          if (res?.type !== 'symmetry') return void (symmetryOf.current = null)
-          const found = likelyAxis(res.found)
-          setDetected({ pixels, axis: found })
-          if (!axisTouched.current) {
-            // An untouched axis follows the image: the detected one, or (none
-            // found) back to the centre, since these pixels may be another size.
-            if (found) {
-              const { score: _, ...axis } = found
-              setAxis(axis as Axis)
-            } else setAxis(null)
-          }
-        })
-      }
-      if (res.type === 'error') setStatus({ kind: 'error', message: res.message })
-      else if (res.type === 'traced') {
-        try {
-          setTrace(withText(parseTrace(res.svg), traceText, source.bitmap.width))
-          setTracedWith(settings)
-          setSmoothedNow(res.smoothed)
-          setShadedNow(res.shaded)
-          setTraceCount((n) => n + 1)
-          setStatus({ kind: 'done', ms: res.ms })
-          // Once per image, not per retrace as the settings change; never the sample or a restored session.
-          if (countTrace.current) track('traced', source.name)
-        } catch (error) {
-          setStatus({ kind: 'error', message: error instanceof Error ? error.message : String(error) })
-        }
-      }
-    }, 120)
-    return () => clearTimeout(timer)
-  }, [client, traceSource, traceText, settings])
-
   // The trace as a document. New ids per trace, so a selection never points
   // into a stale trace.
   const traced = useMemo(() => (trace ? docFromTrace(trace) : null), [trace])
@@ -882,43 +658,8 @@ export default function App() {
 
   // ---- Sticker: a backing behind the drawing, worked out in the worker ------
   const stickerSettings = edits.sticker ?? null
-  const stickerOn = stickerSettings != null
-  /** With a sticker on, the shapes as drawn less the drawing's background, which the backing takes the place of. */
-  const art = useMemo(() => (stickerOn && doc ? withoutBackground(shown, doc.width, doc.height) : shown), [stickerOn, doc, shown])
+  const { sticker, art, side, busy: stickerBusy, error: stickerError } = useSticker(client, doc, traced, shown, stickerSettings, size)
   const artIds = useMemo(() => new Set(art.map((p) => p.id)), [art])
-  const side = useMemo(() => (stickerOn ? sideOf(art) : 0), [stickerOn, art])
-  const stickerOpts = useMemo(
-    () => (stickerSettings && doc && side > 0 ? stickerOptions(stickerSettings, side, doc.width, size) : null),
-    [stickerSettings, doc, side, size], // eslint-disable-line react-hooks/exhaustive-deps
-  )
-  /** The backing as worked out, with what it was worked out from: the trace, the shapes as drawn and the options. */
-  const [stickerShapes, setStickerShapes] = useState<{ for: Doc; shown: typeof shown; opts: StickerOptions; shapes: StickerShapes | null; error?: string } | null>(null)
-  useEffect(() => {
-    if (!stickerOpts || !doc || !traced) return
-    let live = true
-    const timer = setTimeout(async () => {
-      // The art, its background left out here (as drawn on the canvas and exported), not again in the worker.
-      const res = await client.sticker(doc.width, doc.height, art, { ...stickerOpts, background: false })
-      if (!live || !res) return
-      const made = { for: traced, shown, opts: stickerOpts }
-      if (res.type === 'sticker') setStickerShapes({ ...made, shapes: { backing: res.backing, fill: res.fill, cut: res.cut, box: res.box } })
-      // Failed: say so, rather than wait for a backing that won't come.
-      else if (res.type === 'error') setStickerShapes({ ...made, shapes: null, error: res.message })
-    }, 60)
-    return () => {
-      live = false
-      clearTimeout(timer)
-    }
-  }, [client, doc, traced, shown, art, stickerOpts])
-  // The last backing worked out for this trace, while a newer one is on its way; none for another image's.
-  const stickerMade = stickerOpts && stickerShapes?.for === traced && stickerShapes.shapes?.backing ? stickerShapes.shapes : null
-  // The cut line's colour and name aren't the worker's business: they go on here, so changing one draws at once.
-  const cutColor = stickerSettings?.cutColor
-  const cutContour = stickerSettings?.cutContour
-  const sticker = useMemo(() => (stickerMade ? { ...stickerMade, cutColor, cutContour } : null), [stickerMade, cutColor, cutContour])
-  /** A newer backing is on its way: exports wait for it, so they never save the one before a change. */
-  const stickerBusy = !!stickerOpts && !(stickerShapes?.for === traced && stickerShapes.shown === shown && stickerShapes.opts === stickerOpts)
-  const stickerError = stickerOpts && !stickerBusy ? (stickerShapes?.error ?? null) : null
   const svg = useMemo(() => (doc ? buildSvg(doc, edits.inks, undefined, edits.background, sticker) : ''), [doc, edits.inks, edits.background, sticker])
   /** The drawing's colours, commonest first, offered for the backing. */
   const stickerInks = useMemo(() => [...new Set(shown.filter((p) => !p.stroke).map((p) => p.fill))], [shown])
@@ -1710,28 +1451,18 @@ export default function App() {
     }
   }
 
-  // Optimise in the background so the numbers shown are the numbers exported.
-  useEffect(() => {
-    if (!svg || !trace) return
-    const timer = setTimeout(async () => {
-      const res = await client.optimize(svg)
-      if (res?.type === 'optimized') setOptimized({ from: svg, svg: res.svg, trace })
-    }, 300)
-    return () => clearTimeout(timer)
-  }, [client, svg, trace])
-
-  const fresh = optimized?.from === svg ? optimized.svg : null
-  const traceLine = useTraceLine(status.kind === 'tracing', traceStage)
+  const { fresh, once: optimizedOnce } = useOptimized(client, svg, trace)
+  const traceLine = useTraceLine(status.kind === 'tracing', pipeline.stage)
   /** What the canvas is waiting on, if anything. Optimising counts once per trace, not after every edit. */
-  const busy = prepStatus
-    ? STAGE[prepStatus.stage]
+  const busy = prep.status
+    ? STAGE[prep.status.stage]
     : status.kind === 'tracing'
       ? 'Tracing'
-      : (status.kind === 'done' || status.kind === 'opened') && !fresh && optimized?.trace !== trace
+      : (status.kind === 'done' || status.kind === 'opened') && !fresh && !optimizedOnce
         ? 'Optimizing'
         : null
   /** What an image's first trace is waiting on, while there is nothing traced to show; null once there is, or it failed. */
-  const firstTrace = source && !trace && status.kind !== 'error' ? (prepStatus ? STAGE[prepStatus.stage] : 'Tracing') : null
+  const firstTrace = source && !trace && status.kind !== 'error' ? (prep.status ? STAGE[prep.status.stage] : 'Tracing') : null
   // Numbers come only from the optimised file. While a drag or a sweep keeps
   // changing the SVG, the last optimised numbers stay up rather than measuring
   // every intermediate state (20 ms a move on a busy trace).
@@ -1758,7 +1489,7 @@ export default function App() {
     save(await pngOf(cleanedPixels(source, cleanup)), `${fileBase}-cleaned.png`)
   }
   /** Stacked shapes run on under one another, and a cut file has every outline whole, the hidden stretches too. */
-  const cutOverlaps = !source?.svg && (tracedWith ?? settings).shapes === 'stacked'
+  const cutOverlaps = !source?.svg && (pipeline.tracedWith ?? settings).shapes === 'stacked'
   /**
    * Trace settings re-trace, which replaces detached shapes. Ask first; on
    * confirm, re-attaching is itself an undoable edit, so Undo brings the
@@ -1850,22 +1581,6 @@ export default function App() {
   }
 
   const many = useMemo(() => (source ? manyColored(source) : null), [source])
-  // Measured on the image as given (or as cleaned up), never enlarged: enlarging alone softens edges.
-  const smoothable = canSmooth(settings.preset)
-  // Measured in the worker, asked for when a trace comes back and once per image: it is only a hint,
-  // takes long enough to stall the page, and must not hold up a preview.
-  askBlur.current = () => {
-    if (!smoothable || !base || blurAsked.current === base) return
-    const pixels = blurPixels(base, maxTraceEdge(settings.preset))
-    if (!pixels) return
-    const asked = (blurAsked.current = base)
-    void client.blur(pixels.rgba, pixels.width, pixels.height).then((res) => {
-      if (res?.type === 'blur') setBlurOf({ source: asked, px: res.px })
-      // Dropped (a newer image's took its place, or the worker restarted): the next trace asks again.
-      else if (blurAsked.current === asked) blurAsked.current = null
-    })
-  }
-  const blurry = smoothable && !!base && blurOf?.source === base && blurOf.px > BLURRY
   // Only for an image that opened in a look you had picked for another: a photo is pointed to Poster from any other look, a drawing in many colors to Illustration from Logo.
   const suggest = presetPicked ? null : many === 'photo' && settings.preset !== 'photo' ? ('photo' as const) : many === 'drawing' && settings.preset === 'logo' ? ('illustration' as const) : null
 
@@ -2344,7 +2059,7 @@ export default function App() {
           // AI upscaling for a small image, and Remove blur (which leaves a sharp image alone).
           onGuideStart={(id) => source && !source.svg && choosePreset(id, { ...bestSettings(Math.max(source.bitmap.width, source.bitmap.height), id, sampleOpen?.settings), recogniseText: false, ...useCase?.settings(id) })}
           useCase={useCase}
-          smoothed={smoothedNow}
+          smoothed={pipeline.smoothed}
           smallImage={!!source && Math.max(source.bitmap.width, source.bitmap.height) < UPSCALE_BELOW}
           finer={!base || canTraceFiner(base, maxTraceEdge(settings.preset)) ? 'yes' : Math.max(base.bitmap.width, base.bitmap.height) < UPSCALE_BELOW ? 'small' : 'large'}
           // A job's setup follows the look: picking another card keeps its Tidier specks and so on.
@@ -2352,12 +2067,12 @@ export default function App() {
           onSettings={changeSettings}
           plainSvg={plainSvg}
           svg={svg}
-          working={prepStatus ? STAGE[prepStatus.stage] : status.kind === 'tracing' ? 'Tracing' : null}
-          workingLine={!prepStatus && status.kind === 'tracing' ? traceLine : null}
-          textFound={wantText && preparedNow ? (preparedNow.text.length ? `Set as type: ${fontsUsed(preparedNow.text)}.` : 'No text matched a font well enough, so it’s traced.') : null}
-          prepError={prepError}
+          working={prep.status ? STAGE[prep.status.stage] : status.kind === 'tracing' ? 'Tracing' : null}
+          workingLine={!prep.status && status.kind === 'tracing' ? traceLine : null}
+          textFound={prep.text ? (prep.text.length ? `Set as type: ${fontsUsed(prep.text)}.` : 'No text matched a font well enough, so it’s traced.') : null}
+          prepError={prep.error}
           stats={stats}
-          found={traced && tracedWith ? { settings: tracedWith, colors: inksOf(traced).length } : null}
+          found={traced && pipeline.tracedWith ? { settings: pipeline.tracedWith, colors: inksOf(traced).length } : null}
           inks={stickerInks}
           sticker={stickerSettings}
           onSticker={(next, key) => commit((e) => ({ ...e, sticker: next }), key ?? null)}
@@ -2413,7 +2128,7 @@ export default function App() {
         }}
       />
 
-      <main className="flex min-h-0 flex-1 flex-col lg:flex-row" data-traces={traceCount}>
+      <main className="flex min-h-0 flex-1 flex-col lg:flex-row" data-traces={pipeline.traceCount}>
         {/* ---- Work surface ---- */}
         {/* On a phone with a trace, a fixed share of the screen, the panel scrolling under it; before one, the drop zone. */}
         <div
@@ -2463,7 +2178,7 @@ export default function App() {
                         onFill={(op) => editCleanup(addOp(cleanup, op))}
                         wand={wand}
                         onWand={setWand}
-                        mask={cleanMask}
+                        mask={prep.mask}
                         focus={cleanFocus}
                       />
                     </Suspense>
@@ -2581,7 +2296,7 @@ export default function App() {
               </div>
             </>
           ) : source && firstTrace ? (
-            <FirstTrace imageUrl={source.url} width={source.originalWidth} height={source.originalHeight} busy={firstTrace} line={traceLine} error={prepError} />
+            <FirstTrace imageUrl={source.url} width={source.originalWidth} height={source.originalHeight} busy={firstTrace} line={traceLine} error={prep.error} />
           ) : (
             <Empty
               editFirst={editEntry}
@@ -2694,7 +2409,7 @@ export default function App() {
                       onFill={setFillSettings}
                       wand={wand}
                       onWand={setWand}
-                      mask={!settings.removeBackground ? 'off' : cleanMask ? 'ready' : cleanupPixelJson !== tracedPixelJson ? 'stale' : 'working'}
+                      mask={!settings.removeBackground ? 'off' : prep.mask ? 'ready' : pipeline.pixelsStale ? 'stale' : 'working'}
                     />
                   </Suspense>
                 )}
@@ -2755,7 +2470,7 @@ export default function App() {
                 height={doc.height}
                 onAxis={moveAxis}
                 strokes={strokes}
-                detected={detected?.axis ?? null}
+                detected={pipeline.symmetry}
                 mirroring={mirroring}
                 mirrorError={mirrorError}
                 onMirror={mirror}
@@ -2808,9 +2523,9 @@ export default function App() {
                 guessed={guessed === settings.preset ? guessed : null}
                 onGuide={() => setGuideOpen(true)}
                 suggest={suggest}
-                shaded={shadedNow}
+                shaded={pipeline.shaded}
                 measuredStroke={settings.preset === 'centerline' && settings.strokeWidth === 0 ? (trace?.paths[0]?.stroke ?? null) : null}
-                prep={{ smallImage: !!base && Math.max(base.bitmap.width, base.bitmap.height) < UPSCALE_BELOW, finer: !!base && settings.preset !== 'pixel' && canTraceFiner(base, maxTraceEdge(settings.preset)), textPreset: canSetText(settings.preset), smoothable: canSmooth(settings.preset), blurry, smoothed: smoothedNow && canSmooth(settings.preset), text: wantText && preparedNow ? preparedNow.text : null, status: prepStatus, error: prepError }}
+                prep={{ smallImage: !!base && Math.max(base.bitmap.width, base.bitmap.height) < UPSCALE_BELOW, finer: !!base && settings.preset !== 'pixel' && canTraceFiner(base, maxTraceEdge(settings.preset)), textPreset: canSetText(settings.preset), smoothable: canSmooth(settings.preset), blurry: pipeline.blurry, smoothed: pipeline.smoothed && canSmooth(settings.preset), text: prep.text, status: prep.status, error: prep.error }}
                 currentBytes={stats?.bytes ?? null}
                 sizeRun={sizeSearch.run}
                 onFindSize={findSize}
