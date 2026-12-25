@@ -5,67 +5,49 @@ import { canMerge, canSetText, canSmooth, maxTraceEdge, PRESETS, settingsFor, ty
 import { addColors, OWN_COLORS } from './lib/colors'
 import type { OutsideChoice } from './lib/svgImport'
 import { ACCEPTED, canTraceFiner, colourAt, manyColored, UPSCALE_BELOW, type Source } from './lib/image'
-import { checkGradient, formatBytes, meanOf, normalizeHex, statsOf, type Gradient } from './lib/svg'
+import { formatBytes, normalizeHex, statsOf } from './lib/svg'
 import {
   buildSvg,
-  deletePath,
+  
   docFromTrace,
-  arrange,
+  
   docOf,
-  flagIds,
-  stylePath,
-  groupPaths,
+  
   hasStrokes,
   
   renameGroup,
   renamePath,
-  ungroupPaths,
-  withGroups,
-  type Arrange,
+  
+  
   inksOf,
-  newId,
   
   NO_INKS,
   recolorInk,
   removeInk,
-  replacePath,
   
   restoreInk,
-  shownFill,
-  ownFill,
+  
+  
   visiblePaths,
-  type Edits,
 } from './lib/doc'
-import { centreAxis, mirrorDoc, type Axis } from './lib/mirror'
-import { booleanOp, type BooleanOp } from './lib/boolean'
-import { breakApart, breaksApart } from './lib/apart'
+import { centreAxis, type Axis } from './lib/mirror'
 import { GradientBar, GradientFields } from './components/Gradient'
-import { baked, defaultGradient, lineOf, withLine } from './lib/gradientEdit'
-import { BucketFields, ShapesList, StyleFields, type ShapeFlag, type StylePatch } from './components/Shapes'
-import { bucketFill } from './lib/bucket'
-import { addShape, SHAPE_DEFAULT, type ShapeKind, type ShapeSettings } from './lib/draw'
-import { eraseDoc, knifeDoc } from './lib/cut'
-import { dissolveShared, followShared, simplifyShared } from './lib/shared'
-import { groupByObject } from './lib/objects'
-import { alignMoves, distributeMoves, type AlignHow, type DistributeHow } from './lib/align'
+import { withLine } from './lib/gradientEdit'
+import { BucketFields, ShapesList, StyleFields } from './components/Shapes'
+import { type ShapeKind } from './lib/draw'
+import { type AlignHow } from './lib/align'
 import { SNAP_DEFAULT, type SnapSettings } from './lib/snap'
-import type { PenCommand } from './components/DrawLayer'
 import { addOp, BRUSH_DEFAULT, BRUSH_MAX, BRUSH_MIN, FILL_DEFAULT, MAX_OPS, type BrushSettings, type CleanupOp, type FillSettings } from './lib/cleanup'
 import type { CleanFocus, CleanTool, CropDraft } from './components/CleanUp'
-/** The eyedropper's target for the Pen and Shape tools' colour (#210). */
-const DRAW_COLOUR = 'draw-colour'
-/** Clean up's tool keys. */
-const CLEAN_KEYS = { c: 'crop', l: 'straighten', b: 'brush', e: 'eraser', d: 'despeckle', j: 'heal', g: 'fill', w: 'wand', k: 'keep', r: 'remove' } as const satisfies Record<string, CleanTool>
 import { loadPaper } from './lib/paper'
-import { moveHandle, moveNode, moveNodes, parsePath, serializePath, nodeCount, type NodePart, type NodeRef, type Pt } from './lib/pathdata'
-import { addNode, dissolveNodes, nearestOnPath, roundNode, sharpenNode, simplifySubpaths, smoothNode } from './lib/nodeops'
-import { allRefs, boxToBox, rotateAbout, hasRef, nodesInRect, pathBounds, pathsInRect, transformShape, translate, union, type Affine, type Box, type MarqueeHow } from './lib/transform'
+import { nodeCount, type Pt } from './lib/pathdata'
+import { allRefs } from './lib/transform'
 import { usePersisted } from './lib/persisted'
 import { RULER_PX, type Guide as RulerGuide } from './lib/rulers'
 import type { Zoom } from './lib/zoom'
 import { sampleNamed, type Sample, sampleFile } from './lib/sample'
 import { track } from './lib/track'
-import { Canvas, type Overlays, type SelectMode, type Tool, type ViewMode } from './components/Canvas'
+import { Canvas, type Overlays, type Tool, type ViewMode } from './components/Canvas'
 import { ALT, REDO_KEYS, SHIFT, ShortcutsDialog, UNDO_KEYS } from './components/Shortcuts'
 import { ExportOptions } from './components/ExportOptions'
 import { CLEAN_TOOLS, EDIT_TOOLS, MODE_LABEL, ToolRail, useWide, VIEW_TOOLS, type ViewTool, type WorkMode } from './components/Workspace'
@@ -95,9 +77,18 @@ import { CLEAN_HINT, COMPARE_HINT, EDIT_HINT, MODE_HINT, VIEWS } from './lib/hin
 import { MAX_PNG_PIXELS, save } from './lib/save'
 import { useTheme } from './lib/theme'
 import { useOptimized, usePipeline, useSticker } from './state/pipeline'
+import { useGradientEdits } from './state/editing/useGradientEdits'
+import { usePaperTools } from './state/editing/usePaperTools'
+import { useSelection } from './state/editing/useSelection'
+import { useShapeEdits } from './state/editing/useShapeEdits'
 import { useExports } from './state/useExports'
 import { useSavedSession, useSession, type OnOpened } from './state/useSession'
 import { useSizeSearch } from './state/useSizeSearch'
+
+/** The eyedropper's target for the Pen and Shape tools' colour (#210). */
+const DRAW_COLOUR = 'draw-colour'
+/** Clean up's tool keys. */
+const CLEAN_KEYS = { c: 'crop', l: 'straighten', b: 'brush', e: 'eraser', d: 'despeckle', j: 'heal', g: 'fill', w: 'wand', k: 'keep', r: 'remove' } as const satisfies Record<string, CleanTool>
 
 /** The parts of Trace's panel a phone shows one at a time (the dock's buttons). */
 type PhoneView = 'image' | 'type' | 'tune' | 'export'
@@ -203,12 +194,6 @@ export default function App() {
     const t = setTimeout(() => setDockNote(null), 5000)
     return () => clearTimeout(t)
   }, [dockNote])
-  const [selectedIds, setSelectedIds] = useState<string[]>([])
-  useEffect(() => setDockNote(null), [selectedIds, workMode])
-  /** Nodes selected in the shape the Nodes tool is editing (the first selected shape). */
-  const [selectedNodes, setSelectedNodes] = useState<NodeRef[]>([])
-  /** Why Delete kept some nodes (where shapes meet); cleared when you pick nodes again. */
-  const [nodeNote, setNodeNote] = useState<string | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   /** The eyedropper is armed for an ink (its traced hex) or the background. */
   const [picking, setPicking] = useState<{ target: string } | null>(null)
@@ -230,8 +215,6 @@ export default function App() {
   const [axis, setAxis] = useState<Axis | null>(null)
   /** Whether the user has moved the axis since this image opened; until then a detected one replaces it. */
   const axisTouched = useRef(false)
-  const [mirroring, setMirroring] = useState(false)
-  const [mirrorError, setMirrorError] = useState<string | null>(null)
   /** An action that would throw away shape edits, waiting for the user to confirm. */
   const [pending, setPending] = useState<{ message: string; confirm: string; run: () => void } | null>(null)
   const [overlays, setOverlays] = usePersisted<Overlays>('img-to-svg:overlays', { // key predates the rename; kept so settings survive
@@ -240,7 +223,6 @@ export default function App() {
     nodes: false,
     nodeColor: '#2f6fd6',
   })
-  const dragSeq = useRef(0)
   const [mode, setMode] = useState<ViewMode>('split')
   /** Screen px per original px, or null to fit; see lib/zoom. */
   const [zoom, setZoom] = useState<Zoom>(null)
@@ -513,14 +495,6 @@ export default function App() {
   const svg = useMemo(() => (doc ? buildSvg(doc, edits.inks, undefined, edits.background, sticker) : ''), [doc, edits.inks, edits.background, sticker])
   /** The drawing's colours, commonest first, offered for the backing. */
   const stickerInks = useMemo(() => [...new Set(shown.filter((p) => !p.stroke).map((p) => p.fill))], [shown])
-  // Hidden shapes aren't drawn and locked ones can't be picked (#209); both still export.
-  const hiddenSet = useMemo(() => new Set(edits.hidden ?? []), [edits.hidden])
-  const lockedSet = useMemo(() => new Set(edits.locked ?? []), [edits.locked])
-  const drawn = useMemo(() => (hiddenSet.size ? shown.filter((p) => !hiddenSet.has(p.id)) : shown), [shown, hiddenSet])
-  const selectable = useMemo(() => (lockedSet.size ? drawn.filter((p) => !lockedSet.has(p.id)) : drawn), [drawn, lockedSet])
-  const selectableIds = useMemo(() => new Set(selectable.map((p) => p.id)), [selectable])
-  const selectableRef = useRef(selectableIds)
-  selectableRef.current = selectableIds
   const inks = useMemo(() => (doc ? inksOf(doc) : []), [doc])
   const strokes = useMemo(() => !!doc && hasStrokes(doc), [doc])
   // Fill needs the trace's lines filled (not Centerline). A shape given a stroke later just doesn't bound a fill.
@@ -530,218 +504,22 @@ export default function App() {
     if ((strokes && tool === 'mirror') || (lineTrace && (tool === 'fill' || tool === 'gradient' || tool === 'erase' || tool === 'knife'))) setTool('select')
   }, [strokes, lineTrace, tool])
 
-  // Shapes that no longer exist (re-trace, undo past their creation), or are
-  // hidden or locked now, drop out of the selection, and so do nodes that no
-  // longer exist in the edited shape.
-  useEffect(() => {
-    if (selectedIds.some((id) => !selectableIds.has(id))) {
-      const kept = selectedIds.filter((id) => selectableIds.has(id))
-      setSelectedIds(kept)
-      if (kept[0] !== selectedIds[0]) setSelectedNodes([])
-    }
-  }, [selectableIds, selectedIds])
-  const editing = shown.find((p) => p.id === selectedIds[0]) ?? null
-  const editingSubs = useMemo(() => (editing ? parsePath(editing.d) : null), [editing])
-  useEffect(() => {
-    if (!editingSubs) return
-    const ok = (r: NodeRef) => r.sub < editingSubs.length && r.index < editingSubs[r.sub].nodes.length
-    if (selectedNodes.some((r) => !ok(r))) setSelectedNodes((n) => n.filter(ok))
-  }, [editingSubs, selectedNodes])
   useEffect(() => {
     if (doc && !axis) setAxis(centreAxis(doc))
   }, [doc, axis])
 
-  // ---- Editing --------------------------------------------------------------
-  const select = useCallback(
-    (id: string | null, how: SelectMode = 'set') => {
-      setSelectedIds((cur) => {
-        if (id === null) return how === 'set' ? [] : cur
-        // A shape in a group stands for its whole group (but for any of it hidden or locked).
-        const ids = (docRef.current ? withGroups(docRef.current, [id]) : [id]).filter((x) => selectableRef.current.has(x))
-        if (!ids.length) return cur
-        if (how === 'set') return ids
-        if (how === 'subtract') return cur.filter((x) => !ids.includes(x))
-        if (how === 'add') return [...cur, ...ids.filter((x) => !cur.includes(x))]
-        return cur.includes(id) ? cur.filter((x) => !ids.includes(x)) : [...cur, ...ids.filter((x) => !cur.includes(x))]
-      })
-      setSelectedNodes([])
-      // The selection’s tools live in Edit mode.
-      if (id) {
-        setWorkMode('edit')
-        startEditing()
-      }
-    },
-    [startEditing],
-  )
-  /** Select exactly these shapes, whatever groups they're in: a group's row in the Layers list, or one shape inside a group. */
-  const selectIds = useCallback(
-    (picked: string[], how: SelectMode = 'set') => {
-      const ids = picked.filter((x) => selectableRef.current.has(x))
-      if (!ids.length) return
-      setSelectedIds((cur) => {
-        if (how === 'set') return ids
-        if (how === 'subtract') return cur.filter((x) => !ids.includes(x))
-        if (how === 'add') return [...cur, ...ids.filter((x) => !cur.includes(x))]
-        return ids.every((x) => cur.includes(x)) ? cur.filter((x) => !ids.includes(x)) : [...cur, ...ids.filter((x) => !cur.includes(x))]
-      })
-      setSelectedNodes([])
-      setWorkMode('edit')
-      startEditing()
-    },
-    [startEditing],
-  )
-  const selectNodes = useCallback((refs: NodeRef[], how: SelectMode) => {
-    setNodeNote(null)
-    setSelectedNodes((cur) => {
-      if (how === 'set') return refs
-      if (how === 'subtract') return cur.filter((r) => !hasRef(refs, r))
-      if (how === 'add') return [...cur, ...refs.filter((r) => !hasRef(cur, r))]
-      // toggle
-      const off = cur.filter((r) => !hasRef(refs, r))
-      return [...off, ...refs.filter((r) => !hasRef(cur, r))]
-    })
-  }, [])
-
-  // The latest document, for callbacks that shouldn't re-create on every edit.
-  const docRef = useRef(doc)
-  docRef.current = doc
-  const selectedPaths = useMemo(() => {
-    if (!doc) return []
-    const ids = new Set(selectedIds)
-    return doc.paths.filter((p) => ids.has(p.id))
-  }, [doc, selectedIds])
-  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
-  /** The selection as drawn (colours resolved), for Fill and stroke. */
-  const selectedShown = useMemo(() => shown.filter((p) => selectedSet.has(p.id)), [shown, selectedSet])
-  const selectionBox = useMemo(() => union(selectedPaths.map((p) => pathBounds(p.d))), [selectedPaths])
-
-  type DocT = NonNullable<typeof doc>
-  const editInks = (f: (inks: Edits['inks']) => Edits['inks'], key: string | null = null) => commit((e) => ({ ...e, inks: f(e.inks) }), key)
-  /** A geometry edit, applied to the latest document (detaching it from the trace). */
-  const editDoc = useCallback(
-    (f: (doc: DocT) => DocT, key: string | null = null) => {
-      if (!traced) return
-      commit((e) => ({ ...e, doc: f(docOf(e, traced)) }), key)
-    },
-    [commit, traced],
-  )
-  /** Shared edges (#212): a node or handle moved on an edge two shapes share moves in both, unless this is off. */
-  const [shareEdges, setShareEdges] = useState(true)
-  /**
-   * Change one path's nodes, reading its current data at commit time. Where it
-   * shares an edge with a neighbour, the neighbour's copy follows (#212).
-   */
-  const editPath = (id: string, f: (subs: ReturnType<typeof parsePath>) => ReturnType<typeof parsePath>, key: string | null = null) =>
-    editDoc((d) => {
-      const p = d.paths.find((x) => x.id === id)
-      if (!p) return d
-      const before = parsePath(p.d)
-      const subs = f(before)
-      if (!subs.length) return deletePath(d, id)
-      const next = replacePath(d, id, serializePath(subs))
-      return shareEdges ? followShared(next, id, before, subs, lockedSet) : next
-    }, key)
-
-  const onDragNode = (ref: NodeRef, part: NodePart, to: Pt, phase: 'move' | 'end', smooth: boolean) => {
-    const id = selectedIds[0]
-    if (!id) return
-    // An anchor in a multi-node selection carries the others with it; a handle
-    // keeps its partner in line unless the node is a corner or Alt is held.
-    const others = part === 'anchor' && hasRef(selectedNodes, ref) && selectedNodes.length > 1 ? selectedNodes : null
-    editPath(
-      id,
-      (subs) => {
-        if (part !== 'anchor') return moveHandle(subs, ref, part, to, smooth)
-        if (!others) return moveNode(subs, ref, part, to)
-        const n = subs[ref.sub]?.nodes[ref.index]
-        return n ? moveNodes(subs, others, to.x - n.x, to.y - n.y) : subs
-      },
-      `drag-${dragSeq.current}`,
-    )
-    if (phase === 'end') dragSeq.current++
-  }
-
-  /**
-   * Moving or scaling the selected shapes. Each update is relative to the
-   * drag's start, so it is applied to the paths as they were then, not
-   * compounded onto the previous update; the whole drag is one undo step.
-   */
-  const transformBase = useRef<Map<string, { d: string; stroke?: number }> | null>(null)
-  const onTransform = (m: Affine, phase: 'move' | 'end') => {
-    if (!traced || !doc || !selectedIds.length) {
-      transformBase.current = null
-      return
-    }
-    const ids = new Set(selectedIds)
-    // Captured here, not in the updater: React may run the updater after this
-    // handler has already cleared the ref at the end of the drag.
-    transformBase.current ??= new Map(doc.paths.filter((p) => ids.has(p.id)).map((p) => [p.id, { d: p.d, stroke: p.stroke, gradient: p.gradient }]))
-    const base = transformBase.current
-    commit((e) => {
-      const d = docOf(e, traced)
-      return { ...e, doc: { ...d, paths: d.paths.map((p) => (base.has(p.id) ? { ...p, ...transformShape(base.get(p.id)!, m) } : p)) } }
-    }, `transform-${dragSeq.current}`)
-    if (phase === 'end') {
-      transformBase.current = null
-      dragSeq.current++
-    }
-  }
-  /** Apply a transform to the selection as one step (nudges, typed sizes). */
-  const transformSelection = useCallback(
-    (m: Affine, key: string | null = null) => {
-      if (!selectedIds.length) return
-      const ids = new Set(selectedIds)
-      editDoc((d) => ({ ...d, paths: d.paths.map((p) => (ids.has(p.id) ? { ...p, ...transformShape(p, m) } : p)) }), key)
-    },
-    [editDoc, selectedIds],
-  )
-  /**
-   * Typed X/Y/W/H. Like a drag, every keystroke is applied to the shapes as
-   * they were when the field was first changed: typing "120" passes through
-   * W = 1 and 12, and compounding those would round the shape away.
-   */
-  const boxSeq = useRef(0)
-  const boxBase = useRef<{ box: Box; paths: Map<string, { d: string; stroke?: number }> } | null>(null)
-  const setBox = (field: keyof Box, value: number, lock: boolean) => {
-    if (!traced || !doc || !selectionBox) return
-    const ids = new Set(selectedIds)
-    boxBase.current ??= { box: selectionBox, paths: new Map(doc.paths.filter((p) => ids.has(p.id)).map((p) => [p.id, { d: p.d, stroke: p.stroke, gradient: p.gradient }])) }
-    const { box, paths } = boxBase.current
-    // Everything but the typed field comes from the captured box too, never
-    // from the current one, which the previous keystroke has rounded.
-    const next = { ...box, [field]: value }
-    if (lock && field === 'w' && box.w > 0) next.h = (box.h * value) / box.w
-    if (lock && field === 'h' && box.h > 0) next.w = (box.w * value) / box.h
-    const m = boxToBox(box, next)
-    commit((e) => {
-      const d = docOf(e, traced)
-      return { ...e, doc: { ...d, paths: d.paths.map((p) => (paths.has(p.id) ? { ...p, ...transformShape(paths.get(p.id)!, m) } : p)) } }
-    }, `box-${boxSeq.current}`)
-  }
-  const boxDone = () => {
-    boxBase.current = null
-    boxSeq.current++
-  }
-
-  const onMarquee = (rect: Box, how: SelectMode, pick: MarqueeHow) => {
-    if (tool === 'nodes') {
-      if (editingSubs) selectNodes(nodesInRect(editingSubs, rect), how)
-      return
-    }
-    const inRect = pathsInRect(selectable, rect, pick)
-    const hits = (doc ? withGroups(doc, inRect) : inRect).filter((id) => selectableIds.has(id))
-    setSelectedIds((cur) => {
-      if (how === 'set') return hits
-      if (how === 'subtract') return cur.filter((id) => !hits.includes(id))
-      return [...cur, ...hits.filter((id) => !cur.includes(id))]
-    })
-    setSelectedNodes([])
-    if (hits.length) {
-      setWorkMode('edit')
-      startEditing()
-    }
-  }
-
+  // ---- Editing (state/editing) ------------------------------------------------
+  const enterEdit = useCallback(() => {
+    setWorkMode('edit')
+    startEditing()
+  }, [startEditing])
+  const selection = useSelection({ doc, shown, edits, tool, onEdit: enterEdit })
+  const { hiddenSet, lockedSet, drawn, selectable, editing, editingSubs, selectIds, selectNodes, selectedPaths, selectedSet, selectedShown, selectionBox, onMarquee, selectedIds, setSelectedIds, selectedNodes, setSelectedNodes, nodeNote, select } = selection
+  useEffect(() => setDockNote(null), [selectedIds, workMode])
+  const shapes = useShapeEdits({ doc, traced, edits, commit, tool, selection })
+  const { editInks, editDoc, onDragNode, onTransform, setBox, boxDone, onAddNode, nodeOp, simplifySelection, rotateSelection, nodesOfSelection, simplifyPreview, flagShapes, styleSelection, groupSelection, ungroupSelection, breakable, breakApartSelection, arrangeSelection, alignSelection, distributeSelection, groupObjects, deleteSelection, nudge, shareEdges, setShareEdges, objectsNote } = shapes
+  const { selectionGradient, changeGradient, gradientProps, gradientSeq, gradientLine } = useGradientEdits(edits, selection, editDoc)
+  const { combineSelection, onDrawn, onErase, onKnife, shownInks, fillAt, mirror, fillColour, setFillColour, shape, setShape, drawStroke, setDrawStroke, penCommand, setPenCommand, penNodes, setPenNodes, eraserWidth, setEraserWidth, cutError, setCutError, cutNote, cutting, fillError, setFillError, filling, mirroring, mirrorError } = usePaperTools({ doc, edits, inks, axis, setTool, onEdit: enterEdit, selection, editDoc })
   const enterNodes = useCallback(
     (id: string) => {
       setSelectedIds([id])
@@ -753,355 +531,13 @@ export default function App() {
     [startEditing],
   )
 
-  // ---- Node and shape operations (Nodes: add, smooth, sharpen, round; Select: simplify, rotate) ----
-
-  /** Double-click on the edited shape's outline: a node there, selected. */
-  const onAddNode = (at: Pt) => {
-    if (!editing || !editingSubs) return
-    const hit = nearestOnPath(editingSubs, at)
-    if (!hit) return
-    // Ends of a segment are nodes already.
-    if (hit.t < 0.01 || hit.t > 0.99) return
-    const { ref } = addNode(editingSubs, hit.sub, hit.seg, hit.t)
-    editPath(editing.id, (subs) => addNode(subs, hit.sub, hit.seg, hit.t).subs)
-    setSelectedNodes([ref])
-  }
-  /**
-   * Apply `f` to each selected node of the edited shape, as one step. Highest
-   * index first within each subpath, so a node that `f` turns into two (round)
-   * never shifts one still to come.
-   */
-  const eachNode = (f: (subs: ReturnType<typeof parsePath>, ref: NodeRef) => ReturnType<typeof parsePath>): boolean => {
-    if (!editing || !editingSubs || !selectedNodes.length) return false
-    const refs = [...selectedNodes].sort((a, b) => a.sub - b.sub || b.index - a.index)
-    const apply = (subs: ReturnType<typeof parsePath>) => refs.reduce((acc, r) => f(acc, r), subs)
-    // Nothing to do (rounding a smooth node, sharpening a sharp one): no empty undo step.
-    if (serializePath(apply(editingSubs)) === editing.d) return false
-    editPath(editing.id, apply)
-    return true
-  }
-  const nodeOp = (op: 'smooth' | 'sharpen' | 'round', radius = 0) => {
-    const changed = eachNode((subs, r) => (op === 'smooth' ? smoothNode(subs, r) : op === 'sharpen' ? sharpenNode(subs, r) : roundNode(subs, r, radius)))
-    // Rounding replaces each node with two, so the old refs no longer point at the corner.
-    if (changed && op === 'round') setSelectedNodes([])
-  }
-  const simplifySelection = (tolerance: number) => {
-    if (!selectedPaths.length) return
-    const ids = new Set(selectedPaths.map((p) => p.id))
-    // Edge by edge (#212), so a neighbour's side of a re-fitted edge changes with it and no gap opens.
-    if (shareEdges) editDoc((d) => simplifyShared(d, [...ids], tolerance, lockedSet))
-    else editDoc((d) => ({ ...d, paths: d.paths.map((p) => (ids.has(p.id) ? { ...p, d: serializePath(simplifySubpaths(parsePath(p.d), tolerance)) } : p)) }))
-  }
-  const rotateSelection = (degrees: number) => {
-    if (selectionBox && degrees) transformSelection(rotateAbout({ x: selectionBox.x + selectionBox.w / 2, y: selectionBox.y + selectionBox.h / 2 }, degrees))
-  }
-  /** What simplifying would leave, for the panel: counted only for selections small enough to be instant. */
-  // Previewed only when the selection is small: simplifying is ~10 ms per 100
-  // nodes, and the panel works it out after the selection has settled.
-  const PREVIEW_NODES = 1500
-  const nodesOfSelection = useMemo(() => {
-    const n = selectedPaths.reduce((k, p) => k + nodeCount(parsePath(p.d)), 0)
-    return n <= PREVIEW_NODES ? n : null
-  }, [selectedPaths])
-  const simplifyPreview = useCallback(
-    (tolerance: number) => {
-      if (nodesOfSelection === null || !doc) return null
-      if (!shareEdges) return selectedPaths.reduce((n, p) => n + nodeCount(simplifySubpaths(parsePath(p.d), tolerance)), 0)
-      const out = simplifyShared(doc, selectedIds, tolerance, lockedSet)
-      const ids = new Set(selectedIds)
-      return out.paths.reduce((n, p) => n + (ids.has(p.id) ? nodeCount(parsePath(p.d)) : 0), 0)
-    },
-    [selectedPaths, nodesOfSelection, shareEdges, doc, selectedIds, lockedSet],
-  )
-
-  /**
-   * Hide or show, lock or unlock shapes (#209): an edit, so it undoes. A group
-   * goes all together, so it never splits. They're kept by shape id, and a
-   * trace's ids are new each time it's traced, so the first one detaches the
-   * drawing from the trace, like a shape edit.
-   */
-  const flagShapes = useCallback(
-    (flag: ShapeFlag, ids: string[], on: boolean) => {
-      if (!traced) return
-      commit((e) => {
-        const d = docOf(e, traced)
-        const next = flagIds(d, e[flag] ?? [], ids, on)
-        const { [flag]: _, ...rest } = e
-        return { ...rest, doc: d, ...(next.length ? { [flag]: next } : {}) }
-      })
-    },
-    [commit, traced],
-  )
-  /** The selection's own fill, outline or opacity (#209). A slider's drag shares a key, so it undoes as one step. */
-  const styleSelection = (patch: StylePatch, key: string) => {
-    const ids = new Set(selectedIds)
-    editDoc((d) => ({ ...d, paths: d.paths.map((p) => (ids.has(p.id) ? stylePath(p, patch, edits.inks) : p)) }), key)
-  }
-  /**
-   * The Gradient tool. It works on the selected filled shapes: each one's own
-   * gradient (its matrix folded in), or a first one made from its color. A
-   * shape's `fill` follows as the gradient's average, the ink it is listed under.
-   */
-  const fillable = useMemo(() => selectedPaths.filter((p) => !p.stroke), [selectedPaths])
-  const selectionGradient = useMemo(() => (fillable[0]?.gradient ? baked(fillable[0].gradient) : null), [fillable])
-  const changeGradient = (f: (g: Gradient) => Gradient, key: string) => {
-    const ids = new Set(selectedIds)
-    editDoc(
-      (d) => ({
-        ...d,
-        paths: d.paths.map((p) => {
-          if (!ids.has(p.id) || p.stroke) return p
-          const box = pathBounds(p.d)
-          const base = p.gradient ? baked(p.gradient) : box ? defaultGradient(box, p.fill) : null
-          const gradient = base ? checkGradient(f(base)) : null
-          return gradient ? { ...p, gradient, fill: ownFill(meanOf(gradient), edits.inks) } : p
-        }),
-      }),
-      key,
-    )
-  }
-  const removeGradient = () => {
-    const ids = new Set(selectedIds)
-    editDoc((d) => ({
-      ...d,
-      paths: d.paths.map((p) => {
-        if (!ids.has(p.id) || !p.gradient) return p
-        const { gradient: _, ...flat } = p
-        return flat
-      }),
-    }))
-  }
-  // A drag on the canvas is one undo step: its moves share a key until it ends.
-  const [gradientStop, setGradientStop] = useState(0)
-  const gradientProps = { gradient: selectionGradient, shapes: fillable.length, onChange: changeGradient, onAdd: () => changeGradient((g) => g, 'gradient-add'), onRemove: removeGradient, picked: gradientStop, onPicked: setGradientStop }
-  const gradientSeq = useRef(0)
-  const gradientLine = useMemo(() => (selectionGradient ? lineOf(selectionGradient) : null), [selectionGradient])
-  /** Group, ungroup and paint order: shape edits on the selection, each one undo step. */
-  const groupSelection = () => selectedIds.length > 1 && editDoc((d) => groupPaths(d, selectedIds))
-  const ungroupSelection = () => selectedIds.length && editDoc((d) => ungroupPaths(d, selectedIds))
-  /** Whether a selected shape draws separate areas that Break apart would make shapes of their own. */
-  const breakable = useMemo(() => selectedPaths.some(breaksApart), [selectedPaths])
-  const breakApartSelection = () => {
-    if (!docRef.current || !breakable) return
-    const { doc: next, selected } = breakApart(docRef.current, selectedIds)
-    if (next === docRef.current) return
-    editDoc(() => next)
-    setSelectedIds(selected)
-    setSelectedNodes([])
-  }
-  const arrangeSelection = (how: Arrange) => selectedIds.length && editDoc((d) => arrange(d, selectedIds, how))
-  /** Align and distribute (#213): each shape or whole group is one item, moved as one undo step. */
-  const moveItems = (moves: (boxes: Box[]) => { dx: number; dy: number }[]) => {
-    if (!doc || !selectedIds.length) return
-    const sel = new Set(selectedIds)
-    const items = new Map<string, string[]>()
-    for (const p of doc.paths) if (sel.has(p.id)) items.set(p.group ?? p.id, [...(items.get(p.group ?? p.id) ?? []), p.id])
-    const ids = [...items.values()]
-    const byId = new Map(doc.paths.map((p) => [p.id, p]))
-    const boxes = ids.map((m) => union(m.map((id) => pathBounds(byId.get(id)!.d))))
-    if (boxes.some((b) => !b)) return
-    const by = new Map<string, { dx: number; dy: number }>()
-    moves(boxes as Box[]).forEach((m, i) => ids[i].forEach((id) => by.set(id, m)))
-    if ([...by.values()].every((m) => Math.abs(m.dx) < 1e-9 && Math.abs(m.dy) < 1e-9)) return
-    editDoc((d) => ({ ...d, paths: d.paths.map((p) => (by.has(p.id) ? { ...p, ...transformShape(p, translate(by.get(p.id)!.dx, by.get(p.id)!.dy)) } : p)) }))
-  }
-  const alignSelection = (how: AlignHow) => doc && moveItems((boxes) => alignMoves(boxes, how, { x: 0, y: 0, w: doc.width, h: doc.height }))
-  const distributeSelection = (how: DistributeHow) => moveItems((boxes) => distributeMoves(boxes, how))
   /** Snapping (#213), remembered on this device. */
   const [snapping, setSnapping] = usePersisted<SnapSettings>('inlay:snap', SNAP_DEFAULT)
-  /** Group by object (#195): each set of touching shapes in one group, one undo step; says how many it found. */
-  const [objectsNote, setObjectsNote] = useState<string | null>(null)
-  const groupObjects = () => {
-    if (!doc) return
-    const { doc: next, objects } = groupByObject(doc, edits.inks)
-    if (next !== doc) editDoc((d) => (d === doc ? next : groupByObject(d, edits.inks).doc))
-    setObjectsNote(!objects ? 'No separate objects found.' : `${objects === 1 ? '1 object' : `${objects} objects`}${next === doc ? ', already grouped.' : ', each now a group.'}`)
-    setTimeout(() => setObjectsNote(null), 6000)
-  }
-  /** Unite, Subtract, Intersect or Divide the selection (#207); resolves to why it couldn't, or null. */
-  const combining = useRef(false)
-  const combineSelection = async (op: BooleanOp): Promise<string | null> => {
-    const ids = selectedIds
-    if (combining.current || ids.length < 2) return null
-    combining.current = true
-    try {
-      const paper = await loadPaper()
-      // The drawing as it is now, after the wait for paper.js: edits made meanwhile are kept.
-      const current = docRef.current
-      if (!current) return null
-      const r = booleanOp(paper, current, ids, op)
-      if ('error' in r) return r.error
-      editDoc(() => r.doc)
-      setSelectedIds(r.selected)
-      setSelectedNodes([])
-      return null
-    } catch (error) {
-      return `That didn’t work: ${error instanceof Error ? error.message : String(error)}. Your drawing is unchanged.`
-    } finally {
-      combining.current = false
-    }
-  }
-
-  // ---- Fill tool (#193) -----------------------------------------------------------
-  const [fillColour, setFillColour] = useState('#f2c14e')
-  // ---- Pen and Shape tools (#210): they draw in the Fill tool's colour --------------
-  const [shape, setShape] = useState<ShapeSettings>(SHAPE_DEFAULT)
-  const [drawStroke, setDrawStroke] = useState(4)
-  /** A finished Pen or Shape path joins the drawing just above the selection, and becomes the selection. */
-  const onDrawn = (d: string, open: boolean) => {
-    const id = newId()
-    const above = selectedIds
-    editDoc((doc) => addShape(doc, d, fillColour, open ? drawStroke : null, above, id).doc)
-    setSelectedIds([id])
-    setSelectedNodes([])
-    startEditing()
-  }
-  const [penCommand, setPenCommand] = useState<PenCommand | null>(null)
-  const [penNodes, setPenNodes] = useState(0)
-
-  // ---- Eraser and Knife (#211): on the selection, or every visible unlocked shape ----------
-  const [eraserWidth, setEraserWidth] = useState(12)
-  const [cutError, setCutError] = useState<string | null>(null)
-  const [cutNote, setCutNote] = useState<string | null>(null)
-  const [cutting, setCutting] = useState(false)
-  const cuttingRef = useRef(false)
-  const cutInputs = useRef({ selectedIds, selectableIds })
-  cutInputs.current = { selectedIds, selectableIds }
-  const cutWith = async (run: (paper: Awaited<ReturnType<typeof loadPaper>>, doc: DocT, targets: string[]) => ReturnType<typeof eraseDoc>, keep: 'add' | 'trim') => {
-    // One cut at a time; the panel says "Working…" meanwhile, so a drag made then isn't silently lost.
-    if (cuttingRef.current) return setCutError('Still working on the last one: try again in a moment.')
-    cuttingRef.current = true
-    setCutting(true)
-    setCutError(null)
-    setCutNote(null)
-    try {
-      const paper = await loadPaper()
-      const current = docRef.current
-      if (!current) return
-      const { selectedIds, selectableIds } = cutInputs.current
-      const sel = selectedIds.filter((id) => selectableIds.has(id))
-      const r = run(paper, current, sel.length ? sel : [...selectableIds])
-      if ('error' in r) return setCutError(r.error)
-      editDoc(() => r.doc)
-      if ('note' in r && r.note) setCutNote(r.note)
-      // A selection follows its shapes: the Knife's new pieces join it, what the Eraser took leaves it.
-      if (sel.length) setSelectedIds(keep === 'add' ? [...new Set([...sel, ...r.selected])] : sel.filter((id) => r.doc.paths.some((p) => p.id === id)))
-    } catch (error) {
-      setCutError(`That didn’t work: ${error instanceof Error ? error.message : String(error)}. Your drawing is unchanged.`)
-    } finally {
-      cuttingRef.current = false
-      setCutting(false)
-    }
-  }
-  const onErase = (points: Pt[]) => void cutWith((paper, doc, targets) => eraseDoc(paper, doc, targets, points, eraserWidth), 'trim')
-  const onKnife = (a: Pt, b: Pt) => void cutWith((paper, doc, targets) => knifeDoc(paper, doc, targets, a, b), 'add')
-
-  const [fillError, setFillError] = useState<string | null>(null)
-  const [filling, setFilling] = useState(false)
-  const fillingRef = useRef(false)
-  const drawnIds = useMemo(() => new Set(drawn.map((p) => p.id)), [drawn])
-  // Read after the wait for paper.js, so the doc and these are from the same moment.
-  const fillInputs = useRef({ inks: edits.inks, drawnIds, lockedSet, fillColour })
-  fillInputs.current = { inks: edits.inks, drawnIds, lockedSet, fillColour }
-  /** The colours on screen, for the Fill tool's swatches: recolours applied, removed inks dropped. */
-  const shownInks = useMemo(() => [...new Set(inks.map((i) => shownFill(edits.inks, i.hex)).filter((h): h is string => !!h))], [inks, edits.inks])
-  /** A click with the Fill tool: the shape there takes the colour, or the area the shapes enclose there becomes a shape. */
-  const fillAt = async (at: Pt) => {
-    if (fillingRef.current) return
-    fillingRef.current = true
-    setFilling(true)
-    setFillError(null)
-    try {
-      const paper = await loadPaper()
-      // Let "Filling…" paint before a big drawing's booleans hold the thread.
-      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)))
-      // The drawing as it is now, after the wait for paper.js.
-      const current = docRef.current
-      if (!current) return
-      const { inks, drawnIds, lockedSet, fillColour } = fillInputs.current
-      const r = bucketFill(paper, current, inks, drawnIds, lockedSet, at, fillColour)
-      if ('error' in r) return setFillError(r.error)
-      editDoc(() => r.doc)
-    } catch (error) {
-      setFillError(`That didn’t work: ${error instanceof Error ? error.message : String(error)}. Your drawing is unchanged.`)
-    } finally {
-      fillingRef.current = false
-      setFilling(false)
-    }
-  }
-
-  const deleteSelection = useCallback(() => {
-    if (!selectedPaths.length) return
-    if (tool === 'nodes' && selectedNodes.length && editing) {
-      // Like Illustrator's Delete Anchor Point: the curve between the neighbors is
-      // re-fitted, so the outline stays closed and close to where it ran. On a shared
-      // edge the neighbor loses the same node; one where shapes meet stays.
-      const id = editing.id
-      const refs = selectedNodes
-      let kept: NodeRef[] = []
-      editDoc((d) => {
-        const p = d.paths.find((x) => x.id === id)
-        if (!p) return d
-        if (shareEdges) {
-          const r = dissolveShared(d, id, refs, lockedSet)
-          kept = r.kept
-          return r.doc
-        }
-        const subs = dissolveNodes(parsePath(p.d), refs)
-        return subs.length ? replacePath(d, id, serializePath(subs)) : deletePath(d, id)
-      })
-      setSelectedNodes(kept)
-      const them = kept.length === 1 ? 'it' : 'them'
-      setNodeNote(
-        kept.length
-          ? `${kept.length === 1 ? 'That node is' : `${kept.length} nodes are`} where shapes meet, so deleting ${them} would open a gap. Turn off “Move shared edges with neighbors” to delete ${them} anyway.`
-          : null,
-      )
-    } else {
-      const ids = new Set(selectedPaths.map((p) => p.id))
-      editDoc((d) => ({ ...d, paths: d.paths.filter((p) => !ids.has(p.id)) }))
-      setSelectedIds([])
-      setSelectedNodes([])
-    }
-  }, [editDoc, selectedPaths, selectedNodes, tool, editing, shareEdges, lockedSet])
-
   const moveAxis = (a: Axis) => {
     axisTouched.current = true
     setAxis(a)
   }
 
-  const mirror = async () => {
-    if (!doc || !axis) return
-    setMirroring(true)
-    setMirrorError(null)
-    try {
-      const paper = await loadPaper()
-      // Mirrors the drawing as it was when the button was pressed (the button is
-      // disabled meanwhile); colour edits made while paper.js loaded are kept.
-      const mirrored = mirrorDoc(paper, doc, axis)
-      editDoc(() => mirrored)
-      setSelectedIds([])
-      setSelectedNodes([])
-      // Back to Select, so the washed-out preview stops hiding the result.
-      setTool('select')
-    } catch (error) {
-      setMirrorError(`Mirroring failed: ${error instanceof Error ? error.message : String(error)}. Your drawing is unchanged.`)
-    } finally {
-      setMirroring(false)
-    }
-  }
-
-  /** Arrow-key nudges in trace pixels: the selected nodes with the Nodes tool, else the selected shapes. */
-  // A held arrow key repeats; the repeats undo with the press that started them.
-  const nudgeSeq = useRef(0)
-  const nudge = (dx: number, dy: number, repeat: boolean) => {
-    if (!repeat) nudgeSeq.current++
-    const key = `nudge-${nudgeSeq.current}`
-    if (tool === 'nodes' && editing && selectedNodes.length) {
-      const refs = selectedNodes
-      editPath(editing.id, (subs) => moveNodes(subs, refs, dx, dy), key)
-    } else if (tool === 'select') transformSelection(translate(dx, dy), key)
-  }
   /** Fix in image (#208): Clean up, zoomed on the selected shapes with their outline picked out; leaving re-traces as usual. */
   const fixInImage = () => {
     if (!doc || !selectionBox || !cleanable) return

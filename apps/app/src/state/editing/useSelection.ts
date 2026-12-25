@@ -1,0 +1,158 @@
+/** What's selected on the canvas: shapes, and with the Nodes tool, nodes of the first one. */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { visiblePaths, withGroups, type Doc, type Edits } from '../../lib/doc'
+import { parsePath, type NodeRef } from '../../lib/pathdata'
+import { hasRef, nodesInRect, pathBounds, pathsInRect, union, type Box, type MarqueeHow } from '../../lib/transform'
+import type { SelectMode, Tool } from '../../components/Canvas'
+
+export type ShownPath = ReturnType<typeof visiblePaths>[number]
+
+type Input = {
+  doc: Doc | null
+  /** The drawing's shapes as drawn, removed inks left out. */
+  shown: ShownPath[]
+  edits: Edits
+  tool: Tool
+  /** Something was selected: the selection's tools live in Edit mode. Keep it stable. */
+  onEdit: () => void
+}
+
+export function useSelection({ doc, shown, edits, tool, onEdit }: Input) {
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  /** Nodes selected in the shape the Nodes tool is editing (the first selected shape). */
+  const [selectedNodes, setSelectedNodes] = useState<NodeRef[]>([])
+  /** Why Delete kept some nodes (where shapes meet); cleared when you pick nodes again. */
+  const [nodeNote, setNodeNote] = useState<string | null>(null)
+  // Hidden shapes aren't drawn and locked ones can't be picked (#209); both still export.
+  const hiddenSet = useMemo(() => new Set(edits.hidden ?? []), [edits.hidden])
+  const lockedSet = useMemo(() => new Set(edits.locked ?? []), [edits.locked])
+  const drawn = useMemo(() => (hiddenSet.size ? shown.filter((p) => !hiddenSet.has(p.id)) : shown), [shown, hiddenSet])
+  const selectable = useMemo(() => (lockedSet.size ? drawn.filter((p) => !lockedSet.has(p.id)) : drawn), [drawn, lockedSet])
+  const selectableIds = useMemo(() => new Set(selectable.map((p) => p.id)), [selectable])
+  const selectableRef = useRef(selectableIds)
+  selectableRef.current = selectableIds
+  // The latest document, for callbacks that shouldn't re-create on every edit.
+  const docRef = useRef(doc)
+  docRef.current = doc
+  // Shapes that no longer exist (re-trace, undo past their creation), or are
+  // hidden or locked now, drop out of the selection, and so do nodes that no
+  // longer exist in the edited shape.
+  useEffect(() => {
+    if (selectedIds.some((id) => !selectableIds.has(id))) {
+      const kept = selectedIds.filter((id) => selectableIds.has(id))
+      setSelectedIds(kept)
+      if (kept[0] !== selectedIds[0]) setSelectedNodes([])
+    }
+  }, [selectableIds, selectedIds])
+  const editing = shown.find((p) => p.id === selectedIds[0]) ?? null
+  const editingSubs = useMemo(() => (editing ? parsePath(editing.d) : null), [editing])
+  useEffect(() => {
+    if (!editingSubs) return
+    const ok = (r: NodeRef) => r.sub < editingSubs.length && r.index < editingSubs[r.sub].nodes.length
+    if (selectedNodes.some((r) => !ok(r))) setSelectedNodes((n) => n.filter(ok))
+  }, [editingSubs, selectedNodes])
+  const select = useCallback(
+    (id: string | null, how: SelectMode = 'set') => {
+      setSelectedIds((cur) => {
+        if (id === null) return how === 'set' ? [] : cur
+        // A shape in a group stands for its whole group (but for any of it hidden or locked).
+        const ids = (docRef.current ? withGroups(docRef.current, [id]) : [id]).filter((x) => selectableRef.current.has(x))
+        if (!ids.length) return cur
+        if (how === 'set') return ids
+        if (how === 'subtract') return cur.filter((x) => !ids.includes(x))
+        if (how === 'add') return [...cur, ...ids.filter((x) => !cur.includes(x))]
+        return cur.includes(id) ? cur.filter((x) => !ids.includes(x)) : [...cur, ...ids.filter((x) => !cur.includes(x))]
+      })
+      setSelectedNodes([])
+      if (id) onEdit()
+    },
+    [onEdit],
+  )
+  /** Select exactly these shapes, whatever groups they're in: a group's row in the Layers list, or one shape inside a group. */
+  const selectIds = useCallback(
+    (picked: string[], how: SelectMode = 'set') => {
+      const ids = picked.filter((x) => selectableRef.current.has(x))
+      if (!ids.length) return
+      setSelectedIds((cur) => {
+        if (how === 'set') return ids
+        if (how === 'subtract') return cur.filter((x) => !ids.includes(x))
+        if (how === 'add') return [...cur, ...ids.filter((x) => !cur.includes(x))]
+        return ids.every((x) => cur.includes(x)) ? cur.filter((x) => !ids.includes(x)) : [...cur, ...ids.filter((x) => !cur.includes(x))]
+      })
+      setSelectedNodes([])
+      onEdit()
+    },
+    [onEdit],
+  )
+  const selectNodes = useCallback((refs: NodeRef[], how: SelectMode) => {
+    setNodeNote(null)
+    setSelectedNodes((cur) => {
+      if (how === 'set') return refs
+      if (how === 'subtract') return cur.filter((r) => !hasRef(refs, r))
+      if (how === 'add') return [...cur, ...refs.filter((r) => !hasRef(cur, r))]
+      // toggle
+      const off = cur.filter((r) => !hasRef(refs, r))
+      return [...off, ...refs.filter((r) => !hasRef(cur, r))]
+    })
+  }, [])
+
+  const selectedPaths = useMemo(() => {
+    if (!doc) return []
+    const ids = new Set(selectedIds)
+    return doc.paths.filter((p) => ids.has(p.id))
+  }, [doc, selectedIds])
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
+  /** The selection as drawn (colours resolved), for Fill and stroke. */
+  const selectedShown = useMemo(() => shown.filter((p) => selectedSet.has(p.id)), [shown, selectedSet])
+  const selectionBox = useMemo(() => union(selectedPaths.map((p) => pathBounds(p.d))), [selectedPaths])
+
+  const onMarquee = (rect: Box, how: SelectMode, pick: MarqueeHow) => {
+    if (tool === 'nodes') {
+      if (editingSubs) selectNodes(nodesInRect(editingSubs, rect), how)
+      return
+    }
+    const inRect = pathsInRect(selectable, rect, pick)
+    const hits = (doc ? withGroups(doc, inRect) : inRect).filter((id) => selectableIds.has(id))
+    setSelectedIds((cur) => {
+      if (how === 'set') return hits
+      if (how === 'subtract') return cur.filter((id) => !hits.includes(id))
+      return [...cur, ...hits.filter((id) => !cur.includes(id))]
+    })
+    setSelectedNodes([])
+    if (hits.length) onEdit()
+  }
+
+  /** Select nothing. */
+  const clear = useCallback(() => {
+    setSelectedIds([])
+    setSelectedNodes([])
+  }, [])
+
+  return {
+    hiddenSet,
+    lockedSet,
+    drawn,
+    selectable,
+    selectableIds,
+    docRef,
+    editing,
+    editingSubs,
+    selectIds,
+    selectNodes,
+    selectedPaths,
+    selectedSet,
+    selectedShown,
+    selectionBox,
+    onMarquee,
+    selectedIds,
+    setSelectedIds,
+    selectedNodes,
+    setSelectedNodes,
+    nodeNote,
+    setNodeNote,
+    select,
+    clear,
+  }
+}
+
+export type Selection = ReturnType<typeof useSelection>
