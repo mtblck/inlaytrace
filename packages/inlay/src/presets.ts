@@ -101,7 +101,7 @@ export type TraceOptions = {
 /** A preset's defaults: what `trace` uses for every option not given. */
 export type PresetDefaults = Readonly<Pick<TraceOptions, 'colors' | 'speckle' | 'tolerance' | 'cornerAngle' | 'exactShapes' | 'strokes' | 'gradients' | 'closeGaps' | 'threshold'>> & {
   /** Which kind of trace: filled colour shapes, one ink's shapes, or strokes down the ink's middle. */
-  readonly kind: 'colour' | 'ink' | 'centerline'
+  readonly kind: 'color' | 'ink' | 'centerline'
   /** How the shapes lie on one another: `'cutout'`, or `'layers'` for Poster. Not given for Pixel art (always tiled) or the ink presets. */
   readonly shapes?: Exclude<ShapeMode, 'tiled'>
 }
@@ -109,17 +109,17 @@ export type PresetDefaults = Readonly<Pick<TraceOptions, 'colors' | 'speckle' | 
 /** How a colour preset picks its palette. Internal: the preset name says it. */
 type Picker = 'peak' | 'quantize' | 'exact'
 
-const ILLUSTRATION = { kind: 'colour', colors: 24, speckle: 4, tolerance: 0.75, cornerAngle: 60, exactShapes: true, shapes: 'cutout', gradients: true } as const
+const ILLUSTRATION = { kind: 'color', colors: 24, speckle: 4, tolerance: 0.75, cornerAngle: 60, exactShapes: true, shapes: 'cutout', gradients: true } as const
 
 /** Every preset's defaults, as the app shows them. */
 export const presets: Readonly<Record<PresetName, PresetDefaults>> = {
-  logo: { kind: 'colour', colors: 8, speckle: 8, tolerance: 1, cornerAngle: 45, exactShapes: true, shapes: 'cutout' },
+  logo: { kind: 'color', colors: 8, speckle: 8, tolerance: 1, cornerAngle: 45, exactShapes: true, shapes: 'cutout' },
   illustration: ILLUSTRATION,
   outline: { ...ILLUSTRATION, strokes: true, closeGaps: true },
   lineart: { kind: 'ink', threshold: 'auto', speckle: 6, tolerance: 1, cornerAngle: 45, exactShapes: true, closeGaps: true },
   centerline: { kind: 'centerline', threshold: 'auto', speckle: 4, tolerance: 1, cornerAngle: 45, closeGaps: true },
-  poster: { kind: 'colour', colors: 24, speckle: 8, tolerance: 0.75, cornerAngle: 90, shapes: 'layers' },
-  pixel: { kind: 'colour', colors: 32, speckle: 0, tolerance: 0.25, cornerAngle: 0 },
+  poster: { kind: 'color', colors: 24, speckle: 8, tolerance: 0.75, cornerAngle: 90, shapes: 'layers' },
+  pixel: { kind: 'color', colors: 32, speckle: 0, tolerance: 0.25, cornerAngle: 0 },
 }
 
 const PICKER: Partial<Record<PresetName, Picker>> = { logo: 'peak', illustration: 'peak', outline: 'peak', poster: 'quantize', pixel: 'exact' }
@@ -185,7 +185,7 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   checkSize(width, height, image.data.length)
   checkScale(options.scale)
   const o = { ...p, ...defined(options), ...settled(p, options) }
-  if (p.kind === 'colour') Object.assign(o, checkColors(o))
+  if (p.kind === 'color') Object.assign(o, checkColors(o))
   const fit = { speckle: o.speckle ?? 0, tolerance: o.tolerance ?? 1, cornerAngle: o.cornerAngle ?? 45, ...(o.smoothing !== undefined ? { smoothing: o.smoothing } : {}) }
   const scale = o.scale ?? 1
   // The caches below are keyed by hashes of the pixels, each taken once a trace and only if wanted: the deblurred
@@ -200,7 +200,7 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   // What is kept for another image goes as soon as this one is traced (#370): each is a full copy of the pixels.
   if (lastSmoothed.length || lastDeblurred) forget(source())
   let px: ArrayLike<number> = image.data
-  if (p.kind !== 'colour') {
+  if (p.kind !== 'color') {
     // Ink is always the dark side: for light ink on dark, flip a copy first.
     if (o.invert) {
       const flipped = Uint8ClampedArray.from(px)

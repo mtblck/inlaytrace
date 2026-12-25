@@ -136,7 +136,7 @@ type PresetName = 'logo' | 'illustration' | 'outline' | 'lineart' | 'centerline'
 
 Each preset's defaults (`colors`, `speckle`, `tolerance`, `cornerAngle`,
 `exactShapes`, `shapes`, `strokes`, `gradients`, `closeGaps`, `threshold`) and its
-`kind`: `'colour'`, `'ink'` or `'centerline'`. `shapes` is `'cutout'` or
+`kind`: `'color'`, `'ink'` or `'centerline'`. `shapes` is `'cutout'` or
 `'layers'` (Poster), and left out where it does nothing (Pixel art, the ink
 presets). Read-only; to change one, pass the option to `trace`. Before 0.17
 `shapes` here was what `exactShapes` is; `layers`, its other name, went in 0.18.
