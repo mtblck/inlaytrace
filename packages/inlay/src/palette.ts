@@ -169,17 +169,25 @@ function apartBlends(rgba: ArrayLike<number>, w: number, reach: number, aside: {
   const n = rgba.length >> 2
   const h = Math.floor(n / w)
   const labs = new Float32Array(n * 3)
-  for (let i = 0; i < n; i++) oklabInto(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2], labs, i * 3)
-  const near = (i: number, lab: Rgb) => hypot3(labs[i * 3] - lab[0], labs[i * 3 + 1] - lab[1], labs[i * 3 + 2] - lab[2]) < minDistance / 2
-  // Each pixel's nearest picked color: a blend's two colors, noisy or not, are each nearest to themselves.
-  const nearest = new Int8Array(n)
   for (let i = 0; i < n; i++) {
+    // Often the pixel before's color again.
+    if (i > 0 && rgba[i * 4] === rgba[i * 4 - 4] && rgba[i * 4 + 1] === rgba[i * 4 - 3] && rgba[i * 4 + 2] === rgba[i * 4 - 2]) labs.copyWithin(i * 3, i * 3 - 3, i * 3)
+    else oklabInto(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2], labs, i * 3)
+  }
+  const near = (i: number, lab: Rgb) => hypot3(labs[i * 3] - lab[0], labs[i * 3 + 1] - lab[1], labs[i * 3 + 2] - lab[2]) < minDistance / 2
+  // Each pixel's nearest picked color: a blend's two colors, noisy or not, are each nearest to themselves. Worked
+  // out when a window asks for it: most pixels are near no color left aside.
+  const nearest = new Int8Array(n).fill(-1)
+  const nearestOf = (i: number) => {
+    if (nearest[i] >= 0) return nearest[i]
     let best = Infinity
+    let at = 0
     for (let k = 0; k < picked.length; k++) {
       const q = picked[k].lab
       const d = hypot3(labs[i * 3] - q[0], labs[i * 3 + 1] - q[1], labs[i * 3 + 2] - q[2])
-      if (d < best) (best = d), (nearest[i] = k)
+      if (d < best) (best = d), (at = k)
     }
+    return (nearest[i] = at)
   }
   const r = 2 * reach
   const out: { lab: Rgb; rgb: Rgb }[] = []
@@ -189,16 +197,20 @@ function apartBlends(rgba: ArrayLike<number>, w: number, reach: number, aside: {
     const pairs = blendPairs(it.rgb, it.lab, picked, minDistance)
     let own = 0
     const beside = new Int32Array(pairs.length)
+    // Read many times over by the windows below, so worked out once for each pixel.
+    const like = new Uint8Array(n)
+    for (let i = 0; i < n; i++) if (near(i, it.lab)) like[i] = 1
+    const seen = new Uint8Array(picked.length)
     for (let y = r; y < h - r; y++)
       for (let x = r; x < w - r; x++) {
         const i = y * w + x
-        if (!near(i, it.lab)) continue
+        if (!like[i]) continue
         own++
-        const seen = new Uint8Array(picked.length)
+        seen.fill(0)
         for (let dy = -r; dy <= r; dy++)
           for (let dx = -r; dx <= r; dx++) {
             const j = i + dy * w + dx
-            if (!near(j, it.lab)) seen[nearest[j]] = 1
+            if (!like[j]) seen[nearestOf(j)] = 1
           }
         pairs.forEach(([a, b], k) => {
           if (seen[a] && seen[b]) beside[k]++
@@ -693,6 +705,26 @@ export function oklab([r, g, b]: Rgb): Rgb {
  * was a good part of its cost. Same arithmetic, so the same numbers.
  */
 export function oklabInto(r: number, g: number, b: number, out: { [i: number]: number }, at: number) {
+  // A pixel's color, not a mix of two: a trace converts the same ones over and over, one pass after another.
+  if ((r & 255) === r && (g & 255) === g && (b & 255) === b) {
+    const key = (r << 16) | (g << 8) | b
+    const slot = (key ^ (key >> 9)) & (LAB_SLOTS - 1)
+    if (LAB_KEYS[slot] !== key) {
+      LAB_KEYS[slot] = key
+      convert(r, g, b, LAB_KEPT, slot * 3)
+    }
+    out[at] = LAB_KEPT[slot * 3]
+    out[at + 1] = LAB_KEPT[slot * 3 + 1]
+    out[at + 2] = LAB_KEPT[slot * 3 + 2]
+  } else convert(r, g, b, out, at)
+}
+
+/** The last color each slot held (-1: none yet) and its OKLab, for `oklabInto`: a fixed 2 MB. */
+const LAB_SLOTS = 1 << 16
+const LAB_KEYS = new Int32Array(LAB_SLOTS).fill(-1)
+const LAB_KEPT = new Float64Array(LAB_SLOTS * 3)
+
+function convert(r: number, g: number, b: number, out: { [i: number]: number }, at: number) {
   const lr = lin(r)
   const lg = lin(g)
   const lb = lin(b)

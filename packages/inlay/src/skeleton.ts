@@ -490,14 +490,12 @@ function thinStart(ink: Uint8Array, w: number, h: number) {
   const member = new Uint8Array(img.length)
   for (const i of edge) member[i] = 1
   // `checked`: the round a pixel was last kept in (plus one) and its neighborhood then, as (round + 1) << 8 | mask.
-  return { W, img, off, edge, member, checked: new Int32Array(img.length), stamp: new Int32Array(img.length), gone: [] as number[], round: 0, quiet: 0 }
+  return { W, img, off, live, edge, member, checked: new Int32Array(img.length), stamp: new Int32Array(img.length), gone: [] as number[], round: 0, quiet: 0 }
 }
 
 /** Every pixel that has been on the frontier and is still ink, in raster order: the frontier as it would be had none rested. */
-function frontier({ img, member }: Thinning) {
-  const out: number[] = []
-  for (let i = 0; i < img.length; i++) if (member[i] && img[i]) out.push(i)
-  return out
+function frontier({ img, live, member }: Thinning) {
+  return live.filter((i) => member[i] && img[i])
 }
 
 function maskAt(img: Uint8Array, off: number[], i: number) {
@@ -507,9 +505,9 @@ function maskAt(img: Uint8Array, off: number[], i: number) {
 }
 
 /** The thinned ink, without its border. */
-function unframe({ img, W }: Thinning, w: number, h: number) {
+function unframe({ img, live, W }: Thinning, w: number, h: number) {
   const out = new Uint8Array(w * h)
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[y * w + x] = img[(y + 1) * W + x + 1]
+  for (const i of live) if (img[i]) out[(((i / W) | 0) - 1) * w + (i % W) - 1] = 1
   return out
 }
 

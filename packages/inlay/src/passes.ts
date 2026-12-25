@@ -232,7 +232,7 @@ const CLEAN: readonly Pass<Trace>[] = [
     needs: "Spurs gone, so a spur isn't joined on.",
     leaves: 'A one-pixel line at a slant joined at its corners, so it is no longer specks for mergeSpecks to erase.',
     // A JPEG's blur leaves a thin line's staircase between two colors, not one: joined there too (`speck`).
-    run: ({ labels, w, h, rgba, drawn, speck, o, exact }) => joinDiagonals(labels, w, h, rgba, drawn, exact ? 0 : speck, o.given ?? rgba),
+    run: ({ labels, w, h, rgba, drawn, speck, o, exact, pieces }) => joinDiagonals(labels, w, h, rgba, drawn, exact ? 0 : speck, o.given ?? rgba, pieces),
     pause: 0.1,
   },
   {
@@ -261,14 +261,14 @@ const CLEAN: readonly Pass<Trace>[] = [
     when: ({ marks, exact, o, photo }) => !!marks && !exact && !photo && !o.pixels,
     needs: 'Specks merged, so what is left that small was kept for standing out.',
     leaves: 'A small patch whose pixels are nearer the shape beside it than the color it was named for, given to that shape.',
-    run: ({ labels, w, h, rgba, colors, drawn, o }) => ownPatches(labels, w, h, o.given ?? rgba, colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null)), o.scale),
+    run: ({ labels, w, h, rgba, colors, drawn, o, pieces }) => ownPatches(labels, w, h, o.given ?? rgba, colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null)), o.scale, pieces),
   },
   {
     name: 'fadedEnds',
     when: ({ marks, exact, o, photo }) => !!marks && !exact && !photo && !o.pixels,
     needs: 'Specks merged, so the pieces of a line\'s pale end are one region.',
     leaves: 'The faded end of a drawn line, named for a mid-tone, in the line\'s color.',
-    run: ({ labels, w, h, rgba, colors, drawn, o }) => fadedEnds(labels, w, h, o.given ?? rgba, colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null)), o.scale),
+    run: ({ labels, w, h, rgba, colors, drawn, o, pieces }) => fadedEnds(labels, w, h, o.given ?? rgba, colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null)), o.scale, pieces),
   },
   {
     name: 'closeInkGaps, then mergeSpecks again',
@@ -318,7 +318,7 @@ const CLEAN: readonly Pass<Trace>[] = [
     when: ({ clean, exact, o }) => clean && !exact && !o.photo,
     needs: 'A JPEG; the clean-up done, so each small region is whole and its neighbor is the fill around it.',
     leaves: 'Two small shapes joined where the thin gap between them faded (keys on a keyboard), or touching only at a corner across it, parted by that gap again.',
-    run: ({ labels, rgba, w, h, colors, drawn, o }) => splitNecks(labels, o.given ?? rgba, w, h, colors, drawn),
+    run: ({ labels, rgba, w, h, colors, drawn, o, pieces }) => splitNecks(labels, o.given ?? rgba, w, h, colors, drawn, pieces),
   },
   {
     name: 'strokesOf',
@@ -432,14 +432,14 @@ const REGIONS: readonly Pass<Trace>[] = [
     when: ({ clean, exact, o }) => clean && !exact && !o.strokes && !o.photo && o.faint !== false,
     needs: 'A JPEG; the thin lines over one color found, so what is left is a line between two.',
     leaves: "A thin line along the seam between two colors (a laptop case's edge on its base), which the clean-up took as dashes, as a region a pixel wide.",
-    run: ({ labels, rgba, w, h, colors, drawn, o, gradientOf }) => seamLines(labels, o.given ?? rgba, w, h, colors, drawn, (l) => gradientOf.has(l)) > 0,
+    run: ({ labels, rgba, w, h, colors, drawn, o, gradientOf, pieces }) => seamLines(labels, o.given ?? rgba, w, h, colors, drawn, (l) => gradientOf.has(l), pieces) > 0,
   },
   {
     name: 'fadedLines',
     when: ({ clean, exact, o }) => clean && !exact && !o.strokes && !o.photo && o.faint !== false,
     needs: 'A JPEG; every thin line found and drawn as a region.',
     leaves: "A thin line's faded stretch, labelled an in-between gray, in the line's own color; the fit reads its true width there.",
-    run: ({ labels, w, h, colors, drawn, gradientOf }) => fadedLines(labels, w, h, colors, drawn, (l) => gradientOf.has(l)) > 0,
+    run: ({ labels, w, h, colors, drawn, gradientOf, pieces }) => fadedLines(labels, w, h, colors, drawn, (l) => gradientOf.has(l), pieces) > 0,
   },
   {
     name: 'hairlinesOf',
@@ -450,7 +450,7 @@ const REGIONS: readonly Pass<Trace>[] = [
     run: (t) => {
       const placed = new Uint8Array(t.w * t.h)
       for (const line of t.thin) for (const i of line.pixels) placed[i] = 1
-      const found = hairlinesOf(t.o.given ?? t.rgba, t.labels, t.w, t.h, t.colors, t.drawn, t.o, (l) => t.gradientOf.has(l), placed, t)
+      const found = hairlinesOf(t.o.given ?? t.rgba, t.labels, t.w, t.h, t.colors, t.drawn, t.o, (l) => t.gradientOf.has(l), placed, t, t.regions)
       t.lines = [...t.lines, ...found]
       for (const line of found) t.tracks.push(...flatten(parsePath(line.d)))
       return found.length > 0

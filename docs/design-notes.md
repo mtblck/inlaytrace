@@ -2962,3 +2962,37 @@ How close the trace is to the image isn't checked: it needs the SVG drawn back
 into pixels (`score:bench` uses resvg, a native module), and the package has
 no renderer; writing one for its paths, strokes and gradients is a project of
 its own.
+
+**JPEG speed (Dec 2026, #437, #438, #439, #440).** Between 0.19.0 and 0.20.1 a
+JPEG trace doubled in time: each clean-up pass 0.20.0 added was fast enough
+alone, and nothing added them up. Measured on four JPEGs at 1000 px (Node 22,
+fastest of two runs turn about, ms):
+
+| Image | 0.19.0 | 0.20.1 | Now |
+| --- | --- | --- | --- |
+| Mascot, Logo | 2,650 | 6,292 | 2,840 |
+| Icons, Logo | 1,954 | 4,192 | 2,108 |
+| Still life, Illustration | 4,174 | 9,373 | 5,077 |
+| Badge, Logo | 2,256 | 5,912 | 2,854 |
+
+Every SVG is byte for byte what it was, on 214 traces (JPEGs in two presets, at
+2× too, and every fixture in every preset, as PNG and as JPEG).
+
+What changed. `hairlinesOf` ran twice, once only to ask how much of the line
+work swells; now each color is measured once, and again only where a line
+already drawn crosses it. Passes that flooded the regions themselves read them
+from the `RegionMap`, which also keeps each region's outline length, and
+`components` joins runs of pixels instead of single ones (an image has far
+fewer). The noise smoothing skips a window of one color, and has a loop with
+nothing to test for the pixels away from the border, transparency and thin
+lines. `oklabInto` remembers the colors it converted last. The rest is pixels
+inside a fill skipped early, and no arrays made per pixel.
+
+It is still 10 to 25% over 0.19.0. That is the new passes' own work (hairlines,
+tapers, necks, seams, faded ends), which the traces are better for; what each
+earns is a question for switching them off one at a time (#451).
+`scripts/speed-check.mjs` now times every pull request that touches the tracer.
+
+Tried and dropped: skipping, in the second and third smoothing pass, windows
+the last pass left as they were. Rounding keeps moving a level here and there,
+so it skipped only 1% more pixels.

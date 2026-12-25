@@ -16,7 +16,7 @@
  *     as closely as a found thin line (see `slimRegions` in fitting.ts).
  */
 import { hexToRgb, type Rgb } from './palette'
-import { components } from './regions'
+import { RegionMap } from './regions'
 import type { Pt } from './path'
 
 /** The sides of a profile are flat when each of their pixels is within this (per channel) of their mean: a JPEG's. */
@@ -46,7 +46,7 @@ const SEAM_LONG = 20
 /** …and its pixels at most this many per pixel of its length: about one wide. */
 const SEAM_WIDE = 1.6
 
-export function seamLines(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], skip?: (label: number) => boolean): number {
+export function seamLines(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], skip?: (label: number) => boolean, regions = new RegionMap(labels, w, h, () => true)): number {
   const n = w * h
   const rgb: (Rgb | null)[] = colors.map((c, l) => (c && drawn[l] && !skip?.(l) ? hexToRgb(c) : null))
   // Each pixel's best: the color it is a seam's line in, and how strongly.
@@ -78,7 +78,7 @@ export function seamLines(labels: Int32Array, rgba: ArrayLike<number>, w: number
   for (let i = 0; i < n; i++) {
     const x = i % w
     const y = (i - x) / w
-    for (const d of [1, w]) {
+    for (let d = 1; d; d = d === 1 && w > 1 ? w : 0) {
       const pos = d === 1 ? x : y
       const size = d === 1 ? w : h
       if (pos < 3 || pos + 3 >= size) continue
@@ -128,7 +128,7 @@ export function seamLines(labels: Int32Array, rgba: ArrayLike<number>, w: number
       }
     }
   }
-  const pieces = components(labels, w, h, () => true)
+  const pieces = regions.get()
   // The pixels in pieces, near pixels together (SEAM_GAP), each with the gaps between its pixels filled.
   const seen = new Uint8Array(n)
   type Piece = { px: number[]; fill: number[]; c: Pt; dir: Pt; lo: number; hi: number }

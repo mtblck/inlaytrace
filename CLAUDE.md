@@ -10,6 +10,7 @@ One npm workspace: run every command from the repo root.
 ## Commands
 
 `npm test` · `npm run build` · `npm run preview` then `npm run verify [url] [--only desktop,editor,guide,phone,site]` · `npm run score` · `npm run score:bench` (PerfectVector's public benchmark, counted their way; needs the network once) · `npm run score:detail` (fine detail: thin-structure match on that benchmark, and the 224-feature card; flags in its header) ·
+`node scripts/speed-check.mjs <base dist> <head dist>` (tracing time and whether SVGs changed; CI runs it on tracer PRs, `slower-ok` label accepts a slowdown) ·
 `npm run site:dev` · `npm run site:assets` after any tracer change (landing-page numbers)
 (real-browser E2E; `CHROME_PATH=/opt/pw-browsers/chromium`
 in Claude's cloud sandbox, where the Playwright CDN is blocked).

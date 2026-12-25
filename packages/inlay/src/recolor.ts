@@ -214,7 +214,7 @@ export function* ownShadeSteps(labels: Int32Array, rgba: ArrayLike<number>, w: n
       thin[c * 3 + 2] += b
       thins[c]++
       let deep = x >= OWN_DEEP && y >= OWN_DEEP && x < w - OWN_DEEP && y < h - OWN_DEEP
-      for (let dy = -OWN_DEEP; deep && dy <= OWN_DEEP; dy++) for (let dx = -OWN_DEEP; dx <= OWN_DEEP; dx++) if (comp[i + dy * w + dx] !== c) deep = false
+      for (let dy = -OWN_DEEP; deep && dy <= OWN_DEEP; dy++) for (let dx = -OWN_DEEP; deep && dx <= OWN_DEEP; dx++) if (comp[i + dy * w + dx] !== c) deep = false
       if (!deep) continue
       sum[c * 3] += r
       sum[c * 3 + 1] += g
