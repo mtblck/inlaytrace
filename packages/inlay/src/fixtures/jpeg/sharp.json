@@ -1,0 +1,42 @@
+{
+  "411.jpg": {
+    "width": 37,
+    "height": 29,
+    "sha256": "bddd69dc1fee7e4d0172f709d59844188d7f59a1dd450131f25c98893fbd0e3a"
+  },
+  "420-progressive-restart.jpg": {
+    "width": 37,
+    "height": 29,
+    "sha256": "bddd69dc1fee7e4d0172f709d59844188d7f59a1dd450131f25c98893fbd0e3a"
+  },
+  "420-restart.jpg": {
+    "width": 37,
+    "height": 29,
+    "sha256": "bddd69dc1fee7e4d0172f709d59844188d7f59a1dd450131f25c98893fbd0e3a"
+  },
+  "422-turned.jpg": {
+    "width": 37,
+    "height": 29,
+    "sha256": "28f59abb0643b7ce3aaf0ee4c9262afab7128536dea7fd1a9e2d23b70d4ec724"
+  },
+  "444-progressive.jpg": {
+    "width": 37,
+    "height": 29,
+    "sha256": "278617c9f63d3e73540e88f6acef4b47ffa9f86fb9e6375a71a9cb69d69cbc9a"
+  },
+  "gray.jpg": {
+    "width": 37,
+    "height": 29,
+    "sha256": "6c4277d36bd250009a6da615ecb5819fe3e18f9a3613d301b336fad130116cb3"
+  },
+  "rgb.jpg": {
+    "width": 37,
+    "height": 29,
+    "sha256": "611a3dd2d74e34867bb5bdc1350b4e8e65cb412e093c401a2569e0b853579607"
+  },
+  "rocket.jpg": {
+    "width": 640,
+    "height": 427,
+    "sha256": "a8367c2b5c10eb20012316d4bed4d6335d74c4544edbf4c11d939151a9cd3756"
+  }
+}
