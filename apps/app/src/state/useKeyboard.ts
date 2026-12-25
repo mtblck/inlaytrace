@@ -3,7 +3,6 @@ import { useEffect, useRef } from 'react'
 import { addOp, BRUSH_MAX, BRUSH_MIN } from '../lib/cleanup'
 import type { CleanTool } from '../components/CleanUp'
 import { allRefs } from '../lib/transform'
-
 import type { Workspace } from './useWorkspace'
 
 /** Clean up's tool keys. */

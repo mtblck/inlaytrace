@@ -2,7 +2,6 @@
 import { marginLabel, STICKER_SHAPES } from '../../lib/sticker'
 import { StickerPanel } from '../Sticker'
 import { Row } from '../Rows'
-
 import type { Doc } from '../../lib/doc'
 import type { Workspace } from '../../state/useWorkspace'
 

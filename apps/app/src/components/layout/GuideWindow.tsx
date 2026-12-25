@@ -7,7 +7,6 @@ import { marginLabel } from '../../lib/sticker'
 import { Guide } from '../Guide'
 import { bestSettings, setGuideSkipped } from '../../lib/guide'
 import { fontsUsed, STAGE } from '../Controls'
-
 import type { Workspace } from '../../state/useWorkspace'
 
 export function GuideWindow(w: Workspace) {

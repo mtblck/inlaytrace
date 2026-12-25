@@ -2,7 +2,6 @@
 import { useRef } from 'react'
 import { CLEAN_TOOLS, EDIT_TOOLS, ToolRail, VIEW_TOOLS } from '../Workspace'
 import { FillSwatch } from '../Studio'
-
 import type { Workspace } from '../../state/useWorkspace'
 
 export function ModeRail(w: Workspace) {

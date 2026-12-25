@@ -8,7 +8,6 @@ import { VIEW_TOOLS } from '../Workspace'
 import { Num, ToolFields } from '../ToolBar'
 import { IconButton } from '../IconButton'
 import { CLEAN_HINT, EDIT_HINT } from '../../lib/hints'
-
 import type { Workspace } from '../../state/useWorkspace'
 
 /** Align, as the context bar's icons: a line for the edge or center, and two bars against it. */

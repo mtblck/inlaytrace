@@ -3,7 +3,6 @@ import { canMerge } from '../../engine/presets'
 import { normalizeHex } from '../../lib/svg'
 import { NO_INKS, recolorInk, removeInk, restoreInk } from '../../lib/doc'
 import { Inks } from '../Inks'
-
 import type { Workspace } from '../../state/useWorkspace'
 
 export function ColorsSection(w: Workspace) {

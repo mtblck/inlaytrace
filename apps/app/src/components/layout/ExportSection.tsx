@@ -2,7 +2,6 @@
 import { ExportOptions } from '../ExportOptions'
 import { Row } from '../Rows'
 import { MAX_PNG_PIXELS } from '../../lib/save'
-
 import type { Workspace } from '../../state/useWorkspace'
 
 export function ExportSection(w: Workspace) {

@@ -1,6 +1,5 @@
 /** The image: its name (click to rename), size, Replace and Start over. In the header's menu on a wide screen, at the top of a phone's panel. */
 import { FileName } from '../FileName'
-
 import type { Workspace } from '../../state/useWorkspace'
 
 export function FileBlock(w: Workspace) {

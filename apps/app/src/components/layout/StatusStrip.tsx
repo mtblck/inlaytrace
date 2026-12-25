@@ -4,7 +4,6 @@ import { SHIFT } from '../Shortcuts'
 import { IconButton, RulerIcon } from '../IconButton'
 import { OverlayToggles } from '../OverlayToggles'
 import { ZoomControl } from '../ZoomControl'
-
 import { PhoneDownload } from './PhoneDownload'
 import { CompareViews } from './CompareViews'
 import { StatusLine } from './StatusLine'

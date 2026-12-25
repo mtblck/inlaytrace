@@ -1,7 +1,6 @@
 /** The app's page: what fills it is in components/layout/, and what it does in state/. */
 import { ACCEPTED } from './lib/image'
 import { ShortcutsDialog } from './components/Shortcuts'
-
 import { PhoneDock } from './components/layout/PhoneDock'
 import { Header } from './components/layout/Header'
 import { ExportWindow } from './components/layout/ExportWindow'

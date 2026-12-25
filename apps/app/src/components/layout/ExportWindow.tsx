@@ -1,7 +1,6 @@
 /** The export dialog, on a wide screen with a trace open. */
 import { ExportDialog } from '../Studio'
 import { MAX_PNG_PIXELS } from '../../lib/save'
-
 import type { Workspace } from '../../state/useWorkspace'
 
 export function ExportWindow(w: Workspace) {

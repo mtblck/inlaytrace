@@ -8,7 +8,6 @@ import { Canvas } from '../Canvas'
 import { ToolBar } from '../ToolBar'
 import { convert } from '../../lib/vectorExport'
 import { BusyLabel, BusyPill } from '../Tracing'
-
 import { PANEL_W } from './SidePanel'
 import type { Workspace } from '../../state/useWorkspace'
 

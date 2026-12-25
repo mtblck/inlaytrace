@@ -2,7 +2,6 @@
 import { BatchDialog } from '../Batch'
 import { track } from '../../lib/track'
 import { save } from '../../lib/save'
-
 import type { Workspace } from '../../state/useWorkspace'
 
 export function BatchWindow(w: Workspace) {

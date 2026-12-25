@@ -4,7 +4,6 @@ import { formatBytes } from '../../lib/svg'
 import { PanelRail, type PanelItem } from '../Studio'
 import { RowsProvider } from '../Rows'
 import { OverlayToggles } from '../OverlayToggles'
-
 import { PhoneDownload } from './PhoneDownload'
 import { FileBlock } from './FileBlock'
 import { StatusLine } from './StatusLine'

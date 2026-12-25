@@ -6,7 +6,6 @@ import { MoreMenu } from '../Dock'
 import { IconButton, KeyboardIcon, MoonIcon, RedoIcon, SunIcon, UndoIcon } from '../IconButton'
 import { Support, SUPPORT_URL } from '../Support'
 import { COMPARE_HINT, MODE_HINT, VIEWS } from '../../lib/hints'
-
 import { FileBlock } from './FileBlock'
 import { ContextBar } from './ContextBar'
 import { EditedDot } from './EditedDot'

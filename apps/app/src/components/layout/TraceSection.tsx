@@ -4,7 +4,6 @@ import { OWN_COLORS } from '../../lib/colors'
 import { canTraceFiner, UPSCALE_BELOW } from '../../lib/image'
 import { Controls } from '../Controls'
 import { SvgOpened } from '../SvgOpened'
-
 import type { Workspace } from '../../state/useWorkspace'
 
 export function TraceSection(w: Workspace) {

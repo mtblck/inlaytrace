@@ -4,7 +4,6 @@ import { GradientFields } from '../Gradient'
 import { BucketFields, ShapesList, StyleFields } from '../Shapes'
 import { nodeCount } from '../../lib/pathdata'
 import { EditPanel } from '../EditPanel'
-
 import { ColorsSection } from './ColorsSection'
 import type { Workspace } from '../../state/useWorkspace'
 import { DRAW_COLOUR } from '../../lib/colors'

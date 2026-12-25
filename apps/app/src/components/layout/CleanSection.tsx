@@ -2,7 +2,6 @@
 import { lazy, Suspense } from 'react'
 import type { Source } from '../../lib/image'
 import { save } from '../../lib/save'
-
 import type { Workspace } from '../../state/useWorkspace'
 
 const CleanPanel = lazy(() => import('../CleanUp').then((m) => ({ default: m.CleanPanel })))

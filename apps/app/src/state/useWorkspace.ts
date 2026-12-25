@@ -6,17 +6,14 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { settingsFor, type PresetId, type Settings } from '../engine/presets'
-import { addColors, OWN_COLORS } from '../lib/colors'
 import type { OutsideChoice } from '../lib/svgImport'
-import { colourAt, manyColored, type Source } from '../lib/image'
-import { normalizeHex, statsOf } from '../lib/svg'
-import { buildSvg, docFromTrace, docOf, hasStrokes, inksOf, recolorInk, visiblePaths } from '../lib/doc'
+import { manyColored, type Source } from '../lib/image'
+import { statsOf } from '../lib/svg'
+import { buildSvg, docFromTrace, docOf, hasStrokes, inksOf, visiblePaths } from '../lib/doc'
 import { centreAxis, type Axis } from '../lib/mirror'
 import { SNAP_DEFAULT, type SnapSettings } from '../lib/snap'
-import { addOp, BRUSH_DEFAULT, FILL_DEFAULT, MAX_OPS, type BrushSettings, type CleanupOp, type FillSettings } from '../lib/cleanup'
-import type { CleanFocus, CleanTool, CropDraft } from '../components/CleanUp'
+import type { CleanupOp } from '../lib/cleanup'
 import { loadPaper } from '../lib/paper'
-import type { Pt } from '../lib/pathdata'
 import { usePersisted } from '../lib/persisted'
 import type { Guide as RulerGuide } from '../lib/rulers'
 import type { Zoom } from '../lib/zoom'
@@ -26,9 +23,8 @@ import type { Overlays, Tool, ViewMode } from '../components/Canvas'
 import { CLEAN_TOOLS, EDIT_TOOLS, useWide, type ViewTool, type WorkMode } from '../components/Workspace'
 import type { RulerUnit } from '../components/Studio'
 import type { ExportSize } from '../lib/vectorExport'
-import { guideSkipped, kindOf, lookFor, openingSettings, withLook } from '../lib/guide'
+import { kindOf, lookFor, openingSettings, withLook } from '../lib/guide'
 import { useTraceLine } from '../lib/traceLines'
-import { findUse } from '../lib/uses'
 import { STAGE } from '../components/Controls'
 import { save } from '../lib/save'
 import { useTheme } from '../lib/theme'
@@ -40,8 +36,11 @@ import { useShapeEdits } from './editing/useShapeEdits'
 import { useExports } from './useExports'
 import { useSavedSession, useSession, type OnOpened } from './useSession'
 import { useSizeSearch } from './useSizeSearch'
-
 import { DRAW_COLOUR } from '../lib/colors'
+import { useCleanUp } from './useCleanUp'
+import { useDragOver } from './useDragOver'
+import { useEntry } from './useEntry'
+import { useEyedropper, usePicking } from './useEyedropper'
 
 /** The parts of Trace's panel a phone shows one at a time (the dock's buttons). */
 export type PhoneView = 'image' | 'type' | 'tune' | 'export'
@@ -88,40 +87,8 @@ export function useWorkspace() {
     setMode('vector')
   }, [])
   const [tool, setTool] = useState<Tool>('select')
-  /** Opened as the SVG editor (/app/?mode=edit, from the site's /svg-editor/ page): the empty screen asks for an SVG, and the first file opens in Edit mode. */
-  const [editEntry] = useState(() => typeof location !== 'undefined' && new URLSearchParams(location.search).get('mode') === 'edit')
-  const editFirst = useRef(editEntry)
-  /**
-   * The guided trace (components/Guide.tsx): opened by the landing page's links
-   * (/app/?guide) unless you asked not to be guided, or by Guide me. Never for
-   * the SVG editor link.
-   */
-  /**
-   * The job a use-case page sent you for (/app/?guide=cricut, lib/uses.ts): the guide starts set up
-   * for it. Those links open the guide even if you asked not to be guided: it's what they're for.
-   */
-  const [useCase, setUseCase] = useState(() => (typeof location !== 'undefined' && !editEntry ? findUse(new URLSearchParams(location.search).get('guide')) : null))
-  const [guideOpen, setGuideOpen] = useState(() => typeof location !== 'undefined' && new URLSearchParams(location.search).has('guide') && !editEntry && (!!useCase || !guideSkipped()))
-  const [skipGuide, setSkipGuide] = useState(guideSkipped)
-  // ?guide has done its job once read: a reload brings back the work, not the guide.
-  useEffect(() => {
-    // Arrived from a use-case page (or its link): counted once per page load, by name only, not the job.
-    if (useCase) track('use_guide', 'arrival')
-    const url = new URL(location.href)
-    if (!url.searchParams.has('guide')) return
-    url.searchParams.delete('guide')
-    window.history.replaceState(window.history.state, '', url)
-  }, [])
-  /**
-   * Once a file has opened, ?mode=edit has done its job: drop it from the URL,
-   * so a reload restores the work like any other session instead of starting empty.
-   */
-  const consumeEditEntry = () => {
-    editFirst.current = false
-    const url = new URL(location.href)
-    url.searchParams.delete('mode')
-    window.history.replaceState(window.history.state, '', url)
-  }
+  const entry = useEntry()
+  const { editEntry, editFirst, consumeEditEntry, useCase, guideOpen, setGuideOpen,  } = entry
   /** The workspace's mode (components/Workspace.tsx): Trace sets up the trace, Edit fixes its shapes. */
   const [workMode, setWorkMode] = useState<WorkMode>('trace')
   /** The rail's open row in each mode (components/Rows.tsx), kept in this browser. */
@@ -148,23 +115,7 @@ export function useWorkspace() {
     return () => clearTimeout(t)
   }, [dockNote])
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
-  /** The eyedropper is armed for an ink (its traced hex) or the background. */
-  const [picking, setPicking] = useState<{ target: string } | null>(null)
-  // When the eyedropper is put away (a pick, Esc, Cancel), the canvas's
-  // keyboard target unmounts and focus would fall to the page: hand it back to
-  // whatever armed the eyedropper (#223).
-  const pickOpener = useRef<HTMLElement | null>(null)
-  const armed = !!picking
-  useEffect(() => {
-    if (armed) {
-      pickOpener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
-      return
-    }
-    const opener = pickOpener.current
-    pickOpener.current = null
-    const active = document.activeElement
-    if (opener?.isConnected && (!active || active === document.body)) opener.focus()
-  }, [armed])
+  const [picking, setPicking] = usePicking()
   const [axis, setAxis] = useState<Axis | null>(null)
   /** Whether the user has moved the axis since this image opened; until then a detected one replaces it. */
   const axisTouched = useRef(false)
@@ -180,24 +131,7 @@ export function useWorkspace() {
   /** Screen px per original px, or null to fit; see lib/zoom. */
   const [zoom, setZoom] = useState<Zoom>(null)
   const [fitScale, setFitScale] = useState(1)
-  const [dragOver, setDragOver] = useState(false)
-  // The drop outline goes on Escape, a click or a plain mouse move (the drag ended somewhere we never heard about,
-  // such as a file dragged in and back out of the window, or dropped on another app).
-  useEffect(() => {
-    if (!dragOver) return
-    const clear = () => setDragOver(false)
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && clear()
-    window.addEventListener('keydown', key)
-    window.addEventListener('pointerdown', clear)
-    window.addEventListener('pointermove', clear)
-    window.addEventListener('blur', clear)
-    return () => {
-      window.removeEventListener('keydown', key)
-      window.removeEventListener('pointerdown', clear)
-      window.removeEventListener('pointermove', clear)
-      window.removeEventListener('blur', clear)
-    }
-  }, [dragOver])
+  const [dragOver, setDragOver] = useDragOver()
   /**
    * The export width and unit, or null for the drawing's own size. The height
    * always follows the drawing's current proportions, so a re-trace at a
@@ -232,8 +166,7 @@ export function useWorkspace() {
     // An SVG sized in inches or mm exports at that size, as it was.
     setExportSize(next.svg?.size ?? null)
     setPicking(null)
-    setSelectedIds([])
-    setSelectedNodes([])
+    selection.clear()
     setAxis(null)
     cancelSize()
     axisTouched.current = false
@@ -300,8 +233,7 @@ export function useWorkspace() {
       run: () =>
         void session.clear(() => {
           resetTrace()
-          setSelectedIds([])
-          setSelectedNodes([])
+          selection.clear()
           setSettings(keepOwnColors)
           ownLook.current = false
           setExportSize(null)
@@ -365,55 +297,8 @@ export function useWorkspace() {
   const cleanable = !!source && !source.svg
   /** The list differs from the one traced: leaving Clean up re-traces. Compared by content, so undoing back to it counts as no change. */
   const cleanupPending = pipeline.cleanupStale
-  const [cleanTool, setCleanTool] = useState<CleanTool>('crop')
-  const [cropDraft, setCropDraft] = useState<CropDraft | null>(null)
-  const [showOriginal, setShowOriginal] = useState(false)
-  const [brush, setBrush] = useState<BrushSettings>(BRUSH_DEFAULT)
-  /** The next click on the image picks the brush colour. */
-  const [cleanPick, setCleanPick] = useState(false)
-  const [fillSettings, setFillSettings] = useState<FillSettings>(FILL_DEFAULT)
-  /** The magic wand's clicks (x, y, … in fractions of the cleaned image), or null with nothing selected. */
-  const [wand, setWand] = useState<number[] | null>(null)
-  /** Fix in image (#208): the shapes Clean up opened on, zoomed to and highlighted. */
-  const [cleanFocus, setCleanFocus] = useState<CleanFocus | null>(null)
-  const chooseCleanTool = (t: CleanTool) => {
-    setCleanTool(t)
-    openRow('clean', 'tool')
-    setCropDraft(null)
-    setCleanPick(false)
-    setWand(null)
-  }
-  const cleanSeq = useRef(0)
-  /**
-   * Change the list. The first change made over shape edits asks first, and
-   * clears them in the same step, so one Undo brings back both the edits and
-   * the image they were drawn on.
-   */
-  const editCleanup = (next: CleanupOp[], key?: string) => {
-    if (next.length > MAX_OPS && next.length > cleanup.length) return setLoadError(`Clean up keeps up to ${MAX_OPS} changes. Undo all clean-up, or download the cleaned PNG and open that to carry on.`)
-    const k = key ?? `cleanup-${++cleanSeq.current}`
-    if (!detached) return commit((e) => ({ ...e, cleanup: next }), k)
-    guard('Cleaning up the image re-traces it, which replaces your shape edits. Undo brings them back.', 'Discard edits and clean up', () => {
-      commit((e) => ({ ...e, cleanup: next, doc: null }))
-      setSelectedIds([])
-      setSelectedNodes([])
-    })
-  }
-  // A crop box is drawn on the image as it is: any other change to it (a turn, an undo) puts the box away.
-  // Keep and Remove go with Remove the background.
-  useEffect(() => {
-    if (!settings.removeBackground && (cleanTool === 'keep' || cleanTool === 'remove')) setCleanTool('brush')
-  }, [settings.removeBackground, cleanTool])
-  // So is the wand's selection: it was found in pixels that have changed.
-  useEffect(() => {
-    setCropDraft(null)
-    setWand(null)
-  }, [cleanup])
-  const applyCrop = () => {
-    if (!cropDraft) return
-    editCleanup(addOp(cleanup, { kind: 'crop', ...cropDraft }))
-    setCropDraft(null)
-  }
+  const cleanUp = useCleanUp({ session, cleanup, settings, guard, clearSelection: () => selection.clear(), onTool: () => openRow('clean', 'tool') })
+  const { setCropDraft, setShowOriginal, setCleanFocus,  } = cleanUp
 
   // The trace as a document. New ids per trace, so a selection never points
   // into a stale trace.
@@ -467,12 +352,13 @@ export function useWorkspace() {
     startEditing()
   }, [startEditing])
   const selection = useSelection({ doc, shown, edits, tool, onEdit: enterEdit })
-  const { hiddenSet, lockedSet, drawn, selectable, editing, editingSubs, selectIds, selectNodes, selectedPaths, selectedSet, selectedShown, selectionBox, onMarquee, selectedIds, setSelectedIds, selectedNodes, setSelectedNodes, nodeNote, select } = selection
+  const { selectionBox, selectedIds, setSelectedIds, setSelectedNodes,  } = selection
   useEffect(() => setDockNote(null), [selectedIds, workMode])
   const shapes = useShapeEdits({ doc, traced, edits, commit, tool, selection })
-  const { editInks, editDoc, onDragNode, onTransform, setBox, boxDone, onAddNode, nodeOp, simplifySelection, rotateSelection, nodesOfSelection, simplifyPreview, flagShapes, styleSelection, groupSelection, ungroupSelection, breakable, breakApartSelection, arrangeSelection, alignSelection, distributeSelection, groupObjects, deleteSelection, nudge, shareEdges, setShareEdges, objectsNote } = shapes
-  const { selectionGradient, changeGradient, gradientProps, gradientSeq, gradientLine } = useGradientEdits(edits, selection, editDoc)
-  const { combineSelection, onDrawn, onErase, onKnife, shownInks, fillAt, mirror, fillColour, setFillColour, shape, setShape, drawStroke, setDrawStroke, penCommand, setPenCommand, penNodes, setPenNodes, eraserWidth, setEraserWidth, cutError, setCutError, cutNote, cutting, fillError, setFillError, filling, mirroring, mirrorError } = usePaperTools({ doc, edits, inks, axis, setTool, onEdit: enterEdit, selection, editDoc })
+  const { editInks, editDoc,  } = shapes
+  const gradients = useGradientEdits(edits, selection, editDoc)
+  const paper = usePaperTools({ doc, edits, inks, axis, setTool, onEdit: enterEdit, selection, editDoc })
+  const { setFillColour, setCutError, setFillError,  } = paper
   const enterNodes = useCallback(
     (id: string) => {
       setSelectedIds([id])
@@ -513,8 +399,7 @@ export function useWorkspace() {
     // Leaving Edit puts its tools away: no hidden selection for Delete or the
     // arrows to act on, and no Nodes or Mirror on a canvas without a rail.
     setTool('select')
-    setSelectedIds([])
-    setSelectedNodes([])
+    selection.clear()
     setPicking(null)
   }
   const chooseTool = useCallback((t: Tool) => {
@@ -596,8 +481,7 @@ export function useWorkspace() {
     guard('Changing a trace setting re-traces the image and replaces your shape edits. Undo brings them back.', 'Discard edits and re-trace', () => {
       if (detached) {
         commit((e) => ({ ...e, doc: null }))
-        setSelectedIds([])
-        setSelectedNodes([])
+        selection.clear()
       }
       setSettings(next)
       setPicking(null)
@@ -614,21 +498,20 @@ export function useWorkspace() {
     changeSettings({ ...settings, colors, speckle, smoothing })
   }
 
+  /** An opened SVG, traced as an image instead (the drawing of it), after asking if shapes are edited. */
+  const traceInstead = () =>
+    guard('Tracing the SVG as an image replaces its shapes and your edits to them.', 'Trace it as an image', () => {
+      if (detached) commit((e) => ({ ...e, doc: null }))
+      selection.clear()
+      session.dropShapes()
+      setWorkMode('trace')
+    })
+
   /**
    * Fold one traced colour into another. It's a trace setting, so it re-traces
    * (asking first if shapes are edited), and the shared edge disappears; Unmerge
    * in the colour list takes it back.
    */
-  /** An opened SVG, traced as an image instead (the drawing of it), after asking if shapes are edited. */
-  const traceInstead = () =>
-    guard('Tracing the SVG as an image replaces its shapes and your edits to them.', 'Trace it as an image', () => {
-      if (detached) commit((e) => ({ ...e, doc: null }))
-      setSelectedIds([])
-      setSelectedNodes([])
-      session.dropShapes()
-      setWorkMode('trace')
-    })
-
   const mergeInk = (from: string, into: string) => changeSettings({ ...settings, merge: { ...settings.merge, [from]: into } })
   const unmergeInk = (from: string) => {
     const merge = { ...settings.merge }
@@ -636,46 +519,7 @@ export function useWorkspace() {
     changeSettings({ ...settings, merge })
   }
 
-  // ---- Eyedropper -------------------------------------------------------------
-  /** A picked colour lands on its target as one undo step. */
-  const applyPicked = (target: string, hex: string) => {
-    const v = normalizeHex(hex)
-    if (!v) return
-    if (target === 'background') commit((e) => ({ ...e, background: v }))
-    else if (target === DRAW_COLOUR) setFillColour(v)
-    else if (target === OWN_COLORS) {
-      // The screen picker resolves later: build on the settings as they are then.
-      const now = settingsRef.current
-      const ownColors = addColors(now.ownColors, [v])
-      if (ownColors.length !== now.ownColors.length) changeSettings({ ...now, ownColors })
-    }
-    else editInks((i) => recolorInk(i, target, v))
-  }
-  const onPick = (at: Pt) => {
-    if (!picking || !source || !doc) return
-    // An ink that a re-trace took away has nothing to recolour.
-    if (picking.target !== 'background' && picking.target !== OWN_COLORS && picking.target !== DRAW_COLOUR && !inks.some((i) => i.hex === picking.target)) return setPicking(null)
-    const hex = colourAt(traceSource ?? base ?? source, at.x / doc.width, at.y / doc.height)
-    // A transparent pixel has no colour: stay armed for another click.
-    if (!hex) return
-    applyPicked(picking.target, hex)
-    // The Eyedropper tool stays in hand, as in most drawing programs; a one-off pick (a row's pipette) is done.
-    if (!(viewPicking && picking.target === DRAW_COLOUR)) setPicking(null)
-  }
-  type EyeDropperCtor = new () => { open: () => Promise<{ sRGBHex: string }> }
-  const screenDropper = typeof window !== 'undefined' ? (window as unknown as { EyeDropper?: EyeDropperCtor }).EyeDropper : undefined
-  /** Chromium's EyeDropper: any pixel on screen. Cancelled (Esc) leaves things as they were. */
-  const pickFromScreen = async () => {
-    if (!picking || !screenDropper) return
-    const target = picking.target
-    setPicking(null)
-    try {
-      const { sRGBHex } = await new screenDropper().open()
-      applyPicked(target, sRGBHex)
-    } catch {
-      /* cancelled */
-    }
-  }
+  const eyedropper = useEyedropper({ session, doc, inks, image: traceSource ?? base ?? source, picking, setPicking, keep: viewPicking, settingsRef, changeSettings, setFillColour, editInks })
 
   const many = useMemo(() => (source ? manyColored(source) : null), [source])
   // Only for an image that opened in a look you had picked for another: a photo is pointed to Poster from any other look, a drawing in many colors to Illustration from Logo.
@@ -728,243 +572,23 @@ export function useWorkspace() {
   }
 
   return {
-    sizeSearch,
-    cancelSize,
-    recolorSeq,
-    backgroundSeq,
-    viewChosen,
-    startEditing,
-    openRow,
-    aside,
-    canvasColumn,
-    fileInput,
-    session,
-    historyStep,
-    cleanup,
-    tracedCleanup,
-    pipeline,
-    startOver,
-    detached,
-    chooseOutside,
-    open,
-    openSample,
-    sampleOpen,
-    cleanable,
-    cleanupPending,
-    chooseCleanTool,
-    editCleanup,
-    applyCrop,
-    traced,
-    doc,
-    shown,
-    size,
-    stickerSettings,
-    artIds,
-    svg,
-    stickerInks,
-    inks,
-    strokes,
-    lineTrace,
-    selection,
-    shapes,
-    enterNodes,
-    moveAxis,
-    fixInImage,
-    chooseMode,
-    chooseTool,
-    wide,
-    viewMode,
-    viewPicking,
-    chooseViewTool,
-    traceLine,
-    busy,
-    firstTrace,
-    stats,
-    plainSvg,
-    exports,
-    downloadCleanPng,
-    cutOverlaps,
-    changeSettings,
-    findSize,
-    applySize,
-    traceInstead,
-    mergeInk,
-    unmergeInk,
-    onPick,
-    screenDropper,
-    pickFromScreen,
-    suggest,
-    choosePreset,
-    pickLook,
-    docked,
-    showPhone,
-    reveal,
-    editTools,
-    cleanTools,
-    rulersOn,
-    studio,
-    modes,
-    panelShown,
-    pickPanel,
-    batch,
-    setBatch,
-    settings,
-    presetPicked,
-    guessed,
-    tool,
-    setTool,
-    editEntry,
-    useCase,
-    setUseCase,
-    guideOpen,
-    setGuideOpen,
-    skipGuide,
-    setSkipGuide,
-    workMode,
-    setWorkMode,
-    openRows,
-    panel,
-    setPanel,
-    exportOpen,
-    setExportOpen,
-    viewTool,
-    phoneView,
-    dockNote,
-    setDockNote,
-    panelDown,
-    setPanelDown,
-    shortcutsOpen,
-    setShortcutsOpen,
-    picking,
-    setPicking,
-    axis,
-    pending,
-    setPending,
-    overlays,
-    setOverlays,
-    mode,
-    setMode,
-    zoom,
-    setZoom,
-    fitScale,
-    setFitScale,
-    dragOver,
-    setDragOver,
-    exportSize,
-    setExportSize,
-    rulerPref,
-    setRulerPref,
-    guides,
-    setGuides,
-    cleanTool,
-    cropDraft,
-    setCropDraft,
-    showOriginal,
-    setShowOriginal,
-    brush,
-    setBrush,
-    cleanPick,
-    setCleanPick,
-    fillSettings,
-    setFillSettings,
-    wand,
-    setWand,
-    cleanFocus,
-    snapping,
-    setSnapping,
-    source,
-    edits,
-    commit,
-    fileBase,
-    base,
-    trace,
-    traceSource,
-    status,
-    prep,
-    sticker,
-    side,
-    stickerBusy,
-    stickerError,
-    hiddenSet,
-    lockedSet,
-    drawn,
-    selectable,
-    editing,
-    editingSubs,
-    selectIds,
-    selectNodes,
-    selectedPaths,
-    selectedSet,
-    selectedShown,
-    selectionBox,
-    onMarquee,
-    selectedIds,
-    setSelectedIds,
-    selectedNodes,
-    setSelectedNodes,
-    nodeNote,
-    select,
-    editInks,
-    editDoc,
-    onDragNode,
-    onTransform,
-    setBox,
-    boxDone,
-    onAddNode,
-    nodeOp,
-    simplifySelection,
-    rotateSelection,
-    nodesOfSelection,
-    simplifyPreview,
-    flagShapes,
-    styleSelection,
-    groupSelection,
-    ungroupSelection,
-    breakable,
-    breakApartSelection,
-    arrangeSelection,
-    alignSelection,
-    distributeSelection,
-    groupObjects,
-    deleteSelection,
-    nudge,
-    shareEdges,
-    setShareEdges,
-    objectsNote,
-    selectionGradient,
-    changeGradient,
-    gradientProps,
-    gradientSeq,
-    gradientLine,
-    combineSelection,
-    onDrawn,
-    onErase,
-    onKnife,
-    shownInks,
-    fillAt,
-    mirror,
-    fillColour,
-    setFillColour,
-    shape,
-    setShape,
-    drawStroke,
-    setDrawStroke,
-    penCommand,
-    setPenCommand,
-    penNodes,
-    setPenNodes,
-    eraserWidth,
-    setEraserWidth,
-    cutError,
-    cutNote,
-    cutting,
-    fillError,
-    filling,
-    mirroring,
-    mirrorError,
-    fresh,
-    theme,
-    toggle,
+    ...entry,
+    ...cleanUp,
+    ...selection,
+    ...shapes,
+    ...gradients,
+    ...paper,
+    ...eyedropper,
+    sizeSearch, cancelSize, recolorSeq, backgroundSeq, viewChosen, startEditing, openRow, aside, canvasColumn, fileInput, session, historyStep, cleanup,
+    tracedCleanup, pipeline, startOver, detached, chooseOutside, open, openSample, sampleOpen, cleanable, cleanupPending, traced, doc, shown, size,
+    stickerSettings, artIds, svg, stickerInks, inks, strokes, lineTrace, selection, shapes, enterNodes, moveAxis, fixInImage, chooseMode, chooseTool,
+    wide, viewMode, viewPicking, chooseViewTool, traceLine, busy, firstTrace, stats, plainSvg, exports, downloadCleanPng, cutOverlaps, changeSettings,
+    findSize, applySize, traceInstead, mergeInk, unmergeInk, suggest, choosePreset, pickLook, docked, showPhone, reveal, editTools, cleanTools,
+    rulersOn, studio, modes, panelShown, pickPanel, batch, setBatch, settings, presetPicked, guessed, tool, setTool, workMode, setWorkMode, openRows,
+    panel, setPanel, exportOpen, setExportOpen, viewTool, phoneView, dockNote, setDockNote, panelDown, setPanelDown, shortcutsOpen, setShortcutsOpen,
+    picking, setPicking, axis, pending, setPending, overlays, setOverlays, mode, setMode, zoom, setZoom, fitScale, setFitScale, dragOver, setDragOver,
+    exportSize, setExportSize, rulerPref, setRulerPref, guides, setGuides, snapping, setSnapping, source, edits, commit, fileBase, base, trace,
+    traceSource, status, prep, sticker, side, stickerBusy, stickerError, fresh, theme, toggle,
   }
 }
 

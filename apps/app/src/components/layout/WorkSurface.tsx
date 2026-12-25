@@ -2,7 +2,6 @@
 import { PanelHandle } from '../PanelHandle'
 import { FirstTrace } from '../Tracing'
 import { Empty } from '../Empty'
-
 import { ModeRail } from './ModeRail'
 import { StatusStrip } from './StatusStrip'
 import { Stage } from './Stage'
