@@ -1,7 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { checkEdits, checkSettings, checkTitle } from './session'
+import { checkEdits, checkSettings, checkTitle, fromStored, toStored } from './session'
 import { settingsFor } from '../engine/presets'
 import { buildSvg, flagIds, groupPaths, ownFill, reserveGroups, stylePath } from './doc'
+
+describe('the saved image', () => {
+  const file = new Blob(['<svg/>'], { type: 'image/svg+xml' })
+  it('is stored as bytes, which Safari’s private windows take, and comes back as the same file', async () => {
+    const stored = await toStored({ id: 'a', name: 'logo', file, outside: 'keep' })
+    expect(Object.values(stored).some((v) => v instanceof Blob)).toBe(false)
+    const back = fromStored(stored)!
+    expect(back).toMatchObject({ id: 'a', name: 'logo', outside: 'keep' })
+    expect(back.file.type).toBe('image/svg+xml')
+    expect(await back.file.text()).toBe('<svg/>')
+  })
+  it('still opens one stored as a file, and nothing malformed', () => {
+    expect(fromStored({ v: 1, id: 'a', name: 'logo', file, outside: 'odd' })).toEqual({ v: 1, id: 'a', name: 'logo', file })
+    for (const bad of [undefined, 'x', { v: 1, id: 'a', name: 'logo' }, { v: 2, id: 'a', name: 'logo', file }, { v: 1, id: 'a', name: 'logo', bytes: 'text' }]) expect(fromStored(bad)).toBeNull()
+  })
+})
 
 describe('restoring a saved session', () => {
   it('fills settings from the preset and keeps only well-typed saved fields', () => {

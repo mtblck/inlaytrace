@@ -103,8 +103,8 @@ async function run(engine) {
     // The session is saved a moment after the last change.
     await page.waitForTimeout(1500)
     await page.reload()
-    await page.locator('svg[aria-label="Traced SVG"] path').first().waitFor({ state: 'attached' })
-    check((await shapes(page)) === before, 'a reload brings the work back')
+    await page.locator('svg[aria-label="Traced SVG"] path').first().waitFor({ state: 'attached', timeout: 20_000 }).catch(() => {})
+    check((await shapes(page)) === before, `a reload brings the work back (${await shapes(page)} shapes)`)
   })
 
   // `isMobile` (the viewport tag, a phone's zoom) isn't in Playwright's Firefox.
