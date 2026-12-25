@@ -21,7 +21,7 @@ export function BusyLabel({ busy, line }: { busy: string; line: string | null })
 export function BusyPill({ children, busy }: { children: ReactNode; busy: string }) {
   return (
     <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center p-4">
-      <div key={busy} role="status" className="busy flex items-center gap-2.5 rounded-full border border-rule bg-paper px-4 py-2 text-[13.5px] font-medium shadow-md" data-busy={busy}>
+      <div key={busy} role="status" className="busy flex items-center gap-2.5 rounded-full border border-rule bg-paper px-4 py-2 text-[13.5px] font-medium text-ink shadow-md" data-busy={busy}>
         <span className="spinner" aria-hidden="true" />
         {children}
       </div>
