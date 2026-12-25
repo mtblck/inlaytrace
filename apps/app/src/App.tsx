@@ -1,18 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { zipSync, strToU8 } from 'fflate'
 import type { StickerOptions, TraceStage } from 'inlaytrace'
 import { TraceClient } from './engine/client'
-import { TracePool } from './engine/pool'
 import { BatchDialog } from './components/Batch'
 import { FileName } from './components/FileName'
 import { PrepClient } from './engine/prepClient'
 import type { PrepStage } from './engine/prep'
 import { paintOut, type TextRun } from './engine/text/match'
-import type { Candidate } from './engine/targetSize'
-import type { SizeRun } from './components/Controls'
 import { canMerge, canSetText, canSmooth, maxTraceEdge, ownPaletteOf, PRESETS, settingsFor, toTraceOptions, type PresetId, type Settings } from './engine/presets'
 import { addColors, nearestColor, OWN_COLORS } from './lib/colors'
-import { swatchColors, swatchFile, type SwatchFormat } from './lib/swatches'
 import type { OutsideChoice } from './lib/svgImport'
 import { ACCEPTED, BLURRY, blurPixels, canTraceFiner, colourAt, loadSource, manyColored, pixelsOf, UPSCALE_BELOW, type Pixels, type Source } from './lib/image'
 import { checkGradient, formatBytes, meanOf, normalizeHex, parseTrace, statsOf, withText, type Gradient, type Trace } from './lib/svg'
@@ -33,7 +28,6 @@ import {
   withGroups,
   type Arrange,
   inksOf,
-  layerFiles,
   newId,
   NO_EDITS,
   NO_INKS,
@@ -59,7 +53,7 @@ import { bucketFill } from './lib/bucket'
 import { addShape, SHAPE_DEFAULT, type ShapeKind, type ShapeSettings } from './lib/draw'
 import { eraseDoc, knifeDoc } from './lib/cut'
 import { dissolveShared, followShared, simplifyShared } from './lib/shared'
-import { groupByObject, objectFiles } from './lib/objects'
+import { groupByObject } from './lib/objects'
 import { alignMoves, distributeMoves, type AlignHow, type DistributeHow } from './lib/align'
 import { SNAP_DEFAULT, type SnapSettings } from './lib/snap'
 import type { PenCommand } from './components/DrawLayer'
@@ -87,9 +81,8 @@ import { Dock, DOCK_ICON, MoreMenu, type DockChoice, type DockSlot } from './com
 import { PanelHandle } from './components/PanelHandle'
 import { Num, ToolBar, ToolFields } from './components/ToolBar'
 import { clearSession, loadSession, newSessionId, saveImage, saveState } from './lib/session'
-import { buildDxf, buildEps, buildPdf, convert, pngPixels, withSize, type ExportSize } from './lib/vectorExport'
-import { buildCutDxf, buildCutSvg } from './lib/cutFile'
-import { marginLabel, sideOf, withoutBackground, STICKER_SHAPES, pageSize, stickerOptions, withoutCutLine, type StickerShapes } from './lib/sticker'
+import { convert, type ExportSize } from './lib/vectorExport'
+import { marginLabel, sideOf, withoutBackground, STICKER_SHAPES, stickerOptions, type StickerShapes } from './lib/sticker'
 import { StickerPanel } from './components/Sticker'
 import { Row, RowsProvider } from './components/Rows'
 import { Guide } from './components/Guide'
@@ -107,8 +100,10 @@ import { OverlayToggles } from './components/OverlayToggles'
 import { SvgOpened } from './components/SvgOpened'
 import { ZoomControl } from './components/ZoomControl'
 import { CLEAN_HINT, COMPARE_HINT, EDIT_HINT, MODE_HINT, VIEWS } from './lib/hints'
-import { MAX_PNG_PIXELS, optimizeHere, save } from './lib/save'
+import { MAX_PNG_PIXELS, save } from './lib/save'
 import { useTheme } from './lib/theme'
+import { useExports } from './state/useExports'
+import { useSizeSearch } from './state/useSizeSearch'
 
 /** The parts of Trace's panel a phone shows one at a time (the dock's buttons). */
 type PhoneView = 'image' | 'type' | 'tune' | 'export'
@@ -146,10 +141,8 @@ export default function App() {
   const [prepared, setPrepared] = useState<{ key: string; mask: string; source: Source; text: TextRun[] } | null>(null)
   const [prepStatus, setPrepStatus] = useState<{ stage: PrepStage; done: number; total: number } | null>(null)
   const [prepError, setPrepError] = useState<string | null>(null)
-  // Target size runs dozens of traces: on workers of its own, several at once, so tracing stays responsive.
-  const sizePool = useMemo(() => new TracePool(), [])
-  useEffect(() => () => sizePool.dispose(), [sizePool])
-  const [sizeRun, setSizeRun] = useState<SizeRun | null>(null)
+  const sizeSearch = useSizeSearch()
+  const cancelSize = sizeSearch.cancel
   /** Several images dropped or chosen at once, waiting to be batch traced. */
   const [batch, setBatch] = useState<File[] | null>(null)
 
@@ -332,7 +325,6 @@ export default function App() {
   const [zoom, setZoom] = useState<Zoom>(null)
   const [fitScale, setFitScale] = useState(1)
   const [dragOver, setDragOver] = useState(false)
-  const [copied, setCopied] = useState(false)
   // The drop outline goes on Escape, a click or a plain mouse move (the drag ended somewhere we never heard about,
   // such as a file dragged in and back out of the window, or dropped on another app).
   useEffect(() => {
@@ -357,7 +349,6 @@ export default function App() {
    * a stale height that stretches the PDF.
    */
   const [exportSize, setExportSize] = useState<{ width: number; unit: ExportSize['unit'] } | null>(null)
-  const [pngError, setPngError] = useState<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const pixelCache = useRef<{ source: Source; maxEdge: number; upscale: boolean; fine: boolean; pixels: Pixels } | null>(null)
 
@@ -431,8 +422,7 @@ export default function App() {
       setSelectedNodes([])
       setAxis(null)
       setDetected(null)
-      sizePool.dispose()
-      setSizeRun(null)
+      cancelSize()
       axisTouched.current = false
       setTool('select')
       // Opened from the SVG editor page (/app/?mode=edit): the first file opens in Edit, traced first if it's an image.
@@ -1759,100 +1749,16 @@ export default function App() {
   const plainSvg = useMemo(() => (guideOpen && doc ? buildSvg(doc, edits.inks, undefined, edits.background) : ''), [guideOpen, doc, edits.inks, edits.background])
 
   // ---- Export -------------------------------------------------------------
-  /** The page every export is: the drawing at the export size, or with a sticker, its box at the same scale. */
-  const page = doc ? pageSize(size, doc, sticker?.box) : size
-  /** The optimised SVG at the export size. */
-  const finalSvg = async () => withSize(fresh ?? (await optimizeHere(svg)), page)
-
-  /** Save an export of the whole page, counting it as a sticker too when it is one. */
-  const savePage = (blob: Blob, name: string) => {
-    if (sticker) track('sticker')
-    save(blob, name)
-  }
+  /** What every export is made from (lib/exports.ts). */
+  const exports = useExports(doc ? { name: fileBase, doc, edits, sticker, size, svg, optimized: fresh } : null)
   /** Clean up's own download: the cleaned image as a PNG (cleanupRun loads with Clean up). */
   const downloadCleanPng = async () => {
     if (!source) return
     const { cleanedPixels, pngOf } = await import('./lib/cleanupRun')
     save(await pngOf(cleanedPixels(source, cleanup)), `${fileBase}-cleaned.png`)
   }
-  const download = async () => savePage(new Blob([await finalSvg()], { type: 'image/svg+xml' }), `${fileBase}.svg`)
-
-  /** What PDF and EPS draw: the shapes as shown, with the background. */
-  const drawable = () => {
-    const paths = visiblePaths(doc!, edits.inks)
-    // As the SVG: a sticker's backing takes the drawing's background shape's place.
-    return { width: doc!.width, height: doc!.height, background: edits.background ? normalizeHex(edits.background) : null, paths: sticker ? withoutBackground(paths, doc!.width, doc!.height) : paths, sticker }
-  }
-  const downloadPdf = () => savePage(new Blob([buildPdf(drawable(), page, fileBase) as BlobPart], { type: 'application/pdf' }), `${fileBase}.pdf`)
-  const downloadDxf = (curves: 'arcs' | 'lines' = 'arcs') => savePage(new Blob([buildDxf(drawable(), page, { curves })], { type: 'application/dxf' }), `${fileBase}.dxf`)
-  /** The laser cut file: outlines only, each shared edge once, red cuts and blue score lines. */
   /** Stacked shapes run on under one another, and a cut file has every outline whole, the hidden stretches too. */
   const cutOverlaps = !source?.svg && (tracedWith ?? settings).shapes === 'stacked'
-  const downloadCut = (format: 'svg' | 'dxf', curves: 'arcs' | 'lines' = 'arcs') =>
-    savePage(format === 'svg' ? new Blob([buildCutSvg(drawable(), page)], { type: 'image/svg+xml' }) : new Blob([buildCutDxf(drawable(), page, { curves })], { type: 'application/dxf' }), `${fileBase}-cut.${format}`)
-  /** The colours as drawn (#192), so a designer can take the palette into other tools. */
-  const downloadSwatches = (format: SwatchFormat) => {
-    const f = swatchFile(format, swatchColors(shown, edits.background), fileBase)
-    save(new Blob([f.data as BlobPart], { type: f.type }), `${fileBase}-swatches.${f.ext}`)
-  }
-  const downloadEps = () => savePage(new Blob([buildEps(drawable(), page, fileBase)], { type: 'application/postscript' }), `${fileBase}.eps`)
-  /** A PNG rendered by the browser from the SVG, at the export size × scale (px) or at a dpi (physical units). */
-  const downloadPng = async (scale: number, dpi: number) => {
-    const { width, height } = pngPixels(page, scale, dpi)
-    setPngError(null)
-    if (width * height > MAX_PNG_PIXELS) return setPngError(`${width} × ${height} is larger than browsers can draw. Choose a smaller size or resolution.`)
-    const img = new Image()
-    img.src = URL.createObjectURL(new Blob([withSize(withoutCutLine(fresh ?? (await optimizeHere(svg))), { width, height, unit: 'px' })], { type: 'image/svg+xml' }))
-    try {
-      await img.decode()
-      const canvas = document.createElement('canvas')
-      canvas.width = width
-      canvas.height = height
-      const ctx = canvas.getContext('2d')
-      if (!ctx) throw new Error('no canvas')
-      ctx.drawImage(img, 0, 0, width, height)
-      const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'))
-      if (!blob) throw new Error('no PNG')
-      savePage(blob, `${fileBase}.png`)
-    } catch {
-      setPngError('The browser couldn’t make that PNG. Try a smaller size or resolution.')
-    } finally {
-      URL.revokeObjectURL(img.src)
-    }
-  }
-
-  const copy = async () => {
-    await navigator.clipboard.writeText(await finalSvg())
-    track('copied')
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1600)
-  }
-
-  const downloadLayers = async () => {
-    const files: Record<string, Uint8Array> = {}
-    for (const f of layerFiles(doc!, edits.inks, fileBase, edits.background)) files[f.name] = strToU8(withSize(await optimizeHere(f.svg), size))
-    files[`${fileBase}-all.svg`] = strToU8(await finalSvg())
-    const zip = zipSync(files, { level: 6 })
-    save(new Blob([zip.buffer as ArrayBuffer], { type: 'application/zip' }), `${fileBase}-layers.zip`)
-  }
-
-  const [objectsError, setObjectsError] = useState<string | null>(null)
-  /** One SVG per object (#195), each cropped to it and sized at the export's scale. */
-  const downloadObjects = async () => {
-    const files: Record<string, Uint8Array> = {}
-    const sx = size.width / doc!.width
-    const sy = size.height / doc!.height
-    const objects = objectFiles(doc!, edits.inks, fileBase)
-    if (!objects.length) {
-      setObjectsError('Nothing to export: every shape is the background or a hidden color.')
-      return
-    }
-    setObjectsError(null)
-    for (const f of objects) files[f.name] = strToU8(withSize(await optimizeHere(f.svg), { width: f.box.w * sx, height: f.box.h * sy, unit: size.unit }))
-    const zip = zipSync(files, { level: 6 })
-    save(new Blob([zip.buffer as ArrayBuffer], { type: 'application/zip' }), `${fileBase}-objects.zip`)
-  }
-
   /**
    * Trace settings re-trace, which replaces detached shapes. Ask first; on
    * confirm, re-attaching is itself an undoable edit, so Undo brings the
@@ -1868,43 +1774,15 @@ export default function App() {
       setSettings(next)
       setPicking(null)
       // A size search (or its result) was for the settings before this change.
-      sizePool.dispose()
-      setSizeRun(null)
+      cancelSize()
     })
 
-  /** Search for settings that fit the SVG under `kb`. */
-  const findSize = async (kb: number) => {
-    // The image as traced: the prepared copy when an AI step is on.
-    if (!traceSource) return
-    const maxEdge = maxTraceEdge(settings.preset)
-    const upscale = settings.preset !== 'pixel'
-    const { rgba, width, height, upscale: scale } = pixelsOf(traceSource, maxEdge, upscale, settings.fineDetail)
-    // Recognised text is the same whatever the settings: it's painted out of what
-    // the search traces, and its markup counts against the target.
-    if (traceText.length) paintOut(rgba, width, height, traceText, width / traceSource.bitmap.width)
-    const textBytes = traceText.length ? withText({ width: width / scale, height: height / scale, paths: [] }, traceText, traceSource.bitmap.width).paths.reduce((n, p) => n + p.d.length + 30, 0) : 0
-    const withTextBytes = (c: Candidate): Candidate => ({ ...c, bytes: c.bytes + textBytes })
-    const target = Math.round(kb * 1024)
-    const from = settings
-    setSizeRun({ target, from, tried: 0, best: null, result: null })
-    const res = await sizePool.fitSize(rgba, width, height, from, Math.max(1, target - textBytes), (tried, best) => setSizeRun((r) => (r && r.from === from ? { ...r, tried, best: withTextBytes(best) } : r)), scale)
-    setSizeRun((r) => {
-      if (!r || r.from !== from) return r // cancelled, or another search started
-      if (res?.type === 'sized') {
-        const result = { ...res.result, start: withTextBytes(res.result.start), best: withTextBytes(res.result.best) }
-        return { ...r, tried: result.tried, best: result.best, result }
-      }
-      return { ...r, error: res?.type === 'error' ? res.message : 'The search stopped.' }
-    })
-  }
-  const cancelSize = () => {
-    sizePool.dispose()
-    setSizeRun(null)
-  }
+  /** Search for settings that fit the SVG under `kb`: of the image as traced, the prepared copy when an AI step is on. */
+  const findSize = (kb: number) => traceSource && void sizeSearch.find(kb, settings, traceSource, traceText)
   const applySize = () => {
-    if (!sizeRun?.result) return
+    if (!sizeSearch.run?.result) return
     // Only what the search changes, on top of the settings as they are now.
-    const { colors, speckle, smoothing } = sizeRun.result.best.settings
+    const { colors, speckle, smoothing } = sizeSearch.run.result.best.settings
     changeSettings({ ...settings, colors, speckle, smoothing })
   }
 
@@ -2087,7 +1965,7 @@ export default function App() {
   const overlayToggles = <OverlayToggles overlays={overlays} onChange={setOverlays} />
   /** A phone's Download, in reach above the panel even with the panel tucked away (in Clean up, at the panel's top). */
   const downloadButton = (
-    <button className="btn btn-primary h-10 shrink-0 px-4" disabled={!trace || stickerBusy} onClick={download}>
+    <button className="btn btn-primary h-10 shrink-0 px-4" disabled={!trace || stickerBusy} onClick={exports.svg}>
       Download SVG
     </button>
   )
@@ -2412,7 +2290,7 @@ export default function App() {
             (workMode === 'clean' ? (
               <DownloadSplit label="Download PNG" disabled={false} onDownload={downloadCleanPng} onOptions={() => setExportOpen(true)} data={{ 'data-download-png': '' }} />
             ) : (
-              <DownloadSplit label="Download SVG" disabled={!trace || stickerBusy} onDownload={download} onOptions={() => setExportOpen(true)} />
+              <DownloadSplit label="Download SVG" disabled={!trace || stickerBusy} onDownload={exports.svg} onOptions={() => setExportOpen(true)} />
             ))}
         </div>
       </div>
@@ -2433,21 +2311,21 @@ export default function App() {
           onReset={() => setExportSize(null)}
           isDefault={exportSize === null}
           disabled={!trace || stickerBusy}
-          onSvg={download}
-          onCopy={copy}
-          copied={copied}
-          onPng={downloadPng}
+          onSvg={exports.svg}
+          onCopy={exports.copy}
+          copied={exports.copied}
+          onPng={exports.png}
           maxPixels={MAX_PNG_PIXELS}
-          pngError={pngError}
-          onPdf={downloadPdf}
-          onEps={downloadEps}
-          onDxf={downloadDxf}
-          onCut={downloadCut}
+          pngError={exports.pngError}
+          onPdf={exports.pdf}
+          onEps={exports.eps}
+          onDxf={exports.dxf}
+          onCut={exports.cut}
           cutOverlaps={cutOverlaps}
-          onLayers={downloadLayers}
-          onObjects={downloadObjects}
-          objectsError={objectsError}
-          onSwatches={downloadSwatches}
+          onLayers={exports.layers}
+          onObjects={exports.objects}
+          objectsError={exports.objectsError}
+          onSwatches={exports.swatches}
           hasSwatches={shown.length > 0 || !!edits.background}
         />
       )}
@@ -2489,7 +2367,7 @@ export default function App() {
           onDownload={(kind) => {
             // A finished guided trace: once per image.
             if (source) track('guided', source.name)
-            void (kind === 'svg' ? download() : kind === 'png' ? downloadPng(2, 300) : kind === 'pdf' ? downloadPdf() : kind === 'dxf' ? downloadDxf() : downloadLayers())
+            void (kind === 'svg' ? exports.svg() : kind === 'png' ? exports.png(2, 300) : kind === 'pdf' ? exports.pdf() : kind === 'dxf' ? exports.dxf() : exports.layers())
           }}
           confirm={pending}
           onConfirm={(yes) => {
@@ -2934,7 +2812,7 @@ export default function App() {
                 measuredStroke={settings.preset === 'centerline' && settings.strokeWidth === 0 ? (trace?.paths[0]?.stroke ?? null) : null}
                 prep={{ smallImage: !!base && Math.max(base.bitmap.width, base.bitmap.height) < UPSCALE_BELOW, finer: !!base && settings.preset !== 'pixel' && canTraceFiner(base, maxTraceEdge(settings.preset)), textPreset: canSetText(settings.preset), smoothable: canSmooth(settings.preset), blurry, smoothed: smoothedNow && canSmooth(settings.preset), text: wantText && preparedNow ? preparedNow.text : null, status: prepStatus, error: prepError }}
                 currentBytes={stats?.bytes ?? null}
-                sizeRun={sizeRun}
+                sizeRun={sizeSearch.run}
                 onFindSize={findSize}
                 onApplySize={applySize}
                 onCancelSize={cancelSize}
@@ -2964,18 +2842,18 @@ export default function App() {
             {source && !studio && (
               <Row id="export" title="Export" phone="export" summary={doc ? `SVG · ${size.width.toLocaleString()} × ${size.height.toLocaleString()} ${size.unit}` : 'SVG'}>
                 <div className="grid grid-cols-2 gap-2" id="export">
-                  <button className="btn" disabled={!trace || stickerBusy} onClick={copy}>
-                    {copied ? 'Copied' : 'Copy SVG'}
+                  <button className="btn" disabled={!trace || stickerBusy} onClick={exports.copy}>
+                    {exports.copied ? 'Copied' : 'Copy SVG'}
                   </button>
-                  <button className="btn" disabled={!trace} onClick={downloadLayers} title="One SVG per ink, in a .zip">
+                  <button className="btn" disabled={!trace} onClick={exports.layers} title="One SVG per ink, in a .zip">
                     Layers (.zip)
                   </button>
-                  <button className="btn col-span-2" disabled={!trace} onClick={downloadObjects} title="One SVG per object (each icon or sticker), cropped to it, in a .zip" data-objects-zip="">
+                  <button className="btn col-span-2" disabled={!trace} onClick={exports.objects} title="One SVG per object (each icon or sticker), cropped to it, in a .zip" data-objects-zip="">
                     Objects (.zip)
                   </button>
-                  {objectsError && (
+                  {exports.objectsError && (
                     <p role="alert" className="col-span-2 text-[12.5px] text-accent">
-                      {objectsError}
+                      {exports.objectsError}
                     </p>
                   )}
                 </div>
@@ -2985,17 +2863,17 @@ export default function App() {
                     aspect={doc.width / doc.height}
                     onSize={(s) => setExportSize({ width: s.width, unit: s.unit })}
                     maxPixels={MAX_PNG_PIXELS}
-                    pngError={pngError}
+                    pngError={exports.pngError}
                     onReset={() => setExportSize(null)}
                     isDefault={exportSize === null}
                     disabled={!trace || stickerBusy}
-                    onPng={downloadPng}
-                    onPdf={downloadPdf}
-                    onEps={downloadEps}
-                    onDxf={downloadDxf}
-                    onCut={downloadCut}
+                    onPng={exports.png}
+                    onPdf={exports.pdf}
+                    onEps={exports.eps}
+                    onDxf={exports.dxf}
+                    onCut={exports.cut}
                     cutOverlaps={cutOverlaps}
-                    onSwatches={downloadSwatches}
+                    onSwatches={exports.swatches}
                     hasSwatches={shown.length > 0 || !!edits.background}
                   />
                 )}
