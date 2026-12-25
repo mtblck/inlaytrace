@@ -39,14 +39,17 @@ export const FLAGS = [
   { flag: 'palette', value: '<list>', option: 'palette', read: (v, flag) => v.split(',').map((c) => color(c, flag)), help: ["your own colors, comma-separated: '#111111,#e63946'"] },
   {
     flag: 'merge', value: '<list>', option: 'merge',
-    read: (v, flag) =>
-      Object.fromEntries(
-        v.split(',').map((pair) => {
-          const ends = pair.split('=')
-          if (ends.length !== 2) throw new UsageError(`${flag} takes from=into pairs of colors, not "${pair.trim()}"`)
-          return ends.map((c) => color(c, flag))
-        }),
-      ),
+    read: (v, flag) => {
+      const into = {}
+      for (const pair of v.split(',')) {
+        const ends = pair.split('=')
+        if (ends.length !== 2) throw new UsageError(`${flag} takes from=into pairs of colors, not "${pair.trim()}"`)
+        const [from, to] = ends.map((c) => color(c, flag))
+        if (into[from]) throw new UsageError(`${flag} folds ${from} into two colors`)
+        into[from] = to
+      }
+      return into
+    },
     help: ["fold traced colors into others: '#e9a13b=#d9542b', comma-separated"],
   },
   { flag: 'speckle', value: '<px>', option: 'speckle', read: number, help: ['merge regions smaller than this square'] },

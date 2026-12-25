@@ -200,7 +200,7 @@ try {
   console.log('  cli ok: a flag for every trace option')
 
   // ---- Usage errors exit 2 --------------------------------------------------------
-  for (const args of [[], ['--nope', join(src, 'logo.png')], [join(src, 'logo.png'), '--jobs', '0'], [join(src, 'logo.png'), '--preset', 'nope'], [join(src, 'logo.png'), join(src, 'nested', 'photo.png'), '-o', join(dir, 'one.svg')], [join(src, 'logo.png'), '--colors', 'many'], [join(src, 'logo.png'), '--merge', '#123456']]) {
+  for (const args of [[], ['--nope', join(src, 'logo.png')], [join(src, 'logo.png'), '--jobs', '0'], [join(src, 'logo.png'), '--preset', 'nope'], [join(src, 'logo.png'), join(src, 'nested', 'photo.png'), '-o', join(dir, 'one.svg')], [join(src, 'logo.png'), '--colors', 'many'], [join(src, 'logo.png'), '--merge', '#123456'], [join(src, 'logo.png'), '--merge', '#111111=#222222,#111111=#333333']]) {
     r = run(...args)
     assert.equal(r.status, 2, `usage error exits 2: ${args.join(' ') || '(no arguments)'}\n${r.stderr}`)
   }
