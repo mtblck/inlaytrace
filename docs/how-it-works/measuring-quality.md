@@ -431,3 +431,9 @@ mirror symmetry measured on the exported SVG, detected symmetry (a five-fold
 mark set up as a turn and repeated; a shield's axis found and restored with
 *Use this axis*), and the discard prompts. It runs
 in CI on every pull request.
+
+`npm run verify:browsers` (`scripts/verify-browsers.mjs`) is the short run in
+Safari's and Firefox's engines: open a JPEG, trace, delete a shape and undo,
+download the SVG and a PNG, reload, then the same on a phone's screen. CI runs
+it on every pull request too. It needs
+`npx playwright install webkit firefox` first.

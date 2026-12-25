@@ -109,3 +109,42 @@ jobs:
             shots
             preview.log
           if-no-files-found: ignore
+
+  # iPhones run every browser on WebKit: the app's main path there and in Firefox (scripts/verify-browsers.mjs).
+  browsers:
+    name: App in ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, firefox]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run build
+      - name: Start preview
+        run: |
+          npm run preview -- --port 4173 > preview.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:4173/app/ > /dev/null && exit 0
+            sleep 1
+          done
+          cat preview.log
+          exit 1
+      - run: npm run verify:browsers -- --browser ${{ matrix.browser }}
+        env:
+          SHOTS: shots
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shots-${{ matrix.browser }}
+          path: |
+            shots
+            preview.log
+          if-no-files-found: ignore
