@@ -1,0 +1,58 @@
+name: Tracing speed
+
+# Times the tracer on base and head, turn about on one runner, and fails when head is over the limits in
+# scripts/lib/speed.mjs (10% slower over all, 25% on one image). It also says whether any SVG changed.
+# For a slowdown worth its result, say why in the PR and add the `slower-ok` label: the check runs again and passes.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    paths:
+      - "packages/inlay/src/**"
+      - "!packages/inlay/src/**/*.test.ts"
+      - "packages/inlay/package.json"
+      - "packages/inlay/tsdown.config.ts"
+      - "package-lock.json"
+      - "scripts/speed-check.mjs"
+      - "scripts/lib/speed.mjs"
+      - ".github/workflows/speed.yml"
+
+concurrency:
+  group: speed-${{ github.ref }}-${{ github.event.label.name == 'slower-ok' || !github.event.label }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Nothing downloaded here gets to run install scripts.
+  NPM_CONFIG_IGNORE_SCRIPTS: "true"
+
+jobs:
+  speed:
+    name: Tracing speed
+    # Any other label changes nothing here.
+    if: ${{ !github.event.label || github.event.label.name == 'slower-ok' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # The merge commit and the base it merges into, so what landed since the branch began counts on both sides.
+          fetch-depth: 2
+          path: head
+          persist-credentials: false
+      - run: git -C head worktree add ../base HEAD^1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: head/package-lock.json
+      - name: Build base and head
+        run: |
+          for side in base head; do
+            (cd "$side" && npm ci && npm run build -w packages/inlay)
+          done
+      - name: Time them
+        run: node head/scripts/speed-check.mjs base/packages/inlay/dist head/packages/inlay/dist --summary "$GITHUB_STEP_SUMMARY" $ACCEPT
+        env:
+          ACCEPT: ${{ contains(github.event.pull_request.labels.*.name, 'slower-ok') && '--accept' || '' }}

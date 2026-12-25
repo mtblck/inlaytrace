@@ -64,11 +64,14 @@ export function* smoothSteps(rgba: ArrayLike<number>, width: number, height: num
         kept.push(p, src[p * 4 + 3])
         src[p * 4 + 3] = 0
       }
+  let opaque = true
+  for (let i = 3; i < src.length && opaque; i += 4) opaque = src[i] >= 128
   for (let pass = 0; pass < PASSES; pass++) {
     const out = new Uint8ClampedArray(src)
+    const flat = flatWindows(src, width, height)
     // Row by row in a plain function, pausing between: a long loop in a generator runs slower (see pause.ts).
     for (let y = 0; y < height; y++) {
-      smoothRow(src, out, y, width, height, dxs, dys, offsets, spatial, near, cls)
+      smoothRow(src, out, y, width, height, dxs, dys, offsets, spatial, near, cls, flat, opaque)
       yield
     }
     src = out
@@ -77,12 +80,43 @@ export function* smoothSteps(rgba: ArrayLike<number>, width: number, height: num
   return src
 }
 
+/** 1 for each pixel whose whole neighborhood (the square of RADIUS round it, inside the image) is one color. */
+function flatWindows(src: Uint8ClampedArray, width: number, height: number): Uint8Array {
+  const n = width * height
+  const px = new Uint32Array(src.buffer, src.byteOffset, n)
+  // The square is flat when each of its rows is and their middles are alike: runs along the rows, then down the columns.
+  const across = new Uint8Array(n)
+  for (let y = 0; y < height; y++) {
+    const row = y * width
+    for (let a = 0; a < width; ) {
+      let b = a + 1
+      while (b < width && px[row + b] === px[row + a]) b++
+      const from = a === 0 ? 0 : a + RADIUS
+      const to = b === width ? width : b - RADIUS
+      for (let x = from; x < to; x++) across[row + x] = 1
+      a = b
+    }
+  }
+  const out = new Uint8Array(n)
+  const run = new Int32Array(width)
+  for (let y = 0; y < height; y++)
+    for (let x = 0, i = y * width; x < width; x++, i++) {
+      run[x] = !across[i] ? 0 : y > 0 && run[x] && px[i] === px[i - width] ? run[x] + 1 : 1
+      // `run` rows down to here are flat and alike: the pixel RADIUS up has its whole square, or what is inside the image.
+      const need = Math.min(2 * RADIUS + 1, y + 1)
+      if (run[x] >= need && y >= RADIUS) out[i - RADIUS * width] = 1
+      if (y === height - 1) for (let up = 0; up < RADIUS && up <= y; up++) if (run[x] >= Math.min(up + RADIUS, y) + 1) out[i - up * width] = 1
+    }
+  return out
+}
+
 /** One row of a pass of `smoothShading`: from `src` into `out`. */
-function smoothRow(src: Uint8ClampedArray, out: Uint8ClampedArray, y: number, width: number, height: number, dxs: number[], dys: number[], offsets: Int32Array, spatial: Float32Array, near: Float32Array, cls: Uint8Array) {
+function smoothRow(src: Uint8ClampedArray, out: Uint8ClampedArray, y: number, width: number, height: number, dxs: number[], dys: number[], offsets: Int32Array, spatial: Float32Array, near: Float32Array, cls: Uint8Array, flat: Uint8Array, opaque: boolean) {
   const n = spatial.length
   for (let x = 0; x < width; x++) {
     const i = (y * width + x) * 4
-    if (src[i + 3] < 128) continue
+    // Averaged with its own color only, a pixel stays as it is.
+    if (flat[i >> 2] || src[i + 3] < 128) continue
     const r = src[i]
     const g = src[i + 1]
     const b = src[i + 2]
@@ -94,6 +128,27 @@ function smoothRow(src: Uint8ClampedArray, out: Uint8ClampedArray, y: number, wi
     let sg = 0
     let sb = 0
     let sw = 0
+    // Most pixels: the whole window inside, opaque and away from any thin line. The same sums, with nothing to test.
+    if (inside && opaque && !c) {
+      for (let k = 0; k < n; k++) {
+        const j = i + offsets[k]
+        const jr = src[j]
+        const jg = src[j + 1]
+        const jb = src[j + 2]
+        const dr = jr - r
+        const dg = jg - g
+        const db = jb - b
+        const w = spatial[k] * near[dr * dr + dg * dg + db * db]
+        sr += w * jr
+        sg += w * jg
+        sb += w * jb
+        sw += w
+      }
+      out[i] = sr / sw
+      out[i + 1] = sg / sw
+      out[i + 2] = sb / sw
+      continue
+    }
     for (let k = 0; k < n; k++) {
       if (!inside) {
         const nx = x + dxs[k]

@@ -549,12 +549,13 @@ export function settleEdges(labels: Int32Array, rgba: ArrayLike<number>, w: numb
   const from = labels.slice()
   // The eight around a pixel, in a ring: each beside the next.
   const AROUND = [-w - 1, -w, -w + 1, 1, w + 1, w, w - 1, -1]
+  const sides = [1, -1, w, -w]
   for (let y = EDGE_INTO; y < h - EDGE_INTO; y++)
     for (let x = EDGE_INTO; x < w - EDGE_INTO; x++) {
       const i = y * w + x
       const own = from[i]
       if (light[own] < 0 || lines?.[i]) continue
-      for (const d of [1, -1, w, -w]) {
+      for (const d of sides) {
         const other = from[i - d]
         if (other === own || light[other] < 0 || Math.abs(light[other] - light[own]) < FRINGE_CONTRAST) continue
         let goesOn = true

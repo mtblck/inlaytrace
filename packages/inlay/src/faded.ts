@@ -10,7 +10,7 @@
  * (bands.ts) then reads how wide the line really is there from the pixels.
  */
 import { hexToRgb, type Rgb } from './palette'
-import { components } from './regions'
+import { RegionMap } from './regions'
 
 /** A stretch is at most this wide (px): twice its area over its outline. */
 const FADED_WIDE = 1.7
@@ -29,9 +29,9 @@ const FADED_ENDS = 0.3
 const FADED_CONTRAST = 100
 
 /** Relabels each faded stretch (see above) to its line's label; returns how many pixels changed. */
-export function fadedLines(labels: Int32Array, w: number, h: number, colors: string[], drawn: boolean[], skip?: (label: number) => boolean): number {
+export function fadedLines(labels: Int32Array, w: number, h: number, colors: string[], drawn: boolean[], skip?: (label: number) => boolean, pieces = new RegionMap(labels, w, h, () => true)): number {
   const rgb: (Rgb | null)[] = colors.map((c, l) => (c && drawn[l] && !skip?.(l) ? hexToRgb(c) : null))
-  const { comp, compLabel, compArea } = components(labels, w, h, () => true)
+  const { comp, compLabel, compArea } = pieces.get()
   const count = compArea.length
   // Each region's outline, by the label on its other side.
   const edge = new Float64Array(count)

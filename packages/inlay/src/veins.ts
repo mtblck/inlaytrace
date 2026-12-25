@@ -346,6 +346,7 @@ export function* faintStrokeSteps(labels: Int32Array, rgba: ArrayLike<number>, w
   function joinCorners(y: number) {
     for (let x = 0; x < w - 1; x++) {
       const i = y * w + x
+      if (to[i] < 0 && to[i + 1] < 0) continue
       for (const [a, b, c, d] of [
         [i, i + w + 1, i + 1, i + w],
         [i + 1, i + w, i, i + w + 1],

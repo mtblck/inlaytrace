@@ -362,6 +362,16 @@ Unit tests (Vitest) pin what the output must be, not just that it runs:
   lopsided drawing; path
   data round-trips without drift; undo/redo and color edits behave.
 
+## `scripts/speed-check.mjs`: no slower than before
+
+`node scripts/speed-check.mjs <base dist> <head dist>` traces six images with
+two builds of the package, turn about, and compares each image's fastest time
+and its SVG. CI runs it (`.github/workflows/speed.yml`) on every pull request
+that touches the tracer, against the branch it merges into, on one runner. It
+fails when the six together take over 10% longer, or any one of them over 25%.
+A slowdown worth its result is accepted with the `slower-ok` label and a
+reason in the pull request.
+
 ## `npm run verify`: the real app in a real browser
 
 `scripts/verify.mjs` drives the built app in Chromium with the production

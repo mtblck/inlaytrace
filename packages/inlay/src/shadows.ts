@@ -9,7 +9,7 @@
  * beside it than their label's takes that shape's label.
  */
 import type { Rgb } from './palette'
-import { components } from './regions'
+import { RegionMap } from './regions'
 
 /** A patch is at most this many pixels (at 1x). */
 const PATCH_AREA = 16
@@ -21,9 +21,9 @@ const PATCH_OFF = 40
 const PATCH_BESIDE = 0.25
 
 /** Relabels each such patch (see above); returns whether any label changed. `rgbs`: each label's color, null where it has none. */
-export function ownPatches(labels: Int32Array, w: number, h: number, rgba: ArrayLike<number>, rgbs: (Rgb | null)[], scale = 1): boolean {
+export function ownPatches(labels: Int32Array, w: number, h: number, rgba: ArrayLike<number>, rgbs: (Rgb | null)[], scale = 1, pieces = new RegionMap(labels, w, h, () => true)): boolean {
   const k = Math.max(1, scale)
-  const { comp, compLabel, compArea } = components(labels, w, h, () => true)
+  const { comp, compLabel, compArea } = pieces.get()
   const count = compArea.length
   const small = (a: number) => compArea[a] <= PATCH_AREA * k * k && !!rgbs[compLabel[a]]
   const sums = new Map<number, { r: number; g: number; b: number; edge: number; beside: Map<number, number> }>()
@@ -107,9 +107,9 @@ const lum = (c: ArrayLike<number>) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
  * A slim region that carries on end to end from a slim darker one, with only lighter shapes along its sides, whose pixels are no
  * longer the color it was named for but a blend of the line's and its side's, is the line: it takes its label.
  */
-export function fadedEnds(labels: Int32Array, w: number, h: number, rgba: ArrayLike<number>, rgbs: (Rgb | null)[], scale = 1): boolean {
+export function fadedEnds(labels: Int32Array, w: number, h: number, rgba: ArrayLike<number>, rgbs: (Rgb | null)[], scale = 1, pieces = new RegionMap(labels, w, h, () => true)): boolean {
   const k = Math.max(1, scale)
-  const { comp, compLabel, compArea } = components(labels, w, h, () => true)
+  const { comp, compLabel, compArea } = pieces.get()
   const count = compArea.length
   const edge = new Int32Array(count)
   const sums = new Map<number, { r: number; g: number; b: number; beside: Map<number, number> }>()
@@ -126,15 +126,8 @@ export function fadedEnds(labels: Int32Array, w: number, h: number, rgba: ArrayL
         m.g += rgba[i * 4 + 1]
         m.b += rgba[i * 4 + 2]
       }
-      for (const [dx, dy] of [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ]) {
-        const nx = x + dx
-        const ny = y + dy
-        const b = nx < 0 || ny < 0 || nx >= w || ny >= h ? -1 : comp[ny * w + nx]
+      for (let side = 0; side < 4; side++) {
+        const b = side === 0 ? (x + 1 < w ? comp[i + 1] : -1) : side === 1 ? (x > 0 ? comp[i - 1] : -1) : side === 2 ? (y + 1 < h ? comp[i + w] : -1) : y > 0 ? comp[i - w] : -1
         if (b === a) continue
         edge[a]++
         if (m && b >= 0) m.beside.set(b, (m.beside.get(b) ?? 0) + 1)

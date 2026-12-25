@@ -16,7 +16,7 @@
  * the shape's color (a stem between two leaves) has no pixels toward the color around it, so it stays.
  */
 import { hexToRgb } from './palette'
-import { components } from './regions'
+import { RegionMap } from './regions'
 
 /** A region this many pixels or smaller is looked at. */
 const NECK_MOST = 900
@@ -31,34 +31,35 @@ const NECK_CUT = 0.15
 /** Two colors closer than this (summed over RGB) part nothing worth reading. */
 const NECK_CONTRAST = 120
 
-export function splitNecks(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[]): boolean {
+export function splitNecks(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, colors: string[], drawn: boolean[], pieces = new RegionMap(labels, w, h, () => true)): boolean {
   const n = w * h
-  const seen = new Uint8Array(n)
+  const { comp, compArea } = pieces.get()
+  // Each region is looked at once, from its first pixel: the regions are numbered in that order.
+  let next = 0
   const owner = new Int32Array(n).fill(-1)
-  const queue = new Int32Array(n)
   const rgb = colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null))
   let changed = false
   const STEPS = [1, -1, w, -w]
   const AROUND = [-w - 1, -w, -w + 1, -1, 1, w - 1, w, w + 1]
   const inside = (i: number, d: number) => !((d === 1 && i % w === w - 1) || (d === -1 && i % w === 0) || (d === w && i >= n - w) || (d === -w && i < w))
   for (let start = 0; start < n; start++) {
-    if (seen[start]) continue
+    if (comp[start] !== next) continue
+    const id = next++
     const label = labels[start]
-    // The region: flood its label, 4-connected.
-    let len = 0
-    queue[len++] = start
-    seen[start] = 1
-    for (let q = 0; q < len; q++) {
-      const i = queue[q]
-      for (const d of STEPS)
-        if (inside(i, d) && !seen[i + d] && labels[i + d] === label) {
-          seen[i + d] = 1
-          queue[len++] = i + d
-        }
-    }
     const own = rgb[label]
+    const len = compArea[id]
     if (!own || len > NECK_MOST || len < 2 * NECK_LOBE) continue
-    const region = queue.slice(0, len)
+    // Its pixels, spreading out from the first.
+    const region = [start]
+    const listed = new Set(region)
+    for (let q = 0; q < region.length; q++)
+      for (const d of STEPS) {
+        const j = region[q] + d
+        if (inside(region[q], d) && comp[j] === id && !listed.has(j)) {
+          listed.add(j)
+          region.push(j)
+        }
+      }
     // The color around it: the label it borders most.
     const border = new Map<number, number>()
     for (const i of region) for (const d of STEPS) if (inside(i, d) && labels[i + d] !== label) border.set(labels[i + d], (border.get(labels[i + d]) ?? 0) + 1)
@@ -107,7 +108,7 @@ export function splitNecks(labels: Int32Array, rgba: ArrayLike<number>, w: numbe
       continue
     }
     // 2. The big lobes grow back over the rest of the region, all at once; where two meet is the cut.
-    let grow: number[] = Array.from(region).filter((i) => owner[i] >= 0)
+    let grow: number[] = region.filter((i) => owner[i] >= 0)
     while (grow.length) {
       const next: number[] = []
       for (const i of grow)
@@ -133,8 +134,12 @@ export function splitNecks(labels: Int32Array, rgba: ArrayLike<number>, w: numbe
     }
     for (const i of region) owner[i] = -1
   }
-  const parted = partCorners(labels, rgba, w, h, rgb)
-  return closeRings(labels, w, h, drawn) || parted || changed
+  if (changed) pieces.changed()
+  const parted = partCorners(labels, rgba, w, h, rgb, pieces)
+  if (parted) pieces.changed()
+  const closed = closeRings(labels, w, h, drawn, pieces)
+  if (closed) pieces.changed()
+  return closed || parted || changed
 }
 
 /**
@@ -143,30 +148,11 @@ export function splitNecks(labels: Int32Array, rgba: ArrayLike<number>, w: numbe
  * edges, and neither shape is a closed outline any more (so neither is fitted whole: see `smallPolygon` in fit.ts).
  * Of the two corner pixels, the one nearer the gap's color takes it.
  */
-function partCorners(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, rgb: (number[] | null)[]): boolean {
-  const n = w * h
-  // Each pixel's region (4-connected), and each region's size.
-  const region = new Int32Array(n).fill(-1)
-  const size: number[] = []
-  const stack: number[] = []
-  for (let s = 0; s < n; s++) {
-    if (region[s] >= 0) continue
-    const id = size.length
-    let count = 0
-    region[s] = id
-    stack.push(s)
-    while (stack.length) {
-      const i = stack.pop()!
-      count++
-      const x = i % w
-      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w])
-        if (j >= 0 && j < n && region[j] < 0 && labels[j] === labels[s]) {
-          region[j] = id
-          stack.push(j)
-        }
-    }
-    size.push(count)
-  }
+function partCorners(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, rgb: (number[] | null)[], pieces: RegionMap): boolean {
+  // Each pixel's region (4-connected), and each region's size: copies, kept up as pixels move.
+  const found = pieces.get()
+  let region = found.comp
+  const size = found.compArea.slice()
   // How far a pixel lies from color a toward color b, 0 to 1.
   const toward = (i: number, a: number[], b: number[]) => {
     const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
@@ -177,10 +163,12 @@ function partCorners(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: 
   for (let y = 0; y < h - 1; y++)
     for (let x = 0; x < w - 1; x++) {
       const i = y * w + x
-      for (const [p, q, r, t] of [
-        [i, i + w + 1, i + 1, i + w],
-        [i + 1, i + w, i, i + w + 1],
-      ]) {
+      if (labels[i] !== labels[i + w + 1] || labels[i + 1] !== labels[i + w]) continue
+      for (let pair = 0; pair < 2; pair++) {
+        const p = pair ? i + 1 : i
+        const q = pair ? i + w : i + w + 1
+        const r = pair ? i : i + 1
+        const t = pair ? i + w + 1 : i + w
         const shape = labels[p]
         const gap = labels[r]
         if (labels[q] !== shape || labels[t] !== gap || gap === shape || region[p] === region[q]) continue
@@ -191,6 +179,7 @@ function partCorners(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: 
         const k = toward(p, own, out) >= toward(q, own, out) ? p : q
         // Not the last pixels of a shape.
         if (size[region[k]] < 2 * NECK_LOBE) continue
+        if (!changed) region = region.slice()
         labels[k] = gap
         size[region[k]]--
         region[k] = region[r]
@@ -215,9 +204,9 @@ const RING_MOST = 400
  * and neither is a closed outline (so the shape is not fitted whole: see `smallPolygon` in fit.ts), which draws it
  * as a blob. The pixels of the outside region along that stretch take the tray's color: the rim, closed again.
  */
-function closeRings(labels: Int32Array, w: number, h: number, drawn: boolean[]): boolean {
+function closeRings(labels: Int32Array, w: number, h: number, drawn: boolean[], pieces: RegionMap): boolean {
   const n = w * h
-  const { comp, compLabel, compArea } = components(labels, w, h, () => true)
+  const { comp, compLabel, compArea } = pieces.get()
   const count = compArea.length
   const edge = new Float64Array(count)
   for (let i = 0; i < n; i++) {

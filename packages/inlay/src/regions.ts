@@ -26,13 +26,31 @@ export function pixelsOf(labels: Int32Array, nl: number) {
 }
 
 /**
- * 4-connected components of equal labels (two-pass union-find, linear time).
+ * 4-connected components of equal labels, numbered by their first pixels in raster order.
  * `keep` decides which labels count as regions; the rest are VOID.
+ *
+ * Joined run by run (the stretches of one label along each row) rather than pixel by pixel: a trace asks for the
+ * regions dozens of times, and an image has far fewer runs than pixels.
  */
 export function components(labels: Int32Array, w: number, h: number, keep: (label: number) => boolean) {
   const n = w * h
-  const parent = new Int32Array(n)
-  const kept = new Uint8Array(n)
+  // Labels are small integers (palette indices), so `keep` is tabulated once.
+  let maxLabel = 0
+  // And no more runs than changes of label, plus one a row.
+  let most = h
+  for (let i = 0, last = -1; i < n; i++) {
+    const l = labels[i]
+    if (l === last) continue
+    if (l > maxLabel) maxLabel = l
+    last = l
+    most++
+  }
+  const keepLabel = new Uint8Array(maxLabel + 1)
+  for (let l = 0; l <= maxLabel; l++) keepLabel[l] = keep(l) ? 1 : 0
+  // The kept runs, in raster order: where each starts and ends, and the run it was joined to.
+  const start = new Int32Array(most)
+  const end = new Int32Array(most)
+  const parent = new Int32Array(most)
   const find = (i: number) => {
     let r = i
     while (parent[r] !== r) r = parent[r]
@@ -43,55 +61,63 @@ export function components(labels: Int32Array, w: number, h: number, keep: (labe
     }
     return r
   }
-  // Labels are small integers (palette indices), so `keep` is tabulated once.
-  let maxLabel = 0
-  for (let i = 0; i < n; i++) if (labels[i] > maxLabel) maxLabel = labels[i]
-  const keepLabel = new Uint8Array(maxLabel + 1)
-  for (let l = 0; l <= maxLabel; l++) keepLabel[l] = keep(l) ? 1 : 0
-  // The pixel before's root, as its step left it: nothing is joined in between, so it's still a root.
-  let leftRoot = -1
-  for (let i = 0, x = 0; i < n; i++, x = x === w - 1 ? 0 : x + 1) {
-    const l = labels[i]
-    if (!keepLabel[l]) continue
-    kept[i] = 1
-    parent[i] = i
-    const left = x > 0 && kept[i - 1] && labels[i - 1] === l ? leftRoot : -1
-    const up = i >= w && kept[i - w] && labels[i - w] === l ? find(i - w) : -1
-    if (left >= 0 && up >= 0) {
-      const r = Math.min(left, up)
-      parent[left] = r
-      parent[up] = r
-      parent[i] = r
-    } else if (left >= 0) parent[i] = left
-    else if (up >= 0) parent[i] = up
-    leftRoot = parent[i]
+  let runs = 0
+  // The row above's runs.
+  let above = 0
+  let aboveEnd = 0
+  for (let y = 0; y < h; y++) {
+    const first = runs
+    const stop = (y + 1) * w
+    for (let i = y * w; i < stop; ) {
+      const l = labels[i]
+      let j = i + 1
+      while (j < stop && labels[j] === l) j++
+      if (keepLabel[l]) {
+        const run = runs++
+        start[run] = i
+        end[run] = j
+        parent[run] = run
+        // The runs above that end where this one starts, or before, are done with: the next starts further along.
+        while (above < aboveEnd && end[above] + w <= i) above++
+        for (let a = above; a < aboveEnd && start[a] + w < j; a++) {
+          if (labels[start[a]] !== l) continue
+          const p = find(a)
+          const q = find(run)
+          if (p < q) parent[q] = p
+          else if (q < p) parent[p] = q
+        }
+      }
+      i = j
+    }
+    above = first
+    aboveEnd = runs
   }
-  // Every parent is at or before its child (unions keep the smaller root), so a
-  // root is its component's first pixel, and in scan order a pixel's parent
-  // already has its id: no second round of finds.
-  const comp = new Int32Array(n)
+  // Every parent is at or before its child (unions keep the smaller root), so a root is its component's first run,
+  // and in raster order a run's parent already has its id: no second round of finds.
+  const comp = new Int32Array(n).fill(VOID)
   const compLabel: number[] = []
   const compArea: number[] = []
-  for (let i = 0; i < n; i++) {
-    if (!kept[i]) {
-      comp[i] = VOID
-      continue
-    }
-    const r = parent[i]
+  const ids = new Int32Array(runs)
+  for (let run = 0; run < runs; run++) {
+    const r = parent[run]
     let id: number
-    if (r === i) {
+    if (r === run) {
       id = compLabel.length
-      compLabel.push(labels[i])
+      compLabel.push(labels[start[run]])
       compArea.push(0)
-    } else id = comp[r]
-    comp[i] = id
-    compArea[id]++
+    } else id = ids[r]
+    ids[run] = id
+    for (let i = start[run]; i < end[run]; i++) comp[i] = id
+    compArea[id] += end[run] - start[run]
   }
   return { comp, compLabel, compArea }
 }
 
 /** A label raster's regions: each pixel's region (VOID outside them), and each region's label and area. */
-export type Regions = ReturnType<typeof components>
+export type Regions = ReturnType<typeof components> & {
+  /** Each region's outline length, in pixel edges, once a pass has asked for it (specks.ts). */
+  outline?: Int32Array
+}
 
 /**
  * The regions of a label raster, found when a pass asks for them and kept until the labels change (#361), so a pass
