@@ -5,7 +5,6 @@ import { TraceClient } from './engine/client'
 import { TracePool } from './engine/pool'
 import { BatchDialog } from './components/Batch'
 import { FileName } from './components/FileName'
-import { SVGO } from './engine/svgo'
 import { PrepClient } from './engine/prepClient'
 import type { PrepStage } from './engine/prep'
 import { paintOut, type TextRun } from './engine/text/match'
@@ -76,9 +75,8 @@ import { addNode, dissolveNodes, nearestOnPath, roundNode, sharpenNode, simplify
 import { allRefs, boxToBox, rotateAbout, hasRef, nodesInRect, pathBounds, pathsInRect, transformShape, translate, union, type Affine, type Box, type MarqueeHow } from './lib/transform'
 import { usePersisted } from './lib/persisted'
 import { RULER_PX, type Guide as RulerGuide } from './lib/rulers'
-import { bounds, effective, fromSlider, snap, step, toSlider, type Zoom } from './lib/zoom'
+import type { Zoom } from './lib/zoom'
 import { isSample, sampleNamed, type Sample, sampleFile } from './lib/sample'
-import { SamplePicker } from './components/SamplePicker'
 import { track } from './lib/track'
 import { Canvas, type Overlays, type SelectMode, type Tool, type ViewMode } from './components/Canvas'
 import { ALT, REDO_KEYS, SHIFT, ShortcutsDialog, UNDO_KEYS } from './components/Shortcuts'
@@ -104,6 +102,12 @@ import { Support, SUPPORT_URL } from './components/Support'
 import { Controls, fontsUsed, STAGE } from './components/Controls'
 import { Inks } from './components/Inks'
 import { BusyLabel, BusyPill, FirstTrace } from './components/Tracing'
+import { Empty } from './components/Empty'
+import { OverlayToggles } from './components/OverlayToggles'
+import { SvgOpened } from './components/SvgOpened'
+import { ZoomControl } from './components/ZoomControl'
+import { CLEAN_HINT, COMPARE_HINT, EDIT_HINT, MODE_HINT, VIEWS } from './lib/hints'
+import { MAX_PNG_PIXELS, optimizeHere, save } from './lib/save'
 import { useTheme } from './lib/theme'
 
 /** The parts of Trace's panel a phone shows one at a time (the dock's buttons). */
@@ -2079,25 +2083,8 @@ export default function App() {
           ]
         : [view('image', 'Image'), view('type', 'Type'), view('tune', 'Tune'), view('export', 'Export')]
 
-  /** Show paths and nodes over the canvas: in the canvas's foot on a wide screen, beside the stats on a phone. */
-  const overlayToggles = (
-    <div className="flex shrink-0 items-center gap-3" role="group" aria-label="Overlays">
-      <OverlayToggle
-        label="Paths"
-        on={overlays.paths}
-        color={overlays.pathColor}
-        onToggle={(paths) => setOverlays({ ...overlays, paths })}
-        onColor={(pathColor) => setOverlays({ ...overlays, pathColor })}
-      />
-      <OverlayToggle
-        label="Nodes"
-        on={overlays.nodes}
-        color={overlays.nodeColor}
-        onToggle={(nodes) => setOverlays({ ...overlays, nodes })}
-        onColor={(nodeColor) => setOverlays({ ...overlays, nodeColor })}
-      />
-    </div>
-  )
+  /** In the canvas's foot on a wide screen, beside the stats on a phone. */
+  const overlayToggles = <OverlayToggles overlays={overlays} onChange={setOverlays} />
   /** A phone's Download, in reach above the panel even with the panel tucked away (in Clean up, at the panel's top). */
   const downloadButton = (
     <button className="btn btn-primary h-10 shrink-0 px-4" disabled={!trace || stickerBusy} onClick={download}>
@@ -2116,13 +2103,7 @@ export default function App() {
   /** Split, Difference and Vector: beside the mode tabs on a wide screen, in the canvas's foot on a phone. Active in the primary buttons' mustard. */
   const compare = (
     <div role="radiogroup" aria-label="Compare" className="flex shrink-0 gap-px overflow-hidden rounded-md border border-rule bg-rule">
-      {(
-        [
-          ['split', 'Split'],
-          ['difference', 'Difference'],
-          ['vector', 'Vector'],
-        ] as const
-      ).map(([v, label]) => (
+      {VIEWS.map(([v, label]) => (
         <button
           key={v}
           role="radio"
@@ -3068,141 +3049,6 @@ export default function App() {
   )
 }
 
-/** The compare views, in a sentence each (the canvas footer). */
-const COMPARE_HINT = {
-  split: 'Original on the left, SVG on the right. Drag the handle.',
-  difference: 'Black means the SVG matches. Bright areas are where it differs.',
-  vector: 'The SVG on its own, over a check pattern where it is transparent.',
-} as const
-
-function Empty(props: { editFirst: boolean; error: string | null; onChoose: () => void; onSample: (sample: Sample) => Promise<void>; onGuide: () => void }) {
-  const [samples, setSamples] = useState(false)
-  // Back from the samples puts focus back on the button that opened them.
-  const tryButton = useRef<HTMLButtonElement>(null)
-  const back = useRef(false)
-  useEffect(() => {
-    if (!samples && back.current) tryButton.current?.focus()
-    back.current = false
-  }, [samples])
-  return (
-    <div className="mat grid flex-1 place-items-center p-4 sm:p-6">
-      <div className={`w-full rounded-2xl border-2 border-dashed border-on-mat/45 bg-mat-panel text-center ${samples ? 'max-w-xl px-4 py-6 sm:px-8 sm:py-8' : 'max-w-lg px-6 py-10 sm:px-10 sm:py-14'}`}>
-        {samples ? (
-          <>
-            <SamplePicker
-              tone="mat"
-              onPick={props.onSample}
-              onBack={() => {
-                back.current = true
-                setSamples(false)
-              }}
-            />
-            {props.error && (
-              <p role="alert" className="mt-4 text-[13.5px] text-mark">
-                {props.error}
-              </p>
-            )}
-          </>
-        ) : (
-          <>
-            <h2 className="font-display text-[32px] leading-tight text-on-mat-strong sm:text-[42px]">{props.editFirst ? 'Drop an SVG to edit' : 'Drop an image here'}</h2>
-            <p className="mx-auto mt-3 max-w-md text-[14.5px] leading-relaxed text-balance text-on-mat">
-              {props.editFirst
-                ? 'Or paste one, or choose a file. Its shapes open to edit. A PNG, JPG, WebP, GIF or BMP is traced into shapes first. It never leaves this device: everything runs in your browser.'
-                : 'Or paste one, or choose a file. PNG, JPG, WebP, GIF or BMP to trace, or an SVG to edit; several at once to trace them all. It never leaves this device: everything runs in your browser.'}
-            </p>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <button className="btn btn-primary h-11 px-5 text-[15px]" onClick={props.onChoose}>
-                {props.editFirst ? 'Choose a file' : 'Choose an image'}
-              </button>
-              <button className="btn h-11 border-on-mat/50 bg-transparent px-5 text-[15px] text-on-mat-strong hover:bg-white/5" ref={tryButton} onClick={() => setSamples(true)}>
-                Try a sample
-              </button>
-            </div>
-            {!props.editFirst && (
-              <p className="mt-6 border-t border-on-mat/25 pt-5 text-[14px] text-on-mat">
-                New to tracing?{' '}
-                <button className="font-semibold text-on-mat-strong underline underline-offset-2 hover:no-underline" onClick={props.onGuide} data-guide-me="">
-                  Guide me through it
-                </button>
-                : pick a look by eye, tidy it up, and download.
-              </p>
-            )}
-            {props.error && (
-              <p role="alert" className="mt-4 text-[13.5px] text-mark">
-                {props.error}
-              </p>
-            )}
-          </>
-        )}
-      </div>
-    </div>
-  )
-}
-
-/**
- * − slider + and a readout, then Fit and 100%. The slider is logarithmic, so
- * each stretch of travel is the same ratio of zoom. Fit follows the window;
- * 100% is one original pixel per screen pixel.
- */
-function ZoomControl({ zoom, fit, onZoom }: { zoom: Zoom; fit: number; onZoom: (z: Zoom) => void }) {
-  const scale = effective(zoom, fit)
-  const { min, max } = bounds(fit)
-  const pct = `${Math.round(scale * 100)}%`
-  const btn = 'num rounded px-1.5 py-1 hover:text-ink disabled:opacity-40'
-  return (
-    <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label="Zoom">
-      <button className={`${btn} w-6`} onClick={() => onZoom(step(zoom, fit, -1))} disabled={scale <= min * 1.001} aria-label="Zoom out" title="Zoom out (⌘ −)">
-        −
-      </button>
-      <input
-        type="range"
-        className="w-24 accent-[var(--c-accent)] sm:w-28 lg:max-xl:hidden"
-        min={toSlider(min)}
-        max={toSlider(max)}
-        step="any"
-        value={toSlider(scale)}
-        onChange={(e) => onZoom(snap(fromSlider(Number(e.target.value)), fit))}
-        aria-label="Zoom"
-        aria-valuetext={pct}
-      />
-      <button className={`${btn} w-6`} onClick={() => onZoom(step(zoom, fit, 1))} disabled={scale >= max * 0.999} aria-label="Zoom in" title="Zoom in (⌘ =)">
-        +
-      </button>
-      <span className="num w-12 text-right tabular-nums" aria-live="polite" data-zoom-readout="">
-        {pct}
-      </span>
-      <button className={`${btn} ${zoom === null ? 'bg-paper-sunk text-ink' : ''}`} onClick={() => onZoom(null)} aria-pressed={zoom === null} title="Fit to window (⌘ 0)">
-        Fit
-      </button>
-      <button className={`${btn} ${zoom === 1 ? 'bg-paper-sunk text-ink' : ''}`} onClick={() => onZoom(snap(1, fit))} aria-pressed={zoom === 1} title="Actual size (⌘ 1)">
-        100%
-      </button>
-    </div>
-  )
-}
-
-function OverlayToggle(props: { label: string; on: boolean; color: string; onToggle: (on: boolean) => void; onColor: (c: string) => void }) {
-  return (
-    <span className="flex items-center gap-1.5 text-[13px]">
-      <label className="flex cursor-pointer items-center gap-1.5">
-        <input type="checkbox" className="accent-[var(--c-accent)]" checked={props.on} onChange={(e) => props.onToggle(e.target.checked)} />
-        {props.label}
-      </label>
-      {/* The colour swatch waits for a wider screen, so a phone's compare row stays one line. */}
-      <label className="relative hidden h-4 w-4 overflow-hidden rounded-sm border border-rule sm:block" style={{ background: props.color }} title={`${props.label} color`}>
-        <input
-          type="color"
-          value={props.color}
-          onChange={(e) => props.onColor(e.target.value)}
-          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-          aria-label={`${props.label} overlay color`}
-        />
-      </label>
-    </span>
-  )
-}
-
 const ROWS_KEY = 'inlay:rail-rows'
 /** The panel's width on a wide screen, where it opens over the canvas. */
 const PANEL_W = 340
@@ -3215,96 +3061,5 @@ const BAR_ALIGN: [AlignHow, string, string][] = [
   ['middle', 'Align middles, top to bottom', 'M2 9h14M5 4h3v10H5zM10 6h3v6h-3z'],
   ['bottom', 'Align bottom edges', 'M2 15h14M5 4h3v8H5zM10 7h3v5h-3z'],
 ]
-/** Each tool in a line (the context bar's right end). */
-const EDIT_HINT: Record<Tool, string> = {
-  select: 'Click a shape to select it, Shift-click to add more. Drag to move.',
-  nodes: 'Click a shape to show its nodes, then drag a node or its handles.',
-  mirror: 'Drag the axis, then mirror one side onto the other.',
-  fill: 'Click a shape, or a gap between shapes, to fill it with the color in hand.',
-  gradient: 'Click a shape, then drag across it to set where its gradient starts and stops.',
-  pen: 'Click for corners, drag for curves. Click the first node to close the shape.',
-  shape: 'Drag to draw. Shift keeps it square, round or at 45°.',
-  erase: 'Drag over shapes to rub them out.',
-  knife: 'Drag a line across a shape to cut it in two.',
-}
-const CLEAN_HINT: Record<CleanTool, string> = {
-  crop: 'Drag a box on the image, then crop to it.',
-  straighten: 'Drag along a line that should be level or upright.',
-  brush: 'Paint over gaps, holes and blotches before the trace.',
-  eraser: 'Paint the background color over stray marks.',
-  despeckle: 'Paint where noise and specks should be evened out.',
-  heal: 'Paint over a mark to fill it in from the pixels around it.',
-  fill: 'Click an area to fill it with the paint color.',
-  wand: 'Click an area of one color to select it. Shift-click adds.',
-  keep: 'Paint back in what Remove the background took.',
-  remove: 'Paint away what Remove the background left.',
-}
-const VIEWS = [
-  ['split', 'Split'],
-  ['difference', 'Difference'],
-  ['vector', 'Vector'],
-] as const
-/** Each mode, in a sentence (the Mode dropdown). */
-const MODE_HINT: Record<WorkMode, string> = {
-  clean: 'Fix the image before it is traced.',
-  trace: 'Pick a look and tune the trace.',
-  edit: 'Move, reshape and recolor the shapes.',
-  sticker: 'Add a backing and a cut line for cutters and print shops.',
-}
 /** The row each of Trace's dock views opens on a phone. */
 const PHONE_ROW: Record<PhoneView, string> = { image: 'prepare', type: 'type', tune: 'adjust', export: 'export' }
-
-/** Safari's canvas limit, the smallest of the browsers': anything larger fails to draw. */
-const MAX_PNG_PIXELS = 16_777_216
-
-let svgoHere: Promise<typeof import('svgo/browser')> | undefined
-async function optimizeHere(svg: string) {
-  svgoHere ??= import('svgo/browser')
-  const { optimize } = await svgoHere
-  return optimize(svg, SVGO).data
-}
-
-function save(blob: Blob, name: string) {
-  track('downloaded')
-  const url = URL.createObjectURL(blob)
-  const a = Object.assign(document.createElement('a'), { href: url, download: name })
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-/** The Trace tab for an opened SVG: what came in, what didn't, and the way to trace it instead. */
-function SvgOpened({ svg, onTrace }: { svg: NonNullable<Source['svg']>; onTrace: () => void }) {
-  const fills = svg.trace.paths.filter((p) => !p.stroke).length
-  const strokes = svg.trace.paths.length - fills
-  return (
-    <section className="space-y-3 border-b border-rule px-5 py-5" data-svg-opened="">
-      <h2 className="text-[13.5px] font-medium">An SVG to edit</h2>
-      <p className="text-[13px]">
-        Opened {fills ? `${fills} ${fills === 1 ? 'shape' : 'shapes'}` : ''}
-        {fills && strokes ? ' and ' : ''}
-        {strokes ? `${strokes} ${strokes === 1 ? 'stroke' : 'strokes'}` : ''}, ready in Edit mode. Nothing is traced: the SVG’s own paths are the drawing.
-      </p>
-      {svg.outsideChoice && (
-        <p className="text-[12.5px]">
-          {svg.outsideChoice === 'delete'
-            ? `Left out ${svg.outside === 1 ? 'the shape' : `${svg.outside} shapes`} outside its artboard.`
-            : `Grew the artboard to show ${svg.outside === 1 ? 'the shape' : `${svg.outside} shapes`} outside it.`}
-        </p>
-      )}
-      {svg.notes.length > 0 && (
-        <div className="text-[12.5px]" role="status">
-          <p className="font-medium">Not kept as it was:</p>
-          <ul className="mt-1 list-disc space-y-0.5 pl-5">
-            {svg.notes.map((n) => (
-              <li key={n}>{n}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <button className="btn w-full" onClick={onTrace}>
-        Trace it as an image instead
-      </button>
-    </section>
-  )
-}
-
