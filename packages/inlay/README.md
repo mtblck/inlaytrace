@@ -149,9 +149,8 @@ every export.
 On a 640 px JPEG of a five-color badge, scored by rendering at 4× against the
 clean source art: 0.54% wrong pixels with 175 nodes with `exactShapes` on (0.70%
 and 177 without), against 0.85% with 271 nodes for VTracer tracing each color
-on its own. At 2048 px it traces in about
-1.3 s (VTracer: 17.5 s, timed by hand). On pixel art both draw every pixel exactly; Inlay uses
-about 14% fewer nodes and is about 4× faster on a 1024 px sprite.
+on its own. On pixel art both draw every pixel exactly, and Inlay uses about
+14% fewer nodes.
 
 On three photos (quantized palette, stacked), rendered back and compared with
 each photo: a mean error of 9.2 against VTracer's 14.3, with 57% fewer shapes

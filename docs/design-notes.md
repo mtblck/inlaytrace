@@ -80,7 +80,13 @@ two scales so JPEG noise can't fake a tight bend; runs that mix straight and
 curved parts get lines for the straight stretches and curves joined smoothly
 between them; and a curve turns at most about 90°, so a circle is four curves.
 The extra nodes are those round ends and circles. On
-a 2048 px image Inlay took 1.3 s where VTracer took 17.5 s.
+a 2048 px image Inlay took 1.3 s where VTracer took 17.5 s (one run each, by
+hand). That comparison no longer holds: measured again in December 2026
+([#433](https://github.com/mtblck/inlaytrace/issues/433)), in Node on 4 cores
+with the median of three runs, inlaytrace 0.20.1's Logo preset took 2.3 s on
+the lossless badge and 9.7 s on its quality 80 JPEG, against 1.1 s and 1.5 s
+for VTracer 1.0.0. The pixel art timing below has narrowed too, to 0.12 s
+against 0.17 s on another 1024 px sprite.
 
 **Pixel art moved to Inlay too.** Pixel art wants its exact staircase, which
 Inlay already walks before it fits anything, so a pixel mode skips the
