@@ -14,6 +14,7 @@
     "lint": "node scripts/check-file-length.mjs && tsc -p apps/app && tsc -p packages/inlay && tsc -p server",
     "hosting:check": "node scripts/check-hosting.mjs",
     "verify": "node scripts/verify.mjs",
+    "verify:browsers": "node scripts/verify-browsers.mjs",
     "score": "node scripts/score.mjs",
     "site:sync": "node scripts/sync-docs.mjs && node scripts/sync-peepless.mjs",
     "site:build": "npm run site:sync && astro build --root apps/site",

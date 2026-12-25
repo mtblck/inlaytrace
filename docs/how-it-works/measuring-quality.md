@@ -396,6 +396,19 @@ compared ink for ink.
 a change did to each image. `--jobs 4` is quicker, but its times can't be
 compared.
 
+## `scripts/quality-check.mjs`: no worse than before
+
+`node scripts/quality-check.mjs <base repo> <head repo>` scores two checkouts
+with `score:heldout` and `score:detail`'s card and face sheets, and compares
+them. CI runs it (`.github/workflows/quality.yml`) on every pull request that
+touches the tracer, against the branch it merges into, with the same scripts on
+both sides. It fails when the held-out images match over 0.03 points less on
+average, any one of them over 0.5 points less, more than 10 fine details are
+lost (or lose their right color), or there are over 3% more nodes. A drop worth
+its result is accepted with the `quality-ok` label and a reason in the pull
+request. It doesn't replace looking at the pictures: a score can rise while one
+gets worse.
+
 ## `scripts/speed-check.mjs`: no slower than before
 
 `node scripts/speed-check.mjs <base dist> <head dist>` traces six images with
@@ -418,3 +431,9 @@ mirror symmetry measured on the exported SVG, detected symmetry (a five-fold
 mark set up as a turn and repeated; a shield's axis found and restored with
 *Use this axis*), and the discard prompts. It runs
 in CI on every pull request.
+
+`npm run verify:browsers` (`scripts/verify-browsers.mjs`) is the short run in
+Safari's and Firefox's engines: open a JPEG, trace, delete a shape and undo,
+download the SVG and a PNG, reload, then the same on a phone's screen. CI runs
+it on every pull request too. It needs
+`npx playwright install webkit firefox` first.

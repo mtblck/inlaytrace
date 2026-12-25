@@ -23,6 +23,12 @@ import type { OutsideChoice } from './svgImport'
 const VERSION = 1
 /** `outside`: an SVG's shapes outside its artboard, deleted or kept (asked once it opened). */
 export type SavedImage = { v: number; id: string; file: Blob; name: string; outside?: OutsideChoice }
+/**
+ * The image as stored: its bytes, not the file. Safari's private windows refuse
+ * a Blob in IndexedDB (WebKit bug 286561), so nothing was kept there. Sessions
+ * saved before that have the file itself.
+ */
+type StoredImage = Omit<SavedImage, 'file'> & ({ bytes: ArrayBuffer; type: string } | { file: Blob })
 /** `title`: the name you gave the image (downloads are named after it); null keeps the file's own. */
 export type SavedState = { v: number; id: string; settings: Settings; edits: Edits; title?: string | null }
 
@@ -80,8 +86,22 @@ async function run<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBReq
 }
 
 export const newSessionId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
-export const saveImage = async (image: Omit<SavedImage, 'v'>) => (await run('readwrite', (s) => s.put({ v: VERSION, ...image }, 'image'))).ok
+export async function saveImage(image: Omit<SavedImage, 'v'>) {
+  try {
+    const stored = await toStored(image) // read before the transaction, which wouldn't wait for it
+    return (await run('readwrite', (s) => s.put(stored, 'image'))).ok
+  } catch {
+    return false // the file changed or went away since it was opened
+  }
+}
 export const saveState = async (state: Omit<SavedState, 'v'>) => (await run('readwrite', (s) => s.put({ v: VERSION, ...state }, 'state'))).ok
+export const toStored = async ({ file, ...rest }: Omit<SavedImage, 'v'>): Promise<StoredImage> => ({ v: VERSION, ...rest, bytes: await file.arrayBuffer(), type: file.type })
+/** The stored image with its file again; null for anything that isn't one. */
+export function fromStored(x: unknown): SavedImage | null {
+  if (!isObj(x) || x.v !== VERSION || typeof x.name !== 'string' || typeof x.id !== 'string') return null
+  const file = x.file instanceof Blob ? x.file : x.bytes instanceof ArrayBuffer ? new Blob([x.bytes], { type: typeof x.type === 'string' ? x.type : '' }) : null
+  return file && { v: VERSION, id: x.id, name: x.name, file, ...(x.outside === 'keep' || x.outside === 'delete' ? { outside: x.outside } : {}) }
+}
 /** Both records in one transaction, so there's never a moment with only one gone. */
 export const clearSession = async () =>
   (
@@ -93,11 +113,10 @@ export const clearSession = async () =>
 
 /** The saved image and its state, checked and filled in; null if there's nothing usable. */
 export async function loadSession(): Promise<{ image: SavedImage; settings: Settings; edits: Edits; title: string | null } | null> {
-  const img = (await run('readonly', (s) => s.get('image') as IDBRequest<unknown>)).result as SavedImage | undefined
-  if (!img || img.v !== VERSION || !(img.file instanceof Blob) || typeof img.name !== 'string' || typeof img.id !== 'string') return null
+  const img = fromStored((await run('readonly', (s) => s.get('image') as IDBRequest<unknown>)).result)
+  if (!img) return null
   const st = (await run('readonly', (s) => s.get('state') as IDBRequest<unknown>)).result as SavedState | undefined
   const usable = st && st.v === VERSION && st.id === img.id
-  if (img.outside !== 'keep' && img.outside !== 'delete') delete img.outside
   return { image: img, settings: checkSettings(usable ? st.settings : null), edits: checkEdits(usable ? st.edits : null), title: usable ? checkTitle(st.title) : null }
 }
 
