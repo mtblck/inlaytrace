@@ -2740,6 +2740,55 @@ through a JPEG) and the three photos, `components()` runs per trace: Logo 8.4
 to 5.4 times, Illustration 9.3 to 5.9, Outline art 10.4 to 8.4, Poster 7.9 to
 7.0 (Line art 2.5 and Pixel art 1, as before). Same bytes out.
 
+*What each pass is worth (December 2026, #451).* `node scripts/ablate.mjs`
+traces the 45 held-out images and the benchmark's eight with each pass left
+out. Match is the mean change in points over all 53 images, and nodes the
+change in their total. Fine details counts the features kept on
+`score:detail`'s cards and face sheets, of 5,494 with every pass on, run for
+the passes the match says least about:
+
+| Pass | Time | Images changed | Match without it | Nodes without it | Fine details without it |
+|---|---|---|---|---|---|
+| `settleLines` | 1.2% | 12 of 13 | −0.002 | +0.4% | 0 |
+| `settleClosePairs (photo)` | 0.6% | 13 of 13 | −0.101 | +19.5% | not run |
+| `settleClosePairs` | 2.1% | 13 of 30 | −0.002 | +0.2% | −15 |
+| `settleStems` | 1.4% | 12 of 30 | −0.003 | +0.7% | −4 |
+| `splitFringes` | 1.3% | 23 of 25 | −0.012 | +0.4% | +13 |
+| `joinDashes` | 0.1% | 1 of 5 | +0.000 | +0.0% | −20 |
+| `joinTapers` | 4.1% | 19 of 25 | +0.002 | +1.4% | −23 |
+| `despur` | 0.8% | 49 of 53 | +0.000 | +1.9% | not run |
+| `joinDiagonals` | 7.1% | 25 of 40 | −0.047 | +0.6% | not run |
+| `keepGlints` | 1.4% | 23 of 43 | +0.009 | −0.2% | not run |
+| `mergeSpecks` | 2.6% | 50 of 53 | +1.092 | +1096.0% | not run |
+| `ownPatches` | 0.1% | 5 of 25 | +0.000 | +0.0% | +1 |
+| `fadedEnds` | 0.3% | 5 of 25 | +0.002 | +0.2% | −2 |
+| `closeInkGaps` | 0.7% | 8 of 10 | +0.048 | +0.9% | not run |
+| `mergeSlivers` | 0.7% | 12 of 30 | −0.001 | +1.7% | +13 |
+| `joinSameShade` | 1.2% | 6 of 30 | −0.006 | +0.6% | 0 |
+| `settleEdges` | 1.1% | 19 of 25 | −0.004 | −0.0% | not run |
+| `splitNecks` | 1.1% | 8 of 25 | +0.001 | −0.1% | 0 |
+| `shadingSteps` | 5.3% | 12 of 17 | −0.070 | +1.1% | not run |
+| `faintShadeSteps` | 0.6% | 5 of 30 | +0.009 | +0.3% | 0 |
+| `faintStrokeSteps` | 3.3% | 6 of 25 | −0.000 | −0.1% | −1 |
+| `thinLineSteps` | 2.6% | 16 of 30 | −0.000 | −0.1% | −164 |
+| `seamLines` | 1.6% | 8 of 25 | +0.003 | −0.4% | 0 |
+| `fadedLines` | 0.4% | 7 of 25 | −0.004 | −0.0% | 0 |
+| `hairlinesOf` | 8.9% | 10 of 25 | +0.012 | +1.6% | −19 |
+| `ownShadeSteps` | 1.1% | 11 of 25 | −0.003 | −0.1% | not run |
+
+No pass was removed. Leaving any of them out changes at least one held-out
+picture, and those that move no number were each added for a fault you can
+see. The match can even point the wrong way: without `faintShadeSteps` it goes
+up, because a barely-there gradient (the rabbit coin's gold) is then drawn as
+two flat halves with a hard line between them. So a small number here is a
+reason to look at the picture, not to delete the pass.
+
+Three are worth a second look. `joinDiagonals` and `hairlinesOf` are 16% of
+the time between them. `seamLines` adds nodes on the fire badge at JPEG
+quality 45 and takes a little off its match, though the laptop edge it was
+written for still needs it. `splitFringes` and `mergeSlivers` each lose 13
+fine details, and save more nodes than that is worth.
+
 Not done: a region adjacency graph kept up to date as pixels change label.
 The passes rewrite single pixels (a spur, a fringe pixel, part of a speck), so
 a region's area, neighbors and shared edges would have to follow every write,

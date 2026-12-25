@@ -9,7 +9,7 @@ One npm workspace: run every command from the repo root.
 
 ## Commands
 
-`npm test` · `npm run build` · `npm run preview` then `npm run verify [url] [--only desktop,editor,guide,phone,site]` · `npm run score` · `npm run score:bench` (PerfectVector's public benchmark, counted their way; needs the network once) · `npm run score:detail` (fine detail: thin-structure match on that benchmark, and the 224-feature card; flags in its header) ·
+`npm test` · `npm run build` · `npm run preview` then `npm run verify [url] [--only desktop,editor,guide,phone,site]` · `npm run score` · `npm run score:bench` (PerfectVector's public benchmark, counted their way; needs the network once) · `npm run score:heldout` (45 images nothing is ever tuned on; `--against` a saved run) · `npm run score:detail` (fine detail: thin-structure match on that benchmark, and the 224-feature card; flags in its header) ·
 `node scripts/speed-check.mjs <base dist> <head dist>` (tracing time and whether SVGs changed; CI runs it on tracer PRs, `slower-ok` label accepts a slowdown) ·
 `npm run site:dev` · `npm run site:assets` after any tracer change (landing-page numbers)
 (real-browser E2E; `CHROME_PATH=/opt/pw-browsers/chromium`
@@ -35,8 +35,8 @@ Marking it ready also triggers the Claude review workflow.
 - **Inlay, our shared-edge tracer, does every preset** (`packages/inlay/src/inlay.ts`,
   fitting in `packages/inlay/src/fit.ts`): each colour boundary traced and fitted once and shared by both shapes,
   so visible shapes tile exactly. Cut out, a shape is written whole under the shapes painted on it (nested, never
-  partly overlapping, ADR 0009); `shapes: 'tiled'` (the app's *Tiled*; formerly `wholeBackground: false`) cuts every shape out. Run `npm run score`
-  and `npm run score:detail` before shipping any tracer, fitter or preset change (`score` barely moves when a face loses its eyes; `score:detail` does), and `INLAY_SLOW=1 npx vitest run invariants` (no gaps or partial overlaps on every fixture × preset; CI runs only a spread).
+  partly overlapping, ADR 0009); `shapes: 'tiled'` (the app's *Tiled*; formerly `wholeBackground: false`) cuts every shape out. Run `npm run score`,
+  `npm run score:detail` and `npm run score:heldout` before shipping any tracer, fitter or preset change (`score` barely moves when a face loses its eyes; `score:detail` does), and `INLAY_SLOW=1 npx vitest run invariants` (no gaps or partial overlaps on every fixture × preset; CI runs only a spread).
 - **Inlay is a workspace package** (`packages/inlay`, published to npm as `inlaytrace`; #55). Keep it free
   of DOM and app imports. The app and the site import it by name, aliased to its `src/` (app Vite config +
   tsconfig paths, site astro.config), so no build in the dev loop; npm gets `dist/` from tsdown

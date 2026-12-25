@@ -363,6 +363,39 @@ Unit tests (Vitest) pin what the output must be, not just that it runs:
   lopsided drawing; path
   data round-trips without drift; undo/redo and color edits behave.
 
+## `npm run score:heldout`: images nobody tunes on
+
+The scores above use images the tracer's rules were tuned on, so a better number
+there doesn't show that a rule helps a picture it hasn't seen. This one traces
+45 others, in `scripts/fixtures/heldout/`: 11 logos and 15 drawings (CC0, from
+Openclipart; 7 as PNG, 19 as JPEG quality 45 to 85) and 19 photographed posters
+and prints (public domain, from the Art Institute of Chicago).
+
+**They are never tuned on.** No rule, constant or preset is chosen by looking at
+one of them. When a change scores better on the images it was made for and worse
+here, it was fitted to those images, and the change is what to rethink.
+
+Each image is traced once, in the look a person would pick for it, set down in
+`images.json` before the first run. It reports the match (pixels within 32 of
+255 levels in every channel, as `score:bench` counts it), anchor points, size
+and time. Drawn images are compared with their clean artwork. Posters and prints
+have none, so they are compared with the photograph itself, paper grain and all,
+and their match is lower for it: compare it between two versions of the tracer,
+not with a drawing's. A print traced as Line art has no paper color, so it is
+compared ink for ink.
+
+| December 25, 2026 | Match | Nodes | Size | Time |
+| --- | --- | --- | --- | --- |
+| 11 logos | 98.71% | 4,017 | 125 KB | 11.6 s |
+| 15 drawings | 96.26% | 38,354 | 1,318 KB | 31.4 s |
+| 7 posters | 87.78% | 46,601 | 1,453 KB | 4.3 s |
+| 12 prints | 88.61% | 84,958 | 2,713 KB | 8.2 s |
+| All 45 | 93.50% | 173,930 | 5,610 KB | 55.4 s |
+
+`--json before.json` keeps a run's numbers and `--against before.json` shows what
+a change did to each image. `--jobs 4` is quicker, but its times can't be
+compared.
+
 ## `scripts/speed-check.mjs`: no slower than before
 
 `node scripts/speed-check.mjs <base dist> <head dist>` traces six images with

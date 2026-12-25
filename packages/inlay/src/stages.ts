@@ -21,3 +21,16 @@ export function onStage(fn: StageHook | null): void {
 export function stage(name: string, data: ArrayLike<number>, colors: string[] | null): void {
   hook?.(name, data, colors)
 }
+
+/** What `scripts/ablate.mjs` sets: passes to leave out (by name, passes.ts), and a clock told how long each one took. */
+export type PassHook = { skip: ReadonlySet<string>; took?: (name: string, ms: number, changed: boolean) => void }
+
+let passes: PassHook | null = null
+
+/** Set (or, with null, clear) the passes hook. Like `onStage`, only for measuring: nothing in the package sets it. */
+export function onPasses(h: PassHook | null): void {
+  passes = h
+}
+
+/** The passes hook, if a script set one. */
+export const passHook = (): PassHook | null => passes
