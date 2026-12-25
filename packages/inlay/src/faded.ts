@@ -9,6 +9,7 @@
  * color only at its ends (along its length it would be an edge's blend, not a line), takes that color; the fit
  * (bands.ts) then reads how wide the line really is there from the pixels.
  */
+import { hypot3 } from './hypot'
 import { hexToRgb, type Rgb } from './palette'
 import { RegionMap } from './regions'
 
@@ -70,12 +71,12 @@ export function fadedLines(labels: Int32Array, w: number, h: number, colors: str
       const L = rgb[l]
       if (l === side || !L || c > FADED_ENDS * edge[a]) continue
       const v = [L[0] - S[0], L[1] - S[1], L[2] - S[2]]
-      const len = Math.hypot(v[0], v[1], v[2])
+      const len = hypot3(v[0], v[1], v[2])
       if (len < FADED_CONTRAST) continue
       const p = [own[0] - S[0], own[1] - S[1], own[2] - S[2]]
       const t = (p[0] * v[0] + p[1] * v[1] + p[2] * v[2]) / (len * len)
       if (t < FADED_FROM || t > FADED_TO) continue
-      const off = Math.hypot(p[0] - t * v[0], p[1] - t * v[1], p[2] - t * v[2])
+      const off = hypot3(p[0] - t * v[0], p[1] - t * v[1], p[2] - t * v[2])
       if (off < bestOff) (bestOff = off), (best = l)
     }
     if (best >= 0) (to[a] = best), (any = true)

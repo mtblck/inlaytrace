@@ -1425,7 +1425,7 @@ function settle(pts: Pt[], pieces: Piece[], freeStart: boolean, freeEnd: boolean
     for (let i = 0; i < n; i++) {
       x[i] = pts[p.a + i].x
       y[i] = pts[p.a + i].y
-      if (i) arc += Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1])
+      if (i) arc += hypot2(x[i] - x[i - 1], y[i] - y[i - 1])
       u[i] = arc
     }
     if (arc) for (let i = 0; i < n; i++) u[i] /= arc
@@ -1533,7 +1533,7 @@ function settled(from: Settled, p0: Pt, p3: Pt, t1: Pt, t2: Pt): Settled {
   const det = c00 * c11 - c01 * c01
   let alpha1 = Math.abs(det) > 1e-12 ? (x0 * c11 - x1 * c01) / det : 0
   let alpha2 = Math.abs(det) > 1e-12 ? (c00 * x1 - c01 * x0) / det : 0
-  const seg = Math.hypot(p3.x - p0.x, p3.y - p0.y)
+  const seg = hypot2(p3.x - p0.x, p3.y - p0.y)
   // The same guard as `generate`: no backwards, vanishing or overlong handles.
   if (alpha1 < 1e-6 * seg || alpha2 < 1e-6 * seg || alpha1 > arc || alpha2 > arc) alpha1 = alpha2 = seg / 3
   const ax = p0.x

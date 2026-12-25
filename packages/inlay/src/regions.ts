@@ -34,23 +34,36 @@ export function pixelsOf(labels: Int32Array, nl: number) {
  */
 export function components(labels: Int32Array, w: number, h: number, keep: (label: number) => boolean) {
   const n = w * h
+  // Every run, in raster order, by where it starts: it ends where the next one does. The pixels are read once here,
+  // and written once at the end; the rest goes by runs.
+  let start = new Int32Array(Math.min(n, 4 * h + 1024) + 1)
+  const rows = new Int32Array(h + 1)
   // Labels are small integers (palette indices), so `keep` is tabulated once.
   let maxLabel = 0
-  // And no more runs than changes of label, plus one a row.
-  let most = h
-  for (let i = 0, last = -1; i < n; i++) {
-    const l = labels[i]
-    if (l === last) continue
-    if (l > maxLabel) maxLabel = l
-    last = l
-    most++
+  let runs = 0
+  for (let y = 0, i = 0; y < h; y++) {
+    rows[y] = runs
+    if (runs + w >= start.length) {
+      const more = new Int32Array(Math.max(2 * start.length, runs + w + 1))
+      more.set(start)
+      start = more
+    }
+    // No label the first pixel can have, so it always starts a run (a label can be VOID).
+    let last = ~labels[i]
+    for (const stop = i + w; i < stop; i++) {
+      const l = labels[i]
+      if (l === last) continue
+      last = l
+      if (l > maxLabel) maxLabel = l
+      start[runs++] = i
+    }
   }
+  rows[h] = runs
+  start[runs] = n
   const keepLabel = new Uint8Array(maxLabel + 1)
   for (let l = 0; l <= maxLabel; l++) keepLabel[l] = keep(l) ? 1 : 0
-  // The kept runs, in raster order: where each starts and ends, and the run it was joined to.
-  const start = new Int32Array(most)
-  const end = new Int32Array(most)
-  const parent = new Int32Array(most)
+  // The run each was joined to.
+  const parent = new Int32Array(runs)
   const find = (i: number) => {
     let r = i
     while (parent[r] !== r) r = parent[r]
@@ -61,54 +74,49 @@ export function components(labels: Int32Array, w: number, h: number, keep: (labe
     }
     return r
   }
-  let runs = 0
-  // The row above's runs.
-  let above = 0
-  let aboveEnd = 0
+  // The row above's runs from `above` on.
   for (let y = 0; y < h; y++) {
-    const first = runs
-    const stop = (y + 1) * w
-    for (let i = y * w; i < stop; ) {
+    let above = y ? rows[y - 1] : 0
+    const aboveEnd = y ? rows[y] : 0
+    for (let run = rows[y]; run < rows[y + 1]; run++) {
+      parent[run] = run
+      const i = start[run]
       const l = labels[i]
-      let j = i + 1
-      while (j < stop && labels[j] === l) j++
-      if (keepLabel[l]) {
-        const run = runs++
-        start[run] = i
-        end[run] = j
-        parent[run] = run
-        // The runs above that end where this one starts, or before, are done with: the next starts further along.
-        while (above < aboveEnd && end[above] + w <= i) above++
-        for (let a = above; a < aboveEnd && start[a] + w < j; a++) {
-          if (labels[start[a]] !== l) continue
-          const p = find(a)
-          const q = find(run)
-          if (p < q) parent[q] = p
-          else if (q < p) parent[p] = q
-        }
+      if (!keepLabel[l]) continue
+      const j = start[run + 1]
+      // The runs above that end where this one starts, or before, are done with: the next starts further along.
+      while (above < aboveEnd && start[above + 1] + w <= i) above++
+      for (let a = above; a < aboveEnd && start[a] + w < j; a++) {
+        if (labels[start[a]] !== l) continue
+        const p = find(a)
+        const q = find(run)
+        if (p < q) parent[q] = p
+        else if (q < p) parent[p] = q
       }
-      i = j
     }
-    above = first
-    aboveEnd = runs
   }
   // Every parent is at or before its child (unions keep the smaller root), so a root is its component's first run,
   // and in raster order a run's parent already has its id: no second round of finds.
-  const comp = new Int32Array(n).fill(VOID)
+  const comp = new Int32Array(n)
   const compLabel: number[] = []
   const compArea: number[] = []
   const ids = new Int32Array(runs)
   for (let run = 0; run < runs; run++) {
-    const r = parent[run]
-    let id: number
-    if (r === run) {
-      id = compLabel.length
-      compLabel.push(labels[start[run]])
-      compArea.push(0)
-    } else id = ids[r]
-    ids[run] = id
-    for (let i = start[run]; i < end[run]; i++) comp[i] = id
-    compArea[id] += end[run] - start[run]
+    const from = start[run]
+    const to = start[run + 1]
+    const l = labels[from]
+    let id = VOID
+    if (keepLabel[l]) {
+      const r = parent[run]
+      if (r === run) {
+        id = compLabel.length
+        compLabel.push(l)
+        compArea.push(0)
+      } else id = ids[r]
+      ids[run] = id
+      compArea[id] += to - from
+    }
+    for (let i = from; i < to; i++) comp[i] = id
   }
   return { comp, compLabel, compArea }
 }
@@ -231,26 +239,27 @@ export function chamfer(comp: Int32Array, w: number, h: number, sign: 1 | -1, in
   // starts: the most of each neighbour less it, which is the same negated.
   const s = sign
   for (let i = 0; i < n; i++) d[i] *= s
-  const sweep = (i: number, j: number, step: number) => {
-    const c = comp[i]
-    if (c !== VOID && comp[j] === c) {
-      const v = d[j] + step
-      if (v < d[i]) d[i] = v
-    }
-  }
   for (let y = 1; y < h - 1; y++)
     for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) {
-      sweep(i, i - 1, 3)
-      sweep(i, i - w, 3)
-      sweep(i, i - w - 1, 4)
-      sweep(i, i - w + 1, 4)
+      const c = comp[i]
+      if (c === VOID) continue
+      let v = d[i]
+      if (comp[i - 1] === c && d[i - 1] + 3 < v) v = d[i - 1] + 3
+      if (comp[i - w] === c && d[i - w] + 3 < v) v = d[i - w] + 3
+      if (comp[i - w - 1] === c && d[i - w - 1] + 4 < v) v = d[i - w - 1] + 4
+      if (comp[i - w + 1] === c && d[i - w + 1] + 4 < v) v = d[i - w + 1] + 4
+      d[i] = v
     }
   for (let y = h - 2; y > 0; y--)
     for (let x = w - 2, i = y * w + x; x > 0; x--, i--) {
-      sweep(i, i + 1, 3)
-      sweep(i, i + w, 3)
-      sweep(i, i + w + 1, 4)
-      sweep(i, i + w - 1, 4)
+      const c = comp[i]
+      if (c === VOID) continue
+      let v = d[i]
+      if (comp[i + 1] === c && d[i + 1] + 3 < v) v = d[i + 1] + 3
+      if (comp[i + w] === c && d[i + w] + 3 < v) v = d[i + w] + 3
+      if (comp[i + w + 1] === c && d[i + w + 1] + 4 < v) v = d[i + w + 1] + 4
+      if (comp[i + w - 1] === c && d[i + w - 1] + 4 < v) v = d[i + w - 1] + 4
+      d[i] = v
     }
   for (let i = 0; i < n; i++) d[i] *= s
   return d

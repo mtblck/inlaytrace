@@ -18,6 +18,7 @@
  * Along the axis (or the radius), each channel is then piecewise linear
  * between a few stops, as few as fit, placed where the colour turns.
  */
+import { hypot2, hypot3 } from './hypot'
 import { hexToRgb, oklab, toHex, type Rgb } from './palette'
 import { findRoot } from './bulk'
 import { finish, rows, spans, type Pauses } from './pause'
@@ -117,7 +118,7 @@ export function shadings(rgba: ArrayLike<number>, w: number, h: number, comp: In
 /** `shadings` as steps, pausing every few rows and after each group it fits (see pause.ts). */
 export function* shadingSteps(rgba: ArrayLike<number>, w: number, h: number, comp: Int32Array, regions: number, colorOf: (id: number) => Rgb): Pauses<Shading[]> {
   const rgb = (i: number): Rgb => [rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]]
-  const d3 = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  const d3 = (a: Rgb, b: Rgb) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
   const colors = Array.from({ length: regions }, (_, id) => colorOf(id))
   const softStep = (a: number, b: number) => Math.max(Math.min(SOFT * d3(colors[a], colors[b]), SOFT_MOST), SOFT_NOISE)
   const { step, count, soft } = yield* steps(rgba, w, h, comp, regions, (a, b) => softStep(a, b))
@@ -367,22 +368,38 @@ export function* shadingSteps(rgba: ArrayLike<number>, w: number, h: number, com
  * pixels SPAN either side of each crack.
  */
 function* steps(rgba: ArrayLike<number>, w: number, h: number, comp: Int32Array, regions: number, limit?: (a: number, b: number) => number) {
-  const step = new Map<number, number>()
-  const count = new Map<number, number>()
-  const soft = new Map<number, number>()
+  // Each two regions' sums at one place in the lists, in the order they are met; a boundary's cracks come in runs.
+  const at = new Map<number, number>()
+  const keys: number[] = []
+  const stepSum: number[] = []
+  const counts: number[] = []
+  const softs: number[] = []
+  let lastKey = -1
+  let k = 0
   const crack = (a: number, b: number, before: number, after: number) => {
     const ca = comp[a]
     const cb = comp[b]
     if (ca < 0 || cb < 0 || ca === cb) return
     const key = Math.min(ca, cb) * regions + Math.max(ca, cb)
+    if (key !== lastKey) {
+      lastKey = key
+      const known = at.get(key)
+      if (known === undefined) {
+        k = keys.length
+        at.set(key, k)
+        keys.push(key)
+        stepSum.push(0)
+        counts.push(0)
+        softs.push(0)
+      } else k = known
+    }
     const p = before * 4
     const q = after * 4
-    const s = Math.hypot(rgba[p] - rgba[q], rgba[p + 1] - rgba[q + 1], rgba[p + 2] - rgba[q + 2])
-    step.set(key, (step.get(key) ?? 0) + s)
-    count.set(key, (count.get(key) ?? 0) + 1)
+    const s = hypot3(rgba[p] - rgba[q], rgba[p + 1] - rgba[q + 1], rgba[p + 2] - rgba[q + 2])
+    stepSum[k] += s
+    counts[k]++
     // Faint cracks also step little between the two pixels themselves: a line thinner than SPAN steps there, not across.
-    if (limit && Math.max(s, Math.hypot(rgba[a * 4] - rgba[b * 4], rgba[a * 4 + 1] - rgba[b * 4 + 1], rgba[a * 4 + 2] - rgba[b * 4 + 2])) < limit(ca, cb))
-      soft.set(key, (soft.get(key) ?? 0) + 1)
+    if (limit && Math.max(s, hypot3(rgba[a * 4] - rgba[b * 4], rgba[a * 4 + 1] - rgba[b * 4 + 1], rgba[a * 4 + 2] - rgba[b * 4 + 2])) < limit(ca, cb)) softs[k]++
   }
   yield* rows(0, h, (y) => {
     for (let x = 0; x < w; x++) {
@@ -391,7 +408,8 @@ function* steps(rgba: ArrayLike<number>, w: number, h: number, comp: Int32Array,
       if (y + 1 < h) crack(i, i + w, Math.max(0, y - SPAN) * w + x, Math.min(h - 1, y + 1 + SPAN) * w + x)
     }
   })
-  return { step, count, soft }
+  const list = (of: number[]) => new Map(keys.map((key, n) => [key, of[n]]))
+  return { step: list(stepSum), count: list(counts), soft: list(softs) }
 }
 
 /** Colours this close (OKLab) are one colour's faint shading when the image passes softly from one to the other. */
@@ -423,7 +441,7 @@ export function* faintShadeSteps(rgba: ArrayLike<number>, w: number, h: number, 
   const labs = rgbs.map((c) => (c ? oklab(c) : null))
   const parent = Array.from({ length: regions }, (_, i) => i)
   const find = (i: number) => findRoot(parent, i)
-  const d = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  const d = (a: Rgb, b: Rgb) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
   const close = (a: number, b: number) => {
     const la = labelOf(a)
     const lb = labelOf(b)
@@ -467,7 +485,7 @@ export function* faintShadeSteps(rgba: ArrayLike<number>, w: number, h: number, 
 function spread(rgbs: Rgb[]) {
   const labs = [...new Map(rgbs.map((c) => [toHex(c), c])).values()].map(oklab)
   let most = 0
-  for (const a of labs) for (const b of labs) most = Math.max(most, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]))
+  for (const a of labs) for (const b of labs) most = Math.max(most, hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2]))
   return most
 }
 
@@ -516,7 +534,7 @@ function ramp(g: Gradient): (x: number, y: number) => Rgb {
   return (px, py) => {
     const x = back ? back[0] * (px - m![4]) + back[2] * (py - m![5]) : px
     const y = back ? back[1] * (px - m![4]) + back[3] * (py - m![5]) : py
-    const t = g.type === 'linear' ? ((x - g.x1) * dx + (y - g.y1) * dy) / len2 : Math.hypot(x - g.cx, y - g.cy) / g.r
+    const t = g.type === 'linear' ? ((x - g.x1) * dx + (y - g.y1) * dy) / len2 : hypot2(x - g.cx, y - g.cy) / g.r
     if (t <= offsets[0]) return colors[0]
     for (let k = 1; k <= last; k++)
       if (t <= offsets[k]) {
@@ -600,12 +618,12 @@ function fitRadial(xs: number[], ys: number[], cs: Rgb[]) {
   let cx = -q[1] / (2 * q[3])
   let cy = -q[2] / (2 * q[3])
   // A centre far outside the region is a linear shade, bent.
-  if (Math.hypot(cx, cy) > 3) return null
+  if (hypot2(cx, cy) > 3) return null
   // Refine: s = a + k·r, where r is the distance from (cx, cy).
   let a = 0
   let k = 0
   for (let it = 0; it < 8; it++) {
-    const r = rows.map(([, u, v]) => Math.hypot(u - cx, v - cy))
+    const r = rows.map(([, u, v]) => hypot2(u - cx, v - cy))
     const ak = leastSquares(
       r.map((ri) => [1, ri]),
       s,
@@ -621,12 +639,12 @@ function fitRadial(xs: number[], ys: number[], cs: Rgb[]) {
     if (!delta) break
     cx += delta[2]
     cy += delta[3]
-    if (Math.hypot(delta[2], delta[3]) < 1e-4) break
+    if (hypot2(delta[2], delta[3]) < 1e-4) break
   }
-  if (Math.hypot(cx, cy) > 3) return null
+  if (hypot2(cx, cy) > 3) return null
   const px = mx + cx * scale
   const py = my + cy * scale
-  const r = xs.map((x, j) => Math.hypot(x - px, ys[j] - py))
+  const r = xs.map((x, j) => hypot2(x - px, ys[j] - py))
   const ramp = fitRamp(r, cs, 0)
   if (!ramp || ramp.t1 <= 0) return null
   const gradient: Gradient = { type: 'radial', cx: px, cy: py, r: ramp.t1, stops: ramp.stops.map((st) => ({ ...st, offset: round((ramp.t0 + st.offset * (ramp.t1 - ramp.t0)) / ramp.t1, 3) })) }
@@ -662,7 +680,7 @@ function fitOval(xs: number[], ys: number[], cs: Rgb[]) {
   if (bowl <= 1e-12) return null
   let cx = (q[4] * q[2] - 2 * q[5] * q[1]) / bowl
   let cy = (q[4] * q[1] - 2 * q[3] * q[2]) / bowl
-  if (Math.hypot(cx, cy) > 3) return null
+  if (hypot2(cx, cy) > 3) return null
   const up = q[3] + q[5] > 0 ? 1 : -1
   const size = (up * (q[3] + q[5])) / 2
   let A = (up * q[3]) / size
@@ -708,9 +726,9 @@ function fitOval(xs: number[], ys: number[], cs: Rgb[]) {
     }
     if (!moved) break
   }
-  if (Math.hypot(cx, cy) > 3) return null
+  if (hypot2(cx, cy) > 3) return null
   // The oval's axes: √(A du² + 2B du dv + C dv²) grows slowest along the long one.
-  const spread = Math.hypot((A - C) / 2, B)
+  const spread = hypot2((A - C) / 2, B)
   const slow = (A + C) / 2 - spread
   const fast = (A + C) / 2 + spread
   if (slow <= 0) return null

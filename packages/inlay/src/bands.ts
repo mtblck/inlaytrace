@@ -19,6 +19,7 @@
  * constant width apart. Where the cut is wider than BAND_RUN (a crossing, the broad of a shape the line runs
  * into) the point stays where it was read.
  */
+import { hypot2 } from './hypot'
 import type { Chain } from './chains'
 import type { Rgb } from './palette'
 import type { Pt } from './path'
@@ -214,7 +215,7 @@ export function bandPoints(c: Chain, comp: Int32Array, w: number, h: number, rgb
           // The edge on this chain's side of the middle: back out of the line, across its way.
           const out = r.ix * -e.uy + r.iy * e.ux > 0 ? -1 : 1
           const p = { x: e.x + (out * -e.uy * wide) / 2, y: e.y + (out * e.ux * wide) / 2 }
-          if (Math.hypot(p.x - q.x, p.y - q.y) > BAND_MOVE) return
+          if (hypot2(p.x - q.x, p.y - q.y) > BAND_MOVE) return
           // Eased in from the chain's own ends, which stay on their junctions.
           const end = c.closed ? BAND_EASE : Math.min(idx[k], n - 1 - idx[k])
           const ease = Math.min(1, (end + 1) / (BAND_EASE + 1))
@@ -252,7 +253,7 @@ export function bandPoints(c: Chain, comp: Int32Array, w: number, h: number, rgb
     if (ps.length < BAND_ARM - 1) return null
     const a = ps[0]
     const b = ps[ps.length - 1]
-    const l = Math.hypot(b.x - a.x, b.y - a.y)
+    const l = hypot2(b.x - a.x, b.y - a.y)
     if (l < BAND_ARM - 2) return null
     const ux = (b.x - a.x) / l
     const uy = (b.y - a.y) / l
@@ -283,7 +284,7 @@ export function bandPoints(c: Chain, comp: Int32Array, w: number, h: number, rgb
     let near = Infinity
     for (let g = 1; g < between; g++) {
       const q = cracks[(i + g) % n]
-      near = Math.min(near, Math.hypot(q.x - X.x, q.y - X.y))
+      near = Math.min(near, hypot2(q.x - X.x, q.y - X.y))
     }
     if (near > BAND_REACH) continue
     // Not where a third shape is: there the line's crossing with another blunts the tip, and the point would lie

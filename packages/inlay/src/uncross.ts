@@ -9,6 +9,7 @@
  * only their ends. So the fitted ones are checked, and a chain that crosses
  * another is fitted again more closely (inlay.ts).
  */
+import { hypot2 } from './hypot'
 import { line, pointAt, type Cubic } from './fit'
 import { pushAll } from './bulk'
 import type { Pt } from './path'
@@ -17,7 +18,7 @@ import { EVERY, finish, type Pauses } from './pause'
 /** Grid cell for finding segments near each other, in px. */
 const CELL = 4
 
-const hypot = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y)
+const hypot = (a: Pt, b: Pt) => hypot2(a.x - b.x, a.y - b.y)
 /** A cubic's length along its handles: its own length or a little over. */
 const handles = (c: Cubic) => hypot(c[0], c[1]) + hypot(c[1], c[2]) + hypot(c[2], c[3])
 
@@ -93,7 +94,7 @@ export class Crossings {
       const y0 = xy[s + 1]
       const dx = xy[s + 2] - x0
       const dy = xy[s + 3] - y0
-      const pieces = Math.max(1, Math.ceil(Math.hypot(dx, dy) / CELL))
+      const pieces = Math.max(1, Math.ceil(hypot2(dx, dy) / CELL))
       for (let i = 0; i < pieces; i++) {
         const ax = x0 + (dx * i) / pieces
         const ay = y0 + (dy * i) / pieces
@@ -269,7 +270,7 @@ function walk(cubics: Cubic[]): Along[] {
     const k = Math.min(256, Math.max(2, Math.ceil(handles(c) * 2)))
     for (let j = 1; j <= k; j++) {
       const p = j === k ? c[3] : pointAt(c, j / k)
-      s += Math.hypot(p.x - prev.x, p.y - prev.y)
+      s += hypot2(p.x - prev.x, p.y - prev.y)
       out.push({ ci, t: j / k, s, p })
       prev = p
     }

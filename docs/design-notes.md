@@ -3046,6 +3046,22 @@ Tried and dropped: skipping, in the second and third smoothing pass, windows
 the last pass left as they were. Rounding keeps moving a level here and there,
 so it skipped only 1% more pixels.
 
+*The second round (#439).* Another 6% less over `speed-check`'s six images, with
+the same SVGs (441 traces: every held-out image in every preset). `joinTapers`
+stamps arrays rather than Sets and remembers the pairs it refused, `components`
+reads each pixel once, `joinSpeckDiagonals` stops after a round that joined
+nothing, and `Math.hypot`, slow in V8, gives way to `hypot2` and `hypot3`, which
+return the same bits. Those six images now take what 0.19.0 took (1% less in
+all), but not each one: the truck JPEG is 21% over in Logo and 5% in
+Illustration, the painted JPEG 16% under. What is left is spread thinly over
+many passes, so the next real gain needs fewer passes or less for them to do.
+
+*Not one shared analysis (#452).* The passes were thought to work out the same
+regions and thin parts again and again. Counted on the truck JPEG in Logo, 33
+such searches take 159 ms of about 3,500, and only 13 ms of that repeats one
+already done: `RegionMap` shares the rest. An object holding every such fact
+would save under 1%.
+
 **The guide traces in full only the look you pick (Dec 2026, #444).** It used
 to trace every card twice, a 512 px copy and then full size at 2×, in a worker
 beside the app's own, so the best guess was traced in full twice over and the

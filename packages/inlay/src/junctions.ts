@@ -2,6 +2,7 @@
  * Junctions: where three regions meet, moved off the pixel corner to where the edges run into it
  * (`moveJunctions`), and a JPEG's blend where a stroke lands on a shape bridged (`bridgeFeet`).
  */
+import { hypot2 } from './hypot'
 import { type Pt } from './path'
 import { VOID } from './regions'
 import { type Chain } from './chains'
@@ -48,7 +49,7 @@ export function moveJunctions(chains: Chain[], read: (Pt[] | undefined)[], w: nu
       const far = Math.min(JUNCTION_FAR, f.length - 2)
       const a = end ? f[f.length - 1 - JUNCTION_NEAR] : f[JUNCTION_NEAR]
       const b = end ? f[f.length - 1 - far] : f[far]
-      const len = Math.hypot(b.x - a.x, b.y - a.y)
+      const len = hypot2(b.x - a.x, b.y - a.y)
       if (len < 2) return
       const nx = -(b.y - a.y) / len
       const ny = (b.x - a.x) / len
@@ -61,11 +62,11 @@ export function moveJunctions(chains: Chain[], read: (Pt[] | undefined)[], w: nu
         const sq = (q: Pt) => q.x * q.x + q.y * q.y
         const ox = (sq(a) * (m.y - b.y) + sq(m) * (b.y - a.y) + sq(b) * (a.y - m.y)) / d
         const oy = (sq(a) * (b.x - m.x) + sq(m) * (a.x - b.x) + sq(b) * (m.x - a.x)) / d
-        const R = Math.hypot(a.x - ox, a.y - oy)
-        const r = Math.hypot(J.x - ox, J.y - oy)
+        const R = hypot2(a.x - ox, a.y - oy)
+        const r = hypot2(J.x - ox, J.y - oy)
         if (R < JUNCTION_MIN_RADIUS || !r) return
         // Every point between must lie on that circle: a staircase's (an edge with no blend to read) never do.
-        if (!between.every((q) => Math.abs(Math.hypot(q.x - ox, q.y - oy) - R) <= JUNCTION_BOW)) return
+        if (!between.every((q) => Math.abs(hypot2(q.x - ox, q.y - oy) - R) <= JUNCTION_BOW)) return
         const ux = (J.x - ox) / r
         const uy = (J.y - oy) / r
         j.wants.push({ nx: ux, ny: uy, c: ux * (ox + R * ux) + uy * (oy + R * uy) })
@@ -96,7 +97,7 @@ export function moveJunctions(chains: Chain[], read: (Pt[] | undefined)[], w: nu
     const x = (d * u - b * v) / det
     const y = (a * v - b * u) / det
     // Edges that cross this far from their own junction were misread (a hook, a third color): leave it.
-    if (Math.hypot(x, y) > 2 * JUNCTION_REACH) continue
+    if (hypot2(x, y) > 2 * JUNCTION_REACH) continue
     const cap = (q: number) => Math.max(-JUNCTION_REACH, Math.min(JUNCTION_REACH, q))
     if (x || y) moved.set(id, { x: p.x + cap(x), y: p.y + cap(y) })
   }
@@ -180,14 +181,14 @@ export function bridgeFeet(
   const coarse = new Set<number>()
   const length = (pts: Pt[]) => {
     let l = 0
-    for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
+    for (let i = 1; i < pts.length; i++) l += hypot2(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
     return l
   }
   /** The point `far` px along `pts` from its start, and how many of its points lie before it. */
   const along = (pts: Pt[], far: number): { p: Pt; i: number } | null => {
     let l = 0
     for (let i = 1; i < pts.length; i++) {
-      const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
+      const d = hypot2(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
       if (l + d >= far && d > 0) {
         const t = (far - l) / d
         return { p: { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t }, i }
@@ -270,14 +271,14 @@ export function bridgeFeet(
       const J1 = ptsOf(foot[0])[0]
       const lastPts = ptsOf(foot[foot.length - 1])
       const J2 = lastPts[lastPts.length - 1]
-      if (Math.hypot(J2.x - J1.x, J2.y - J1.y) > FOOT_LONGEST) continue
+      if (hypot2(J2.x - J1.x, J2.y - J1.y) > FOOT_LONGEST) continue
       // Both walked away from the foot.
       const a = heading(ptsOf(x))
       const b = heading(ptsOf(y))
       if (!a || !b) continue
       // The curve runs into the foot along X and out of it along Y.
       const ta = { x: -a.t.x, y: -a.t.y }
-      const d = Math.hypot(b.p.x - a.p.x, b.p.y - a.p.y)
+      const d = hypot2(b.p.x - a.p.x, b.p.y - a.p.y)
       if (!d) continue
       const ab = { x: (b.p.x - a.p.x) / d, y: (b.p.y - a.p.y) / d }
       const turn = ta.x * b.t.x + ta.y * b.t.y
@@ -288,7 +289,7 @@ export function bridgeFeet(
         if (!e) return null
         const pts = ptsOf({ k: e.k, back: !!e.end })
         const far = pts[pts.length - 1]
-        const l = Math.hypot(far.x - pts[0].x, far.y - pts[0].y)
+        const l = hypot2(far.x - pts[0].x, far.y - pts[0].y)
         return heading(pts)?.t ?? (l >= 2 ? { x: (far.x - pts[0].x) / l, y: (far.y - pts[0].y) / l } : null)
       }
       const s1 = side(fromOf(foot[0]))
@@ -299,7 +300,7 @@ export function bridgeFeet(
     if (!best) return
     const { a, b, foot } = best
     // A cubic from `a` to `b`, leaving and arriving the way the outline heads, a point a pixel.
-    const L = Math.hypot(b.p.x - a.p.x, b.p.y - a.p.y)
+    const L = hypot2(b.p.x - a.p.x, b.p.y - a.p.y)
     const n = Math.max(foot.length + 3, Math.ceil(L))
     const curve: Pt[] = []
     for (let i = 0; i <= n; i++) {
@@ -315,7 +316,7 @@ export function bridgeFeet(
       let at = 0
       let d = Infinity
       curve.forEach((q, i) => {
-        const e = Math.hypot(q.x - p.x, q.y - p.y)
+        const e = hypot2(q.x - p.x, q.y - p.y)
         if (e < d) [at, d] = [i, e]
       })
       return { at, d }
@@ -328,7 +329,7 @@ export function bridgeFeet(
       for (const p of ptsOf(t)) {
         const d = nearest(p).d
         off = Math.max(off, d)
-        if (read[t.k] && joints.every((j) => Math.hypot(j.x - p.x, j.y - p.y) >= FOOT_BLEND)) sure = Math.max(sure, d)
+        if (read[t.k] && joints.every((j) => hypot2(j.x - p.x, j.y - p.y) >= FOOT_BLEND)) sure = Math.max(sure, d)
       }
     if (sure > FOOT_SURE || off > FOOT_REACH || off < FOOT_LEAST) return
     // Each junction goes to the curve's point beside it, or better, to where the stroke's edge, run on along

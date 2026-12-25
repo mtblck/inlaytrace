@@ -8,6 +8,7 @@
  * shape's own, dimmed. So a small region between two shapes or more whose pixels, on average, are clearly nearer the color of a shape
  * beside it than their label's takes that shape's label.
  */
+import { hypot3 } from './hypot'
 import type { Rgb } from './palette'
 import { RegionMap } from './regions'
 
@@ -60,7 +61,7 @@ export function ownPatches(labels: Int32Array, w: number, h: number, rgba: Array
   for (const [a, m] of sums) {
     const n = compArea[a]
     const mean: Rgb = [m.r / n, m.g / n, m.b / n]
-    const far = (c: Rgb) => Math.hypot(mean[0] - c[0], mean[1] - c[1], mean[2] - c[2])
+    const far = (c: Rgb) => hypot3(mean[0] - c[0], mean[1] - c[1], mean[2] - c[2])
     const own = far(rgbs[compLabel[a]]!)
     if (own < PATCH_OFF) continue
     // Wedged between two shapes or more: a mark inside one shape (an eye on a face) is drawn there, however dim.
@@ -134,7 +135,7 @@ export function fadedEnds(labels: Int32Array, w: number, h: number, rgba: ArrayL
       }
     }
   const slim = (a: number) => (2 * compArea[a]) / edge[a] <= FADE_WIDE * k
-  const far = (p: ArrayLike<number>, q: ArrayLike<number>) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
+  const far = (p: ArrayLike<number>, q: ArrayLike<number>) => hypot3(p[0] - q[0], p[1] - q[1], p[2] - q[2])
   const to = new Int32Array(count).fill(-1)
   let any = false
   for (const [a, m] of sums) {
