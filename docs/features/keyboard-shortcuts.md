@@ -102,6 +102,6 @@ mode switches to Edit mode.
 ## How it works
 
 One list (`SHORTCUTS` in `apps/app/src/components/Shortcuts.tsx`) feeds the panel; the
-handlers are in `App.tsx` (editing) and `Canvas.tsx` (zoom and drag modifiers).
+handlers are in `state/useKeyboard.ts` (editing) and `Canvas.tsx` (zoom and drag modifiers).
 The panel is a native modal `<dialog>`, so the browser traps focus, closes it on
 Esc and makes the page behind it inert.

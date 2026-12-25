@@ -52,3 +52,5 @@ export function nearestColor(hex: string, palette: string[]): string {
 
 /** The eyedropper's target when it's adding to your own colours (ink targets are hexes, so this can't clash). */
 export const OWN_COLORS = 'own-colours'
+/** The eyedropper's target for the Pen and Shape tools' color (#210). */
+export const DRAW_COLOUR = 'draw-colour'

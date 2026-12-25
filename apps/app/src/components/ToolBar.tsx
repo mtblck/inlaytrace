@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react'
 import type { Tool } from './Canvas'
 import { MAX_SIDES, MIN_SIDES, type ShapeSettings } from '../lib/draw'
 import type { Axis } from '../lib/mirror'
-import { actionLabel } from './EditPanel'
+import { actionLabel } from './toolChoices'
 
 export type ToolBarProps = {
   tool: Tool
@@ -78,7 +78,7 @@ export function ToolBar(p: ToolBarProps) {
   )
 }
 
-/** The tool's settings themselves: in a phone's bar above, and in a wide screen's context bar under the header (App.tsx). */
+/** The tool's settings themselves: in a phone's bar above, and in a wide screen's context bar under the header (layout/ContextBar.tsx). */
 export function ToolFields(p: Omit<ToolBarProps, 'onMore'>) {
   const colour = (label: string) => (
     <input type="color" className="size-8 shrink-0 cursor-pointer rounded border border-rule" value={p.colour} onChange={(e) => p.onColour(e.target.value)} aria-label={label} />

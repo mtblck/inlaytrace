@@ -12,7 +12,8 @@
  * the art's outlines are scored on the piece.
  */
 import { parsePath, serializePath, type PathNode, type Pt, type Subpath } from './pathdata'
-import { dxfOf, toPt, type Drawable, type ExportSize } from './vectorExport'
+import { toPt, type ExportSize } from './exportSize'
+import { dxfOf, type Drawable } from './vectorExport'
 
 export const CUT_RED = '#ff0000'
 export const SCORE_BLUE = '#0000ff'

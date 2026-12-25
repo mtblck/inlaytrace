@@ -1,0 +1,47 @@
+/** The panel in Trace: what the image is, preparing it and adjusting the trace. */
+import { canSetText, canSmooth, maxTraceEdge } from '../../engine/presets'
+import { OWN_COLORS } from '../../lib/colors'
+import { canTraceFiner, UPSCALE_BELOW } from '../../lib/image'
+import { Controls } from '../Controls'
+import { SvgOpened } from '../SvgOpened'
+import type { Workspace } from '../../state/useWorkspace'
+
+export function TraceSection(w: Workspace) {
+  const { sizeSearch, cancelSize, pipeline, doc, stats, changeSettings, findSize, applySize, traceInstead, suggest, pickLook, settings, guessed, setGuideOpen, workMode, picking, setPicking, source, base, trace, prep } = w
+  return (
+    <div role="group" id="panel-trace" aria-label="Trace options" hidden={!!doc && workMode !== 'trace'}>
+      {source?.svg ? (
+        <SvgOpened svg={source.svg} onTrace={() => traceInstead()} />
+      ) : (
+        <Controls
+          settings={settings}
+          onChange={changeSettings}
+          onPreset={(id) => pickLook(id)}
+          guessed={guessed === settings.preset ? guessed : null}
+          onGuide={() => setGuideOpen(true)}
+          suggest={suggest}
+          shaded={pipeline.shaded}
+          measuredStroke={settings.preset === 'centerline' && settings.strokeWidth === 0 ? (trace?.paths[0]?.stroke ?? null) : null}
+          prep={{
+            smallImage: !!base && Math.max(base.bitmap.width, base.bitmap.height) < UPSCALE_BELOW,
+            finer: !!base && settings.preset !== 'pixel' && canTraceFiner(base, maxTraceEdge(settings.preset)),
+            textPreset: canSetText(settings.preset),
+            smoothable: canSmooth(settings.preset),
+            blurry: pipeline.blurry,
+            smoothed: pipeline.smoothed && canSmooth(settings.preset),
+            text: prep.text,
+            status: prep.status,
+            error: prep.error,
+          }}
+          currentBytes={stats?.bytes ?? null}
+          sizeRun={sizeSearch.run}
+          onFindSize={findSize}
+          onApplySize={applySize}
+          onCancelSize={cancelSize}
+          pickingOwn={picking?.target === OWN_COLORS}
+          onPickOwn={() => setPicking((p) => (p?.target === OWN_COLORS ? null : { target: OWN_COLORS }))}
+        />
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,156 @@
+/** Every keyboard shortcut. The list the shortcuts panel shows is in components/Shortcuts.tsx: keep them in step. */
+import { useEffect, useRef } from 'react'
+import { addOp, BRUSH_MAX, BRUSH_MIN } from '../lib/cleanup'
+import type { CleanTool } from '../components/CleanUp'
+import { allRefs } from '../lib/transform'
+import type { Workspace } from './useWorkspace'
+
+/** Clean up's tool keys. */
+const CLEAN_KEYS = { c: 'crop', l: 'straighten', b: 'brush', e: 'eraser', d: 'despeckle', j: 'heal', g: 'fill', w: 'wand', k: 'keep', r: 'remove' } as const satisfies Record<string, CleanTool>
+
+export function useKeyboard(w: Workspace) {
+  const {
+    startEditing,
+    historyStep,
+    cleanup,
+    cleanable,
+    chooseCleanTool,
+    editCleanup,
+    applyCrop,
+    doc,
+    strokes,
+    lineTrace,
+    fixInImage,
+    chooseTool,
+    wide,
+    viewMode,
+    chooseViewTool,
+    settings,
+    tool,
+    setTool,
+    workMode,
+    setWorkMode,
+    shortcutsOpen,
+    setShortcutsOpen,
+    picking,
+    setPicking,
+    setRulerPref,
+    cleanTool,
+    cropDraft,
+    setCropDraft,
+    setBrush,
+    setCleanPick,
+    fillSettings,
+    wand,
+    setWand,
+    selectable,
+    editingSubs,
+    selectedIds,
+    setSelectedIds,
+    selectedNodes,
+    setSelectedNodes,
+    groupSelection,
+    ungroupSelection,
+    arrangeSelection,
+    deleteSelection,
+    nudge,
+  } = w
+  // The handler reads the latest render through a ref, so it is attached once.
+  const onKeyRef = useRef<(e: KeyboardEvent) => void>(() => {})
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => onKeyRef.current(e)
+    window.addEventListener('keydown', listener)
+    return () => window.removeEventListener('keydown', listener)
+  }, [])
+  onKeyRef.current = (e: KeyboardEvent) => {
+    const el = e.target as HTMLElement | null
+    const typing = !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable || (el.tagName === 'INPUT' && !['color', 'range', 'checkbox', 'radio', 'button'].includes((el as HTMLInputElement).type)))
+    if (typing || shortcutsOpen) return
+    if (picking && e.key === 'Escape') {
+      setPicking(null)
+      return
+    }
+    const mod = e.metaKey || e.ctrlKey
+    const key = e.key.toLowerCase()
+    const hasDoc = !!doc
+    if (mod && key === 'z') {
+      e.preventDefault()
+      historyStep(e.shiftKey ? 'redo' : 'undo')
+    } else if (mod && key === 'y') {
+      e.preventDefault()
+      historyStep('redo')
+    } else if (mod && key === 'g' && hasDoc && selectedIds.length) {
+      e.preventDefault()
+      if (e.shiftKey) ungroupSelection()
+      else groupSelection()
+    } else if (mod && (e.code === 'BracketRight' || e.code === 'BracketLeft') && hasDoc && selectedIds.length) {
+      e.preventDefault()
+      const up = e.code === 'BracketRight'
+      arrangeSelection(e.shiftKey ? (up ? 'front' : 'back') : up ? 'forward' : 'backward')
+    } else if (mod && key === 'a' && hasDoc && workMode !== 'clean') {
+      e.preventDefault()
+      if (tool === 'nodes' && editingSubs) setSelectedNodes(allRefs(editingSubs))
+      else {
+        if (tool !== 'select') setTool('select')
+        setSelectedIds(selectable.map((p) => p.id))
+        setSelectedNodes([])
+        setWorkMode('edit')
+        startEditing()
+      }
+    } else if (mod || e.altKey) {
+      return
+    } else if (workMode === 'clean') {
+      // Clean up's own keys; Edit's tool keys don't reach past it, so leaving always goes through the mode switch.
+      if (e.key === '?' || (e.key === '/' && e.shiftKey)) setShortcutsOpen(true)
+      else if (Object.hasOwn(CLEAN_KEYS, key) && (settings.removeBackground || (key !== 'k' && key !== 'r'))) chooseCleanTool(CLEAN_KEYS[key as keyof typeof CLEAN_KEYS])
+      else if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && ['brush', 'eraser', 'despeckle', 'heal', 'keep', 'remove'].includes(cleanTool)) {
+        // [ ] size, Shift + [ ] hardness, as in most paint programs.
+        e.preventDefault()
+        const up = e.code === 'BracketRight'
+        setBrush((b) =>
+          e.shiftKey
+            ? { ...b, hardness: Math.round(Math.min(1, Math.max(0, b.hardness + (up ? 0.1 : -0.1))) * 10) / 10 }
+            : { ...b, size: Math.min(BRUSH_MAX, Math.max(BRUSH_MIN, up ? Math.max(b.size + 1, Math.round(b.size * 1.25)) : Math.min(b.size - 1, Math.round(b.size / 1.25)))) },
+        )
+      } else if (e.key === 'Enter' && cropDraft && el?.tagName !== 'BUTTON' && el?.tagName !== 'A') {
+        e.preventDefault()
+        applyCrop()
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && wand && cleanTool === 'wand') {
+        // Delete clears the selection to the background, as in most paint programs.
+        e.preventDefault()
+        editCleanup(addOp(cleanup, { kind: 'fill', seeds: wand, tolerance: fillSettings.tolerance, contiguous: fillSettings.contiguous }))
+      } else if (e.key === 'Escape') {
+        setCropDraft(null)
+        setCleanPick(false)
+        setWand(null)
+      }
+    } else if (key === 'f' && workMode === 'edit' && selectedIds.length && cleanable && !e.shiftKey) {
+      e.preventDefault()
+      fixInImage()
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedIds.length && tool !== 'mirror') {
+      e.preventDefault()
+      deleteSelection()
+    } else if (e.key === 'Escape') {
+      if (selectedNodes.length) setSelectedNodes([])
+      else if (selectedIds.length) setSelectedIds([])
+      else if (tool !== 'select') setTool('select')
+    } else if (e.key.startsWith('Arrow') && selectedIds.length && !(el && (el.tagName === 'INPUT' || el.getAttribute('role') === 'slider'))) {
+      e.preventDefault()
+      const d = e.shiftKey ? 10 : 1
+      nudge(e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0, e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0, e.repeat)
+    } else if (hasDoc && viewMode && wide && !e.shiftKey && (key === 'h' || key === 'z' || key === 'i')) {
+      chooseViewTool(({ h: 'move', z: 'zoom', i: 'pick' } as const)[key])
+    } else if (hasDoc && e.shiftKey && key === 'r') {
+      e.preventDefault()
+      setRulerPref((r) => ({ ...r, on: !r.on }))
+    } else if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
+      e.preventDefault()
+      setShortcutsOpen(true)
+    } else if (hasDoc && !e.shiftKey && (key === 'v' || key === 'a' || key === 'm' || key === 'k' || key === 'g' || key === 'p' || key === 'u' || key === 'e' || key === 'c')) {
+      if (!(key === 'm' && strokes) && !(lineTrace && (key === 'k' || key === 'g' || key === 'e' || key === 'c')))
+        chooseTool(({ v: 'select', a: 'nodes', m: 'mirror', k: 'fill', g: 'gradient', p: 'pen', u: 'shape', e: 'erase', c: 'knife' } as const)[key])
+      setWorkMode('edit')
+      startEditing()
+    }
+  }
+}

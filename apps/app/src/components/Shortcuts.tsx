@@ -1,13 +1,5 @@
 import { useEffect, useRef } from 'react'
-
-const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
-/** The platform's command key, for labels: ⌘ on a Mac, Ctrl elsewhere. */
-export const MOD = MAC ? '⌘' : 'Ctrl'
-export const ALT = MAC ? '⌥' : 'Alt'
-export const SHIFT = MAC ? '⇧' : 'Shift'
-/** Undo and Redo's keys, for the panel and for tooltips. */
-export const UNDO_KEYS = `${MOD} Z`
-export const REDO_KEYS = MAC ? '⇧⌘ Z' : 'Ctrl Shift Z'
+import { ALT, MAC, MOD, REDO_KEYS, SHIFT, UNDO_KEYS } from '../lib/keys'
 
 type Row = { keys: string[]; does: string }
 
@@ -16,7 +8,7 @@ const MODES = ['Clean up mode', 'Edit mode', 'Every mode'] as const
 
 /**
  * Every shortcut, grouped as the panel shows them. The handlers live in
- * App.tsx (editing) and Canvas.tsx (zoom, drag modifiers); keep this list in
+ * state/useKeyboard.ts and Canvas.tsx (zoom, drag modifiers); keep this list in
  * step with them and with docs/features/keyboard-shortcuts.md.
  */
 export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row[] }[] = [
