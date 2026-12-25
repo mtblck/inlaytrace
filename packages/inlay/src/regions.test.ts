@@ -43,6 +43,12 @@ describe('components', () => {
           }
   })
 
+  it('keeps a row that starts outside every region apart from the row above', () => {
+    // VOID pixels at the start of a row, after a row that ended in a region.
+    const labels = Int32Array.from([0, 0, 0, VOID, VOID, 0, 0, 0, VOID])
+    expect(components(labels, 3, 3, (l) => l >= 0)).toEqual(flooded(labels, 3, 3, (l) => l >= 0))
+  })
+
   it('joins arms that only meet further down', () => {
     // A comb, its teeth joined by the last row: one region, numbered by its first tooth; the gaps are regions between.
     const w = 7

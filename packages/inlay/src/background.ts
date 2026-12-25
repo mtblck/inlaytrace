@@ -7,6 +7,7 @@
  * only the top half of it shows. `sticker` uses it, and the app's stickers and
  * objects do too, so the art a backing is made for and the art drawn agree.
  */
+import { hypot2 } from './hypot'
 import { parsePath, type Pt, type Subpath } from './path'
 
 /** A shape showing across at least this share of the drawing's width and height is its background. */
@@ -154,7 +155,7 @@ function flatten(s: Subpath): Pt[] {
     if (!a.out && !b.in) continue
     const c1 = a.out ?? a
     const c2 = b.in ?? b
-    const len = Math.hypot(c1.x - a.x, c1.y - a.y) + Math.hypot(c2.x - c1.x, c2.y - c1.y) + Math.hypot(b.x - c2.x, b.y - c2.y)
+    const len = hypot2(c1.x - a.x, c1.y - a.y) + hypot2(c2.x - c1.x, c2.y - c1.y) + hypot2(b.x - c2.x, b.y - c2.y)
     const k = Math.min(64, Math.max(1, Math.ceil(len / 2)))
     for (let j = 1; j < k; j++) {
       const t = j / k

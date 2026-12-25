@@ -542,10 +542,12 @@ function joinSpeckDiagonals(labels: Int32Array, w: number, h: number, rgba: Arra
   // lines in the picture's own extremes are joined (a dark rim, not the gray its soft edge also is).
   const midTone = new Uint8Array(count)
   for (const a of labelsOf) if (labelsOf.some((b) => b !== a && labelsOf.some((c) => c !== a && c !== b && blend(a, b, c)))) midTone[a] = 1
+  const offsets = NEIGHBOURS.map(([dx, dy]) => dy * w + dx)
   // Each pixel joined, then the label it had.
   const undo: number[] = []
-  // Twice: a faint stretch given the line's color can leave pieces that now meet at a corner.
-  for (let round = 0; round < 2; round++) {
+  // Twice: a faint stretch given the line's color can leave pieces that now meet at a corner. Not after a round that joined nothing.
+  for (let round = 0, before = -1; round < 2 && undo.length > before; round++) {
+    before = undo.length
     const { comp } = pieces.get()
     const lineLike = lineLikeOf(pieces.get(), w, h, speck)
     let joined = undo.length
@@ -577,7 +579,7 @@ function joinSpeckDiagonals(labels: Int32Array, w: number, h: number, rgba: Arra
     joined = undo.length
     // The pixels beside a thin piece: only they can lie between two of them.
     const beside = new Uint8Array(w * h)
-    for (let i = 0; i < w * h; i++) if (thin[again.comp[i]]) for (const [dx, dy] of NEIGHBOURS) beside[i + dy * w + dx] = 1
+    for (let i = 0; i < w * h; i++) if (thin[again.comp[i]]) for (let k = 0; k < 8; k++) beside[i + offsets[k]] = 1
     for (let y = 1; y < h - 1; y++)
       for (let x = 1; x < w - 1; x++) {
         const c = y * w + x
@@ -627,7 +629,9 @@ function joinSpeckDiagonals(labels: Int32Array, w: number, h: number, rgba: Arra
           const r = c2[i]
           if (a2[r] >= speck) continue
           // Within two pixels: the faint stretch can stop a pixel short of the line's next piece.
-          for (const [dx, dy] of NEAR_TWO) {
+          for (let k = 0; k < NEAR_TWO.length; k++) {
+            const dx = NEAR_TWO[k][0]
+            const dy = NEAR_TWO[k][1]
             if (x + dx < 0 || x + dx >= w || y + dy < 0 || y + dy >= h) continue
             const q = c2[i + dy * w + dx]
             if (q === r || !slim[q] || !drawn[l2[q]]) continue
@@ -638,17 +642,18 @@ function joinSpeckDiagonals(labels: Int32Array, w: number, h: number, rgba: Arra
             set.add(q)
           }
         }
-      const to = new Map<number, number>()
+      const to = new Int32Array(a2.length).fill(-1)
+      let some = false
       for (const [r, by] of touches)
         for (const [a, pieces] of by) {
           if (pieces.size < 2 || a === l2[r] || midTone[a]) continue
           // Its own color a blend of the line's and another color of the picture.
-          if (labelsOf.some((l) => l !== a && l !== l2[r] && blend(l2[r], a, l))) to.set(r, a)
+          if (labelsOf.some((l) => l !== a && l !== l2[r] && blend(l2[r], a, l))) (to[r] = a), (some = true)
         }
-      if (to.size) {
+      if (some) {
         for (let i = 0; i < w * h; i++) {
-          const a = to.get(c2[i])
-          if (a === undefined) continue
+          const a = to[c2[i]]
+          if (a < 0) continue
           undo.push(i, labels[i])
           labels[i] = a
         }

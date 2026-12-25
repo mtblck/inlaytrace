@@ -15,6 +15,7 @@
  *     SEAM_LONG long and about a pixel wide. They take the third color: a region a pixel wide, which the fit draws
  *     as closely as a found thin line (see `slimRegions` in fitting.ts).
  */
+import { hypot2, hypot3 } from './hypot'
 import { hexToRgb, type Rgb } from './palette'
 import { RegionMap } from './regions'
 import type { Pt } from './path'
@@ -60,7 +61,7 @@ export function seamLines(labels: Int32Array, rgba: ArrayLike<number>, w: number
     const vv = v[0] * v[0] + v[1] * v[1] + v[2] * v[2] || 1
     const t = Math.max(0, Math.min(1, ((rgba[i * 4] - a[0]) * v[0] + (rgba[i * 4 + 1] - a[1]) * v[1] + (rgba[i * 4 + 2] - a[2]) * v[2]) / vv))
     for (let c = 0; c < 3; c++) out[c] = rgba[i * 4 + c] - (a[c] + t * v[c])
-    return Math.hypot(out[0], out[1], out[2])
+    return hypot3(out[0], out[1], out[2])
   }
   const flatSide = (p: number, q: number, out: number[]) => {
     for (let c = 0; c < 3; c++) {
@@ -93,7 +94,7 @@ export function seamLines(labels: Int32Array, rgba: ArrayLike<number>, w: number
       const size0 = off(i, A, B, r)
       if (size0 < 1) continue
       // Off the way across it, not along it: a JPEG's ringing beside an edge overshoots one side, along the way.
-      const span = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]) || 1
+      const span = hypot3(B[0] - A[0], B[1] - A[1], B[2] - A[2]) || 1
       if (Math.abs(r[0] * (B[0] - A[0]) + r[1] * (B[1] - A[1]) + r[2] * (B[2] - A[2])) > SEAM_ACROSS * size0 * span) continue
       // Off the way more than the pixels beside it across: the line's middle.
       if (off(i - d, A, B, rn) >= size0 || off(i + d, A, B, rn) >= size0) continue
@@ -114,7 +115,7 @@ export function seamLines(labels: Int32Array, rgba: ArrayLike<number>, w: number
         const vv = v[0] * v[0] + v[1] * v[1] + v[2] * v[2] || 1
         const t = Math.max(0, Math.min(1, ((C[0] - A[0]) * v[0] + (C[1] - A[1]) * v[1] + (C[2] - A[2]) * v[2]) / vv))
         for (let c = 0; c < 3; c++) rc[c] = C[c] - (A[c] + t * v[c])
-        const far = Math.hypot(rc[0], rc[1], rc[2])
+        const far = hypot3(rc[0], rc[1], rc[2])
         if (Math.abs(rc[0]) + Math.abs(rc[1]) + Math.abs(rc[2]) < SEAM_THIRD) continue
         const cos = (r[0] * rc[0] + r[1] * rc[1] + r[2] * rc[2]) / (size0 * far)
         if (cos < SEAM_TOWARD || size0 < SEAM_SHOWS * far) continue
@@ -207,7 +208,7 @@ export function seamLines(labels: Int32Array, rgba: ArrayLike<number>, w: number
         for (const qe of [false, true]) {
           const e = end(p, pe)
           const f = end(q, qe)
-          const gap = Math.hypot(f.x - e.x, f.y - e.y)
+          const gap = hypot2(f.x - e.x, f.y - e.y)
           if (gap > SEAM_JOIN || gap < 1) continue
           // The gap runs the pieces' way, and each end faces the other.
           const ux = (f.x - e.x) / gap
