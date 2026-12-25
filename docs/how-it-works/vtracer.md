@@ -19,8 +19,9 @@ hole in every shape for each shape inside it costs size. So Inlay first gained
 a quantized palette (k-means in OKLab, [palettes](palettes.md)) and a stacked
 mode, where each shape is drawn whole and larger shapes come first.
 
-Scored on three photos ([measuring quality](measuring-quality.md)), against
-Poster as VTracer ran it:
+Scored on three photos when it moved, in October 2026, against Poster as
+VTracer 1.0.0-alpha.4 ran it (the figures today are in
+[measuring quality](measuring-quality.md)):
 
 | Average of 3 photos | Mean error | Paths | Nodes | Size | Time |
 | --- | --- | --- | --- | --- | --- |
@@ -42,9 +43,26 @@ A slight blur before tracing (radius 2) took the mean error to 10.6 at about
 the same size, but it also softens hard edges inside a photo; it's a candidate
 for a future setting rather than a default.
 
+## VTracer 1.0
+
+VTracer 1.0.0 came out on November 30, 2026. Its cut-out mode is now "a
+gapless tessellation with shared boundaries", simplified once for both sides,
+so tracing an edge once no longer sets Inlay apart. On the sample badge, across
+80 settings of 1.0.0 (cut out and stacked, simplification off to 2.5 px, four
+corner thresholds, our palette or its own), the trade is accuracy for nodes:
+
+| Sample badge | Wrong pixels at 4× | Nodes |
+| --- | --- | --- |
+| VTracer 1.0.0, simplified by 1.5 px | 0.94% | 269 |
+| VTracer 1.0.0, closest setting (not simplified) | 0.58% | 2,415 |
+| Inlay, Logo | 0.47% | 135 |
+
+It is quicker than Inlay on most images, and it runs as a desktop app and from
+Rust and Python, which Inlay doesn't.
+
 ## As a benchmark
 
-The official npm package is a Node build, so the scripts load it directly
+The official npm package (1.0.0) is a Node build, so the scripts load it directly
 (`scripts/vtracer.mjs`), with no vendoring: `npm run score` (the clean-art
 badge), `npm run score:photos`, `npm run site:assets` (the landing page's
 comparison) and two tests. It's a devDependency.

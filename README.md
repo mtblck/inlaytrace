@@ -101,16 +101,16 @@ Next: [Getting started](docs/package/getting-started.md) ·
 On the app's sample badge, traced from a 640 px JPEG and rendered back at 4×
 against the clean art ([how this is measured](docs/how-it-works/measuring-quality.md)):
 
-| | Inlay | VTracer (cut-out shapes) |
-| --- | --- | --- |
-| Pixels wrong | **0.54%** | 0.85% |
-| Nodes | **175** | 271 |
+| | Inlay | VTracer 1.0, simplified | VTracer 1.0, closest of 80 settings |
+| --- | --- | --- | --- |
+| Pixels wrong | **0.47%** | 0.94% | 0.58% |
+| Nodes | **135** | 269 | 2,415 |
 
-Both rows are re-measured by `npm run site:assets`.
+Every figure is re-measured by `npm run site:assets`.
 
 [VTracer](https://github.com/visioncortex/vtracer) is an excellent general
 tracer, and the app used it until Inlay overtook it, for photos last (on three
-photos: 17% closer to the photo, 57% fewer shapes, a 30% smaller file).
+photos: a 38% lower mean error, 52% fewer shapes, a 10% smaller file).
 [Compared with other tools](docs/how-it-differs.md) covers Vectorizer.ai,
 Vector Magic, Illustrator, Inkscape and SVGcode.
 

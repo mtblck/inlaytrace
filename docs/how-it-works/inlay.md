@@ -12,14 +12,14 @@ palette and stacked shapes ([VTracer](vtracer.md) has the numbers).
 
 ## Why we wrote our own
 
-VTracer traces every color region on its own and smooths each outline into
+VTracer, as it was in October 2026 (1.0.0-alpha.4), smoothed each outline into
 curves without knowing where the corners are. On the sample badge that turned
 straight mountain slopes into slow S-bends and peaks into rounded bumps with two
 nodes a pixel apart. None of its settings gave straight lines *and* sharp
 corners.
 
 The obvious fix, refitting each traced shape, opened a worse problem: hairline
-gaps. In cut-out mode every edge between two colors is traced twice, once per
+gaps. In cut-out mode every edge between two colors was then traced twice, once per
 shape, and two independent fits land a fraction of a pixel apart, so the
 background shows through. The answer was to trace each edge **once**.
 
@@ -208,7 +208,10 @@ On the sample badge, scored at 4× against the clean art
 | VTracer (previous Logo settings) | 0.86% | 259 | 7.3 KB |
 | Shared edges, first version | 0.74% | 167 | 5.0 KB |
 | Corners by their sides, round ends | 0.70% | 177 | 5.4 KB |
-| Current: + exact shapes | 0.54% | 175 | 5.4 KB |
+| + exact shapes | 0.54% | 175 | 5.4 KB |
+| Current (December 2026) | 0.47% | 135 | 3.9 KB |
+
+VTracer 1.0.0 is measured in [VTracer](vtracer.md).
 
 ## Limits
 
