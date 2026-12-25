@@ -4,9 +4,9 @@
  * each look offers, every one of them an existing setting so nothing is lost
  * moving to the full app.
  */
-import { maxTraceEdge, presetById, settingsFor, smoothingFor, type PresetId, type Settings } from '../engine/presets'
+import { isInk, maxTraceEdge, presetById, settingsFor, smoothingFor, type PresetId, type Settings } from '../engine/presets'
 import { looksInky } from 'inlaytrace/experimental'
-import { fineCap, UPSCALE_BELOW } from './image'
+import { fineCap, hasColor, hasDarkBackground, manyColored, pixelsOf, UPSCALE_BELOW, type Source } from './image'
 
 export type Look = { id: PresetId; title: string; hint: string }
 
@@ -42,6 +42,55 @@ export const presetNameOf = (look: Look) => presetById(look.id).label
 export function guessLook(rgba: ArrayLike<number>, many: 'photo' | 'drawing' | null, width?: number): PresetId {
   if (many) return many === 'photo' ? 'photo' : 'illustration'
   return looksInky(rgba, width) ? 'lineart' : 'logo'
+}
+
+const guesses = new WeakMap<Source, PresetId>()
+
+/** `guessLook` for an opened image, from a small copy of it. Measured once per image. */
+export function lookFor(source: Source): PresetId {
+  let guess = guesses.get(source)
+  if (!guess) {
+    const small = pixelsOf(source, 256, false)
+    guesses.set(source, (guess = guessLook(small.rgba, manyColored(source), small.width)))
+  }
+  return guess
+}
+
+/** Why the app opened an image in a look, for the line that says it did. */
+export const GUESSED: Partial<Record<PresetId, string>> = {
+  photo: 'this looks like a photo',
+  illustration: 'this drawing has many colors',
+  lineart: 'this looks like ink on paper',
+  logo: 'this has a few flat colors',
+}
+
+/** What an image is, as far as a look's settings go. */
+export type ImageKind = { dark: boolean; color: boolean }
+export const kindOf = (source: Source): ImageKind => ({ dark: hasDarkBackground(source), color: hasColor(source) })
+
+/** What choosing another look keeps: what you said about the image or your materials, not how one look is tuned. */
+const KEPT = ['removeBackground', 'ignoreHoles', 'aiUpscale', 'autoFine', 'deblur', 'smoothShading', 'autoSmooth', 'autoGradients', 'keepOutlines', 'grayscale', 'recogniseText', 'ownColors', 'useOwnColors'] as const satisfies readonly (keyof Settings)[]
+
+/** The settings for look `id`, coming from `from`: its own defaults, with the choices that carry across looks (KEPT). */
+export function withLook(from: Settings, id: PresetId, image: ImageKind | null): Settings {
+  const next: Settings = { ...settingsFor(id), ...(Object.fromEntries(KEPT.map((k) => [k, from[k]])) as Pick<Settings, (typeof KEPT)[number]>) }
+  // Reset (the same look again) puts the sliders back but keeps merges:
+  // they're decisions about this image's colours, not settings to tune.
+  if (id === from.preset) next.merge = from.merge
+  // Set by the guide, 2× follows the look (on where it pays); set by hand, it stays.
+  next.fineDetail = fineFor(from, id)
+  if (isInk(id) && image?.dark) next.lightInk = true
+  if (isInk(id) && image?.color) next.linesOnly = true
+  return next
+}
+
+/**
+ * The settings a new image opens with, on the look it was guessed to suit. Coming from the same look they stay as
+ * they are, sliders and all, but for what follows the image: an ink look's light ink and Lines only.
+ */
+export function openingSettings(from: Settings, guess: PresetId, image: ImageKind): Settings {
+  if (guess !== from.preset) return withLook(from, guess, image)
+  return isInk(guess) ? { ...from, lightInk: image.dark, linesOnly: image.color } : from
 }
 
 /** A three-way choice over one setting. `value` reads which option the settings are on (the nearest). */
@@ -131,23 +180,8 @@ export function bestSettings(longEdge: number, id: PresetId, own?: Partial<Setti
   }
 }
 
-/** The tracer-side settings a Look card's full-size trace uses with its preset (bestSettings, or the app's own). */
-export type PreviewExtras = Pick<Settings, 'deblur' | 'keepOutlines' | 'fineDetail' | 'autoFine'>
-
-/**
- * The settings each look's preview traces with, as choosing it would set them.
- * `extras` adds Remove blur, Keep painted outlines and Trace at 2× (as `fineFor` gives it for the look), so the
- * full-size card shows the trace Tidy up will start on, short of the AI steps
- * (upscaling, text), which the cards don't run: they take a model download.
- * `color`: the image is in color, so the ink looks keep Lines only.
- */
-export function previewSettings(id: PresetId, darkBackground: boolean, extras?: PreviewExtras, color = false): Settings {
-  const s = settingsFor(id)
-  if (extras) Object.assign(s, { deblur: extras.deblur, keepOutlines: extras.keepOutlines, fineDetail: fineFor(extras, id), autoFine: extras.autoFine })
-  if ((id === 'lineart' || id === 'centerline') && darkBackground) s.lightInk = true
-  if ((id === 'lineart' || id === 'centerline') && color) s.linesOnly = true
-  return s
-}
+/** The settings each look's quick preview traces with: the look's own, bare, but for what follows the image (ImageKind). */
+export const previewSettings = (id: PresetId, image: ImageKind): Settings => withLook(settingsFor(id), id, image)
 
 /** Colours the stepper allows. */
 export const COLOUR_RANGE = { min: 2, max: 64 }

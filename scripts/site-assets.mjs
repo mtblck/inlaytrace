@@ -7,8 +7,8 @@
  * with Inlay (the Logo preset) and with VTracer twice: as the Logo preset used
  * it before Inlay (cut out, curves simplified, peak palette), and at whichever
  * of 80 settings comes closest to the art, so the comparison isn't against a
- * setting that flatters Inlay. All are
- * rendered at 4× and compared with the clean source art, as `npm run score`
+ * setting that flatters Inlay (that search is 80 traces and renders in a row, so
+ * most of the run). All are rendered at 4× and compared with the clean source art, as `npm run score`
  * does. The close-up is a fixed 48 px window on the left peak, picked by eye:
  * the window where VTracer is most wrong by pixel count is a gentle curve where
  * the two look the same, and the page's claim is about corners and straight

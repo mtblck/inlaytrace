@@ -14,7 +14,8 @@ The bar under the image.
 | **Difference** | The SVG blended over the original: black where they match, bright where they don't | Find every place the trace is wrong at a glance |
 | **Vector** | The SVG on its own, over a check pattern where it's transparent | See exactly what you'll export, and edit |
 
-A new image opens on **Split**. The first time you start editing (open the Edit
+While a new image's first trace runs, the image itself is on the canvas with the
+tracer's progress over it. It then opens on **Split**. The first time you start editing (open the Edit
 tab or click a shape) the view switches to **Vector**, so the original is out of
 the way. That happens once per image, and never over a view you picked yourself.
 

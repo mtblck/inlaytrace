@@ -6,14 +6,14 @@
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { TraceClient } from '../engine/client'
-import { maxTraceEdge, smoothingOn, toTraceOptions, type PresetId, type Settings } from '../engine/presets'
-import { bestSettings, chosenEdge, FINE_BY_DEFAULT, chosenInk, chosenSpeck, COLOUR_RANGE, edgeChoices, guessLook, INK_CHOICES, lookOf, LOOKS, MORE_LOOKS, presetNameOf, previewSettings, speckChoices, type Choice, type PreviewExtras } from '../lib/guide'
-import { hasColor, hasDarkBackground, manyColored, pixelsOf, type Source } from '../lib/image'
+import { smoothingOn, toTraceOptions, type PresetId, type Settings } from '../engine/presets'
+import { chosenEdge, FINE_BY_DEFAULT, chosenInk, chosenSpeck, COLOUR_RANGE, edgeChoices, INK_CHOICES, kindOf, lookFor, lookOf, LOOKS, MORE_LOOKS, presetNameOf, previewSettings, speckChoices, type Choice } from '../lib/guide'
+import { pixelsOf, type Source } from '../lib/image'
 import { useTraceLine } from '../lib/traceLines'
 import type { TraceStage } from 'inlaytrace'
 import { MARGINS, STICKER_DEFAULTS, type StickerSettings } from '../lib/sticker'
 import { formatBytes } from '../lib/svg'
-import { guessWith, sampleNamed, type Sample } from '../lib/sample'
+import { guessWith, type Sample } from '../lib/sample'
 import { type Use } from '../lib/uses'
 import { SamplePicker } from './SamplePicker'
 import { ColourPicker, ShapePicker } from './Sticker'
@@ -327,22 +327,18 @@ function ImageStep(props: Props & { onNext: () => void }) {
 /** The long side of the quick copy each Look card is first traced from. */
 const PREVIEW_EDGE = 512
 
-type Previews = { source: Source; guess: PresetId; svgs: Partial<Record<PresetId, string | null>>; full: Partial<Record<PresetId, true>> }
+type Previews = { source: Source; guess: PresetId; svgs: Partial<Record<PresetId, string | null>> }
 
 /**
- * Each look traced twice, the best guess first each time. First from a 512 px
- * copy (Pixel art from 256 px), so every card has something in a second or
- * two; then as Tidy up will trace it, at full size with the guide's defaults
- * (Remove blur, Keep painted outlines, Trace at 2×), swapped in card by card.
- * At 512 px a poster's faces and fine lines were specks, so the cards
- * undersold every look.
+ * Each look traced from a 512 px copy (Pixel art from 256 px), the best guess
+ * first, so every card has something in a second or two. The card you pick then
+ * shows the app's own trace of the image (LookStep), at full size with every
+ * setting on: only the look in use is traced in full. Tracing them all that way
+ * took minutes on a poster, and held up the one you wanted.
  */
-function usePreviews(source: Source, extras: PreviewExtras, pick?: (guess: PresetId) => PresetId) {
+function usePreviews(source: Source, pick?: (guess: PresetId) => PresetId) {
   const pickNow = useRef(pick)
   pickNow.current = pick
-  // Read when an image arrives: later changes are Tidy up's, and don't re-trace the cards.
-  const extrasNow = useRef(extras)
-  extrasNow.current = extras
   const [previews, setPreviews] = useState<Previews | null>(null)
   // The card being traced and the tracer's step in it, for the card's line (lib/traceLines).
   const [now, setNow] = useState<{ id: PresetId; stage: TraceStage | null } | null>(null)
@@ -354,44 +350,23 @@ function usePreviews(source: Source, extras: PreviewExtras, pick?: (guess: Prese
       const id = tracing
       if (!stopped && id) setNow({ id, stage })
     }
-    // The guess reads a small copy; the cards are traced from a 512 px one. At 256 px a drawing's
-    // outlines were a pixel or two wide, so Poster dropped them and the other looks came out rough.
-    const small = pixelsOf(source, 256, false)
-    const guessed = guessLook(small.rgba, manyColored(source), small.width)
+    const guessed = lookFor(source)
     const guess = pickNow.current ? pickNow.current(guessed) : guessed
+    // At 256 px a drawing's outlines were a pixel or two wide, so Poster dropped them and the other looks came out rough.
     const card = pixelsOf(source, PREVIEW_EDGE, false)
-    const dark = hasDarkBackground(source)
-    const color = hasColor(source)
-    const extras = extrasNow.current
-    setPreviews({ source, guess, svgs: {}, full: {} })
+    const image = kindOf(source)
+    setPreviews({ source, guess, svgs: {} })
     const order = [guess, ...[...LOOKS, ...MORE_LOOKS].map((l) => l.id).filter((id) => id !== guess)]
-    /** `svg` undefined keeps the card as it is (a full trace that failed keeps the quick one). */
-    const show = (id: PresetId, svg: string | null | undefined, full: boolean) =>
-      setPreviews((p) => (p && p.source === source ? { ...p, svgs: svg === undefined ? p.svgs : { ...p.svgs, [id]: svg }, full: full ? { ...p.full, [id]: true } : p.full } : p))
     void (async () => {
       for (const id of order) {
         // Pixel art stays small: its card shows the squares, and a photo as pixel art at 512 px is a lot of them.
-        const px = id === 'pixel' ? small : card
+        const px = id === 'pixel' ? pixelsOf(source, 256, false) : card
         tracing = id
         // Bare settings: Remove blur alone took a blurry truck's first card from 0.3 to 3.6 s.
-        const res = await client.trace(px.rgba, px.width, px.height, toTraceOptions(previewSettings(id, dark, undefined, color)))
+        const res = await client.trace(px.rgba, px.width, px.height, toTraceOptions(previewSettings(id, image)))
         if (stopped) return
-        show(id, res?.type === 'traced' ? res.svg : null, id === 'pixel')
-      }
-      // Full size, one at a time so a phone keeps up: 10 to 30 s for all of them on a laptop, the
-      // guess in a few. Leaving the step stops it. Pixel art's quick card is already its look.
-      // Every look but Pixel art is traced from the same pixels at its scale (2× or not, lib/guide fineFor): made once each.
-      const fulls = new Map<boolean, ReturnType<typeof pixelsOf>>()
-      for (const id of order) {
-        if (id === 'pixel') continue
-        const s = previewSettings(id, dark, extras, color)
-        let full = fulls.get(s.fineDetail)
-        if (!full) fulls.set(s.fineDetail, (full = pixelsOf(source, maxTraceEdge(id), true, s.fineDetail)))
-        tracing = id
-        const res = await client.trace(full.rgba, full.width, full.height, toTraceOptions(s, full.upscale))
-        if (stopped) return
-        // A failed full trace keeps the quick card rather than blanking it, and stops saying it's sharpening.
-        show(id, res?.type === 'traced' ? res.svg : undefined, true)
+        const svg = res?.type === 'traced' ? res.svg : null
+        setPreviews((p) => (p && p.source === source ? { ...p, svgs: { ...p.svgs, [id]: svg } } : p))
       }
       tracing = null
       setNow(null)
@@ -405,13 +380,24 @@ function usePreviews(source: Source, extras: PreviewExtras, pick?: (guess: Prese
   return { previews: previews?.source === source ? previews : null, now: previews?.source === source ? now : null }
 }
 
+/** The full trace of each look picked for `source` so far, so going back to one shows it at once, not its quick preview again. */
+function useFullTraces({ source, settings, found, working, plainSvg }: Pick<Props, 'settings' | 'found' | 'working' | 'plainSvg'> & { source: Source }) {
+  const [full, setFull] = useState<{ source: Source; svgs: Partial<Record<PresetId, string>> }>({ source, svgs: {} })
+  // The trace on screen is this look's once nothing is running and it was made with the settings as they are.
+  const done = !working && !!plainSvg && found?.settings === settings
+  const id = settings.preset
+  useEffect(() => {
+    if (done) setFull((f) => ({ source, svgs: { ...(f.source === source ? f.svgs : {}), [id]: plainSvg } }))
+  }, [done, source, id, plainSvg])
+  return full.source === source ? full.svgs : {}
+}
+
 function LookStep(props: Props & { source: Source; guessable: boolean }) {
-  // An image opened here gets the guide's defaults; one opened before keeps the settings it has.
-  const long = Math.max(props.source.bitmap.width, props.source.bitmap.height)
   // A sample's own look is the guess (a job still has its say over it).
   const { sampleLook, useCase } = props
   const pick = guessWith(sampleLook, useCase?.look)
-  const { previews, now } = usePreviews(props.source, props.guessable && !props.presetPicked ? bestSettings(long, props.settings.preset, sampleNamed(props.source.name)?.settings) : props.settings, pick)
+  const { previews, now } = usePreviews(props.source, pick)
+  const full = useFullTraces(props)
   const chosen = lookOf(props.settings.preset).id
   const [more, setMore] = useState(MORE_LOOKS.some((l) => l.id === chosen))
   // An image opened here starts on the best guess, until a look is chosen for it.
@@ -421,16 +407,30 @@ function LookStep(props: Props & { source: Source; guessable: boolean }) {
   useEffect(() => {
     if (guessable && guess && !presetPicked) onGuideStart(guess)
   }, [guessable, guess, presetPicked, onGuideStart])
-  const card = (l: (typeof LOOKS)[number]) => (
-    <LookCard key={l.id} look={l} svg={previews?.svgs[l.id]} full={!!previews?.full[l.id]} line={now?.id === l.id ? line : null} on={chosen === l.id} best={guess === l.id ? (props.useCase?.badge ?? 'Best guess') : null} onPick={() => chosen !== l.id && props.onPreset(l.id)} />
-  )
+  const card = (l: (typeof LOOKS)[number]) => {
+    const on = chosen === l.id
+    return (
+      <LookCard
+        key={l.id}
+        look={l}
+        svg={full[l.id] ?? previews?.svgs[l.id]}
+        full={!!full[l.id]}
+        sharpening={on && !full[l.id] && (!!props.working || props.found?.settings !== props.settings) && !props.error && !props.prepError}
+        // The picked card tells of its own full trace; the others, of the quick one they are waiting for.
+        line={on && (previews?.svgs[l.id] || now?.id !== l.id) ? (props.workingLine ?? null) : now?.id === l.id ? line : null}
+        on={on}
+        best={guess === l.id ? (props.useCase?.badge ?? 'Best guess') : null}
+        onPick={() => !on && props.onPreset(l.id)}
+      />
+    )
+  }
   return (
     <div className="space-y-5 p-4 sm:p-6">
       <div className="flex items-center gap-4">
         <img src={props.source.url} alt="Your image" className="checker hidden size-20 shrink-0 rounded-lg border border-rule object-contain sm:block" />
         <div>
           <h3 className="font-display text-[26px] leading-tight sm:text-[34px]">Which looks most like what you want?</h3>
-          <p className="mt-1 text-[14px] text-ink-muted">Pick by the result, not by the name. Each card sharpens to the full trace in a moment, with blur removed and fine detail kept. Tidy up, next, fine-tunes colors, edges and specks, and you can change your mind later.</p>
+          <p className="mt-1 text-[14px] text-ink-muted">Pick by the result, not by the name. The cards are quick previews; the one you pick sharpens to the full trace, with blur removed and fine detail kept. Tidy up, next, fine-tunes colors, edges and specks, and you can change your mind later.</p>
         </div>
       </div>
       <div role="radiogroup" aria-label="Look" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
@@ -461,7 +461,7 @@ function LookStep(props: Props & { source: Source; guessable: boolean }) {
   )
 }
 
-function LookCard({ look, svg, full, line, on, best, onPick }: { look: (typeof LOOKS)[number]; svg: string | null | undefined; full: boolean; line: string | null; on: boolean; best: string | null; onPick: () => void }) {
+function LookCard({ look, svg, full, sharpening, line, on, best, onPick }: { look: (typeof LOOKS)[number]; svg: string | null | undefined; full: boolean; sharpening: boolean; line: string | null; on: boolean; best: string | null; onPick: () => void }) {
   // The card being traced says the tracer's step; a screen reader hears the plain word.
   const told = (plain: string) =>
     line ? (
@@ -486,7 +486,7 @@ function LookCard({ look, svg, full, line, on, best, onPick }: { look: (typeof L
     >
       <span className="checker relative grid aspect-[4/3] place-items-center border-b border-rule p-3">
         {url ? <img src={url} alt="" className="max-h-full max-w-full object-contain" /> : <span className="num px-2 text-center text-[12.5px]">{svg === null ? 'No preview' : told('Tracing…')}</span>}
-        {url && !full && <span className="absolute right-2 bottom-2 max-w-[calc(100%-1rem)] rounded bg-ink/70 px-2 py-0.5 text-right text-[11.5px] text-paper">{told('Sharpening…')}</span>}
+        {url && sharpening && <span className="absolute right-2 bottom-2 max-w-[calc(100%-1rem)] rounded bg-ink/70 px-2 py-0.5 text-right text-[11.5px] text-paper">{told('Sharpening…')}</span>}
         {best && <span className="absolute top-2 left-2 max-w-[calc(100%-2.75rem)] truncate rounded-full bg-[#f2c230] px-2 py-0.5 text-[11.5px] font-semibold text-[#1b1b1b]">{best}</span>}
         <span className={`absolute top-2 right-2 size-4 rounded-full border-2 ${on ? 'border-ink bg-paper shadow-[inset_0_0_0_3px_var(--c-paper),inset_0_0_0_8px_var(--c-ink)]' : 'border-rule bg-paper'}`} aria-hidden="true" />
       </span>

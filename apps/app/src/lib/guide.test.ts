@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { settingsFor } from '../engine/presets'
-import { bestSettings, chosenEdge, FINE_BY_DEFAULT, fineFor, chosenInk, chosenSpeck, edgeChoices, guessLook, lookOf, presetNameOf, previewSettings, speckChoices } from './guide'
+import { bestSettings, chosenEdge, FINE_BY_DEFAULT, fineFor, chosenInk, chosenSpeck, edgeChoices, guessLook, lookOf, openingSettings, presetNameOf, previewSettings, speckChoices, withLook } from './guide'
 import { sampleNamed, SAMPLES } from './sample'
 
 /** `n` pixels of one colour, as RGBA. */
 const px = (n: number, r: number, g: number, b: number, a = 255) => Array.from({ length: n }, () => [r, g, b, a]).flat()
+
+const plain = { dark: false, color: false }
 
 describe('guide', () => {
   it('guesses Photo bands for a photo, Black lines for ink, else Flat colors', () => {
@@ -25,10 +27,8 @@ describe('guide', () => {
     expect(bestSettings(400, 'logo')).toMatchObject({ aiUpscale: true, fineDetail: false, autoFine: false })
     expect(bestSettings(2048, 'logo')).toMatchObject({ aiUpscale: false, fineDetail: true, autoFine: true })
     expect(bestSettings(3200, 'logo')).toMatchObject({ aiUpscale: false, fineDetail: false, autoFine: false })
-    // The preview traces with them, light ink still following the background.
-    const s = previewSettings('illustration', false, bestSettings(1000, 'illustration'))
-    expect(s.deblur && s.keepOutlines).toBe(true)
-    expect(previewSettings('illustration', false).deblur).toBe(false)
+    // The quick previews trace bare.
+    expect(previewSettings('illustration', plain).deblur).toBe(false)
   })
 
   it('traces at 2× by default only in Logo, Line art and Illustration, and only from 512 px to the cap', () => {
@@ -37,9 +37,9 @@ describe('guide', () => {
       expect(bestSettings(1000, id).fineDetail).toBe(fine)
       expect(bestSettings(1000, id).autoFine).toBe(true)
       for (const long of [400, 3200, 5000]) expect(bestSettings(long, id)).toMatchObject({ fineDetail: false, autoFine: false })
-      // Each look's card traces as choosing it would: at 2× where that's its default, whichever look the guide started on.
-      expect(previewSettings(id, false, bestSettings(1000, 'illustration')).fineDetail).toBe(fine)
-      expect(previewSettings(id, false, bestSettings(1000, 'logo')).fineDetail).toBe(fine)
+      // Choosing another look follows its own default, whichever look the guide started on.
+      expect(withLook({ ...settingsFor('illustration'), ...bestSettings(1000, 'illustration') }, id, plain).fineDetail).toBe(fine)
+      expect(withLook({ ...settingsFor('logo'), ...bestSettings(1000, 'logo') }, id, plain).fineDetail).toBe(fine)
     }
     expect([...FINE_BY_DEFAULT].sort()).toEqual(['illustration', 'lineart', 'logo'])
   })
@@ -66,7 +66,7 @@ describe('guide', () => {
     expect(s).toMatchObject({ fineDetail: true, autoFine: false })
     // Held in every look's card and after picking another look, not only in its own.
     for (const id of ['outline', 'illustration', 'photo', 'logo'] as const) {
-      expect(previewSettings(id, false, s).fineDetail).toBe(true)
+      expect(withLook({ ...settingsFor('outline'), ...s }, id, plain).fineDetail).toBe(true)
       expect(fineFor(s, id)).toBe(true)
     }
     // Only where 2× applies at all: not for an image under 512 px (AI upscale) or at the cap.
@@ -103,11 +103,32 @@ describe('guide', () => {
   })
 
   it('previews ink looks as light ink on a dark background', () => {
-    expect(previewSettings('lineart', true).lightInk).toBe(true)
-    expect(previewSettings('logo', true).lightInk).toBe(false)
-    expect(previewSettings('lineart', false, undefined, true).linesOnly).toBe(true)
-    expect(previewSettings('centerline', false, undefined, true).linesOnly).toBe(true)
-    expect(previewSettings('lineart', false).linesOnly).toBe(false)
-    expect(previewSettings('logo', false, undefined, true).linesOnly).toBe(false)
+    expect(previewSettings('lineart', { dark: true, color: false }).lightInk).toBe(true)
+    expect(previewSettings('logo', { dark: true, color: false }).lightInk).toBe(false)
+    expect(previewSettings('lineart', { dark: false, color: true }).linesOnly).toBe(true)
+    expect(previewSettings('centerline', { dark: false, color: true }).linesOnly).toBe(true)
+    expect(previewSettings('lineart', plain).linesOnly).toBe(false)
+    expect(previewSettings('logo', { dark: false, color: true }).linesOnly).toBe(false)
+  })
+
+  it('opens an image on its guessed look, keeping what carries across looks', () => {
+    const tuned = { ...settingsFor('logo'), colors: 5, removeBackground: true, ownColors: ['#112233'], useOwnColors: true }
+    // The same look as before: as you left it, sliders and all.
+    expect(openingSettings(tuned, 'logo', plain)).toBe(tuned)
+    // Another one: its own sliders, your own colors and background choice.
+    expect(openingSettings(tuned, 'photo', plain)).toEqual({ ...settingsFor('photo'), removeBackground: true, ownColors: ['#112233'], useOwnColors: true })
+  })
+
+  it('sets light ink and Lines only afresh for each image opened as ink', () => {
+    const chalk = openingSettings(settingsFor('logo'), 'lineart', { dark: true, color: false })
+    expect(chalk).toMatchObject({ preset: 'lineart', lightInk: true, linesOnly: false })
+    // Black ink straight after white: not left on light ink.
+    expect(openingSettings(chalk, 'lineart', plain).lightInk).toBe(false)
+  })
+
+  it('keeps merges when a look is reset, not when it changes', () => {
+    const merged = { ...settingsFor('logo'), colors: 3, merge: { '#111111': '#222222' } }
+    expect(withLook(merged, 'logo', null)).toEqual({ ...settingsFor('logo'), merge: merged.merge })
+    expect(withLook(merged, 'illustration', null).merge).toEqual({})
   })
 })

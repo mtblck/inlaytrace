@@ -1969,26 +1969,44 @@ if (runs('desktop')) {
   await gr.close()
 }
 
-// ---- A photo gets the Poster suggestion -----------------------------------------
+// ---- Each image shows at once, and opens in the look that suits it -----------------
 if (runs('site')) {
   const ph = await newPage({ width: 1440, height: 900 })
   await ph.goto(url)
-  await ph.locator('input[type=file]').setInputFiles({ name: 'emblem.png', mimeType: 'image/png', buffer: Buffer.from(await fixturePng(ph, 'emblem.svg'), 'base64') })
-  await ph.getByText(/Traced in [\d,]+ ms/).waitFor({ timeout: 30_000 })
-  check((await ph.locator('[data-photo-hint]').count()) === 0, 'a logo gets no Poster suggestion')
-  await ph.locator('input[type=file]').setInputFiles(new URL('./fixtures/photos/rocket.jpg', import.meta.url).pathname)
-  await ph.locator('[data-photo-hint]').waitFor({ timeout: 15_000 })
-  check(true, 'a photo on Logo suggests Poster')
-  await ph.getByRole('button', { name: 'Use Poster' }).click()
-  check((await ph.getByRole('radio', { name: /^Poster/ }).getAttribute('aria-checked')) === 'true' && (await ph.locator('[data-photo-hint]').count()) === 0, 'Use Poster picks it, and the suggestion goes')
-  await ph.getByRole('radio', { name: /^Logo/ }).click()
-  check((await ph.locator('[data-photo-hint]').count()) === 0, 'a preset picked by hand is left alone: no suggestion comes back')
+  const upload = (file) => ph.locator('input[type=file]').setInputFiles(typeof file === 'string' ? new URL(file, import.meta.url).pathname : file)
+  const look = async (name) => (await ph.getByRole('radio', { name }).getAttribute('aria-checked')) === 'true'
+  const count = (selector) => ph.locator(selector).count()
+  const suggestions = async () => (await count('[data-photo-hint]')) + (await count('[data-drawing-hint]'))
+  const shot = ph.waitForFunction(() => {
+    const img = document.querySelector('[data-first-trace] img')
+    if (!img?.complete || !img.naturalWidth) return false
+    const r = img.getBoundingClientRect()
+    return { shape: r.width / r.height / (img.naturalWidth / img.naturalHeight), wide: r.width, text: document.body.innerText, said: document.querySelector('[data-first-status]')?.textContent }
+  })
+  await upload('./fixtures/photos/rocket.jpg')
+  const first = await (await shot).jsonValue()
+  check(Math.abs(first.shape - 1) < 0.01 && first.wide > 300, `the image is on the canvas while its first trace runs (${Math.round(first.wide)} px wide)`)
+  check(!/0 × 0/.test(first.text), 'and Export gives no size until there is one')
+  check(first.said === 'Tracing rocket…', `a screen reader hears what is being traced (${first.said})`)
+  await traced(ph)
+  check((await ph.locator('[data-traces]').getAttribute('data-traces')) === '1' && (await look(/^Poster/)), 'a photo is traced once, straight in Poster')
+  check((await count('[data-guessed="photo"]')) === 1 && (await suggestions()) === 0, 'the app says it picked the look, and suggests nothing more')
   // A painted poster has as many colors as a photo, but flat paint: Illustration suits it, not Poster.
-  await ph.locator('input[type=file]').setInputFiles(new URL('../apps/app/public/samples/pumpkin-patch.webp', import.meta.url).pathname)
-  await ph.locator('[data-drawing-hint]').waitFor({ timeout: 15_000 })
-  check((await ph.locator('[data-photo-hint]').count()) === 0, 'a drawing in many colors on Logo suggests Illustration, not Poster')
-  await ph.getByRole('button', { name: 'Use Illustration' }).click()
-  check((await ph.getByRole('radio', { name: /^Illustration/ }).getAttribute('aria-checked')) === 'true' && (await ph.locator('[data-drawing-hint]').count()) === 0, 'Use Illustration picks it, and the suggestion goes')
+  await upload('../apps/app/public/samples/pumpkin-patch.webp')
+  await ph.locator('[data-guessed="illustration"]').waitFor({ timeout: 15_000 })
+  check(await look(/^Illustration/), 'a drawing in many colors opens in Illustration')
+  // Picked by hand, a look is yours: the next image opens in it, and the guess is only suggested.
+  await ph.getByRole('radio', { name: /^Logo/ }).click()
+  check((await count('[data-guessed]')) === 0 && (await suggestions()) === 0, 'a look picked by hand is left alone')
+  await upload('./fixtures/photos/rocket.jpg')
+  await ph.locator('[data-photo-hint]').waitFor({ timeout: 15_000 })
+  check((await look(/^Logo/)) && (await count('[data-guessed]')) === 0, 'and the next image keeps it, with Poster suggested for a photo')
+  await ph.getByRole('button', { name: 'Use Poster' }).click()
+  check((await look(/^Poster/)) && (await suggestions()) === 0, 'Use Poster picks it, and the suggestion goes')
+  // Taking the app's suggestion isn't a look of your own: the next image is guessed again.
+  await upload({ name: 'emblem.png', mimeType: 'image/png', buffer: Buffer.from(await fixturePng(ph, 'emblem.svg'), 'base64') })
+  await ph.locator('[data-guessed="logo"]').waitFor({ timeout: 15_000 })
+  check((await look(/^Logo/)) && (await suggestions()) === 0, 'a logo then opens in Logo, with nothing suggested')
   await ph.close()
 }
 
@@ -2035,6 +2053,12 @@ if (runs('guide')) {
     .waitForFunction(() => document.querySelector('[data-look="logo"]')?.getAttribute('data-look-quality') === 'full', null, { timeout: 60_000 })
     .then(() => true, () => false)
   check(swapped, 'the best guess’s card swaps in its full-size trace')
+  const fullCards = () => gd.locator('[data-look-quality="full"]').evaluateAll((els) => els.map((e) => e.dataset.look).join())
+  check((await fullCards()) === 'logo', `only the picked look is traced in full (${await fullCards()})`)
+  await dialog.locator('[data-look="photo"]').click()
+  await gd.waitForFunction(() => document.querySelector('[data-look="photo"]')?.dataset.lookQuality === 'full', null, { timeout: 60_000 })
+  check((await fullCards()) === 'logo,photo', `another card picked sharpens too, and the first keeps its full trace (${await fullCards()})`)
+  await retrace(gd, () => dialog.locator('[data-look="logo"]').click())
   await dialog.getByRole('button', { name: 'Next: tidy it up' }).click()
   await traced(gd)
   {

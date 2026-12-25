@@ -2996,3 +2996,18 @@ earns is a question for switching them off one at a time (#451).
 Tried and dropped: skipping, in the second and third smoothing pass, windows
 the last pass left as they were. Rounding keeps moving a level here and there,
 so it skipped only 1% more pixels.
+
+**The guide traces in full only the look you pick (Dec 2026, #444).** It used
+to trace every card twice, a 512 px copy and then full size at 2×, in a worker
+beside the app's own, so the best guess was traced in full twice over and the
+other cards kept both cores busy after it. The picked card now shows the app's
+own trace. From opening the image to the best guess in full, on 4 cores:
+
+| Image | Before | Now |
+| --- | --- | --- |
+| Blue jay, Logo (mean of two runs) | 15.2 s | 11.4 s |
+| Pumpkin patch, Illustration (one run) | 76.5 s | 63.1 s |
+
+The first quick card is as fast as it was (about 1 s and 3 s). What is left is
+that one trace at 2×. The other looks stay 512 px previews, which undersell a
+poster's faces and fine lines until you pick them.

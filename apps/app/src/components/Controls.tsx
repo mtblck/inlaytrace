@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from 'react'
 import type { PrepStage } from '../engine/prep'
 import { MAX_OWN_COLORS, PRESETS, canGrayscale, canOwnColors, closesGaps, ownPaletteOf, gradientsOn, hasExactShapes, hasGradients, isInk, presetById, shadesItself, smoothingOn, toleranceFor, type PresetId, type Settings } from '../engine/presets'
 import { addColors, parseColorList } from '../lib/colors'
-import { FINE_BY_DEFAULT } from '../lib/guide'
+import { FINE_BY_DEFAULT, GUESSED } from '../lib/guide'
 import { PipetteIcon } from './IconButton'
 import { Row, useRowOpen } from './Rows'
 import type { Candidate, SizeSearch } from '../engine/targetSize'
@@ -35,6 +35,8 @@ type Props = {
   onPreset: (id: PresetId) => void
   /** No preset has been chosen for the image yet, and it looks like a photo (`photo`) or a drawing in many colors (`illustration`). */
   suggest?: 'photo' | 'illustration' | null
+  /** The look in use, where the app guessed it from the image rather than you picking it. */
+  guessed?: PresetId | null
   /** Logo and Poster: the last trace found soft shading, so it drew gradients without being asked. */
   shaded?: boolean
   /** Centerline: the stroke width the last trace measured from the ink, for the Auto label. */
@@ -54,7 +56,7 @@ type Props = {
   onGuide?: () => void
 }
 
-export function Controls({ settings, onChange, onPreset, suggest, shaded = false, measuredStroke, prep, pickingOwn, onPickOwn, onGuide, ...size }: Props) {
+export function Controls({ settings, onChange, onPreset, suggest, guessed, shaded = false, measuredStroke, prep, pickingOwn, onPickOwn, onGuide, ...size }: Props) {
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => onChange({ ...settings, [key]: value })
   const p = settings.preset
   const greys = settings.grayscale && canGrayscale(p) && !ownPaletteOf(settings)
@@ -105,6 +107,11 @@ export function Controls({ settings, onChange, onPreset, suggest, shaded = false
         <p id={hintId} className="field-hint mt-2">
           {presetById(p).hint}.
         </p>
+        {guessed && GUESSED[guessed] && (
+          <p className="field-hint mt-1" data-guessed={guessed}>
+            Picked for you: {GUESSED[guessed]}.
+          </p>
+        )}
         {suggest && (
           <div className="mt-3 flex items-center gap-3 rounded-md bg-paper-sunk px-3 py-2.5" {...(suggest === 'photo' ? { 'data-photo-hint': '' } : { 'data-drawing-hint': '' })}>
             <p className="flex-1 text-[13px]">{suggest === 'photo' ? 'This looks like a photo. Poster usually suits photos better.' : 'This drawing has many colors. Illustration usually suits it better.'}</p>

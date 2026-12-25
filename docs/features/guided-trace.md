@@ -43,12 +43,13 @@ The look it starts on is marked for the job (*Best for a plotter*) instead of
 1. **Image**: drop, paste or choose an image, or try a sample (four to pick
    from; the guide starts each on the look that suits it).
 2. **Look**: the image traced each way, each card a real trace and named
-   with the full app's preset it uses (*Logo preset*). Every card first shows
-   a quick trace of a 512 px copy (Pixel art from 256 px), then *Sharpening…*
-   until the full-size trace with Tidy up's starting settings (below) takes its
-   place, the best guess first. The *Best guess* (Photo bands for a photo,
-   Black lines for ink on paper, otherwise Flat colors) is chosen until you
-   pick another. Ink on paper means almost no color, and dark pixels either
+   with the full app's preset it uses (*Logo preset*). Every card shows
+   a quick trace of a 512 px copy (Pixel art from 256 px). The one you pick
+   says *Sharpening…* until the full-size trace with Tidy up's starting settings
+   (below) takes its place; only a look you pick is traced in full, and it keeps
+   that trace if you go back to it. The *Best guess* (Photo bands for a photo,
+   Smooth colors for a drawing in many colors, Black lines for ink on paper,
+   otherwise Flat colors) is chosen until you pick another. Ink on paper means almost no color, and dark pixels either
    few or nearly all black, so a dark gray drawing on gray isn't taken for ink.
    *More looks* adds Single-line strokes and Pixel art.
 

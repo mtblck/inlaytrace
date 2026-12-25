@@ -20,11 +20,18 @@ re-traces within about 120 ms of the last change.
 | **Poster** | Photos flattened into color bands | Inlay (quantized palette) | 24 colors, specks 8 px, smoothing 1, corners 90°, stacked |
 | **Pixel art** | Hard edges, nothing smoothed | Inlay (pixel staircase) | Its exact colors (up to 32); on an image that isn't pixel art (its top colors cover under 90% of it), clustered colors as Poster picks them. No speck filter, up to 4096 px |
 
-**A photo gets a suggestion.** When an image opens on another preset and looks
-like a photo (it takes more than 30 colors, at 4 bits a channel, to cover 90% of
-it drawn at 96 px), a line under the presets suggests Poster, with a button to
-switch. It never switches by itself, and once you pick a preset for that image
-it doesn't come back.
+**Each image opens on the preset that suits it**, so its first trace is the
+right kind: Poster for a photo, Illustration for a drawing in many colors, Line
+art for ink on paper, Logo for the rest. A line under the presets says it was
+picked for you and why. An image counts as many-colored when it takes more than
+30 colors, at 4 bits a channel, to cover 90% of it drawn at 96 px, and grain and
+soft shading tell a photo from a drawing.
+
+**A preset you pick is yours.** Pick another one and the next images open on it
+too, with your sliders. If one looks like a photo, or (on Logo) a drawing in
+many colors, a line suggests Poster or Illustration instead, with a button to
+switch. Taking that suggestion, or going back to the preset the app picked, lets
+it pick again for the next image.
 
 ## Prepare
 
