@@ -105,11 +105,8 @@ against the clean art ([how this is measured](docs/how-it-works/measuring-qualit
 | --- | --- | --- |
 | Pixels wrong | **0.54%** | 0.85% |
 | Nodes | **175** | 271 |
-| Time for a 2048 px image¹ | **1.3 s** | 17.5 s |
 
-¹ Timed by hand, one run each, when Inlay replaced VTracer for the Logo preset
-([design notes](docs/design-notes.md)); the other rows are re-measured by
-`npm run site:assets`.
+Both rows are re-measured by `npm run site:assets`.
 
 [VTracer](https://github.com/visioncortex/vtracer) is an excellent general
 tracer, and the app used it until Inlay overtook it, for photos last (on three

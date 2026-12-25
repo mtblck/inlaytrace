@@ -94,7 +94,7 @@ case study links to the new site.
    (node counts, straight lines, sharp corners); private and free (runs in
    the browser, MIT, no WebAssembly).
 3. **The numbers:** the score table (0.70% against 0.86%, 177 against 259
-   nodes, 1.3 s against 17.5 s).
+   nodes).
 4. **Use it in code:** ten lines of `trace()` and `toSvg()`.
 5. **Compared with the field:** the table from
    [What we do differently](how-it-differs.md).

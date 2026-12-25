@@ -210,9 +210,6 @@ On the sample badge, scored at 4× against the clean art
 | Corners by their sides, round ends | 0.70% | 177 | 5.4 KB |
 | Current: + exact shapes | 0.54% | 175 | 5.4 KB |
 
-On a 2048 px image it traces in about 1.3 s, where VTracer took 17.5 s on the
-same image.
-
 ## Limits
 
 - A line one pixel wide survives the spur cleanup but loses up to two pixels at

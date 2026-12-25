@@ -1447,6 +1447,7 @@
   font-size: 0.82rem;
 }
 .proof .stats {
+  grid-template-columns: repeat(2, 1fr);
   margin-top: 18px;
 }
 .proof .stats div {
