@@ -1,0 +1,37 @@
+/** The canvas's column: the drop zone, the first trace on its way, then the canvas with its status strip. On a phone with a trace, a fixed share of the screen, the panel scrolling under it; before one, the drop zone. */
+import { PanelHandle } from '../PanelHandle'
+import { FirstTrace } from '../Tracing'
+import { Empty } from '../Empty'
+
+import { ModeRail } from './ModeRail'
+import { StatusStrip } from './StatusStrip'
+import { Stage } from './Stage'
+import type { Workspace } from '../../state/useWorkspace'
+
+export function WorkSurface(w: Workspace) {
+  const { aside, canvasColumn, fileInput, session, openSample, wide, traceLine, firstTrace, docked, editEntry, setGuideOpen, workMode, panelDown, setPanelDown, dragOver, source, trace, status, prep } = w
+  return (
+    <div ref={canvasColumn} className={`relative flex min-w-0 flex-col lg:min-h-0 lg:flex-1 ${docked ? (panelDown ? 'min-h-0 flex-1' : 'h-[46svh] shrink-0 lg:h-auto') : 'min-h-[52vh] flex-1'}`}>
+      {source && trace ? (
+        <>
+          <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+            {/* Docked down the left edge in every mode, so the canvas keeps its place when the mode changes. */}
+            {wide && <ModeRail {...w} />}
+            <Stage {...w} source={source} />
+          </div>
+          {/* One row, the same height as the sidebar's footer beside it (lg): the overlays and zoom on the left (a wide screen has
+                  Split, Difference and Vector above, beside the modes). The hint shows where there's room for it, at the right
+                  (each view's button carries it as a tooltip too), and shortens rather than wrapping. */}
+          {/* A phone's panel starts here, under the canvas: its grip, then this row. */}
+          <PanelHandle down={panelDown} onDown={setPanelDown} column={canvasColumn} aside={aside} keepBar={workMode === 'clean'} />
+          <StatusStrip {...w} />
+        </>
+      ) : source && firstTrace ? (
+        <FirstTrace imageUrl={source.url} width={source.originalWidth} height={source.originalHeight} busy={firstTrace} line={traceLine} error={prep.error} />
+      ) : (
+        <Empty editFirst={editEntry} error={session.error ?? (status.kind === 'error' ? status.message : null)} onChoose={() => fileInput.current?.click()} onSample={openSample} onGuide={() => setGuideOpen(true)} />
+      )}
+      {dragOver && <div className="pointer-events-none absolute inset-3 grid place-items-center rounded-lg border-2 border-dashed border-accent bg-paper/80 text-[15px] font-medium text-accent">Drop to trace</div>}
+    </div>
+  )
+}

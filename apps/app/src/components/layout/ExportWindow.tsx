@@ -1,0 +1,40 @@
+/** The export dialog, on a wide screen with a trace open. */
+import { ExportDialog } from '../Studio'
+import { MAX_PNG_PIXELS } from '../../lib/save'
+
+import type { Workspace } from '../../state/useWorkspace'
+
+export function ExportWindow(w: Workspace) {
+  const { doc, shown, size, stickerSettings, exports, cutOverlaps, studio, exportOpen, setExportOpen, exportSize, setExportSize, edits, fileBase, trace, stickerBusy } = w
+  if (!studio || !doc) return null
+  return (
+    <ExportDialog
+      open={exportOpen}
+      onClose={() => setExportOpen(false)}
+      name={fileBase}
+      sticker={stickerSettings ? `sticker${stickerSettings.cutLine ? ' with a cut line' : ''}` : null}
+      size={size}
+      aspect={doc.width / doc.height}
+      onSize={(s) => setExportSize({ width: s.width, unit: s.unit })}
+      onReset={() => setExportSize(null)}
+      isDefault={exportSize === null}
+      disabled={!trace || stickerBusy}
+      onSvg={exports.svg}
+      onCopy={exports.copy}
+      copied={exports.copied}
+      onPng={exports.png}
+      maxPixels={MAX_PNG_PIXELS}
+      pngError={exports.pngError}
+      onPdf={exports.pdf}
+      onEps={exports.eps}
+      onDxf={exports.dxf}
+      onCut={exports.cut}
+      cutOverlaps={cutOverlaps}
+      onLayers={exports.layers}
+      onObjects={exports.objects}
+      objectsError={exports.objectsError}
+      onSwatches={exports.swatches}
+      hasSwatches={shown.length > 0 || !!edits.background}
+    />
+  )
+}

@@ -1,0 +1,52 @@
+/** Questions the panel asks before going on: what to do with shapes outside an SVG's artboard, and whether to discard edits. */
+
+import type { Workspace } from '../../state/useWorkspace'
+
+export function Prompts(w: Workspace) {
+  const { chooseOutside, pending, setPending, source } = w
+  return (
+    <>
+      {source?.svg && source.svg.outside > 0 && !source.svg.outsideChoice && !pending && (
+        <div role="alertdialog" aria-labelledby="outside-msg" className="border-b border-rule bg-accent-dim px-5 py-4" data-svg-outside={source.svg.outside}>
+          <p id="outside-msg" className="text-[13.5px] text-ink">
+            {source.svg.outside === 1 ? 'One shape sits' : `${source.svg.outside} shapes sit`} outside this SVG’s artboard, so the file never shows {source.svg.outside === 1 ? 'it' : 'them'}. Delete{' '}
+            {source.svg.outside === 1 ? 'it' : 'them'}, or keep {source.svg.outside === 1 ? 'it' : 'them'} and grow the artboard to show everything?
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {/* With every shape outside, deleting would leave nothing to edit. */}
+            {source.svg.outside < source.svg.trace.paths.length && (
+              <button className="btn btn-primary" autoFocus onClick={() => chooseOutside('delete')}>
+                Delete {source.svg.outside === 1 ? 'it' : 'them'}
+              </button>
+            )}
+            <button className={source.svg.outside < source.svg.trace.paths.length ? 'btn' : 'btn btn-primary'} onClick={() => chooseOutside('keep')}>
+              Keep and grow the artboard
+            </button>
+          </div>
+        </div>
+      )}
+      {pending && (
+        <div role="alertdialog" aria-labelledby="pending-msg" className="border-b border-rule bg-accent-dim px-5 py-4">
+          <p id="pending-msg" className="text-[13.5px] text-ink">
+            {pending.message}
+          </p>
+          <div className="mt-3 flex gap-2">
+            <button
+              className="btn btn-primary"
+              onClick={() => {
+                const run = pending.run
+                setPending(null)
+                run()
+              }}
+            >
+              {pending.confirm}
+            </button>
+            <button className="btn" autoFocus onClick={() => setPending(null)}>
+              Keep editing
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}

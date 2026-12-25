@@ -1,0 +1,223 @@
+/** The canvas, or Clean up's, with what floats over it. */
+import { lazy, Suspense, type CSSProperties } from 'react'
+import type { Source } from '../../lib/image'
+import { withLine } from '../../lib/gradientEdit'
+import { addOp } from '../../lib/cleanup'
+import { RULER_PX } from '../../lib/rulers'
+import { Canvas } from '../Canvas'
+import { ToolBar } from '../ToolBar'
+import { convert } from '../../lib/vectorExport'
+import { BusyLabel, BusyPill } from '../Tracing'
+
+import { PANEL_W } from './SidePanel'
+import type { Workspace } from '../../state/useWorkspace'
+
+// Clean up is loaded the first time it opens, with the replay it runs.
+const CleanCanvas = lazy(() => import('../CleanUp').then((m) => ({ default: m.CleanCanvas })))
+
+export function Stage(w: Workspace & { source: Source }) {
+  const {
+    cleanup,
+    tracedCleanup,
+    cleanable,
+    editCleanup,
+    doc,
+    shown,
+    size,
+    artIds,
+    enterNodes,
+    moveAxis,
+    wide,
+    viewMode,
+    traceLine,
+    busy,
+    onPick,
+    screenDropper,
+    pickFromScreen,
+    docked,
+    reveal,
+    rulersOn,
+    studio,
+    panelShown,
+    tool,
+    workMode,
+    viewTool,
+    picking,
+    setPicking,
+    axis,
+    overlays,
+    mode,
+    zoom,
+    setZoom,
+    setFitScale,
+    rulerPref,
+    guides,
+    setGuides,
+    cleanTool,
+    cropDraft,
+    setCropDraft,
+    showOriginal,
+    brush,
+    setBrush,
+    cleanPick,
+    setCleanPick,
+    fillSettings,
+    wand,
+    setWand,
+    cleanFocus,
+    snapping,
+    source,
+    edits,
+    base,
+    traceSource,
+    prep,
+    sticker,
+    lockedSet,
+    drawn,
+    editing,
+    selectNodes,
+    onMarquee,
+    selectedIds,
+    selectedNodes,
+    select,
+    onDragNode,
+    onTransform,
+    onAddNode,
+    nodeOp,
+    deleteSelection,
+    selectionGradient,
+    changeGradient,
+    gradientSeq,
+    gradientLine,
+    onDrawn,
+    onErase,
+    onKnife,
+    fillAt,
+    mirror,
+    fillColour,
+    setFillColour,
+    shape,
+    setShape,
+    drawStroke,
+    setDrawStroke,
+    penCommand,
+    setPenCommand,
+    penNodes,
+    setPenNodes,
+    eraserWidth,
+    setEraserWidth,
+    mirroring,
+  } = w
+  return (
+    <div className="relative min-h-0 flex-1" data-stage="" data-rulers={rulersOn ? '' : undefined} style={{ '--ruler': rulersOn ? `${RULER_PX}px` : '0px', '--panel-room': studio && panelShown ? `${PANEL_W}px` : '0px' } as CSSProperties}>
+      {picking && (
+        <div role="status" className="absolute top-[calc(var(--ruler)+0.75rem)] left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-md border border-rule bg-paper px-3 py-2 text-[13px] shadow-md" data-picking={picking.target}>
+          <span>Click the image to pick a color from the original.</span>
+          {screenDropper && (
+            <button className="text-ink-muted underline-offset-2 hover:text-ink hover:underline" onClick={pickFromScreen}>
+              Pick from screen
+            </button>
+          )}
+          <button className="text-ink-muted underline-offset-2 hover:text-ink hover:underline" onClick={() => setPicking(null)}>
+            Cancel
+          </button>
+        </div>
+      )}
+      {workMode === 'clean' && cleanable && (
+        <Suspense fallback={null}>
+          <CleanCanvas
+            source={source}
+            ops={cleanup}
+            traced={tracedCleanup}
+            outline={doc ? { paths: shown, width: doc.width, height: doc.height } : null}
+            showOriginal={showOriginal}
+            tool={cleanTool}
+            draft={cropDraft}
+            onDraft={setCropDraft}
+            onStraighten={(degrees) => editCleanup(addOp(cleanup, { kind: 'rotate', degrees }))}
+            brush={brush}
+            onBrush={setBrush}
+            onStroke={(op) => editCleanup(addOp(cleanup, op))}
+            picking={cleanPick}
+            onPick={(hex) => {
+              setBrush((b) => ({ ...b, color: hex }))
+              setCleanPick(false)
+            }}
+            fill={fillSettings}
+            onFill={(op) => editCleanup(addOp(cleanup, op))}
+            wand={wand}
+            onWand={setWand}
+            mask={prep.mask}
+            focus={cleanFocus}
+          />
+        </Suspense>
+      )}
+      <Canvas
+        imageUrl={(traceSource ?? source).url}
+        paths={sticker ? drawn.filter((p) => artIds.has(p.id)) : drawn}
+        locked={lockedSet}
+        width={doc!.width}
+        height={doc!.height}
+        mode={mode}
+        zoom={zoom}
+        naturalWidth={(base ?? source).originalWidth}
+        onZoom={setZoom}
+        onFitScale={setFitScale}
+        tool={tool}
+        overlays={overlays}
+        background={edits.background}
+        sticker={sticker}
+        selectedIds={selectedIds}
+        selectedNodes={selectedNodes}
+        axis={axis}
+        onSelect={select}
+        onSelectNodes={selectNodes}
+        onMarquee={onMarquee}
+        onEnterNodes={enterNodes}
+        onDragNode={onDragNode}
+        snapping={snapping}
+        onTransform={onTransform}
+        onAddNode={onAddNode}
+        picking={!!picking}
+        onPick={onPick}
+        view={wide && viewMode && viewTool !== 'pick' ? viewTool : null}
+        gradient={{
+          line: gradientLine,
+          radial: selectionGradient?.type === 'radial',
+          onLine: (a, b) => changeGradient((g) => withLine(g, a, b), `gradient-line-${gradientSeq.current}`),
+          onDone: () => gradientSeq.current++,
+        }}
+        onFill={(at) => void fillAt(at)}
+        onAxis={moveAxis}
+        draw={{ shape, colour: fillColour, strokeWidth: drawStroke, onDrawn, eraserWidth, onErase, onKnife, penCommand, onPenNodes: setPenNodes }}
+        rulers={rulersOn ? { guides, onGuides: setGuides, hideGuides: !rulerPref.guides, per: rulerPref.unit === 'px' || !doc ? 1 : convert(size.width, size.unit, rulerPref.unit) / doc.width } : null}
+      />
+      {busy && (
+        <BusyPill busy={busy}>
+          <BusyLabel busy={busy} line={traceLine} />
+        </BusyPill>
+      )}
+      {/* A phone's Edit tool settings, along the foot of the canvas so they show with the panel tucked away. */}
+      {docked && !wide && workMode === 'edit' && (
+        <ToolBar
+          tool={tool}
+          shape={shape}
+          onShape={setShape}
+          colour={fillColour}
+          onColour={setFillColour}
+          strokeWidth={drawStroke}
+          onStrokeWidth={setDrawStroke}
+          eraserWidth={eraserWidth}
+          onEraserWidth={setEraserWidth}
+          penNodes={penNodes}
+          onPenCommand={(kind) => setPenCommand((c) => ({ kind, seq: (c?.seq ?? 0) + 1 }))}
+          axis={axis}
+          mirroring={mirroring}
+          onMirror={mirror}
+          onMore={() => reveal('#panel-edit')}
+          nodes={{ shape: !!editing, selected: selectedNodes.length, onDelete: deleteSelection, onOp: (op) => nodeOp(op) }}
+        />
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,162 @@
+/** The panel in Edit: the tool's options, the selection's style, the layers and the colors. */
+import { renameGroup, renamePath } from '../../lib/doc'
+import { GradientFields } from '../Gradient'
+import { BucketFields, ShapesList, StyleFields } from '../Shapes'
+import { nodeCount } from '../../lib/pathdata'
+import { EditPanel } from '../EditPanel'
+
+import { ColorsSection } from './ColorsSection'
+import type { Workspace } from '../../state/useWorkspace'
+import { DRAW_COLOUR } from '../../lib/colors'
+
+export function EditSection(w: Workspace) {
+  const {
+    pipeline,
+    detached,
+    cleanable,
+    doc,
+    shown,
+    strokes,
+    moveAxis,
+    fixInImage,
+    tool,
+    workMode,
+    picking,
+    setPicking,
+    axis,
+    snapping,
+    setSnapping,
+    hiddenSet,
+    lockedSet,
+    editingSubs,
+    selectIds,
+    selectedPaths,
+    selectedSet,
+    selectedShown,
+    selectionBox,
+    selectedIds,
+    selectedNodes,
+    nodeNote,
+    select,
+    editDoc,
+    setBox,
+    boxDone,
+    nodeOp,
+    simplifySelection,
+    rotateSelection,
+    nodesOfSelection,
+    simplifyPreview,
+    flagShapes,
+    styleSelection,
+    groupSelection,
+    ungroupSelection,
+    breakable,
+    breakApartSelection,
+    arrangeSelection,
+    alignSelection,
+    distributeSelection,
+    groupObjects,
+    deleteSelection,
+    shareEdges,
+    setShareEdges,
+    objectsNote,
+    gradientProps,
+    combineSelection,
+    shownInks,
+    mirror,
+    fillColour,
+    setFillColour,
+    shape,
+    setShape,
+    drawStroke,
+    setDrawStroke,
+    setPenCommand,
+    penNodes,
+    eraserWidth,
+    setEraserWidth,
+    cutError,
+    cutNote,
+    cutting,
+    fillError,
+    filling,
+    mirroring,
+    mirrorError,
+  } = w
+  return (
+    <div role="group" id="panel-edit" aria-label="Edit options" hidden={!doc || workMode !== 'edit'}>
+      {doc && axis && (
+        <EditPanel
+          tool={tool}
+          fillFields={<BucketFields colour={fillColour} onColour={setFillColour} inks={shownInks} busy={filling} error={fillError} />}
+          gradientFields={<GradientFields {...gradientProps} />}
+          draw={{
+            shape,
+            onShape: setShape,
+            strokeWidth: drawStroke,
+            onStrokeWidth: setDrawStroke,
+            colour: fillColour,
+            onColour: setFillColour,
+            inks: shownInks,
+            onPick: () => setPicking((p) => (p?.target === DRAW_COLOUR ? null : { target: DRAW_COLOUR })),
+            picking: picking?.target === DRAW_COLOUR,
+            penNodes,
+            onPenCommand: (kind) => setPenCommand((c) => ({ kind, seq: (c?.seq ?? 0) + 1 })),
+          }}
+          cut={{ eraserWidth, onEraserWidth: setEraserWidth, error: cutError, note: cutNote, selected: selectedIds.length, busy: cutting }}
+          detached={detached}
+          selection={selectedPaths.length ? { key: selectedIds.join(' '), shapes: selectedPaths.length, nodes: editingSubs ? nodeCount(editingSubs) : 0, selectedNodes: tool === 'nodes' ? selectedNodes.length : 0, box: selectionBox } : null}
+          onDeleteSelection={deleteSelection}
+          onGroup={groupSelection}
+          onUngroup={ungroupSelection}
+          onBreakApart={breakable ? breakApartSelection : undefined}
+          onGroupObjects={groupObjects}
+          onAlign={alignSelection}
+          onDistribute={distributeSelection}
+          snapping={snapping}
+          onSnapping={setSnapping}
+          objectsNote={objectsNote}
+          onArrange={arrangeSelection}
+          onCombine={combineSelection}
+          grouped={!!doc && doc.paths.some((p) => p.group && selectedIds.includes(p.id))}
+          onBox={setBox}
+          onBoxDone={boxDone}
+          onNodeOp={nodeOp}
+          shareEdges={shareEdges}
+          onShareEdges={setShareEdges}
+          nodeNote={nodeNote}
+          selectionNodes={nodesOfSelection}
+          simplifyPreview={simplifyPreview}
+          onSimplify={simplifySelection}
+          onRotate={rotateSelection}
+          onFixInImage={cleanable ? fixInImage : undefined}
+          axis={axis}
+          width={doc.width}
+          height={doc.height}
+          onAxis={moveAxis}
+          strokes={strokes}
+          detected={pipeline.symmetry}
+          mirroring={mirroring}
+          mirrorError={mirrorError}
+          onMirror={mirror}
+        />
+      )}
+      {doc && tool === 'select' && selectedShown.length > 0 && <StyleFields key={selectedIds.join(' ')} paths={selectedShown} defaultStroke={Math.max(1, Math.round(Math.max(doc.width, doc.height) / 200))} onStyle={styleSelection} />}
+      {doc && workMode === 'edit' && (
+        <ShapesList
+          paths={shown}
+          hidden={hiddenSet}
+          locked={lockedSet}
+          selected={selectedSet}
+          onSelect={select}
+          onFlag={flagShapes}
+          onGroup={groupSelection}
+          onUngroup={ungroupSelection}
+          groups={doc?.groups}
+          onSelectIds={selectIds}
+          onRename={(what, id, name) => editDoc((d) => (what === 'group' ? renameGroup(d, id, name) : renamePath(d, id, name)))}
+        />
+      )}
+      <ColorsSection {...w} />
+    </div>
+  )
+}
