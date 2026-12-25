@@ -11,11 +11,11 @@ import type { PrepStage } from './engine/prep'
 import { paintOut, type TextRun } from './engine/text/match'
 import type { Candidate } from './engine/targetSize'
 import type { SizeRun } from './components/Controls'
-import { canMerge, canSetText, canSmooth, isInk, maxTraceEdge, ownPaletteOf, PRESETS, settingsFor, toTraceOptions, type PresetId, type Settings } from './engine/presets'
+import { canMerge, canSetText, canSmooth, maxTraceEdge, ownPaletteOf, PRESETS, settingsFor, toTraceOptions, type PresetId, type Settings } from './engine/presets'
 import { addColors, nearestColor, OWN_COLORS } from './lib/colors'
 import { swatchColors, swatchFile, type SwatchFormat } from './lib/swatches'
 import type { OutsideChoice } from './lib/svgImport'
-import { ACCEPTED, BLURRY, blurPixels, canTraceFiner, colourAt, hasColor, hasDarkBackground, loadSource, manyColored, pixelsOf, UPSCALE_BELOW, type Pixels, type Source } from './lib/image'
+import { ACCEPTED, BLURRY, blurPixels, canTraceFiner, colourAt, loadSource, manyColored, pixelsOf, UPSCALE_BELOW, type Pixels, type Source } from './lib/image'
 import { checkGradient, formatBytes, meanOf, normalizeHex, parseTrace, statsOf, withText, type Gradient, type Trace } from './lib/svg'
 import {
   buildSvg,
@@ -95,7 +95,7 @@ import { marginLabel, sideOf, withoutBackground, STICKER_SHAPES, pageSize, stick
 import { StickerPanel } from './components/Sticker'
 import { Row, RowsProvider } from './components/Rows'
 import { Guide } from './components/Guide'
-import { bestSettings, fineFor, guideSkipped, setGuideSkipped } from './lib/guide'
+import { bestSettings, guideSkipped, kindOf, lookFor, openingSettings, setGuideSkipped, withLook } from './lib/guide'
 import { useTraceLine } from './lib/traceLines'
 import { findUse } from './lib/uses'
 import { IconButton, KeyboardIcon, MoonIcon, RedoIcon, RulerIcon, SunIcon, UndoIcon } from './components/IconButton'
@@ -103,6 +103,7 @@ import { AXIS_CHOICES, axisFor, EditPanel, SHAPE_KINDS } from './components/Edit
 import { Support, SUPPORT_URL } from './components/Support'
 import { Controls, fontsUsed, STAGE } from './components/Controls'
 import { Inks } from './components/Inks'
+import { BusyLabel, BusyPill, FirstTrace } from './components/Tracing'
 import { useTheme } from './lib/theme'
 
 /** The parts of Trace's panel a phone shows one at a time (the dock's buttons). */
@@ -160,8 +161,12 @@ export default function App() {
   const [settings, setSettings] = useState<Settings>(() => settingsFor('logo'))
   const settingsRef = useRef(settings)
   settingsRef.current = settings
-  /** Whether a preset was chosen for the image on screen; until one is, a photo gets the Poster suggestion and a many-colored drawing Illustration's. */
+  /** Whether a preset was chosen for the image on screen; until one is, the guide starts it on its best guess. */
   const [presetPicked, setPresetPicked] = useState(false)
+  /** The look the app opened the image on screen in, guessed from the image; null once you pick one, or when it wasn't guessed. */
+  const [guessed, setGuessed] = useState<PresetId | null>(null)
+  /** Whether you last picked a look other than the app's guess: later images then open in yours, with the guess only suggested. */
+  const ownLook = useRef(false)
   const [trace, setTrace] = useState<Trace | null>(null)
   /** The settings the trace on screen was made with (the guide's Colors stepper starts on what it found). */
   const [tracedWith, setTracedWith] = useState<Settings | null>(null)
@@ -393,7 +398,11 @@ export default function App() {
         return next
       })
       setTrace(null)
+      // The last image's error or "Traced in" isn't about this one.
+      setStatus({ kind: 'idle' })
       setPresetPicked(!!restore || !!start?.picked)
+      const guess = restore || start || next.svg || ownLook.current ? null : lookFor(next)
+      setGuessed(guess)
       if (restore) {
         reserveIds(restore.edits.doc)
         reserveGroups(restore.edits.doc)
@@ -406,7 +415,8 @@ export default function App() {
         setSettings((s) => {
           const kept = after ? { ...s, ...keysOf(settingsFor(s.preset), Object.keys(after) as (keyof Settings)[]) } : s
           const plain = kept.autoSmooth && kept.autoGradients ? kept : { ...kept, autoSmooth: true, autoGradients: true }
-          return Object.keys(plain.merge).length ? { ...plain, merge: {} } : plain
+          const fresh = Object.keys(plain.merge).length ? { ...plain, merge: {} } : plain
+          return guess ? openingSettings(fresh, guess, kindOf(next)) : fresh
         })
       }
       setHistory(startHistory(restore ? restore.edits : NO_EDITS))
@@ -516,6 +526,7 @@ export default function App() {
         setSelectedIds([])
         setSelectedNodes([])
         setSettings(keepOwnColors)
+        ownLook.current = false
         setSessionNote(null)
         setTitle(null)
         setExportSize(null)
@@ -1725,6 +1736,8 @@ export default function App() {
       : (status.kind === 'done' || status.kind === 'opened') && !fresh && optimized?.trace !== trace
         ? 'Optimizing'
         : null
+  /** What an image's first trace is waiting on, while there is nothing traced to show; null once there is, or it failed. */
+  const firstTrace = source && !trace && status.kind !== 'error' ? (prepStatus ? STAGE[prepStatus.stage] : 'Tracing') : null
   // Numbers come only from the optimised file. While a drag or a sweep keeps
   // changing the SVG, the last optimised numbers stay up rather than measuring
   // every intermediate state (20 ms a move on a busy trace).
@@ -1971,35 +1984,19 @@ export default function App() {
     })
   }
   const blurry = smoothable && !!base && blurOf?.source === base && blurOf.px > BLURRY
-  // A photo is pointed to Poster from any other preset; a drawing in many colors to Illustration from Logo, the preset the app opens on.
+  // Only for an image that opened in a look you had picked for another: a photo is pointed to Poster from any other look, a drawing in many colors to Illustration from Logo.
   const suggest = presetPicked ? null : many === 'photo' && settings.preset !== 'photo' ? ('photo' as const) : many === 'drawing' && settings.preset === 'logo' ? ('illustration' as const) : null
 
   /** `extra`: settings to set with it, over what a preset keeps (the guided trace's defaults). */
   const choosePreset = (id: PresetId, extra: Partial<Settings> = {}) => {
     setPresetPicked(true)
-    const next = settingsFor(id)
-    // Reset (the same preset again) puts the sliders back but keeps merges:
-    // they're decisions about this image's colours, not settings to tune.
-    if (id === settings.preset) next.merge = settings.merge
-    next.removeBackground = settings.removeBackground
-    next.ignoreHoles = settings.ignoreHoles
-    next.aiUpscale = settings.aiUpscale
-    // Set by the guide, 2× follows the look (on where it pays); set by hand, it stays.
-    next.fineDetail = fineFor(settings, id)
-    next.autoFine = settings.autoFine
-    next.deblur = settings.deblur
-    next.smoothShading = settings.smoothShading
-    next.autoSmooth = settings.autoSmooth
-    next.autoGradients = settings.autoGradients
-    next.keepOutlines = settings.keepOutlines
-    next.grayscale = settings.grayscale
-    next.recogniseText = settings.recogniseText
-    // Your own colours are about what you can print, not this preset.
-    next.ownColors = settings.ownColors
-    next.useOwnColors = settings.useOwnColors
-    if (isInk(id) && source && hasDarkBackground(source)) next.lightInk = true
-    if (isInk(id) && source && hasColor(source)) next.linesOnly = true
-    changeSettings({ ...next, ...extra })
+    changeSettings({ ...withLook(settings, id, source ? kindOf(source) : null), ...extra })
+  }
+  /** A look you picked yourself, in the panel or the guide, rather than the app's guess. */
+  const pickLook = (id: PresetId, extra?: Partial<Settings>) => {
+    ownLook.current = !!source && !source.svg && id !== lookFor(source)
+    setGuessed(null)
+    choosePreset(id, extra)
   }
 
   const { theme, toggle } = useTheme()
@@ -2477,7 +2474,7 @@ export default function App() {
         <Guide
           source={source && !source.svg ? source : null}
           name={fileBase}
-          loading={!!source && !trace && status.kind !== 'error'}
+          loading={!!firstTrace}
           error={loadError ?? (status.kind === 'error' ? status.message : null)}
           onChoose={() => fileInput.current?.click()}
           onSample={openSample}
@@ -2492,7 +2489,7 @@ export default function App() {
           smallImage={!!source && Math.max(source.bitmap.width, source.bitmap.height) < UPSCALE_BELOW}
           finer={!base || canTraceFiner(base, maxTraceEdge(settings.preset)) ? 'yes' : Math.max(base.bitmap.width, base.bitmap.height) < UPSCALE_BELOW ? 'small' : 'large'}
           // A job's setup follows the look: picking another card keeps its Tidier specks and so on.
-          onPreset={(id) => choosePreset(id, useCase?.settings(id))}
+          onPreset={(id) => pickLook(id, useCase?.settings(id))}
           onSettings={changeSettings}
           plainSvg={plainSvg}
           svg={svg}
@@ -2653,22 +2650,9 @@ export default function App() {
                     rulers={rulersOn ? { guides, onGuides: setGuides, hideGuides: !rulerPref.guides, per: rulerPref.unit === 'px' || !doc ? 1 : convert(size.width, size.unit, rulerPref.unit) / doc.width } : null}
                   />
                   {busy && (
-                    <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
-                      <div key={busy} role="status" className="busy flex items-center gap-2.5 rounded-full border border-rule bg-paper px-4 py-2 text-[13.5px] font-medium shadow-md" data-busy={busy}>
-                        <span className="spinner" aria-hidden="true" />
-                        {/* A trace says what the tracer is up to, lightly; a screen reader hears "Tracing" once, not every line. */}
-                        {busy === 'Tracing' && traceLine ? (
-                          <>
-                            <span className="sr-only">Tracing…</span>
-                            <span aria-hidden="true" data-trace-line="">
-                              {traceLine}…
-                            </span>
-                          </>
-                        ) : (
-                          `${busy}…`
-                        )}
-                      </div>
-                    </div>
+                    <BusyPill busy={busy}>
+                      <BusyLabel busy={busy} line={traceLine} />
+                    </BusyPill>
                   )}
                   {/* A phone's Edit tool settings, along the foot of the canvas so they show with the panel tucked away. */}
                   {docked && !wide && workMode === 'edit' && (
@@ -2737,11 +2721,11 @@ export default function App() {
                 )}
               </div>
             </>
+          ) : source && firstTrace ? (
+            <FirstTrace imageUrl={source.url} width={source.originalWidth} height={source.originalHeight} busy={firstTrace} line={traceLine} error={prepError} />
           ) : (
             <Empty
               editFirst={editEntry}
-              loading={!!source && !trace && status.kind !== 'error'}
-              line={traceLine}
               error={loadError ?? (status.kind === 'error' ? status.message : null)}
               onChoose={() => fileInput.current?.click()}
               onSample={openSample}
@@ -2961,7 +2945,8 @@ export default function App() {
               <Controls
                 settings={settings}
                 onChange={changeSettings}
-                onPreset={choosePreset}
+                onPreset={(id) => pickLook(id)}
+                guessed={guessed === settings.preset ? guessed : null}
                 onGuide={() => setGuideOpen(true)}
                 suggest={suggest}
                 shaded={shadedNow}
@@ -2996,7 +2981,7 @@ export default function App() {
               </Row>
             )}
             {source && !studio && (
-              <Row id="export" title="Export" phone="export" summary={`SVG · ${size.width.toLocaleString()} × ${size.height.toLocaleString()} ${size.unit}`}>
+              <Row id="export" title="Export" phone="export" summary={doc ? `SVG · ${size.width.toLocaleString()} × ${size.height.toLocaleString()} ${size.unit}` : 'SVG'}>
                 <div className="grid grid-cols-2 gap-2" id="export">
                   <button className="btn" disabled={!trace || stickerBusy} onClick={copy}>
                     {copied ? 'Copied' : 'Copy SVG'}
@@ -3074,6 +3059,10 @@ export default function App() {
         </aside>
       </main>
 
+      {/* On the page from the start, so a screen reader hears of an image's first trace; the canvas's own status arrives with it. */}
+      <p role="status" className="sr-only" data-first-status="">
+        {firstTrace && !guideOpen && `${firstTrace} ${fileBase}…`}
+      </p>
       {docked && <Dock modes={cleanable ? ['clean', 'trace', 'edit'] : ['trace', 'edit']} mode={workMode === 'sticker' ? 'trace' : workMode} onMode={chooseMode} edited={detached} slots={dockSlots} />}
     </div>
   )
@@ -3086,7 +3075,7 @@ const COMPARE_HINT = {
   vector: 'The SVG on its own, over a check pattern where it is transparent.',
 } as const
 
-function Empty(props: { editFirst: boolean; loading: boolean; line: string | null; error: string | null; onChoose: () => void; onSample: (sample: Sample) => Promise<void>; onGuide: () => void }) {
+function Empty(props: { editFirst: boolean; error: string | null; onChoose: () => void; onSample: (sample: Sample) => Promise<void>; onGuide: () => void }) {
   const [samples, setSamples] = useState(false)
   // Back from the samples puts focus back on the button that opened them.
   const tryButton = useRef<HTMLButtonElement>(null)
@@ -3098,21 +3087,7 @@ function Empty(props: { editFirst: boolean; loading: boolean; line: string | nul
   return (
     <div className="mat grid flex-1 place-items-center p-4 sm:p-6">
       <div className={`w-full rounded-2xl border-2 border-dashed border-on-mat/45 bg-mat-panel text-center ${samples ? 'max-w-xl px-4 py-6 sm:px-8 sm:py-8' : 'max-w-lg px-6 py-10 sm:px-10 sm:py-14'}`}>
-        {props.loading ? (
-          <p className="text-[15px] text-on-mat" aria-live="polite">
-            {/* The tracer's step, told lightly (lib/traceLines); a screen reader hears "Tracing" once. */}
-            {props.line ? (
-              <>
-                <span className="sr-only">Tracing…</span>
-                <span aria-hidden="true" data-trace-line="">
-                  {props.line}…
-                </span>
-              </>
-            ) : (
-              'Tracing…'
-            )}
-          </p>
-        ) : samples ? (
+        {samples ? (
           <>
             <SamplePicker
               tone="mat"

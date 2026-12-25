@@ -28,8 +28,8 @@ Everything the tool does, how to use it, and how it works underneath.
 
 ## A typical session
 
-1. Drop, paste or choose an image. It traces straight away with the Logo
-   preset. Or *Try a sample* and pick one of four: a cardinal photo (Poster),
+1. Drop, paste or choose an image. It shows at once and traces straight
+   away, on the preset that suits it. Or *Try a sample* and pick one of four: a cardinal photo (Poster),
    a flat blue jay (Logo), a night window with soft gradients (Illustration),
    and a pumpkin patch poster with fine detail and text (Outline art, with
    *Recognize text* and *Trace at 2× for fine detail* on), each opening on
