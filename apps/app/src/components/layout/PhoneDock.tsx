@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { Axis } from '../../lib/mirror'
 import type { ShapeKind } from '../../lib/draw'
 import { Dock, DOCK_ICON, type DockChoice, type DockSlot } from '../Dock'
-import { AXIS_CHOICES, axisFor, SHAPE_KINDS } from '../EditPanel'
+import { AXIS_CHOICES, axisFor, SHAPE_KINDS } from '../toolChoices'
 import type { PhoneView, Workspace } from '../../state/useWorkspace'
 
 export function PhoneDock(w: Workspace) {

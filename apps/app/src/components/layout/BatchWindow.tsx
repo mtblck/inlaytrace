@@ -1,8 +1,10 @@
 /** Several images traced at once. */
-import { BatchDialog } from '../Batch'
 import { track } from '../../lib/track'
 import { save } from '../../lib/save'
 import type { Workspace } from '../../state/useWorkspace'
+import { onDemand } from '../onDemand'
+
+const BatchDialog = onDemand(() => import('../Batch').then((m) => m.BatchDialog))
 
 export function BatchWindow(w: Workspace) {
   const { batch, setBatch, settings } = w

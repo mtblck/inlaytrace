@@ -1,15 +1,23 @@
-/** The Export panel's and dialog's actions: make the file (lib/exports.ts), save it, and say why when one can't be made. */
-import { useState } from 'react'
-import { cutFile, dxfFile, epsFile, ExportError, layersZip, objectsZip, pdfFile, pngFile, svgFile, svgText, swatchesFile, type Drawing, type DxfCurves, type ExportedFile } from '../lib/exports'
+/** The Export panel's and dialog's actions: make the file (lib/exportSvg.ts, lib/exports.ts), save it, and say why when one can't be made. */
+import { useEffect, useState } from 'react'
+import { ExportError, svgFile, svgText, type Drawing, type DxfCurves, type ExportedFile } from '../lib/exportSvg'
 import { save } from '../lib/save'
 import type { SwatchFormat } from '../lib/swatches'
 import { track } from '../lib/track'
+
+/** Every format but SVG, fetched once there is a drawing. */
+const formats = () => import('../lib/exports')
 
 /** `drawing` is null until there is one; the buttons are disabled meanwhile, so each action has one. */
 export function useExports(drawing: Drawing | null) {
   const [copied, setCopied] = useState(false)
   const [pngError, setPngError] = useState<string | null>(null)
   const [objectsError, setObjectsError] = useState<string | null>(null)
+
+  const drawn = !!drawing
+  useEffect(() => {
+    if (drawn) void formats().catch(() => {}) // tried again at a click
+  }, [drawn])
 
   /** Save an export of the whole page, counting it as a sticker too when it is one. */
   const savePage = ({ blob, name }: ExportedFile) => {
@@ -32,22 +40,22 @@ export function useExports(drawing: Drawing | null) {
     pngError,
     objectsError,
     svg: async () => drawing && savePage(await svgFile(drawing)),
-    png: async (scale: number, dpi: number) => drawing && orSay(setPngError, () => pngFile(drawing, scale, dpi), savePage),
-    pdf: () => drawing && savePage(pdfFile(drawing)),
-    eps: () => drawing && savePage(epsFile(drawing)),
-    dxf: (curves?: DxfCurves) => drawing && savePage(dxfFile(drawing, curves)),
-    cut: (format: 'svg' | 'dxf', curves?: DxfCurves) => drawing && savePage(cutFile(drawing, format, curves)),
-    swatches: (format: SwatchFormat) => {
+    png: async (scale: number, dpi: number) => drawing && orSay(setPngError, async () => (await formats()).pngFile(drawing, scale, dpi), savePage),
+    pdf: async () => drawing && savePage((await formats()).pdfFile(drawing)),
+    eps: async () => drawing && savePage((await formats()).epsFile(drawing)),
+    dxf: async (curves?: DxfCurves) => drawing && savePage((await formats()).dxfFile(drawing, curves)),
+    cut: async (format: 'svg' | 'dxf', curves?: DxfCurves) => drawing && savePage((await formats()).cutFile(drawing, format, curves)),
+    swatches: async (format: SwatchFormat) => {
       if (!drawing) return
-      const { blob, name } = swatchesFile(drawing, format)
+      const { blob, name } = (await formats()).swatchesFile(drawing, format)
       save(blob, name)
     },
     layers: async () => {
       if (!drawing) return
-      const { blob, name } = await layersZip(drawing)
+      const { blob, name } = await (await formats()).layersZip(drawing)
       save(blob, name)
     },
-    objects: async () => drawing && orSay(setObjectsError, () => objectsZip(drawing), ({ blob, name }) => save(blob, name)),
+    objects: async () => drawing && orSay(setObjectsError, async () => (await formats()).objectsZip(drawing), ({ blob, name }) => save(blob, name)),
     copy: async () => {
       if (!drawing) return
       await navigator.clipboard.writeText(await svgText(drawing))

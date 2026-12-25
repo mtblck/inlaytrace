@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { CUT_OVERLAPS } from '../lib/cutFile'
 import { usePersisted } from '../lib/persisted'
 import type { SwatchFormat } from '../lib/swatches'
-import { convert, pngPixels, UNITS, type ExportSize, type Unit } from '../lib/vectorExport'
+import { convert, pngPixels, UNITS, type ExportSize, type Unit } from '../lib/exportSize'
 
 type Props = {
   /** The size every export uses. Proportions always follow the drawing. */

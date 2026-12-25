@@ -1,7 +1,9 @@
 /** The export dialog, on a wide screen with a trace open. */
-import { ExportDialog } from '../Studio'
 import { MAX_PNG_PIXELS } from '../../lib/save'
 import type { Workspace } from '../../state/useWorkspace'
+import { onDemand } from '../onDemand'
+
+const ExportDialog = onDemand(() => import('../ExportDialog').then((m) => m.ExportDialog))
 
 export function ExportWindow(w: Workspace) {
   const { doc, shown, size, stickerSettings, exports, cutOverlaps, studio, exportOpen, setExportOpen, exportSize, setExportSize, edits, fileBase, trace, stickerBusy } = w

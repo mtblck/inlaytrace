@@ -1,5 +1,5 @@
 /** The page's header: the wordmark, the studio's menus on a wide screen with a trace and the way out. */
-import { REDO_KEYS, SHIFT, UNDO_KEYS } from '../Shortcuts'
+import { REDO_KEYS, SHIFT, UNDO_KEYS } from '../../lib/keys'
 import { MODE_LABEL } from '../Workspace'
 import { DownloadSplit, FileMenu, PickMenu, RulerMenu } from '../Studio'
 import { MoreMenu } from '../Dock'

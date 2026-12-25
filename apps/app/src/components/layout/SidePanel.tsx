@@ -9,11 +9,13 @@ import { FileBlock } from './FileBlock'
 import { StatusLine } from './StatusLine'
 import { Prompts } from './Prompts'
 import { CleanSection } from './CleanSection'
-import { EditSection } from './EditSection'
 import { TraceSection } from './TraceSection'
 import { StickerSection } from './StickerSection'
 import { ExportSection } from './ExportSection'
 import type { Workspace } from '../../state/useWorkspace'
+import { onDemand } from '../onDemand'
+
+const EditSection = onDemand(() => import('./EditSection').then((m) => m.EditSection))
 
 /** The panel's width on a wide screen, where it opens over the canvas. */
 export const PANEL_W = 340
@@ -78,7 +80,7 @@ export function SidePanel(w: Workspace) {
             {!wide && <FileBlock {...w} />}
             <Prompts {...w} />
             {cleanable && source && <CleanSection {...w} source={source} />}
-            <EditSection {...w} />
+            {doc && <EditSection {...w} />}
             <TraceSection {...w} />
             {/* The finish and the other ways out, rows like the mode's own; on a phone, the dock's Export view. */}
             {source && doc && (!studio || workMode === 'sticker') && <StickerSection {...w} doc={doc} />}

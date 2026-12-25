@@ -1,20 +1,22 @@
 /** The app's page: what fills it is in components/layout/, and what it does in state/. */
 import { ACCEPTED } from './lib/image'
-import { ShortcutsDialog } from './components/Shortcuts'
 import { PhoneDock } from './components/layout/PhoneDock'
 import { Header } from './components/layout/Header'
 import { ExportWindow } from './components/layout/ExportWindow'
-import { GuideWindow } from './components/layout/GuideWindow'
 import { BatchWindow } from './components/layout/BatchWindow'
 import { WorkSurface } from './components/layout/WorkSurface'
 import { SidePanel } from './components/layout/SidePanel'
 import { useKeyboard } from './state/useKeyboard'
 import { useWorkspace } from './state/useWorkspace'
+import { onDemand } from './components/onDemand'
+
+const GuideWindow = onDemand(() => import('./components/layout/GuideWindow').then((m) => m.GuideWindow))
+const ShortcutsDialog = onDemand(() => import('./components/Shortcuts').then((m) => m.ShortcutsDialog))
 
 export default function App() {
   const w = useWorkspace()
   useKeyboard(w)
-  const { fileInput, pipeline, open, firstTrace, docked, batch, setBatch, guideOpen, shortcutsOpen, setShortcutsOpen, setDragOver, fileBase } = w
+  const { fileInput, pipeline, open, firstTrace, docked, batch, setBatch, guideOpen, shortcutsOpen, shortcutsSeen, setShortcutsOpen, setDragOver, fileBase } = w
 
   return (
     <div
@@ -43,7 +45,7 @@ export default function App() {
       {/* On a phone the page scrolls under it until a trace opens; then the layout fits the screen. */}
       <Header {...w} />
 
-      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      {shortcutsSeen && <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />}
       <ExportWindow {...w} />
       {guideOpen && <GuideWindow {...w} />}
       <BatchWindow {...w} />

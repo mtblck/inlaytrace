@@ -1,6 +1,6 @@
 /**
- * Export sizes, and the drawing as PDF and EPS, built here rather than by a
- * library: both are a handful of path operators per shape. Every shape becomes
+ * The drawing as PDF, EPS and DXF, built here rather than by a
+ * library: each is a handful of path operators per shape. Every shape becomes
  * a filled vector path (nonzero fill, as in the SVG), or for centerline a
  * round-capped stroke, so print shops, cutters and plotters get real curves,
  * not a picture. A gradient fill is a smooth shading clipped to its shape
@@ -8,17 +8,9 @@
  * is on its average colour's layer.
  */
 import { zlibSync, strToU8 } from 'fflate'
+import { fmt, toPt, type ExportSize } from './exportSize'
 import { parsePath } from './pathdata'
 import type { Gradient } from './svg'
-
-export type Unit = 'px' | 'mm' | 'in' | 'pt'
-export const UNITS: Unit[] = ['px', 'mm', 'in', 'pt']
-/** Points (1/72 in) per unit, with CSS's 96 px to the inch. */
-const PT: Record<Unit, number> = { px: 0.75, mm: 72 / 25.4, in: 72, pt: 1 }
-export const toPt = (v: number, u: Unit) => v * PT[u]
-export const convert = (v: number, from: Unit, to: Unit) => (v * PT[from]) / PT[to]
-
-export type ExportSize = { width: number; height: number; unit: Unit }
 
 /** Shapes as drawn: colour already resolved (recolours applied, removed inks gone). */
 export type Drawable = {
@@ -47,30 +39,6 @@ const cmykOf = (c: number[]) => {
 }
 /** The DXF layer of a sticker's backing, apart from the art's colours so a cutter can pick its outline alone. */
 const BACKING_LAYER = 'BACKING'
-
-const fmt = (n: number) => {
-  const r = Math.round(n * 1000) / 1000
-  return Object.is(r, -0) ? '0' : String(r)
-}
-
-/**
- * Set the root <svg>'s width and height (with units), keeping its viewBox, so
- * it opens at that physical size and still scales cleanly. SVGO may have
- * dropped or kept the attributes; either way exactly one of each is written.
- */
-export function withSize(svg: string, size: ExportSize): string {
-  const unit = size.unit === 'px' ? '' : size.unit
-  return svg.replace(/<svg\b[^>]*>/, (tag) => {
-    const stripped = tag.replace(/\s(width|height)="[^"]*"/g, '')
-    return stripped.replace(/^<svg/, `<svg width="${fmt(size.width)}${unit}" height="${fmt(size.height)}${unit}"`)
-  })
-}
-
-/** The size in pixels for a PNG: px sizes times `scale`; physical sizes at `dpi`. */
-export function pngPixels(size: ExportSize, scale: number, dpi: number) {
-  const px = (v: number) => (size.unit === 'px' ? v * scale : (toPt(v, size.unit) / 72) * dpi)
-  return { width: Math.max(1, Math.round(px(size.width))), height: Math.max(1, Math.round(px(size.height))) }
-}
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
 

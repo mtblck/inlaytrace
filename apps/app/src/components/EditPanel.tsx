@@ -3,12 +3,13 @@ import type { Tool } from './Canvas'
 import type { Arrange } from '../lib/doc'
 import type { BooleanOp } from '../lib/boolean'
 import { MAX_ORDER, MIN_ORDER, sameAxis, type Axis, type MirrorAxis, type TurnAxis } from '../lib/mirror'
-import { MAX_SIDES, MIN_SIDES, type ShapeKind, type ShapeSettings } from '../lib/draw'
+import { MAX_SIDES, MIN_SIDES, type ShapeSettings } from '../lib/draw'
 import type { Box } from '../lib/transform'
 import type { AlignHow, DistributeHow } from '../lib/align'
 import type { SnapSettings } from '../lib/snap'
+import { actionLabel, AXIS_CHOICES, axisFor, SHAPE_KINDS } from './toolChoices'
 import { Section } from './Controls'
-import { ALT, MOD, SHIFT } from './Shortcuts'
+import { ALT, MOD, SHIFT } from '../lib/keys'
 import { TOOL_LABEL } from './Workspace'
 
 /** The Pen and Shape tools' settings (#210): what shape, its colour (shared with Fill) and a line's width. */
@@ -268,13 +269,6 @@ function CutFields(p: CutProps & { tool: 'erase' | 'knife' }) {
   )
 }
 
-export const SHAPE_KINDS: [ShapeKind, string][] = [
-  ['rect', 'Rectangle'],
-  ['ellipse', 'Ellipse'],
-  ['polygon', 'Polygon'],
-  ['line', 'Line'],
-]
-
 /** The Pen and Shape tools' fields (#210). */
 function DrawFields(p: DrawProps & { tool: 'pen' | 'shape' }) {
   const swatches = [...new Set(p.inks.map((h) => h.toLowerCase()))].slice(0, 16)
@@ -508,27 +502,7 @@ function SimplifyFields({ now, preview, onSimplify, shared }: { now: number | nu
   )
 }
 
-/** The axis after choosing an orientation: centered on the drawing, keeping the side kept where it can. */
-export function axisFor(o: Axis['orientation'], axis: Axis, width: number, height: number): Axis {
-  return o === 'rotation'
-    ? { orientation: 'rotation', cx: width / 2, cy: height / 2, order: 4 }
-    : { orientation: o, position: (o === 'vertical' ? width : height) / 2, keep: axis.orientation === 'rotation' ? 'start' : axis.keep }
-}
-
-/** Mirror's axis choices, as the panel names them. */
-export const AXIS_CHOICES: [Axis['orientation'], string][] = [
-  ['vertical', 'Vertical'],
-  ['horizontal', 'Horizontal'],
-  ['rotation', 'Turn'],
-]
-
 const withoutScore = ({ score: _, ...axis }: Axis & { score: number }): Axis => axis as Axis
-
-export function actionLabel(axis: Axis) {
-  if (axis.orientation === 'rotation') return `Repeat the top slice ${axis.order} times`
-  const v = axis.orientation === 'vertical'
-  return `Mirror ${v ? (axis.keep === 'start' ? 'left onto right' : 'right onto left') : axis.keep === 'start' ? 'top onto bottom' : 'bottom onto top'}`
-}
 
 function describe(axis: Axis) {
   if (axis.orientation === 'rotation') return `repeats ${axis.order} times round (${axis.cx}, ${axis.cy})`

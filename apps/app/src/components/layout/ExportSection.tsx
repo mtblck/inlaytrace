@@ -1,8 +1,10 @@
 /** The export row: a phone's Export view, and a wide screen's before a trace opens. */
-import { ExportOptions } from '../ExportOptions'
 import { Row } from '../Rows'
 import { MAX_PNG_PIXELS } from '../../lib/save'
 import type { Workspace } from '../../state/useWorkspace'
+import { onDemand } from '../onDemand'
+
+const ExportOptions = onDemand(() => import('../ExportOptions').then((m) => m.ExportOptions))
 
 export function ExportSection(w: Workspace) {
   const { doc, shown, size, exports, cutOverlaps, exportSize, setExportSize, edits, trace, stickerBusy } = w

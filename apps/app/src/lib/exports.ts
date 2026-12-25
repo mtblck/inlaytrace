@@ -1,47 +1,19 @@
 /**
- * Every file the app exports, each a plain function of the drawing on screen
+ * Every file the app exports but the SVG (exportSvg.ts), each a plain function of the drawing on screen
  * and the export's own options. They return the file; saving it, counting it
  * and saying why one failed is the caller's (state/useExports.ts).
  */
 import { strToU8, zipSync } from 'fflate'
 import { buildCutDxf, buildCutSvg } from './cutFile'
-import { layerFiles, visiblePaths, type Doc, type Edits } from './doc'
+import { layerFiles, visiblePaths } from './doc'
 import { objectFiles } from './objects'
 import { MAX_PNG_PIXELS, optimizeHere } from './save'
-import { pageSize, withoutBackground, withoutCutLine, type StickerShapes } from './sticker'
+import { withoutBackground, withoutCutLine } from './sticker'
 import { normalizeHex } from './svg'
 import { swatchColors, swatchFile, type SwatchFormat } from './swatches'
-import { buildDxf, buildEps, buildPdf, pngPixels, withSize, type ExportSize } from './vectorExport'
-
-/** What there is to export: the drawing with its edits, at a size, under a name. */
-export type Drawing = {
-  /** What files are named after, without an extension. */
-  name: string
-  doc: Doc
-  edits: Pick<Edits, 'inks' | 'background'>
-  sticker: StickerShapes | null
-  /** The drawing's own size; a sticker's page grows round it. */
-  size: ExportSize
-  /** The drawing as SVG, and the same optimized once the worker has done it. */
-  svg: string
-  optimized: string | null
-}
-
-export type ExportedFile = { blob: Blob; name: string }
-export type DxfCurves = 'arcs' | 'lines'
-
-/** An export that can't be made, in words for the person who asked for it. */
-export class ExportError extends Error {}
-
-/** The page every whole export is: the drawing at the export size, or with a sticker, its box at the same scale. */
-export const pageOf = (d: Drawing): ExportSize => pageSize(d.size, d.doc, d.sticker?.box)
-
-const optimizedSvg = async (d: Drawing) => d.optimized ?? (await optimizeHere(d.svg))
-
-/** The optimized SVG at the export size: what's copied, and what's in the SVG file. */
-export const svgText = async (d: Drawing) => withSize(await optimizedSvg(d), pageOf(d))
-
-export const svgFile = async (d: Drawing): Promise<ExportedFile> => ({ blob: new Blob([await svgText(d)], { type: 'image/svg+xml' }), name: `${d.name}.svg` })
+import { pngPixels, withSize } from './exportSize'
+import { ExportError, optimizedSvg, pageOf, svgText, type Drawing, type DxfCurves, type ExportedFile } from './exportSvg'
+import { buildDxf, buildEps, buildPdf } from './vectorExport'
 
 /** What the formats that aren't SVG draw: the shapes as shown, with the background. */
 function drawable({ doc, edits, sticker }: Drawing) {

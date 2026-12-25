@@ -22,7 +22,7 @@ import { track } from '../lib/track'
 import type { Overlays, Tool, ViewMode } from '../components/Canvas'
 import { CLEAN_TOOLS, EDIT_TOOLS, useWide, type ViewTool, type WorkMode } from '../components/Workspace'
 import type { RulerUnit } from '../components/Studio'
-import type { ExportSize } from '../lib/vectorExport'
+import type { ExportSize } from '../lib/exportSize'
 import { kindOf, lookFor, openingSettings, withLook } from '../lib/guide'
 import { useTraceLine } from '../lib/traceLines'
 import { STAGE } from '../components/Controls'
@@ -37,6 +37,7 @@ import { useExports } from './useExports'
 import { useSavedSession, useSession, type OnOpened } from './useSession'
 import { useSizeSearch } from './useSizeSearch'
 import { DRAW_COLOUR } from '../lib/colors'
+import { loadParts } from '../components/onDemand'
 import { useCleanUp } from './useCleanUp'
 import { useDragOver } from './useDragOver'
 import { useEntry } from './useEntry'
@@ -115,6 +116,9 @@ export function useWorkspace() {
     return () => clearTimeout(t)
   }, [dockNote])
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  /** Opened once, the shortcuts stay on the page: closing the dialog itself is what gives focus back. */
+  const [shortcutsSeen, setShortcutsSeen] = useState(false)
+  if (shortcutsOpen && !shortcutsSeen) setShortcutsSeen(true)
   const [picking, setPicking] = usePicking()
   const [axis, setAxis] = useState<Axis | null>(null)
   /** Whether the user has moved the axis since this image opened; until then a detected one replaces it. */
@@ -184,6 +188,10 @@ export function useWorkspace() {
   // so does a use-case page's link, which came to set up a new image for its job.
   const session = useSession({ restoreFirst: !editEntry && !useCase, onOpened })
   const { source, edits, commit, name: fileBase, setError: setLoadError } = session
+  // With an image open, the parts it will need are fetched while it traces.
+  useEffect(() => {
+    if (source) loadParts()
+  }, [!!source])
   // A new image starts with the panel out.
   useEffect(() => setPanelDown(false), [source?.name])
   /** Rulers on the canvas (remembered in this browser), and the guides dragged out of them (for the open image only). */
@@ -585,7 +593,7 @@ export function useWorkspace() {
     wide, viewMode, viewPicking, chooseViewTool, traceLine, busy, firstTrace, stats, plainSvg, exports, downloadCleanPng, cutOverlaps, changeSettings,
     findSize, applySize, traceInstead, mergeInk, unmergeInk, suggest, choosePreset, pickLook, docked, showPhone, reveal, editTools, cleanTools,
     rulersOn, studio, modes, panelShown, pickPanel, batch, setBatch, settings, presetPicked, guessed, tool, setTool, workMode, setWorkMode, openRows,
-    panel, setPanel, exportOpen, setExportOpen, viewTool, phoneView, dockNote, setDockNote, panelDown, setPanelDown, shortcutsOpen, setShortcutsOpen,
+    panel, setPanel, exportOpen, setExportOpen, viewTool, phoneView, dockNote, setDockNote, panelDown, setPanelDown, shortcutsOpen, shortcutsSeen, setShortcutsOpen,
     picking, setPicking, axis, pending, setPending, overlays, setOverlays, mode, setMode, zoom, setZoom, fitScale, setFitScale, dragOver, setDragOver,
     exportSize, setExportSize, rulerPref, setRulerPref, guides, setGuides, snapping, setSnapping, source, edits, commit, fileBase, base, trace,
     traceSource, status, prep, sticker, side, stickerBusy, stickerError, fresh, theme, toggle,

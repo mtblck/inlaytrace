@@ -7,7 +7,7 @@
  * a vector, so its display size is free to change afterwards.
  */
 import { inColor, isPhotograph, looksLikePhoto as photoPixels } from 'inlaytrace/experimental'
-import { importSvg, type OutsideChoice, type SvgImport } from './svgImport'
+import type { OutsideChoice, SvgImport } from './svgImport'
 
 export type Source = {
   name: string
@@ -97,6 +97,7 @@ export async function loadSource(file: Blob, name = 'image', outside?: OutsideCh
  */
 async function loadSvg(file: Blob, name: string, outside?: OutsideChoice): Promise<Source> {
   const text = await file.text()
+  const { importSvg } = await import('./svgImport')
   const svg = importSvg(text, outside)
   if (!svg.trace.paths.length) throw new Error(`That SVG has no shapes this can edit${svg.notes.length ? ` (it has ${svg.notes.join(', ')})` : ''}.`)
   const { width, height } = svg.trace

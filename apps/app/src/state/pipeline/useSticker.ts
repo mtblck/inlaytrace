@@ -4,7 +4,7 @@ import type { StickerOptions } from 'inlaytrace'
 import type { TraceClient } from '../../engine/client'
 import type { Doc, visiblePaths } from '../../lib/doc'
 import { sideOf, stickerOptions, withoutBackground, type StickerSettings, type StickerShapes } from '../../lib/sticker'
-import type { ExportSize } from '../../lib/vectorExport'
+import type { ExportSize } from '../../lib/exportSize'
 
 type ShownPath = ReturnType<typeof visiblePaths>[number]
 

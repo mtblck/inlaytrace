@@ -102,8 +102,8 @@ export default defineConfig({
     outDir: `${here}../../dist${BASE}`,
     emptyOutDir: true,
     target: 'es2022',
-    // The two large chunks are SVGO (lazy, only fetched for export/stats) and
-    // nothing else; the app shell is ~80 KB gzipped.
+    // Everything needed before an image is open is in the main script, under this; the rest loads
+    // on demand (components/onDemand.tsx). SVGO, the largest of those, is only fetched to export or optimize.
     chunkSizeWarningLimit: 600,
     rolldownOptions: { input: { main: `${here}index.html` } },
   },

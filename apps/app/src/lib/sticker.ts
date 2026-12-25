@@ -8,7 +8,7 @@
 import type { StickerOptions, StickerShape } from 'inlaytrace'
 import { backgroundsOf, parsePath } from 'inlaytrace/experimental'
 import { normalizeHex } from './svg'
-import { convert, type ExportSize } from './vectorExport'
+import { convert, type ExportSize } from './exportSize'
 
 export type { StickerShape }
 

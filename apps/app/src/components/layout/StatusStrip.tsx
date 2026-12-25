@@ -1,6 +1,6 @@
 /** The row under the canvas: what was made, the overlays and zoom, and on a phone the views and Download. */
 import { formatBytes } from '../../lib/svg'
-import { SHIFT } from '../Shortcuts'
+import { SHIFT } from '../../lib/keys'
 import { IconButton, RulerIcon } from '../IconButton'
 import { OverlayToggles } from '../OverlayToggles'
 import { ZoomControl } from '../ZoomControl'

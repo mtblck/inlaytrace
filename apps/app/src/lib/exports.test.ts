@@ -1,7 +1,8 @@
 import { strFromU8, unzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { NO_INKS, type Doc, type DocPath } from './doc'
-import { cutFile, dxfFile, epsFile, ExportError, layersZip, objectsZip, pageOf, pdfFile, pngFile, svgFile, swatchesFile, type Drawing } from './exports'
+import { cutFile, dxfFile, epsFile, layersZip, objectsZip, pdfFile, pngFile, swatchesFile } from './exports'
+import { ExportError, pageOf, svgFile, type Drawing } from './exportSvg'
 
 const rect = (id: string, x: number, y: number, w: number, h: number, fill: string): DocPath => ({ id, fill, d: `M${x} ${y}L${x + w} ${y}L${x + w} ${y + h}L${x} ${y + h}Z` })
 
