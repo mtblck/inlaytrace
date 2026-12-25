@@ -111,12 +111,16 @@ function readHuffman(body, dc, ac) {
   }
 }
 
+/** The most pixels read, as sharp caps them by default: a header can claim any size. */
+const MOST_PIXELS = 0x3fff ** 2
+
 function readFrame(body, progressive) {
   if (body[0] !== 8) throw unsupported(`${body[0]}-bit`)
   const height = body.readUInt16BE(1)
   const width = body.readUInt16BE(3)
   const n = body[5]
   if (!width || !height) throw new Error('the JPEG has no size in its header')
+  if (width * height > MOST_PIXELS) throw new Error(`the JPEG is too large (${width} × ${height} pixels)`)
   if (n === 4) throw unsupported('CMYK')
   if ((n !== 1 && n !== 3) || body.length < 6 + 3 * n) throw new Error(`the JPEG has ${n} channels`)
   const components = Array.from({ length: n }, (_, i) => ({ id: body[6 + i * 3], h: body[7 + i * 3] >> 4, v: body[7 + i * 3] & 15, tq: body[8 + i * 3] }))

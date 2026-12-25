@@ -28,6 +28,13 @@ describe('the JPEG decoder', () => {
     expect(() => decodeJpeg(read('cmyk.jpg'))).toThrow(expect.objectContaining({ unsupported: 'CMYK' }))
   })
 
+  it('refuses a header claiming more pixels than memory should hold', () => {
+    const huge = Buffer.from(read('gray.jpg'))
+    const frame = huge.indexOf(Buffer.from([0xff, 0xc0]))
+    huge.writeUInt32BE(0xffffffff, frame + 5)
+    expect(() => decodeJpeg(huge)).toThrow('too large (65535 × 65535 pixels)')
+  })
+
   it('refuses a file cut short, wherever it ends', () => {
     const whole = read('420-progressive-restart.jpg')
     for (let end = 2; end < whole.length - 2; end += 37) expect(() => decodeJpeg(whole.subarray(0, end)), `${end} bytes`).toThrow(/JPEG/)
