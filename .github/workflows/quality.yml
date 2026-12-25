@@ -1,0 +1,58 @@
+name: Trace quality
+
+# Scores the tracer on base and head and fails when head draws worse than the limits in scripts/lib/quality.mjs.
+# For a drop worth its result, say why in the PR and add the `quality-ok` label: the check runs again and passes.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    paths:
+      - "packages/inlay/src/**"
+      - "!packages/inlay/src/**/*.test.ts"
+      - "packages/inlay/package.json"
+      - "package-lock.json"
+      - "scripts/quality-check.mjs"
+      - "scripts/lib/quality.mjs"
+      - ".github/workflows/quality.yml"
+
+concurrency:
+  group: quality-${{ github.ref }}-${{ github.event.label.name == 'quality-ok' || !github.event.label }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Nothing downloaded here gets to run install scripts.
+  NPM_CONFIG_IGNORE_SCRIPTS: "true"
+
+jobs:
+  quality:
+    name: Trace quality
+    # Any other label changes nothing here.
+    if: ${{ !github.event.label || github.event.label.name == 'quality-ok' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # The merge commit and the base it merges into, so what landed since the branch began counts on both sides.
+          fetch-depth: 2
+          path: head
+          persist-credentials: false
+      - run: git -C head worktree add ../base HEAD^1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: head/package-lock.json
+      - name: Install base and head
+        run: |
+          for side in base head; do
+            (cd "$side" && npm ci)
+          done
+      # Measured the same way on both sides: head's scripts, whatever this pull request changed in them.
+      - run: rm -rf base/scripts && cp -r head/scripts base/scripts
+      - name: Score them
+        run: node head/scripts/quality-check.mjs base head --summary "$GITHUB_STEP_SUMMARY" $ACCEPT
+        env:
+          ACCEPT: ${{ contains(github.event.pull_request.labels.*.name, 'quality-ok') && '--accept' || '' }}
