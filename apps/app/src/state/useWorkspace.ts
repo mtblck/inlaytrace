@@ -89,7 +89,7 @@ export function useWorkspace() {
   }, [])
   const [tool, setTool] = useState<Tool>('select')
   const entry = useEntry()
-  const { editEntry, editFirst, consumeEditEntry, useCase, guideOpen, setGuideOpen,  } = entry
+  const { editEntry, editFirst, consumeEditEntry, useCase, guideOpen, setGuideOpen } = entry
   /** The workspace's mode (components/Workspace.tsx): Trace sets up the trace, Edit fixes its shapes. */
   const [workMode, setWorkMode] = useState<WorkMode>('trace')
   /** The rail's open row in each mode (components/Rows.tsx), kept in this browser. */
@@ -306,7 +306,7 @@ export function useWorkspace() {
   /** The list differs from the one traced: leaving Clean up re-traces. Compared by content, so undoing back to it counts as no change. */
   const cleanupPending = pipeline.cleanupStale
   const cleanUp = useCleanUp({ session, cleanup, settings, guard, clearSelection: () => selection.clear(), onTool: () => openRow('clean', 'tool') })
-  const { setCropDraft, setShowOriginal, setCleanFocus,  } = cleanUp
+  const { setCropDraft, setShowOriginal, setCleanFocus } = cleanUp
 
   // The trace as a document. New ids per trace, so a selection never points
   // into a stale trace.
