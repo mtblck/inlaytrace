@@ -4,7 +4,7 @@ import { FileName } from './components/FileName'
 import { canMerge, canSetText, canSmooth, maxTraceEdge, PRESETS, settingsFor, type PresetId, type Settings } from './engine/presets'
 import { addColors, OWN_COLORS } from './lib/colors'
 import type { OutsideChoice } from './lib/svgImport'
-import { ACCEPTED, canTraceFiner, colourAt, loadSource, manyColored, UPSCALE_BELOW, type Source } from './lib/image'
+import { ACCEPTED, canTraceFiner, colourAt, manyColored, UPSCALE_BELOW, type Source } from './lib/image'
 import { checkGradient, formatBytes, meanOf, normalizeHex, statsOf, type Gradient } from './lib/svg'
 import {
   buildSvg,
@@ -16,7 +16,7 @@ import {
   stylePath,
   groupPaths,
   hasStrokes,
-  reserveGroups,
+  
   renameGroup,
   renamePath,
   ungroupPaths,
@@ -24,19 +24,18 @@ import {
   type Arrange,
   inksOf,
   newId,
-  NO_EDITS,
+  
   NO_INKS,
   recolorInk,
   removeInk,
   replacePath,
-  reserveIds,
+  
   restoreInk,
   shownFill,
   ownFill,
   visiblePaths,
   type Edits,
 } from './lib/doc'
-import { push, redo, startHistory, undo, type History } from './lib/history'
 import { centreAxis, mirrorDoc, type Axis } from './lib/mirror'
 import { booleanOp, type BooleanOp } from './lib/boolean'
 import { breakApart, breaksApart } from './lib/apart'
@@ -64,7 +63,7 @@ import { allRefs, boxToBox, rotateAbout, hasRef, nodesInRect, pathBounds, pathsI
 import { usePersisted } from './lib/persisted'
 import { RULER_PX, type Guide as RulerGuide } from './lib/rulers'
 import type { Zoom } from './lib/zoom'
-import { isSample, sampleNamed, type Sample, sampleFile } from './lib/sample'
+import { sampleNamed, type Sample, sampleFile } from './lib/sample'
 import { track } from './lib/track'
 import { Canvas, type Overlays, type SelectMode, type Tool, type ViewMode } from './components/Canvas'
 import { ALT, REDO_KEYS, SHIFT, ShortcutsDialog, UNDO_KEYS } from './components/Shortcuts'
@@ -74,7 +73,6 @@ import { DownloadSplit, ExportDialog, FileMenu, FillSwatch, PanelRail, PickMenu,
 import { Dock, DOCK_ICON, MoreMenu, type DockChoice, type DockSlot } from './components/Dock'
 import { PanelHandle } from './components/PanelHandle'
 import { Num, ToolBar, ToolFields } from './components/ToolBar'
-import { clearSession, loadSession, newSessionId, saveImage, saveState } from './lib/session'
 import { convert, type ExportSize } from './lib/vectorExport'
 import { marginLabel, STICKER_SHAPES } from './lib/sticker'
 import { StickerPanel } from './components/Sticker'
@@ -98,6 +96,7 @@ import { MAX_PNG_PIXELS, save } from './lib/save'
 import { useTheme } from './lib/theme'
 import { useOptimized, usePipeline, useSticker } from './state/pipeline'
 import { useExports } from './state/useExports'
+import { useSavedSession, useSession, type OnOpened } from './state/useSession'
 import { useSizeSearch } from './state/useSizeSearch'
 
 /** The parts of Trace's panel a phone shows one at a time (the dock's buttons). */
@@ -120,15 +119,6 @@ export default function App() {
   /** Several images dropped or chosen at once, waiting to be batch traced. */
   const [batch, setBatch] = useState<File[] | null>(null)
 
-  const [source, setSource] = useState<Source | null>(null)
-  /** Rulers on the canvas (remembered in this browser), and the guides dragged out of them (for the open image only). */
-  const [rulerPref, setRulerPref] = usePersisted<{ on: boolean; guides: boolean; unit: RulerUnit }>('inlay:rulers', { on: false, guides: true, unit: 'px' })
-  const [guides, setGuides] = useState<RulerGuide[]>([])
-  useEffect(() => setGuides([]), [source?.url])
-  /** The open image's name, for counts made outside render (edits). */
-  const sourceName = useRef<string | null>(null)
-  /** Whether this image's first trace counts as "traced": not the sample, and not a session restored on reload. */
-  const countTrace = useRef(false)
   const [settings, setSettings] = useState<Settings>(() => settingsFor('logo'))
   const settingsRef = useRef(settings)
   settingsRef.current = settings
@@ -138,30 +128,6 @@ export default function App() {
   const [guessed, setGuessed] = useState<PresetId | null>(null)
   /** Whether you last picked a look other than the app's guess: later images then open in yours, with the guess only suggested. */
   const ownLook = useRef(false)
-  const [loadError, setLoadError] = useState<string | null>(null)
-  const [history, setHistory] = useState<History<Edits>>(() => startHistory(NO_EDITS))
-  const edits = history.present
-  /**
-   * Record an edit, computed from the latest state rather than the render that
-   * started it, so an async step (loading paper.js) or a confirm prompt never
-   * reverts edits made in the meantime. Edits sharing a `key` in a row (a drag,
-   * a colour-picker sweep) undo as one.
-   */
-  /** Undo or redo. A node selection is indices into a shape whose nodes may change, so it is cleared. */
-  const historyStep = useCallback((dir: 'undo' | 'redo') => {
-    setHistory((h) => (dir === 'undo' ? undo(h) : redo(h)))
-    setSelectedNodes([])
-  }, [])
-  const commit = useCallback(
-    (next: (present: Edits) => Edits, key: string | null = null) =>
-      setHistory((h) => {
-        const edits = next(h.present)
-        // A change to the drawing itself (colors or shapes), not export settings such as the sticker. Once per image.
-        if ((edits.inks !== h.present.inks || edits.doc !== h.present.doc) && sourceName.current) track('edited', sourceName.current)
-        return push(h, edits, key)
-      }),
-    [],
-  )
   /** Bumped when a colour picker closes, so the next sweep is its own undo step. */
   const recolorSeq = useRef(0)
   const backgroundSeq = useRef(0)
@@ -231,8 +197,6 @@ export default function App() {
   const canvasColumn = useRef<HTMLDivElement>(null)
   /** A phone's options panel is tucked away under the canvas, its grip and the row under it still showing (components/PanelHandle.tsx). */
   const [panelDown, setPanelDown] = useState(false)
-  // A new image starts with the panel out.
-  useEffect(() => setPanelDown(false), [source?.name])
   // The note goes after a while, or once there is a selection or another mode (below).
   useEffect(() => {
     if (!dockNote) return
@@ -308,6 +272,62 @@ export default function App() {
   const [exportSize, setExportSize] = useState<{ width: number; unit: ExportSize['unit'] } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
+  /** A new image on screen: its look, its settings and a fresh workspace. */
+  const onOpened: OnOpened = (next, { restore, start }, previous) => {
+    // A sample's own settings (the pumpkin poster's Recognize text and Trace at 2×) don't follow it to the next image.
+    const after = sampleNamed(previous)?.settings
+    resetTrace()
+    setPresetPicked(!!restore || !!start?.picked)
+    const guess = restore || start || next.svg || ownLook.current ? null : lookFor(next)
+    setGuessed(guess)
+    if (restore) {
+      setSettings({ ...restore.settings, merge: restore.settings.merge ?? {} })
+    } else if (start) {
+      setSettings(start.settings)
+    } else {
+      // Merges name this image's colours; another image starts without them.
+      // Smoothing turned off by hand was about that image's noise, and gradients about its shading: this one is measured afresh.
+      setSettings((s) => {
+        const kept = after ? { ...s, ...keysOf(settingsFor(s.preset), Object.keys(after) as (keyof Settings)[]) } : s
+        const plain = kept.autoSmooth && kept.autoGradients ? kept : { ...kept, autoSmooth: true, autoGradients: true }
+        const fresh = Object.keys(plain.merge).length ? { ...plain, merge: {} } : plain
+        return guess ? openingSettings(fresh, guess, kindOf(next)) : fresh
+      })
+    }
+    // An SVG sized in inches or mm exports at that size, as it was.
+    setExportSize(next.svg?.size ?? null)
+    setPicking(null)
+    setSelectedIds([])
+    setSelectedNodes([])
+    setAxis(null)
+    cancelSize()
+    axisTouched.current = false
+    setTool('select')
+    // Opened from the SVG editor page (/app/?mode=edit): the first file opens in Edit, traced first if it's an image.
+    const toEdit = !restore && editFirst.current
+    if (editFirst.current) consumeEditEntry()
+    setWorkMode(restore?.edits.doc || next.svg || toEdit ? 'edit' : 'trace')
+    // An SVG is its own drawing: there's no original to compare it with, so it opens in Vector.
+    setMode(restore || toEdit || next.svg ? 'vector' : 'split')
+    viewChosen.current = !!restore || toEdit || !!next.svg
+    setZoom(null)
+  }
+  // The SVG editor link starts empty, waiting for a file, rather than bringing back the last image;
+  // so does a use-case page's link, which came to set up a new image for its job.
+  const session = useSession({ restoreFirst: !editEntry && !useCase, onOpened })
+  const { source, edits, commit, name: fileBase, setError: setLoadError } = session
+  // A new image starts with the panel out.
+  useEffect(() => setPanelDown(false), [source?.name])
+  /** Rulers on the canvas (remembered in this browser), and the guides dragged out of them (for the open image only). */
+  const [rulerPref, setRulerPref] = usePersisted<{ on: boolean; guides: boolean; unit: RulerUnit }>('inlay:rulers', { on: false, guides: true, unit: 'px' })
+  const [guides, setGuides] = useState<RulerGuide[]>([])
+  useEffect(() => setGuides([]), [source?.url])
+  /** Undo or redo. A node selection is indices into a shape whose nodes may change, so it is cleared. */
+  const historyStep = (dir: 'undo' | 'redo') => {
+    session.step(dir)
+    setSelectedNodes([])
+  }
+
   // ---- From the image to its trace (state/pipeline) -------------------------------
   // Clean up (#199) edits the image before tracing, as a list of ops in the
   // edits (so Undo and the session carry it). The trace follows the list
@@ -319,7 +339,7 @@ export default function App() {
   const pipeline = usePipeline(source, tracedCleanup, cleanup, settings, {
     onError: setLoadError,
     // Once per image, not per retrace as the settings change; never the sample or a restored session.
-    onTraced: (s) => countTrace.current && track('traced', s.name),
+    onTraced: (s) => session.counted.current && track('traced', s.name),
     onSymmetry: (found) => {
       if (axisTouched.current) return
       // An untouched axis follows the image: the detected one, or (none
@@ -330,178 +350,28 @@ export default function App() {
     },
   })
   const { client, base, trace, traceSource, traceText, status, prep, reset: resetTrace } = pipeline
+  useSavedSession(session, settings, trace)
 
-  // ---- Loading ------------------------------------------------------------
-  /** The original file, kept so the session can be saved on this device. */
-  const fileRef = useRef<Blob | null>(null)
-  /** `restore` reopens a saved session: its settings and edits instead of fresh ones. */
-  /** Bumped by every open, so a slower earlier one (a restore still decoding) can't land on top of a newer one. */
-  const openSeq = useRef(0)
-  /** The saved session's id for the image on screen: a new one per image, the saved one when restoring. */
-  const sessionId = useRef<string | null>(null)
-  /** The name you gave the image, which downloads are named after; null keeps the file's own (`source.name`, which stays its identity). */
-  const [title, setTitle] = useState<string | null>(null)
-  const fileBase = title ?? source?.name ?? 'image'
-  /**
-   * `start`: a sample's settings, set once it has loaded (not before, so a failed
-   * load leaves the image on screen as it was); `picked` when they name its look.
-   * `outside`: an SVG opened again with its shapes outside the artboard deleted or kept.
-   */
-  const openNow = useCallback(async (file: Blob, name?: string, restore?: { settings: Settings; edits: Edits; id: string; title?: string | null }, start?: { settings: (s: Settings) => Settings; picked: boolean }, outside?: OutsideChoice) => {
-    const seq = ++openSeq.current
-    setLoadError(null)
-    try {
-      const next = await loadSource(file, name ?? (file instanceof File ? file.name : 'image'), outside)
-      if (seq !== openSeq.current) {
-        URL.revokeObjectURL(next.url)
-        return
-      }
-      fileRef.current = file
-      // A sample's own settings (the pumpkin poster's Recognize text and Trace at 2×) don't follow it to the next image.
-      const after = sampleNamed(sourceName.current)?.settings
-      sourceName.current = next.name
-      countTrace.current = !restore && !next.svg && !isSample(next.name)
-      if (!restore && !outside && next.svg) track('svg_opened', next.name)
-      if (!restore && isSample(next.name)) track('sampled')
-      sessionId.current = restore?.id ?? newSessionId()
-      setTitle(restore?.title ?? null)
-      imageSaved.current = !!restore
-      setSessionNote(restore ? 'restored' : null)
-      setSource((prev) => {
-        if (prev) URL.revokeObjectURL(prev.url)
-        return next
-      })
-      resetTrace()
-      setPresetPicked(!!restore || !!start?.picked)
-      const guess = restore || start || next.svg || ownLook.current ? null : lookFor(next)
-      setGuessed(guess)
-      if (restore) {
-        reserveIds(restore.edits.doc)
-        reserveGroups(restore.edits.doc)
-        setSettings({ ...restore.settings, merge: restore.settings.merge ?? {} })
-      } else if (start) {
-        setSettings(start.settings)
-      } else {
-        // Merges name this image's colours; another image starts without them.
-        // Smoothing turned off by hand was about that image's noise, and gradients about its shading: this one is measured afresh.
-        setSettings((s) => {
-          const kept = after ? { ...s, ...keysOf(settingsFor(s.preset), Object.keys(after) as (keyof Settings)[]) } : s
-          const plain = kept.autoSmooth && kept.autoGradients ? kept : { ...kept, autoSmooth: true, autoGradients: true }
-          const fresh = Object.keys(plain.merge).length ? { ...plain, merge: {} } : plain
-          return guess ? openingSettings(fresh, guess, kindOf(next)) : fresh
-        })
-      }
-      setHistory(startHistory(restore ? restore.edits : NO_EDITS))
-      // An SVG sized in inches or mm exports at that size, as it was.
-      setExportSize(next.svg?.size ?? null)
-      setPicking(null)
-      setSelectedIds([])
-      setSelectedNodes([])
-      setAxis(null)
-      cancelSize()
-      axisTouched.current = false
-      setTool('select')
-      // Opened from the SVG editor page (/app/?mode=edit): the first file opens in Edit, traced first if it's an image.
-      const toEdit = !restore && editFirst.current
-      if (editFirst.current) consumeEditEntry()
-      setWorkMode(restore?.edits.doc || next.svg || toEdit ? 'edit' : 'trace')
-      // An SVG is its own drawing: there's no original to compare it with, so it opens in Vector.
-      setMode(restore || toEdit || next.svg ? 'vector' : 'split')
-      viewChosen.current = !!restore || toEdit || !!next.svg
-      setZoom(null)
-    } catch (error) {
-      if (seq === openSeq.current) setLoadError(error instanceof Error ? error.message : String(error))
-    }
-  }, [cancelSize, resetTrace])
-
-  // ---- The session, kept on this device ----------------------------------------
-  /** 'restored' after bringing back a previous visit; 'saved' once this session is in storage. */
-  const [sessionNote, setSessionNote] = useState<'restored' | 'saved' | null>(null)
-  const restoredOnce = useRef(false)
-  useEffect(() => {
-    // StrictMode runs effects twice in development; restore once.
-    if (restoredOnce.current) return
-    restoredOnce.current = true
-    // The SVG editor link starts empty, waiting for a file, rather than bringing back the last image;
-    // so does a use-case page's link, which came to set up a new image for its job.
-    if (editEntry || useCase) return
-    const seqAtStart = openSeq.current
-    void loadSession().then((saved) => {
-      // Anything opened meanwhile (a drop, a paste, the sample) wins.
-      if (!saved || openSeq.current !== seqAtStart) return
-      void openNow(saved.image.file, saved.image.name, { settings: saved.settings, edits: saved.edits, id: saved.image.id, title: saved.title }, undefined, saved.image.outside)
-    })
-  }, [openNow, editEntry, useCase])
+  // ---- Opening, and starting over ---------------------------------------------
   // A batch isn't the first file: whatever opens after it opens as usual.
   useEffect(() => {
     if (batch && editFirst.current) consumeEditEntry()
   }, [batch])
-  // The image is stored once, after it has traced: one that can't be traced is never brought back.
-  const imageSaved = useRef(false)
-  useEffect(() => {
-    if (!source || !trace || !fileRef.current || !sessionId.current || imageSaved.current) return
-    imageSaved.current = true
-    const id = sessionId.current
-    const outside = source.svg?.outsideChoice
-    void saveImage({ id, file: fileRef.current, name: source.name, ...(outside ? { outside } : {}) }).then((ok) => ok && sessionId.current === id && setSessionNote((n) => n ?? 'saved'))
-  }, [source, trace])
-  // Settings and edits, as you work: 600 ms after the last change (a drag is
-  // many changes), and at once when the page is hidden or unloads, so a
-  // reload straight after a change keeps it (it was lost before).
-  const pendingState = useRef<Parameters<typeof saveState>[0] | null>(null)
-  useEffect(() => {
-    if (!source || !trace || !sessionId.current) return
-    const state = { id: sessionId.current, settings, edits, title }
-    pendingState.current = state
-    const t = setTimeout(() => {
-      pendingState.current = null
-      void saveState(state)
-    }, 600)
-    return () => clearTimeout(t)
-  }, [source, trace, settings, edits, title])
-  useEffect(() => {
-    const flush = () => {
-      const state = pendingState.current
-      if (!state || state.id !== sessionId.current) return
-      pendingState.current = null
-      void saveState(state)
-    }
-    const onHidden = () => document.visibilityState === 'hidden' && flush()
-    window.addEventListener('pagehide', flush)
-    document.addEventListener('visibilitychange', onHidden)
-    return () => {
-      window.removeEventListener('pagehide', flush)
-      document.removeEventListener('visibilitychange', onHidden)
-    }
-  }, [])
   /** Forget everything: the saved session and what's on screen. Always asks. */
   const startOver = () =>
     setPending({
       message: 'Start over? This clears the image and all your edits, here and from this browser’s storage. It can’t be undone.',
       confirm: 'Start over',
-      run: async () => {
-        openSeq.current++
-        sessionId.current = null
-        // Cleared before the screen is: once the empty page shows, a reload (or
-        // closing the tab) can't bring the old session back.
-        await clearSession()
-        fileRef.current = null
-        sessionId.current = null
-        setSource((prev) => {
-          if (prev) URL.revokeObjectURL(prev.url)
-          return null
-        })
-        resetTrace()
-        setHistory(startHistory(NO_EDITS))
-        setSelectedIds([])
-        setSelectedNodes([])
-        setSettings(keepOwnColors)
-        ownLook.current = false
-        setSessionNote(null)
-        setTitle(null)
-        setExportSize(null)
-        setPicking(null)
-      },
+      run: () =>
+        void session.clear(() => {
+          resetTrace()
+          setSelectedIds([])
+          setSelectedNodes([])
+          setSettings(keepOwnColors)
+          ownLook.current = false
+          setExportSize(null)
+          setPicking(null)
+        }),
     })
 
   const detached = edits.doc !== null
@@ -515,26 +385,16 @@ export default function App() {
   )
 
   /** Shapes outside an opened SVG's artboard: open it again without them, or with the artboard grown round them. */
-  const chooseOutside = useCallback(
-    (choice: OutsideChoice) => {
-      const file = fileRef.current
-      if (!file || !source?.svg) return
-      // Typed, so it reads as an SVG though its name has lost the .svg; named as you named it.
-      const svgFile = file.type === 'image/svg+xml' ? file : new Blob([file], { type: 'image/svg+xml' })
-      const keepTitle = title
-      const run = () => void openNow(svgFile, source.name, undefined, undefined, choice).then(() => keepTitle && setTitle(keepTitle))
-      const edited = edits.doc !== null || edits.background !== null || edits.inks.removed.length > 0 || Object.keys(edits.inks.recolor).length > 0
-      if (edited) setPending({ message: 'Opening the SVG again discards your edits. This can’t be undone.', confirm: choice === 'delete' ? 'Discard and delete them' : 'Discard and keep them', run })
-      else run()
-    },
-    [openNow, source, title, edits],
-  )
+  const chooseOutside = (choice: OutsideChoice) => {
+    const run = () => void session.reopen(choice)
+    const edited = edits.doc !== null || edits.background !== null || edits.inks.removed.length > 0 || Object.keys(edits.inks.recolor).length > 0
+    if (edited) setPending({ message: 'Opening the SVG again discards your edits. This can’t be undone.', confirm: choice === 'delete' ? 'Discard and delete them' : 'Discard and keep them', run })
+    else run()
+  }
 
+  const { open: openNow, fetchFile } = session
   const open = useCallback(
-    (file: Blob, name?: string) =>
-      guard('Opening another image discards your edits. This can’t be undone.', 'Discard and open', () => {
-        void openNow(file, name)
-      }),
+    (file: Blob, name?: string) => guard('Opening another image discards your edits. This can’t be undone.', 'Discard and open', () => void openNow(file, name)),
     [guard, openNow],
   )
 
@@ -544,20 +404,10 @@ export default function App() {
    * settings as any image opened there does.
    */
   const openSample = async (sample: Sample) => {
-    // Anything opened while it downloads (a drop, a paste) wins.
-    const seq = ++openSeq.current
-    let file: Blob
-    try {
-      file = await sampleFile(sample)
-    } catch (e) {
-      if (seq === openSeq.current) setLoadError(e instanceof Error ? e.message : 'The sample could not be loaded.')
-      return
-    }
-    if (seq !== openSeq.current) return
+    const file = await fetchFile(() => sampleFile(sample), 'The sample could not be loaded.')
+    if (!file) return
     const settings = (s: Settings): Settings => ({ ...settingsFor(sample.look), ...(guideOpen ? {} : sample.settings), ownColors: s.ownColors, useOwnColors: s.useOwnColors })
-    guard('Opening another image discards your edits. This can’t be undone.', 'Discard and open', () => {
-      void openNow(file, sample.name, undefined, { settings, picked: !guideOpen })
-    })
+    guard('Opening another image discards your edits. This can’t be undone.', 'Discard and open', () => void openNow(file, sample.name, { start: { settings, picked: !guideOpen } }))
   }
   /** The sample on screen, if it is one: the guide starts it on its own look. */
   const sampleOpen = source ? sampleNamed(source.name) : undefined
@@ -1528,7 +1378,7 @@ export default function App() {
       if (detached) commit((e) => ({ ...e, doc: null }))
       setSelectedIds([])
       setSelectedNodes([])
-      setSource((s) => (s ? { ...s, svg: undefined } : s))
+      session.dropShapes()
       setWorkMode('trace')
     })
 
@@ -1728,7 +1578,7 @@ export default function App() {
     <>
       {source && (
               <div className="border-b border-rule px-5 py-3" data-phone="image">
-                <FileName name={fileBase} original={source.name} onRename={setTitle} />
+                <FileName name={fileBase} original={source.name} onRename={session.rename} />
                 <div className="truncate text-[13px] text-ink-muted tabular-nums" data-image-info="">
                   {source.originalWidth} × {source.originalHeight}
                   {trace && trace.width > source.originalWidth && `, upscaled ${Math.round((trace.width / source.originalWidth) * 10) / 10}× to trace`}
@@ -1745,9 +1595,9 @@ export default function App() {
               </div>
             )}
             {source && (
-              sessionNote && (
-                <p className="border-b border-rule px-5 py-2 text-[12px] text-ink-faint" data-session={sessionNote} data-phone="image">
-                  {sessionNote === 'restored' ? 'Restored from your last visit. ' : ''}Your image and edits are kept in this browser only, so a reload doesn’t lose them.
+              session.note && (
+                <p className="border-b border-rule px-5 py-2 text-[12px] text-ink-faint" data-session={session.note} data-phone="image">
+                  {session.note === 'restored' ? 'Restored from your last visit. ' : ''}Your image and edits are kept in this browser only, so a reload doesn’t lose them.
                 </p>
               )
             )}
@@ -1968,10 +1818,10 @@ export default function App() {
               )}
               {workMode !== 'trace' && (
                 <div role="group" aria-label="History" className="flex shrink-0 gap-0.5">
-                  <IconButton label="Undo" hint={`Undo (${UNDO_KEYS})`} disabled={history.past.length === 0} onClick={() => historyStep('undo')}>
+                  <IconButton label="Undo" hint={`Undo (${UNDO_KEYS})`} disabled={!session.canUndo} onClick={() => historyStep('undo')}>
                     <UndoIcon />
                   </IconButton>
-                  <IconButton label="Redo" hint={`Redo (${REDO_KEYS})`} disabled={history.future.length === 0} onClick={() => historyStep('redo')}>
+                  <IconButton label="Redo" hint={`Redo (${REDO_KEYS})`} disabled={!session.canRedo} onClick={() => historyStep('redo')}>
                     <RedoIcon />
                   </IconButton>
                 </div>
@@ -1983,10 +1833,10 @@ export default function App() {
           {/* A phone's undo and redo: on a wide screen they are in the mode bar above the canvas. */}
           {docked && workMode !== 'trace' && (
             <div role="group" aria-label="History" className="flex gap-0.5 lg:hidden">
-              <IconButton label="Undo" disabled={history.past.length === 0} onClick={() => historyStep('undo')}>
+              <IconButton label="Undo" disabled={!session.canUndo} onClick={() => historyStep('undo')}>
                 <UndoIcon />
               </IconButton>
-              <IconButton label="Redo" disabled={history.future.length === 0} onClick={() => historyStep('redo')}>
+              <IconButton label="Redo" disabled={!session.canRedo} onClick={() => historyStep('redo')}>
                 <RedoIcon />
               </IconButton>
             </div>
@@ -2049,7 +1899,7 @@ export default function App() {
           source={source && !source.svg ? source : null}
           name={fileBase}
           loading={!!firstTrace}
-          error={loadError ?? (status.kind === 'error' ? status.message : null)}
+          error={session.error ?? (status.kind === 'error' ? status.message : null)}
           onChoose={() => fileInput.current?.click()}
           onSample={openSample}
           sampleLook={sampleOpen?.look ?? null}
@@ -2300,7 +2150,7 @@ export default function App() {
           ) : (
             <Empty
               editFirst={editEntry}
-              error={loadError ?? (status.kind === 'error' ? status.message : null)}
+              error={session.error ?? (status.kind === 'error' ? status.message : null)}
               onChoose={() => fileInput.current?.click()}
               onSample={openSample}
               onGuide={() => setGuideOpen(true)}
