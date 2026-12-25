@@ -2,11 +2,11 @@
  * The batch command line end to end (#405), through the bin npm installs:
  * a temporary folder of PNGs in nested folders, a corrupt file and an SVG.
  * Run after `npm run build -w packages/inlay` (CI does): `node test/cli.mjs`.
- * PNGs only, so it needs neither sharp nor (but for --optimize) svgo.
+ * PNGs and a JPEG only, so it needs neither sharp nor (but for --optimize) svgo.
  */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
@@ -162,8 +162,45 @@ try {
   assert.ok(r.stdout.length < plain.length, `--optimize shrinks the SVG (${plain.length} to ${r.stdout.length} bytes)`)
   console.log('  cli ok: --optimize')
 
+  // ---- A JPEG, turned by its EXIF orientation, where nothing else is installed ----------
+  // The package's own files alone in a folder of their own: no sharp to fall back on.
+  const alone = join(dir, 'node_modules', 'inlaytrace')
+  for (const part of ['bin', 'dist', 'package.json']) cpSync(new URL(`../${part}`, import.meta.url), join(alone, part), { recursive: true })
+  const jpeg = (name) => new URL(`../src/fixtures/jpeg/${name}.jpg`, import.meta.url).pathname
+  const bare = (...args) => spawnSync(process.execPath, [join(alone, 'bin', 'inlaytrace.mjs'), ...args], { encoding: 'utf8', cwd: dir })
+  r = bare(jpeg('422-turned'), '-o', join(dir, 'turned.svg'))
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stderr, /\(37 × 29, /, 'upright')
+  r = bare(jpeg('cmyk'))
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /CMYK.*npm install sharp/, 'a rare kind of JPEG says what to install')
+  console.log('  cli ok: a JPEG traced with nothing else installed')
+
+  // ---- A flag for every option ------------------------------------------------------
+  const { FLAGS, traceOptions } = await import('../bin/flags.mjs')
+  const type = readFileSync(new URL('../src/presets.ts', import.meta.url), 'utf8').match(/export type TraceOptions = \{\n(.*?)\n\}/s)[1]
+  const names = [...type.matchAll(/^  (\w+)\?:/gm)].map((m) => m[1])
+  assert.ok(names.length > 20, 'TraceOptions was read')
+  assert.deepEqual(FLAGS.map((f) => f.option).sort(), names.sort(), 'every trace option has a flag (bin/flags.mjs), and every flag an option')
+  const help = run('--help').stdout
+  const guide = readFileSync(new URL('../../../docs/package/command-line.md', import.meta.url), 'utf8')
+  for (const { flag } of FLAGS) {
+    assert.ok(help.includes(`--${flag} `), `--help lists --${flag}`)
+    assert.ok(guide.includes(`\`--${flag}`), `docs/package/command-line.md lists --${flag}`)
+  }
+  assert.deepEqual(traceOptions({ merge: '#E9A13B=#d9542b, #000000=#111111', threshold: 'adaptive', gradients: false, scale: '2' }), {
+    merge: { '#e9a13b': '#d9542b', '#000000': '#111111' },
+    scale: 2,
+    gradients: false,
+    threshold: null,
+  })
+  r = run(join(src, 'logo.png'), '--merge', '#dc2828=#ffffff')
+  assert.equal(r.status, 0, r.stderr)
+  assert.doesNotMatch(r.stdout, /#dc2828/, '--merge folds the disc into the page')
+  console.log('  cli ok: a flag for every trace option')
+
   // ---- Usage errors exit 2 --------------------------------------------------------
-  for (const args of [[], ['--nope', join(src, 'logo.png')], [join(src, 'logo.png'), '--jobs', '0'], [join(src, 'logo.png'), '--preset', 'nope'], [join(src, 'logo.png'), join(src, 'nested', 'photo.png'), '-o', join(dir, 'one.svg')], [join(src, 'logo.png'), '--colors', 'many']]) {
+  for (const args of [[], ['--nope', join(src, 'logo.png')], [join(src, 'logo.png'), '--jobs', '0'], [join(src, 'logo.png'), '--preset', 'nope'], [join(src, 'logo.png'), join(src, 'nested', 'photo.png'), '-o', join(dir, 'one.svg')], [join(src, 'logo.png'), '--colors', 'many'], [join(src, 'logo.png'), '--merge', '#123456']]) {
     r = run(...args)
     assert.equal(r.status, 2, `usage error exits 2: ${args.join(' ') || '(no arguments)'}\n${r.stderr}`)
   }

@@ -57,12 +57,12 @@ npx inlaytrace photo.jpg -o photo.svg --preset poster --colors 16
 npx inlaytrace images/ -o svgs/ --recursive --preset auto --report report.json
 ```
 
-PNGs need nothing else. For JPEG, WebP, GIF or TIFF, install
+PNGs and JPEGs need nothing else. For WebP, GIF or TIFF, install
 [sharp](https://sharp.pixelplumbing.com/) beside it (`npm install sharp`). Without
 `-o` the SVG goes to stdout. Several images, a folder or a glob trace on every
 core into the `-o` folder, skipping SVGs already there; `--preset auto` picks a
 preset per image, and likely-bad traces are flagged. `npx inlaytrace --help`
-lists the options; [Command line](https://inlaytrace.com/docs/package/command-line/)
+lists the flags, one for every option; [Command line](https://inlaytrace.com/docs/package/command-line/)
 has the rest.
 
 ### Presets

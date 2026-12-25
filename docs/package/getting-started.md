@@ -65,14 +65,10 @@ npx inlaytrace scan.png -o scan.svg --preset lineart
 npx inlaytrace photo.jpg -o photo.svg --preset poster --colors 16
 ```
 
-PNGs are read with Node's own zlib, so they need nothing else. JPEG, WebP,
-GIF and TIFF go through [sharp](https://sharp.pixelplumbing.com/) when it's
+PNGs and JPEGs need nothing else. WebP, GIF and TIFF go through [sharp](https://sharp.pixelplumbing.com/) when it's
 installed beside inlaytrace (`npm install sharp`); without it the command says
-so. Without `-o`, the SVG goes to stdout. The flags follow the options below:
-`--preset`, `--colors`, `--palette '#111111,#e63946'`, `--speckle`,
-`--tolerance`, `--corner`, `--grayscale`, `--deblur`, `--shapes cutout|tiled|layers`, `--exact-shapes` /
-`--no-exact-shapes`, `--threshold`, `--invert` and `--stroke-width`.
-`npx inlaytrace --help` lists them.
+so. Without `-o`, the SVG goes to stdout. Every trace option has a
+[flag](command-line.md#flags); `npx inlaytrace --help` lists them.
 
 Give it a folder and it traces every image in it, on every core:
 

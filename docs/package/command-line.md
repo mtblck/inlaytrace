@@ -11,10 +11,12 @@ a folder of SVGs, on every core. It needs Node 22 or newer.
 npx inlaytrace logo.png -o logo.svg
 ```
 
-PNGs are read with Node's own zlib, so they need nothing else. JPEG, WebP,
-GIF, TIFF and AVIF go through [sharp](https://sharp.pixelplumbing.com/) when
-it's installed beside inlaytrace (`npm install sharp`); without it, those
-files fail and the message says so.
+PNGs and JPEGs need nothing else. A JPEG is turned upright by its EXIF
+orientation, and its colors are read as sRGB, whatever profile it carries.
+WebP, GIF, TIFF and AVIF go through [sharp](https://sharp.pixelplumbing.com/)
+when it's installed beside inlaytrace (`npm install sharp`), and so do
+interlaced PNGs and rare JPEGs (CMYK, 12-bit, lossless, arithmetic-coded);
+without it, those files fail and the message says so.
 
 ## One image
 
@@ -171,15 +173,24 @@ install it.
 | `-p`, `--preset <name>` | `auto`, `logo` (default), `illustration`, `outline`, `lineart`, `centerline`, `poster` or `pixel`. |
 | `-c`, `--colors <n>` | At most this many colors. |
 | `--palette <list>` | Your own colors, comma-separated: `'#111111,#e63946'`. |
+| `--merge <list>` | Fold traced colors into others, comma-separated: `'#e9a13b=#d9542b'`. |
 | `--speckle <px>` | Merge regions smaller than this square. |
 | `--tolerance <px>` | How far the outline may stray from the pixels. |
 | `--corner <deg>` | Turns sharper than this stay corners. |
+| `--smoothing <px>` | How much of the pixel staircase is smoothed at once (default 12). |
+| `--scale <n>` | How many times the image was enlarged before this (default 1). |
 | `--shapes <mode>` | Color presets: `cutout`, `tiled` or `layers`. |
-| `--exact-shapes`, `--no-exact-shapes` | Draw circles and rectangles exactly, or not. |
-| `--threshold <0-255>` | Line art and centerline: ink is darker than this (or `auto`). |
-| `--invert` | Line art and centerline: light ink on a dark background. |
+| `--exact-shapes` | Draw circles and rectangles exactly. |
+| `--gradients` | Color presets: draw soft shading as gradients. |
+| `--strokes` | Color presets: draw thin outlines as stroked lines. |
+| `--close-gaps` | Join lines across small breaks. |
 | `--deblur` | Color presets: take the blur out of a soft image first. |
+| `--smooth-shading` | Color presets: even out noise and painted shading first. |
+| `--keep-outlines` | Color presets: keep faint painted outlines. |
 | `--grayscale` | Color presets: grays only. |
+| `--threshold <0-255>` | Line art and centerline: ink is darker than this, `auto` (the default), or `adaptive` for paper in uneven light. |
+| `--invert` | Line art and centerline: light ink on a dark background. |
+| `--lines-only` | Line art and centerline: only the lines, not dark areas. |
 | `--stroke-width <px>` | Centerline: the stroke width. |
 | `--optimize` | Shrink each SVG with svgo. |
 | `-r`, `--recursive` | Look in subfolders, and keep the folders under `-o`. |
@@ -191,7 +202,9 @@ install it.
 | `-h`, `--help` | List the flags. |
 | `-v`, `--version` | Print the version. |
 
-The trace flags are the [options](options.md) under their own names.
+The trace flags, down to `--stroke-width`, are the [options](options.md), one
+for each. A flag left out keeps the preset's setting, and `--no-` before one
+that takes no value turns it off: `--no-gradients`, `--no-exact-shapes`.
 
 ## Exit codes
 

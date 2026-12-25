@@ -1,9 +1,10 @@
 /**
- * Image files to pixels for the command line. PNGs are decoded here with
- * Node's own zlib (png.mjs), so the package keeps no dependencies; JPEG, WebP
- * and anything else go through sharp when it's installed next to inlaytrace,
- * and the error says so when it isn't.
+ * Image files to pixels for the command line. PNGs and JPEGs are decoded here
+ * (png.mjs, jpeg.mjs), so the package keeps no dependencies; WebP and anything
+ * else go through sharp when it's installed next to inlaytrace, and the error
+ * says so when it isn't.
  */
+import { decodeJpeg, isJpeg } from './jpeg.mjs'
 import { decodePng, isPng } from './png.mjs'
 
 let sharpLoaded
@@ -26,16 +27,19 @@ export function isSvg(bytes) {
 export async function decodeImage(bytes, name) {
   try {
     if (isPng(bytes)) return decodePng(bytes)
+    if (isJpeg(bytes)) return decodeJpeg(bytes)
   } catch (e) {
-    if (!e.interlaced) throw e
-    return decodeWithSharp(bytes, 'an interlaced PNG')
+    // The rare kinds the decoders here leave out.
+    if (!e.interlaced && !e.unsupported) throw e
+    return decodeWithSharp(bytes, `${name} is ${e.interlaced ? 'an interlaced PNG' : `a JPEG of a rare kind (${e.unsupported})`}`)
   }
-  return decodeWithSharp(bytes, name)
+  return decodeWithSharp(bytes, `${name} isn't a PNG or a JPEG`)
 }
 
-async function decodeWithSharp(bytes, name) {
+/** `what`: why sharp is needed, to open the message with when it isn't there. */
+async function decodeWithSharp(bytes, what) {
   const sharp = await loadSharp()
-  if (!sharp) throw new Error(`${name} isn't a PNG. For JPEG, WebP and other formats, install sharp next to inlaytrace (npm install sharp), or convert it to PNG.`)
+  if (!sharp) throw new Error(`${what}. Install sharp next to inlaytrace to read it (npm install sharp), or convert it to PNG.`)
   // rotate() with no angle turns a phone photo upright by its EXIF orientation.
   const { data, info } = await sharp(bytes).rotate().ensureAlpha().raw().toBuffer({ resolveWithObject: true })
   return { data, width: info.width, height: info.height }
