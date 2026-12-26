@@ -1547,6 +1547,48 @@ overlap fixture 0.19% to 0.16% with Illustration, nodes unchanged
 everywhere; Line art on the 3.2 px junctions 3.11% to 3.13%. Open Vectorizer
 as a second benchmark in `score` is not done.
 
+**Small marks are drawn from their pixels (Dec 2026, #147).** The rules above
+still start from the pixel outline, and under about 20 px a star, a plus sign or
+a notched shape came out a blob: corners need 3 to 9 px of side to be measured.
+`drawn.ts` starts from the anti-aliasing instead. For a closed chain 14 to 180 px
+long between two flat colors, each pixel along the edge is read as the share the
+shape covers (`sharesOf` in `coverage.ts`), and the fitted curves are drawn and
+compared with those shares. If they leave more than 0.01 px² of squared error per
+px of outline, these are drawn too: the same curves with their nodes free to move,
+polygons from 14 corners down, the same with every corner square, a circle, an
+ellipse, regular polygons of 3, 5 and 6 sides and stars of 4, 5 and 6 points. Each is
+moved until its coverage is nearest the image's (Levenberg–Marquardt, the
+coverage worked out exactly from the polygon's sides, so moving one corner costs
+only its two sides). The nearest wins, each of its numbers costing a little, more
+in a noisy image; it replaces the curves only at under 0.7 of their error and if
+each extra node earns its place.
+
+`npm run score:shapes`, how far edges are off on average, Logo (before → after):
+
+| | PNG | JPEG q90 | JPEG q72 |
+| --- | --- | --- | --- |
+| As it is | 0.122 → 0.061 px | 0.126 → 0.065 px | 0.143 → 0.067 px |
+| Stars | 0.248 → 0.018 | 0.243 → 0.028 | 0.282 → 0.033 |
+| Plus signs | 0.238 → 0.064 | 0.235 → 0.069 | 0.268 → 0.069 |
+| 2× (Fine detail) | 0.121 → 0.067 | 0.131 → 0.068 | 0.137 → 0.068 |
+| 4×, blurred (a small image) | 0.098 → 0.063 | 0.125 → 0.124 | 0.103 → 0.064 |
+
+A picture enlarged first spreads each pixel into its neighbors, so there the
+shares are averaged over blocks of its own pixels and the spread is taken back
+out (`sharper`). Left alone, 2× came to 0.082 (PNG) and 4× was no better than
+before. At 4× the q90 drawing is not taken for flat art in the first place, on
+main as here, so nothing changes.
+
+Elsewhere: the held-out images 93.50 → 93.52% (`fruit` +0.63, none lower), nodes
+level; faces 4,252 → 4,264 features kept; `score:bench` 98.82 → 98.83% with as many
+nodes; the outline fixture's Outline art 0.83 → 0.78% in 60 nodes from 80. The speed
+check's six images take the same time. Two guards came from tests: a drawn shape
+keeps to the pixels it was read from (a tip 2 px long reached over a neighbor on
+the coffee photo), and an enlarged picture with hard pixel steps is left to the
+fitter. A ring's hole under about 10 px across is still filled, by the speck
+clean-up before any of this. Line art, photos and pictures drawn by hand
+(`brushed`) are left as they were.
+
 **Nearly straight lines snap to 0°, 45° and 90°.** People draw those with a
 snap, but a fit to the pixels leaves them a fraction of a degree off, more
 after JPEG: on the outline and junction fixtures about a third of the long
