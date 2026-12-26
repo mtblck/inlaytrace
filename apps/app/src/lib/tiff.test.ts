@@ -45,6 +45,25 @@ describe('readTiff', () => {
     expect(() => readTiff(new ArrayBuffer(0))).toThrow('could not be read')
   })
 
+  it('refuses a picture too large for a tab, from its size alone', () => {
+    const sized = (width: number, height: number) => {
+      const file = new DataView(new ArrayBuffer(38))
+      file.setUint32(0, 0x49492a00)
+      file.setUint32(4, 8, true)
+      file.setUint16(8, 2, true)
+      ;[[256, width], [257, height]].forEach(([id, value], i) => {
+        file.setUint16(10 + i * 12, id, true)
+        file.setUint16(12 + i * 12, 4, true)
+        file.setUint32(14 + i * 12, 1, true)
+        file.setUint32(18 + i * 12, value, true)
+      })
+      return file.buffer
+    }
+    expect(() => readTiff(sized(10_000, 10_001))).toThrow('10000 × 10001 px, and the most is 100 megapixels')
+    // At the limit it goes on to read this one, which has no picture in it.
+    expect(() => readTiff(sized(10_000, 10_000))).not.toThrow('too large')
+  })
+
   it('takes a fourth channel for what the file says it is', () => {
     const page = (extra: number[] | undefined) => {
       const data = encodeImage(new Uint8Array([100, 50, 25, 128]), 1, 1, { ...(extra ? { t338: extra } : {}) } as unknown as IFD)

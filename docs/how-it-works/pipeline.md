@@ -15,7 +15,7 @@ browser. Transparency is kept.
 | --- | --- |
 | PNG, JPG, WebP, GIF, BMP | Every browser. |
 | AVIF | Every current browser. |
-| TIFF | Every browser: the app reads it itself (`tiff.ts`), the first page of the file. Uncompressed, LZW, ZIP, JPEG, PackBits and fax (scans); gray, palette, RGB and CMYK. |
+| TIFF | Every browser: the app reads it itself (`tiff.ts`), the first page of the file. Uncompressed, LZW, ZIP, JPEG, PackBits and fax (scans); gray, palette, RGB and CMYK. Up to 100 megapixels, so that reading one doesn't run the tab out of memory. |
 | HEIC (iPhone photos) | Safari only. Elsewhere, save it as a JPG first. |
 
 ## 2. Resize for tracing
