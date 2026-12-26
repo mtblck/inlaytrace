@@ -1,5 +1,18 @@
 # inlaytrace
 
+## 0.21.0
+
+### Minor Changes
+
+- `presets.logo.kind`, and the `kind` of every other color preset, now reads `'color'` instead of `'colour'`, like the rest of the API. Code that compares it with `'colour'` needs that one word changed.
+
+### Patch Changes
+
+- The command line reads JPEGs by itself: `npx inlaytrace photo.jpg` works with nothing else installed, turns the photo upright, and gives the same pixels sharp does. CMYK and other rare JPEGs still go through sharp.
+
+  Every trace option now has a flag. New: `--merge`, `--smoothing`, `--scale`, `--gradients`, `--strokes`, `--close-gaps`, `--smooth-shading`, `--keep-outlines`, `--lines-only`, and `--threshold adaptive`.
+- JPEGs trace in 40 to 50% less time, with the same SVGs byte for byte. The clean-up passes added in 0.20.0 found an image's regions again and again, and the hairline search measured every line twice; the regions are now kept until a pass changes them, and a line is measured again only where another crosses it.
+
 ## 0.20.1
 
 ### Patch Changes
