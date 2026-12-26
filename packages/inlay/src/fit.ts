@@ -1128,13 +1128,15 @@ function smooth(run: Pt[], loop: boolean, half: number, ripple = true): Smoothed
   const allow = new Int32Array(m)
   const radius = new Float64Array(loop ? m + 1 : m)
   let minRadius = Infinity
+  const win = new Float64Array(7)
   for (let i = 0; i < m; i++) {
-    const win: number[] = []
-    for (let k = -3; k <= 3; k++) {
-      const j = loop ? (((i + k) % m) + m) % m : Math.max(0, Math.min(m - 1, i + k))
-      win.push(raw[j])
+    // Sorted as they are read: seven numbers, for every point of every outline.
+    for (let k = 0; k < 7; k++) {
+      const v = raw[loop ? (((i + k - 3) % m) + m) % m : Math.max(0, Math.min(m - 1, i + k - 3))]
+      let at = k
+      while (at > 0 && win[at - 1] > v) (win[at] = win[at - 1]), at--
+      win[at] = v
     }
-    win.sort((x, y) => x - y)
     const rho = win[3]
     radius[i] = rho
     if (rho < minRadius) minRadius = rho
@@ -1340,15 +1342,17 @@ const sweepOf = (t1: Pt, t2: Pt) => (Math.acos(Math.max(-1, Math.min(1, -dot(t1,
 /** One cubic over `pts` if it stays within tolerance (after a few rounds of reparameterising when it is close), with where it is worst. */
 function fitOne(pts: Pt[], t1: Pt, t2: Pt, tolerance: number, skipStart: number, skipEnd: number): { bez: Cubic; ok: boolean; split: number } {
   let { u, arc } = chordParams(pts)
-  let bez = generate(pts, u, t1, t2, arc)
-  let { error, split } = maxError(pts, bez, u, skipStart, skipEnd)
+  let cubes = cubesOf(u)
+  let bez = generate(pts, u, cubes, t1, t2, arc)
+  let { error, split } = maxError(pts, bez, u, cubes, skipStart, skipEnd)
   const tol2 = tolerance * tolerance
   if (error <= tol2) return { bez, ok: true, split }
   if (error <= tol2 * 4) {
     for (let it = 0; it < 4; it++) {
-      u = u.map((ui, i) => newton(bez, pts[i], ui))
-      bez = generate(pts, u, t1, t2, arc)
-      ;({ error, split } = maxError(pts, bez, u, skipStart, skipEnd))
+      u = u.map((ui, i) => newton(bez, pts[i], ui, cubes[2 * i], cubes[2 * i + 1]))
+      cubes = cubesOf(u)
+      bez = generate(pts, u, cubes, t1, t2, arc)
+      ;({ error, split } = maxError(pts, bez, u, cubes, skipStart, skipEnd))
       if (error <= tol2) return { bez, ok: true, split }
     }
   }
@@ -1706,14 +1710,22 @@ function chordParams(pts: Pt[]) {
   return { u: u.map((x) => x / (arc || 1)), arc }
 }
 
-const B = [(t: number) => (1 - t) ** 3, (t: number) => 3 * t * (1 - t) ** 2, (t: number) => 3 * t * t * (1 - t), (t: number) => t ** 3]
+/** (1 - t)³ and t³ for each parameter, in pairs: the slow part of a point on a cubic, and a fit asks for each three times over. */
+function cubesOf(u: number[]): Float64Array {
+  const out = new Float64Array(2 * u.length)
+  for (let i = 0; i < u.length; i++) (out[2 * i] = (1 - u[i]) ** 3), (out[2 * i + 1] = u[i] ** 3)
+  return out
+}
 
-export function pointAt(b: Cubic, t: number): Pt {
-  return add(add(mul(b[0], B[0](t)), mul(b[1], B[1](t))), add(mul(b[2], B[2](t)), mul(b[3], B[3](t))))
+/** The point at `t` along a cubic (`first`, `last`: (1 - t)³ and t³). */
+export function pointAt(b: Cubic, t: number, first = (1 - t) ** 3, last = t ** 3): Pt {
+  const k1 = 3 * t * (1 - t) ** 2
+  const k2 = 3 * t * t * (1 - t)
+  return { x: b[0].x * first + b[1].x * k1 + (b[2].x * k2 + b[3].x * last), y: b[0].y * first + b[1].y * k1 + (b[2].y * k2 + b[3].y * last) }
 }
 
 /** Least-squares handle lengths along the given tangents (Schneider's GenerateBezier); `arc` is the run's length. */
-function generate(pts: Pt[], u: number[], t1: Pt, t2: Pt, arc: number): Cubic {
+function generate(pts: Pt[], u: number[], cubes: Float64Array, t1: Pt, t2: Pt, arc: number): Cubic {
   const p0 = pts[0]
   const p3 = pts[pts.length - 1]
   let c00 = 0
@@ -1722,12 +1734,15 @@ function generate(pts: Pt[], u: number[], t1: Pt, t2: Pt, arc: number): Cubic {
   let x0 = 0
   let x1 = 0
   for (let i = 0; i < pts.length; i++) {
-    const a1 = mul(t1, B[1](u[i]))
-    const a2 = mul(t2, B[2](u[i]))
+    const t = u[i]
+    const k1 = 3 * t * (1 - t) ** 2
+    const k2 = 3 * t * t * (1 - t)
+    const a1 = mul(t1, k1)
+    const a2 = mul(t2, k2)
     c00 += dot(a1, a1)
     c01 += dot(a1, a2)
     c11 += dot(a2, a2)
-    const tmp = sub(pts[i], add(mul(p0, B[0](u[i]) + B[1](u[i])), mul(p3, B[2](u[i]) + B[3](u[i]))))
+    const tmp = sub(pts[i], add(mul(p0, cubes[2 * i] + k1), mul(p3, k2 + cubes[2 * i + 1])))
     x0 += dot(a1, tmp)
     x1 += dot(a2, tmp)
   }
@@ -1743,13 +1758,13 @@ function generate(pts: Pt[], u: number[], t1: Pt, t2: Pt, arc: number): Cubic {
 }
 
 /** Worst squared distance, ignoring `skipStart` / `skipEnd` points at the ends. */
-function maxError(pts: Pt[], b: Cubic, u: number[], skipStart = 0, skipEnd = 0) {
+function maxError(pts: Pt[], b: Cubic, u: number[], cubes: Float64Array, skipStart = 0, skipEnd = 0) {
   let error = 0
   let split = Math.floor(pts.length / 2)
   const from = Math.max(1, Math.min(skipStart, Math.floor(pts.length / 4)))
   const to = pts.length - 1 - Math.min(skipEnd, Math.floor(pts.length / 4))
   for (let i = from; i < Math.max(from, to); i++) {
-    const p = pointAt(b, u[i])
+    const p = pointAt(b, u[i], cubes[2 * i], cubes[2 * i + 1])
     const e = (p.x - pts[i].x) ** 2 + (p.y - pts[i].y) ** 2
     if (e >= error) {
       error = e
@@ -1760,10 +1775,10 @@ function maxError(pts: Pt[], b: Cubic, u: number[], skipStart = 0, skipEnd = 0) 
 }
 
 /** One Newton–Raphson step towards the parameter of the point on `b` nearest `p`. */
-function newton(b: Cubic, p: Pt, u: number) {
+function newton(b: Cubic, p: Pt, u: number, first: number, last: number) {
   const d1: Pt[] = [mul(sub(b[1], b[0]), 3), mul(sub(b[2], b[1]), 3), mul(sub(b[3], b[2]), 3)]
   const d2: Pt[] = [mul(sub(d1[1], d1[0]), 2), mul(sub(d1[2], d1[1]), 2)]
-  const q = pointAt(b, u)
+  const q = pointAt(b, u, first, last)
   const q1 = add(add(mul(d1[0], (1 - u) ** 2), mul(d1[1], 2 * u * (1 - u))), mul(d1[2], u * u))
   const q2 = add(mul(d2[0], 1 - u), mul(d2[1], u))
   const num = dot(sub(q, p), q1)

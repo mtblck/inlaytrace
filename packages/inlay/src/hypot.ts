@@ -11,15 +11,13 @@
 export function hypot2(x: number, y: number): number {
   const ax = Math.abs(x)
   const ay = Math.abs(y)
-  let max = 0
-  if (ax > max) max = ax
-  if (ay > max) max = ay
-  if (max === Infinity) return Infinity
+  const max = ax > ay ? ax : ay
+  if (ax === Infinity || ay === Infinity) return Infinity
   if (x !== x || y !== y) return NaN
   if (max === 0) return 0
-  const a = ax / max
-  const b = ay / max
-  return Math.sqrt(a * a + b * b) * max
+  // The larger over itself is 1, so only the smaller is scaled: the sum is the same either way round.
+  const b = (ax > ay ? ay : ax) / max
+  return Math.sqrt(1 + b * b) * max
 }
 
 export function hypot3(x: number, y: number, z: number): number {

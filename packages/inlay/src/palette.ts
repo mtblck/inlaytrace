@@ -405,9 +405,11 @@ function solidRow(rgba: ArrayLike<number>, lab: Float32Array, w: number, h: numb
 function weigh<T extends { n: number; flat: number; lab: Rgb; weight: number; flatWeight: number; peak: boolean; solid?: number; solidWeight?: number }>(items: T[], radius: number) {
   radius = Math.max(radius, 1e-3) // a zero radius would make every grid cell infinite
   const cell = (v: number) => Math.floor(v / radius)
-  const grid = new Map<string, T[]>()
+  // One number a cell: OKLab runs from -0.5 to 1 at the widest, so no cell is 2,000 from the middle.
+  const key = (i: number, j: number, k: number) => ((i + 2048) * 4096 + j + 2048) * 4096 + k + 2048
+  const grid = new Map<number, T[]>()
   for (const it of items) {
-    const k = `${cell(it.lab[0])},${cell(it.lab[1])},${cell(it.lab[2])}`
+    const k = key(cell(it.lab[0]), cell(it.lab[1]), cell(it.lab[2]))
     const list = grid.get(k)
     if (list) list.push(it)
     else grid.set(k, [it])
@@ -417,7 +419,7 @@ function weigh<T extends { n: number; flat: number; lab: Rgb; weight: number; fl
     for (let i = cl - 1; i <= cl + 1; i++)
       for (let j = ca - 1; j <= ca + 1; j++)
         for (let k = cb - 1; k <= cb + 1; k++)
-          for (const o of grid.get(`${i},${j},${k}`) ?? [])
+          for (const o of grid.get(key(i, j, k)) ?? [])
             if (distance(o.lab, it.lab) <= radius) {
               it.weight += o.n
               it.flatWeight += o.flat

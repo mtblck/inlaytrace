@@ -49,6 +49,19 @@ const SHADE_AREA = 40
 /** …when the two are within this per channel. */
 const SHADE_ALIKE = 14
 
+/** 1 at a * K + b for each two labels of the K whose colors are within `off` per channel, or that are one label. */
+function within(rgbs: (Rgb | null)[], off: number): Uint8Array {
+  const K = rgbs.length
+  const out = new Uint8Array(K * K)
+  for (let a = 0; a < K; a++)
+    for (let b = 0; b < K; b++) {
+      const p = rgbs[a]
+      const q = rgbs[b]
+      if (a === b || (p && q && Math.abs(p[0] - q[0]) <= off && Math.abs(p[1] - q[1]) <= off && Math.abs(p[2] - q[2]) <= off)) out[a * K + b] = 1
+    }
+  return out
+}
+
 /**
  * Join tapers to their points and across their breaks. Returns whether any
  * label changed. `rgbs`: each label's color, null where it has none. `tips`
@@ -61,21 +74,11 @@ export function joinTapers(labels: Int32Array, w: number, h: number, rgba: Array
   const near = Math.round(END_NEAR * k)
   const K = rgbs.length
   // Asked of every pixel and its neighbors, so worked out once for each two labels.
-  const alikes = new Uint8Array(K * K)
-  for (let a = 0; a < K; a++)
-    for (let b = 0; b < K; b++) {
-      const p = rgbs[a]
-      const q = rgbs[b]
-      if (a === b || (p && q && Math.abs(p[0] - q[0]) <= TAPER_ALIKE && Math.abs(p[1] - q[1]) <= TAPER_ALIKE && Math.abs(p[2] - q[2]) <= TAPER_ALIKE)) alikes[a * K + b] = 1
-    }
+  const alikes = within(rgbs, TAPER_ALIKE)
+  const sames = within(rgbs, SHADE_ALIKE)
   const alike = (a: number, b: number) => alikes[a * K + b] === 1
   /** The same ink in two palette entries: closer than any two colors a drawing sets side by side on purpose. */
-  const same = (a: number, b: number) => {
-    if (a === b) return true
-    const p = rgbs[a]
-    const q = rgbs[b]
-    return !!p && !!q && Math.abs(p[0] - q[0]) <= SHADE_ALIKE && Math.abs(p[1] - q[1]) <= SHADE_ALIKE && Math.abs(p[2] - q[2]) <= SHADE_ALIKE
-  }
+  const same = (a: number, b: number) => sames[a * K + b] === 1
   const far = (i: number, c: Rgb) => hypot3(rgba[i * 4] - c[0], rgba[i * 4 + 1] - c[1], rgba[i * 4 + 2] - c[2])
   /** Whether pixel i's color lies beyond color `c`, seen from pixel `side`'s. */
   const past = (i: number, side: number, c: Rgb) => {
@@ -211,7 +214,8 @@ export function joinTapers(labels: Int32Array, w: number, h: number, rgba: Array
     const l = labels[i]
     if (!rgbs[l]) continue
     const x = i % w
-    // Inside its own ink, most pixels are: nothing to claim.
+    // Inside its own ink, most pixels are: nothing to claim. (The same label all round first, which most of those have.)
+    if (x > 0 && x < w - 1 && i >= w && i + w < n && labels[i - 1] === l && labels[i + 1] === l && labels[i - w] === l && labels[i + w] === l && labels[i - w - 1] === l && labels[i - w + 1] === l && labels[i + w - 1] === l && labels[i + w + 1] === l) continue
     if (x > 0 && x < w - 1 && i >= w && i + w < n && alike(labels[i - w - 1], l) && alike(labels[i - w], l) && alike(labels[i - w + 1], l) && alike(labels[i - 1], l) && alike(labels[i + 1], l) && alike(labels[i + w - 1], l) && alike(labels[i + w], l) && alike(labels[i + w + 1], l)) continue
     around(i, (j) => {
       if (alike(labels[j], l) || refused[j] === l + 1 || claimed.has(j * K + l) || !claim(j, l)) return
@@ -258,40 +262,43 @@ export function joinTapers(labels: Int32Array, w: number, h: number, rgba: Array
     return false
   }
 
-  /** The end of the piece at pixel `from` (of an ink like `l`): its pixels within END_NEAR, their line, length and width. */
-  const endAt = (from: number, l: number, not?: Set<number>) => {
+  /** The end of the piece at pixel `from` (of an ink like `l`): its pixels within END_NEAR, their line, length and width. Less those the search `not` reached. */
+  const endAt = (from: number, l: number, not = -1) => {
     const fx = from % w
     const fy = (from - fx) / w
     // Every pixel of it lies in the square END_NEAR round `from`.
     const side = 2 * near + 1
     const box = new Uint8Array(side * side)
-    const inBox = (j: number) => {
+    box[near * side + near] = 1
+    const has = (j: number) => {
       const jx = j % w
       const bx = jx - fx + near
       const by = (j - jx) / w - fy + near
-      return bx < 0 || by < 0 || bx >= side || by >= side ? -1 : by * side + bx
+      return bx >= 0 && by >= 0 && bx < side && by < side && box[by * side + bx] === 1
     }
-    box[inBox(from)] = 1
-    const has = (j: number) => {
-      const at = inBox(j)
-      return at >= 0 && box[at] === 1
-    }
-    const stack = [from]
+    // The part of the square inside the image.
+    const x0 = Math.max(0, fx - near)
+    const x1 = Math.min(w - 1, fx + near)
+    const y0 = Math.max(0, fy - near)
+    const y1 = Math.min(h - 1, fy + near)
+    const stack = [near * side + near]
     const xs: number[] = []
     const ys: number[] = []
     while (stack.length) {
-      const i = stack.pop()!
-      const x = i % w
-      const y = (i - x) / w
+      const cell = stack.pop()!
+      const bx = cell % side
+      const x = fx - near + bx
+      const y = fy - near + (cell - bx) / side
       xs.push(x)
       ys.push(y)
-      around(i, (j) => {
-        if (!alike(labels[j], l)) return
-        const at = inBox(j)
-        if (at < 0 || box[at] || not?.has(j)) return
-        box[at] = 1
-        stack.push(j)
-      })
+      for (let ny = Math.max(y0, y - 1), yTo = Math.min(y1, y + 1); ny <= yTo; ny++)
+        for (let nx = Math.max(x0, x - 1), xTo = Math.min(x1, x + 1); nx <= xTo; nx++) {
+          const at = (ny - fy + near) * side + nx - fx + near
+          const j = ny * w + nx
+          if (box[at] || alikes[labels[j] * K + l] !== 1 || reached[j] === not) continue
+          box[at] = 1
+          stack.push(at)
+        }
     }
     const m = xs.length
     let cx = 0
@@ -472,6 +479,7 @@ export function joinTapers(labels: Int32Array, w: number, h: number, rgba: Array
   // A small piece in a shade like the ink it touches (the palette's second black, on the last stretch of a
   // taper) is that ink: left as its own region, the taper is fitted in two parts that meet askew.
   // Touching corner to corner counts: a point's last pixels step along a slant.
+  const border = new Int32Array(K)
   for (let i = 0; i < n; i++) {
     const l = labels[i]
     if (!rgbs[l]) continue
@@ -479,14 +487,14 @@ export function joinTapers(labels: Int32Array, w: number, h: number, rgba: Array
     if (x > 0 && x < w - 1 && i >= w && i + w < n && labels[i - 1] === l && labels[i + 1] === l && labels[i - w] === l && labels[i + w] === l && labels[i - w - 1] === l && labels[i - w + 1] === l && labels[i + w - 1] === l && labels[i + w + 1] === l) continue
     let meets = false
     const y = (i - x) / w
-    around(i, (j) => {
-      if (meets || !same(labels[j], l)) return
-      const jx = j % w
-      const jy = (j - jx) / w
-      if (labels[j] !== l) meets = true
-      // The same ink, but only across a corner: two regions to everything after this.
-      else if (jx !== x && jy !== y && !same(labels[y * w + jx], l) && !same(labels[jy * w + x], l)) meets = true
-    })
+    for (let jy = Math.max(0, y - 1), yTo = Math.min(h - 1, y + 1); jy <= yTo && !meets; jy++)
+      for (let jx = Math.max(0, x - 1), xTo = Math.min(w - 1, x + 1); jx <= xTo; jx++) {
+        const m = labels[jy * w + jx]
+        if (m !== l) meets = same(m, l)
+        // The same ink, but only across a corner: two regions to everything after this.
+        else if (jx !== x && jy !== y) meets = !same(labels[y * w + jx], l) && !same(labels[jy * w + x], l)
+        if (meets) break
+      }
     if (!meets) continue
     const piece = pieceAt(i, SHADE_AREA * k * k)
     if (!piece) continue
@@ -504,12 +512,25 @@ export function joinTapers(labels: Int32Array, w: number, h: number, rgba: Array
       if (qy > y1) y1 = qy
     }
     if (piece.length > END_WIDE * k * hypot2(x1 - x0 + 1, y1 - y0 + 1)) continue
-    const inside = new Set(piece)
-    // The like ink it borders most.
-    const border = new Map<number, number>()
-    for (const q of piece) around(q, (j) => !inside.has(j) && same(labels[j], l) && border.set(labels[j], (border.get(labels[j]) ?? 0) + 1))
-    if (!border.size) continue
-    const to = [...border].sort((p, q) => q[1] - p[1])[0][0]
+    // The pixels of the piece, whole, are the ones that search reached.
+    const inside = search
+    // The like ink it borders most: of two as much, the first met.
+    const met: number[] = []
+    let from = -1
+    for (const q of piece) {
+      const x = q % w
+      const y = (q - x) / w
+      for (let jy = Math.max(0, y - 1), yTo = Math.min(h - 1, y + 1); jy <= yTo; jy++)
+        for (let jx = Math.max(0, x - 1), xTo = Math.min(w - 1, x + 1); jx <= xTo; jx++) {
+          const j = jy * w + jx
+          if (reached[j] === inside || !same(labels[j], l)) continue
+          if (!border[labels[j]]++) met.push(j)
+        }
+    }
+    if (!met.length) continue
+    for (const j of met) if (from < 0 || border[labels[j]] > border[labels[from]]) from = j
+    const to = labels[from]
+    for (const j of met) border[labels[j]] = 0
     // And it carries on from a thin end of that ink, in line: the taper's own last stretch, not a faint mark
     // lying on a shape of nearly its color (a leaf's vein).
     let px = 0
@@ -517,9 +538,7 @@ export function joinTapers(labels: Int32Array, w: number, h: number, rgba: Array
     for (const q of piece) (px += q % w), (py += Math.floor(q / w))
     px /= piece.length
     py /= piece.length
-    let from = -1
-    for (const q of piece) around(q, (j) => from < 0 && !inside.has(j) && labels[j] === to && (from = j))
-    if (from < 0 || !leaves(endAt(from, to, inside), px, py) || !shapeAt(from, to)) continue
+    if (!leaves(endAt(from, to, inside), px, py) || !shapeAt(from, to)) continue
     if (to !== l) changed = true
     for (const q of piece) labels[q] = to
     changed = link(piece, to) || changed
