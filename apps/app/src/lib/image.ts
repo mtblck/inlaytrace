@@ -65,20 +65,35 @@ export const canTraceFiner = (source: Source, maxEdge: number) => {
   return long >= UPSCALE_BELOW && (long < fineCap(maxEdge) || maxEdge < FINE_EDGE)
 }
 
-export const ACCEPTED = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp', 'image/svg+xml']
+/** What opens. AVIF and HEIC only where the browser itself reads them (HEIC: Safari); TIFF through tiff.ts. */
+const TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp', 'image/svg+xml', 'image/avif', 'image/heic', 'image/heif', 'image/tiff']
+/** The endings of the kinds many systems have no type for: they give the file none. */
+const ENDINGS: Record<string, string> = { svg: 'image/svg+xml', avif: 'image/avif', heic: 'image/heic', heif: 'image/heif', hif: 'image/heif', tif: 'image/tiff', tiff: 'image/tiff' }
+/** For a file input's `accept`: the types, and the newer kinds' endings, for a file dialog that doesn't know their types. */
+export const ACCEPTED = [...TYPES, '.avif', '.heic', '.heif', '.tif', '.tiff']
 
-const isSvg = (file: Blob, name: string) => file.type === 'image/svg+xml' || (!file.type && /\.svg$/i.test(name))
+/** The file with its type, from its name's ending where the system gave none: a saved session keeps its name without one. */
+export function typed(file: Blob, name: string): Blob {
+  const type = file.type || ENDINGS[/\.([^.]+)$/.exec(name)?.[1].toLowerCase() ?? '']
+  return !type || type === file.type ? file : file.slice(0, file.size, type)
+}
 
 /** `outside`: for an SVG, what to do with shapes outside its artboard (asked once it has opened). */
-export async function loadSource(file: Blob, name = 'image', outside?: OutsideChoice): Promise<Source> {
-  if (isSvg(file, name)) return loadSvg(file, name, outside)
-  if (!ACCEPTED.includes(file.type)) {
-    throw new Error(`That file is ${file.type || 'an unknown type'}. Use a PNG, JPG, WebP, GIF, BMP or SVG.`)
+export async function loadSource(given: Blob, name = 'image', outside?: OutsideChoice): Promise<Source> {
+  const file = typed(given, name)
+  const { type } = file
+  if (type === 'image/svg+xml') return loadSvg(file, name, outside)
+  if (!TYPES.includes(type)) {
+    throw new Error(`That file is ${type || 'an unknown type'}. Use a PNG, JPG, WebP, AVIF, HEIC, TIFF, GIF, BMP or SVG.`)
   }
+  if (type === 'image/tiff') return loadTiff(file, name)
   let bitmap: ImageBitmap
   try {
     bitmap = await createImageBitmap(file)
   } catch {
+    if (type === 'image/heic' || type === 'image/heif')
+      throw new Error('This browser can’t open HEIC photos. Open Inlay in Safari, or save the photo as a JPG first (on a Mac: open it in Preview, then File > Export).')
+    if (type === 'image/avif') throw new Error('This browser could not open that AVIF. Try a newer browser, or save the image as a PNG or JPG.')
     throw new Error('That image could not be read. It may be damaged or in an unsupported format.')
   }
   return {
@@ -88,6 +103,16 @@ export async function loadSource(file: Blob, name = 'image', outside?: OutsideCh
     originalHeight: bitmap.height,
     bitmap,
   }
+}
+
+/** A TIFF, read by tiff.ts, and from here on a PNG: the "before" side is an <img>, which most browsers show no TIFF in. */
+async function loadTiff(file: Blob, name: string): Promise<Source> {
+  const { readTiff } = await import('./tiff')
+  const { rgba, width, height } = readTiff(await file.arrayBuffer())
+  const canvas = new OffscreenCanvas(width, height)
+  canvas.getContext('2d')!.putImageData(new ImageData(rgba, width, height), 0, 0)
+  const png = await canvas.convertToBlob({ type: 'image/png' })
+  return { name: baseName(name), url: URL.createObjectURL(png), originalWidth: width, originalHeight: height, bitmap: await createImageBitmap(canvas) }
 }
 
 /**

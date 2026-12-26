@@ -36,8 +36,8 @@ export function Empty(props: { editFirst: boolean; error: string | null; onChoos
             <h2 className="font-display text-[32px] leading-tight text-on-mat-strong sm:text-[42px]">{props.editFirst ? 'Drop an SVG to edit' : 'Drop an image here'}</h2>
             <p className="mx-auto mt-3 max-w-md text-[14.5px] leading-relaxed text-balance text-on-mat">
               {props.editFirst
-                ? 'Or paste one, or choose a file. Its shapes open to edit. A PNG, JPG, WebP, GIF or BMP is traced into shapes first. It never leaves this device: everything runs in your browser.'
-                : 'Or paste one, or choose a file. PNG, JPG, WebP, GIF or BMP to trace, or an SVG to edit; several at once to trace them all. It never leaves this device: everything runs in your browser.'}
+                ? 'Or paste one, or choose a file. Its shapes open to edit. A PNG, JPG, WebP, AVIF, HEIC or TIFF is traced into shapes first. It never leaves this device: everything runs in your browser.'
+                : 'Or paste one, or choose a file. PNG, JPG, WebP, AVIF, HEIC or TIFF to trace, or an SVG to edit; several at once to trace them all. It never leaves this device: everything runs in your browser.'}
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button className="btn btn-primary h-11 px-5 text-[15px]" onClick={props.onChoose}>

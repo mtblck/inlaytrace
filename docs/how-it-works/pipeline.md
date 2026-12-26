@@ -8,8 +8,15 @@ What happens between dropping a file and seeing the trace.
 
 ## 1. Load
 
-The file is decoded in the page (`apps/app/src/lib/image.ts`). PNG, JPG, WebP, GIF and
-BMP all work; transparency is kept. Nothing leaves the browser.
+The file is decoded in the page (`apps/app/src/lib/image.ts`), and nothing leaves the
+browser. Transparency is kept.
+
+| Format | Where it opens |
+| --- | --- |
+| PNG, JPG, WebP, GIF, BMP | Every browser. |
+| AVIF | Every current browser. |
+| TIFF | Every browser: the app reads it itself (`tiff.ts`), the first page of the file. Uncompressed, LZW, ZIP, JPEG, PackBits and fax (scans); gray, palette, RGB and CMYK. |
+| HEIC (iPhone photos) | Safari only. Elsewhere, save it as a JPG first. |
 
 ## 2. Resize for tracing
 

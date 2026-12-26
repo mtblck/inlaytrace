@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Settings } from '../engine/presets'
 import { NO_EDITS, reserveGroups, reserveIds, type Edits } from '../lib/doc'
 import { push, redo, startHistory, undo, type History } from '../lib/history'
-import { loadSource, type Source } from '../lib/image'
+import { loadSource, typed, type Source } from '../lib/image'
 import { isSample } from '../lib/sample'
 import { clearSession, loadSession, newSessionId, saveImage, saveState } from '../lib/session'
 import type { OutsideChoice } from '../lib/svgImport'
@@ -64,12 +64,13 @@ export function useSession({ restoreFirst, onOpened }: { restoreFirst: boolean; 
     const seq = ++openSeq.current
     setError(null)
     try {
-      const next = await loadSource(file, name ?? (file instanceof File ? file.name : 'image'), outside)
+      const called = name ?? (file instanceof File ? file.name : 'image')
+      const next = await loadSource(file, called, outside)
       if (seq !== openSeq.current) {
         URL.revokeObjectURL(next.url)
         return
       }
-      fileRef.current = file
+      fileRef.current = typed(file, called)
       const previous = nameRef.current
       nameRef.current = next.name
       counted.current = !restore && !next.svg && !isSample(next.name)
