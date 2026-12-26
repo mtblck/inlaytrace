@@ -6,8 +6,11 @@ import { decode, decodeImage, toRGBA8, type IFD } from 'utif2'
 
 /** The compressions utif2 reads: none, fax, LZW, JPEG, deflate, PackBits. It passes over any other and leaves the picture black. */
 const COMPRESSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 32773, 32946]
-/** More pixels than browsers will put on a canvas. */
-const MOST_PIXELS = 268_435_456
+/**
+ * The largest TIFF read (an A3 page scanned at 600 dpi is 70 million pixels). Reading one takes several copies of the
+ * picture at once: 2 to 3 GB at this size, measured in Chromium, where a tab may run out at about 4.
+ */
+const MOST_PIXELS = 100_000_000
 
 const tag = (page: IFD, id: number): number | undefined => (page[`t${id}`] as number[] | undefined)?.[0]
 
@@ -22,7 +25,8 @@ export function readTiff(buffer: ArrayBuffer): { rgba: Uint8ClampedArray<ArrayBu
   }
   if (!page) throw new Error('That TIFF could not be read. It may be damaged.')
   if (!COMPRESSIONS.includes(tag(page, 259) ?? 1)) throw new Error('That TIFF is compressed in a way this can’t read. Save it with LZW, ZIP or no compression, or as a PNG.')
-  if (tag(page, 256)! * tag(page, 257)! > MOST_PIXELS) throw new Error('That TIFF is too large to open here. Save a smaller copy.')
+  if (tag(page, 256)! * tag(page, 257)! > MOST_PIXELS)
+    throw new Error(`That TIFF is too large to open here: it is ${tag(page, 256)} × ${tag(page, 257)} px, and the most is ${MOST_PIXELS / 1e6} megapixels. Save a smaller copy.`)
   let px: Uint8Array
   try {
     decodeImage(buffer, page)
@@ -31,7 +35,7 @@ export function readTiff(buffer: ArrayBuffer): { rgba: Uint8ClampedArray<ArrayBu
     throw new Error('That TIFF could not be read. It may be damaged or of a kind this can’t open. A PNG copy will work.')
   }
   const { width, height } = page
-  const rgba = new Uint8ClampedArray(px)
+  const rgba = new Uint8ClampedArray(px.buffer as ArrayBuffer) // The same memory: toRGBA8 made it for this.
   // What a fourth channel of an RGB picture is: 1, transparency the color is already multiplied by; 2, transparency as
   // here; anything else is a channel of its own (a spot color), not transparency.
   const extra = tag(page, 338)
