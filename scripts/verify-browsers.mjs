@@ -107,6 +107,38 @@ async function run(engine) {
     check((await shapes(page)) === before, `a reload brings the work back (${await shapes(page)} shapes)`)
   })
 
+  await step('formats', { viewport: { width: 1440, height: 900 } }, async (page) => {
+    const input = page.locator('input[type=file]')
+    const fixture = (name, mimeType = '') => ({ name, mimeType, buffer: readFileSync(new URL(`./fixtures/formats/${name}`, import.meta.url)) })
+    const refused = page.getByRole('alert')
+    await input.setInputFiles({ name: 'IMG_0001.HEIC', mimeType: 'image/heic', buffer: Buffer.from('not a photo') })
+    await refused.waitFor()
+    check(/HEIC photos.*JPG/.test(await refused.innerText()), 'a HEIC the browser can’t read says what to do')
+    // As a system that knows no TIFF hands it over: by its name alone.
+    await input.setInputFiles(fixture('cmyk-lzw.tif'))
+    await traced(page)
+    const before = await shapes(page)
+    check(before === 3, `a CMYK TIFF opens and traces (${before} shapes)`)
+    await page.waitForTimeout(1500)
+    await page.reload()
+    await page.locator('svg[aria-label="Traced SVG"] path').first().waitFor({ state: 'attached', timeout: 20_000 }).catch(() => {})
+    check((await shapes(page)) === before, 'and a reload brings it back')
+  })
+
+  await step('avif', { viewport: { width: 1440, height: 900 } }, async (page) => {
+    const avif = readFileSync(new URL('./fixtures/formats/art.avif', import.meta.url))
+    const reads = await page.evaluate((b) => createImageBitmap(new Blob([Uint8Array.from(b)], { type: 'image/avif' })).then(() => true, () => false), [...avif])
+    await page.locator('input[type=file]').setInputFiles({ name: 'art.avif', mimeType: 'image/avif', buffer: avif })
+    if (reads) {
+      await traced(page)
+      check((await shapes(page)) === 3, `an AVIF opens and traces (${await shapes(page)} shapes)`)
+    } else {
+      // Playwright's WebKit is built without some of Safari's decoders.
+      await page.getByRole('alert').waitFor()
+      check(/AVIF/.test(await page.getByRole('alert').innerText()), 'an AVIF this browser can’t read says so')
+    }
+  })
+
   // `isMobile` (the viewport tag, a phone's zoom) isn't in Playwright's Firefox.
   await step('phone', { viewport: { width: 390, height: 844 }, hasTouch: true, ...(engine === 'firefox' ? {} : { isMobile: true }) }, async (page) => {
     await page.getByRole('button', { name: 'Try a sample' }).tap()
