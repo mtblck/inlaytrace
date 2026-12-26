@@ -142,6 +142,9 @@ function sharper(seen: Float64Array, W: number, H: number, by: number): Float64A
 }
 
 let sums = new Float64Array(0)
+const roomFor = (n: number) => {
+  if (sums.length < n) sums = new Float64Array(n)
+}
 /** Adds one side of a polygon to the running sums of a window's rows (row stride W + 2), `by` times. */
 function side(acc: Float64Array, a: Pt, b: Pt, by: number, x0: number, y0: number, W: number, H: number) {
   if (a.y === b.y) return
@@ -191,7 +194,7 @@ function side(acc: Float64Array, a: Pt, b: Pt, by: number, x0: number, y0: numbe
 /** The share of each pixel of a window that a closed polygon covers, exactly; negative for one turning the other way. */
 export function cover(poly: Pt[], x0: number, y0: number, W: number, H: number, into = new Float64Array(W * H)): Float64Array {
   const R = W + 2
-  if (sums.length < R * H) sums = new Float64Array(R * H)
+  roomFor(R * H)
   sums.fill(0, 0, R * H)
   for (let k = 0; k < poly.length; k++) side(sums, poly[k], poly[(k + 1) % poly.length], 1, x0, y0, W, H)
   for (let j = 0; j < H; j++) {
@@ -218,6 +221,7 @@ export function change(from: Pt[], to: Pt[], s: Shares, by: number, into: Float6
   const r1 = Math.min(H, Math.ceil(hi - y0))
   if (!(r0 < r1)) return [0, 0]
   const R = W + 2
+  roomFor(R * H)
   sums.fill(0, r0 * R, r1 * R)
   for (let k = 0; k < n; k++) {
     const l = (k + 1) % n
