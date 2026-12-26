@@ -36,6 +36,7 @@ export function splitNecks(labels: Int32Array, rgba: ArrayLike<number>, w: numbe
   const { comp, compArea } = pieces.get()
   // Each region is looked at once, from its first pixel: the regions are numbered in that order.
   let next = 0
+  const listed = new Uint8Array(n)
   const owner = new Int32Array(n).fill(-1)
   const rgb = colors.map((c, l) => (c && drawn[l] ? hexToRgb(c) : null))
   let changed = false
@@ -51,12 +52,12 @@ export function splitNecks(labels: Int32Array, rgba: ArrayLike<number>, w: numbe
     if (!own || len > NECK_MOST || len < 2 * NECK_LOBE) continue
     // Its pixels, spreading out from the first.
     const region = [start]
-    const listed = new Set(region)
+    listed[start] = 1
     for (let q = 0; q < region.length; q++)
       for (const d of STEPS) {
         const j = region[q] + d
-        if (inside(region[q], d) && comp[j] === id && !listed.has(j)) {
-          listed.add(j)
+        if (inside(region[q], d) && comp[j] === id && !listed[j]) {
+          listed[j] = 1
           region.push(j)
         }
       }

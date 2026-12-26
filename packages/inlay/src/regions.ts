@@ -25,6 +25,15 @@ export function pixelsOf(labels: Int32Array, nl: number) {
   return of
 }
 
+/** The pixels of `ink`, in order. */
+export function pixelsIn(ink: Uint8Array): Int32Array {
+  let m = 0
+  for (let i = 0; i < ink.length; i++) m += ink[i]
+  const out = new Int32Array(m)
+  for (let i = 0, q = 0; q < m; i++) if (ink[i]) out[q++] = i
+  return out
+}
+
 /**
  * 4-connected components of equal labels, numbered by their first pixels in raster order.
  * `keep` decides which labels count as regions; the rest are VOID.
@@ -238,7 +247,7 @@ export function chamfer(comp: Int32Array, w: number, h: number, sign: 1 | -1, in
   // In from the edge: the least of each neighbour plus the step. Out from the
   // starts: the most of each neighbour less it, which is the same negated.
   const s = sign
-  for (let i = 0; i < n; i++) d[i] *= s
+  if (s < 0) for (let i = 0; i < n; i++) d[i] = -d[i]
   for (let y = 1; y < h - 1; y++)
     for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) {
       const c = comp[i]
@@ -261,6 +270,6 @@ export function chamfer(comp: Int32Array, w: number, h: number, sign: 1 | -1, in
       if (comp[i + w - 1] === c && d[i + w - 1] + 4 < v) v = d[i + w - 1] + 4
       d[i] = v
     }
-  for (let i = 0; i < n; i++) d[i] *= s
+  if (s < 0) for (let i = 0; i < n; i++) d[i] = -d[i]
   return d
 }

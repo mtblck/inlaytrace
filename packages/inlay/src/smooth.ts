@@ -51,10 +51,12 @@ export function* smoothSteps(rgba: ArrayLike<number>, width: number, height: num
         dys.push(dy)
         ws.push(Math.exp(-(dx * dx + dy * dy) / (2 * SIGMA_SPACE ** 2)))
       }
-  const offsets = Int32Array.from(dxs, (dx, k) => (dys[k] * width + dx) * 4)
-  const spatial = Float32Array.from(ws)
+  const offsets = Int32Array.from(dxs, (dx, k) => dys[k] * width + dx)
+  // Rounded to 32 bits (as they were first stored), and held as 64: the sums are in 64, and converting every tap costs.
+  const spatial = Float64Array.from(ws, Math.fround)
   // Indexed by squared RGB distance.
-  const near = Float32Array.from({ length: 3 * 255 * 255 + 1 }, (_, d2) => Math.exp(-d2 / (2 * strength ** 2)))
+  const near = new Float64Array(3 * 255 * 255 + 1)
+  for (let d2 = 0; d2 < near.length; d2++) near[d2] = Math.fround(Math.exp(-d2 / (2 * strength ** 2)))
   let src = Uint8ClampedArray.from(rgba)
   // Kept pixels are made transparent while smoothing, so they are skipped, then put back.
   const kept: number[] = []
@@ -111,8 +113,10 @@ function flatWindows(src: Uint8ClampedArray, width: number, height: number): Uin
 }
 
 /** One row of a pass of `smoothShading`: from `src` into `out`. */
-function smoothRow(src: Uint8ClampedArray, out: Uint8ClampedArray, y: number, width: number, height: number, dxs: number[], dys: number[], offsets: Int32Array, spatial: Float32Array, near: Float32Array, cls: Uint8Array, flat: Uint8Array, opaque: boolean) {
+function smoothRow(src: Uint8ClampedArray, out: Uint8ClampedArray, y: number, width: number, height: number, dxs: number[], dys: number[], offsets: Int32Array, spatial: Float64Array, near: Float64Array, cls: Uint8Array, flat: Uint8Array, opaque: boolean) {
   const n = spatial.length
+  // Whole pixels, for the common case below: one read each, not three (red is the low byte, as in every browser's canvas).
+  const px = new Int32Array(src.buffer, src.byteOffset, src.length >> 2)
   for (let x = 0; x < width; x++) {
     const i = (y * width + x) * 4
     // Averaged with its own color only, a pixel stays as it is.
@@ -130,15 +134,17 @@ function smoothRow(src: Uint8ClampedArray, out: Uint8ClampedArray, y: number, wi
     let sw = 0
     // Most pixels: the whole window inside, opaque and away from any thin line. The same sums, with nothing to test.
     if (inside && opaque && !c) {
+      const p = i >> 2
+      // Whole-number sums, said so (`| 0`, `imul`): the engine then checks none of them for overflow, a tenth of the time.
       for (let k = 0; k < n; k++) {
-        const j = i + offsets[k]
-        const jr = src[j]
-        const jg = src[j + 1]
-        const jb = src[j + 2]
-        const dr = jr - r
-        const dg = jg - g
-        const db = jb - b
-        const w = spatial[k] * near[dr * dr + dg * dg + db * db]
+        const v = px[p + offsets[k]]
+        const jr = v & 255
+        const jg = (v >> 8) & 255
+        const jb = (v >> 16) & 255
+        const dr = (jr - r) | 0
+        const dg = (jg - g) | 0
+        const db = (jb - b) | 0
+        const w = spatial[k] * near[(Math.imul(dr, dr) + Math.imul(dg, dg) + Math.imul(db, db)) | 0]
         sr += w * jr
         sg += w * jg
         sb += w * jb
@@ -155,7 +161,7 @@ function smoothRow(src: Uint8ClampedArray, out: Uint8ClampedArray, y: number, wi
         const ny = y + dys[k]
         if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue
       }
-      const j = i + offsets[k]
+      const j = i + offsets[k] * 4
       if (src[j + 3] < 128) continue
       if (c && cls[j >> 2]! >> 1 !== c >> 1) continue
       const dr = src[j] - r
@@ -360,9 +366,13 @@ function ridgeRow(rgba: ArrayLike<number>, lum: Float32Array, line: Uint8Array, 
       let bLo = 256
       for (let s = near; s <= far; s++) {
         const a = lum[p + s * step]!
-        const b = lum[p - s * step]!
         if (a > aHi) aHi = a
         if (a < aLo) aLo = a
+      }
+      // Too like one side to stand out from both: most pixels, most ways across.
+      if (aHi - v < RIDGE_MIN && v - aLo < RIDGE_MIN) continue
+      for (let s = near; s <= far; s++) {
+        const b = lum[p - s * step]!
         if (b > bHi) bHi = b
         if (b < bLo) bLo = b
       }

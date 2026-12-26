@@ -6,7 +6,7 @@ import { regionWidths, skeletonStrokes } from './skeleton'
 import { closeGaps } from './gaps'
 import { hypot2, hypot3 } from './hypot'
 import { type InlayPath } from './inlay'
-import { components, RegionMap, thinParts, VOID } from './regions'
+import { components, pixelsIn, RegionMap, thinParts, VOID } from './regions'
 
 /** A part of a region is thin enough to be a line up to this wide (px), times `scale`. */
 const LINE_WIDEST = 8
@@ -393,8 +393,10 @@ export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: numb
         const v = lm[i]
         for (let a = 0; a < 4; a++) {
           const d = across[a]
-          if (v - Math.max(lm[i - 2 * d], lm[i + 2 * d]) >= HAIR_RIDGE && v >= lm[i - d] && v >= lm[i + d]) ridge[i] = 1
-          if (Math.min(lm[i - 2 * d], lm[i + 2 * d]) - v >= HAIR_RIDGE && v <= lm[i - d] && v <= lm[i + d]) furrow[i] = 1
+          const off = v - lm[i - 2 * d]
+          if (off >= HAIR_RIDGE) {
+            if (v - lm[i + 2 * d] >= HAIR_RIDGE && v >= lm[i - d] && v >= lm[i + d]) ridge[i] = 1
+          } else if (off <= -HAIR_RIDGE && lm[i + 2 * d] - v >= HAIR_RIDGE && v <= lm[i - d] && v <= lm[i + d]) furrow[i] = 1
         }
       }
   }
@@ -866,15 +868,6 @@ export function hairlinesOf(rgba: ArrayLike<number>, labels: Int32Array, w: numb
     }
     for (const { width, fill, subs } of byWidth.values()) out.push({ d: serializePath(subs), fill, stroke: width })
   }
-  return out
-}
-
-/** The pixels of `ink`, in order. */
-function pixelsIn(ink: Uint8Array): Int32Array {
-  let m = 0
-  for (let i = 0; i < ink.length; i++) m += ink[i]
-  const out = new Int32Array(m)
-  for (let i = 0, q = 0; q < m; i++) if (ink[i]) out[q++] = i
   return out
 }
 

@@ -7,7 +7,7 @@ import { oklabInto, type Rgb } from './palette'
 import { hypot2, hypot3 } from './hypot'
 import { findRoot } from './bulk'
 import { finish, rows, spans, type Pauses } from './pause'
-import { RegionMap, VOID, type Regions } from './regions'
+import { pixelsIn, RegionMap, VOID, type Regions } from './regions'
 
 // ---- 2. Spurs and specks ------------------------------------------------------------
 
@@ -580,39 +580,38 @@ function joinSpeckDiagonals(labels: Int32Array, w: number, h: number, rgba: Arra
     // The pixels beside a thin piece: only they can lie between two of them.
     const beside = new Uint8Array(w * h)
     for (let i = 0; i < w * h; i++) if (thin[again.comp[i]]) for (let k = 0; k < 8; k++) beside[i + offsets[k]] = 1
-    for (let y = 1; y < h - 1; y++)
-      for (let x = 1; x < w - 1; x++) {
-        const c = y * w + x
-        if (!beside[c]) continue
-        const own = labels[c]
-        // Nothing but its own color around it: most pixels.
-        if (labels[c - 1] === own && labels[c + 1] === own && labels[c - w] === own && labels[c + w] === own && labels[c - w - 1] === own && labels[c - w + 1] === own && labels[c + w - 1] === own && labels[c + w + 1] === own) continue
-        for (let n = 0; n < 8; n++) {
-          const p = c + NEIGHBOURS[n][1] * w + NEIGHBOURS[n][0]
-          const a = labels[p]
-          if (a === own || !drawn[a] || midTone[a] || !thin[again.comp[p]]) continue
-          let other = -1
-          for (let m = n + 1; m < 8 && other < 0; m++) {
-            const q = c + NEIGHBOURS[m][1] * w + NEIGHBOURS[m][0]
-            if (labels[q] !== a || again.comp[q] === again.comp[p] || !thin[again.comp[q]]) continue
-            if (Math.abs((p % w) - (q % w)) <= 1 && Math.abs(((p / w) | 0) - ((q / w) | 0)) <= 1) continue
-            other = q
-          }
-          if (other < 0) continue
-          // Nearer the line than its own label, or labeled a blend of the line's color and one beside it (a thin
-          // outline color of the palette, which a dark line's soft edge also is).
-          const ofLine = (l: number) => l !== a && l !== own && blend(own, a, l)
-          if (dist(c, a) >= dist(c, own) * GAP_NEARER && !NEIGHBOURS.some(([dx, dy]) => ofLine(labels[c + dy * w + dx]))) continue
-          if (NEIGHBOURS.some(([dx, dy]) => {
-            const l = labels[c + dy * w + dx]
-            return l !== a && l !== own && blend(a, own, l)
-          }))
-            continue
-          undo.push(c, labels[c])
-          labels[c] = a
-          break
+    for (const c of pixelsIn(beside)) {
+      const x = c % w
+      if (x === 0 || x === w - 1 || c < w || c >= w * (h - 1)) continue
+      const own = labels[c]
+      // Nothing but its own color around it: most pixels.
+      if (labels[c - 1] === own && labels[c + 1] === own && labels[c - w] === own && labels[c + w] === own && labels[c - w - 1] === own && labels[c - w + 1] === own && labels[c + w - 1] === own && labels[c + w + 1] === own) continue
+      for (let n = 0; n < 8; n++) {
+        const p = c + NEIGHBOURS[n][1] * w + NEIGHBOURS[n][0]
+        const a = labels[p]
+        if (a === own || !drawn[a] || midTone[a] || !thin[again.comp[p]]) continue
+        let other = -1
+        for (let m = n + 1; m < 8 && other < 0; m++) {
+          const q = c + NEIGHBOURS[m][1] * w + NEIGHBOURS[m][0]
+          if (labels[q] !== a || again.comp[q] === again.comp[p] || !thin[again.comp[q]]) continue
+          if (Math.abs((p % w) - (q % w)) <= 1 && Math.abs(((p / w) | 0) - ((q / w) | 0)) <= 1) continue
+          other = q
         }
+        if (other < 0) continue
+        // Nearer the line than its own label, or labeled a blend of the line's color and one beside it (a thin
+        // outline color of the palette, which a dark line's soft edge also is).
+        const ofLine = (l: number) => l !== a && l !== own && blend(own, a, l)
+        if (dist(c, a) >= dist(c, own) * GAP_NEARER && !NEIGHBOURS.some(([dx, dy]) => ofLine(labels[c + dy * w + dx]))) continue
+        if (NEIGHBOURS.some(([dx, dy]) => {
+          const l = labels[c + dy * w + dx]
+          return l !== a && l !== own && blend(a, own, l)
+        }))
+          continue
+        undo.push(c, labels[c])
+        labels[c] = a
+        break
       }
+    }
     // A stretch of the line fainter than the rest, labeled a blend of its color and one beside it (in a JPEG a dark
     // rim fades to the palette's thin-outline color for a few pixels): a speck of that blend between two pieces of
     // the line, which don't touch, takes the line's color whole.

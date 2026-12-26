@@ -3079,9 +3079,32 @@ nothing to test for the pixels away from the border, transparency and thin
 lines. `oklabInto` remembers the colors it converted last. The rest is pixels
 inside a fill skipped early, and no arrays made per pixel.
 
-It is still 10 to 25% over 0.19.0. That is the new passes' own work (hairlines,
-tapers, necks, seams, faded ends), which the traces are better for; what each
-earns is a question for switching them off one at a time (#451).
+That left it 10 to 25% over 0.19.0: the new passes' own work (hairlines,
+tapers, necks, seams, faded ends), which the traces are better for (#451 found
+none to remove).
+
+A second round (#439) took that back, mostly from work both versions do, and
+the SVGs are again byte for byte the same (441 traces: the held-out images in
+every preset). Against 0.19.0 on `speed-check`'s images (fastest of three runs,
+ms):
+
+| Image | 0.19.0 | Now |
+| --- | --- | --- |
+| Truck, JPEG, Logo | 3,336 | 3,376 |
+| Truck, JPEG, Illustration | 3,935 | 3,919 |
+| Painted, JPEG, Illustration | 1,916 | 1,479 |
+| Emblem, JPEG, Logo | 1,280 | 559 |
+
+The noise smoothing is the largest single cost, about a quarter of the truck's
+time, and its inner loop is a fifth faster: a pixel is read once as a whole
+number instead of three times as bytes, its weights are kept in 64 bits (32-bit
+ones were widened at every tap), and the sums say they are whole numbers, so
+the engine doesn't check them for overflow. The search for thin lines leaves a
+direction once one side rules it out. A curve fit works out each point's cubes
+once for its three uses. The rest is sets, strings and closures made per pixel
+or per color, now plain arrays and numbers (`joinTapers`, `splitNecks`, the
+palette's `weigh`).
+
 `scripts/speed-check.mjs` now times every pull request that touches the tracer.
 
 Tried and dropped: skipping, in the second and third smoothing pass, windows
