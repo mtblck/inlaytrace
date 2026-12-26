@@ -24,7 +24,8 @@
     "score:photos": "node scripts/score-photos.mjs",
     "score:heldout": "node scripts/score-heldout.mjs",
     "score:bench": "node scripts/score-bench.mjs",
-    "score:detail": "node scripts/score-detail.mjs"
+    "score:detail": "node scripts/score-detail.mjs",
+    "score:shapes": "node scripts/score-shapes.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "3.1.0",

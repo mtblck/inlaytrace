@@ -250,6 +250,15 @@ differently. Two flaws Matt saw (a bump at a snow cap's tip, hooked stroke
 ends) didn't show in our browser until the sample was traced at JPEG qualities
 from 0.6 to 0.92. Sweeping quality is now part of checking a fitter change.
 
+## `npm run score:shapes`: small shapes
+
+Eleven shapes, from dots and squares to stars and plus signs, 6 to 40 px across,
+each at four places between the pixels, traced from a PNG and from JPEGs at
+quality 90 and 72. The number is how far the traced edge is from the true one on
+average, in pixels. A tenth is hard to see; half a pixel is a star with no points.
+`--scale 2` enlarges the drawing first, as Fine detail does, and `--scale 4` as the
+app does a small image (both need Chromium: `CHROME_PATH`).
+
 ## `npm run score:detail`: fine detail
 
 `score` and `score:bench` barely move when fine detail is lost: thin structures

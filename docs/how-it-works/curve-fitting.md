@@ -81,6 +81,18 @@ as a window, so a 10 px dot keeps its size.
 
 Curves that came out flat are written as lines.
 
+## 4. Draw the small marks
+
+A star or a plus sign 10 px across is all corners, closer together than the
+fitter can measure, so its pixel outline alone gave a blob. Its pixels say more:
+one between two flat colors is a measurement, the share of it that the shape
+covers. So for a closed outline up to 180 px long whose curves miss those shares,
+Inlay draws the simplest shapes that could have made them (circles, ellipses,
+polygons, stars, and the curves themselves), moves each until its coverage is as
+close to the image's as it gets, and keeps the closest. A simpler shape wins a
+near tie. In a picture enlarged before tracing, the shares are read over blocks
+the size of its own pixels.
+
 ## What it was measured against
 
 Each rule above fixed a measured failure: wobbly slopes and rounded peaks

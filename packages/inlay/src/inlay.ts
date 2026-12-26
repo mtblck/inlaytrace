@@ -35,8 +35,8 @@
  * each step lives in its own module: labels.ts (1); settle.ts, specks.ts,
  * recolor.ts and veins.ts, the clean-up passes (2), run in the order
  * passes.ts declares, on regions.ts; chains.ts
- * (3); subpixel.ts, junctions.ts and fitting.ts (4); assembly.ts (5); and
- * svg.ts, the SVG document. strokes.ts draws Outline art's lines. Everything
+ * (3); subpixel.ts, junctions.ts, fitting.ts and, for small marks, drawn.ts (4);
+ * assembly.ts (5); and svg.ts, the SVG document. strokes.ts draws Outline art's lines. Everything
  * the package and its tests import from here is still exported here.
  */
 import { type FitOptions } from './fit'

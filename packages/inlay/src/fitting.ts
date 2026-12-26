@@ -2,6 +2,7 @@
  * Fitting (steps 3 and 4 of inlay.ts): the chains between the final regions, their points read between pixels,
  * their junctions moved, each chain fitted once, and chains that cross fitted again until none do.
  */
+import { drawnMark } from './drawn'
 import { fitChain, type Cubic, type FitOptions } from './fit'
 import { crossingSteps, Crossings, splice } from './uncross'
 import { hexToRgb, type Rgb } from './palette'
@@ -430,7 +431,10 @@ export function* fitSteps({ rgba, w, h, o, labels, colors, comp, compLabel, comp
     if (thinOf.size && thinEdge(c, thinOf)) return fitChain(c.pts, c.closed, { ...o, ...hand, tolerance: Math.min(o.tolerance, THIN_FIT), shapes: false }, fine)
     if (slimEdge(c)) return fitChain(coarse.has(k) ? fine! : c.pts, c.closed, { ...o, ...hand, tolerance: Math.min(o.tolerance, THIN_FIT), shapes: false }, coarse.has(k) ? undefined : fine)
     if (band.has(k)) return fitChain(c.pts, c.closed, { ...o, ...hand, tolerance: Math.min(o.tolerance, BAND_FIT), shapes: false, lossy: true, tips }, fine)
-    return fitChain(coarse.has(k) ? fine! : c.pts, c.closed, read[k] && !exact ? { ...o, ...hand, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT), lossy, tips } : { ...o, ...hand, lossy, tips }, coarse.has(k) ? undefined : fine)
+    const fitted = fitChain(coarse.has(k) ? fine! : c.pts, c.closed, read[k] && !exact ? { ...o, ...hand, tolerance: o.tolerance * (ink ? INK_FIT : LOSSY_FIT), lossy, tips } : { ...o, ...hand, lossy, tips }, coarse.has(k) ? undefined : fine)
+    // A small mark is drawn from its pixels where its outline says too little of it.
+    const mark = c.closed && rgbOf && !ink && !brushed && o.cornerAngle < 180 && flatSides(c) ? drawnMark(c, fitted, comp, w, h, rgba, rgbOf, { lossy, exact: !!o.shapes, cornerAngle: o.cornerAngle, scale: o.scale }) : null
+    return mark ? turned(mark, c.pts) : fitted
   }
   const fits: Cubic[][] = []
   for (let k = 0; k < chains.length; k++) {
