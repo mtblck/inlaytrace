@@ -111,6 +111,8 @@ export default defineConfig({
   worker: { format: 'es' },
   test: {
     environment: 'jsdom',
+    // Some trace or match a whole picture: 3.4 s on a usual CI runner, over the default 5 on a slow one.
+    testTimeout: 30_000,
     // Inline peepless so vi.resetModules() gives each test a fresh one: it starts only once per load.
     server: { deps: { inline: ['peepless'] } },
   },
