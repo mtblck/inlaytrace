@@ -11,7 +11,7 @@ import type { Source } from '../lib/image'
 const store = vi.hoisted(() => ({ loadSession: vi.fn(), saveImage: vi.fn(async () => true), saveState: vi.fn(async () => true), clearSession: vi.fn(async () => true) }))
 vi.mock('../lib/session', () => ({ ...store, newSessionId: () => 'new-id' }))
 const load = vi.hoisted(() => vi.fn())
-vi.mock('../lib/image', () => ({ loadSource: load }))
+vi.mock('../lib/image', async (original) => ({ typed: (await original<typeof import('../lib/image')>()).typed, loadSource: load }))
 vi.mock('../lib/track', () => ({ track: vi.fn() }))
 
 const { useSavedSession, useSession } = await import('./useSession')
