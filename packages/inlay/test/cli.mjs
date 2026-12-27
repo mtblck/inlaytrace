@@ -206,6 +206,18 @@ try {
   }
   r = run(join(dir, 'missing.png'))
   assert.equal(r.status, 1, 'a file that is not there is a failed file, not a usage error')
+  // One image that fails still gets its report, in a folder made for it (audit).
+  const lone = join(dir, 'reports', 'new', 'lone.json')
+  r = run(join(dir, 'missing.png'), '--report', lone)
+  assert.equal(r.status, 1, r.stderr)
+  const loneJson = JSON.parse(readFileSync(lone, 'utf8'))
+  assert.equal(loneJson.files[0].status, 'failed')
+  assert.match(loneJson.files[0].reason, /can't read/)
+  assert.deepEqual([loneJson.totals.failed, loneJson.totals.traced], [1, 0])
+  // An option that can't mean anything fails rather than tracing an empty drawing.
+  r = run(join(src, 'logo.png'), '--colors', '0')
+  assert.equal(r.status, 1, 'colors 0 fails')
+  assert.match(r.stderr, /`colors` must be a whole number from 1/)
   console.log('  cli ok: usage errors exit 2')
 } finally {
   rmSync(dir, { recursive: true, force: true })

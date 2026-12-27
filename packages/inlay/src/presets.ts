@@ -9,7 +9,7 @@
 import { centerline } from './centerline'
 import { run, toSvg, traceSteps, type InlayOptions, type InlayResult, type TraceStep } from './inlay'
 import { lineInks } from './lineInks'
-import { exactPaletteSteps, normalizeHex, oklab, peakPaletteSteps, quantizePaletteSteps } from './palette'
+import { exactPaletteSteps, oklab, peakPaletteSteps, quantizePaletteSteps } from './palette'
 import { deblurSteps } from './deblur'
 import { boostLines, smoothSteps, SIGMA_COLOR } from './smooth'
 import { drive, within, type AbortSignalLike, type Pauses } from './pause'
@@ -17,6 +17,7 @@ import { noiseLevel } from './noise'
 import { shadeLevel } from './shade'
 import { lineInk } from './lines'
 import { stage } from './stages'
+import { checkColors, checkImage, checkNumbers, checkScale, checkSize } from './checks'
 
 export type PresetName = 'logo' | 'illustration' | 'outline' | 'lineart' | 'centerline' | 'poster' | 'pixel'
 
@@ -185,6 +186,7 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   const { width, height } = image
   checkSize(width, height, image.data.length)
   checkScale(options.scale)
+  checkNumbers(options)
   const o = { ...p, ...defined(options), ...settled(p, options) }
   if (p.kind === 'color') Object.assign(o, checkColors(o))
   const fit = { speckle: o.speckle ?? 0, tolerance: o.tolerance ?? 1, cornerAngle: o.cornerAngle ?? 45, ...(o.smoothing !== undefined ? { smoothing: o.smoothing } : {}) }
@@ -411,31 +413,6 @@ function toGray(px: ArrayLike<number>): Uint8ClampedArray {
   return out
 }
 
-/** Throws unless `width` and `height` are whole numbers of at least 1 and `length` bytes hold that many RGBA pixels. */
-function checkSize(width: number, height: number, length: number) {
-  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) throw new Error(`The image's width and height must be whole numbers of at least 1, not ${width} × ${height}.`)
-  if (length < width * height * 4) {
-    const rgb = length === width * height * 3 ? ' It looks like RGB without alpha: with sharp, call `.ensureAlpha()` before `.raw()`.' : ''
-    throw new Error(`The image needs ${width} × ${height} × 4 bytes of RGBA, and has ${length}.${rgb}`)
-  }
-}
-
-/** Throws unless `scale` is left out or a finite number above 0 (NaN would switch the clean-up off without a word). */
-function checkScale(scale: number | undefined) {
-  if (scale !== undefined && !(Number.isFinite(scale) && scale > 0)) throw new Error(`\`scale\` must be a number above 0, not ${scale}.`)
-}
-
-/** A palette and a merge map with every color checked (hex, '#rrggbb' or '#rgb') and written as lower-case '#rrggbb'. Throws a clear Error for one that isn't. */
-function checkColors<T extends { palette?: string[]; merge?: Record<string, string> }>(o: T): Pick<T, 'palette' | 'merge'> {
-  const out: Pick<T, 'palette' | 'merge'> = {} as T
-  if (o.palette) {
-    if (!Array.isArray(o.palette)) throw new Error('`palette` must be an array of hex colors.')
-    out.palette = o.palette.map(normalizeHex)
-  }
-  if (o.merge) out.merge = Object.fromEntries(Object.entries(o.merge).map(([from, to]) => [normalizeHex(from), normalizeHex(to)]))
-  return out
-}
-
 /**
  * Options removed in 0.18, each with what to use instead. Given, they throw rather than being ignored,
  * which would trace something other than what was asked for without a word.
@@ -456,12 +433,6 @@ function settled(p: PresetDefaults, o: TraceOptions): { shapes: ShapeMode } {
   if (typeof shapes === 'boolean') throw new Error(`\`shapes: ${shapes}\` was removed in 0.18: use \`exactShapes: ${shapes}\`. \`shapes\` is now one of ${SHAPE_MODES.map((m) => `'${m}'`).join(', ')}.`)
   if (shapes !== undefined && !SHAPE_MODES.includes(shapes as ShapeMode)) throw new Error(`\`shapes\` must be one of ${SHAPE_MODES.map((m) => `'${m}'`).join(', ')}, not ${JSON.stringify(shapes)}.`)
   return { shapes: (shapes as ShapeMode | undefined) ?? p.shapes ?? 'cutout' }
-}
-
-/** Throws unless `image` is an object with array-like `data` (ImageData, or `{ data, width, height }`). */
-function checkImage(image: ImageLike) {
-  if (!image || typeof image !== 'object' || !image.data || typeof image.data.length !== 'number')
-    throw new Error('The image must be ImageData, or { data, width, height } with `data` its RGBA bytes (a Uint8ClampedArray, Uint8Array, Buffer or array).')
 }
 
 /** The options given, without the ones explicitly undefined (which would hide a preset's default). */

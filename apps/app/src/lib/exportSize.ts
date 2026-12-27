@@ -6,6 +6,8 @@ export const UNITS: Unit[] = ['px', 'mm', 'in', 'pt']
 const PT: Record<Unit, number> = { px: 0.75, mm: 72 / 25.4, in: 72, pt: 1 }
 export const toPt = (v: number, u: Unit) => v * PT[u]
 export const convert = (v: number, from: Unit, to: Unit) => (v * PT[from]) / PT[to]
+/** A size to two decimals, as the size fields show it. */
+export const round = (n: number) => Math.round(n * 100) / 100
 
 export type ExportSize = { width: number; height: number; unit: Unit }
 

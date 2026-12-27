@@ -430,12 +430,9 @@ const FAINT_SHARE = 0.5
  * Unlike `shadings`, a boundary is faint only when its step is a small share
  * of the colours' difference itself: a pale fill on white is as close in
  * colour, and its edge steps by about the whole difference.
+ *
+ * Pauses every row while it reads the boundaries (see pause.ts).
  */
-export function faintShades(rgba: ArrayLike<number>, w: number, h: number, comp: Int32Array, regions: number, labelOf: (id: number) => number, rgbs: (Rgb | null)[], areaOf: (id: number) => number, skip: (id: number) => boolean): Int32Array {
-  return finish(faintShadeSteps(rgba, w, h, comp, regions, labelOf, rgbs, areaOf, skip))
-}
-
-/** `faintShades` as steps, pausing every row while it reads the boundaries (see pause.ts). */
 export function* faintShadeSteps(rgba: ArrayLike<number>, w: number, h: number, comp: Int32Array, regions: number, labelOf: (id: number) => number, rgbs: (Rgb | null)[], areaOf: (id: number) => number, skip: (id: number) => boolean): Pauses<Int32Array> {
   const into = new Int32Array(regions).fill(-1)
   const labs = rgbs.map((c) => (c ? oklab(c) : null))

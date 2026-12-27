@@ -1,16 +1,16 @@
 /** The tool rail down the canvas's left edge: each mode has its own tools, and a swatch of the color in hand under them. */
 import { useRef } from 'react'
-import { CLEAN_TOOLS, EDIT_TOOLS, ToolRail, VIEW_TOOLS } from '../Workspace'
+import { CLEAN_TOOLS, ToolRail, VIEW_TOOLS } from '../Workspace'
 import { FillSwatch } from '../Studio'
 import type { Workspace } from '../../state/useWorkspace'
 
 export function ModeRail(w: Workspace) {
-  const { chooseCleanTool, lineCount, lineTrace, chooseTool, chooseViewTool, settings, tool, workMode, viewTool, cleanTool, brush, setBrush, selectedShown, styleSelection, fillColour, setFillColour } = w
+  const { chooseCleanTool, editTools, chooseTool, chooseViewTool, settings, tool, workMode, viewTool, cleanTool, brush, setBrush, selectedShown, styleSelection, fillColour, setFillColour } = w
   const swatchSeq = useRef(0)
   const swatchFill = selectedShown.length ? (selectedShown.every((s) => s.fill === selectedShown[0].fill) ? selectedShown[0].fill : null) : fillColour
   const rail = (
     <ToolRail
-      tools={EDIT_TOOLS(lineCount, lineTrace)}
+      tools={editTools}
       tool={tool}
       onTool={chooseTool}
       swatch={(slim) => (

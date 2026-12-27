@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { canTraceFiner, cannotOpen, fileTitle, loadSource, traceScale, typed, type Source } from './image'
 
 describe('traceScale', () => {
@@ -89,5 +89,17 @@ describe('loadSource', () => {
   })
   it('says what to do with a HEIC the browser can’t read', async () => {
     await expect(loadSource(new Blob(['x']), 'IMG_0001.HEIC')).rejects.toThrow(/Safari.*JPG/)
+  })
+  it('says a PNG or JPEG the browser can’t decode may be damaged', async () => {
+    const refuse = vi.fn(() => Promise.reject(new DOMException('The source image could not be decoded.', 'InvalidStateError')))
+    vi.stubGlobal('createImageBitmap', refuse)
+    try {
+      for (const [type, name] of [['image/png', 'cut-short.png'], ['image/jpeg', 'scrambled.jpg']]) {
+        await expect(loadSource(new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type }), name)).rejects.toThrow('That image could not be read. It may be damaged or in an unsupported format.')
+      }
+      expect(refuse).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

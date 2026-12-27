@@ -549,3 +549,55 @@ import { url } from './args.mjs'
   }
   await ft.close()
 }
+
+// ---- An image pasted or dropped opens; a damaged PNG or JPEG says so; Copy SVG copies it (audit) ----
+{
+  const op = await newPage({ width: 1440, height: 900 })
+  await op.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin })
+  await op.goto(url)
+  const png = await fixturePng(op, 'emblem.svg')
+  // A PNG pasted as a file, as copying an image does.
+  await op.evaluate((b64) => {
+    const dt = new DataTransfer()
+    dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'emblem.png', { type: 'image/png' }))
+    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt }))
+  }, png)
+  await traced(op)
+  check((await op.locator('svg[aria-label="Traced SVG"] path').count()) > 0, 'an image pasted on the empty screen opens and traces')
+  // Copy SVG puts the file's text on the clipboard.
+  await openRow(op, 'export')
+  await op.getByRole('button', { name: 'Copy SVG' }).first().click()
+  await op.getByRole('button', { name: 'Copied' }).first().waitFor({ timeout: 10_000 }).catch(() => {})
+  const copied = await op.evaluate(() => navigator.clipboard.readText()).catch(() => '')
+  check(/^<svg[\s\S]*<\/svg>\s*$/.test(copied) && copied.includes('<path'), `Copy SVG puts the SVG on the clipboard (${copied.length.toLocaleString()} characters)`)
+  await op.close()
+
+  const dr = await newPage({ width: 1440, height: 900 })
+  await dr.goto(url)
+  // Dragged over the page and let go in the middle of it.
+  await dr.evaluate((b64) => {
+    const dt = new DataTransfer()
+    dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'emblem.png', { type: 'image/png' }))
+    const at = document.elementFromPoint(innerWidth / 2, innerHeight / 2) ?? document.body
+    for (const type of ['dragenter', 'dragover', 'drop']) at.dispatchEvent(new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true }))
+  }, png)
+  await traced(dr)
+  check((await dr.locator('svg[aria-label="Traced SVG"] path').count()) > 0, 'an image dropped on the page opens and traces')
+  await dr.close()
+
+  // Files that say they're a PNG or a JPEG but are cut short or scrambled.
+  const bad = await newPage({ width: 1440, height: 900 })
+  await bad.goto(url)
+  const pngBytes = Buffer.from(png, 'base64')
+  const damaged = [
+    ['cut-short.png', 'image/png', pngBytes.subarray(0, 120)],
+    ['scrambled.jpg', 'image/jpeg', Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]), Buffer.from('JFIF\0'), Buffer.alloc(400, 0x5a)])],
+  ]
+  for (const [name, mimeType, buffer] of damaged) {
+    await bad.locator('input[type=file]').first().setInputFiles({ name, mimeType, buffer })
+    const alert = bad.getByRole('alert').filter({ hasText: /could not be read/ })
+    await alert.first().waitFor({ timeout: 10_000 }).catch(() => {})
+    check((await alert.count()) > 0 && (await bad.locator('svg[aria-label="Traced SVG"]').count()) === 0, `a damaged ${mimeType === 'image/png' ? 'PNG' : 'JPEG'} says it could not be read, and nothing opens`)
+  }
+  await bad.close()
+}

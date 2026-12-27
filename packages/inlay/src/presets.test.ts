@@ -111,6 +111,23 @@ describe('trace(image, { preset }) (#162, #163)', () => {
     expect(() => trace({ data: new Uint8Array(10), width: 4, height: 4 })).toThrow(/4 × 4 × 4 bytes/)
   })
 
+  it('throws for a number option that can’t mean anything, rather than tracing an empty drawing', () => {
+    const loose = (o: Record<string, unknown>) => () => trace(card(), o as never)
+    expect(loose({ colors: 0 })).toThrow('`colors` must be a whole number from 1, not 0.')
+    expect(loose({ colors: 2.5 })).toThrow(/`colors` must be a whole number/)
+    expect(loose({ preset: 'lineart', threshold: '128' })).toThrow(`\`threshold\` must be a number from 0 to 255, 'auto' or null, not "128".`)
+    expect(loose({ preset: 'lineart', threshold: 300 })).toThrow(/`threshold` must be/)
+    expect(loose({ tolerance: 0 })).toThrow(/`tolerance` must be a number above 0/)
+    expect(loose({ speckle: -1 })).toThrow(/`speckle`/)
+    expect(loose({ cornerAngle: Number.NaN })).toThrow(/`cornerAngle`/)
+    expect(loose({ preset: 'centerline', strokeWidth: 0 })).toThrow(/`strokeWidth`/)
+    // Given as JSON configs give them: null is not given, and 'auto' or null are thresholds.
+    expect(loose({ colors: null, speckle: null })).not.toThrow()
+    expect(loose({ preset: 'lineart', threshold: 'auto' })).not.toThrow()
+    expect(loose({ preset: 'lineart', threshold: null })).not.toThrow()
+    expect(loose({ colors: 1, speckle: 0, cornerAngle: 180 })).not.toThrow()
+  })
+
   it('lists every preset with its defaults', () => {
     expect(Object.keys(presets).sort()).toEqual(['centerline', 'illustration', 'lineart', 'logo', 'outline', 'pixel', 'poster'])
     expect(presets.outline.strokes).toBe(true)

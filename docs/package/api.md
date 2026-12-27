@@ -40,7 +40,11 @@ removed in 0.18 (see below), on a `width` or `height` that isn't a whole number 
 least 1, on a `scale` that isn't a number above 0, when
 `data` is shorter than `width × height × 4`, and on a `palette`
 or `merge` color that isn't hex (`'#rrggbb'` or `'#rgb'`, any case; `'red'` is
-an error, not a guess). The image's pixels are never changed.
+an error, not a guess), and on a number option outside its range or not a
+finite number: `colors` a whole number from 1, `speckle` and `smoothing` from
+0, `tolerance` and `strokeWidth` above 0, `cornerAngle` 0 to 180, `threshold`
+0 to 255 or `'auto'` (null counts as not given). The image's pixels are never
+changed.
 
 Removed in 0.18, each of these throws an error that names its replacement:
 
