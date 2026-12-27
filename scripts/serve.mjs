@@ -22,8 +22,10 @@ const config = JSON.parse(readFileSync(join(root, 'vercel.json'), 'utf8'))
 const port = Number(process.argv[process.argv.indexOf('--port') + 1]) || 4173
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.wasm': 'application/wasm', '.json': 'application/json', '.xml': 'application/xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.txt': 'text/plain', '.pf_meta': 'application/octet-stream', '.pf_index': 'application/octet-stream', '.pf_fragment': 'application/octet-stream' }
 
-/** Types Vercel compresses; fonts and images are compressed already. */
-const SQUEEZE = new Set(['.html', '.js', '.css', '.svg', '.json', '.xml', '.txt', '.wasm', '.pf_meta', '.pf_index', '.pf_fragment'])
+/** Types Vercel compresses; fonts, images and Pagefind's files (gzip already) are left as they are. */
+const SQUEEZE = new Set(['.html', '.js', '.css', '.svg', '.json', '.xml', '.txt', '.wasm'])
+/** Whether the browser takes `encoding`: listed, and not with q=0. */
+const takes = (accepts, encoding) => accepts.split(',').some((part) => { const [name, ...params] = part.trim().split(';'); return name.trim() === encoding && !params.some((p) => /^\s*q=0(\.0*)?\s*$/.test(p)) })
 const squeezed = new Map()
 /** `body` as `encoding`, made once per file and change. */
 const squeeze = (found, body, encoding) => {
@@ -95,7 +97,7 @@ createServer((req, res) => {
   for (const block of config.headers ?? []) if (matches(block.source, path)) for (const h of block.headers) headers[h.key] = h.value
   let body = readFileSync(found)
   const accepts = String(req.headers['accept-encoding'] ?? '')
-  const encoding = !SQUEEZE.has(extname(found)) ? null : /\bbr\b/.test(accepts) ? 'br' : /\bgzip\b/.test(accepts) ? 'gzip' : null
+  const encoding = !SQUEEZE.has(extname(found)) ? null : takes(accepts, 'br') ? 'br' : takes(accepts, 'gzip') ? 'gzip' : null
   if (encoding) {
     body = squeeze(found, body, encoding)
     headers['Content-Encoding'] = encoding
