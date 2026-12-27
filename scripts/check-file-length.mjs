@@ -4,7 +4,7 @@
  * the site's mat.css 1,577 before CSS was counted.
  *
  * The files that were longer when this began are listed with the most they may
- * have, a little over what they had. Split one and its line goes; don't add to the list or raise
+ * have, a little over what they had (the CSS rows were added when CSS began to be counted). Split one and its line goes; don't add to the list or raise
  * a number to get past this. Tests aren't counted.
  */
 import { execFileSync } from 'node:child_process'
