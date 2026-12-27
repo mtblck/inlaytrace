@@ -387,12 +387,13 @@ import { url } from './args.mjs'
   // failed download isn't kept, so Try again fetches it afresh (engine/prep.ts, pipeline/usePrepared.ts).
   const model = '**/models/u2netp.onnx'
   await ai.context().route(model, (r) => r.abort('internetdisconnected'))
+  const logged = failures.length
   await ai.getByLabel('Remove the background').check()
   const offline = ai.getByRole('alert').filter({ hasText: 'background model' })
   check(await offline.waitFor({ timeout: 60_000 }).then(() => true, () => false), `with the model's download failing, the step says so (${(await offline.textContent().catch(() => '')) ?? ''})`)
-  // The browser logs the failed request as a console error; that one is expected here.
-  for (let i = failures.length - 1; i >= 0; i--) if (/^console: Failed to load resource/.test(failures[i])) failures.splice(i, 1)
   await ai.context().unroute(model)
+  // The browser logs the cut-off request as a console error; that one, and only since the route, is expected here.
+  for (let i = failures.length - 1; i >= logged; i--) if (/^console: Failed to load resource: net::ERR_INTERNET_DISCONNECTED/.test(failures[i])) failures.splice(i, 1)
   await retrace(ai, async () => {
     await offline.getByRole('button', { name: 'Try again' }).click()
     await ai.locator('[data-prep-status]').waitFor({ state: 'detached', timeout: 120_000 })

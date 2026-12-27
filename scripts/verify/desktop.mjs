@@ -158,14 +158,20 @@ import { shots, url } from './args.mjs'
   const firstInk = page.locator(INKS).first()
   const bgHex = await firstInk.getAttribute('data-ink')
   await openRow(page, 'colors')
-  // A color change is an ink edit over the same trace (lib/doc.ts): no retrace, every shape where it was.
+  // A color change is an ink edit over the same trace (lib/doc.ts): no retrace, every shape where it was. A retrace
+  // would give the same shapes, so what's watched is the status line: "Tracing…" never shows (components/Tracing.tsx).
   const geometry = () => page.locator(VECTOR).evaluateAll((els) => els.map((e) => e.getAttribute('d')).join('|'))
-  const tracedLine = () => page.getByText(/Traced in [\d,]+ ms$/).textContent()
-  const [geometryBefore, tracedBefore] = [await geometry(), await tracedLine()]
+  const geometryBefore = await geometry()
+  await page.evaluate(() => {
+    window.__retraced = false
+    new MutationObserver((records) => {
+      for (const r of records) for (const n of r.addedNodes) if (/Tracing/.test(n.textContent ?? '')) window.__retraced = true
+    }).observe(document.body, { childList: true, subtree: true, characterData: true })
+  })
   await page.locator(INKS).nth(1).locator('input[type=color]').fill('#123456')
   check((await page.locator(`${VECTOR}[fill="#123456"]`).count()) > 0, 'replacing a color updates the preview')
   await page.waitForTimeout(800)
-  check((await tracedLine()) === tracedBefore && (await geometry()) === geometryBefore, 'and only recolors: no retrace, every shape unchanged')
+  check(!(await page.evaluate(() => window.__retraced)) && (await geometry()) === geometryBefore, 'and only recolors: no retrace, every shape unchanged')
   await firstInk.getByRole('button', { name: /^Remove/ }).click()
   await page.getByText('Restore all').waitFor()
   check((await page.locator(`${VECTOR}[fill="${bgHex}"]`).count()) === 0, `removing ${bgHex} drops its shapes`)
