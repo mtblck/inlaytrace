@@ -1,5 +1,6 @@
 /** The canvas, or Clean up's, with what floats over it. */
-import { lazy, Suspense, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
+import { onDemand } from '../onDemand'
 import type { Source } from '../../lib/image'
 import { withLine } from '../../lib/gradientEdit'
 import { addOp } from '../../lib/cleanup'
@@ -12,7 +13,7 @@ import { PANEL_W } from './SidePanel'
 import type { Workspace } from '../../state/useWorkspace'
 
 // Clean up is loaded the first time it opens, with the replay it runs.
-const CleanCanvas = lazy(() => import('../CleanUp').then((m) => ({ default: m.CleanCanvas })))
+const CleanCanvas = onDemand(() => import('../CleanUp').then((m) => m.CleanCanvas))
 
 export function Stage(w: Workspace & { source: Source }) {
   const {
@@ -123,33 +124,31 @@ export function Stage(w: Workspace & { source: Source }) {
         </div>
       )}
       {workMode === 'clean' && cleanable && (
-        <Suspense fallback={null}>
-          <CleanCanvas
-            source={source}
-            ops={cleanup}
-            traced={tracedCleanup}
-            outline={doc ? { paths: shown, width: doc.width, height: doc.height } : null}
-            showOriginal={showOriginal}
-            tool={cleanTool}
-            draft={cropDraft}
-            onDraft={setCropDraft}
-            onStraighten={(degrees) => editCleanup(addOp(cleanup, { kind: 'rotate', degrees }))}
-            brush={brush}
-            onBrush={setBrush}
-            onStroke={(op) => editCleanup(addOp(cleanup, op))}
-            picking={cleanPick}
-            onPick={(hex) => {
-              setBrush((b) => ({ ...b, color: hex }))
-              setCleanPick(false)
-            }}
-            fill={fillSettings}
-            onFill={(op) => editCleanup(addOp(cleanup, op))}
-            wand={wand}
-            onWand={setWand}
-            mask={prep.mask}
-            focus={cleanFocus}
-          />
-        </Suspense>
+        <CleanCanvas
+          source={source}
+          ops={cleanup}
+          traced={tracedCleanup}
+          outline={doc ? { paths: shown, width: doc.width, height: doc.height } : null}
+          showOriginal={showOriginal}
+          tool={cleanTool}
+          draft={cropDraft}
+          onDraft={setCropDraft}
+          onStraighten={(degrees) => editCleanup(addOp(cleanup, { kind: 'rotate', degrees }))}
+          brush={brush}
+          onBrush={setBrush}
+          onStroke={(op) => editCleanup(addOp(cleanup, op))}
+          picking={cleanPick}
+          onPick={(hex) => {
+            setBrush((b) => ({ ...b, color: hex }))
+            setCleanPick(false)
+          }}
+          fill={fillSettings}
+          onFill={(op) => editCleanup(addOp(cleanup, op))}
+          wand={wand}
+          onWand={setWand}
+          mask={prep.mask}
+          focus={cleanFocus}
+        />
       )}
       <Canvas
         imageUrl={(traceSource ?? source).url}

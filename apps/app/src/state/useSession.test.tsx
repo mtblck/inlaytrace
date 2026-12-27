@@ -8,7 +8,7 @@ import type { Source } from '../lib/image'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const store = vi.hoisted(() => ({ loadSession: vi.fn(), saveImage: vi.fn(async () => true), saveState: vi.fn(async () => true), clearSession: vi.fn(async () => true) }))
+const store = vi.hoisted(() => ({ loadSession: vi.fn(), saveImage: vi.fn(async () => true), saveState: vi.fn(async () => true), clearSession: vi.fn(async () => true), forgetImage: vi.fn(async () => true) }))
 vi.mock('../lib/session', () => ({ ...store, newSessionId: () => 'new-id' }))
 const load = vi.hoisted(() => vi.fn())
 vi.mock('../lib/image', async (original) => ({ typed: (await original<typeof import('../lib/image')>()).typed, loadSource: load }))
@@ -66,6 +66,13 @@ describe('restoring', () => {
     await act(async () => void vi.advanceTimersByTime(600))
     expect(store.saveImage).not.toHaveBeenCalled()
     expect(store.saveState).toHaveBeenCalledWith(expect.objectContaining({ id: 'old-id', title: 'My logo' }))
+  })
+
+  it('stores a copy from another tab again, in this tab', async () => {
+    store.loadSession.mockResolvedValue({ ...saved(), copy: true })
+    await show({ restoreFirst: true })
+    await show({ restoreFirst: true, traced: true })
+    expect(store.saveImage).toHaveBeenCalledWith(expect.objectContaining({ id: 'old-id', name: 'old' }))
   })
 
   it('loses to a file opened while the saved one was still loading', async () => {
@@ -170,6 +177,15 @@ describe('saving', () => {
     expect(session.note).toBe('saved')
   })
 
+  it('says so when the browser refuses the image, and forgets the one before', async () => {
+    store.saveImage.mockResolvedValueOnce(false)
+    await show()
+    await open('a')
+    await show({ traced: true })
+    expect(store.forgetImage).toHaveBeenCalled()
+    expect(session.note).toBe('unsaved')
+  })
+
   it('saves at once when the page goes, so a reload keeps the last change', async () => {
     await show()
     await open('a')
@@ -181,6 +197,20 @@ describe('saving', () => {
 })
 
 describe('starting over', () => {
+  it('leaves a file opened while the saved session was being cleared on screen', async () => {
+    await show()
+    await open('a')
+    let cleared!: (ok: boolean) => void
+    store.clearSession.mockReturnValueOnce(new Promise((r) => (cleared = r)))
+    const reset = vi.fn()
+    let clearing!: Promise<void>
+    act(() => void (clearing = session.clear(reset)))
+    await open('b')
+    await act(async () => (cleared(true), clearing))
+    expect(session.source?.name).toBe('b')
+    expect(reset).not.toHaveBeenCalled()
+  })
+
   it('forgets the saved session and everything on screen, and saves nothing after', async () => {
     await show()
     await open('a')

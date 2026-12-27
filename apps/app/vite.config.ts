@@ -141,8 +141,9 @@ function workerLicenses(): { worker: () => Plugin; main: Plugin } {
       const file = join(outDir, 'third-party-licenses.txt')
       let md = readFileSync(file, 'utf8').trimEnd()
       for (const name of PREBUILT) {
-        const dir = md.includes(`## ${name} - `) ? packageDir(name, here) : null
-        if (dir) dependencyDirs(dir, dirs)
+        // In the main build (already in the file) or in a worker's (only in dirs so far).
+        const dir = packageDir(name, here)
+        if (dir && (md.includes(`## ${name} - `) || dirs.has(dir))) dependencyDirs(dir, dirs)
       }
       for (const dir of [...dirs].sort()) {
         const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))

@@ -10,12 +10,13 @@ import { NO_EDITS, reserveGroups, reserveIds, type Edits } from '../lib/doc'
 import { push, redo, startHistory, undo, type History } from '../lib/history'
 import { loadSource, typed, type Source } from '../lib/image'
 import { isSample } from '../lib/sample'
-import { clearSession, loadSession, newSessionId, saveImage, saveState } from '../lib/session'
+import { clearSession, forgetImage, loadSession, newSessionId, saveImage, saveState } from '../lib/session'
 import type { OutsideChoice } from '../lib/svgImport'
 import { track } from '../lib/track'
 
 /** A saved session's work, reopened with its image instead of fresh settings and no edits. */
-export type SavedWork = { id: string; settings: Settings; edits: Edits; title?: string | null }
+/** `copy`: brought from another tab's slot, so the image is saved again in this tab's own. */
+export type SavedWork = { id: string; settings: Settings; edits: Edits; title?: string | null; copy?: boolean }
 /** A sample's settings, set once it has loaded (not before, so a failed load leaves the image on screen as it was); `picked` when they name its look. */
 export type SampleStart = { settings: (s: Settings) => Settings; picked: boolean }
 export type OpenOptions = {
@@ -34,8 +35,8 @@ export function useSession({ restoreFirst, onOpened }: { restoreFirst: boolean; 
   const [error, setError] = useState<string | null>(null)
   /** The name you gave the image, which downloads are named after; null keeps the file's own (`source.name`, which stays its identity). */
   const [title, setTitle] = useState<string | null>(null)
-  /** 'restored' after bringing back a previous visit; 'saved' once this session is in storage. */
-  const [note, setNote] = useState<'restored' | 'saved' | null>(null)
+  /** 'restored' after bringing back a previous visit; 'saved' once this session is in storage; 'unsaved' when the browser refused to keep it. */
+  const [note, setNote] = useState<'restored' | 'saved' | 'unsaved' | null>(null)
   const [history, setHistory] = useState<History<Edits>>(() => startHistory(NO_EDITS))
   const onOpenedRef = useRef(onOpened)
   onOpenedRef.current = onOpened
@@ -78,7 +79,7 @@ export function useSession({ restoreFirst, onOpened }: { restoreFirst: boolean; 
       if (!restore && isSample(next.name)) track('sampled')
       id.current = restore?.id ?? newSessionId()
       setTitle(restore?.title ?? null)
-      imageSaved.current = !!restore
+      imageSaved.current = !!restore && !restore.copy
       setNote(restore ? 'restored' : null)
       swap(next)
       if (restore) {
@@ -115,11 +116,13 @@ export function useSession({ restoreFirst, onOpened }: { restoreFirst: boolean; 
 
   /** Forget everything: the saved session and what's on screen, with whatever `reset` puts away. */
   const clear = async (reset: () => void) => {
-    openSeq.current++
+    const seq = ++openSeq.current
     id.current = null
     // Cleared before the screen is: once the empty page shows, a reload (or
     // closing the tab) can't bring the old session back.
     await clearSession()
+    // A file opened while that ran (dropped straight after) stays on screen.
+    if (seq !== openSeq.current) return
     fileRef.current = null
     id.current = null
     swap(null)
@@ -139,7 +142,7 @@ export function useSession({ restoreFirst, onOpened }: { restoreFirst: boolean; 
     void loadSession().then((saved) => {
       // Anything opened meanwhile (a drop, a paste, the sample) wins.
       if (!saved || openSeq.current !== seqAtStart) return
-      void open(saved.image.file, saved.image.name, { restore: { settings: saved.settings, edits: saved.edits, id: saved.image.id, title: saved.title }, outside: saved.image.outside })
+      void open(saved.image.file, saved.image.name, { restore: { settings: saved.settings, edits: saved.edits, id: saved.image.id, title: saved.title, copy: saved.copy }, outside: saved.image.outside })
     })
   }, [open, restoreFirst])
 
@@ -198,7 +201,11 @@ export function useSavedSession({ source, edits, saving }: Session, settings: Se
     imageSaved.current = true
     const now = id.current
     const outside = source.svg?.outsideChoice
-    void saveImage({ id: now, file: fileRef.current, name: source.name, ...(outside ? { outside } : {}) }).then((ok) => ok && id.current === now && setNote((n) => n ?? 'saved'))
+    void saveImage({ id: now, file: fileRef.current, name: source.name, ...(outside ? { outside } : {}) }).then(async (ok) => {
+      // Refused (storage full, blocked site data): the previous image mustn't come back on a reload instead, and it's said.
+      if (!ok) await forgetImage()
+      if (id.current === now) setNote((n) => (ok ? (n ?? 'saved') : 'unsaved'))
+    })
   }, [source, traced, fileRef, id, imageSaved, setNote])
   // Settings and edits, as you work: 600 ms after the last change (a drag is
   // many changes), and at once when the page is hidden or unloads, so a

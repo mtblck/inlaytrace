@@ -265,15 +265,15 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
       // edge the neighbor loses the same node; one where shapes meet stays.
       const id = editing.id
       const refs = selectedNodes
-      let kept: NodeRef[] = []
+      // Worked out now, on the document on screen: the edit itself runs later,
+      // when React applies it, too late to keep those nodes selected and say why
+      // (they were dropped, and the next Delete took the whole shape).
+      const current = docRef.current
+      const kept: NodeRef[] = shareEdges && current ? dissolveShared(current, id, refs, lockedSet).kept : []
       editDoc((d) => {
         const p = d.paths.find((x) => x.id === id)
         if (!p) return d
-        if (shareEdges) {
-          const r = dissolveShared(d, id, refs, lockedSet)
-          kept = r.kept
-          return r.doc
-        }
+        if (shareEdges) return dissolveShared(d, id, refs, lockedSet).doc
         const subs = dissolveNodes(parsePath(p.d), refs)
         return subs.length ? replacePath(d, id, serializePath(subs)) : deletePath(d, id)
       })
@@ -290,7 +290,7 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
       setSelectedIds([])
       setSelectedNodes([])
     }
-  }, [editDoc, selectedPaths, selectedNodes, tool, editing, shareEdges, lockedSet, setSelectedIds, setSelectedNodes, setNodeNote])
+  }, [editDoc, docRef, selectedPaths, selectedNodes, tool, editing, shareEdges, lockedSet, setSelectedIds, setSelectedNodes, setNodeNote])
 
   /** Arrow-key nudges in trace pixels: the selected nodes with the Nodes tool, else the selected shapes. */
   // A held arrow key repeats; the repeats undo with the press that started them.

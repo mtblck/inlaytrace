@@ -488,3 +488,22 @@ import { url } from './args.mjs'
   await shot(ai, '07t-text')
   await ai.close()
 }
+
+// ---- Clean up's code not arriving: a message and the rest of the app, not a blank page ------------------------------------------------
+{
+  // Without the service worker, which would hand over its own copy of the code.
+  const cu = await newPage({ width: 1440, height: 900 }, 'light', { serviceWorkers: 'block' })
+  await cu.route(/\/assets\/(CleanUp|CleanPanel)-[\w-]+\.js$/, (r) => r.abort('internetdisconnected'))
+  const logged = failures.length
+  await cu.goto(url)
+  await trySample(cu)
+  await traced(cu)
+  await setMode(cu, 'Clean up')
+  await cu.locator('[data-part-failed]').first().waitFor()
+  check((await cu.locator('[data-pick="Mode"]').isVisible()) && (await cu.locator('[data-app-failed]').count()) === 0, 'Clean up that fails to load says so, and the rest of the app stays')
+  // Expected here, and only here: the blocked downloads (the parts are fetched ahead once an image is open) and React's note of the error it caught.
+  const expected = /^console: (Failed to load resource: net::ERR_INTERNET_DISCONNECTED|\S+: Part of the app didn’t load)/
+  const rest = failures.splice(logged).filter((f) => !expected.test(f))
+  failures.push(...rest)
+  await cu.close()
+}

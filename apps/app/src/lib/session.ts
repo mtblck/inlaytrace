@@ -86,15 +86,119 @@ async function run<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBReq
 }
 
 export const newSessionId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+
+/*
+ * Each tab keeps its own session, under its own slot, so two open tabs never
+ * write over each other. The slot's name is kept in sessionStorage, which a
+ * reload keeps and a new tab doesn't, and each tab holds a Web Lock on it while
+ * it's open. A new tab (or one reopened after it was closed) takes over the
+ * newest slot no open tab holds; a duplicated tab, whose sessionStorage names a
+ * slot its original still holds, gets a copy in a slot of its own.
+ */
+const TAB = 'inlay-tab'
+/** Slots kept for closed tabs, newest first; older ones are deleted. */
+const KEEP = 2
+/** '' is the slot saved before each tab had its own. */
+const imageKey = (slot: string) => (slot ? `image:${slot}` : 'image')
+const stateKey = (slot: string) => (slot ? `state:${slot}` : 'state')
+const lockName = (slot: string) => `inlay-tab:${slot}`
+const locks = (): LockManager | undefined => (typeof navigator === 'undefined' ? undefined : navigator.locks)
+
+/** Hold the slot's lock while the page is open. False when another tab holds it (after `wait` ms, for a reload whose old page is still letting go). */
+function claim(slot: string, wait = 0): Promise<boolean> {
+  const manager = locks()
+  if (!manager || !slot) return Promise.resolve(true)
+  return new Promise((resolve) => {
+    const held = (lock: Lock | null) => {
+      resolve(!!lock)
+      return lock ? new Promise<void>(() => {}) : undefined
+    }
+    const request = wait ? manager.request(lockName(slot), { signal: AbortSignal.timeout(wait) }, held) : manager.request(lockName(slot), { ifAvailable: true }, held)
+    request.catch(() => resolve(false))
+  })
+}
+/** Slots other open tabs hold. */
+async function heldSlots(): Promise<Set<string>> {
+  try {
+    const held = (await locks()?.query())?.held ?? []
+    return new Set(held.flatMap((l) => (l.name?.startsWith('inlay-tab:') ? [l.name.slice('inlay-tab:'.length)] : [])))
+  } catch {
+    return new Set()
+  }
+}
+function remembered(): string | null {
+  try {
+    return sessionStorage.getItem(TAB)
+  } catch {
+    return null
+  }
+}
+function remember(slot: string) {
+  try {
+    sessionStorage.setItem(TAB, slot)
+  } catch {
+    // Without sessionStorage a reload is a new tab: it takes the newest slot no tab holds, which is still its own.
+  }
+}
+
+/** This tab's slot, chosen by loadSession or, if nothing was restored, on the first save. */
+let tab: Promise<string> | null = null
+function ownSlot(): Promise<string> {
+  tab ??= (async () => {
+    const before = remembered()
+    const slot = before && (await claim(before, 1000)) ? before : newSessionId()
+    if (slot !== before) await claim(slot)
+    remember(slot)
+    return slot
+  })()
+  return tab
+}
+
+/** Every slot in storage (a state can be there without its image), newest first, with when its work last changed. */
+async function slots(): Promise<{ slot: string; at: number }[]> {
+  const keys = (await run('readonly', (s) => s.getAllKeys())).result ?? []
+  const states = (await run('readonly', (s) => s.getAll() as IDBRequest<unknown[]>)).result ?? []
+  const at = new Map<string, number>()
+  for (const st of states) if (isObj(st) && typeof st.slot === 'string' && typeof st.at === 'number') at.set(st.slot, st.at)
+  const slot = (k: IDBValidKey) => (k === 'image' || k === 'state' ? '' : typeof k === 'string' && /^(image|state):/.test(k) ? k.slice(6) : null)
+  return [...new Set(keys.map(slot).filter((x) => x !== null))].map((slot) => ({ slot, at: at.get(slot) ?? 0 })).sort((a, b) => b.at - a.at)
+}
+/** Images with their states, in one transaction, so there's never a moment with only one gone. */
+const deleteSlots = (gone: [string, ...string[]]) =>
+  run('readwrite', (s) => {
+    let last!: IDBRequest<undefined>
+    for (const slot of gone) {
+      s.delete(imageKey(slot))
+      last = s.delete(stateKey(slot))
+    }
+    return last
+  })
+
 export async function saveImage(image: Omit<SavedImage, 'v'>) {
   try {
     const stored = await toStored(image) // read before the transaction, which wouldn't wait for it
-    return (await run('readwrite', (s) => s.put(stored, 'image'))).ok
+    const slot = await ownSlot()
+    const ok = (await run('readwrite', (s) => s.put(stored, imageKey(slot)))).ok
+    if (ok) {
+      // Closed tabs' sessions past the newest few.
+      const held = await heldSlots()
+      const old = (await slots()).filter((x) => x.slot !== slot && !held.has(x.slot)).slice(KEEP)
+      if (old.length) await deleteSlots(old.map((x) => x.slot) as [string, ...string[]])
+    }
+    return ok
   } catch {
     return false // the file changed or went away since it was opened
   }
 }
-export const saveState = async (state: Omit<SavedState, 'v'>) => (await run('readwrite', (s) => s.put({ v: VERSION, ...state }, 'state'))).ok
+/**
+ * The state is written as the page unloads, so it mustn't wait for anything
+ * that isn't ready: once the slot is known (it is from the first image save),
+ * awaiting it takes no time.
+ */
+export async function saveState(state: Omit<SavedState, 'v'>) {
+  const slot = await ownSlot()
+  return (await run('readwrite', (s) => s.put({ v: VERSION, ...state, slot, at: Date.now() }, stateKey(slot)))).ok
+}
 export const toStored = async ({ file, ...rest }: Omit<SavedImage, 'v'>): Promise<StoredImage> => ({ v: VERSION, ...rest, bytes: await file.arrayBuffer(), type: file.type })
 // By its tag, not instanceof: a structured clone can come back from another realm's ArrayBuffer (as in tests).
 const isBuffer = (x: unknown): x is ArrayBuffer => Object.prototype.toString.call(x) === '[object ArrayBuffer]'
@@ -104,22 +208,59 @@ export function fromStored(x: unknown): SavedImage | null {
   const file = x.file instanceof Blob ? x.file : isBuffer(x.bytes) ? new Blob([x.bytes], { type: typeof x.type === 'string' ? x.type : '' }) : null
   return file && { v: VERSION, id: x.id, name: x.name, file, ...(x.outside === 'keep' || x.outside === 'delete' ? { outside: x.outside } : {}) }
 }
-/** Both records in one transaction, so there's never a moment with only one gone. */
-export const clearSession = async () =>
-  (
-    await run('readwrite', (s) => {
-      s.delete('image')
-      return s.delete('state')
-    })
-  ).ok
+/** This tab's session only: what another open tab shows stays theirs. */
+export const forgetImage = async () => (await deleteSlots([await ownSlot()])).ok
+/**
+ * This tab's session and those of closed tabs (a new tab would bring those
+ * back). Other open tabs keep theirs.
+ */
+export async function clearSession() {
+  const slot = await ownSlot()
+  const held = await heldSlots()
+  const gone: [string, ...string[]] = [slot, ...(await slots()).map((x) => x.slot).filter((x) => x !== slot && !held.has(x))]
+  return (await deleteSlots(gone)).ok
+}
 
-/** The saved image and its state, checked and filled in; null if there's nothing usable. */
-export async function loadSession(): Promise<{ image: SavedImage; settings: Settings; edits: Edits; title: string | null } | null> {
-  const img = fromStored((await run('readonly', (s) => s.get('image') as IDBRequest<unknown>)).result)
+/** One slot's image and state, checked and filled in; null if there's nothing usable. */
+async function loadSlot(slot: string) {
+  const img = fromStored((await run('readonly', (s) => s.get(imageKey(slot)) as IDBRequest<unknown>)).result)
   if (!img) return null
-  const st = (await run('readonly', (s) => s.get('state') as IDBRequest<unknown>)).result as SavedState | undefined
+  const st = (await run('readonly', (s) => s.get(stateKey(slot)) as IDBRequest<unknown>)).result as SavedState | undefined
   const usable = st && st.v === VERSION && st.id === img.id
   return { image: img, settings: checkSettings(usable ? st.settings : null), edits: checkEdits(usable ? st.edits : null), title: usable ? checkTitle(st.title) : null }
+}
+
+/**
+ * This tab's saved session, choosing its slot (above). `copy` is true when it
+ * came from another slot and isn't in this tab's own yet, so its image has to
+ * be saved again.
+ */
+export async function loadSession(): Promise<{ image: SavedImage; settings: Settings; edits: Edits; title: string | null; copy: boolean } | null> {
+  if (tab) return null // already chosen: this tab started without restoring
+  const before = remembered()
+  let from: string | null = null
+  let slot: string
+  if (before && (await claim(before, 1000))) slot = from = before
+  else {
+    if (before) from = before // a duplicated tab: its original holds the slot, so it gets a copy
+    else {
+      // A new tab: the newest slot no open tab holds.
+      const held = await heldSlots()
+      for (const x of await slots())
+        if (!held.has(x.slot) && (await claim(x.slot))) {
+          from = x.slot
+          break
+        }
+    }
+    // Its own slot is the one it took over, unless that's a duplicate's or the one from before tabs had their own.
+    slot = from && from !== before ? from : newSessionId()
+    if (slot !== from) await claim(slot)
+  }
+  remember(slot)
+  tab = Promise.resolve(slot)
+  if (from === null) return null
+  const saved = await loadSlot(from)
+  return saved && { ...saved, copy: from !== slot }
 }
 
 /** A saved name for the image, made safe again (it becomes file names); null for anything else. */

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { AppError } from './components/AppError'
 import './index.css'
 import { startCounting } from './lib/track'
 import { installRadioGroups } from './lib/radioGroups'
@@ -18,6 +19,8 @@ installRadioGroups()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <AppError>
+      <App />
+    </AppError>
   </StrictMode>,
 )
