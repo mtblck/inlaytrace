@@ -19,8 +19,7 @@ export function useKeyboard(w: Workspace) {
     editCleanup,
     applyCrop,
     doc,
-    strokes,
-    lineTrace,
+    editTools,
     fixInImage,
     chooseTool,
     wide,
@@ -161,8 +160,9 @@ export function useKeyboard(w: Workspace) {
       e.preventDefault()
       setShortcutsOpen(true)
     } else if (hasDoc && !e.shiftKey && (key === 'v' || key === 'a' || key === 'm' || key === 'k' || key === 'g' || key === 'p' || key === 'u' || key === 'e' || key === 'c')) {
-      if (!(key === 'm' && strokes) && !(lineTrace && (key === 'k' || key === 'g' || key === 'e' || key === 'c')))
-        chooseTool(({ v: 'select', a: 'nodes', m: 'mirror', k: 'fill', g: 'gradient', p: 'pen', u: 'shape', e: 'erase', c: 'knife' } as const)[key])
+      const picked = ({ v: 'select', a: 'nodes', m: 'mirror', k: 'fill', g: 'gradient', p: 'pen', u: 'shape', e: 'erase', c: 'knife' } as const)[key]
+      // A tool the rail shows disabled for this drawing isn't picked from the keyboard either.
+      if (!editTools.find((t) => t.id === picked)?.disabled) chooseTool(picked)
       setWorkMode('edit')
       startEditing()
     }

@@ -1,9 +1,9 @@
 /** The export dialog of the studio shell (Studio.tsx): every format, with what each is for. */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { CUT_OVERLAPS } from '../lib/cutFile'
-import { usePersisted } from '../lib/persisted'
 import type { SwatchFormat } from '../lib/swatches'
-import { convert, pngPixels, UNITS, type ExportSize, type Unit } from '../lib/exportSize'
+import type { ExportSize } from '../lib/exportSize'
+import { PngResolution, SizeField, SWATCHES, UnitSelect, useDxfCurves, usePngSize } from './controls/ExportSize'
 
 type ExportProps = {
   open: boolean
@@ -42,53 +42,24 @@ type ExportProps = {
   sticker: string | null
 }
 
-const SWATCHES: [SwatchFormat, string, string][] = [
-  ['ase', '.ase', 'Adobe Swatch Exchange, for Illustrator, Photoshop and InDesign'],
-  ['gpl', '.gpl', 'GIMP palette, for GIMP, Inkscape and Krita'],
-  ['css', 'CSS', 'CSS custom properties'],
-]
-const round = (n: number) => Math.round(n * 100) / 100
-
 /**
  * Every way out, in one dialog: the size all of them share, then each format
  * as a card that says what it is for. Opened from the arrow beside Download.
  */
 export function ExportDialog(p: ExportProps) {
   const ref = useRef<HTMLDialogElement>(null)
-  const [dxf, setDxf] = usePersisted<{ curves: 'arcs' | 'lines' }>('inlay:dxf', { curves: 'arcs' })
-  const curves = dxf.curves === 'lines' ? 'lines' : 'arcs'
+  const [curves, setCurves] = useDxfCurves()
   useEffect(() => {
     const d = ref.current
     if (!d) return
     if (p.open && !d.open) d.showModal()
     else if (!p.open && d.open) d.close()
   }, [p.open])
-  const [scale, setScale] = useState(2)
-  const [dpi, setDpi] = useState(300)
-  const [draft, setDraft] = useState<{ k: 'width' | 'height'; v: string } | null>(null)
-  const physical = p.size.unit !== 'px'
-  const px = pngPixels(p.size, scale, dpi)
-  const tooBig = px.width * px.height > p.maxPixels
-  const setSide = (k: 'width' | 'height', raw: string) => {
-    setDraft({ k, v: raw })
-    const v = Number(raw)
-    if (!Number.isFinite(v) || v <= 0) return
-    p.onSize(k === 'width' ? { ...p.size, width: v, height: v / p.aspect } : { ...p.size, height: v, width: v * p.aspect })
-  }
+  const png = usePngSize(p.size, p.maxPixels)
+  const { px, tooBig } = png
+  const sized = { size: p.size, aspect: p.aspect, onSize: p.onSize }
   const field = (k: 'width' | 'height', label: string) => (
-    <label className="flex min-w-0 items-center gap-2">
-      <span className="field-label shrink-0">{label}</span>
-      <input
-        type="number"
-        step="any"
-        min={0}
-        aria-label={`Export ${k}`}
-        className="h-9 w-28 min-w-0 rounded-md border border-rule bg-paper px-2 font-mono text-[13px]"
-        value={draft?.k === k ? draft.v : String(round(p.size[k]))}
-        onChange={(e) => setSide(k, e.target.value)}
-        onBlur={() => setDraft(null)}
-      />
-    </label>
+    <SizeField {...sized} k={k} label={label} className="flex min-w-0 items-center gap-2" labelClass="field-label shrink-0" inputClass="h-9 w-28 min-w-0 rounded-md border border-rule bg-paper px-2 font-mono text-[13px]" />
   )
   const select = 'h-9 rounded-md border border-rule bg-paper px-2 text-[13px]'
   /** A format: its name, what it is for, and its button (named as the button always was, so it reads the same aloud). */
@@ -133,21 +104,7 @@ export function ExportDialog(p: ExportProps) {
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
           {field('width', 'Width')}
           {field('height', 'Height')}
-          <select
-            aria-label="Export unit"
-            className={select}
-            value={p.size.unit}
-            onChange={(e) => {
-              const unit = e.target.value as Unit
-              p.onSize({ unit, width: convert(p.size.width, p.size.unit, unit), height: convert(p.size.height, p.size.unit, unit) })
-            }}
-          >
-            {UNITS.map((u) => (
-              <option key={u} value={u}>
-                {u}
-              </option>
-            ))}
-          </select>
+          <UnitSelect size={p.size} onSize={p.onSize} className={select} />
           {!p.isDefault && (
             <button className="text-[12.5px] text-ink-muted underline underline-offset-2 hover:text-ink" onClick={p.onReset}>
               Reset to the traced size
@@ -210,7 +167,7 @@ export function ExportDialog(p: ExportProps) {
               aria-label="DXF curves"
               className="min-w-0 rounded-md border border-rule bg-paper px-1.5 py-1 text-[13px]"
               value={curves}
-              onChange={(e) => setDxf({ curves: e.target.value === 'lines' ? 'lines' : 'arcs' })}
+              onChange={(e) => setCurves(e.target.value)}
               title="True arcs stay smooth at any size. Choose straight segments if your cutter or CAD software opens the arcs wrong"
             >
               <option value="arcs">True arcs</option>
@@ -241,28 +198,12 @@ export function ExportDialog(p: ExportProps) {
             <button
               className="btn"
               disabled={p.disabled || tooBig}
-              onClick={() => p.onPng(scale, dpi)}
+              onClick={() => p.onPng(png.scale, png.dpi)}
               title={tooBig ? 'Too large for browsers to draw: choose a smaller size or resolution' : 'A PNG rendered from the vector'}
             >
               PNG · {px.width} × {px.height}
             </button>
-            {physical ? (
-              <select aria-label="PNG resolution" className={select} value={dpi} onChange={(e) => setDpi(Number(e.target.value))}>
-                {[72, 150, 300, 600].map((d) => (
-                  <option key={d} value={d}>
-                    {d} dpi
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <select aria-label="PNG scale" className={select} value={scale} onChange={(e) => setScale(Number(e.target.value))}>
-                {[1, 2, 3, 4].map((s) => (
-                  <option key={s} value={s}>
-                    {s}×
-                  </option>
-                ))}
-              </select>
-            )}
+            <PngResolution png={png} className={select} />
             {(tooBig || p.pngError) && (
               <p className="basis-full text-[12.5px] text-accent" role="alert">
                 {p.pngError ?? 'That PNG is larger than browsers can draw. Choose a smaller size or resolution.'}

@@ -221,10 +221,12 @@ export function useWorkspace() {
   const strokes = lineCount > 0
   // Fill needs the trace's lines filled (not Centerline). A shape given a stroke later just doesn't bound a fill.
   const lineTrace = useMemo(() => !!traced && isLineTrace(traced), [traced])
-  // Strokes can't be mirrored or bound a fill: leave those tools if a trace turns into them.
+  /** Edit mode's tools, each saying why it can't be used on this drawing: the rail, the keys and the line below all go by it. */
+  const editTools = useMemo(() => EDIT_TOOLS(lineCount, lineTrace), [lineCount, lineTrace])
+  // A tool this drawing has no use for (lines can't be mirrored or bound a fill) is left when a trace turns into them.
   useEffect(() => {
-    if ((strokes && tool === 'mirror') || (lineTrace && (tool === 'fill' || tool === 'gradient' || tool === 'erase' || tool === 'knife'))) setTool('select')
-  }, [strokes, lineTrace, tool])
+    if (editTools.find((t) => t.id === tool)?.disabled) setTool('select')
+  }, [editTools, tool])
 
   useEffect(() => {
     if (doc && !axis) setAxis(centreAxis(doc))
@@ -355,7 +357,6 @@ export function useWorkspace() {
 
   /** A phone with a trace open: the layout fits the screen, with the canvas above, the panel scrolling below it and the dock at the foot (on a short screen the page scrolls instead: index.css `short`). */
   const docked = !!(source && trace)
-  const editTools = EDIT_TOOLS(lineCount, lineTrace)
   const cleanTools = CLEAN_TOOLS(settings.removeBackground)
   /** Rulers and guides: at the far right of the mode bar on a wide screen, beside the views on a phone. Not in Clean up, which has a canvas of its own. */
   const rulersOn = rulerPref.on && workMode !== 'clean'
