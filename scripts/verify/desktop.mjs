@@ -314,6 +314,13 @@ import { shots, url } from './args.mjs'
     check((await page.locator('[data-session]').getAttribute('data-session')) === 'restored', 'a reload restores the session, and says so')
     check((await page.locator('[data-file-menu] .truncate').first().innerText()) === 'sample-badge' && (await page.locator(`${VECTOR}[fill="#123456"]`).count()) > 0, 'with the same image and its color edits')
     check((await page.locator(`${VECTOR}[fill="#654321"]`).count()) > 0, 'including a change made just before the reload')
+    // Each tab keeps its own work: a second one starts empty while this one is open, so neither writes over the other.
+    const other = await page.context().newPage()
+    await other.goto(page.url())
+    await other.getByRole('button', { name: 'Try a sample' }).waitFor()
+    await other.waitForTimeout(1500) // long enough for a restore to have landed, if it were going to
+    check((await other.getByRole('button', { name: 'Try a sample' }).count()) === 1, 'a second tab starts empty while the first is open')
+    await other.close()
     await page.keyboard.press('Escape') // shut the image menu
     await setView(page, 'Split')
   }

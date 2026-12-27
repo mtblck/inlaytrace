@@ -384,8 +384,13 @@ export async function nodeOpChecks(page, label) {
     const before = await nodes()
     await page.keyboard.press('Delete')
     const len2 = await outlineLength()
-    if ((await page.locator('[data-node-note]').innerText()).includes('where shapes meet')) console.log(`         ${label}: that node is where shapes meet, so Delete kept it`)
-    else check((await nodes()) === before - 1 && Math.abs(len2 - len0) / len0 < 0.03, `${label}: deleting a smooth node re-fits the curve (outline ${len0.toFixed(1)} → ${len2.toFixed(1)})`)
+    if ((await page.locator('[data-node-note]').innerText()).includes('where shapes meet')) {
+      console.log(`         ${label}: that node is where shapes meet, so Delete kept it`)
+      // It stays selected, so a second Delete is refused again rather than taking the whole shape.
+      const shapes = await page.locator('path[data-path-id]').count()
+      await page.keyboard.press('Delete')
+      check((await nodes()) === before && (await page.locator('path[data-path-id]').count()) === shapes, `${label}: a second Delete on that node keeps the shape`)
+    } else check((await nodes()) === before - 1 && Math.abs(len2 - len0) / len0 < 0.03, `${label}: deleting a smooth node re-fits the curve (outline ${len0.toFixed(1)} → ${len2.toFixed(1)})`)
     await page.keyboard.press(`${MOD}+z`)
   }
   check((await page.locator('[data-outline-hit]').getAttribute('d')) === d0, `${label}: undo puts the shape back exactly after the node operations`)
