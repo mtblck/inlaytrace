@@ -193,9 +193,9 @@ export type InlayOptions = FitOptions & {
 
 /**
  * One filled shape: path data (M/L/C/Z, absolute, nonzero fill) and its
- * colour. With `stroke` (a width in px), a line drawn in that colour instead,
+ * color. With `stroke` (a width in px), a line drawn in that color instead,
  * with round caps and joins. With `gradient`, the shape is filled with it, and
- * `fill` is its average colour, for anything that can only draw flat colour.
+ * `fill` is its average color, for anything that can only draw flat color.
  */
 export type InlayPath = { d: string; fill: string; stroke?: number; gradient?: Gradient }
 /** A trace: the drawing's size in pixels and its shapes, largest first (paint order). */
@@ -205,7 +205,7 @@ export type InlayResult = {
   paths: InlayPath[]
   /** Centerline only: the stroke width measured from the ink, in px (whatever `strokeWidth` asked for). */
   measuredWidth?: number
-  /** Colour presets: true when the image was smoothed before tracing (`smoothShading`, asked for or because it measured noisy). */
+  /** Color presets: true when the image was smoothed before tracing (`smoothShading`, asked for or because it measured noisy). */
   smoothed?: boolean
   /** Logo and Poster: true when the image measured softly shaded (`shadeLevel`), so gradient fills were turned on without being asked for. */
   shaded?: boolean

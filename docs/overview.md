@@ -4,7 +4,8 @@ order: 1
 
 # Inlay
 
-A browser tool that turns a PNG, JPG or WebP into a clean, editable SVG, and
+A browser tool that turns a PNG, JPG, WebP, GIF, BMP or TIFF (and AVIF or HEIC
+where the browser reads them) into a clean, editable SVG, and opens SVGs to edit; and
 the tracer behind it, published as the `inlaytrace` package. It runs entirely
 on your device: the image is never uploaded, and tracing happens in a Web
 Worker so the page stays responsive.
@@ -26,8 +27,8 @@ Worker so the page stays responsive.
    and scale them, drag nodes and bend curves, delete nodes or shapes, and
    mirror or turn the drawing to make it exactly symmetrical. Every edit is undoable, and `?` lists the
    keyboard shortcuts.
-4. **Export.** One optimized SVG, a copy to the clipboard, or a zip with one SVG
-   per color for screen printing and vinyl cutting.
+4. **Export.** One optimized SVG, a copy to the clipboard, a zip with one SVG
+   per color for screen printing and vinyl cutting, or PNG, PDF, EPS and DXF.
 
 ## Principles
 

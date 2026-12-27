@@ -233,7 +233,8 @@ Pixel art skips the clean-up and the fitting (`pixels: true`):
   corner, with no handles.
 
 On a 16 × 16 test sprite (7 colors, two close skin shades, a one-pixel eye)
-both Inlay and VTracer's pixel mode draw every pixel exactly. Inlay used 240
+Inlay draws every pixel exactly and VTracer's pixel mode gets 4 wrong
+(`apps/app/src/engine/pixel.test.ts` prints both). Inlay used 240
 nodes against VTracer's 278 and about the same bytes, with 31 paths against 25,
 because its shapes are cut out to tile rather than stacked. On a 1024 px
 sprite it took 0.2 s against 0.85 s; on a 1024 px photo picked as pixel art

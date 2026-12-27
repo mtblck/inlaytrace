@@ -57,7 +57,7 @@ npx inlaytrace photo.jpg -o photo.svg --preset poster --colors 16
 npx inlaytrace images/ -o svgs/ --recursive --preset auto --report report.json
 ```
 
-PNGs and JPEGs need nothing else. For WebP, GIF or TIFF, install
+PNGs and JPEGs need nothing else. For WebP, GIF, TIFF or AVIF, install
 [sharp](https://sharp.pixelplumbing.com/) beside it (`npm install sharp`). Without
 `-o` the SVG goes to stdout. Several images, a folder or a glob trace on every
 core into the `-o` folder, skipping SVGs already there; `--preset auto` picks a
@@ -149,8 +149,8 @@ every export.
 On a 640 px JPEG of a five-color badge, scored by rendering at 4× against the
 clean source art: 0.47% wrong pixels with 135 nodes, against 0.94% with 269 for
 VTracer 1.0 with its curves simplified, and 0.58% with 2,415 at the closest of
-80 settings tried. On pixel art both draw every pixel exactly, and Inlay uses about
-14% fewer nodes.
+80 settings tried. On a 16 px pixel-art sprite Inlay draws every pixel exactly (VTracer
+gets 4 wrong) and uses about 14% fewer nodes.
 
 On three photos (quantized palette, stacked), rendered back and compared with
 each photo: a mean error of 9.0 against VTracer's 14.7, with 52% fewer shapes

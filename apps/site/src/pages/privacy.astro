@@ -7,7 +7,8 @@
  * (apps/app/src/lib/session.ts) and preferences in localStorage. Inlay is free
  * and has no accounts; the paid HD mode is shelved (docs/hd-mode.md), and the
  * last section keeps room for paid features returning.
- * Update the date (data/legal.ts) when anything here changes.
+ * Update the date (data/legal.ts) when anything here changes. The opt-out and GPC also stop
+ * public/analytics.js, which both apps load.
  */
 import LegalPage from '../layouts/LegalPage.astro'
 import { ADDRESS, CONTACT, SELLER, SELLER_KIND, UPDATED } from '../data/legal'
@@ -17,7 +18,7 @@ import { ADDRESS, CONTACT, SELLER, SELLER_KIND, UPDATED } from '../data/legal'
   title="Privacy · Inlay"
   description="Inlay never receives your images: they're traced in your browser. No accounts, no cookies, no tracking."
   heading="Privacy"
-  lede="Your images never leave your device. Beyond an anonymous page-view count, we don't learn anything about you."
+  lede="Your images never leave your device. We count visits and what people do in the app, as daily totals that say nothing about who you are."
   points={[
     { title: 'Nothing uploaded', text: 'Your image is traced, edited and exported in your browser. We never receive it.' },
     { title: 'No cookies', text: 'No accounts, no advertising, no third-party scripts or fonts.' },
@@ -40,12 +41,13 @@ import { ADDRESS, CONTACT, SELLER, SELLER_KIND, UPDATED } from '../data/legal'
     anywhere else.
   </p>
   <p>
-    The optional in-browser AI steps (removing the background, upscaling small images) work the same way: the models are downloaded from
-    this site the first time you use them and run in your browser, on your image, on your device.
+    The optional in-browser AI steps (removing the background, upscaling small images, recognizing text and setting it in a font) work
+    the same way: the models, the text reader and its fonts are downloaded from this site the first time you use them and run in your
+    browser, on your image, on your device.
   </p>
   <p>
     So a reload or a closed tab doesn't lose your work, the app keeps your current image, its settings and your edits in your browser's own
-    storage, along with display preferences (your theme, overlay colors, which panel rows are open, and whether the tool box shows names). That copy is on your device only: we can't see it. <strong>Start over</strong> in
+    storage, along with preferences (your theme, overlay colors, whether the panel and which of its rows are open, whether the tool box shows names, rulers, guides and their units, snapping, how the Layers list is sorted, the DXF export's curves, and whether to skip the guided trace). That copy is on your device only: we can't see it. <strong>Start over</strong> in
     the app deletes it, and so does clearing this site's data in your browser.
   </p>
 
@@ -92,7 +94,9 @@ import { ADDRESS, CONTACT, SELLER, SELLER_KIND, UPDATED } from '../data/legal'
       people trace, download, copy, edit, batch, open an SVG, try a sample, use the AI clean-up, finish a guided trace, make a
       sticker or open the app from one of the job pages. Each just adds one to that day's count. No cookie, IP address or identifier is kept, nor the page's address or anything
       about your image. Automated browsers aren't counted, and opening any page with <code>?mb-ignore</code> stops this browser being
-      counted at all (<code>?mb-ignore=off</code> undoes it); that choice stays in your browser.
+      counted at all, by mattblack.space or by Vercel Web Analytics (<code>?mb-ignore=off</code> undoes it). Browsers that send
+      Global Privacy Control aren't counted either. To make this work without cookies, your browser keeps two small flags for this
+      site: the opt-out, if you chose it, and, for the current tab only, whether this visit has been counted as a person yet.
     </li>
     <li>No third-party scripts or fonts.</li>
     <li>No accounts, and no cookies.</li>

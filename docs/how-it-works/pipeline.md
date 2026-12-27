@@ -40,8 +40,9 @@ which the unit tests also call, so the tests and the app can't drift apart:
   single strokes down the middle of the ink.
 - **Logo, Illustration, Outline art, Line art** → [Inlay](inlay.md), our shared-edge
   tracer, with a palette from [histogram peaks](palettes.md) (or ink/paper for
-  line art). Illustration and Outline art stack their shapes by default: each
-  shape is drawn whole, with the parts hidden behind another completed.
+  line art). Logo, Illustration and Outline art cut their shapes out by default (*Cut out*): a shape
+  is written whole under the shapes painted on it (ADR 0009). *Stacked* draws
+  each shape whole, with the parts hidden behind another completed.
   With *Remove blur*, `deblur` (`packages/inlay/src/deblur.ts`) first works
   out the flat shapes behind a soft image and redraws it crisp, so its edges'
   ramps don't trace as halos.

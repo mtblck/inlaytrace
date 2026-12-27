@@ -759,18 +759,18 @@ function lin(c: number) {
 }
 
 /**
- * A photo's palette: `maxColors` colours that best summarise it, by k-means in
+ * A photo's palette: `maxColors` colors that best summarise it, by k-means in
  * OKLab (so the clusters are perceptual, not RGB boxes).
  *
  * It clusters a 5-bit-per-channel histogram, each bin weighted by its pixel
  * count, rather than the pixels themselves: the same answer to within a bin,
  * at a fraction of the work. It's deterministic: the first centre is the most
- * common colour, and each next one is the colour farthest from those chosen,
+ * common color, and each next one is the color farthest from those chosen,
  * weighted by how common it is (k-means++ without the dice), so a photo traces
- * the same way every time. Each colour returned is the true mean of the pixels
+ * the same way every time. Each color returned is the true mean of the pixels
  * in its cluster, most common first. `maxColors` is rounded and taken as at
- * least 1 (so 0 or NaN gives one colour); fewer come back when the image has
- * fewer distinct colours, and none when every pixel is transparent.
+ * least 1 (so 0 or NaN gives one color); fewer come back when the image has
+ * fewer distinct colors, and none when every pixel is transparent.
  */
 export function quantizePalette(rgba: ArrayLike<number>, maxColors: number, options: { iterations?: number } = {}): string[] {
   return finish(quantizePaletteSteps(rgba, maxColors, options))
@@ -876,11 +876,11 @@ const distance = (a: Rgb, b: Rgb) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2
 export const toHex = (rgb: Rgb) => `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`
 
 /**
- * Pixel art's palette: its colours exactly, most-used first. Pixel art has a
- * handful of deliberate colours, and a one-pixel eye matters as much as the
+ * Pixel art's palette: its colors exactly, most-used first. Pixel art has a
+ * handful of deliberate colors, and a one-pixel eye matters as much as the
  * sky, so nothing is merged or dropped for being rare or close to another.
- * Beyond `maxColors` distinct colours (a photo picked as pixel art), the
- * rarest ones take their nearest kept colour when pixels are labelled.
+ * Beyond `maxColors` distinct colors (a photo picked as pixel art), the
+ * rarest ones take their nearest kept color when pixels are labelled.
  */
 export function exactPalette(rgba: ArrayLike<number>, maxColors: number): string[] {
   return finish(exactPaletteSteps(rgba, maxColors))

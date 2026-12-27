@@ -6,7 +6,7 @@ public: false
 
 - **Status:** Accepted; extends [0001](0001-cookieless-page-view-counts.md) and [0002](0002-used-it-counts.md)
 - **Date:** 2026-12-04
-- **PR:** (this PR)
+- **PR:** [#280](https://github.com/mtblck/inlaytrace/pull/280)
 
 ## Context
 
@@ -39,3 +39,12 @@ Only names, page-type patterns and the referring hostname leave the browser.
   action means updating it and the dashboard's projects.json together.
 - "traced" drops a little from before, because the sample and restored sessions
   no longer count.
+- Unlike Vercel's loader (ADR 0001), peepless keeps two flags in the browser, no
+  cookies: `peepless:ignore` in localStorage once a browser opts out, and
+  `peepless:human:<project>` in sessionStorage, whether this tab's visit has been
+  counted as a person. The privacy page says so. (Added Dec 2026; the first version
+  of this record left them out.)
+- Since Dec 2026 the counts also skip browsers sending Global Privacy Control
+  (`respectGPC`), and `public/analytics.js` honors the same opt-out and GPC, so
+  `?mb-ignore` stops both counts. A `use_guide` count (the app opened from a job
+  page) came later, making eleven actions.
