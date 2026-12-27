@@ -8,6 +8,14 @@ the next release are in [`.changeset/`](.changeset/); the
 
 <!-- Written by scripts/changelog.mjs from packages/inlay/CHANGELOG.md: edit that (or the changesets), not this. -->
 
+## 0.22.1
+
+### Patch Changes
+
+- The type docs spell color the American way, as the rest of the docs do, and the README says the CLI reads AVIF with sharp installed.
+- `trace()` and the command line throw a clear error for a number option that can't mean anything, such as `colors: 0`, a `threshold` of `"128"` or a `tolerance` of 0, instead of tracing an empty drawing and reporting success. On the command line, `--report` is now written when a single image fails too, and its folder is made if it isn't there.
+- The command line reads a PNG only to the size its header gives (one with more data than that goes to sharp, where it's installed), and says so plainly for a PNG over 100 megapixels instead of trying to read it.
+
 ## 0.22.0
 
 ### Minor Changes
