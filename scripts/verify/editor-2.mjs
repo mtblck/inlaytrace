@@ -1,7 +1,7 @@
 /** The editor part, second half: align and snap, the rail's rows, group by object, layers, the gradient tool, the shapes list and AI preparation. Run by verify.mjs. */
 import { unzipSync } from 'fflate'
 import { readFileSync } from 'node:fs'
-import { alphaAt, check, closeExport, exportSvg, fixturePng, MOD, newPage, openRow, pointOn, retrace, SCRIPTS, setMode, shot, traced, trySample, VECTOR } from './kit.mjs'
+import { alphaAt, check, closeExport, exportSvg, failures, fixturePng, MOD, newPage, openRow, pointOn, retrace, SCRIPTS, setMode, shot, traced, trySample, VECTOR } from './kit.mjs'
 import { url } from './args.mjs'
 
 // ---- Align, distribute and snap (#213) ------------------------------------------------
@@ -383,11 +383,22 @@ import { url } from './args.mjs'
   await traced(ai)
   check((await alphaAt(ai, await exportSvg(ai), 2, 2)) === 255, 'before removing the background, the corner is drawn')
   await openRow(ai, 'prepare')
+  // Offline first: the model's download fails, the step says which download and offers to try again, and the
+  // failed download isn't kept, so Try again fetches it afresh (engine/prep.ts, pipeline/usePrepared.ts).
+  const model = '**/models/u2netp.onnx'
+  await ai.context().route(model, (r) => r.abort('internetdisconnected'))
+  const logged = failures.length
+  await ai.getByLabel('Remove the background').check()
+  const offline = ai.getByRole('alert').filter({ hasText: 'background model' })
+  check(await offline.waitFor({ timeout: 60_000 }).then(() => true, () => false), `with the model's download failing, the step says so (${(await offline.textContent().catch(() => '')) ?? ''})`)
+  await ai.context().unroute(model)
+  // The browser logs the cut-off request as a console error; that one, and only since the route, is expected here.
+  for (let i = failures.length - 1; i >= logged; i--) if (/^console: Failed to load resource: net::ERR_INTERNET_DISCONNECTED/.test(failures[i])) failures.splice(i, 1)
   await retrace(ai, async () => {
-    await ai.getByLabel('Remove the background').check()
+    await offline.getByRole('button', { name: 'Try again' }).click()
     await ai.locator('[data-prep-status]').waitFor({ state: 'detached', timeout: 120_000 })
   })
-  check((await ai.getByRole('alert').count()) === 0, 'background removal runs (U²-Net, in the browser)')
+  check((await ai.getByRole('alert').count()) === 0, 'and Try again runs background removal once it can download (U²-Net, in the browser)')
   check((await alphaAt(ai, await exportSvg(ai), 2, 2)) === 0, 'and the background is gone from the trace (the corner is transparent)')
   check((await ai.getByLabel('Ignore holes').count()) === 1, 'Ignore holes is offered once the background is removed')
   const prep = requests.find((u) => /\/assets\/prep-.*\.js$/.test(u.pathname))
