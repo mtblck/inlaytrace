@@ -100,7 +100,7 @@ export function useKeyboard(w: Workspace) {
       }
     } else if (mod || e.altKey) {
       return
-    } else if (isSingleKey(e.key) && !singleKeysOn()) {
+    } else if (isSingleKey(e) && !singleKeysOn()) {
       // One-letter shortcuts are turned off in the shortcuts panel.
       return
     } else if (workMode === 'clean') {

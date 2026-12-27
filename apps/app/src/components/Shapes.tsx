@@ -21,7 +21,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEven
 import { ancestry, type GroupInfo, type ShownPath } from '../lib/doc'
 import { pathBounds, type Box } from '../lib/transform'
 import { MOD, SHIFT, TOUCH } from '../lib/keys'
-import { rescueFocus } from '../lib/focus'
+import { useRowFocusRescue } from '../lib/focus'
 import type { SelectMode } from './Canvas'
 import { Section, Slider } from './Controls'
 
@@ -138,13 +138,7 @@ export function ShapesList(p: {
     listRef.current?.querySelector('[data-picked]')?.scrollIntoView({ block: 'nearest' })
   }, [p.selected, by])
   // A row deleted while it had focus: the row now in its place (or the last) takes it, not the page.
-  const focusedRow = useRef(-1)
-  const rowButtons = () => [...(listRef.current?.querySelectorAll<HTMLElement>('[data-row-key] > button') ?? [])].filter((b) => b.offsetParent)
-  useEffect(() => {
-    if (focusedRow.current < 0) return
-    const rows = rowButtons()
-    rescueFocus(rows[Math.min(focusedRow.current, rows.length - 1)])
-  }, [tree])
+  const rowFocus = useRowFocusRescue(listRef, '[data-row-key] > button', tree)
   // Stable for the memoised rows, whatever App passes this render.
   const rename = useRef(p.onRename)
   rename.current = p.onRename
@@ -239,9 +233,7 @@ export function ShapesList(p: {
         className="space-y-3"
         data-shapes=""
         ref={listRef}
-        onFocus={(e) => (focusedRow.current = rowButtons().indexOf(e.target as HTMLElement))}
-        // Moving on to something else outside the list: a later change to the rows leaves focus where it is.
-        onBlur={(e) => e.relatedTarget && !listRef.current?.contains(e.relatedTarget) && (focusedRow.current = -1)}
+        {...rowFocus}
       >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[12.5px]">
           <Toggle label="List by" value={by} options={[['layers', 'Layers'], ['colour', 'Color']]} onChange={setBy} />

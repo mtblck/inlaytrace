@@ -10,6 +10,7 @@
 import { Fragment, useSyncExternalStore, type ReactNode } from 'react'
 import type { Tool } from './Canvas'
 import { usePersisted } from '../lib/persisted'
+import { useSingleKeys } from '../lib/singleKeys'
 
 /** Sticker & Cut is a mode of its own on a wide screen; a phone keeps the sticker in Trace's Export view. */
 export type WorkMode = 'clean' | 'trace' | 'edit' | 'sticker'
@@ -154,6 +155,8 @@ export const VIEW_TOOLS: RailTool<ViewTool>[] = [
 export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; onTool: (t: T) => void; swatch?: (slim: boolean) => ReactNode }) {
   const [box, setBox] = usePersisted('inlay:tool-box', { slim: true })
   const slim = box.slim
+  // With one-letter shortcuts off, their keys aren't offered.
+  const keys = useSingleKeys()
   const btn = `flex h-9 shrink-0 items-center rounded-md disabled:cursor-not-allowed disabled:text-ink-faint ${slim ? 'w-9 justify-center' : 'w-full justify-start gap-2.5 px-2.5'}`
   return (
     <div className={`z-10 hidden shrink-0 flex-col items-stretch gap-1 overflow-y-auto border-r border-rule bg-paper p-1.5 lg:flex ${slim ? 'w-12' : 'w-[168px]'}`} data-rail="" data-slim={slim ? '' : undefined}>
@@ -163,8 +166,8 @@ export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; o
             <button
               role="radio"
               aria-checked={p.tool === t.id}
-              aria-keyshortcuts={t.key}
-              title={t.disabled ?? `${t.label} (${t.key})`}
+              aria-keyshortcuts={keys ? t.key : undefined}
+              title={t.disabled ?? (keys ? `${t.label} (${t.key})` : t.label)}
               disabled={!!t.disabled}
               onClick={() => p.onTool(t.id)}
               className={`${btn} ${p.tool === t.id ? 'bg-accent-dim text-accent' : 'text-ink-muted hover:bg-paper-sunk hover:text-ink'}`}
@@ -173,7 +176,7 @@ export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; o
               {/* Named by text, not aria-label, so it stays apart from the canvas's "Nodes" overlay checkbox for label lookups. */}
               <span className={slim ? 'sr-only' : 'flex-1 translate-y-[1.5px] truncate text-left text-[13px] font-medium'}>{t.label}</span>
               {/* The key as generated content, so it stays out of the button's name and text. */}
-              {!slim && <span aria-hidden="true" data-key={t.key} className="translate-y-px font-mono text-[12px] text-ink-faint after:content-[attr(data-key)]" />}
+              {!slim && keys && <span aria-hidden="true" data-key={t.key} className="translate-y-px font-mono text-[12px] text-ink-faint after:content-[attr(data-key)]" />}
             </button>
             {t.groupEnd && <span aria-hidden="true" className="my-0.5 h-px shrink-0 bg-rule" data-rail-divider="" />}
           </Fragment>

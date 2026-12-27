@@ -777,6 +777,7 @@ if (runs('desktop')) {
 
   await trySample(page)
   await traced(page)
+  check(await page.evaluate(() => !!document.activeElement?.closest('[data-stage-region]')), 'after a sample opens, focus is on the drawing, not the page')
   const pathCount = await page.locator(VECTOR).count()
   check(pathCount > 3, `sample traced into ${pathCount} paths`)
   const inkCount = await page.locator(INKS).count()
@@ -1076,6 +1077,24 @@ if (runs('desktop')) {
   await page.keyboard.press('Escape')
   const closed = await dialog.waitFor({ state: 'hidden', timeout: 3000 }).then(() => true, () => false)
   check(closed, 'Esc closes the shortcuts panel')
+
+  // One-letter shortcuts can be turned off (WCAG 2.1.4): then ? and V do nothing, and the header button still opens the list.
+  {
+    const modeNow = () => page.locator('[data-pick="Mode"] > button').getAttribute('aria-label')
+    await page.getByRole('button', { name: 'Keyboard shortcuts' }).click()
+    await dialog.locator('[data-single-keys]').uncheck()
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    const before = await modeNow()
+    await page.keyboard.press('v')
+    await page.keyboard.press('Shift+Slash')
+    const opened = await dialog.waitFor({ timeout: 800 }).then(() => true, () => false)
+    check(!opened && (await modeNow()) === before, `with one-letter shortcuts off, ? and V do nothing (${before})`)
+    await page.getByRole('button', { name: 'Keyboard shortcuts' }).click()
+    await dialog.locator('[data-single-keys]').check()
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+  }
 
   // Each preset's description shows in full under its name (side by side, they were cut off).
   const cut = await page.getByRole('radiogroup', { name: 'Image type' }).locator('.field-hint').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))
@@ -2053,6 +2072,8 @@ if (runs('guide')) {
   check(!new URL(gd.url()).searchParams.has('guide'), '?guide opens the guided trace, and leaves the URL')
   await trySample(dialog)
   await gd.locator('dialog[data-guide="look"]').waitFor()
+  const stepFocus = () => gd.evaluate(() => (document.activeElement?.matches('[data-guide-body] h3, #guide-title') ? document.activeElement.textContent : null))
+  check(!!(await stepFocus()), `after a sample, focus moves to the next step's heading (${await stepFocus()})`)
   await gd.waitForFunction(() => document.querySelectorAll('[data-look] img').length >= 4, null, { timeout: 30_000 })
   check((await dialog.getByRole('radio', { name: /Flat colors/ }).getAttribute('aria-checked')) === 'true', 'each look is traced to pick from, and the sample starts on Flat colors (its best guess)')
   const swapped = await gd
@@ -2125,6 +2146,9 @@ if (runs('guide')) {
   await dialog.getByRole('button', { name: '← Back' }).click()
   await dialog.getByLabel('Don’t guide me next time').check()
   await dialog.getByRole('button', { name: 'Close the guide' }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await gd.waitForTimeout(100)
+  check(await gd.evaluate(() => document.activeElement !== document.body), 'closing the guide gives focus back to the page’s controls, not the page itself')
   await gd.goto(guideUrl.href)
   await traced(gd)
   check((await dialog.count()) === 0, 'Don’t guide me next time keeps the landing page’s link from opening it again')

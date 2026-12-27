@@ -176,7 +176,7 @@ function SingleKeysSwitch() {
       <input type="checkbox" className="mt-0.5" checked={on} onChange={(e) => setSingleKeys(e.target.checked)} data-single-keys="" />
       <span>
         One-letter shortcuts
-        <span className="block text-ink-muted">Letters, digits and [ ] pick tools and views. Turn them off if you use speech input or press them by mistake; shortcuts with {MOD}, and Delete, Esc and the arrows, still work.</span>
+        <span className="block text-ink-muted">Letters, digits and other single keys (? and [ ] too) pick tools and views and size the brush. Turn them off if you use speech input or press them by mistake; shortcuts with {MOD}, and Delete, Esc, Enter, Space and the arrows, still work. The Keyboard shortcuts button opens this list either way.</span>
       </span>
     </label>
   )

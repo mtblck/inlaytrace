@@ -1,8 +1,8 @@
 /**
  * Whether one-letter shortcuts (V for Select, B for Brush…) are on: WCAG 2.1.4
  * asks for a way to turn them off, for speech input and for keys pressed by
- * mistake. Shortcuts with Ctrl or ⌘, and Delete, Esc, Enter and the arrows,
- * stay on either way. Remembered in this browser.
+ * mistake. Shortcuts with Ctrl or ⌘, and Delete, Esc, Enter, Space and the
+ * arrows, stay on either way. Remembered in this browser.
  */
 import { useSyncExternalStore } from 'react'
 
@@ -27,8 +27,11 @@ export function setSingleKeys(on: boolean) {
   listeners.forEach((l) => l())
 }
 
-/** A key that only works as a one-letter shortcut: a letter, a digit, or [ and ]. */
-export const isSingleKey = (key: string) => /^[a-z0-9[\]]$/i.test(key)
+/**
+ * A key press that is a one-character shortcut: any printable character but a space (Shift isn't a modifier
+ * here, so ? counts), or the physical [ ] keys Clean up sizes the brush with, whatever the layout types there.
+ */
+export const isSingleKey = (e: { key: string; code: string }) => (e.key.length === 1 && e.key !== ' ') || e.code === 'BracketLeft' || e.code === 'BracketRight'
 
 export function useSingleKeys(): boolean {
   return useSyncExternalStore(
