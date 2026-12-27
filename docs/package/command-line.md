@@ -11,7 +11,7 @@ a folder of SVGs, on every core. It needs Node 22 or newer.
 npx inlaytrace logo.png -o logo.svg
 ```
 
-PNGs and JPEGs need nothing else. A JPEG is turned upright by its EXIF
+PNGs and JPEGs need nothing else (PNGs up to 100 megapixels). A JPEG is turned upright by its EXIF
 orientation, and its colors are read as sRGB, whatever profile it carries.
 WebP, GIF, TIFF and AVIF go through [sharp](https://sharp.pixelplumbing.com/)
 when it's installed beside inlaytrace (`npm install sharp`), and so do

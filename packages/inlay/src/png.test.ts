@@ -133,4 +133,13 @@ describe('the CLI’s PNG decoder', () => {
     one[8 + 8 + 12] = 1 // IHDR's interlace byte
     expect(() => decodePng(one)).toThrow(expect.objectContaining({ interlaced: true }))
   })
+
+  it('reads no more rows than the header gives, and no image over 100 megapixels', () => {
+    const longer = png(1, 1, 8, 2, [Buffer.from([1, 2, 3]), Buffer.from([4, 5, 6])])
+    expect(() => decodePng(longer)).toThrow('the PNG holds more data than its size says')
+    const huge = png(1, 1, 8, 2, [Buffer.from([1, 2, 3])])
+    huge.writeUInt32BE(20_000, 16)
+    huge.writeUInt32BE(20_000, 20)
+    expect(() => decodePng(huge)).toThrow('the PNG is 20,000 × 20,000, over the 100 megapixels this reads')
+  })
 })
