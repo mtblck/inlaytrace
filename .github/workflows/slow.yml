@@ -10,8 +10,9 @@ on:
     types: [labeled]
   workflow_dispatch:
 
+# Keyed on the label too, so labeling a PR with something else doesn't cancel a slow run already going.
 concurrency:
-  group: slow-${{ github.ref }}
+  group: slow-${{ github.ref }}-${{ github.event.label.name || 'all' }}
   cancel-in-progress: true
 
 permissions:

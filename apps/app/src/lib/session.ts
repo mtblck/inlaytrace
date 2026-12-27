@@ -164,9 +164,9 @@ export function checkSettings(x: unknown): Settings {
   return out
 }
 
-/** Saved edits with anything malformed dropped (it would become markup or file contents). */
 const PATH_ID = /^[\w-]{1,64}$/
 
+/** Saved edits with anything malformed dropped (it would become markup or file contents). */
 export function checkEdits(x: unknown): Edits {
   const empty: Edits = { inks: { recolor: {}, removed: [] }, doc: null, background: null }
   if (!isObj(x)) return empty

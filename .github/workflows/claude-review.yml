@@ -61,13 +61,13 @@ jobs:
           [ "$head" = "$GITHUB_REPOSITORY" ] || { echo "::error::PR $PR comes from $head, not this repo."; exit 1; }
           git fetch --no-tags origin "+refs/pull/$PR/head:refs/remotes/pr/head"
           # Claude's settings and instructions come from main, not the PR:
-          # .claude/, .mcp.json and every CLAUDE.md.
+          # every .claude/ folder, .mcp.json and every CLAUDE.md.
           keep="$RUNNER_TEMP/from-main"
           mkdir -p "$keep"
-          git ls-files -z -- .claude .mcp.json CLAUDE.md '**/CLAUDE.md' | xargs -0 -r cp --parents -t "$keep"
+          git ls-files -z -- .claude '*/.claude/*' .mcp.json CLAUDE.md '**/CLAUDE.md' | xargs -0 -r cp --parents -t "$keep"
           git checkout --detach pr/head
           rm -rf .claude .mcp.json
-          git ls-files -z -- CLAUDE.md '**/CLAUDE.md' CLAUDE.local.md '**/CLAUDE.local.md' | xargs -0 -r rm -f
+          git ls-files -z -- '*/.claude/*' CLAUDE.md '**/CLAUDE.md' CLAUDE.local.md '**/CLAUDE.local.md' | xargs -0 -r rm -f
           cp -r "$keep/." .
       # CI's coverage artifacts for the PR head, if CI makes them: waits up to 12 min
       # for the CI run, then hands the review --coverage. Nothing to wait for, no flag.
