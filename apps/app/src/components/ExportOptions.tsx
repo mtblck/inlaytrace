@@ -1,7 +1,7 @@
 import { CUT_OVERLAPS } from '../lib/cutFile'
 import type { SwatchFormat } from '../lib/swatches'
-import type { ExportSize } from '../lib/exportSize'
-import { PngResolution, round, SizeField, SWATCHES, UnitSelect, useDxfCurves, usePngSize } from './controls/ExportSize'
+import { round, type ExportSize } from '../lib/exportSize'
+import { PngResolution, SizeField, SWATCHES, UnitSelect, useDxfCurves, usePngSize } from './controls/ExportSize'
 
 type Props = {
   /** The size every export uses. Proportions always follow the drawing. */

@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { usePersisted } from '../../lib/persisted'
 import type { SwatchFormat } from '../../lib/swatches'
-import { convert, pngPixels, UNITS, type ExportSize, type Unit } from '../../lib/exportSize'
+import { convert, pngPixels, round, UNITS, type ExportSize, type Unit } from '../../lib/exportSize'
 
 export const SWATCHES: [SwatchFormat, string, string][] = [
   ['ase', '.ase', 'Adobe Swatch Exchange, for Illustrator, Photoshop and InDesign'],
@@ -10,7 +10,6 @@ export const SWATCHES: [SwatchFormat, string, string][] = [
   ['css', 'CSS', 'CSS custom properties'],
 ]
 
-export const round = (n: number) => Math.round(n * 100) / 100
 
 type Sized = { size: ExportSize; aspect: number; onSize: (size: ExportSize) => void }
 
