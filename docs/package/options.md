@@ -124,7 +124,8 @@ traced: in line art's ink, in Outline art's lines
 (`strokes: true`), and in `centerline`'s ink. Two line ends that point at each
 other across a gap join, and so does a line that stops just short of another
 (a T). A join crosses one gap only, at most 1.6 times the line's width and
-5.5 px, so dashes and gaps left on purpose stay open. Off by default.
+5.5 px, so dashes and gaps left on purpose stay open. On by default for
+`outline`, `lineart` and `centerline`; `closeGaps: false` leaves every gap open.
 
 ## The presets
 

@@ -481,10 +481,10 @@ from the colors on either side: a black-hat filter over `radius` px (default
 darker than both sides, and each is darkened by twice its depth, at most 30
 levels, keeping its color. Lines shorter than four times the radius are left
 alone as texture. Each pixel darkened is set to 1 in `lines` when it's given
-(one entry per pixel): pass that to `smoothShading` as `keep` and to `trace`
-as `lines`, or smoothing blurs a dark line back into its sides and the
-clean-up after labeling folds it into a near-black neighbor. Run it before
-`smoothShading`. (`trace` with `keepOutlines` does all this for you.)
+(one entry per pixel): pass that to `smoothShading` as `keep`, or smoothing
+blurs a dark line back into its sides. Run it before `smoothShading`. `trace`
+takes no such map: `trace` with `keepOutlines` does all of this, and also keeps
+the clean-up after labeling from folding a line into a near-black neighbor.
 
 #### `looksLikePhoto(image)`, `looksInky(rgba)`, `inColor(rgba)`
 

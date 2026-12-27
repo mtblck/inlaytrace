@@ -27,8 +27,10 @@ keeps it, and *Start over* forgets it.
 
 ## Size and other formats
 
-*Size and other formats*, under the buttons, sets the size every download uses
-and offers PNG, PDF, EPS, DXF and swatches.
+The **Export** dialog (the arrow beside Download SVG) sets the size every
+download uses, beside cards for PDF, EPS, DXF, the laser cut file, PNG and
+swatches. On a phone, and on a wide screen before a trace opens, the same
+settings fold away under *Size and other formats* in the Export row.
 
 - **Size**: width and height in px, mm, in or pt (96 px to the inch). Height
   follows the drawing's proportions. The SVG gets that width and height, so it
