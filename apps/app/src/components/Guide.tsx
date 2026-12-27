@@ -605,7 +605,7 @@ function TidyStep(props: Props & { startedOn: { current: string | null } }) {
   return (
     <div className="grid min-h-full lg:grid-cols-[1fr_380px]" data-guide-found={props.found?.settings === s ? props.found.colors : undefined}>
       <div className="mat p-4 sm:p-6">
-        <div className="lg:sticky lg:top-6">{/* in view while the settings scroll */}<Compare imageUrl={props.source?.url ?? ''} svg={props.plainSvg} /></div>
+        <div className="lg:sticky lg:top-6">{/* in view while the settings scroll */}<Compare imageUrl={props.source?.url ?? ''} svg={props.plainSvg} aspect={props.source ? props.source.originalWidth / props.source.originalHeight : 1} /></div>
       </div>
       <div className="space-y-5 border-rule p-4 sm:p-6 lg:border-l">
         <div>

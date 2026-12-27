@@ -31,10 +31,16 @@ export function useExports(drawing: Drawing | null) {
   /** A format whose code is fetched on use (lib/exports.ts): made and saved, or said why not, never a click that does nothing. */
   const fetched = async (make: (f: Awaited<ReturnType<typeof formats>>) => ExportedFile | Promise<ExportedFile>, done: (file: ExportedFile) => void = savePage) => {
     setFileError(null)
+    let f: Awaited<ReturnType<typeof formats>>
     try {
-      done(await make(await formats()))
+      f = await formats()
+    } catch {
+      return setFileError('Couldn’t make that file: its part of the app didn’t load. Check the connection and try again.')
+    }
+    try {
+      done(await make(f))
     } catch (error) {
-      setFileError(error instanceof ExportError ? error.message : 'Couldn’t make that file: its part of the app didn’t load. Check the connection and try again.')
+      setFileError(error instanceof ExportError ? error.message : `Couldn’t make that file: ${error instanceof Error ? error.message : String(error)}`)
     }
   }
   /** `make` a file and hand it on; one that can't be made is said beside its button. */

@@ -75,12 +75,12 @@ export function useOpening(session: Session, guideOpen: boolean, reset: () => vo
   }
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
-      // Not behind an open batch dialog.
-      if (document.querySelector('dialog[open][data-batch]')) return
+      // Not behind an open dialog (the batch, Export or Shortcuts), only the guide's, which opens images itself.
+      if (document.querySelector('dialog[open]:not([data-guide])')) return
       let file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'))
       // SVG code copied as text (from a code editor, or Copy SVG): opened as an SVG file, unless it's going into a field.
       const el = e.target as HTMLElement | null
-      const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
+      const typing = !!el && ((el instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'button', 'color'].includes(el.type)) || el.tagName === 'TEXTAREA' || el.isContentEditable)
       const text = !file && !typing ? (e.clipboardData?.getData('text/plain') ?? '').trim() : ''
       if (/^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*|<!DOCTYPE[^>]*>\s*)*<svg[\s>]/i.test(text)) file = new File([text], 'pasted.svg', { type: 'image/svg+xml' })
       if (file) {

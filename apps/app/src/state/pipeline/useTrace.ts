@@ -74,6 +74,8 @@ export function useTrace(client: TraceClient, base: Source | null, traceSource: 
       setStatus({ kind: 'opened' })
       return
     }
+    // A result that lands after this effect has moved on (another image, settings, or none) is dropped.
+    let live = true
     const timer = setTimeout(async () => {
       const maxEdge = maxTraceEdge(settings.preset)
       const upscale = settings.preset !== 'pixel'
@@ -89,7 +91,7 @@ export function useTrace(client: TraceClient, base: Source | null, traceSource: 
       let traced = rgba
       if (traceText.length) paintOut((traced = rgba.slice()), width, height, traceText, width / source.bitmap.width)
       const res = await client.trace(traced, width, height, toTraceOptions(settings, cached.pixels.upscale))
-      if (!res) return // superseded by a newer request
+      if (!res || !live) return // superseded by a newer request, or the image was closed
       askBlur.current()
       if (symmetryOf.current !== cached.pixels) {
         // Once per set of pixels, not per trace: settings don't change the answer.
@@ -119,15 +121,21 @@ export function useTrace(client: TraceClient, base: Source | null, traceSource: 
         }
       }
     }, 120)
-    return () => clearTimeout(timer)
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
   }, [client, traceSource, traceText, settings])
 
   /** Put the last image's trace away, before another opens. */
   const reset = useCallback(() => {
+    // A trace still running for it stops, rather than finish for an image that's gone.
+    client.cancel('trace')
+    symmetryOf.current = null // and its symmetry, still being looked for, isn't this one's
     setTrace(null)
     // The last image's error or "Traced in" isn't about this one.
     setStatus({ kind: 'idle' })
     setDetected(null)
-  }, [])
+  }, [client])
   return { trace, tracedWith, traceCount, status, stage: traceStage, symmetry: detected, smoothed: smoothedNow, shaded: shadedNow, blurry, reset }
 }

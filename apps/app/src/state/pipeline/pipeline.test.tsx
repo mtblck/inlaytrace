@@ -12,7 +12,7 @@ import type { Source } from '../../lib/image'
 
 /** The workers' requests, for each test to answer when it likes. */
 type Asked<T> = { resolve: (r: T) => void; args: unknown[] }
-const asked = vi.hoisted(() => ({ trace: [] as Asked<unknown>[], optimize: [] as Asked<unknown>[], prepare: [] as Asked<unknown>[], stops: 0 }))
+const asked = vi.hoisted(() => ({ trace: [] as Asked<unknown>[], optimize: [] as Asked<unknown>[], prepare: [] as Asked<unknown>[], stops: 0, cancels: 0 }))
 const ask = vi.hoisted(() => (list: Asked<unknown>[], ...args: unknown[]) => new Promise((resolve) => list.push({ resolve, args })))
 
 vi.mock('../../engine/client', () => ({
@@ -21,6 +21,7 @@ vi.mock('../../engine/client', () => ({
     optimize = (...args: unknown[]) => ask(asked.optimize, ...args)
     symmetry = async () => null
     blur = async () => null
+    cancel = () => void asked.cancels++
     dispose() {}
   },
 }))
@@ -68,7 +69,7 @@ const logo = settingsFor('logo')
 beforeEach(() => {
   vi.useFakeTimers()
   asked.trace.length = asked.optimize.length = asked.prepare.length = 0
-  asked.stops = 0
+  asked.stops = asked.cancels = 0
   vi.clearAllMocks()
   URL.revokeObjectURL = vi.fn()
   root = createRoot(document.createElement('div'))
@@ -131,6 +132,18 @@ describe('from the image to its trace', () => {
     act(() => seen.reset())
     expect(seen.trace).toBeNull()
     expect(seen.status.kind).toBe('idle')
+  })
+
+  it('a trace stopped by closing its image is cancelled, and its late result dropped', async () => {
+    await show({ source: image('a'), settings: logo })
+    await wait()
+    act(() => seen.reset())
+    await show({ source: null, settings: logo })
+    expect(asked.cancels).toBe(1)
+    await answer(asked.trace[0], tracedAs('#ff0000'))
+    expect(seen.trace).toBeNull()
+    expect(seen.status.kind).toBe('idle')
+    expect(onTraced).not.toHaveBeenCalled()
   })
 })
 

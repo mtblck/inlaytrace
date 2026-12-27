@@ -142,6 +142,15 @@ export class TraceClient {
     })
   }
 
+  /** Drop `channel`'s request, waiting or running (a first trace stopped by hand): it resolves null, and the worker is asked to stop it. */
+  cancel(channel: Channel) {
+    this.waiting.get(channel)?.resolve(null)
+    this.waiting.delete(channel)
+    const running = this.inFlight
+    if (running && !running.stopped && running.channel === channel) this.stop(running)
+    if (channel === 'trace') this.onStage?.(null)
+  }
+
   /**
    * Stop the running request: it resolves null now, and the worker is asked to
    * drop it. The next request starts once the worker says it has, or on a new

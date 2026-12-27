@@ -540,6 +540,8 @@ import { url } from './args.mjs'
   else {
     await ft.locator('[data-trace-cancel]').click()
     await ft.locator('[data-first-trace]').waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {})
+    // Long enough for the stopped trace to have come back, had it kept running.
+    await ft.waitForTimeout(2500)
     check((await ft.locator('[data-first-trace]').count()) === 0 && (await ft.locator('svg[aria-label="Traced SVG"]').count()) === 0, 'Stop and close the image ends a first trace and goes back to the empty screen')
   }
   await ft.close()
