@@ -9,11 +9,6 @@ import type { Props, SelectMode, Tool } from './types'
 /** Screen pixels the pointer must travel before a press on a node becomes a drag. */
 const DRAG_PX = 3
 
-/**
- * The canvas's drags: the split, the mirror axis, a node or handle, moving,
- * scaling or rotating the selection, and the marquee, with snapping (#213).
- * A press only becomes a drag past DRAG_PX, so a click selects without editing.
- */
 /** A press on the canvas that may become a drag, by what it moves. */
 export type CanvasDrag =
     | { kind: 'split' }
@@ -33,6 +28,11 @@ export type CanvasDrag =
     | { kind: 'rotate'; centre: Pt; start: number; from: { x: number; y: number }; moved: boolean; last: Affine | null }
     | { kind: 'marquee'; start: Pt; from: { x: number; y: number }; moved: boolean; mode: SelectMode; clickId: string | null }
 
+/**
+ * The canvas's drags: the split, the mirror axis, a node or handle, moving,
+ * scaling or rotating the selection, and the marquee, with snapping (#213).
+ * A press only becomes a drag past DRAG_PX, so a click selects without editing.
+ */
 export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; height: number; unit: number; toSvg: (e: { clientX: number; clientY: number }) => Pt | null; sheetRef: RefObject<HTMLDivElement | null>; setSplit: (v: number) => void; selectedSet: Set<string>; selectedSubs: Subpath[] }) {
   const { tool, width, height, unit, toSvg, sheetRef, setSplit, selectedSet, selectedSubs } = a
   const drag = useRef<CanvasDrag | null>(null)

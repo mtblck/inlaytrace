@@ -236,7 +236,7 @@ export function useWorkspace() {
     startEditing()
   }, [startEditing])
   const selection = useSelection({ doc, shown, edits, tool, onEdit: enterEdit })
-  const { selectionBox, selectedIds, setSelectedIds, setSelectedNodes,  } = selection
+  const { selectionBox, selectedIds, setSelectedIds, setSelectedNodes } = selection
   useEffect(() => setDockNote(null), [selectedIds, workMode, setDockNote])
   const shapes = useShapeEdits({ doc, traced, edits, commit, tool, selection })
   const { editInks, editDoc,  } = shapes
@@ -346,12 +346,10 @@ export function useWorkspace() {
       setWorkMode('trace')
     })
 
-
   const traceSettings = useTraceSettings({ settings, setSettings, source, traceSource, traceText, sizeSearch, guard, detached, commit, clearSelection: () => selection.clear(), setPicking, presetPicked, setPresetPicked, ownLook, setGuessed })
   const { changeSettings } = traceSettings
 
   const eyedropper = useEyedropper({ session, doc, inks, image: traceSource ?? base ?? source, picking, setPicking, keep: viewPicking, settingsRef, changeSettings, setFillColour, editInks })
-
 
   const { theme, toggle } = useTheme()
 
