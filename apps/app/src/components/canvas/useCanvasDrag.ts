@@ -33,8 +33,8 @@ export type CanvasDrag =
  * scaling or rotating the selection, and the marquee, with snapping (#213).
  * A press only becomes a drag past DRAG_PX, so a click selects without editing.
  */
-export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; height: number; unit: number; toSvg: (e: { clientX: number; clientY: number }) => Pt | null; sheetRef: RefObject<HTMLDivElement | null>; setSplit: (v: number) => void; selectedSet: Set<string>; selectedSubs: Subpath[] }) {
-  const { tool, width, height, unit, toSvg, sheetRef, setSplit, selectedSet, selectedSubs } = a
+export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; height: number; unit: number; toSvg: (e: { clientX: number; clientY: number }) => Pt | null; sheetRef: RefObject<HTMLDivElement | null>; setSplit: (v: number) => void; selectedSet: Set<string>; selectedSubs: Subpath[]; setPreview: (m: Affine | null) => void }) {
+  const { tool, width, height, unit, toSvg, sheetRef, setSplit, selectedSet, selectedSubs, setPreview } = a
   const drag = useRef<CanvasDrag | null>(null)
   const [marquee, setMarquee] = useState<(Box & { contain: boolean }) | null>(null)
   const { snapAt, setSnapAt, nodeTarget, moveTarget } = useDragSnap(props, { unit, selectedSet, selectedSubs })
@@ -59,18 +59,18 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
       if (!d.moved && !far(d, e)) return
       d.moved = true
       d.last = moveTarget(d, p, e)
-      props.onTransform(d.last, 'move')
+      setPreview(d.last)
     } else if (d.kind === 'scale') {
       // Like a node, a handle only starts scaling after DRAG_PX: a click on it changes nothing.
       if (!d.moved && !far(d, e)) return
       d.moved = true
       d.last = scaleFromHandle(d.box, d.handle, { x: p.x + d.grab.x, y: p.y + d.grab.y }, { proportional: e.shiftKey, fromCentre: e.altKey })
-      props.onTransform(d.last, 'move')
+      setPreview(d.last)
     } else if (d.kind === 'rotate') {
       if (!d.moved && !far(d, e)) return
       d.moved = true
       d.last = rotateBy(d, p, e.shiftKey)
-      props.onTransform(d.last, 'move')
+      setPreview(d.last)
     } else if (d.kind === 'marquee') {
       if (!d.moved && !far(d, e)) return
       d.moved = true
@@ -83,6 +83,8 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
     if (!d) return
     const p = toSvg(e)
     setSnapAt(null)
+    // Cleared in the same render as the move lands in the drawing, so the shapes never jump back.
+    setPreview(null)
     // A press that never became a drag only selected; it changes nothing.
     if (d.kind === 'node') {
       if (d.moved && p) props.onDragNode(d.ref, d.part, nodeTarget(d, p, e), 'end', d.smooth && !e.altKey)

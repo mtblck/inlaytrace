@@ -5,13 +5,18 @@
  * opens the tool row when a tool is picked; a Section inside a RowsProvider
  * with a `row` becomes one of these.
  */
-import { createContext, useContext, useId, type ReactNode } from 'react'
+import { createContext, useContext, useId, useMemo, useRef, type ReactNode } from 'react'
 
 type Rows = { open: string | null; onOpen: (id: string | null) => void }
 const RowsContext = createContext<Rows | null>(null)
 
 export function RowsProvider({ open, onOpen, children }: Rows & { children: ReactNode }) {
-  return <RowsContext.Provider value={{ open, onOpen }}>{children}</RowsContext.Provider>
+  // The same value while the open row stays: a new one each render sent React through the whole panel.
+  // onOpen is read through a ref, so the value always calls the latest one (for the mode now showing).
+  const latest = useRef(onOpen)
+  latest.current = onOpen
+  const value = useMemo(() => ({ open, onOpen: (id: string | null) => latest.current(id) }), [open])
+  return <RowsContext.Provider value={value}>{children}</RowsContext.Provider>
 }
 
 /** Whether a row is open: always, outside a RowsProvider (the guide, a dialog). */
