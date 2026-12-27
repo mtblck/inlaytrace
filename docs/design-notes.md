@@ -468,7 +468,7 @@ pixels, and the curves fitted to them 97.14%. Tightening the tolerance buys
 that back only with twice the nodes. The cause is where the split leaves
 each node: on the point that was worst, pointing along the chord three
 points either side. Both are guesses, and a cubic has only its two handle
-lengths to make up for them. `settle` (in `fit.ts`) now tries each node a
+lengths to make up for them. `settle` (in `fitCurves.ts`) now tries each node a
 little to either side across the curve (0.3, 0.1, then 0.04 px) and turned a
 little either way (6°, 2°, 0.8°), keeping whatever lowers the squared
 distance of its two cubics from their points, never letting either end up

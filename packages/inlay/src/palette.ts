@@ -30,7 +30,9 @@
  */
 import { hypot3 } from './hypot'
 import { finish, rows, spans, type Pauses } from './pause'
-export type Rgb = [number, number, number]
+import { distance, distance2, oklab, oklabInto, type Rgb, toHex } from './color'
+
+export { hexToRgb, normalizeHex, oklab, oklabInto, toHex, type Rgb } from './color'
 
 /** `peakPalette`'s options. */
 export type PeakOptions = { minDistance?: number; minShare?: number; minDetail?: number; width?: number; minTint?: number; minFlat?: number; scale?: number }
@@ -609,7 +611,7 @@ function standsApart(rgb: Rgb, picked: { rgb: Rgb }[]) {
  * Whether a colour lies near the line between two picked colours, mixed as a
  * renderer mixes them (in sRGB): the nearest mix is within `tolerance` (OKLab).
  */
-function isBlend(rgb: Rgb, lab: Rgb, picked: { rgb: Rgb }[], tolerance: number) {
+export function isBlend(rgb: Rgb, lab: Rgb, picked: { rgb: Rgb }[], tolerance: number) {
   for (let i = 0; i < picked.length; i++)
     for (let j = i + 1; j < picked.length; j++) {
       const a = picked[i].rgb
@@ -621,141 +623,6 @@ function isBlend(rgb: Rgb, lab: Rgb, picked: { rgb: Rgb }[], tolerance: number) 
       if (distance(oklab([a[0] + t * d[0], a[1] + t * d[1], a[2] + t * d[2]]), lab) < tolerance) return true
     }
   return false
-}
-
-/** A dark line's middle is darker by this (0–255 lightness) than the picture this far (px, times `scale`) to both its sides. */
-const INK_DEEP = 40
-const INK_OUT = 2.5
-/** A line ink stands this far (OKLab) from every color picked, and its pixels lie within INK_SAME of it. */
-const INK_APART = 0.1
-const INK_SAME = 0.06
-/** It is the middle of this many px of line at least (times `scale`), and of this share of the picture. */
-const INK_RUN = 120
-const INK_SHARE = 0.0001
-/** At most this many are added. */
-const INK_MOST = 2
-
-/**
- * The inks of thin drawn lines that the palette has no color for. A painted outline a pixel or two wide is too little
- * of a picture to be a peak of its own and has no solid inside, so a film poster's dark brown face lines were traced
- * in the nearest colors picked: navy on the mouth, the hair's brown beside the cheek, nothing where they were
- * faintest. Here the middles of dark lines are collected (each darker than the picture a few px to both its sides)
- * and the commonest color among those far from every color picked, when it runs long enough and isn't a blend of
- * two picked colors, is returned, to be added while there is room under the cap.
- */
-export function lineInks(rgba: ArrayLike<number>, width: number, palette: string[], scale = 1): string[] {
-  const n = Math.floor(rgba.length / 4)
-  const height = Math.floor(n / width)
-  const out = Math.max(2, Math.round(INK_OUT * scale))
-  const lum = new Float32Array(n)
-  for (let i = 0; i < n; i++) lum[i] = 0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2]
-  const picked = palette.map((hex) => {
-    const rgb = hexToRgb(hex)
-    return { rgb, lab: oklab(rgb) }
-  })
-  // The middles: a lightness minimum across the line, well below both sides, in a color no picked color is near.
-  const found: { rgb: Rgb; lab: Rgb }[] = []
-  const steps = [1, width, width + 1, width - 1]
-  for (let y = out; y < height - out; y++)
-    for (let x = out; x < width - out; x++) {
-      const i = y * width + x
-      if (rgba[i * 4 + 3] < 128) continue
-      const v = lum[i]
-      let middle = false
-      for (const step of steps) if (v <= lum[i - step] && v <= lum[i + step] && lum[i - out * step] - v >= INK_DEEP && lum[i + out * step] - v >= INK_DEEP) middle = true
-      if (!middle) continue
-      const rgb: Rgb = [rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]]
-      const lab = oklab(rgb)
-      if (picked.every((p) => distance(p.lab, lab) >= INK_APART)) found.push({ rgb, lab })
-    }
-  const inks: string[] = []
-  const least = Math.max(INK_RUN * scale, INK_SHARE * n)
-  let left = found
-  while (inks.length < INK_MOST && left.length >= least) {
-    // The commonest color among them: the 4-bit bin with the most, then everything within INK_SAME of its mean.
-    const bins = new Map<number, { n: number; sum: Rgb }>()
-    for (const { rgb } of left) {
-      const key = ((rgb[0] >> 4) << 8) | ((rgb[1] >> 4) << 4) | (rgb[2] >> 4)
-      const bin = bins.get(key) ?? { n: 0, sum: [0, 0, 0] }
-      bin.n++
-      for (let c = 0; c < 3; c++) bin.sum[c] += rgb[c]
-      bins.set(key, bin)
-    }
-    const top = [...bins.values()].reduce((a, b) => (b.n > a.n ? b : a))
-    const center = oklab([top.sum[0] / top.n, top.sum[1] / top.n, top.sum[2] / top.n])
-    const same = left.filter((f) => distance(f.lab, center) < INK_SAME)
-    if (same.length < least) break
-    const rgb: Rgb = [0, 0, 0]
-    for (const f of same) for (let c = 0; c < 3; c++) rgb[c] += f.rgb[c] / same.length
-    const lab = oklab(rgb)
-    const all = [...picked, ...inks.map((hex) => ({ rgb: hexToRgb(hex), lab: oklab(hexToRgb(hex)) }))]
-    if (all.every((p) => distance(p.lab, lab) >= INK_APART) && !isBlend(rgb, lab, all, INK_SAME)) inks.push(toHex(rgb))
-    left = left.filter((f) => distance(f.lab, center) >= INK_SAME)
-  }
-  return inks
-}
-
-export function oklab([r, g, b]: Rgb): Rgb {
-  const out: Rgb = [0, 0, 0]
-  oklabInto(r, g, b, out, 0)
-  return out
-}
-
-/**
- * `oklab`, written into `out` at `at` instead of returned: the per-pixel loops
- * call it hundreds of thousands of times a trace, and a fresh array for each
- * was a good part of its cost. Same arithmetic, so the same numbers.
- */
-export function oklabInto(r: number, g: number, b: number, out: { [i: number]: number }, at: number) {
-  // A pixel's color, not a mix of two: a trace converts the same ones over and over, one pass after another.
-  if ((r & 255) === r && (g & 255) === g && (b & 255) === b) {
-    const key = (r << 16) | (g << 8) | b
-    const slot = (key ^ (key >> 9)) & (LAB_SLOTS - 1)
-    if (LAB_KEYS[slot] !== key) {
-      LAB_KEYS[slot] = key
-      convert(r, g, b, LAB_KEPT, slot * 3)
-    }
-    out[at] = LAB_KEPT[slot * 3]
-    out[at + 1] = LAB_KEPT[slot * 3 + 1]
-    out[at + 2] = LAB_KEPT[slot * 3 + 2]
-  } else convert(r, g, b, out, at)
-}
-
-/** The last color each slot held (-1: none yet) and its OKLab, for `oklabInto`: a fixed 2 MB. */
-const LAB_SLOTS = 1 << 16
-const LAB_KEYS = new Int32Array(LAB_SLOTS).fill(-1)
-const LAB_KEPT = new Float64Array(LAB_SLOTS * 3)
-
-function convert(r: number, g: number, b: number, out: { [i: number]: number }, at: number) {
-  const lr = lin(r)
-  const lg = lin(g)
-  const lb = lin(b)
-  const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb)
-  const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb)
-  const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb)
-  out[at] = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s
-  out[at + 1] = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s
-  out[at + 2] = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
-}
-
-const linear = (c: number) => {
-  c /= 255
-  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-}
-
-/**
- * sRGB to linear light, from a table at 1/16 steps: labelling reads hundreds of
- * mixes per in-between colour (every pair of a 24-colour palette), and the
- * power was half its time. Interpolated, it is within 1e-7 of the formula.
- */
-const LIN_STEPS = 16
-const LIN = Float64Array.from({ length: 255 * LIN_STEPS + 2 }, (_, i) => linear(i / LIN_STEPS))
-function lin(c: number) {
-  if (!(c > 0)) return 0
-  if (c >= 255) return linear(c)
-  const x = c * LIN_STEPS
-  const i = Math.floor(x)
-  return LIN[i] + (LIN[i + 1] - LIN[i]) * (x - i)
 }
 
 /**
@@ -869,12 +736,6 @@ export function* quantizePaletteSteps(rgba: ArrayLike<number>, maxColors: number
   return [...new Set(hexes)]
 }
 
-const distance2 = (a: Rgb, b: Rgb) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2
-
-const distance = (a: Rgb, b: Rgb) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
-
-export const toHex = (rgb: Rgb) => `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`
-
 /**
  * Pixel art's palette: its colors exactly, most-used first. Pixel art has a
  * handful of deliberate colors, and a one-pixel eye matters as much as the
@@ -900,27 +761,4 @@ export function* exactPaletteSteps(rgba: ArrayLike<number>, maxColors: number): 
     .sort((a, b) => b[1] - a[1] || a[0] - b[0])
     .slice(0, Math.max(1, maxColors))
     .map(([k]) => `#${k.toString(16).padStart(6, '0')}`)
-}
-
-const HEX6 = /^#[0-9a-f]{6}$/i
-const HEX3 = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i
-
-/**
- * A color you give as '#rrggbb' or '#rgb' (any case), as '#rrggbb' in lower case: the form every trace compares and
- * writes colors in. Throws a clear Error for anything else ('red', 'rgb(…)', '#ffff', a number), instead of letting
- * it become NaN deep in a trace.
- */
-export function normalizeHex(color: string): string {
-  if (typeof color === 'string') {
-    if (HEX6.test(color)) return color.toLowerCase()
-    const m = HEX3.exec(color)
-    if (m) return `#${m[1]}${m[1]}${m[2]}${m[2]}${m[3]}${m[3]}`.toLowerCase()
-  }
-  throw new Error(`Not a color: ${JSON.stringify(color)}. Use hex, as '#rrggbb' or '#rgb'.`)
-}
-
-/** '#rrggbb' (or '#rgb') as [r, g, b]. Throws for anything else (see `normalizeHex`). */
-export const hexToRgb = (hex: string): Rgb => {
-  const h = HEX6.test(hex) ? hex : normalizeHex(hex)
-  return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
 }
