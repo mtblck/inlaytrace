@@ -13,8 +13,6 @@ import { fileURLToPath } from 'node:url'
 
 const LIMIT = 800
 const LONGER = {
-  'apps/site/src/styles/landing.css': 850,
-  'apps/site/src/styles/mat.css': 1600,
   'packages/inlay/src/deblur.ts': 1950,
   'packages/inlay/src/fit.ts': 1800,
   'packages/inlay/src/gradient.ts': 950,
