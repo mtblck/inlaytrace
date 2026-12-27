@@ -1,6 +1,6 @@
 /** The panel: a phone's column under the canvas, and on a wide screen what opens over the canvas from the icon rail. */
 import type { CSSProperties } from 'react'
-import { formatBytes } from '../../lib/svg'
+import { counted, formatBytes } from '../../lib/svg'
 import { PanelRail, type PanelItem } from '../Studio'
 import { RowsProvider } from '../Rows'
 import { OverlayToggles } from '../OverlayToggles'
@@ -93,8 +93,8 @@ export function SidePanel(w: Workspace) {
         {source && !studio && (
           <div className="border-t border-rule bg-paper px-5 py-3" data-phone="export" data-rail-foot="">
             <div className="num flex min-h-[1.25em] items-baseline justify-between gap-3" aria-live="polite">
-              <span data-stat="paths">{stats ? `${stats.paths.toLocaleString()} paths` : '—'}</span>
-              <span data-stat="nodes">{stats ? `${stats.nodes.toLocaleString()} nodes` : '—'}</span>
+              <span data-stat="paths">{stats ? counted(stats.paths, 'path') : '—'}</span>
+              <span data-stat="nodes">{stats ? counted(stats.nodes, 'node') : '—'}</span>
               <span data-stat="size">{stats ? formatBytes(stats.bytes) : '—'}</span>
             </div>
             <p className="num mt-1 min-h-[1.25em] text-ink-faint" aria-live="polite">

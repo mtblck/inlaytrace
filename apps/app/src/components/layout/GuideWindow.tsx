@@ -92,6 +92,7 @@ export function GuideWindow(w: Workspace) {
         if (source) track('guided', source.name)
         void (kind === 'svg' ? exports.svg() : kind === 'png' ? exports.png(2, 300) : kind === 'pdf' ? exports.pdf() : kind === 'dxf' ? exports.dxf() : exports.layers())
       }}
+      downloadError={exports.pngError ?? exports.layersError}
       confirm={pending}
       onConfirm={(yes) => {
         const run = pending?.run

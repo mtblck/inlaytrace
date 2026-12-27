@@ -231,7 +231,7 @@ shape.
 
 Both work on the selected shapes if there are any, and otherwise on every
 visible, unlocked shape. Lines (strokes) are left alone, since they have no
-inside, and both tools are off for traces made of lines. Each drag is one undo
+inside, and both tools are off for traces made mostly of lines (a stray line in a filled trace is passed over). Each drag is one undo
 step.
 
 ## Gradient (G): shade a shape

@@ -35,6 +35,9 @@ those edits away, so it asks first:
 - **Changing a setting:** *Discard edits and re-trace* or *Keep editing*. If you
   discard, Undo brings the edited shapes back.
 - **Opening another image:** this one *can't* be undone, and the prompt says so.
+  It asks after any edit, not only shape edits: recolored or deleted colors, a
+  background, Clean up's changes, hidden or locked shapes and a sticker are
+  lost too. A file that can't be opened is refused before anything is asked.
 
 ## How it works
 

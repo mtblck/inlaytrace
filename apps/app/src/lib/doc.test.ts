@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseTrace, statsOf } from './svg'
+import { counted, parseTrace, statsOf } from './svg'
 import {
   arrange,
   groupPaths,
@@ -25,7 +25,9 @@ import {
   replacePath,
   restoreInk,
   visiblePaths,
+  isLineTrace,
 } from './doc'
+import { hasEdits, NO_EDITS } from './edits'
 import { HISTORY_LIMIT, push, redo, startHistory, undo } from './history'
 
 const RAW = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32">
@@ -274,5 +276,34 @@ describe('groups and paint order', () => {
     expect(order(arrange(g, ['b'], 'forward'))).toBe('adbce')
     expect(order(arrange(g, ['d'], 'backward'))).toBe('adbce') // past the whole group, not into it
     expect(order(arrange(g, ['a'], 'forward'))).toBe('bcade')
+  })
+})
+
+describe('what opening another image would lose', () => {
+  it('counts every kind of edit, not only shape edits', () => {
+    expect(hasEdits(NO_EDITS)).toBe(false)
+    expect(hasEdits({ ...NO_EDITS, doc })).toBe(true)
+    expect(hasEdits({ ...NO_EDITS, inks: { recolor: { '#dc3c1e': '#000000' }, removed: [] } })).toBe(true)
+    expect(hasEdits({ ...NO_EDITS, inks: { recolor: {}, removed: ['#dc3c1e'] } })).toBe(true)
+    expect(hasEdits({ ...NO_EDITS, background: '#ffffff' })).toBe(true)
+    expect(hasEdits({ ...NO_EDITS, cleanup: [{ kind: 'rotate', turns: 1 } as never] })).toBe(true)
+    expect(hasEdits({ ...NO_EDITS, hidden: ['p1'] })).toBe(true)
+    expect(hasEdits({ ...NO_EDITS, cleanup: [], hidden: [], locked: [], sticker: null })).toBe(false)
+  })
+})
+
+describe('a trace drawn in lines', () => {
+  const lines = (n: number, fills: number): Doc => ({
+    ...doc,
+    paths: [...Array.from({ length: n }, (_, i) => ({ ...doc.paths[0], id: `l${i}`, stroke: 1.6 })), ...Array.from({ length: fills }, (_, i) => ({ ...doc.paths[0], id: `f${i}` }))],
+  })
+  it('is mostly lines; a lone hairline in a filled trace is not one', () => {
+    expect(isLineTrace(lines(1, 40))).toBe(false)
+    expect(isLineTrace(lines(30, 2))).toBe(true)
+    expect(isLineTrace(lines(0, 3))).toBe(false)
+  })
+  it('counts in words', () => {
+    expect(counted(1, 'path')).toBe('1 path')
+    expect(counted(2762, 'path')).toBe('2,762 paths')
   })
 })

@@ -18,6 +18,8 @@ type ExportProps = {
   onSvg: () => void
   onCopy: () => void
   copied: boolean
+  copyError: string | null
+  layersError: string | null
   onPng: (scale: number, dpi: number) => void
   maxPixels: number
   pngError: string | null
@@ -166,6 +168,11 @@ export function ExportDialog(p: ExportProps) {
             <button className="btn" disabled={p.disabled} onClick={p.onCopy}>
               {p.copied ? 'Copied' : 'Copy SVG'}
             </button>
+            {p.copyError && (
+              <p role="alert" className="basis-full text-[12.5px] text-accent">
+                {p.copyError}
+              </p>
+            )}
           </>,
         )}
         {card(
@@ -263,9 +270,16 @@ export function ExportDialog(p: ExportProps) {
           'ZIP',
           'One SVG per color',
           'Each ink as its own file, for layered vinyl, screen printing and multi-color cuts.',
-          <button className="btn" disabled={p.disabled} onClick={p.onLayers}>
-            Download layers
-          </button>,
+          <>
+            <button className="btn" disabled={p.disabled} onClick={p.onLayers}>
+              Download layers
+            </button>
+            {p.layersError && (
+              <p role="alert" className="basis-full text-[12.5px] text-accent">
+                {p.layersError}
+              </p>
+            )}
+          </>,
         )}
         {card(
           'ZIP',

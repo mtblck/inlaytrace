@@ -42,7 +42,7 @@ type Props = {
   /** Centerline: the stroke width the last trace measured from the ink, for the Auto label. */
   measuredStroke?: number | null
   /** The AI steps: whether the image is small enough to upscale, and what's running. */
-  prep?: { smallImage: boolean; finer: boolean; textPreset: boolean; smoothable: boolean; blurry: boolean; smoothed: boolean; text: { family: string; weight: number; size: number }[] | null; status: { stage: PrepStage; done: number; total: number } | null; error: string | null }
+  prep?: { smallImage: boolean; finer: boolean; textPreset: boolean; smoothable: boolean; blurry: boolean; smoothed: boolean; text: { family: string; weight: number; size: number }[] | null; status: { stage: PrepStage; done: number; total: number } | null; error: string | null; retry?: () => void }
   /** The optimised SVG's size now, and the target-size search. */
   currentBytes?: number | null
   sizeRun?: SizeRun | null
@@ -743,7 +743,12 @@ function Prepare({ settings, set, onChange, prep }: { settings: Settings; set: <
         )}
         {prep.error && (
           <p role="alert" className="text-[12.5px] text-accent">
-            {prep.error}
+            {prep.error}{' '}
+            {prep.retry && (
+              <button type="button" className="underline hover:text-ink" onClick={prep.retry}>
+                Try again
+              </button>
+            )}
           </p>
         )}
       </div>

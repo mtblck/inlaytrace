@@ -176,3 +176,6 @@ export function withText(trace: Trace, runs: { d: string; fill: string }[], imag
   const text = runs.map((r) => ({ d: serializePath(mapPoints(parsePath(r.d), (p) => ({ x: p.x * k, y: p.y * k }))), fill: normalizeHex(r.fill) ?? r.fill }))
   return { ...trace, paths: [...trace.paths, ...text] }
 }
+
+/** "1 path", "2,762 paths": a count with its noun, singular for one. */
+export const counted = (n: number, noun: string) => `${n.toLocaleString()} ${noun}${n === 1 ? '' : 's'}`

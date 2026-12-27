@@ -1,6 +1,6 @@
 /** The row under the canvas: what was made, the overlays and zoom, and on a phone the views and Download. */
-import { formatBytes } from '../../lib/svg'
-import { SHIFT } from '../../lib/keys'
+import { counted, formatBytes } from '../../lib/svg'
+import { SHIFT, TOUCH } from '../../lib/keys'
 import { IconButton, RulerIcon } from '../IconButton'
 import { OverlayToggles } from '../OverlayToggles'
 import { ZoomControl } from '../ZoomControl'
@@ -19,7 +19,7 @@ export function StatusStrip(w: Workspace) {
       {!wide && (
         <div className="flex items-center gap-1.5">
           <CompareViews {...w} />
-          <IconButton label="Rulers" hint={`Rulers (${SHIFT} R)`} aria-keyshortcuts="Shift+R" pressed={rulerPref.on} onClick={() => setRulerPref({ ...rulerPref, on: !rulerPref.on })}>
+          <IconButton label="Rulers" hint={TOUCH ? 'Rulers' : `Rulers (${SHIFT} R)`} aria-keyshortcuts="Shift+R" pressed={rulerPref.on} onClick={() => setRulerPref({ ...rulerPref, on: !rulerPref.on })}>
             <RulerIcon />
           </IconButton>
         </div>
@@ -27,8 +27,8 @@ export function StatusStrip(w: Workspace) {
       {/* A wide screen's status strip: what was made, the overlays and zoom, and the links out. */}
       {wide && (
         <div className="num flex min-w-0 shrink items-baseline gap-x-3 whitespace-nowrap" aria-live="polite">
-          <span data-stat="paths">{stats ? `${stats.paths.toLocaleString()} paths` : '—'}</span>
-          <span data-stat="nodes">{stats ? `${stats.nodes.toLocaleString()} nodes` : '—'}</span>
+          <span data-stat="paths">{stats ? counted(stats.paths, 'path') : '—'}</span>
+          <span data-stat="nodes">{stats ? counted(stats.nodes, 'node') : '—'}</span>
           <span data-stat="size">{stats ? formatBytes(stats.bytes) : '—'}</span>
           <span className="min-w-0 truncate text-ink-faint">
             <StatusLine {...w} />

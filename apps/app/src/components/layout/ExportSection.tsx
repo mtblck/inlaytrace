@@ -20,10 +20,13 @@ export function ExportSection(w: Workspace) {
         <button className="btn col-span-2" disabled={!trace} onClick={exports.objects} title="One SVG per object (each icon or sticker), cropped to it, in a .zip" data-objects-zip="">
           Objects (.zip)
         </button>
-        {exports.objectsError && (
-          <p role="alert" className="col-span-2 text-[12.5px] text-accent">
-            {exports.objectsError}
-          </p>
+        {[exports.copyError, exports.layersError, exports.objectsError].map(
+          (error, i) =>
+            error && (
+              <p key={i} role="alert" className="col-span-2 text-[12.5px] text-accent">
+                {error}
+              </p>
+            ),
         )}
       </div>
       {doc && (

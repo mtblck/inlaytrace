@@ -69,6 +69,8 @@ type Props = {
   stickerBusy: boolean
   stickerError: string | null
   onDownload: (kind: 'svg' | 'png' | 'pdf' | 'dxf' | 'layers') => void
+  /** Why the last download couldn't be made, if it couldn't. */
+  downloadError?: string | null
   /** The job a use-case page sent you for (lib/uses.ts): its look, finish and downloads. */
   useCase: Use | null
   /** Whether the last trace smoothed the image's noise away first. */
@@ -893,6 +895,11 @@ function FinishStep(props: Props) {
               </button>
             ))}
           </div>
+          {props.downloadError && (
+            <p role="alert" className="text-[12.5px] text-accent">
+              {props.downloadError}
+            </p>
+          )}
         </div>
       </div>
     </div>

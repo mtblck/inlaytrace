@@ -32,6 +32,7 @@ export function TraceSection(w: Workspace) {
             text: prep.text,
             status: prep.status,
             error: prep.error,
+            retry: prep.retry,
           }}
           currentBytes={stats?.bytes ?? null}
           sizeRun={sizeSearch.run}

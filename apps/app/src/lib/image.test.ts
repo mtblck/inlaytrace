@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canTraceFiner, fileTitle, loadSource, traceScale, typed, type Source } from './image'
+import { canTraceFiner, cannotOpen, fileTitle, loadSource, traceScale, typed, type Source } from './image'
 
 describe('traceScale', () => {
   it('enlarges a mid-size image a full 2× for fine detail, up to 3200 px', () => {
@@ -80,8 +80,12 @@ describe('typed', () => {
 
 describe('loadSource', () => {
   it('says which files it takes when given another kind', async () => {
-    await expect(loadSource(new Blob(['x'], { type: 'text/plain' }), 'notes.txt')).rejects.toThrow('That file is text/plain. Use a PNG')
-    await expect(loadSource(new Blob(['x']), 'constructor')).rejects.toThrow('an unknown type')
+    await expect(loadSource(new Blob(['x'], { type: 'text/plain' }), 'notes.txt')).rejects.toThrow('That’s a text file. Open a PNG')
+    expect(cannotOpen(new Blob(['x'], { type: 'application/pdf' }), 'a.pdf')).toMatch(/^That’s a PDF./)
+    expect(cannotOpen(new Blob(['x'], { type: 'application/postscript' }), 'logo.ai')).toMatch(/^That’s an .ai file\./)
+    expect(cannotOpen(new Blob(['x']), 'logo.svg')).toBeNull()
+    expect(cannotOpen(new Blob(['x'], { type: 'image/png' }), 'a.png')).toBeNull()
+    await expect(loadSource(new Blob(['x']), 'constructor')).rejects.toThrow('an unknown kind')
   })
   it('says what to do with a HEIC the browser can’t read', async () => {
     await expect(loadSource(new Blob(['x']), 'IMG_0001.HEIC')).rejects.toThrow(/Safari.*JPG/)

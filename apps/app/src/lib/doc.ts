@@ -16,8 +16,8 @@
  */
 import { checkGradient, gradientMarkup, moveGradient, normalizeHex, type Gradient, type Trace } from './svg'
 import { mapPoints, parsePath, serializePath, type Pt } from './pathdata'
-import type { CleanupOp } from './cleanup'
-import { withoutBackground, type StickerSettings, type StickerShapes } from './sticker'
+import { NO_INKS, type Edits, type InkEdits } from './edits'
+import { withoutBackground, type StickerShapes } from './sticker'
 
 /**
  * `fill` is the path's colour; with `stroke` (a width in px) the path is
@@ -40,23 +40,9 @@ export type ShownPath = DocPath
  */
 export type GroupInfo = { name?: string; parent?: string; layer?: true }
 export type Doc = { width: number; height: number; paths: DocPath[]; groups?: Record<string, GroupInfo> }
-export type InkEdits = { recolor: Record<string, string>; removed: string[] }
-/**
- * `background` is a colour behind every shape, or null for transparent. Like
- * ink edits it never touches geometry, so it survives re-tracing; it only
- * shows where shapes are removed or a colour is deleted. `cleanup` is Clean
- * up's list of edits to the image (lib/cleanup.ts), replayed onto the original
- * before tracing; missing means none. `hidden` and `locked` (#209) are path
- * ids set aside while editing: a hidden shape isn't drawn on the canvas and a
- * locked one can't be selected, but both export as usual. They're edits, so
- * undo steps through them and the session keeps them.
- */
-export type Edits = { inks: InkEdits; doc: Doc | null; background: string | null; cleanup?: CleanupOp[]; hidden?: string[]; locked?: string[]; sticker?: StickerSettings | null }
 /** `shaded`: every shape in it has a gradient, so its colour is an average, not one the tracer can merge. */
 export type Ink = { hex: string; count: number; shaded?: boolean }
-
-export const NO_INKS: InkEdits = { recolor: {}, removed: [] }
-export const NO_EDITS: Edits = { inks: NO_INKS, doc: null, background: null }
+export { NO_EDITS, NO_INKS, type Edits, type InkEdits } from './edits'
 
 const PATH_DATA = /^[\d\s,.eE+\-MmLlHhVvCcSsQqTtAaZz]*$/
 const ID = /^[\w-]+$/
@@ -315,8 +301,14 @@ export function pathMarkup(p: { id?: string; d: string; fill: string; stroke?: n
   return p.gradient && p.id ? `<path d="${p.d}" fill="url(#${gradientId(p.id)}) ${p.fill}"${op}/>` : `<path d="${p.d}" fill="${p.fill}"${op}/>`
 }
 
-/** Whether a document draws strokes (centerline) rather than filled shapes. */
-export const hasStrokes = (doc: Doc) => doc.paths.some((p) => p.stroke)
+/** How many paths are lines (strokes), not filled shapes. */
+export const strokeCount = (doc: Doc) => doc.paths.reduce((n, p) => n + (p.stroke ? 1 : 0), 0)
+/**
+ * A trace drawn mostly in lines (Centerline, Line art), where Fill, Gradient,
+ * Eraser and Knife have no filled shapes to work on. A lone hairline in a
+ * Logo or Illustration doesn't make one: those tools pass over lines anyway.
+ */
+export const isLineTrace = (doc: Doc) => strokeCount(doc) * 2 > doc.paths.length
 
 /**
  * One SVG per remaining ink, each in the ink's (possibly recoloured) colour,

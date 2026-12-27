@@ -23,6 +23,8 @@ export function ExportWindow(w: Workspace) {
       onSvg={exports.svg}
       onCopy={exports.copy}
       copied={exports.copied}
+      copyError={exports.copyError}
+      layersError={exports.layersError}
       onPng={exports.png}
       maxPixels={MAX_PNG_PIXELS}
       pngError={exports.pngError}

@@ -11,6 +11,21 @@ import { track } from '../../lib/track'
 
 const NO_TEXT: TextRun[] = []
 
+/** What each step downloads, for an error that says which download failed. */
+const DOWNLOAD: Record<PrepStage, string> = {
+  runtime: 'the AI runtime',
+  background: 'the background model',
+  upscale: 'the upscaling model',
+  textData: 'the text recognition data',
+  text: 'the fonts',
+}
+/** The worker's error in words for the person: a failed download says what and how to retry, not "Failed to fetch". */
+export function prepMessage(message: string, stage: PrepStage) {
+  if (/fetch|network|load failed/i.test(message))
+    return `Couldn’t download ${DOWNLOAD[stage]}. Check your connection, then try again.`
+  return message
+}
+
 /** `showsTraced`: the image on screen is the one that was prepared, not one Clean up has changed since. */
 export function usePrepared(prepClient: PrepClient, source: Source | null, base: Source | null, ops: CleanupOp[], settings: Settings, showsTraced: boolean) {
   // `text`: lines found in the image, drawn as type (recognise text), in the prepared image's pixels.
@@ -21,6 +36,9 @@ export function usePrepared(prepClient: PrepClient, source: Source | null, base:
   const [prepared, setPrepared] = useState<{ key: string; mask: string; source: Source; text: TextRun[] } | null>(null)
   const [prepStatus, setPrepStatus] = useState<{ stage: PrepStage; done: number; total: number } | null>(null)
   const [prepError, setPrepError] = useState<string | null>(null)
+  /** Bumped by Try again: the same steps run once more. */
+  const [attempt, setAttempt] = useState(0)
+  const stageRef = useRef<PrepStage>('background')
   // Background removal and 4× upscaling run before tracing, in a worker of
   // their own, and give a prepared copy of the image that's traced (and
   // compared against) instead. Upscaling only applies to small images.
@@ -46,15 +64,20 @@ export function usePrepared(prepClient: PrepClient, source: Source | null, base:
     }
     let live = true
     setPrepError(null)
-    setPrepStatus({ stage: settings.removeBackground ? 'background' : wantUpscale ? 'upscale' : 'textData', done: 0, total: 0 })
+    const first: PrepStage = settings.removeBackground ? 'background' : wantUpscale ? 'upscale' : 'textData'
+    stageRef.current = first
+    setPrepStatus({ stage: first, done: 0, total: 0 })
     const native = pixelsOf(source, Infinity, false)
     void prepClient
-      .prepare(native.rgba, native.width, native.height, { background: settings.removeBackground, ignoreHoles: settings.ignoreHoles, upscale: wantUpscale, text: wantText }, (stage, done, total) => live && setPrepStatus({ stage, done, total }))
+      .prepare(native.rgba, native.width, native.height, { background: settings.removeBackground, ignoreHoles: settings.ignoreHoles, upscale: wantUpscale, text: wantText }, (stage, done, total) => {
+        stageRef.current = stage
+        if (live) setPrepStatus({ stage, done, total })
+      })
       .then(async (r) => {
         if (!live || !r) return
         if (r instanceof Error) {
           setPrepStatus(null)
-          setPrepError(r.message)
+          setPrepError(prepMessage(r.message, stageRef.current))
           return
         }
         prepRawRef.current = { key: prepKey, source, rgba: r.rgba, width: r.width, height: r.height, text: r.text }
@@ -68,7 +91,7 @@ export function usePrepared(prepClient: PrepClient, source: Source | null, base:
     }
     // Settings other than the steps don't change what's prepared.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [base, prepKey, prepClient])
+  }, [base, prepKey, prepClient, attempt])
   // The Keep and Remove strokes over the mask (#204): the traced list's, so they apply on leaving Clean up, like its other changes.
   // Written out once per list, not per render: strokes make it long.
   const maskKey = useMemo(() => (settings.removeBackground && ops.some((o) => o.kind === 'mask') ? JSON.stringify(ops) : ''), [settings.removeBackground, ops])
@@ -114,5 +137,7 @@ export function usePrepared(prepClient: PrepClient, source: Source | null, base:
     mask: cleanMask,
     status: prepStatus,
     error: prepError,
+    /** Run the steps again after an error. */
+    retry: () => setAttempt((n) => n + 1),
   }
 }
