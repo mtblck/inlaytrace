@@ -28,6 +28,8 @@ export type DrawProps = {
   /** How many nodes the Pen has down, and the panel's Finish and Cancel for it. */
   penNodes: number
   onPenCommand: (kind: 'finish' | 'cancel') => void
+  /** Draw the chosen shape in the middle of the drawing, without a drag. */
+  onAddShape: () => void
 }
 
 /** The Eraser's and the Knife's settings (#211): the Eraser's width, and why the last drag changed nothing. */
@@ -313,6 +315,9 @@ function DrawFields(p: DrawProps & { tool: 'pen' | 'shape' }) {
           </div>
           {p.shape.kind === 'rect' && <AxisNumber id="shape-radius" label="Corner radius" value={p.shape.radius} min={0} max={10000} step={1} onChange={(n) => set({ radius: n })} />}
           {p.shape.kind === 'polygon' && <AxisNumber id="shape-sides" label="Sides" value={p.shape.sides} min={MIN_SIDES} max={MAX_SIDES} step={1} onChange={(n) => set({ sides: Math.round(n) })} />}
+          <button className="btn w-full" onClick={p.onAddShape} title="Draw this shape in the middle of the drawing; then move and size it with Select">
+            Add shape
+          </button>
         </>
       )}
       {lines && <AxisNumber id="draw-stroke" label="Line width" value={p.strokeWidth} min={0.5} max={500} step={0.5} onChange={p.onStrokeWidth} />}

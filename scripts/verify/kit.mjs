@@ -302,6 +302,15 @@ export async function nodeOpChecks(page, label) {
   check(n1 === n0 + 1 && (await page.locator('[data-node-selected]').count()) === 1, `${label}: double-clicking the outline adds a node and selects it (${n0} → ${n1})`)
   check(Math.abs(len1 - len0) / len0 < 0.002, `${label}: adding a node leaves the outline where it was (length ${len0.toFixed(1)} → ${len1.toFixed(1)})`)
   await page.keyboard.press(`${MOD}+z`)
+  // ] and [ step through the nodes from the keyboard.
+  const picked = () => page.locator('[data-node-selected]').getAttribute('data-node')
+  await page.keyboard.press(']')
+  const first = await picked()
+  await page.keyboard.press(']')
+  const second = await picked()
+  await page.keyboard.press('[')
+  check(first && second && first !== second && (await picked()) === first && (await page.locator('[data-node-selected]').count()) === 1, `${label}: ] and [ step from node to node (${first} → ${second} → back)`)
+  await page.keyboard.press('Escape')
 
   // A corner (a node with no handles) and a curved node (one with both), read with every node selected so every handle shows.
   await page.keyboard.press(`${MOD}+a`)

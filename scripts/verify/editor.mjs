@@ -222,6 +222,29 @@ import { url } from './args.mjs'
   check((await dp.locator(VECTOR).count()) === 6 && /^M[^LC]*C/.test(closedD) && /Z$/.test(closedD), `a drag from the first node closes the path with a curve there (${closedD})`)
   await dp.keyboard.press(`${MOD}+z`)
 
+  // ---- The Pen, Shape and Knife from the keyboard (audit): the crosshair, and Space to act ----
+  const keys = async (...list) => {
+    for (const k of list) await dp.keyboard.press(k)
+  }
+  const times = (k, n) => Array(n).fill(k)
+  const target = dp.locator('[data-draw-target]')
+  // The Pen is still out: three nodes, then back onto the first, which closes the shape.
+  await target.focus()
+  await keys('Space', ...times('ArrowRight', 5), 'Space', ...times('ArrowDown', 5), 'Space', ...times('ArrowUp', 5), ...times('ArrowLeft', 5), 'Space')
+  await dp.waitForFunction(() => document.querySelectorAll('[data-pen-node]').length === 0, null, { timeout: 5000 }).catch(() => {})
+  check((await dp.locator(VECTOR).count()) === 6 && /Z$/.test(await dp.locator(VECTOR).last().getAttribute('d')), 'the Pen draws a closed shape from the keyboard')
+  await dp.keyboard.press(`${MOD}+z`)
+  await dp.keyboard.press('u')
+  await target.focus()
+  await keys('Space', ...times('ArrowRight', 6), ...times('ArrowDown', 4))
+  check((await target.getAttribute('data-draw-start')) !== null && (await dp.locator('[data-draw-preview]').count()) === 1, 'Space sets a shape’s first corner, and the arrows preview it')
+  await keys('Space')
+  check((await dp.locator(VECTOR).count()) === 6 && (await target.getAttribute('data-draw-start')) === null, 'and Space again draws it')
+  await dp.keyboard.press(`${MOD}+z`)
+  await dp.locator('[data-draw-fields]').getByRole('button', { name: 'Add shape' }).click()
+  check((await dp.locator(VECTOR).count()) === 6, 'Add shape draws one without a pointer')
+  await dp.keyboard.press(`${MOD}+z`)
+
   // ---- Knife and Eraser (#211) ----
   await dp.keyboard.press('Escape')
   await dp.keyboard.press('c')

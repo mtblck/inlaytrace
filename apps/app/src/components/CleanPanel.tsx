@@ -23,6 +23,9 @@ import type { Source } from '../lib/image'
 import { Section, Slider } from './Controls'
 import { fillOp, hex2, isMaskTool, isPaintTool, selectionOf, sizeToSlider, sliderToSize, type BrushTool, type CleanTool, type CropDraft, type MaskState } from './CleanUp'
 
+/** The crop fields before a box is drawn: the whole image. */
+const WHOLE: CropDraft = { x: 0, y: 0, width: 1, height: 1 }
+
 export function CleanPanel(p: {
   source: Source
   ops: CleanupOp[]
@@ -70,9 +73,9 @@ export function CleanPanel(p: {
           <FillFields {...p} tool={p.tool} img={size} background={backgroundOf(size)} />
         ) : p.tool === 'crop' ? (
           <div className="space-y-2">
-            <p className="field-hint">Drag a box on the image; drag its edges or corners to adjust. Cutting away borders and watermarks also makes the trace quicker.</p>
-            {p.draft && (
-              <>
+            <p className="field-hint">Drag a box on the image, or type its edges below; drag its edges or corners to adjust. Cutting away borders and watermarks also makes the trace quicker.</p>
+            {/* Always shown, so a crop can be made without a pointer: until there's a box, they show the whole image. */}
+            <>
                 <div className="grid grid-cols-2 gap-2" data-crop-fields="">
                   {(
                     [
@@ -88,11 +91,11 @@ export function CleanPanel(p: {
                         type="number"
                         aria-label={`Crop ${{ x: 'left', y: 'top', width: 'width', height: 'height' }[k]}`}
                         className="w-full min-w-0 rounded-md border border-rule bg-paper px-2 py-1 font-mono text-[13px]"
-                        value={px(p.draft![k], n)}
+                        value={px((p.draft ?? WHOLE)[k], n)}
                         onChange={(e) => {
                           const v = Number(e.target.value)
                           if (!Number.isFinite(v)) return
-                          const d = { ...p.draft! }
+                          const d = { ...(p.draft ?? WHOLE) }
                           const f = Math.max(0, v) / n
                           if (k === 'x') d.x = Math.min(f, 1 - d.width)
                           else if (k === 'y') d.y = Math.min(f, 1 - d.height)
@@ -105,15 +108,14 @@ export function CleanPanel(p: {
                   ))}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <button className="btn btn-primary" onClick={p.onApplyCrop}>
+                  <button className="btn btn-primary" onClick={p.onApplyCrop} disabled={!p.draft}>
                     Crop
                   </button>
-                  <button className="btn" onClick={() => p.onDraft(null)}>
+                  <button className="btn" onClick={() => p.onDraft(null)} disabled={!p.draft}>
                     Cancel
                   </button>
                 </div>
               </>
-            )}
           </div>
         ) : (
           <p className="field-hint">Drag along a line in the image that should be level or upright, such as a horizon, a border or a column of text. The image turns to match.</p>

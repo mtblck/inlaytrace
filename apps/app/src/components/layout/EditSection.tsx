@@ -7,6 +7,7 @@ import { EditPanel } from '../EditPanel'
 import { ColorsSection } from './ColorsSection'
 import type { Workspace } from '../../state/useWorkspace'
 import { DRAW_COLOUR } from '../../lib/colors'
+import { shapePath } from '../../lib/draw'
 
 export function EditSection(w: Workspace) {
   const {
@@ -66,6 +67,7 @@ export function EditSection(w: Workspace) {
     fillColour,
     setFillColour,
     shape,
+    onDrawn,
     setShape,
     drawStroke,
     setDrawStroke,
@@ -100,6 +102,13 @@ export function EditSection(w: Workspace) {
             picking: picking?.target === DRAW_COLOUR,
             penNodes,
             onPenCommand: (kind) => setPenCommand((c) => ({ kind, seq: (c?.seq ?? 0) + 1 })),
+            onAddShape: () => {
+              // A third of the drawing's shorter side, in its middle.
+              const r = Math.min(doc.width, doc.height) / 6
+              const c = { x: doc.width / 2, y: doc.height / 2 }
+              const d = shapePath(shape, { x: c.x - r, y: c.y - r }, { x: c.x + r, y: c.y + r })
+              if (d) onDrawn(d, shape.kind === 'line')
+            },
           }}
           cut={{ eraserWidth, onEraserWidth: setEraserWidth, error: cutError, note: cutNote, selected: selectedIds.length, busy: cutting }}
           detached={detached}

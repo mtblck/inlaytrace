@@ -256,6 +256,12 @@ import { url } from './args.mjs'
   check((await rail.getByRole('radio').allInnerTexts()).join() === 'Crop,Straighten,Brush,Eraser,Despeckle,Heal,Fill,Magic wand,Keep,Remove', 'Clean up has Crop, Straighten, Brush, Eraser, Despeckle, Heal, Fill, Magic wand, Keep and Remove in its rail')
   check((await rail.getByRole('radio', { name: 'Keep' }).isDisabled()) && (await rail.getByRole('radio', { name: 'Remove' }).isDisabled()), 'Keep and Remove wait for Remove the background')
   check((await size()) === '640x640', `Clean up shows the image at its own size (${await size()})`)
+  // The crop fields are there from the start, showing the whole image, so a crop can be typed.
+  const cropW = cp.getByLabel('Crop width')
+  check((await cropW.inputValue()) === '640' && (await cp.locator('[data-crop-fields] ~ div').getByRole('button', { name: 'Crop', exact: true }).isDisabled()), 'the crop fields show the whole image before any box is drawn')
+  await cropW.fill('320')
+  check((await cp.locator('[data-crop-draft]').count()) === 1, 'typing a width makes the crop box')
+  await cp.locator('[data-crop-fields] ~ div').getByRole('button', { name: 'Cancel' }).click()
   // Crop: draw a box, then apply it.
   const ov = await cp.locator('[data-clean-overlay]').boundingBox()
   await cp.mouse.move(ov.x + ov.width * 0.25, ov.y + ov.height * 0.25)
