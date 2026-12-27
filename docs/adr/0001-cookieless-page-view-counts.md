@@ -26,5 +26,8 @@ images. The privacy page lists every field it records.
 
 - The CSP is unchanged: the script and its beacon are same-origin.
 - The two loaders must stay identical.
+- The loader skips Vercel's script on Global Privacy Control and the shared
+  counter's opt-out (`?mb-ignore`, `peepless:ignore`), so one opt-out stops
+  both counts (ADR 0008).
 - Anything that adds cookies, storage or a third-party origin needs a new ADR
   and a consent decision.

@@ -759,7 +759,7 @@ function lin(c: number) {
 }
 
 /**
- * A photo's palette: `maxColors` colors that best summarise it, by k-means in
+ * A photo's palette: `maxColors` colors that best summarize it, by k-means in
  * OKLab (so the clusters are perceptual, not RGB boxes).
  *
  * It clusters a 5-bit-per-channel histogram, each bin weighted by its pixel
@@ -880,7 +880,7 @@ export const toHex = (rgb: Rgb) => `#${rgb.map((c) => Math.round(c).toString(16)
  * handful of deliberate colors, and a one-pixel eye matters as much as the
  * sky, so nothing is merged or dropped for being rare or close to another.
  * Beyond `maxColors` distinct colors (a photo picked as pixel art), the
- * rarest ones take their nearest kept color when pixels are labelled.
+ * rarest ones take their nearest kept color when pixels are labeled.
  */
 export function exactPalette(rgba: ArrayLike<number>, maxColors: number): string[] {
   return finish(exactPaletteSteps(rgba, maxColors))

@@ -94,7 +94,7 @@ export type TraceOptions = {
   smoothShading?: boolean
   /** Color presets: darken faint painted outlines first, so the shapes they part don't merge. Their ink comes on top of `colors`. */
   keepOutlines?: boolean
-  /** Color presets but pixel art: trace in greys only, `colors` of them (each pixel's OKLab lightness, as a grey). */
+  /** Color presets but pixel art: trace in grays only, `colors` of them (each pixel's OKLab lightness, as a gray). */
   grayscale?: boolean
 }
 

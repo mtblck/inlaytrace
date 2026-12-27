@@ -53,7 +53,7 @@ The files behind each part, for finding your way around the code.
 | `apps/app/src/lib/doc.ts`, `history.ts`, `pathdata.ts` | The editable document, undo, path data |
 | `apps/app/src/lib/mirror.ts` | Mirroring and turning with paper.js booleans; picking the likeliest detected symmetry |
 | `apps/app/src/components/` | Canvas, controls, edit panel, colors |
-| `scripts/` | `verify` (browser E2E), `score` and `score:photos` (quality, against VTracer as a benchmark), `score:bench` (PerfectVector's public benchmark), `score:detail` (fine detail), hosting checks |
+| `scripts/` | `verify` (browser E2E), `score` (quality), `score:photos` (photo quality, against VTracer as a benchmark), `score:bench` (PerfectVector's public benchmark), `score:detail` (fine detail), hosting checks |
 
 ## Changing the tracer
 
@@ -109,7 +109,7 @@ Record measured numbers, not adjectives.
 - CI runs the tests, the build and the browser checks.
 - Commit messages: an imperative subject, then a body saying why and how you
   checked it.
-- Licences: MIT, BSD or Apache only. No GPL or AGPL code in the bundle.
+- Licenses: MIT, BSD or Apache only. No GPL or AGPL code in the bundle.
 
 By contributing you agree that your work is released under the
 [MIT license](LICENSE), and to follow the [code of conduct](CODE_OF_CONDUCT.md).
