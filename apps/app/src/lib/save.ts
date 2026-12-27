@@ -25,7 +25,14 @@ export function setOptimizer(o: Optimizer | null) {
  * An SVG as exported, optimized in the worker: SVGO took about a second on the page for a
  * layers zip, and the page no longer carries a copy of it. A request cut short is asked again.
  */
-export async function optimizeSvg(svg: string): Promise<string> {
+export function optimizeSvg(svg: string): Promise<string> {
+  // One at a time: the worker keeps a single waiting export, and a second would push the first out.
+  const run = queue.then(() => optimizeNow(svg))
+  queue = run.catch(() => {})
+  return run
+}
+let queue: Promise<unknown> = Promise.resolve()
+async function optimizeNow(svg: string): Promise<string> {
   for (let tries = 0; tries < 3; tries++) {
     const out = optimizer && (await optimizer(svg))
     if (out != null) return out

@@ -184,7 +184,7 @@ export class TraceClient {
 
   private pump() {
     if (this.busy) return
-    // Traces first: an optimize of a stale trace is wasted work; a sticker's
+    // An export first (someone is waiting on a file), then traces: an optimize of a stale trace is wasted work; a sticker's
     // backing goes into the SVG, so before the optimize too. Symmetry and
     // blur last: one is only needed once the Mirror tool opens, the other is a hint.
     const channel = (['export', 'trace', 'sticker', 'optimize', 'symmetry', 'blur', 'candidate'] as const).find((c) => this.waiting.has(c))

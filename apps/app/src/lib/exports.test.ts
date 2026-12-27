@@ -48,6 +48,26 @@ describe('exports', () => {
     setOptimizer(async (svg) => optimize(svg, SVGO).data)
   })
 
+  it('runs two exports one after the other, as the worker keeps one waiting export', async () => {
+    // Like the worker's export channel: a new request pushes out the one still waiting (it gets null).
+    let waiting: ((v: string | null) => void) | null = null
+    setOptimizer(
+      (svg) =>
+        new Promise((resolve) => {
+          waiting?.(null)
+          waiting = resolve
+          setTimeout(() => {
+            if (waiting === resolve) waiting = null
+            resolve(optimize(svg, SVGO).data)
+          }, 5)
+        }),
+    )
+    const [a, b] = await Promise.all([optimizeSvg('<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h1v1z"/></svg>'), optimizeSvg('<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h2v2z"/></svg>')])
+    expect(a).toContain('h1v1')
+    expect(b).toContain('h2v2')
+    setOptimizer(async (svg) => optimize(svg, SVGO).data)
+  })
+
   it('optimizes the SVG in the worker when the preview has not finished', async () => {
     const svg = await text((await svgFile({ ...drawing, optimized: null })).blob)
     expect(svg).toContain('d="M10 10h20v30H10z"')

@@ -48,7 +48,8 @@ self.addEventListener('fetch', (event) => {
     )
     return
   }
-  const onUse = /\.(onnx|wasm)$/.test(url.pathname) || url.pathname.startsWith(`${BASE}models/`) || (url.pathname.startsWith(`${BASE}samples/`) && !url.pathname.endsWith('-thumb.webp'))
+  // Keep in step with onUse in vite.config.ts: the AI worker (prep-*) is cached on use, like the models it runs.
+  const onUse = /\.(onnx|wasm)$/.test(url.pathname) || /\/assets\/prep-[\w-]+\.js$/.test(url.pathname) || url.pathname.startsWith(`${BASE}models/`) || (url.pathname.startsWith(`${BASE}samples/`) && !url.pathname.endsWith('-thumb.webp'))
   event.respondWith(
     caches.match(req).then(
       (hit) =>

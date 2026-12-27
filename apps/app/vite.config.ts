@@ -57,8 +57,10 @@ function serviceWorker(): Plugin {
       const shell = files.filter((f) => f !== 'sw.js' && !onUse(f)).sort()
       const hash = createHash('sha256')
       for (const f of shell) hash.update(f).update(readFileSync(join(outDir, f)))
+      // The on-use cache is named for the models, not for prep-*.js: its name changes with every build,
+      // and a new cache name would throw away 24 MB of models already downloaded.
       const models = createHash('sha256')
-      for (const f of files.filter(onUse).sort()) models.update(f).update(readFileSync(join(outDir, f)))
+      for (const f of files.filter((f) => onUse(f) && !f.startsWith('assets/')).sort()) models.update(f).update(readFileSync(join(outDir, f)))
       const urls = [BASE, ...shell.filter((f) => f !== 'index.html').map((f) => BASE + f)]
       const sw = readFileSync(join(here, 'sw.template.js'), 'utf8')
         .replace("'__VERSION__'", JSON.stringify(hash.digest('hex').slice(0, 12)))
