@@ -189,6 +189,7 @@ export function useWorkspace() {
   // With an image open, the parts it will need are fetched while it traces.
   useEffect(() => {
     if (source) loadParts()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when an image opens, not on each new one
   }, [!!source])
   // A new image starts with the panel out.
   useEffect(() => setPanelDown(false), [source?.name])
@@ -230,6 +231,7 @@ export function useWorkspace() {
   // A batch isn't the first file: whatever opens after it opens as usual.
   useEffect(() => {
     if (batch && editFirst.current) consumeEditEntry()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when a batch starts; editFirst is a ref
   }, [batch])
   const detached = edits.doc !== null
   const { pending, setPending, startOver, guard, chooseOutside, open, openSample } = useOpening(session, guideOpen, () => {
@@ -318,7 +320,7 @@ export function useWorkspace() {
       setWorkMode('edit')
       startEditing()
     },
-    [startEditing],
+    [startEditing, setSelectedIds, setSelectedNodes],
   )
 
   /** Snapping (#213), remembered on this device. */
@@ -365,7 +367,7 @@ export function useWorkspace() {
     if (t === 'mirror' || t === 'fill' || t === 'erase' || t === 'knife') void loadPaper().catch(() => {}) // warm it up while the user picks a side, a colour or a place
     setFillError(null)
     setCutError(null)
-  }, [])
+  }, [setOpenRows, setSelectedIds, setSelectedNodes, setPicking, setFillError, setCutError])
 
   /** Edit mode's tool rail: floating over the canvas on a wide screen, in the mode bar on a phone (one or the other, never both). */
   const wide = useWide()
@@ -408,7 +410,7 @@ export function useWorkspace() {
   // An SVG opens straight into Edit, and several images into the batch: neither is the guide's.
   useEffect(() => {
     if (source?.svg || batch) setGuideOpen(false)
-  }, [source, batch])
+  }, [source, batch, setGuideOpen])
   /** The drawing without a sticker, for the guide's compare. */
   const plainSvg = useMemo(() => (guideOpen && doc ? buildSvg(doc, edits.inks, undefined, edits.background) : ''), [guideOpen, doc, edits.inks, edits.background])
 

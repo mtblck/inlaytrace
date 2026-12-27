@@ -32,7 +32,7 @@ Marking it ready also triggers the Claude review workflow.
   `packages/inlay`, root `vitest.config.ts` running app and package as projects.
   In the app, `App.tsx` only lays out the page: its parts are in `components/layout/`, what they share in `state/useWorkspace.ts`
   and the hooks beside it (`pipeline/` image to trace, `editing/`, `useSession`). Parts not needed at once load through `components/onDemand.tsx`.
-  `npm run lint` fails on a source file over 800 lines (`scripts/check-file-length.mjs`; a few files that were longer when it began have their own caps in its `LONGER` list, never raised; split one and its line goes).
+  `npm run lint` fails on a React hooks rule (oxlint, `.oxlintrc.json`; typescript-eslint doesn't run on TypeScript 7) and on a source or CSS file over 800 lines (`scripts/check-file-length.mjs`; a few files that were longer when it began have their own caps in its `LONGER` list, never raised; split one and its line goes).
 - **Docs live in `docs/`** (Boards reads them); `scripts/sync-docs.mjs` copies them into the site
   at build time. Never edit `apps/site/src/content/docs/docs/` (generated, gitignored).
 - **Inlay, our shared-edge tracer, does every preset** (`packages/inlay/src/inlay.ts`,

@@ -290,7 +290,7 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
       setSelectedIds([])
       setSelectedNodes([])
     }
-  }, [editDoc, selectedPaths, selectedNodes, tool, editing, shareEdges, lockedSet])
+  }, [editDoc, selectedPaths, selectedNodes, tool, editing, shareEdges, lockedSet, setSelectedIds, setSelectedNodes, setNodeNote])
 
   /** Arrow-key nudges in trace pixels: the selected nodes with the Nodes tool, else the selected shapes. */
   // A held arrow key repeats; the repeats undo with the press that started them.

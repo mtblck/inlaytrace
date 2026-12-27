@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * No source file over 800 lines (`npm run lint`): App.tsx once reached 3,335.
+ * No source or style file over 800 lines (`npm run lint`): App.tsx once reached 3,335, and
+ * the site's mat.css 1,577 before CSS was counted.
  *
  * The files that were longer when this began are listed with the most they may
  * have, a little over what they had. Split one and its line goes; don't add to the list or raise
@@ -16,6 +17,8 @@ const LONGER = {
   'apps/app/src/components/CleanUp.tsx': 1100,
   'apps/app/src/components/Guide.tsx': 950,
   'apps/app/src/lib/svgImport.ts': 850,
+  'apps/site/src/styles/landing.css': 850,
+  'apps/site/src/styles/mat.css': 1600,
   'packages/inlay/src/deblur.ts': 1950,
   'packages/inlay/src/fit.ts': 1800,
   'packages/inlay/src/gradient.ts': 950,
@@ -30,7 +33,7 @@ const LONGER = {
 const root = fileURLToPath(new URL('..', import.meta.url))
 const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '--deduplicate', 'apps', 'packages', 'server', 'scripts', 'api'], { cwd: root, encoding: 'utf8' })
   .split('\n')
-  .filter((f) => /\.(ts|tsx|mjs|js|astro)$/.test(f) && !/\.test\.\w+$/.test(f))
+  .filter((f) => /\.(ts|tsx|mjs|js|astro|css)$/.test(f) && !/\.test\.\w+$/.test(f))
 
 const wrong = []
 const seen = new Set()
