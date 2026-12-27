@@ -219,7 +219,7 @@ export function StickerPanel({ sticker, onChange, inks, marginLabel, busy, error
             {busy ? 'Making the backing…' : ''}
           </p>
           {error && (
-            <p role="alert" className="text-[12.5px] text-mark">
+            <p role="alert" className="text-[12.5px] text-accent">
               Couldn’t make the backing: {error}
             </p>
           )}

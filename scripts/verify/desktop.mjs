@@ -175,6 +175,9 @@ import { shots, url } from './args.mjs'
   await firstInk.getByRole('button', { name: /^Remove/ }).click()
   await page.getByText('Restore all').waitFor()
   check((await page.locator(`${VECTOR}[fill="${bgHex}"]`).count()) === 0, `removing ${bgHex} drops its shapes`)
+  await page.waitForTimeout(300)
+  const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName)
+  check(focused === `Restore ${bgHex}`, `focus moves to Restore where Remove was, not to the page (${focused})`)
   await shot(page, '04-colours-edited')
 
   // Export.
