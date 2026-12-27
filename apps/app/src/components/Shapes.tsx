@@ -90,6 +90,7 @@ export function ShapesList(p: {
   const [sort, setSort] = useState<'order' | 'size'>('order')
   const [open, setOpen] = useState<Record<string, number>>({})
   // A section's order by size, worked out once per list of shapes, not every render.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- an empty cache each time the shapes or the grouping change
   const sizeOrder = useMemo(() => new Map<string, string[]>(), [p.paths, by])
   const byId = useMemo(() => new Map(p.paths.map((s, i) => [s.id, { s, n: i + 1 }])), [p.paths])
 

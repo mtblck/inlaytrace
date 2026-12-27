@@ -27,6 +27,7 @@ export function useEntry() {
     if (!url.searchParams.has('guide')) return
     url.searchParams.delete('guide')
     window.history.replaceState(window.history.state, '', url)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per page load: ?guide is only read on the first render
   }, [])
   /**
    * Once a file has opened, ?mode=edit has done its job: drop it from the URL,

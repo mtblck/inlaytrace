@@ -25,6 +25,7 @@ function useEscape(open: boolean, close: () => void, button: { current: HTMLElem
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- listens while open; button is a ref, close only closes
   }, [open])
 }
 
