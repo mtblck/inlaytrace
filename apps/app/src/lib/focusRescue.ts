@@ -30,6 +30,18 @@ export function standIn(before: HTMLElement[], index: number, now: HTMLElement[]
   return null
 }
 
+let watching: MutationObserver | undefined
+function comeBack(control: HTMLElement, to: HTMLElement | null) {
+  watching?.disconnect()
+  const watch = (watching = new MutationObserver(() => {
+    if ((control as HTMLButtonElement).disabled) return
+    watch.disconnect()
+    if (control.isConnected && (document.activeElement === to || focusLost(document))) control.focus()
+  }))
+  watch.observe(control, { attributes: true, attributeFilter: ['disabled'] })
+  setTimeout(() => watch.disconnect(), 10_000)
+}
+
 /** Watch the page's clicks on controls, and put focus back when one takes it away. */
 export function useFocusRescue() {
   useEffect(() => {
@@ -48,7 +60,10 @@ export function useFocusRescue() {
         timers.delete(t)
         // Only a control the click took away.
         if (!focusLost(document) || (control.isConnected && !(control as HTMLButtonElement).disabled)) return
-        standIn(before, index, [...document.querySelectorAll<HTMLElement>(FOCUSABLE)])?.focus()
+        const to = standIn(before, index, [...document.querySelectorAll<HTMLElement>(FOCUSABLE)])
+        to?.focus()
+        // Turned off only while it works (Mirror, Unite): when it comes back, so does focus, unless it has moved on since.
+        if (control.isConnected) comeBack(control, to)
       })
       timers.add(t)
     }
@@ -57,6 +72,7 @@ export function useFocusRescue() {
     return () => {
       document.removeEventListener('click', onClick, true)
       for (const t of timers) clearTimeout(t)
+      watching?.disconnect()
     }
   }, [])
 }

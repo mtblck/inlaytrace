@@ -10,26 +10,35 @@ function Panel() {
   useFocusRescue()
   const [shown, setShown] = useState(true)
   const [grouped, setGrouped] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [outside, setOutside] = useState(true)
   return (
+    <>
+    {outside && <button onClick={() => setOutside(false)}>Outside</button>}
     <aside>
       <button>First</button>
       {shown && <button onClick={() => setShown(false)}>Delete</button>}
       <button disabled={!grouped} onClick={() => setGrouped(false)}>
         Ungroup
       </button>
+      <button disabled={busy} onClick={() => (setBusy(true), setTimeout(() => setBusy(false), 100))}>
+        Unite
+      </button>
+      <input aria-label="Width" />
       <button>Last</button>
     </aside>
+    </>
   )
 }
 
 let root: Root
 let host: HTMLDivElement
 const button = (name: string) => [...host.querySelectorAll('button')].find((b) => b.textContent === name)!
-const click = async (name: string) => {
+const click = async (name: string, ms = 300) => {
   const b = button(name)
   b.focus()
   await act(async () => b.click())
-  await act(async () => void (await vi.advanceTimersByTimeAsync(300)))
+  await act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
 }
 
 beforeEach(() => {
@@ -53,7 +62,30 @@ describe('focus a click takes away', () => {
 
   it('moves on when the clicked one turns itself off', async () => {
     await click('Ungroup')
+    expect(document.activeElement?.textContent).toBe('Unite')
+  })
+
+  it('skips a text field for the control after', async () => {
+    await click('Unite', 10)
     expect(document.activeElement?.textContent).toBe('Last')
+  })
+
+  it('gives focus back to a control turned off only while it works', async () => {
+    await click('Unite')
+    await act(async () => void (await vi.advanceTimersByTimeAsync(200)))
+    expect(document.activeElement?.textContent).toBe('Unite')
+  })
+
+  it('leaves clicks outside the side panel alone', async () => {
+    await click('Outside')
+    expect(host.querySelector('aside')!.contains(document.activeElement)).toBe(false)
+  })
+
+  it('does nothing when the clicked control never had focus (a mouse click in Safari)', async () => {
+    const b = button('Delete')
+    await act(async () => b.click())
+    await act(async () => void (await vi.advanceTimersByTimeAsync(300)))
+    expect(document.activeElement).toBe(document.body)
   })
 
   it('leaves focus alone when the click took nothing away', async () => {

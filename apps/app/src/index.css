@@ -123,9 +123,9 @@
     outline-offset: 2px;
     border-radius: 2px;
   }
-  /* On the mat the light theme's green ring is 1.81:1, so there it's mustard (the dark theme's accent), but not on paper over the mat. */
+  /* On the mat the light theme's green ring is 1.81:1, so there it's mustard (the dark theme's accent), but not on paper or the artwork over it. */
   .mat :focus-visible { outline-color: var(--c-mark); }
-  .mat .bg-paper :focus-visible { outline-color: var(--c-accent); }
+  .mat .bg-paper :focus-visible, .mat .checker :focus-visible { outline-color: var(--c-accent); }
   button:not(:disabled),
   label[for],
   [role='slider'] {
