@@ -1,6 +1,7 @@
 import { defineConfig } from 'astro/config'
 import starlight from '@astrojs/starlight'
 import { fileURLToPath } from 'node:url'
+import { licenses } from './licenses.mjs'
 
 /**
  * The Inlay site: a landing page (src/pages/index.astro) and the docs (Starlight,
@@ -27,6 +28,7 @@ export default defineConfig({
     },
   },
   integrations: [
+    licenses(),
     starlight({
       title: 'Inlay',
       // The site's own 404 (src/pages/404.astro, on the mat) serves the docs too.
