@@ -222,3 +222,12 @@ describe('optimizing', () => {
     expect(optimized).toEqual({ fresh: null, once: true })
   })
 })
+
+describe('a failed AI step', () => {
+  it('says which download failed instead of "Failed to fetch"', async () => {
+    const { prepMessage } = await import('./usePrepared')
+    expect(prepMessage('Failed to fetch', 'background')).toBe('Couldn’t download the background model. Check your connection, then try again.')
+    expect(prepMessage('TypeError: NetworkError when attempting to fetch resource.', null)).toMatch(/the AI runtime/)
+    expect(prepMessage('Out of memory', 'upscale')).toBe('Out of memory')
+  })
+})

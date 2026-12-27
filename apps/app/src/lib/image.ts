@@ -78,14 +78,32 @@ export function typed(file: Blob, name: string): Blob {
   return !type || type === file.type ? file : file.slice(0, file.size, type)
 }
 
+/** A file's kind in plain words, for an error: "a text file", not "text/plain". */
+function kindOf(type: string) {
+  if (!type) return 'a file of an unknown kind'
+  if (type === 'application/pdf') return 'a PDF'
+  if (type === 'application/zip' || type === 'application/x-zip-compressed') return 'a zip file'
+  const top = type.split('/')[0]
+  if (top === 'text') return 'a text file'
+  if (top === 'video') return 'a video'
+  if (top === 'audio') return 'a sound file'
+  if (top === 'image') return `an image kind Inlay can’t open (${type.slice(6).toUpperCase()})`
+  return `a ${type} file`
+}
+
+/** Why this file can't be opened, or null when it may be: checked before anything is discarded for it. */
+export function cannotOpen(given: Blob, name = 'image'): string | null {
+  const { type } = typed(given, name)
+  return type === 'image/svg+xml' || TYPES.includes(type) ? null : `That’s ${kindOf(type)}. Open a PNG, JPG, WebP, AVIF, HEIC, TIFF, GIF, BMP or SVG.`
+}
+
 /** `outside`: for an SVG, what to do with shapes outside its artboard (asked once it has opened). */
 export async function loadSource(given: Blob, name = 'image', outside?: OutsideChoice): Promise<Source> {
   const file = typed(given, name)
   const { type } = file
   if (type === 'image/svg+xml') return loadSvg(file, name, outside)
-  if (!TYPES.includes(type)) {
-    throw new Error(`That file is ${type || 'an unknown type'}. Use a PNG, JPG, WebP, AVIF, HEIC, TIFF, GIF, BMP or SVG.`)
-  }
+  const refused = cannotOpen(file, name)
+  if (refused) throw new Error(refused)
   if (type === 'image/tiff') return loadTiff(file, name)
   let bitmap: ImageBitmap
   try {

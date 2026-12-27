@@ -5,12 +5,12 @@ import { FillSwatch } from '../Studio'
 import type { Workspace } from '../../state/useWorkspace'
 
 export function ModeRail(w: Workspace) {
-  const { chooseCleanTool, strokes, lineTrace, chooseTool, chooseViewTool, settings, tool, workMode, viewTool, cleanTool, brush, setBrush, selectedShown, styleSelection, fillColour, setFillColour } = w
+  const { chooseCleanTool, lineCount, lineTrace, chooseTool, chooseViewTool, settings, tool, workMode, viewTool, cleanTool, brush, setBrush, selectedShown, styleSelection, fillColour, setFillColour } = w
   const swatchSeq = useRef(0)
   const swatchFill = selectedShown.length ? (selectedShown.every((s) => s.fill === selectedShown[0].fill) ? selectedShown[0].fill : null) : fillColour
   const rail = (
     <ToolRail
-      tools={EDIT_TOOLS(strokes, lineTrace)}
+      tools={EDIT_TOOLS(lineCount, lineTrace)}
       tool={tool}
       onTool={chooseTool}
       swatch={(slim) => (

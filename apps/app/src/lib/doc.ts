@@ -58,6 +58,21 @@ export type Ink = { hex: string; count: number; shaded?: boolean }
 export const NO_INKS: InkEdits = { recolor: {}, removed: [] }
 export const NO_EDITS: Edits = { inks: NO_INKS, doc: null, background: null }
 
+/**
+ * Anything here that opening another image would throw away: shape edits,
+ * ink and background edits, Clean up's changes, hidden or locked shapes and
+ * the sticker. Re-tracing keeps all but the shapes, so it asks on `doc` alone.
+ */
+export const hasEdits = (e: Edits) =>
+  e.doc !== null ||
+  e.background !== null ||
+  e.inks.removed.length > 0 ||
+  Object.keys(e.inks.recolor).length > 0 ||
+  (e.cleanup?.length ?? 0) > 0 ||
+  (e.hidden?.length ?? 0) > 0 ||
+  (e.locked?.length ?? 0) > 0 ||
+  !!e.sticker
+
 const PATH_DATA = /^[\d\s,.eE+\-MmLlHhVvCcSsQqTtAaZz]*$/
 const ID = /^[\w-]+$/
 
@@ -317,6 +332,14 @@ export function pathMarkup(p: { id?: string; d: string; fill: string; stroke?: n
 
 /** Whether a document draws strokes (centerline) rather than filled shapes. */
 export const hasStrokes = (doc: Doc) => doc.paths.some((p) => p.stroke)
+/** How many paths are lines (strokes), not filled shapes. */
+export const strokeCount = (doc: Doc) => doc.paths.reduce((n, p) => n + (p.stroke ? 1 : 0), 0)
+/**
+ * A trace drawn mostly in lines (Centerline, Line art), where Fill, Gradient,
+ * Eraser and Knife have no filled shapes to work on. A lone hairline in a
+ * Logo or Illustration doesn't make one: those tools pass over lines anyway.
+ */
+export const isLineTrace = (doc: Doc) => strokeCount(doc) * 2 > doc.paths.length
 
 /**
  * One SVG per remaining ink, each in the ink's (possibly recoloured) colour,

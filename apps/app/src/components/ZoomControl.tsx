@@ -1,3 +1,4 @@
+import { MOD } from '../lib/keys'
 import { bounds, effective, fromSlider, snap, step, toSlider, type Zoom } from '../lib/zoom'
 
 /**
@@ -12,7 +13,7 @@ export function ZoomControl({ zoom, fit, onZoom }: { zoom: Zoom; fit: number; on
   const btn = 'num rounded px-1.5 py-1 hover:text-ink disabled:opacity-40'
   return (
     <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label="Zoom">
-      <button className={`${btn} w-6`} onClick={() => onZoom(step(zoom, fit, -1))} disabled={scale <= min * 1.001} aria-label="Zoom out" title="Zoom out (⌘ −)">
+      <button className={`${btn} w-6`} onClick={() => onZoom(step(zoom, fit, -1))} disabled={scale <= min * 1.001} aria-label="Zoom out" title={`Zoom out (${MOD} −)`}>
         −
       </button>
       <input
@@ -26,16 +27,16 @@ export function ZoomControl({ zoom, fit, onZoom }: { zoom: Zoom; fit: number; on
         aria-label="Zoom"
         aria-valuetext={pct}
       />
-      <button className={`${btn} w-6`} onClick={() => onZoom(step(zoom, fit, 1))} disabled={scale >= max * 0.999} aria-label="Zoom in" title="Zoom in (⌘ =)">
+      <button className={`${btn} w-6`} onClick={() => onZoom(step(zoom, fit, 1))} disabled={scale >= max * 0.999} aria-label="Zoom in" title={`Zoom in (${MOD} =)`}>
         +
       </button>
       <span className="num w-12 text-right tabular-nums" aria-live="polite" data-zoom-readout="">
         {pct}
       </span>
-      <button className={`${btn} ${zoom === null ? 'bg-paper-sunk text-ink' : ''}`} onClick={() => onZoom(null)} aria-pressed={zoom === null} title="Fit to window (⌘ 0)">
+      <button className={`${btn} ${zoom === null ? 'bg-paper-sunk text-ink' : ''}`} onClick={() => onZoom(null)} aria-pressed={zoom === null} title={`Fit to window (${MOD} 0)`}>
         Fit
       </button>
-      <button className={`${btn} ${zoom === 1 ? 'bg-paper-sunk text-ink' : ''}`} onClick={() => onZoom(snap(1, fit))} aria-pressed={zoom === 1} title="Actual size (⌘ 1)">
+      <button className={`${btn} ${zoom === 1 ? 'bg-paper-sunk text-ink' : ''}`} onClick={() => onZoom(snap(1, fit))} aria-pressed={zoom === 1} title={`Actual size (${MOD} 1)`}>
         100%
       </button>
     </div>

@@ -9,7 +9,7 @@ import type { AlignHow, DistributeHow } from '../lib/align'
 import type { SnapSettings } from '../lib/snap'
 import { actionLabel, AXIS_CHOICES, axisFor, SHAPE_KINDS } from './toolChoices'
 import { Section } from './Controls'
-import { ALT, MOD, SHIFT } from '../lib/keys'
+import { ALT, MOD, SHIFT, TOUCH } from '../lib/keys'
 import { TOOL_LABEL } from './Workspace'
 
 /** The Pen and Shape tools' settings (#210): what shape, its colour (shared with Fill) and a line's width. */
@@ -113,7 +113,7 @@ export function EditPanel(p: Props) {
           {p.selection ? (
             <>
               <p className="field-hint">
-                {p.selection.shapes === 1 ? '1 shape' : `${p.selection.shapes} shapes`} selected. Drag to move, drag a square to scale (⇧ in proportion, ⌥ from the center). Arrows nudge.
+                {p.selection.shapes === 1 ? '1 shape' : `${p.selection.shapes} shapes`} selected. Drag to move, drag a square to scale{TOUCH ? '.' : ` (${SHIFT} in proportion, ${ALT} from the center). Arrows nudge.`}
               </p>
               {/* Keyed to the selection, so a half-typed value never carries over to other shapes. */}
               {p.selection.box && <BoxFields key={p.selection.key} box={p.selection.box} onBox={p.onBox} onDone={p.onBoxDone} />}
@@ -136,7 +136,7 @@ export function EditPanel(p: Props) {
               </button>
             </>
           ) : (
-            <p className="field-hint">Click a shape to select it, ⇧-click to add more, or drag round shapes from empty space. Double-click a shape to edit its nodes.</p>
+            <p className="field-hint">{TOUCH ? 'Tap a shape to select it, or drag round shapes from empty space.' : `Click a shape to select it, ${SHIFT}-click to add more, or drag round shapes from empty space. Double-click a shape to edit its nodes.`}</p>
           )}
           {p.onGroupObjects && (
             <div className="space-y-1">

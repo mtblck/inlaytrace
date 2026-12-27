@@ -13,6 +13,8 @@ export function useExports(drawing: Drawing | null) {
   const [copied, setCopied] = useState(false)
   const [pngError, setPngError] = useState<string | null>(null)
   const [objectsError, setObjectsError] = useState<string | null>(null)
+  const [layersError, setLayersError] = useState<string | null>(null)
+  const [copyError, setCopyError] = useState<string | null>(null)
 
   const drawn = !!drawing
   useEffect(() => {
@@ -37,6 +39,8 @@ export function useExports(drawing: Drawing | null) {
 
   return {
     copied,
+    copyError,
+    layersError,
     pngError,
     objectsError,
     svg: async () => drawing && savePage(await svgFile(drawing)),
@@ -50,15 +54,18 @@ export function useExports(drawing: Drawing | null) {
       const { blob, name } = (await formats()).swatchesFile(drawing, format)
       save(blob, name)
     },
-    layers: async () => {
-      if (!drawing) return
-      const { blob, name } = await (await formats()).layersZip(drawing)
-      save(blob, name)
-    },
+    layers: async () => drawing && orSay(setLayersError, async () => (await formats()).layersZip(drawing), ({ blob, name }) => save(blob, name)),
     objects: async () => drawing && orSay(setObjectsError, async () => (await formats()).objectsZip(drawing), ({ blob, name }) => save(blob, name)),
     copy: async () => {
       if (!drawing) return
-      await navigator.clipboard.writeText(await svgText(drawing))
+      setCopyError(null)
+      try {
+        await navigator.clipboard.writeText(await svgText(drawing))
+      } catch {
+        // Refused (no permission, or the page lost focus): the file is still a click away.
+        setCopyError('Couldn’t copy: this browser blocked the clipboard. Download the SVG instead.')
+        return
+      }
       track('copied')
       setCopied(true)
       setTimeout(() => setCopied(false), 1600)

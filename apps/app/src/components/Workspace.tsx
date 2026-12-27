@@ -63,7 +63,8 @@ const arrow = (solid: boolean) => (
 export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Node select', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', shape: 'Shape', erase: 'Eraser', knife: 'Knife' }
 
 /** Edit mode's tools, as the rail shows them. */
-export const EDIT_TOOLS = (strokes: boolean, lineTrace = strokes): RailTool<Tool>[] => [
+/** `lines`: how many of the drawing's paths are lines (strokes); `lineTrace`: the trace is mostly lines. */
+export const EDIT_TOOLS = (lines: number, lineTrace = lines > 0): RailTool<Tool>[] => [
   // Select and Node select are a pair, as in Illustrator: the solid arrow moves whole shapes, the hollow one their nodes.
   { id: 'select', label: TOOL_LABEL.select, key: 'V', icon: arrow(true) },
   { id: 'nodes', label: TOOL_LABEL.nodes, key: 'A', icon: arrow(false), groupEnd: true },
@@ -72,7 +73,7 @@ export const EDIT_TOOLS = (strokes: boolean, lineTrace = strokes): RailTool<Tool
     label: TOOL_LABEL.mirror,
     key: 'M',
     icon: icon('M9 2v14M7 4L3 14h4zM11 4l4 10h-4z'),
-    ...(strokes ? { disabled: 'Mirror works on filled shapes, and this trace has lines' } : {}),
+    ...(lines ? { disabled: lines === 1 ? 'Mirror works on filled shapes, and this drawing has a line: delete it to mirror' : `Mirror works on filled shapes, and this drawing has ${lines.toLocaleString()} lines` } : {}),
   },
   {
     id: 'fill',

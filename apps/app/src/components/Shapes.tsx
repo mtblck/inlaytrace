@@ -20,6 +20,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { ancestry, type GroupInfo, type ShownPath } from '../lib/doc'
 import { pathBounds, type Box } from '../lib/transform'
+import { MOD, SHIFT, TOUCH } from '../lib/keys'
 import type { SelectMode } from './Canvas'
 import { Section, Slider } from './Controls'
 
@@ -305,7 +306,7 @@ export function ShapesList(p: {
             )}
           </div>
         )}
-        <p className="field-hint">Click a row to select it, {navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'}-click to add one, ⇧-click to select every row from the last one you clicked to this one; its outline shows on the drawing. Select two or more to group them, and double-click a name (or press F2) to change it. The front of the drawing is at the top. Hidden and locked shapes still export.</p>
+        <p className="field-hint">{TOUCH ? 'Tap a row to select it; its outline shows on the drawing.' : `Click a row to select it, ${MOD}-click to add one, ${SHIFT}-click to select every row from the last one you clicked to this one; its outline shows on the drawing. Select two or more to group them, and double-click a name (or press F2) to change it.`} The front of the drawing is at the top. Hidden and locked shapes still export.</p>
       </div>
     </Section>
   )

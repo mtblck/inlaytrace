@@ -22,6 +22,15 @@ export function WorkSurface(w: Workspace) {
                   Split, Difference and Vector above, beside the modes). The hint shows where there's room for it, at the right
                   (each view's button carries it as a tooltip too), and shortens rather than wrapping. */}
           {/* A phone's panel starts here, under the canvas: its grip, then this row. */}
+          {/* A file that didn't open over the work on screen: said here, since the drop zone that shows errors is hidden. */}
+          {session.error && (
+            <div role="alert" className="flex items-start gap-3 border-t border-rule bg-paper-sunk px-4 py-2 text-[13px] text-accent">
+              <span className="min-w-0 flex-1">{session.error}</span>
+              <button type="button" className="shrink-0 text-ink-muted underline hover:text-ink" onClick={() => session.setError(null)}>
+                Dismiss
+              </button>
+            </div>
+          )}
           <PanelHandle down={panelDown} onDown={setPanelDown} column={canvasColumn} aside={aside} keepBar={workMode === 'clean'} />
           <StatusStrip {...w} />
         </>

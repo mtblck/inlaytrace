@@ -7,9 +7,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { settingsFor, type PresetId, type Settings } from '../engine/presets'
 import type { OutsideChoice } from '../lib/svgImport'
-import { manyColored, type Source } from '../lib/image'
+import { cannotOpen, manyColored, type Source } from '../lib/image'
 import { statsOf } from '../lib/svg'
-import { buildSvg, docFromTrace, docOf, hasStrokes, inksOf, visiblePaths } from '../lib/doc'
+import { buildSvg, docFromTrace, docOf, hasEdits, inksOf, isLineTrace, strokeCount, visiblePaths } from '../lib/doc'
 import { centreAxis, type Axis } from '../lib/mirror'
 import { SNAP_DEFAULT, type SnapSettings } from '../lib/snap'
 import type { CleanupOp } from '../lib/cleanup'
@@ -258,19 +258,32 @@ export function useWorkspace() {
     },
     [detached],
   )
+  const edited = hasEdits(edits)
+  /** Run `action` now, or ask first when it would discard any edit (opening another image does). */
+  const guardAll = useCallback(
+    (message: string, confirm: string, action: () => void) => {
+      if (edited) setPending({ message, confirm, run: action })
+      else action()
+    },
+    [edited],
+  )
 
   /** Shapes outside an opened SVG's artboard: open it again without them, or with the artboard grown round them. */
   const chooseOutside = (choice: OutsideChoice) => {
     const run = () => void session.reopen(choice)
-    const edited = edits.doc !== null || edits.background !== null || edits.inks.removed.length > 0 || Object.keys(edits.inks.recolor).length > 0
     if (edited) setPending({ message: 'Opening the SVG again discards your edits. This can’t be undone.', confirm: choice === 'delete' ? 'Discard and delete them' : 'Discard and keep them', run })
     else run()
   }
 
   const { open: openNow, fetchFile } = session
   const open = useCallback(
-    (file: Blob, name?: string) => guard('Opening another image discards your edits. This can’t be undone.', 'Discard and open', () => void openNow(file, name)),
-    [guard, openNow],
+    (file: Blob, name?: string) => {
+      // A file that can't open says so at once, before anything is discarded for it.
+      const refused = cannotOpen(file, name ?? (file instanceof File ? file.name : 'image'))
+      if (refused) return setLoadError(refused)
+      guardAll('Opening another image discards your edits. This can’t be undone.', 'Discard and open', () => void openNow(file, name))
+    },
+    [guardAll, openNow, setLoadError],
   )
 
   /**
@@ -282,7 +295,7 @@ export function useWorkspace() {
     const file = await fetchFile(() => sampleFile(sample), 'The sample could not be loaded.')
     if (!file) return
     const settings = (s: Settings): Settings => ({ ...settingsFor(sample.look), ...(guideOpen ? {} : sample.settings), ownColors: s.ownColors, useOwnColors: s.useOwnColors })
-    guard('Opening another image discards your edits. This can’t be undone.', 'Discard and open', () => void openNow(file, sample.name, { start: { settings, picked: !guideOpen } }))
+    guardAll('Opening another image discards your edits. This can’t be undone.', 'Discard and open', () => void openNow(file, sample.name, { start: { settings, picked: !guideOpen } }))
   }
   /** The sample on screen, if it is one: the guide starts it on its own look. */
   const sampleOpen = source ? sampleNamed(source.name) : undefined
@@ -342,9 +355,10 @@ export function useWorkspace() {
   /** The drawing's colours, commonest first, offered for the backing. */
   const stickerInks = useMemo(() => [...new Set(shown.filter((p) => !p.stroke).map((p) => p.fill))], [shown])
   const inks = useMemo(() => (doc ? inksOf(doc) : []), [doc])
-  const strokes = useMemo(() => !!doc && hasStrokes(doc), [doc])
+  const lineCount = useMemo(() => (doc ? strokeCount(doc) : 0), [doc])
+  const strokes = lineCount > 0
   // Fill needs the trace's lines filled (not Centerline). A shape given a stroke later just doesn't bound a fill.
-  const lineTrace = useMemo(() => !!traced && hasStrokes(traced), [traced])
+  const lineTrace = useMemo(() => !!traced && isLineTrace(traced), [traced])
   // Strokes can't be mirrored or bound a fill: leave those tools if a trace turns into them.
   useEffect(() => {
     if ((strokes && tool === 'mirror') || (lineTrace && (tool === 'fill' || tool === 'gradient' || tool === 'erase' || tool === 'knife'))) setTool('select')
@@ -563,7 +577,7 @@ export function useWorkspace() {
     if (row) openRow(workMode, row)
     requestAnimationFrame(() => aside.current?.querySelector(selector)?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
   }
-  const editTools = EDIT_TOOLS(strokes, lineTrace)
+  const editTools = EDIT_TOOLS(lineCount, lineTrace)
   const cleanTools = CLEAN_TOOLS(settings.removeBackground)
   /** Rulers and guides: at the far right of the mode bar on a wide screen, beside the views on a phone. Not in Clean up, which has a canvas of its own. */
   const rulersOn = rulerPref.on && workMode !== 'clean'
@@ -589,7 +603,7 @@ export function useWorkspace() {
     ...eyedropper,
     sizeSearch, cancelSize, recolorSeq, backgroundSeq, viewChosen, startEditing, openRow, aside, canvasColumn, fileInput, session, historyStep, cleanup,
     tracedCleanup, pipeline, startOver, detached, chooseOutside, open, openSample, sampleOpen, cleanable, cleanupPending, traced, doc, shown, size,
-    stickerSettings, artIds, svg, stickerInks, inks, strokes, lineTrace, selection, shapes, enterNodes, moveAxis, fixInImage, chooseMode, chooseTool,
+    stickerSettings, artIds, svg, stickerInks, inks, strokes, lineCount, lineTrace, selection, shapes, enterNodes, moveAxis, fixInImage, chooseMode, chooseTool,
     wide, viewMode, viewPicking, chooseViewTool, traceLine, busy, firstTrace, stats, plainSvg, exports, downloadCleanPng, cutOverlaps, changeSettings,
     findSize, applySize, traceInstead, mergeInk, unmergeInk, suggest, choosePreset, pickLook, docked, showPhone, reveal, editTools, cleanTools,
     rulersOn, studio, modes, panelShown, pickPanel, batch, setBatch, settings, presetPicked, guessed, tool, setTool, workMode, setWorkMode, openRows,
