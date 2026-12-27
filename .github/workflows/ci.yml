@@ -12,6 +12,11 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # onnxruntime-node (HD mode) fetches NVIDIA GPU files from nuget.org as it installs. Nothing here uses them,
+  # and that download timing out has failed whole runs. The CPU version comes with the package.
+  ONNXRUNTIME_NODE_INSTALL: skip
+
 jobs:
   check:
     name: Test and build
