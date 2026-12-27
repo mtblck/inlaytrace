@@ -266,7 +266,7 @@ function ImageStep(props: Props & { onNext: () => void }) {
             }}
           />
           {props.error && (
-            <p role="alert" className="mt-4 text-[13.5px] text-mark">
+            <p role="alert" className="mt-4 text-[13.5px] text-accent">
               {props.error}
             </p>
           )}
@@ -306,7 +306,7 @@ function ImageStep(props: Props & { onNext: () => void }) {
               </button>
             </div>
             {props.error && (
-              <p role="alert" className="mt-4 text-[13.5px] text-mark">
+              <p role="alert" className="mt-4 text-[13.5px] text-accent">
                 {props.error}
               </p>
             )}
@@ -635,7 +635,7 @@ function TidyStep(props: Props & { startedOn: { current: string | null } }) {
         {sharpen}
         {controls}
         {props.prepError && (
-          <p role="alert" className="text-[12.5px] text-mark">
+          <p role="alert" className="text-[12.5px] text-accent">
             {props.prepError}
           </p>
         )}

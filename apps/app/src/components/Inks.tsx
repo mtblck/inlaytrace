@@ -109,7 +109,8 @@ export function Inks({ inks, edits, selectedInk, onReplace, onReplaceDone, onRem
              <div className="flex items-center gap-2">
               <label
                 htmlFor={inputId}
-                className={`relative h-7 w-10 shrink-0 overflow-hidden rounded border border-rule ${isRemoved ? 'checker' : ''}`}
+                // The color input inside is see-through, so the swatch shows its focus.
+                className={`relative h-7 w-10 shrink-0 overflow-hidden rounded border border-rule has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${isRemoved ? 'checker' : ''}`}
                 style={isRemoved ? undefined : { background: shown }}
                 title="Replace color"
               >

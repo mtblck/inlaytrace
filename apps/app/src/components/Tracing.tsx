@@ -71,8 +71,8 @@ export function FirstTrace({ imageUrl, width, height, busy, line, error, step, o
         </div>
       )}
       {/* A long first trace can be stopped: nothing is lost, as nothing is traced or edited yet. */}
-      <div className="absolute inset-x-0 bottom-4 z-10 grid place-items-center">
-        <button className="btn bg-paper shadow-sm" onClick={onCancel} data-trace-cancel="">
+      <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 grid place-items-center">
+        <button className="btn pointer-events-auto bg-paper shadow-sm" onClick={onCancel} data-trace-cancel="">
           {error ? 'Close the image' : 'Stop and close the image'}
         </button>
       </div>

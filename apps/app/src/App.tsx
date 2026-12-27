@@ -10,6 +10,7 @@ import { SidePanel } from './components/layout/SidePanel'
 import { useKeyboard } from './state/useKeyboard'
 import { useWorkspace } from './state/useWorkspace'
 import { onDemand } from './components/onDemand'
+import { useFocusRescue } from './lib/focusRescue'
 
 const GuideWindow = onDemand(() => import('./components/layout/GuideWindow').then((m) => m.GuideWindow))
 const ShortcutsDialog = onDemand(() => import('./components/Shortcuts').then((m) => m.ShortcutsDialog))
@@ -17,6 +18,7 @@ const ShortcutsDialog = onDemand(() => import('./components/Shortcuts').then((m)
 export default function App() {
   const w = useWorkspace()
   useKeyboard(w)
+  useFocusRescue()
   const { fileInput, pipeline, open, firstTrace, docked, batch, setBatch, guideOpen, shortcutsOpen, shortcutsSeen, setShortcutsOpen, setDragOver, fileBase } = w
 
   // The empty page scrolls; on a short screen, where the page still scrolls once a trace opens, start it at the top.
