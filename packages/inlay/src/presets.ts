@@ -46,9 +46,9 @@ export type TraceOptions = {
    * nearest picked color add theirs, up to 16 more; a count that holds the palette back adds none, nor does your own `palette`.
    */
   colors?: number
-  /** Colour presets: trace with exactly these colours (#rrggbb), instead of picking them from the image. */
+  /** Color presets: trace with exactly these colors (#rrggbb), instead of picking them from the image. */
   palette?: string[]
-  /** Fold colours together before tracing, so the edge between them disappears: { '#from': '#into' }, traced hex to traced hex. */
+  /** Fold colors together before tracing, so the edge between them disappears: { '#from': '#into' }, traced hex to traced hex. */
   merge?: Record<string, string>
   /** Regions smaller than speckle × speckle px merge into their surroundings, unless they stand out from them and are as long as that, or a dot from speckle^2.5 / 90 px (2 px at speckle 8). In Logo, Illustration and Outline art, of the image as given: times `scale`, up to 2. */
   speckle?: number
@@ -69,7 +69,7 @@ export type TraceOptions = {
   strokes?: boolean
   /**
    * Soft shading as gradient fills. Left out, Illustration and Outline art always look for shades, and Logo and Poster do when the image
-   * has soft shading (`shadeLevel` of 0.01 or more), so flat art traces exactly as before. Off with your own `palette`, whose colours a gradient would leave.
+   * has soft shading (`shadeLevel` of 0.01 or more), so flat art traces exactly as before. Off with your own `palette`, whose colors a gradient would leave.
    */
   gradients?: boolean
   /** Join lines' ends across small breaks before tracing. */
@@ -84,23 +84,23 @@ export type TraceOptions = {
   linesOnly?: boolean
   /** Centerline: the stroke width in px; measured from the ink when left out. */
   strokeWidth?: number
-  /** Colour presets but pixel art: take the blur out of a soft image before picking colours, so it doesn't trace as a band round every shape. Does nothing to crisp images. */
+  /** Color presets but pixel art: take the blur out of a soft image before picking colors, so it doesn't trace as a band round every shape. Does nothing to crisp images. */
   deblur?: boolean
   /**
-   * Colour presets: even out noise and painted shading (JPEG artifacts, an image generator's grain, brushwork) before picking colours,
+   * Color presets: even out noise and painted shading (JPEG artifacts, an image generator's grain, brushwork) before picking colors,
    * so flat areas trace as whole shapes with far fewer points. Left out, Logo, Illustration and Outline art decide for themselves:
    * on when the image's flat areas are noisy (`noiseLevel` of 0.005 or more), off for clean art, which then traces exactly as before. Poster and Pixel art smooth only when asked.
    */
   smoothShading?: boolean
-  /** Colour presets: darken faint painted outlines first, so the shapes they part don't merge. Their ink comes on top of `colors`. */
+  /** Color presets: darken faint painted outlines first, so the shapes they part don't merge. Their ink comes on top of `colors`. */
   keepOutlines?: boolean
-  /** Colour presets but pixel art: trace in greys only, `colors` of them (each pixel's OKLab lightness, as a grey). */
+  /** Color presets but pixel art: trace in grays only, `colors` of them (each pixel's OKLab lightness, as a gray). */
   grayscale?: boolean
 }
 
 /** A preset's defaults: what `trace` uses for every option not given. */
 export type PresetDefaults = Readonly<Pick<TraceOptions, 'colors' | 'speckle' | 'tolerance' | 'cornerAngle' | 'exactShapes' | 'strokes' | 'gradients' | 'closeGaps' | 'threshold'>> & {
-  /** Which kind of trace: filled colour shapes, one ink's shapes, or strokes down the ink's middle. */
+  /** Which kind of trace: filled color shapes, one ink's shapes, or strokes down the ink's middle. */
   readonly kind: 'color' | 'ink' | 'centerline'
   /** How the shapes lie on one another: `'cutout'`, or `'layers'` for Poster. Not given for Pixel art (always tiled) or the ink presets. */
   readonly shapes?: Exclude<ShapeMode, 'tiled'>

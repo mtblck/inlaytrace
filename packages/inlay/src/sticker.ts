@@ -32,7 +32,7 @@ export type StickerOptions = {
   roundOff?: number
   /** Square and rectangle: corner radius, as a share (0–1) of half the shorter side. 0, the default, is sharp; 1 makes a rectangle a pill. */
   corners?: number
-  /** The backing's colour. Default '#ffffff'. */
+  /** The backing's color. Default '#ffffff'. */
   color?: string
   /** Also give the cut line: the backing's edge before `bleed`. */
   cutLine?: boolean

@@ -92,8 +92,8 @@ against 0.17 s on another 1024 px sprite.
 Inlay already walks before it fits anything, so a pixel mode skips the
 clean-up and the fitting and joins straight runs. Its palette is the image's
 exact colors, because histogram peaks drop a one-pixel eye for being rare and
-fold close shades together. On a test sprite both engines draw every pixel
-exactly; Inlay uses 14% fewer nodes, about the same bytes, and on a 1024 px
+fold close shades together. On a 16 px test sprite Inlay draws every pixel
+exactly and VTracer misses 4 (`apps/app/src/engine/pixel.test.ts`); Inlay uses 14% fewer nodes, about the same bytes, and on a 1024 px
 sprite is 4× faster (0.2 s against 0.85 s). That left Poster on VTracer, since
 photos have no flat regions or histogram peaks and cut-out shapes cost size
 there, until [#53](https://github.com/mtblck/inlaytrace/issues/53) (below).

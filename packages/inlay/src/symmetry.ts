@@ -36,7 +36,7 @@ export type RotationalSymmetry = {
 export type Symmetry = MirrorSymmetry | RotationalSymmetry
 
 export type SymmetryOptions = {
-  /** RGB distance (0–441) under which two pixels count as the same colour. Default 60. */
+  /** RGB distance (0–441) under which two pixels count as the same color. Default 60. */
   tolerance?: number
   /** Rotational orders to try. Default 2–8. */
   orders?: number[]

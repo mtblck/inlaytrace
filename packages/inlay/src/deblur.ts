@@ -1176,7 +1176,7 @@ const MAX_SHARP_BLUR = 2.2
 
 /**
  * A copy of `rgba` (`width` × `height`, RGBA) with its blur taken out: flat
- * colours with clean, anti-aliased edges where the image had soft ramps.
+ * colors with clean, anti-aliased edges where the image had soft ramps.
  * `blur` is how soft its edges are (`edgeBlur`, measured when left out);
  * below `SOFT_EDGES` the image is only copied. `scale` is how many times the
  * image was enlarged before this: enlarging softens edges by as much, so the

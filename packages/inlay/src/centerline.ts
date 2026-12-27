@@ -34,7 +34,7 @@ export type CenterlineOptions = {
   cornerAngle: number
   /** The stroke width in pixels; measured from the ink when left out. */
   strokeWidth?: number
-  /** The stroke colour. Default black. */
+  /** The stroke color. Default black. */
   color?: string
   /** Join a line's ends across small breaks before tracing (gaps.ts). Off by default. */
   closeGaps?: boolean
@@ -44,7 +44,7 @@ export type CenterlineOptions = {
 
 /**
  * A centerline trace: the usual result, its paths stroked (`stroke` is the
- * width, `fill` the colour, as Outline art's lines), and `measuredWidth`.
+ * width, `fill` the color, as Outline art's lines), and `measuredWidth`.
  */
 export type CenterlineResult = InlayResult & { measuredWidth: number }
 

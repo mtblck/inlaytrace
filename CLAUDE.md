@@ -32,7 +32,7 @@ Marking it ready also triggers the Claude review workflow.
   `packages/inlay`, root `vitest.config.ts` running app and package as projects.
   In the app, `App.tsx` only lays out the page: its parts are in `components/layout/`, what they share in `state/useWorkspace.ts`
   and the hooks beside it (`pipeline/` image to trace, `editing/`, `useSession`). Parts not needed at once load through `components/onDemand.tsx`.
-  `npm run lint` fails on a source file over 800 lines (`scripts/check-file-length.mjs`).
+  `npm run lint` fails on a source file over 800 lines (`scripts/check-file-length.mjs`; a few files that were longer when it began have their own caps in its `LONGER` list, never raised; split one and its line goes).
 - **Docs live in `docs/`** (Boards reads them); `scripts/sync-docs.mjs` copies them into the site
   at build time. Never edit `apps/site/src/content/docs/docs/` (generated, gitignored).
 - **Inlay, our shared-edge tracer, does every preset** (`packages/inlay/src/inlay.ts`,
@@ -48,7 +48,7 @@ Marking it ready also triggers the Claude review workflow.
   merges it only on Matt's go; merging publishes, tags and makes the GitHub release (release.yml, trusted publishing). Root devDeps pin `@emnapi/core`/`@emnapi/runtime` (optional peers of tsdown's
   compiler): without them npm versions disagree about the lockfile and `npm ci` fails on some (10, 11.4, 11.7).
 - **VTracer is a benchmark only** (devDependency `@visioncortex/vtracer`, loaded in Node by `scripts/vtracer.mjs`):
-  `score`, `score:photos`, `site:assets` and two tests compare against it. The main app runs no WebAssembly; only the AI worker does (ONNX Runtime, Tesseract).
+  `score:photos`, `site:assets` and `apps/app/src/engine/pixel.test.ts` run it; `score:bench` compares with VTracer SVGs saved from PerfectVector's benchmark. The main app runs no WebAssembly; only the AI worker does (ONNX Runtime, Tesseract).
 - **Logo/Illustration palettes come from histogram peaks** (`packages/inlay/src/palette.ts`)
   (VTracer's quantizer drifted flat colours). Poster quantizes (`quantizePalette`, k-means in OKLab) and stacks
   shapes (`layers`). The presets' recipes live in the package (`packages/inlay/src/presets.ts`, `trace(image, { preset })`);

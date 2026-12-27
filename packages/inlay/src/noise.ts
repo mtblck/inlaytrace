@@ -1,12 +1,12 @@
 /**
- * How much of an image's flat colour is noisy: JPEG blocks and ringing, or the
+ * How much of an image's flat color is noisy: JPEG blocks and ringing, or the
  * grain an image generator leaves.
  *
  * Art exported from a drawing program is flat to the last bit inside each
  * shape. The same art saved as a JPEG, or made by an image model, flickers by
  * a few levels from pixel to pixel. Labelled pixel by pixel, that flicker
  * frays every edge and specks every fill, and the fitter spends points
- * following it. So the colour presets measure it, and smooth it away first
+ * following it. So the color presets measure it, and smooth it away first
  * when it is there (`smoothShading`).
  *
  * The measure looks only where the image is nearly flat (a 5 × 5 window whose

@@ -28,7 +28,7 @@ const PASSES = 3
  * A smoothed copy of `rgba` (`width` × `height`, RGBA). Transparent pixels, and
  * any marked in `keep` (one entry per pixel, non-zero to keep), are left as
  * they are and never averaged into their neighbours. `strength` is how far
- * apart (RGB distance) two colours may be and still be averaged, 30 unless
+ * apart (RGB distance) two colors may be and still be averaged, 30 unless
  * given: lower keeps paler edges, and evens out less.
  */
 export function smoothShading(rgba: ArrayLike<number>, width: number, height: number, keep?: ArrayLike<number>, strength = SIGMA_COLOR): Uint8ClampedArray {
@@ -197,12 +197,12 @@ const GRAIN = 1.25
 
 /**
  * Painted outlines made plain, before the palette is picked. A painter's line
- * between two near-equal colours (a mouth on a shadowed face, dark trousers
+ * between two near-equal colors (a mouth on a shadowed face, dark trousers
  * against a dark background) is only a few levels darker than either side, so
  * it labels as one of them and is lost. A black-hat filter (the image's
  * closing minus the image, over `radius` px) finds lines up to about twice
  * that wide that are darker than both sides; each is darkened by twice its
- * depth, to LINE_MAX below its sides at most, colour kept, so it labels apart from both sides.
+ * depth, to LINE_MAX below its sides at most, color kept, so it labels apart from both sides.
  * Only lines that run a while are kept: brick, foliage and brush texture are
  * dark too, but short. And only lines deeper than the grain around them: a
  * print's stipple is dark specks and light ones alike (see GRAIN). When `lines` (one entry per pixel) is given, each

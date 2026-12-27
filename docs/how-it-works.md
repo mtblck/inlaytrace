@@ -4,7 +4,7 @@ order: 10
 
 # How it works
 
-From a dropped file to an SVG you can edit, in six steps. Each child page goes
+From a dropped file to an SVG you can edit, in five steps. Each child page goes
 into one part in depth.
 
 1. **Load and prepare** the image: decode it, downscale big ones, upscale small
@@ -30,5 +30,6 @@ The research before any code was written ([Research](research.md)) found that
 no downloadable model beats a good classical tracer at the tracing itself. The
 learned models (StarVector, OmniSVG) need a 16 GB GPU and 10–80 seconds per
 image, and on illustrations they lost to VTracer outright. AI earns its place
-*around* the tracer, for removing backgrounds and upscaling low-resolution
-logos, and that is on the [roadmap](roadmap.md).
+*around* the tracer, and that is where Inlay uses it: optional models that run
+in the browser remove a background, upscale a small logo and read text so it can
+be set in a font. The tracer itself has no AI in it.

@@ -71,6 +71,9 @@ server and the pricing page read): 1 credit up to 4 megapixels (about 2000 × 20
   purchases can be rebuilt from Paddle's transactions if needed. Free projects
   also pause after a week with no traffic; a daily Vercel cron ping keeps the
   project awake.
+- **The beta's accounts are deleted on June 30, 2027** unless HD returns first:
+  the privacy page promises it (Matt's call, Dec 2026). That means deleting the
+  Supabase project's users and ledger, and stopping the keep-alive.
 - **Large uploads:** a Vercel Function's request body is capped at 4.5 MB.
   Bigger images go to Supabase Storage first (1 GB on the free plan) and are
   deleted as soon as the trace is done.

@@ -146,9 +146,9 @@ presets). Read-only; to change one, pass the option to `trace`. Before 0.17
 ```ts
 // The result types 1.0 keeps (#163). Text found in an image stays in the app: it adds nothing here.
 type InlayResult = { width: number; height: number; paths: InlayPath[]; measuredWidth?: number; smoothed?: boolean; shaded?: boolean } // measuredWidth: centerline only, the stroke width measured from the ink; smoothed: true when the image was smoothed first
-type InlayPath = { d: string; fill: string; stroke?: number; gradient?: Gradient } // absolute M/L/C/Z, nonzero fill; largest first. With `strokes`, lines come last: `stroke` is their width, `fill` their colour, unfilled. With `gradients`, a shaded shape has `gradient`, and `fill` is its average colour
+type InlayPath = { d: string; fill: string; stroke?: number; gradient?: Gradient } // absolute M/L/C/Z, nonzero fill; largest first. With `strokes`, lines come last: `stroke` is their width, `fill` their color, unfilled. With `gradients`, a shaded shape has `gradient`, and `fill` is its average color
 
-// In the trace's pixels (userSpaceOnUse); offsets 0–1, colours #rrggbb, interpolated in sRGB
+// In the trace's pixels (userSpaceOnUse); offsets 0–1, colors #rrggbb, interpolated in sRGB
 type Gradient =
   | { type: 'linear'; x1: number; y1: number; x2: number; y2: number; stops: GradientStop[]; transform?: GradientTransform }
   | { type: 'radial'; cx: number; cy: number; r: number; stops: GradientStop[]; transform?: GradientTransform } // an oval (a shadow under something) is a circle with `transform`
@@ -158,7 +158,7 @@ type GradientStop = { offset: number; color: string }
 type TraceOptions = {
   preset?: PresetName
   colors?: number
-  palette?: string[] // your own colours: traced with only these
+  palette?: string[] // your own colors: traced with only these
   merge?: Record<string, string>
   speckle?: number // in Logo, Illustration and Outline art, in the image's own pixels: times `scale` (up to 2) when it was enlarged
   tolerance?: number
@@ -281,7 +281,7 @@ type StickerOptions = {
   margin?: number        // px from the art to the cut; default 4% of the art's longer side
   roundOff?: number      // contour: smallest inside-corner radius, px; default margin / 2
   corners?: number       // square and rectangle: 0 sharp … 1 fully round; default 0
-  color?: string         // the backing's colour; default '#ffffff'
+  color?: string         // the backing's color; default '#ffffff'
   cutLine?: boolean      // also return the cut line
   bleed?: number         // px the backing reaches past the cut line; default 0
   cutAlong?: 'edge' | 'art' // the cut on the backing's edge (default) or round the art itself
@@ -510,7 +510,7 @@ type Symmetry =
   | { kind: 'rotation'; order: number; cx: number; cy: number; score: number }
 
 type SymmetryOptions = {
-  tolerance?: number // RGB distance counted as the same colour; default 60
+  tolerance?: number // RGB distance counted as the same color; default 60
   orders?: number[] // rotational orders to try; default 2–8
 }
 ```

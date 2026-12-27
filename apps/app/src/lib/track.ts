@@ -4,7 +4,7 @@
  * event's name, never the image, its name, the settings or anything about the
  * visitor. Same-origin: vercel.json rewrites /_mb/events to the counter, so the
  * CSP stays connect-src 'self'. peepless sends nothing off inlaytrace.com, in
- * automated browsers or on a device opted out with ?mb-ignore.
+ * automated browsers, on a device opted out with ?mb-ignore or one sending Global Privacy Control.
  */
 import { start, track as send } from 'peepless'
 
@@ -23,7 +23,7 @@ export const ROUTES = ['/', '/app/*', '/docs/*', '/svg-editor/*', '/privacy/*', 
 /** Page views and engaged visits for the app. Call once. */
 export const startCounting = () =>
   // Matt's counter and opt-out name, not peepless's defaults (/api/peepless, ?peepless-ignore).
-  start({ project: 'inlay', host: 'inlaytrace.com', endpoint: '/_mb/events', ignoreParam: 'mb-ignore', routes: ROUTES })
+  start({ project: 'inlay', host: 'inlaytrace.com', endpoint: '/_mb/events', ignoreParam: 'mb-ignore', routes: ROUTES, respectGPC: true })
 
 /** @param key Count this event once per key per page load, e.g. once per image. */
 export const track = (event: UsedIt, key?: string) => send(event, key)
