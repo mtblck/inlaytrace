@@ -17,7 +17,7 @@ export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row
     mode: 'Clean up mode',
     title: 'Clean up',
     rows: [
-      { keys: ['C'], does: 'Crop: drag a box on the image' },
+      { keys: ['C'], does: 'Crop: drag a box on the image, or type its size and place in the panel' },
       { keys: ['Enter'], does: 'Crop to the box' },
       { keys: ['Esc'], does: 'Cancel the box, or the wand’s selection' },
       { keys: ['L'], does: 'Straighten: drag along a line that should be level or upright' },
@@ -33,6 +33,7 @@ export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row
       { keys: ['[', ']'], does: 'Brush smaller, bigger (every brush)' },
       { keys: [`${SHIFT} [`, `${SHIFT} ]`], does: 'Brush softer, harder' },
       { keys: [`${ALT} click`], does: 'Pick the brush color from the image (Brush, Fill, Magic wand)' },
+      { keys: ['Tab', '← ↑ → ↓', 'Enter'], does: 'Fill or Magic wand by keyboard: focus the image, move the crosshair, Enter fills or selects under it' },
       { keys: ['Space drag'], does: 'Pan when zoomed in (or drag with the middle button)' },
       { keys: [`${MOD} +`, `${MOD} −`, `${MOD} 0`], does: 'Zoom the image in, out, back to fit' },
     ],
