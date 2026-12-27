@@ -14,10 +14,11 @@ import { createServer } from 'node:http'
 import { readFileSync, existsSync, statSync } from 'node:fs'
 import { brotliCompressSync, gzipSync, constants } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
-import { dirname, join, extname, normalize, sep } from 'node:path'
+import { dirname, join, extname, resolve, sep } from 'node:path'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = join(root, 'dist')
+const inside = dist + sep
 const config = JSON.parse(readFileSync(join(root, 'vercel.json'), 'utf8'))
 const port = Number(process.argv[process.argv.indexOf('--port') + 1]) || 4173
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.wasm': 'application/wasm', '.json': 'application/json', '.xml': 'application/xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.txt': 'text/plain', '.pf_meta': 'application/octet-stream', '.pf_index': 'application/octet-stream', '.pf_fragment': 'application/octet-stream' }
@@ -43,10 +44,10 @@ const file = (path) => {
   } catch {
     return null // a malformed % escape: a 404, as on Vercel, not a crash
   }
-  const p = normalize(join(dist, decoded))
-  if (p !== dist && !p.startsWith(dist + sep)) return null // not dist-old/ beside it
-  if (existsSync(p) && statSync(p).isFile()) return p
-  if (existsSync(join(p, 'index.html'))) return join(p, 'index.html')
+  const p = resolve(dist, `.${sep}${decoded}`)
+  const index = resolve(p, 'index.html')
+  // Only files inside dist/, not dist-old/ beside it.
+  for (const f of [p, index]) if (f.startsWith(inside) && existsSync(f) && statSync(f).isFile()) return f
   return null
 }
 
