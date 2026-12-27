@@ -32,23 +32,25 @@ env:
   ONNXRUNTIME_NODE_INSTALL: skip
 
 jobs:
-  publish:
-    name: Publish to npm
+  # Installs, tests and packs the package with no say over npm or the repo: the
+  # dev dependencies and their install scripts run here, not where it publishes.
+  build:
+    name: Test and pack
     # A manual run could pick any branch; only main publishes.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write # pushes the version tag
-      id-token: write # trusted publishing and provenance
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
           cache: npm
-      # Trusted publishing needs npm 11.5.1 or newer; pin a known one.
-      - run: npm install -g npm@11.21.1 && npm --version
       - name: Is this version on npm yet?
         id: version
         run: |
@@ -65,20 +67,53 @@ jobs:
       - if: steps.version.outputs.publish == 'true'
         run: npm test
       - if: steps.version.outputs.publish == 'true'
-        name: Build and check the package
+        name: Build, check and pack the package
         run: |
           npm run build -w packages/inlay
           npm run check -w packages/inlay
           node packages/inlay/test/smoke.mjs
-      # Publishing from the package's folder publishes only the package, not the workspace root.
+          mkdir -p "$RUNNER_TEMP/pack"
+          npm pack -w packages/inlay --pack-destination "$RUNNER_TEMP/pack"
       - if: steps.version.outputs.publish == 'true'
-        name: Publish inlaytrace@${{ steps.version.outputs.version }}
-        working-directory: packages/inlay
+        uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: ${{ runner.temp }}/pack/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  # Publishes the packed file as it is: nothing is installed or run from the repo
+  # before npm publish, so only the build job's output reaches npm.
+  publish:
+    name: Publish to npm
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # pushes the version tag
+      id-token: write # trusted publishing and provenance
+      actions: read # fetches the build job's packed file
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+      # Trusted publishing needs npm 11.5.1 or newer; pin a known one.
+      - run: npm install -g npm@11.21.1 && npm --version
+      - if: needs.build.outputs.publish == 'true'
+        name: Fetch the packed file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n package -D "$RUNNER_TEMP/pack"
+      - if: needs.build.outputs.publish == 'true'
+        name: Publish inlaytrace@${{ env.VERSION }}
         run: |
-          npm publish --access public --provenance
+          npm publish "$RUNNER_TEMP/pack/inlaytrace-$VERSION.tgz" --access public --provenance
           # The tag step checks npm for the version; give the registry a moment to show it.
           for i in $(seq 1 12); do
-            npm view "inlaytrace@${{ steps.version.outputs.version }}" version > /dev/null 2>&1 && exit 0
+            npm view "inlaytrace@$VERSION" version > /dev/null 2>&1 && exit 0
             sleep 10
           done
           echo "::warning::npm doesn't list the new version yet; re-run this workflow to tag it."
@@ -86,7 +121,7 @@ jobs:
       # push failed, a re-run (which publishes nothing) still makes the tag.
       - name: Tag the release
         run: |
-          tag="inlaytrace@${{ steps.version.outputs.version }}"
+          tag="inlaytrace@$VERSION"
           if ! npm view "$tag" version > /dev/null 2>&1; then exit 0; fi
           if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
             echo "$tag is already tagged."
@@ -101,7 +136,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          current="${{ steps.version.outputs.version }}"
+          current="$VERSION"
           for v in $(sed -n 's/^## \([0-9][^ ]*\)$/\1/p' packages/inlay/CHANGELOG.md | tac); do
             tag="inlaytrace@$v"
             if ! git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then continue; fi
