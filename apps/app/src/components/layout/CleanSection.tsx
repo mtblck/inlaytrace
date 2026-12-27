@@ -4,7 +4,7 @@ import type { Source } from '../../lib/image'
 import { save } from '../../lib/save'
 import type { Workspace } from '../../state/useWorkspace'
 
-const CleanPanel = lazy(() => import('../CleanUp').then((m) => ({ default: m.CleanPanel })))
+const CleanPanel = lazy(() => import('../CleanPanel').then((m) => ({ default: m.CleanPanel })))
 
 export function CleanSection(w: Workspace & { source: Source }) {
   const {
