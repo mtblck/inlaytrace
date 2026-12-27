@@ -96,10 +96,12 @@ export async function saveImage(image: Omit<SavedImage, 'v'>) {
 }
 export const saveState = async (state: Omit<SavedState, 'v'>) => (await run('readwrite', (s) => s.put({ v: VERSION, ...state }, 'state'))).ok
 export const toStored = async ({ file, ...rest }: Omit<SavedImage, 'v'>): Promise<StoredImage> => ({ v: VERSION, ...rest, bytes: await file.arrayBuffer(), type: file.type })
+// By its tag, not instanceof: a structured clone can come back from another realm's ArrayBuffer (as in tests).
+const isBuffer = (x: unknown): x is ArrayBuffer => Object.prototype.toString.call(x) === '[object ArrayBuffer]'
 /** The stored image with its file again; null for anything that isn't one. */
 export function fromStored(x: unknown): SavedImage | null {
   if (!isObj(x) || x.v !== VERSION || typeof x.name !== 'string' || typeof x.id !== 'string') return null
-  const file = x.file instanceof Blob ? x.file : x.bytes instanceof ArrayBuffer ? new Blob([x.bytes], { type: typeof x.type === 'string' ? x.type : '' }) : null
+  const file = x.file instanceof Blob ? x.file : isBuffer(x.bytes) ? new Blob([x.bytes], { type: typeof x.type === 'string' ? x.type : '' }) : null
   return file && { v: VERSION, id: x.id, name: x.name, file, ...(x.outside === 'keep' || x.outside === 'delete' ? { outside: x.outside } : {}) }
 }
 /** Both records in one transaction, so there's never a moment with only one gone. */

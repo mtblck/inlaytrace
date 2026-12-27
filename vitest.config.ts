@@ -8,6 +8,8 @@ const traceTimeout = process.env.CI ? 240_000 : 60_000
 
 export default defineConfig({
   test: {
+    // Every source file, so a file no test loads counts as uncovered instead of vanishing from the report.
+    coverage: { include: ['apps/app/src/**/*.{ts,tsx}', 'packages/inlay/src/**/*.ts', 'server/**/*.ts', 'scripts/lib/**/*.mjs'] },
     projects: [
       'apps/app/vite.config.ts',
       { test: { name: 'inlaytrace', root: 'packages/inlay', environment: 'node', testTimeout: traceTimeout } },
