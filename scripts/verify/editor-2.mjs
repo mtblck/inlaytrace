@@ -51,7 +51,10 @@ import { url } from './args.mjs'
   await al.mouse.move(...at(50, 40), { steps: 4 })
   await al.mouse.move(...at(64.6, 55.7), { steps: 4 })
   const ring = await al.locator('[data-snap-at]').count()
+  // Mid-drag the shape is drawn where it's going (the canvas shows the move before the drawing takes it).
+  const midway = await shape('#aa1111').getAttribute('d')
   await al.mouse.up()
+  check(!midway.startsWith('M20 20L'), `the shape follows the pointer during the drag (${midway})`)
   check((await shape('#aa1111').getAttribute('d')).startsWith('M50 40L80 40'), `a dragged shape snaps its corner onto a neighbor’s (${await shape('#aa1111').getAttribute('d')}, ring ${ring})`)
   await al.keyboard.press(`${MOD}+z`)
   // With ⌘/Ctrl held, the same drag doesn't snap.

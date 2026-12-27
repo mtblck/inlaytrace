@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardE
 import { RAIL_ROOM, useWide } from './Workspace'
 import { CUT_COLOR } from '../lib/doc'
 import { parsePath, type Pt, type Subpath } from '../lib/pathdata'
-import { angleAt, HANDLE_SET, handlePoint, pathBounds, union } from '../lib/transform'
+import { angleAt, HANDLE_SET, handlePoint, pathBounds, transformShape, union, type Affine } from '../lib/transform'
 import { DrawLayer } from './DrawLayer'
 import { effective } from '../lib/zoom'
 import { useZoomGestures } from './canvas/useZoomGestures'
@@ -127,7 +127,11 @@ export function Canvas(props: Props) {
   }, [])
 
   const selectedSet = useMemo(() => new Set(props.selectedIds), [props.selectedIds])
-  const selectedPaths = useMemo(() => props.paths.filter((p) => selectedSet.has(p.id)), [props.paths, selectedSet])
+  // A move, scale or rotation in progress is drawn here, and reaches the drawing (and the rest of the app)
+  // only when it ends: updating the whole workspace at every step was slow on a large drawing.
+  const [preview, setPreview] = useState<Affine | null>(null)
+  const paths = useMemo(() => (preview ? props.paths.map((p) => (selectedSet.has(p.id) ? { ...p, ...transformShape(p, preview) } : p)) : props.paths), [preview, props.paths, selectedSet])
+  const selectedPaths = useMemo(() => paths.filter((p) => selectedSet.has(p.id)), [paths, selectedSet])
   // The Nodes tool edits one shape at a time.
   const selected = tool === 'nodes' ? (selectedPaths.find((p) => p.id === props.selectedIds[0]) ?? null) : null
   const box = useMemo(() => (tool === 'select' && selectedPaths.length ? union(selectedPaths.map((p) => pathBounds(p.d))) : null), [tool, selectedPaths])
@@ -141,7 +145,7 @@ export function Canvas(props: Props) {
     const prev = nodeCache.current
     const next = new Map<string, Pt[]>()
     const pts: Pt[] = []
-    for (const p of props.paths) {
+    for (const p of paths) {
       let n = next.get(p.d) ?? prev.get(p.d)
       if (!n) n = parsePath(p.d).flatMap((s) => s.nodes.map(({ x, y }) => ({ x, y })))
       next.set(p.d, n)
@@ -149,7 +153,7 @@ export function Canvas(props: Props) {
     }
     nodeCache.current = next
     return pts
-  }, [overlays.nodes, props.paths])
+  }, [overlays.nodes, paths])
   // Every node as one path of squares: one element instead of tens of thousands.
   const nodeOverlay = useMemo(() => {
     if (!allNodes || allNodes.length > MAX_OVERLAY_NODES) return null
@@ -157,7 +161,7 @@ export function Canvas(props: Props) {
     const r = (n: number) => Math.round(n * 100) / 100
     return allNodes.map((n) => `M${r(n.x - s / 2)} ${r(n.y - s / 2)}h${r(s)}v${r(s)}h${r(-s)}z`).join('')
   }, [allNodes, unit])
-  const { marquee, snapAt, onMove, onUp, startDrag, grabNode, startMarquee, onShapeDown, onShapeDouble } = useCanvasDrag(props, { tool, width, height, unit, toSvg, sheetRef, setSplit, selectedSet, selectedSubs })
+  const { marquee, snapAt, onMove, onUp, startDrag, grabNode, startMarquee, onShapeDown, onShapeDouble } = useCanvasDrag(props, { tool, width, height, unit, toSvg, sheetRef, setSplit, selectedSet, selectedSubs, setPreview })
 
   const onSplitKey = (e: KeyboardEvent) => {
     const step = e.shiftKey ? 10 : 2
@@ -233,7 +237,7 @@ export function Canvas(props: Props) {
             >
               {props.sticker && <path d={props.sticker.backing} fill={props.sticker.fill} data-sticker="" />}
               {props.background && <rect width={width} height={height} fill={props.background} data-background="" />}
-              {props.paths.map((p) => (
+              {paths.map((p) => (
                 <VectorPath key={p.id} id={p.id} d={p.d} fill={p.fill} stroke={p.stroke} gradient={p.gradient} opacity={p.opacity} />
               ))}
               {props.sticker?.cut && <path d={props.sticker.cut} fill="none" stroke={props.sticker.cutColor ?? CUT_COLOR} strokeWidth={1.5} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" data-cut-line="" />}
@@ -251,11 +255,11 @@ export function Canvas(props: Props) {
               }}
             >
               {tool !== 'mirror' &&
-                props.paths.map((p) => !props.locked?.has(p.id) && <HitPath key={p.id} id={p.id} d={p.d} stroke={p.stroke} unit={p.stroke ? unit : 1} movable={tool === 'select' && selectedSet.has(p.id)} onDown={onShapeDown} onDouble={onShapeDouble} />)}
+                paths.map((p) => !props.locked?.has(p.id) && <HitPath key={p.id} id={p.id} d={p.d} stroke={p.stroke} unit={p.stroke ? unit : 1} movable={tool === 'select' && selectedSet.has(p.id)} onDown={onShapeDown} onDouble={onShapeDouble} />)}
 
               {overlays.paths && (
                 <g fill="none" stroke={overlays.pathColor} strokeWidth={1} pointerEvents="none">
-                  {props.paths.map((p) => (
+                  {paths.map((p) => (
                     <OutlinePath key={p.id} d={p.d} />
                   ))}
                 </g>
