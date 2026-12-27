@@ -10,7 +10,6 @@ export const SWATCHES: [SwatchFormat, string, string][] = [
   ['css', 'CSS', 'CSS custom properties'],
 ]
 
-
 type Sized = { size: ExportSize; aspect: number; onSize: (size: ExportSize) => void }
 
 /** Width or height: typing one sets the other by the drawing's proportions; what's typed stays as typed until the field is left. */
