@@ -1,7 +1,7 @@
 /** The editor part, second half: align and snap, the rail's rows, group by object, layers, the gradient tool, the shapes list and AI preparation. Run by verify.mjs. */
 import { unzipSync } from 'fflate'
 import { readFileSync } from 'node:fs'
-import { alphaAt, browser, check, closeExport, exportSvg, fixturePng, MOD, newPage, openRow, pointOn, retrace, SCRIPTS, setMode, shot, traced, trySample, VECTOR } from './kit.mjs'
+import { alphaAt, check, closeExport, exportSvg, fixturePng, MOD, newPage, openRow, pointOn, retrace, SCRIPTS, setMode, shot, traced, trySample, VECTOR } from './kit.mjs'
 import { url } from './args.mjs'
 
 // ---- Align, distribute and snap (#213) ------------------------------------------------

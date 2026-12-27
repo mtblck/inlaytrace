@@ -1,6 +1,6 @@
 /**
  * The header's link swap between the site and the docs is a cross-document view
- * transition (styles/landing.css, styles/docs.css). Only the site and the docs
+ * transition (styles/text-pages.css, styles/docs.css). Only the site and the docs
  * opt in, so on the way to anywhere else (the app) the browser drops the
  * transition and rejects its promises: skip it outright, and catch them so they
  * aren't reported as errors.

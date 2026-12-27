@@ -197,7 +197,7 @@
     view-transition-name: hero-sheet;
   }
 }
-/* The group's move is the browser's own (its default animation, which landing.css turns off for the rest). */
+/* The group's move is the browser's own (its default animation, which text-pages.css turns off for the rest). */
 ::view-transition-group(hero-sheet) {
   animation-name: revert;
   animation-duration: 0.45s;

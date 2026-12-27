@@ -1,7 +1,7 @@
 /**
- * Clean up mode (#199, #202): the canvas and panel for editing the image
- * before it is traced. Loaded only when the mode is first opened (App
- * lazy-loads this module), with the replay it uses.
+ * Clean up mode's canvas (#199, #202), for editing the image before it is
+ * traced. Loaded only when the mode is first opened (layout/Stage.tsx
+ * lazy-loads this module), with the replay it uses; its panel is CleanPanel.tsx.
  *
  * The canvas shows the cleaned image, replayed from the list on every change,
  * with the current trace as a faint outline while its geometry still matches.
@@ -10,9 +10,7 @@
  * Brush and Eraser paint, a stroke at a time; Fill fills what a click finds,
  * and the Magic wand shows it as a selection to fill or clear. It zooms
  * (pinch, ⌘/Ctrl + wheel or the buttons) and pans (two fingers, the wheel, or Space or the middle
- * button and drag) on its own, since painting needs a close look. The panel
- * holds the rest: quarter turns, an angle, flips, the brush, levels,
- * threshold, before and after, and the cleaned PNG.
+ * button and drag) on its own, since painting needs a close look.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { RAIL_ROOM, useWide } from './Workspace'

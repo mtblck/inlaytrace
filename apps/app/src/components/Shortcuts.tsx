@@ -9,7 +9,7 @@ const MODES = ['Clean up mode', 'Edit mode', 'Every mode'] as const
 
 /**
  * Every shortcut, grouped as the panel shows them. The handlers live in
- * state/useKeyboard.ts and Canvas.tsx (zoom, drag modifiers); keep this list in
+ * state/useKeyboard.ts, canvas/useZoomGestures.ts (zoom) and Canvas.tsx (drag modifiers); keep this list in
  * step with them and with docs/features/keyboard-shortcuts.md.
  */
 export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row[] }[] = [
