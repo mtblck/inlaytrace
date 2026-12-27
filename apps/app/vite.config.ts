@@ -52,7 +52,8 @@ function serviceWorker(): Plugin {
       walk(outDir)
       // The license notices are read, not run: left out of both caches (the worker-licenses plugin may still be writing one).
       for (const f of ['third-party-licenses.txt', 'fonts-license.txt']) if (files.includes(f)) files.splice(files.indexOf(f), 1)
-      const onUse = (f: string) => /\.(onnx|wasm)$/.test(f) || f.startsWith('models/') || (f.startsWith('samples/') && !f.endsWith('-thumb.webp'))
+      // The AI worker (prep-*) too: it does nothing without the models, which are cached on use.
+      const onUse = (f: string) => /\.(onnx|wasm)$/.test(f) || /^assets\/prep-[\w-]+\.js$/.test(f) || f.startsWith('models/') || (f.startsWith('samples/') && !f.endsWith('-thumb.webp'))
       const shell = files.filter((f) => f !== 'sw.js' && !onUse(f)).sort()
       const hash = createHash('sha256')
       for (const f of shell) hash.update(f).update(readFileSync(join(outDir, f)))

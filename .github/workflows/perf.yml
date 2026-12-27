@@ -23,6 +23,8 @@ env:
   # Paths to run Lighthouse on, space-separated. The app's main routes, no auth.
   # The landing page (Astro) and the app.
   PAGES: / /app/
+  # Both pages' own scripts and styles count as initial JS and CSS (.github/scripts/perf.mjs).
+  ENTRIES: index.html app/index.html
   RUNS: 3
   # Serves the build on port 4173. Empty: `next start` for Next.js, else `vite preview`.
   # scripts/serve.mjs serves dist/ the way Vercel does (vercel.json headers and rewrites).
