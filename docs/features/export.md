@@ -19,8 +19,8 @@ On a phone, Download SVG is in the panel's top row and the rest are in its
 | **Objects (.zip)** | One SVG per object (each icon or sticker), cropped to it |
 
 Every download is named after the image: `<name>` is the file's own name
-without its extension. To change it, click the name at the top of the panel
-(or its pencil), type a new one and press Enter; Escape keeps the old one, and
+without its extension. To change it, open the file's menu (its name in the header; at
+the top of the panel on a phone), click the name there (or its pencil), type a new one and press Enter; Escape keeps the old one, and
 clearing it goes back to the file's own. Spaces and characters a file name
 can't hold become `-`. The new name is kept with the session, so a reload
 keeps it, and *Start over* forgets it.
