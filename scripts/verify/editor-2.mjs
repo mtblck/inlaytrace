@@ -511,7 +511,7 @@ import { url } from './args.mjs'
 // ---- Exports whose code doesn't arrive say so; pasted SVG code opens; a first trace can be stopped (audit) ----
 {
   const ex = await newPage({ width: 1440, height: 900 }, 'light', { serviceWorkers: 'block' })
-  await ex.route(/\/assets\/exports-[\w-]+\.js$/, (r) => r.abort('internetdisconnected'))
+  await ex.route(/\/assets\/exports(Worker)?-[\w-]+\.js$/, (r) => r.abort('internetdisconnected'))
   const logged = failures.length
   await ex.goto(url)
   // SVG code pasted as text on the empty screen opens as an SVG.

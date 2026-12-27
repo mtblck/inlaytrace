@@ -4,8 +4,9 @@ import { ExportError, svgFile, svgText, type Drawing, type DxfCurves, type Expor
 import { save } from '../lib/save'
 import type { SwatchFormat } from '../lib/swatches'
 import { track } from '../lib/track'
+import { offThread, type OffThread } from '../lib/exportsClient'
 
-/** Every format but SVG, fetched once there is a drawing. */
+/** PNG, which draws on a canvas, fetched once there is a drawing; the other formats are made in a worker. */
 const formats = () => import('../lib/exports')
 
 /** `drawing` is null until there is one; the buttons are disabled meanwhile, so each action has one. */
@@ -28,12 +29,12 @@ export function useExports(drawing: Drawing | null) {
     if (drawing?.sticker) track('sticker')
     save(blob, name)
   }
-  /** A format whose code is fetched on use (lib/exports.ts): made and saved, or said why not, never a click that does nothing. */
-  const fetched = async (make: (f: Awaited<ReturnType<typeof formats>>) => ExportedFile | Promise<ExportedFile>, done: (file: ExportedFile) => void = savePage) => {
+  /** A format made in the export worker (lib/exportsClient.ts), so a big drawing doesn't freeze the page: made and saved, or said why not, never a click that does nothing. */
+  const fetched = async (make: (f: OffThread) => Promise<ExportedFile>, done: (file: ExportedFile) => void = savePage) => {
     setFileError(null)
-    let f: Awaited<ReturnType<typeof formats>>
+    let f: OffThread
     try {
-      f = await formats()
+      f = await offThread()
     } catch {
       return setFileError('Couldn’t make that file: its part of the app didn’t load. Check the connection and try again.')
     }
@@ -72,14 +73,14 @@ export function useExports(drawing: Drawing | null) {
       if (!drawing) return
       setLayersError(null)
       try {
-        const { blob, name } = await (await formats()).layersZip(drawing)
+        const { blob, name } = await (await offThread()).layersZip(drawing)
         save(blob, name)
       } catch (error) {
         // Nothing here is the person's to fix but a retry: the part didn't load, or a layer couldn't be optimized.
         setLayersError(error instanceof ExportError ? error.message : 'Couldn’t make the layers zip. Try again.')
       }
     },
-    objects: async () => drawing && orSay(setObjectsError, async () => (await formats()).objectsZip(drawing), ({ blob, name }) => save(blob, name)),
+    objects: async () => drawing && orSay(setObjectsError, async () => (await offThread()).objectsZip(drawing), ({ blob, name }) => save(blob, name)),
     copy: async () => {
       if (!drawing) return
       setCopyError(null)
