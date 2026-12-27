@@ -1,0 +1,479 @@
+/** The editor part, second half: align and snap, the rail's rows, group by object, layers, the gradient tool, the shapes list and AI preparation. Run by verify.mjs. */
+import { unzipSync } from 'fflate'
+import { readFileSync } from 'node:fs'
+import { alphaAt, check, closeExport, exportSvg, fixturePng, MOD, newPage, openRow, pointOn, retrace, SCRIPTS, setMode, shot, traced, trySample, VECTOR } from './kit.mjs'
+import { url } from './args.mjs'
+
+// ---- Align, distribute and snap (#213) ------------------------------------------------
+{
+  const al = await newPage({ width: 1440, height: 900 })
+  await al.goto(url)
+  const file = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><path d="M20 20L50 20L50 50L20 50Z" fill="#aa1111"/><path d="M80 40L110 40L110 70L80 70Z" fill="#11aa11"/><path d="M150 60L170 60L170 80L150 80Z" fill="#1111aa"/></svg>'
+  await al.locator('input[type=file]').setInputFiles({ name: 'three.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
+  await al.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  const shape = (fill) => al.locator(`svg[aria-label="Traced SVG"] path[fill="${fill}"]`)
+  const sheet = await al.locator('svg[aria-label="Traced SVG"]').boundingBox()
+  const at = (x, y) => [sheet.x + (sheet.width * x) / 200, sheet.y + (sheet.height * y) / 120]
+  await al.mouse.click(...at(35, 35))
+  // A marquee from the margin to (90, 55) holds the red square whole and the green one's corner.
+  const sweep = async (mod) => {
+    await al.keyboard.press('Escape')
+    await al.mouse.move(sheet.x - 12, sheet.y - 12)
+    await al.mouse.down()
+    await al.mouse.move(...at(60, 40), { steps: 3 })
+    if (mod) await al.keyboard.down(mod)
+    await al.mouse.move(...at(90, 55), { steps: 3 })
+    const how = await al.locator('[data-marquee]').getAttribute('data-marquee')
+    await al.mouse.up()
+    if (mod) await al.keyboard.up(mod)
+    return [Number((await al.locator('[data-selection-box]').getAttribute('data-selection-box').catch(() => 0)) ?? 0), how]
+  }
+  const touch = await sweep(null)
+  check(touch[0] === 2 && touch[1] === 'touch', `a marquee selects the shapes it touches: the red square and the green one it reaches into (${touch})`)
+  const contain = await sweep(MOD)
+  check(contain[0] === 1 && contain[1] === 'contain', `with ${MOD} held, only the red square wholly inside it (${contain})`)
+  await al.mouse.click(...at(35, 35))
+  await al.keyboard.press(`${MOD}+a`)
+  await al.locator('[data-align="top"]').click()
+  const tops = await Promise.all(['#aa1111', '#11aa11', '#1111aa'].map(async (f) => (await shape(f).getAttribute('d')).match(/^M[\d.]+ ([\d.]+)/)[1]))
+  check(tops.every((t) => t === '20'), `Align top lines the three up on the highest (${tops.join(', ')})`)
+  await al.locator('[data-distribute="horizontal"]').click()
+  // 20..50, 80..110, 150..170: 150 of span, 80 of shapes, so gaps of 35 put the middle one at 85.
+  check((await shape('#11aa11').getAttribute('d')).startsWith('M85 20'), `Space across evens the gaps (${await shape('#11aa11').getAttribute('d')})`)
+  await al.keyboard.press(`${MOD}+z`)
+  await al.keyboard.press(`${MOD}+z`)
+  check((await shape('#11aa11').getAttribute('d')) === 'M80 40L110 40L110 70L80 70Z', 'each is one undo step')
+  // Snap: drag the red square so its corner comes within a few pixels of the green one's; it lands exactly.
+  check(await al.locator('[data-snap-nodes]').isChecked(), 'snapping to nodes is on by default')
+  await al.mouse.click(...at(35, 35))
+  await al.mouse.move(...at(35, 35))
+  await al.mouse.down()
+  await al.mouse.move(...at(50, 40), { steps: 4 })
+  await al.mouse.move(...at(64.6, 55.7), { steps: 4 })
+  const ring = await al.locator('[data-snap-at]').count()
+  await al.mouse.up()
+  check((await shape('#aa1111').getAttribute('d')).startsWith('M50 40L80 40'), `a dragged shape snaps its corner onto a neighbor’s (${await shape('#aa1111').getAttribute('d')}, ring ${ring})`)
+  await al.keyboard.press(`${MOD}+z`)
+  // With ⌘/Ctrl held, the same drag doesn't snap.
+  await al.mouse.move(...at(35, 35))
+  await al.keyboard.down(MOD)
+  await al.mouse.down()
+  await al.mouse.move(...at(50, 40), { steps: 4 })
+  await al.mouse.move(...at(64.6, 55.7), { steps: 4 })
+  await al.mouse.up()
+  await al.keyboard.up(MOD)
+  check(!(await shape('#aa1111').getAttribute('d')).startsWith('M50 40L'), `holding ${MOD} turns snapping off for the drag (${await shape('#aa1111').getAttribute('d')})`)
+  await al.close()
+}
+
+// ---- The rail's rows: one open at a time, the tool row follows the tool, the page never grows ----------
+{
+  const rp = await newPage({ width: 1280, height: 720 })
+  await rp.goto(url)
+  await trySample(rp)
+  await traced(rp)
+  const open = () => rp.locator('aside [data-row][data-open]').evaluateAll((els) => els.map((e) => e.dataset.row).join())
+  check((await open()) === 'type', `Trace opens on What is it?, the other rows folded (${await open()})`)
+  check((await rp.locator('[data-row="adjust"] [data-row-summary]').innerText()).includes('colors'), 'a folded row sums up its settings')
+  await openRow(rp, 'adjust')
+  check((await open()) === 'adjust', 'opening a row folds the one that was open')
+  // The icon rail at the right: a row's icon opens the panel on that row, over the canvas; the open row's icon shuts the panel.
+  const stage = async () => JSON.stringify(await rp.locator('[data-stage]').boundingBox())
+  const openStage = await stage()
+  await rp.locator('[data-panel-icon="adjust"]').click()
+  check((await rp.locator('[data-studio-panel]').getAttribute('data-studio-panel')) === 'closed' && (await rp.locator('[data-row="adjust"]').isHidden()), 'the open row’s icon shuts the panel')
+  check((await stage()) === openStage, 'and the canvas keeps its place and size: the panel opens over it')
+  await rp.locator('[data-panel-icon="prepare"]').click()
+  check((await open()) === 'prepare' && (await rp.locator('[data-row="prepare"]').isVisible()) && (await rp.locator('[data-panel-icon="prepare"]').getAttribute('aria-expanded')) === 'true', 'another row’s icon opens the panel on that row')
+  // Sticker & Cut, a mode of its own.
+  await setMode(rp, 'Sticker & Cut')
+  check((await open()) === 'sticker' && (await rp.locator('[data-rail]').getByRole('radio').count()) === 3, 'Sticker & Cut is a mode with the sticker’s options as its panel and the three view tools')
+  await rp.locator('[data-row="sticker"] [role=switch]').first().check()
+  check(await rp.evaluate(() => document.documentElement.scrollHeight <= innerHeight), 'with Sticker on, the page stays the window’s height: the panel scrolls on its own')
+  check(await rp.getByRole('button', { name: 'Download SVG' }).isVisible(), 'and Download stays in view, in the header')
+  // Cut line options: round the art (a kiss cut), in cyan, named CutContour for print shops.
+  await rp.getByRole('switch', { name: 'Add a cut line' }).check()
+  await rp.getByRole('radiogroup', { name: 'Cut along' }).getByRole('radio', { name: 'Around the art' }).click()
+  await rp.getByRole('button', { name: 'Cyan' }).click()
+  await rp.waitForTimeout(800)
+  const cutSvg = await exportSvg(rp)
+  check(/<g id="CutContour">\s*<path id="cut-line"[^>]*stroke="#00aeef"/.test(cutSvg), 'a cut round the art exports in its color, on a CutContour layer')
+  await setMode(rp, 'Edit')
+  await openRow(rp, 'colors')
+  await rp.locator('[data-rail]').getByRole('radio', { name: 'Pen' }).click()
+  check((await open()) === 'tool', 'picking a tool opens its row')
+  await setMode(rp, 'Trace')
+  check((await open()) === 'prepare', 'each mode keeps the row it had open')
+  // The swatch under the tools: the draw color with nothing selected, the selected shape's color once one is, and a way to change it.
+  await setMode(rp, 'Edit')
+  const swatch = rp.locator('[data-rail] [data-fill-swatch]')
+  check((await swatch.getAttribute('data-fill-swatch')) === '#f2c14e' && (await swatch.getByLabel('Draw color').count()) === 1, 'the tool box ends in a swatch of the draw color')
+  const shapeId = await rp.locator('path[data-path-id]').nth(3).getAttribute('data-path-id')
+  const at = await pointOn(rp, shapeId)
+  await rp.mouse.click(at.x, at.y)
+  const picked = await rp.locator('[data-style-fill]').innerText()
+  check(/^#[0-9a-f]{6}$/.test(picked) && (await swatch.getAttribute('data-fill-swatch')) === picked, `clicking a shape shows its color in the swatch (${picked})`)
+  await swatch.getByLabel('Selection color').fill('#112233')
+  check((await rp.locator('svg[aria-label="Traced SVG"] path[fill="#112233"]').count()) === 1 && (await swatch.getAttribute('data-fill-swatch')) === '#112233', 'and a color picked there recolors the shape')
+  // Export: the arrow beside Download opens every format in one dialog.
+  await rp.locator('[data-export-open]').click()
+  const exportCards = await rp.locator('[data-export-dialog] [data-export-card]').evaluateAll((els) => els.map((e) => e.dataset.exportCard).join())
+  check(exportCards === 'SVG,PDF,EPS,DXF,Laser cut,PNG,ZIP,ZIP,Swatches' && (await rp.locator('[data-row="export"]').count()) === 0, `Export is a dialog of format cards, no longer a row (${exportCards})`)
+  await closeExport(rp)
+  // The context bar under the header: the tool in hand, and its options while the panel's tool row isn't showing them.
+  const bar = rp.getByRole('toolbar', { name: 'Tool options' })
+  check((await bar.getAttribute('data-context-bar')) === 'select' && (await bar.locator('[data-bar-delete]').count()) === 0, 'the context bar names the tool, and leaves its options to the panel’s open tool row')
+  await rp.locator('[data-panel-icon="tool"]').click()
+  check((await bar.locator('[data-bar-delete]').isVisible()) && (await bar.getByRole('group', { name: 'Align selection' }).getByRole('button').count()) === 6, 'with the panel shut, the bar holds the selection’s align, group and delete')
+  await rp.locator('[data-panel-toggle]').click()
+  // Trace's own tools: Zoom zooms where you click, Move drags the view, the Eyedropper picks into the swatch and stays in hand.
+  await setMode(rp, 'Trace')
+  const zoomNow = async () => Number(await rp.locator('.mat[data-zoom]').getAttribute('data-zoom'))
+  const st = await rp.locator('[data-stage]').boundingBox()
+  const mid = [st.x + st.width / 2 - 100, st.y + st.height / 2]
+  const fitZoom = await zoomNow()
+  await rp.keyboard.press('z')
+  check((await rp.locator('[data-rail]').getByRole('radio', { name: 'Zoom' }).getAttribute('aria-checked')) === 'true' && (await bar.getAttribute('data-context-bar')) === 'zoom', 'Z picks the Zoom tool')
+  await rp.mouse.click(...mid)
+  await rp.mouse.click(...mid)
+  check((await zoomNow()) > fitZoom, `a click with Zoom zooms in (${fitZoom} -> ${await zoomNow()})`)
+  await rp.keyboard.press('h')
+  const scrollNow = () => rp.locator('.mat[data-zoom]').evaluate((m) => m.scrollLeft)
+  const before = await scrollNow()
+  await rp.mouse.move(...mid)
+  await rp.mouse.down()
+  await rp.mouse.move(mid[0] - 80, mid[1], { steps: 4 })
+  await rp.mouse.up()
+  check((await scrollNow()) === before + 80, `a drag with Move moves the view (${before} -> ${await scrollNow()})`)
+  await rp.keyboard.press('i')
+  const inHand = await rp.locator('[data-rail] [data-fill-swatch]').getAttribute('data-fill-swatch')
+  await rp.mouse.click(...mid)
+  const pickedNow = await rp.locator('[data-rail] [data-fill-swatch]').getAttribute('data-fill-swatch')
+  check(pickedNow !== inHand && (await rp.locator('[data-rail]').getByRole('radio', { name: 'Eyedropper' }).getAttribute('aria-checked')) === 'true', `the Eyedropper picks the image's color into the swatch and stays in hand (${inHand} -> ${pickedNow})`)
+  await rp.keyboard.press('Escape')
+  // The tool follows the cancelled pick a render later: wait for it rather than read at once.
+  check(await rp.locator('[data-rail]').getByRole('radio', { name: 'Move', checked: true }).waitFor({ timeout: 3000 }).then(() => true, () => false), 'Esc puts the Eyedropper down, back to Move')
+  await rp.close()
+}
+
+// ---- Group by object (#195): an icon sheet comes apart into one group per icon ----------
+{
+  const ob = await newPage({ width: 1440, height: 900 })
+  await ob.goto(url)
+  await ob.locator('input[type=file]').setInputFiles({ name: 'icons.png', mimeType: 'image/png', buffer: Buffer.from(await fixturePng(ob, 'icons.svg'), 'base64') })
+  await traced(ob)
+  // Each object as its own SVG, without grouping first: the two-colour badge, the triangle, and the three bars as one word.
+  await openRow(ob, 'export')
+  const [oz] = await Promise.all([ob.waitForEvent('download'), ob.locator('[data-objects-zip]').click()])
+  check(oz.suggestedFilename() === 'icons-objects.zip', `objects download is a zip (${oz.suggestedFilename()})`)
+  await closeExport(ob)
+  const objects = Object.entries(unzipSync(readFileSync(await oz.path())))
+  check(objects.length === 3, `one SVG per icon, the bars kept as one (${objects.map(([n]) => n).join(', ')})`)
+  const first = new TextDecoder().decode(objects[0]?.[1] ?? new Uint8Array())
+  check(/viewBox="(\d+) (\d+) /.test(first) && !/viewBox="0 0 /.test(first), `each is cropped to its object (${first.match(/viewBox="[^"]*"/)?.[0]})`)
+  await setMode(ob, 'Edit')
+  await ob.keyboard.press('v')
+  await openRow(ob, 'tool')
+  await ob.locator('[data-group-objects]').click()
+  const note = await ob.locator('[data-objects-note]').textContent()
+  check(/^3 objects, each now a group/.test(note), `Group by object finds the three icons (${note})`)
+  const svg = await exportSvg(ob)
+  // The optimiser merges the word's three same-colour bars into one path, so only the two-colour badge keeps its <g>.
+  check(/<g\b/.test(svg), 'the badge exports as a group')
+  // Clicking one bar selects the whole word.
+  const sheet = await ob.locator('svg[aria-label="Traced SVG"]').boundingBox()
+  await ob.mouse.click(sheet.x + sheet.width * (55 / 200), sheet.y + sheet.height * (145 / 200))
+  const sel = (await ob.getByText(/\d+ shapes selected/).textContent().catch(() => '')).match(/\d+/)?.[0]
+  check(Number(sel) >= 3, `clicking a bar selects its whole word (${sel} shapes)`)
+  await ob.keyboard.press(`${MOD}+z`)
+  await ob.close()
+}
+
+// ---- Layers: an opened SVG keeps its layers, groups and names ----
+{
+  const ly = await newPage({ width: 1440, height: 900 })
+  await ly.goto(url)
+  const r = (x, y, c) => `<rect x="${x}" y="${y}" width="30" height="30" fill="${c}"/>`
+  const file =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><g id="Layer_1" data-name="Background"><rect width="200" height="200" fill="#eeeeee"/></g>` +
+    `<g id="Art_x20_work"><g id="Pair">${r(20, 20, '#cc3311')}${r(60, 20, '#113388')}</g><path id="Lone_x20_star" d="M120 20L150 20L150 50Z" fill="#00aa00"/></g></svg>`
+  await ly.locator('input[type=file]').setInputFiles({ name: 'layers.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
+  await ly.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await openRow(ly, 'shapes')
+  const tree = ly.locator('[data-layers]')
+  const names = await tree.locator('> [data-layer-row="layer"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-layer-name')))
+  check(names.join() === 'Art work,Background', `an opened SVG lists its layers, the front first (${names.join()})`)
+  const art = tree.locator('[data-layer-name="Art work"]')
+  check((await art.locator('[data-layer-row="group"][data-layer-name="Pair"]').count()) === 1 && (await art.getByText('Lone star', { exact: true }).count()) === 1, 'with its group and its named shape inside the layer')
+  // A click on the drawing picks the group, never the whole layer.
+  const sheet = await ly.locator('svg[aria-label="Traced SVG"]').boundingBox()
+  await ly.mouse.click(sheet.x + sheet.width * (35 / 200), sheet.y + sheet.height * (35 / 200))
+  const picked = Number(await ly.locator('[data-selection-box]').getAttribute('data-selection-box'))
+  check(picked === 2, `clicking a shape selects its group, not its layer (${picked} shapes)`)
+  // Shift-click takes every row between: the shape's row down to the Background layer's.
+  await tree.getByText('Lone star', { exact: true }).click()
+  const count = async () => Number(await ly.locator('[data-selection-box]').getAttribute('data-selection-box'))
+  check((await count()) === 1, 'a row picks its one shape')
+  await tree.locator('[data-layer-name="Background"] button[aria-pressed]').first().click({ modifiers: ['Shift'] })
+  check((await count()) === 4, `Shift-click selects every row from the last one clicked to this one (${await count()} shapes)`)
+  await tree.locator('[data-layer-name="Art work"] button[aria-pressed]').first().click({ modifiers: ['Shift'] })
+  check((await count()) === 3, `and the range follows the click the other way, from the same first row (${await count()} shapes)`)
+  const out = await exportSvg(ly)
+  check(/id="Art_x20_work"/.test(out) && /id="Pair"/.test(out) && /id="Lone_x20_star"/.test(out) && /<g id="Background"/.test(out), 'the export keeps the layers, the group and the names')
+  await ly.close()
+}
+
+// ---- Gradient tool: add one, draw its line, add a stop, go radial ----
+{
+  const gp = await newPage({ width: 1440, height: 900 })
+  await gp.goto(url)
+  const file = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#eeeeee"/><rect id="Card" x="40" y="40" width="120" height="120" fill="#203b4e"/></svg>`
+  await gp.locator('input[type=file]').setInputFiles({ name: 'card.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
+  await gp.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await gp.keyboard.press('g')
+  const sheet = await gp.locator('svg[aria-label="Traced SVG"]').boundingBox()
+  const at = (x, y) => [sheet.x + (sheet.width * x) / 200, sheet.y + (sheet.height * y) / 200]
+  // The middle of the card: left of the panel, which lies over the drawing's right side.
+  await gp.mouse.click(...at(70, 100))
+  const fields = gp.locator('[data-gradient-fields]')
+  // With the panel folded away, the bar under the header has the tool's quick options.
+  if ((await gp.locator('[data-studio-panel]').getAttribute('data-studio-panel')) === 'open') await gp.locator('[data-panel-toggle]').click()
+  const gbar = gp.locator('[data-context-bar]')
+  await gbar.locator('[data-bar-gradient-add]').click()
+  await gbar.locator('[data-bar-gradient-angle]').fill('90')
+  const turned = /<linearGradient[^>]*>/.exec(await exportSvg(gp))?.[0] ?? ''
+  check(/x1="100"/.test(turned) && /x2="100"/.test(turned) && /y1="40"/.test(turned) && /y2="160"/.test(turned), `the bar adds a gradient and its Angle turns the line about its middle (${turned})`)
+  await gbar.locator('[data-bar-gradient-preview]').click()
+  await fields.waitFor()
+  check((await gbar.locator('[data-bar-gradient]').count()) === 0, 'the bar’s preview opens the stop editor in the panel, and the bar’s copy of the options goes')
+  await fields.locator('[data-gradient-remove]').click()
+  await openRow(gp, 'tool')
+  await fields.locator('[data-gradient-add]').click()
+  check((await gp.locator('[data-gradient-handle]').count()) === 2 && (await fields.locator('[data-gradient-stop]').count()) === 2, 'Add a gradient gives the shape one, with its line on the drawing and two stops')
+  let out = await exportSvg(gp)
+  check(/<linearGradient[^>]*x1="40"[^>]*x2="160"/.test(out) && /fill="url\(#/.test(out), 'it exports as a linear gradient across the shape')
+  // Drag down the card: the line follows, as one undo step.
+  await gp.mouse.move(...at(60, 50))
+  await gp.mouse.down()
+  await gp.mouse.move(...at(60, 100), { steps: 4 })
+  await gp.mouse.move(...at(60, 150), { steps: 4 })
+  await gp.mouse.up()
+  out = await exportSvg(gp)
+  const line = /<linearGradient[^>]*>/.exec(out)?.[0] ?? ''
+  const num = (k) => Number(new RegExp(` ${k}="([-\\d.]+)"`).exec(line)?.[1])
+  check(Math.abs(num('y1') - 50) < 2 && Math.abs(num('y2') - 150) < 2 && Math.abs(num('x1') - num('x2')) < 1, `a drag on the drawing sets where the gradient runs (${line})`)
+  // A click on the bar adds a stop; Radial keeps the stops.
+  const bar = await fields.locator('[data-gradient-bar]').boundingBox()
+  await gp.mouse.click(bar.x + bar.width / 2, bar.y + bar.height / 2)
+  check((await fields.locator('[data-gradient-stop]').count()) === 3, 'a click on the bar adds a stop')
+  await fields.getByRole('radio', { name: 'Radial', exact: true }).click()
+  out = await exportSvg(gp)
+  check(/<radialGradient/.test(out) && (out.match(/<stop /g) ?? []).length === 3, 'Radial keeps the three stops')
+  await gp.keyboard.press(`${MOD}+z`)
+  await gp.keyboard.press(`${MOD}+z`)
+  await gp.keyboard.press(`${MOD}+z`)
+  out = await exportSvg(gp)
+  check(/<linearGradient[^>]*x1="40"[^>]*x2="160"/.test(out), 'the drag undoes as one step')
+  await openRow(gp, 'tool')
+  await fields.locator('[data-gradient-remove]').click()
+  check(!/Gradient/.test(await exportSvg(gp)), 'Remove gradient leaves the shape flat')
+  await gp.close()
+}
+
+// ---- Shapes list, hide and lock, fill and stroke (#209), on a 2,500-shape drawing ----
+{
+  const sp = await newPage({ width: 1440, height: 900 })
+  await sp.goto(url)
+  // A pale background, then a 50 × 50 grid of small squares in two colours.
+  const squares = []
+  for (let j = 0; j < 50; j++) for (let i = 0; i < 50; i++) squares.push(`<rect x="${i * 20 + 5}" y="${j * 20 + 5}" width="10" height="10" fill="${(i + j) % 2 ? '#cc3311' : '#113388'}"/>`)
+  const file = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"><rect width="1000" height="1000" fill="#eeeeee"/>${squares.join('')}</svg>`
+  await sp.locator('input[type=file]').setInputFiles({ name: 'grid.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
+  await sp.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await openRow(sp, 'shapes')
+  const list = sp.locator('[data-shapes]')
+  // Layers first: the drawing front to back, a page of 100 rows at a time.
+  check((await list.locator('[data-layers] > [data-shape-row]').count()) === 100 && (await list.getByText('Show 200 more of 2401').count()) === 1, 'the Layers list shows a page of the 2,501 shapes, the front first')
+  await list.getByRole('radio', { name: 'Color', exact: true }).click()
+  check((await list.locator('[data-shape-group]').count()) === 3, 'the Shapes list has a section per color')
+  const drawnCount = () => sp.locator(VECTOR).count()
+  const selectedCount = async () => ((await sp.locator('[data-selection-box]').count()) ? Number(await sp.locator('[data-selection-box]').getAttribute('data-selection-box')) : 0)
+  const t0 = Date.now()
+  await list.locator('[data-shape-group="#113388"] button[aria-expanded]').click()
+  await list.locator('[data-shape-row]').first().waitFor()
+  const opened = Date.now() - t0
+  check((await list.locator('[data-shape-row]').count()) === 100 && opened < 1500, `opening a color of 1,250 shapes lists a page of them quickly (${opened} ms)`)
+  await list.locator('[data-shape-row]').first().locator('button[aria-pressed]:not([data-flag])').click()
+  check((await selectedCount()) === 1, 'clicking a row selects its shape')
+  // Group from the list: two rows picked, Group, and the list shows the group.
+  await list.locator('[data-shape-row]').nth(1).locator('button[aria-pressed]:not([data-flag])').click({ modifiers: ['Shift'] })
+  check((await sp.locator('[data-selection-box] [data-selected-outline]').count()) === 2, 'two picked rows show both outlines on the drawing')
+  await list.locator('[data-shapes-group]').click()
+  const groupRow = list.locator('[data-layer-row="group"]')
+  check(
+    (await list.getByRole('radio', { name: 'Layers', exact: true }).getAttribute('aria-checked')) === 'true' && (await groupRow.count()) === 1,
+    'Group in the list groups the picked shapes and shows the group in Layers',
+  )
+  // Rename it: double-click, type, Enter. The name is in the export, as the group's id.
+  await groupRow.locator('[data-row-name]').first().dblclick()
+  await sp.locator('[data-rename]').fill('Two squares')
+  await sp.keyboard.press('Enter')
+  check((await groupRow.getAttribute('data-layer-name')) === 'Two squares', 'a double-click renames a group')
+  const namedSvg = await exportSvg(sp)
+  check(/<g id="Two_x20_squares"[^>]* data-name="Two squares"/.test(namedSvg), 'the group exports under its name')
+  // Open it: its two shapes are rows of their own, and one can be picked alone.
+  await groupRow.getByRole('button', { name: 'Open Two squares' }).click()
+  await groupRow.locator('[data-shape-row] button[aria-pressed]:not([data-flag])').first().click()
+  check((await selectedCount()) === 1, 'a shape inside a group can be picked on its own from the list')
+  await groupRow.locator('button[aria-pressed]').first().click()
+  check((await selectedCount()) === 2, 'the group’s row selects everything in it')
+  await list.locator('[data-shapes-ungroup]').click()
+  check((await groupRow.count()) === 0, 'Ungroup in the list takes them out again')
+  // With another tool in hand the selection still shows, as outlines alone.
+  await sp.keyboard.press('p')
+  check((await sp.locator('[data-selection-outline]').getAttribute('data-selection-outline').catch(() => null)) === '2', 'the selection keeps its outlines under another tool')
+  await sp.keyboard.press('v')
+  await openRow(sp, 'shapes')
+  await list.getByRole('radio', { name: 'Color', exact: true }).click()
+  await list.locator('[data-shape-row]').first().locator('button[aria-pressed]:not([data-flag])').click()
+  // Fill and stroke: opacity sets the shape's own, in the export too.
+  await openRow(sp, 'tool')
+  check(await sp.locator('[data-style-fields]').isVisible(), 'a selection shows Fill and stroke, with its tool')
+  await sp.locator('[data-style-fields]').getByLabel('Fill color').fill('#00aa00')
+  await openRow(sp, 'shapes')
+  check((await sp.locator('[data-shape-group="#00aa00"]').count()) === 1, 'a fill of its own moves the shape into a color of its own')
+  // Hide: off the canvas, still exported; Undo shows it again.
+  const all = await drawnCount()
+  const before = await exportSvg(sp)
+  await list.locator('[data-shape-row]').nth(1).locator('[data-flag="hidden"]').click()
+  check((await drawnCount()) === all - 1, 'the eye hides a shape from the canvas')
+  check((await exportSvg(sp)) === before, 'a hidden shape still exports: the file is the same')
+  await sp.keyboard.press(`${MOD}+z`)
+  check((await drawnCount()) === all, 'Undo shows it again')
+  await sp.keyboard.press(`${MOD}+Shift+z`)
+  // Lock the background: a click on it between the squares selects nothing.
+  await sp.keyboard.press('Escape')
+  const sheet = await sp.locator('svg[aria-label="Traced SVG"]').boundingBox()
+  const gap = { x: sheet.x + sheet.width * 0.002, y: sheet.y + sheet.height * 0.002 }
+  await sp.mouse.click(gap.x, gap.y)
+  check((await selectedCount()) === 1, 'the background is clickable before it’s locked')
+  await sp.keyboard.press('Escape')
+  await list.locator('[data-shape-group="#eeeeee"] [data-flag="locked"]').first().click()
+  await sp.mouse.click(gap.x, gap.y)
+  check((await selectedCount()) === 0, 'a locked shape lets the click through')
+  // Hidden and locked are saved with the session.
+  await sp.waitForTimeout(1500)
+  await sp.reload()
+  await sp.locator('[data-shapes]').waitFor({ timeout: 15_000 })
+  check((await sp.locator('[data-shapes]').getByRole('radio', { name: 'Color', exact: true }).getAttribute('aria-checked')) === 'true', 'a reload keeps the list by color')
+  check((await drawnCount()) === all - 1 && (await sp.locator('[data-shape-group="#eeeeee"] [data-flag="locked"][data-on]').count()) === 1, 'a reload keeps hidden and locked shapes')
+  await sp.getByRole('button', { name: 'Show all', exact: true }).click()
+  await sp.getByRole('button', { name: 'Unlock all', exact: true }).click()
+  check((await drawnCount()) === all, 'Show all and Unlock all put them back')
+  await sp.close()
+}
+
+// ---- AI preparation: background removal and upscaling, in the browser -------
+{
+  const ai = await newPage({ width: 1440, height: 900 })
+  const requests = []
+  ai.on('request', (r) => requests.push(new URL(r.url())))
+  await ai.goto(url)
+  await ai.locator('input[type=file]').setInputFiles(new URL('./fixtures/photos/coffee.jpg', SCRIPTS).pathname)
+  await traced(ai)
+  check((await alphaAt(ai, await exportSvg(ai), 2, 2)) === 255, 'before removing the background, the corner is drawn')
+  await openRow(ai, 'prepare')
+  await retrace(ai, async () => {
+    await ai.getByLabel('Remove the background').check()
+    await ai.locator('[data-prep-status]').waitFor({ state: 'detached', timeout: 120_000 })
+  })
+  check((await ai.getByRole('alert').count()) === 0, 'background removal runs (U²-Net, in the browser)')
+  check((await alphaAt(ai, await exportSvg(ai), 2, 2)) === 0, 'and the background is gone from the trace (the corner is transparent)')
+  check((await ai.getByLabel('Ignore holes').count()) === 1, 'Ignore holes is offered once the background is removed')
+  const prep = requests.find((u) => /\/assets\/prep-.*\.js$/.test(u.pathname))
+  const prepCsp = prep ? (await ai.request.get(prep.href)).headers()['content-security-policy'] ?? '' : ''
+  check(prep && /script-src 'self' 'wasm-unsafe-eval';/.test(prepCsp), "the AI worker's own CSP allows WebAssembly")
+  check(requests.every((u) => u.origin === new URL(url).origin || u.protocol === 'blob:' || u.protocol === 'data:'), 'everything the AI step loads comes from this site; nothing else is contacted')
+
+  // The mask brush (#204): Keep paints back in what U²-Net took, without running it again.
+  await setMode(ai, 'Clean up')
+  await ai.locator('[data-clean-canvas]').waitFor()
+  await ai.keyboard.press('k')
+  const removed = () => ai.locator('[data-mask-removed]').getAttribute('data-mask-removed').then(Number)
+  const before = await removed()
+  check(before > 0.05, `Keep shows the mask, tinted where it removes (${before})`)
+  for (let i = 0; i < 6; i++) await ai.keyboard.press(']')
+  const models = requests.length
+  const mb = await ai.locator('[data-clean-overlay]').boundingBox()
+  await ai.mouse.move(mb.x + 2, mb.y + 2)
+  await ai.mouse.down()
+  await ai.mouse.move(mb.x + mb.width * 0.3, mb.y + 2, { steps: 8 })
+  await ai.mouse.up()
+  check((await removed()) < before, `a Keep stroke takes the tint off where it paints (${before} → ${await removed()})`)
+  await retrace(ai, () => setMode(ai, 'Trace'))
+  check((await alphaAt(ai, await exportSvg(ai), 2, 2)) === 255, 'leaving Clean up traces the kept corner, drawn again')
+  check(!requests.slice(models).some((u) => /\.onnx$|\/models\//.test(u.pathname)), 'painting the mask doesn’t run background removal again')
+
+  // Upscaling is for small images: a 120 px mark.
+  const small = await ai.evaluate(async () => {
+    const c = new OffscreenCanvas(120, 80)
+    const x = c.getContext('2d')
+    x.fillStyle = '#fff'
+    x.fillRect(0, 0, 120, 80)
+    x.fillStyle = '#c33'
+    x.beginPath()
+    x.arc(40, 40, 25, 0, 7)
+    x.fill()
+    const u = new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer())
+    let s = ''
+    for (const v of u) s += String.fromCharCode(v)
+    return btoa(s)
+  })
+  await ai.locator('input[type=file]').setInputFiles({ name: 'small.png', mimeType: 'image/png', buffer: Buffer.from(small, 'base64') })
+  // The Keep stroke is an edit: opening another image asks first.
+  const discardMask = ai.getByRole('button', { name: 'Discard and open' })
+  check(await discardMask.isVisible({ timeout: 5000 }).catch(() => false), 'opening another image after a Clean up stroke asks first')
+  if (await discardMask.isVisible().catch(() => false)) await discardMask.click()
+  await ai.locator('[data-pick="Mode"][data-value="trace"]').waitFor()
+  await ai.locator('[data-stat="paths"]', { hasText: /^\d/ }).waitFor()
+  await traced(ai)
+  await openRow(ai, 'prepare')
+  await ai.getByLabel('Remove the background').uncheck()
+  await retrace(ai, async () => {
+    await ai.getByLabel('Upscale 4× with AI').check()
+    await ai.locator('[data-prep-status]').waitFor({ state: 'detached', timeout: 120_000 })
+  })
+  check((await ai.getByRole('alert').count()) === 0, 'AI upscaling runs on a small image (Real-ESRGAN, in the browser)')
+  await shot(ai, '07u-upscaled')
+
+  // Recognising text: a line of type comes back as outlined shapes in a matched font.
+  const poster = await ai.evaluate(async () => {
+    const c = new OffscreenCanvas(720, 260)
+    const x = c.getContext('2d')
+    x.fillStyle = '#fff'
+    x.fillRect(0, 0, 720, 260)
+    x.fillStyle = '#1d3557'
+    x.font = 'bold 56px sans-serif'
+    x.fillText('Summer sale ends Sunday', 30, 110)
+    x.font = '28px serif'
+    x.fillText('Quality you can trust, every day', 30, 190)
+    const u = new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer())
+    let s = ''
+    for (const v of u) s += String.fromCharCode(v)
+    return btoa(s)
+  })
+  await ai.getByLabel('Upscale 4× with AI').uncheck()
+  await ai.locator('input[type=file]').setInputFiles({ name: 'poster.png', mimeType: 'image/png', buffer: Buffer.from(poster, 'base64') })
+  await traced(ai)
+  const textRequests = requests.length
+  await retrace(ai, async () => {
+    await ai.getByLabel(/Recognize text/).check()
+    await ai.locator('[data-prep-status]').waitFor({ state: 'detached', timeout: 120_000 })
+  })
+  check((await ai.getByRole('alert').count()) === 0, 'text recognition runs (Tesseract, in the browser)')
+  const found = (await ai.locator('[data-text-found]').textContent()) ?? ''
+  check(/^Set as type: .+ \d+ px/.test(found), `and sets the text in a matched font (${found})`)
+  check(requests.slice(textRequests).every((u) => u.origin === new URL(url).origin || u.protocol === 'blob:' || u.protocol === 'data:'), 'its engine, model and fonts all come from this site')
+  await shot(ai, '07t-text')
+  await ai.close()
+}

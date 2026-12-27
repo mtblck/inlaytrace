@@ -13,12 +13,6 @@ import { fileURLToPath } from 'node:url'
 
 const LIMIT = 800
 const LONGER = {
-  'apps/app/src/components/Canvas.tsx': 1350,
-  'apps/app/src/components/CleanUp.tsx': 1100,
-  'apps/app/src/components/Guide.tsx': 950,
-  'apps/app/src/lib/svgImport.ts': 850,
-  'apps/site/src/styles/landing.css': 850,
-  'apps/site/src/styles/mat.css': 1600,
   'packages/inlay/src/deblur.ts': 1950,
   'packages/inlay/src/fit.ts': 1800,
   'packages/inlay/src/gradient.ts': 950,
@@ -27,7 +21,6 @@ const LONGER = {
   'packages/inlay/src/skeleton.ts': 1000,
   'packages/inlay/src/specks.ts': 1300,
   'packages/inlay/src/strokes.ts': 950,
-  'scripts/verify.mjs': 2950,
 }
 
 const root = fileURLToPath(new URL('..', import.meta.url))

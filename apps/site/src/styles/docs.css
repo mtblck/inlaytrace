@@ -98,7 +98,7 @@ header.header {
  * Arriving from the site, its header links fade down and away and the docs'
  * sections fade up in their place; leaving, the reverse. Wide screens only
  * (phones show neither set), and not with reduced motion. The same rules are
- * in styles/landing.css, for the site's side of the navigation.
+ * in styles/text-pages.css, for the site's side of the navigation.
  */
 /* The opt-in itself (@view-transition, wide screens, no reduced motion) is an inline style at the top of the
    head, in astro.config.mjs (head): on a first visit this file isn't loaded yet when the browser decides, and it skips the fade. */

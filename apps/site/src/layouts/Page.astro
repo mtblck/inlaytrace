@@ -8,7 +8,10 @@ import { tipjar } from 'tipjar'
 import 'tipjar/style.css'
 import '../styles/fonts.css'
 import '../styles/landing.css'
+import '../styles/text-pages.css'
 import '../styles/mat.css'
+import '../styles/mat-privacy.css'
+import '../styles/mat-details.css'
 import { CONTACT, SUPPORT } from '../data/legal'
 import { USE_MENU } from '../data/uses'
 
@@ -97,7 +100,7 @@ const FOOTER = [
 <html lang="en" class:list={{ 'mat-page': mat }}>
   <head>
     <meta charset="UTF-8" />
-    <!-- The header links' fade to and from the docs (styles/landing.css), opted in before any stylesheet loads, or a first visit skips it. Keep in step with astro.config.mjs's head. -->
+    <!-- The header links' fade to and from the docs (styles/text-pages.css), opted in before any stylesheet loads, or a first visit skips it. Keep in step with astro.config.mjs's head. -->
     <style is:inline>@media (min-width: 1041px) and (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
