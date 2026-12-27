@@ -1,4 +1,5 @@
 /** The app's page: what fills it is in components/layout/, and what it does in state/. */
+import { useEffect } from 'react'
 import { ACCEPTED } from './lib/image'
 import { PhoneDock } from './components/layout/PhoneDock'
 import { Header } from './components/layout/Header'
@@ -17,6 +18,11 @@ export default function App() {
   const w = useWorkspace()
   useKeyboard(w)
   const { fileInput, pipeline, open, firstTrace, docked, batch, setBatch, guideOpen, shortcutsOpen, shortcutsSeen, setShortcutsOpen, setDragOver, fileBase } = w
+
+  // The empty page scrolls; on a short screen, where the page still scrolls once a trace opens, start it at the top.
+  useEffect(() => {
+    if (docked && matchMedia('(max-height: 560px) and (width < 64rem)').matches) window.scrollTo(0, 0)
+  }, [docked])
 
   return (
     <div
@@ -42,7 +48,7 @@ export default function App() {
         else if (files[0]) open(files[0])
       }}
     >
-      {/* On a phone the page scrolls under it until a trace opens; then the layout fits the screen. */}
+      {/* On a phone the page scrolls under it until a trace opens; then the layout fits the screen (on a short screen the page still scrolls: index.css `short`). */}
       <Header {...w} />
 
       {shortcutsSeen && <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />}

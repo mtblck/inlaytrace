@@ -492,13 +492,15 @@ export function useWorkspace() {
 
   const { theme, toggle } = useTheme()
 
-  /** A phone with a trace open: the layout fits the screen, with the canvas above, the panel scrolling below it and the dock at the foot. */
+  /** A phone with a trace open: the layout fits the screen, with the canvas above, the panel scrolling below it and the dock at the foot (on a short screen the page scrolls instead: index.css `short`). */
   const docked = !!(source && trace)
   const showPhone = (v: PhoneView) => {
     setPhoneView(v)
     openRow('trace', PHONE_ROW[v])
     setPanelDown(false)
     aside.current?.scrollTo({ top: 0 })
+    // On a short screen the page scrolls, not the panel: bring the panel's top back under the header.
+    if (aside.current && aside.current.getBoundingClientRect().top < 56) aside.current.scrollIntoView({ block: 'start' })
   }
   /** Scroll the panel on a phone to a part of it, for the dock's Combine and Levels. */
   const reveal = (selector: string) => {

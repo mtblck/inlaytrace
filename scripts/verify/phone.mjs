@@ -435,8 +435,13 @@ import { url } from './args.mjs'
     const aside = document.querySelector('aside')
     const dockEl = document.querySelector('nav[data-dock]')
     const last = [...aside.querySelectorAll('button, input, select')].filter((e) => e.offsetParent).at(-1)
-    return { panel: Math.round(aside.getBoundingClientRect().height), dock: Math.round(innerHeight - (dockEl?.getBoundingClientRect().top ?? innerHeight)), top: Math.round(last.getBoundingClientRect().bottom) }
+    return { panel: Math.round(aside.getBoundingClientRect().height), dock: Math.round(innerHeight - (dockEl?.getBoundingClientRect().top ?? innerHeight)), top: Math.round(last?.getBoundingClientRect().bottom ?? Infinity) }
   })
   check(panel > 200 && top <= 390 - dock, `on a short screen the settings scroll into view above the dock (panel ${panel} px, last control ends at ${top} px)`)
+  // Another view from the dock opens at its top, under the header, though the page was scrolled down.
+  await sw.locator('nav[data-dock] [data-dock-slot="tune"]').click()
+  await sw.waitForTimeout(300)
+  const panelTop = await sw.evaluate(() => Math.round(document.querySelector('aside').getBoundingClientRect().top))
+  check(panelTop >= 56 && panelTop < 390, `a dock view opens at its top on a short screen (panel top at ${panelTop} px)`)
   await sw.close()
 }
