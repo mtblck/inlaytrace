@@ -29,7 +29,8 @@ is left off the public site (`INTERNAL` in `scripts/sync-docs.mjs`).
   allows Paddle only on that page. Paddle's hosted checkout is meant for mobile
   apps and needs separate approval for live use.
 - **Supabase** on a free organization (project `hjmhsrxagrquqgtfzyfx`, East US).
-  Sign-in emails go through Resend from `login@inlaytrace.com`.
+  Sign-in emails go through Resend from `login@inlaytrace.com`, set as
+  Supabase's mail sender in its dashboard; nothing in this repo calls Resend.
 
 ## Packs
 

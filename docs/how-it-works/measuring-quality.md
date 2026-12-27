@@ -35,7 +35,7 @@ broken into pieces (a few pixels, however bad it looks). So it also reports:
   run together. Line art and Centerline draw in black, which is still nearest
   the line color, so they count too.
 
-Current results:
+Current results (all the tables on this page were last run on December 27, 2026):
 
 | Preset | Tracer | Wrong pixels at 4× | Past 24 | Regions | Nodes | Size |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -64,15 +64,14 @@ the share of the drawing that differs from its own reflection (or turn):
 
 | Mark | Detected | | Wrong pixels at 4× | Asymmetry | Nodes | Size |
 | --- | --- | --- | --- | --- | --- | --- |
-| Emblem | vertical axis at 320 (100%) | traced | 0.18% | 0.25% | 72 | 2.4 KB |
-| | | mirrored | 0.16% | 0.00% | 81 | 2.7 KB |
-| Pinwheel | turn of order 5 at (320, 320) (97.6%) | traced | 0.27% | 1.63% | 68 | 2.6 KB |
-| | | turned | 0.31% | 0.00% | 107 | 3.9 KB |
+| Emblem | vertical axis at 320 (100%) | traced | 0.17% | 0.30% | 33 | 1.2 KB |
+| | | mirrored | 0.18% | 0.00% | 34 | 1.2 KB |
+| Pinwheel | turn of order 5 at (320, 320) (97.6%) | traced | 0.16% | 1.18% | 36 | 1.4 KB |
+| | | turned | 0.17% | 0.00% | 39 | 1.5 KB |
 
 The next-best candidate scores 70% and 35%, far below the 95% bar. Enforcing
 symmetry copies the kept part's error along with its shape, so accuracy barely
-moves either way; the turn costs nodes where the copies meet the cut-out
-background. Detection takes about 0.3 s at 640 px.
+moves either way, and costs only a few nodes. Detection takes about 0.3 s at 640 px.
 
 Last, a pen drawing (`scripts/fixtures/strokes.svg`: six strokes 3 units wide
 on a 200-unit drawing, so 9.6 px at 640 px) traced with Centerline and, for
@@ -80,8 +79,8 @@ comparison, Line art:
 
 | Preset | Wrong pixels at 4× | Lines | Strokes | Nodes | Size | Stroke width |
 | --- | --- | --- | --- | --- | --- | --- |
-| Centerline | 0.90% | 5/5 | 6 | 38 | 1.3 KB | 9.7 px (measured) |
-| Line art | 0.38% | 5/5 | (outlines) | 85 | 2.6 KB | |
+| Centerline | 0.87% | 5/5 | 6 | 31 | 1.0 KB | 9.7 px (measured) |
+| Line art | 0.32% | 5/5 | (outlines) | 80 | 2.7 KB | |
 
 Centerline finds one stroke per drawn stroke and the width to within about 1%
 (both now split ink from paper by the drawing's own Otsu threshold, Auto, which
@@ -96,16 +95,16 @@ the badge's measure; here a pixel is wrong past 24:
 
 | Preset | Wrong pixels at 4× | Regions | Lines | Nodes | Paths | Size |
 | --- | --- | --- | --- | --- | --- | --- |
-| Logo | 2.02% | 20/20 | 7/7 | 330 | 20 | 9.7 KB |
-| Illustration | 2.03% | 20/20 | 7/7 | 216 | 21 | 6.3 KB |
-| Outline art | 2.07% | 20/20 | 7/7 | 195 | 15 | 5.9 KB |
-| Line art | 13.36% | 13/20 | 6/7 | 128 | 6 | 3.7 KB |
-| Poster | 1.84% | 20/20 | 12/7 | 964 | 80 | 27.7 KB |
+| Logo | 1.97% | 20/20 | 7/7 | 148 | 19 | 4.7 KB |
+| Illustration | 1.97% | 20/20 | 7/7 | 161 | 20 | 5.2 KB |
+| Outline art | 2.08% | 20/20 | 7/7 | 174 | 20 | 5.2 KB |
+| Line art | 13.33% | 13/20 | 6/7 | 123 | 6 | 3.9 KB |
+| Poster | 1.84% | 20/20 | 12/7 | 997 | 80 | 28.1 KB |
 
 Before the outline fixes Logo and Illustration were 13.0% wrong here: the
 fills weren't in the palette and the outlines dissolved into the paper. Line
 art draws only the ink, so the fills count against it, and so do the regions
-it leaves white. Poster loses one region and breaks lines into 10 pieces for 7 drawn:
+it leaves white. Poster keeps every region but breaks lines into 12 pieces for 7 drawn:
 at 3.2 px wide no pixel of a line is its ink after JPEG, and a stretch that comes
 out in a lighter blue counts as a break (Outline art is the preset for these).
 
@@ -116,20 +115,20 @@ open:
 
 | Preset | Wrong pixels at 4× | Regions | Lines | Nodes | Size |
 | --- | --- | --- | --- | --- | --- |
-| Illustration | 2.90% | 13/13 | 8/8 | 96 | 2.1 KB |
-| Outline art | 2.95% | 13/13 | 8/8 | 54 | 1.0 KB |
-| Line art | 3.11% | 13/13 | 8/8 | 113 | 2.0 KB |
-| Centerline | 3.29% | 13/13 | 8/8 | 41 | 0.8 KB |
+| Illustration | 2.78% | 13/13 | 8/8 | 89 | 2.0 KB |
+| Outline art | 2.96% | 13/13 | 8/8 | 60 | 1.2 KB |
+| Line art | 2.73% | 13/13 | 8/8 | 84 | 2.2 KB |
+| Centerline | 3.29% | 13/13 | 8/8 | 36 | 0.6 KB |
 
 The same drawing with lines 0.7 units wide (`junctions-thin.svg`, 2.2 px at
 640 px, under the 2.5 px Outline art draws as strokes):
 
 | Preset | Wrong pixels at 4× | Regions | Lines | Nodes | Size |
 | --- | --- | --- | --- | --- | --- |
-| Logo | 2.05% | 13/13 | 8/8 | 168 | 3.0 KB |
-| Illustration | 2.05% | 13/13 | 8/8 | 86 | 1.8 KB |
-| Line art | 2.04% | 13/13 | 8/8 | 94 | 1.9 KB |
-| Centerline | 2.15% | 13/13 | 8/8 | 36 | 0.7 KB |
+| Logo | 1.94% | 13/13 | 8/8 | 83 | 1.8 KB |
+| Illustration | 1.94% | 13/13 | 8/8 | 83 | 1.8 KB |
+| Line art | 1.95% | 13/13 | 8/8 | 77 | 1.7 KB |
+| Centerline | 2.15% | 13/13 | 8/8 | 34 | 0.6 KB |
 
 Before #145 every outline preset made 11 pieces of these 8 (2.25% wrong):
 each arm of the T and the Y tapered to a point, so the lines looked broken.
@@ -139,8 +138,8 @@ the skeleton toward each junction:
 
 | Preset | Wrong pixels at 4× | Regions | Lines | Nodes | Size |
 | --- | --- | --- | --- | --- | --- |
-| Line art | 6.30% | 13/13 | 8/8 | 93 | 2.2 KB |
-| Centerline | 6.75% | 13/13 | 8/8 | 43 | 0.9 KB |
+| Line art | 6.37% | 13/13 | 8/8 | 84 | 2.2 KB |
+| Centerline | 6.70% | 13/13 | 8/8 | 36 | 0.7 KB |
 
 Before junctions were refitted (#148) Centerline drew the X pinched, for 55
 nodes; wrong pixels barely move (6.77%) because a skeleton also stops short of
@@ -152,10 +151,10 @@ their corners:
 
 | Preset | Wrong pixels at 4× | Regions | Lines | Nodes | Size |
 | --- | --- | --- | --- | --- | --- |
-| Logo | 1.51% | 13/13 | 8/8 | 176 | 3.3 KB |
-| Illustration | 1.49% | 13/13 | 8/8 | 188 | 3.7 KB |
-| Line art | 1.58% | 13/13 | 8/8 | 90 | 1.8 KB |
-| Centerline | 1.74% | 13/13 | 8/8 | 37 | 0.7 KB |
+| Logo | 1.59% | 13/13 | 8/8 | 79 | 1.8 KB |
+| Illustration | 1.59% | 13/13 | 8/8 | 80 | 1.8 KB |
+| Line art | 1.57% | 13/13 | 8/8 | 82 | 1.9 KB |
+| Centerline | 1.74% | 13/13 | 8/8 | 35 | 0.6 KB |
 
 Before diagonal steps were joined (#145) the slanted lines fell apart: 25 pieces
 with Logo (for 1126 nodes), 16 with Line art, 10 with Illustration and
@@ -169,32 +168,31 @@ union, at 1×):
 
 | Preset | Wrong pixels at 4× | Regions | Whole | Nodes | Size |
 | --- | --- | --- | --- | --- | --- |
-| Logo (cut out) | 0.18% | 8/8 | 3/8 | 86 | 2.1 KB |
-| Logo, stacked | 0.18% | 8/8 | 8/8 | 52 | 1.5 KB |
-| Illustration (stacked) | 0.18% | 8/8 | 8/8 | 53 | 1.5 KB |
-| Illustration, cut out | 0.18% | 8/8 | 3/8 | 88 | 2.2 KB |
-| Poster | 0.66% | 8/8 | 2/8 | 198 | 5.0 KB |
+| Logo (cut out) | 0.22% | 8/8 | 4/8 | 47 | 1.3 KB |
+| Logo, stacked | 0.22% | 8/8 | 7/8 | 46 | 1.3 KB |
+| Illustration (cut out) | 0.20% | 8/8 | 4/8 | 47 | 1.3 KB |
+| Poster (stacked) | 0.63% | 8/8 | 2/8 | 282 | 7.6 KB |
 
-Cut out, only the three shapes nothing covers are whole. Stacked flat art
-(#146) completes the moon, the disc, the crescent's disc, the square under the
-other square and the paper behind everything, and the drawing looks the same.
-Illustration and Outline art stack by default; Logo stays cut out. Stacking also
-drops the holes in the paper and in shapes that hold others, which is why it
-uses about half the nodes on the junction fixtures.
+Every look but Poster is cut out by default (#304), and cut out, a shape is
+written whole under the shapes painted on it (ADR 0009): here four of the
+eight. Stacked flat art (`shapes: 'layers'`, #146) completes three more, and
+the drawing looks the same. Poster stacks too, but draws only two of the
+shapes whole here.
 
 And soft shading (`scripts/fixtures/shaded.svg`: a sky and a hill shaded by
-linear gradients, a ball by a radial one, and a flat house). Flat fills band
-each shade into tints, each off by more than 24 across much of its width;
-with `gradients` (#150, on for stacked Illustration and Outline art) each
-shade is one shape with a gradient again:
+linear gradients, a ball by a radial one, and a flat house). Flat fills can't
+draw a shade: they band it into tints or fold it into one color. With
+`gradients` (#150, on by default for Illustration and Outline art) each shade
+is one shape with a gradient again. Logo and Poster turn gradients on by
+themselves when enough of the image is softly shaded, as here, which is why
+Poster's two rows match:
 
 | Preset | Wrong pixels at 4× | Regions | Nodes | Paths | Size |
 | --- | --- | --- | --- | --- | --- |
-| Logo | 32.84% | 6/8 | 222 | 13 | 6.6 KB |
-| Illustration (stacked, gradients) | 0.19% | 8/8 | 61 | 6 | 2.2 KB |
-| Illustration, cut out (flat) | 32.50% | 7/8 | 414 | 20 | 12.7 KB |
-| Poster | 0.82% | 8/8 | 1512 | 37 | 49.0 KB |
-| Poster, gradients | 0.76% | 8/8 | 93 | 7 | 3.7 KB |
+| Logo | 1.61% | 6/8 | 42 | 6 | 1.6 KB |
+| Illustration (gradients) | 0.15% | 8/8 | 43 | 6 | 1.7 KB |
+| Poster | 0.22% | 8/8 | 121 | 7 | 4.7 KB |
+| Poster, gradients | 0.22% | 8/8 | 121 | 7 | 4.7 KB |
 
 Every drawing above arrives as JPEG. The badge and three fixtures saved as PNG
 instead, the way most logos arrive, show what edges placed between pixels
@@ -202,14 +200,14 @@ instead, the way most logos arrive, show what edges placed between pixels
 
 | Drawing | Preset | Wrong pixels at 4× | Nodes | Size | Before #147 |
 | --- | --- | --- | --- | --- | --- |
-| Badge | Logo | 0.48% | 162 | 4.8 KB | 0.51%, 162 nodes |
-| Badge | Illustration | 0.45% | 176 | 5.5 KB | 0.50%, 173 nodes |
-| Emblem | Logo | 0.28% | 59 | 2.0 KB | 0.32%, 61 nodes |
-| Emblem | Illustration | 0.25% | 39 | 1.3 KB | 0.26%, 42 nodes |
-| Outline | Logo | 0.43% | 310 | 8.7 KB | 0.44%, 311 nodes |
-| Outline | Illustration | 0.39% | 163 | 4.9 KB | 0.44%, 163 nodes |
-| Overlap | Logo | 0.17% | 78 | 1.9 KB | 0.20%, 78 nodes |
-| Overlap | Illustration | 0.16% | 49 | 1.4 KB | 0.19%, 50 nodes |
+| Badge | Logo | 0.39% | 109 | 3.4 KB | 0.51%, 162 nodes |
+| Badge | Illustration | 0.44% | 124 | 4.0 KB | 0.50%, 173 nodes |
+| Emblem | Logo | 0.24% | 31 | 1.1 KB | 0.32%, 61 nodes |
+| Emblem | Illustration | 0.21% | 34 | 1.2 KB | 0.26%, 42 nodes |
+| Outline | Logo | 0.35% | 150 | 4.4 KB | 0.44%, 311 nodes |
+| Outline | Illustration | 0.33% | 154 | 4.6 KB | 0.44%, 163 nodes |
+| Overlap | Logo | 0.15% | 46 | 1.2 KB | 0.20%, 78 nodes |
+| Overlap | Illustration | 0.14% | 47 | 1.2 KB | 0.19%, 50 nodes |
 
 The badge and fixtures count wrong pixels past 96 and 24 as above. The JPEG
 results are unchanged, by design: there the edges stay on the pixel grid.

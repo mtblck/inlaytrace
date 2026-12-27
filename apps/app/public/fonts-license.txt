@@ -4,7 +4,7 @@ Archivo: Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-
 JetBrains Mono: Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 
 Both are licensed under the SIL Open Font License, Version 1.1, copied below.
-The other code bundled into the app is listed with its licenses in third-party-licenses.md.
+The other code bundled into the app is listed with its licenses in third-party-licenses.txt.
 
 -----------------------------------------------------------
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007

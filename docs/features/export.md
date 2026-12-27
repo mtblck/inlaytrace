@@ -19,16 +19,18 @@ On a phone, Download SVG is in the panel's top row and the rest are in its
 | **Objects (.zip)** | One SVG per object (each icon or sticker), cropped to it |
 
 Every download is named after the image: `<name>` is the file's own name
-without its extension. To change it, click the name at the top of the panel
-(or its pencil), type a new one and press Enter; Escape keeps the old one, and
+without its extension. To change it, open the file's menu (its name in the header; at
+the top of the panel on a phone), click the name there (or its pencil), type a new one and press Enter; Escape keeps the old one, and
 clearing it goes back to the file's own. Spaces and characters a file name
 can't hold become `-`. The new name is kept with the session, so a reload
 keeps it, and *Start over* forgets it.
 
 ## Size and other formats
 
-*Size and other formats*, under the buttons, sets the size every download uses
-and offers PNG, PDF, EPS, DXF and swatches.
+The **Export** dialog (the arrow beside Download SVG) sets the size every
+download uses, beside cards for PDF, EPS, DXF, the laser cut file, PNG and
+swatches. On a phone, and on a wide screen before a trace opens, the same
+settings fold away under *Size and other formats* in the Export row.
 
 - **Size**: width and height in px, mm, in or pt (96 px to the inch). Height
   follows the drawing's proportions. The SVG gets that width and height, so it

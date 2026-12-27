@@ -74,6 +74,8 @@ function serviceWorker(): Plugin {
 
 /** Packages whose browser build already has their own dependencies compiled in, so Vite never sees those. */
 const PREBUILT = ['svgo']
+/** Packages whose WebAssembly compiles in other libraries, and the file in licenses/ with those libraries' notices. */
+const INSIDE: Record<string, string> = { 'onnxruntime-web': 'onnxruntime-web.txt', 'tesseract.js-core': 'tesseract.js-core.txt' }
 /** Copyright lines for packages that publish no license file (MIT and ISC ask for the notice itself). */
 const COPYRIGHT: Record<string, string> = { 'onnxruntime-web': 'Copyright (c) Microsoft Corporation.', boolbase: 'Copyright (c) Felix Boehm' }
 const ISC = `Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
@@ -155,6 +157,10 @@ function workerLicenses(): { worker: () => Plugin; main: Plugin } {
             ? `${COPYRIGHT[pkg.name]}\n\n${pkg.license === 'MIT' ? MIT : ISC}`
             : `No license file in the package; it is published as ${pkg.license}.`
         md += `\n\n## ${pkg.name} - ${pkg.version} (${pkg.license ?? 'see below'})\n\n${notice}`
+      }
+      // What's compiled into a package's WebAssembly has notices of its own, which no package.json lists (licenses/).
+      for (const [name, file] of Object.entries(INSIDE)) {
+        if (md.includes(`## ${name} - `)) md += `\n\n## Inside ${name}'s WebAssembly\n\n${readFileSync(join(here, 'licenses', file), 'utf8').trim()}`
       }
       writeFileSync(file, md + '\n')
     },

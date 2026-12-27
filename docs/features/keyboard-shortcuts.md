@@ -11,7 +11,7 @@ and editing keys, then those that work in every mode (history and view). A tool 
 mode switches to Edit mode.
 
 **One-letter shortcuts** (letters, digits and other single keys, **?** and
-**[ ]** too) can be turned off at the top of the panel, for speech input or keys
+**[ ]** too) can be turned off at the top of that list, for speech input or keys
 pressed by mistake. Shortcuts with ⌘ or Ctrl, and Delete, Esc, Enter, Space and
 the arrows, still work, and the *Keyboard shortcuts* button still opens the
 panel. The choice is kept in this browser.
