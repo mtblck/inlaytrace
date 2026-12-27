@@ -136,7 +136,7 @@ describe('the CLI’s PNG decoder', () => {
 
   it('reads no more rows than the header gives, and no image over 100 megapixels', () => {
     const longer = png(1, 1, 8, 2, [Buffer.from([1, 2, 3]), Buffer.from([4, 5, 6])])
-    expect(() => decodePng(longer)).toThrow('the PNG holds more data than its size says')
+    expect(() => decodePng(longer)).toThrow(expect.objectContaining({ message: 'the PNG holds more data than its size says', tooLong: true }))
     const huge = png(1, 1, 8, 2, [Buffer.from([1, 2, 3])])
     huge.writeUInt32BE(20_000, 16)
     huge.writeUInt32BE(20_000, 20)

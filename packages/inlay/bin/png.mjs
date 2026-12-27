@@ -53,7 +53,8 @@ export function decodePng(b) {
   try {
     raw = inflateSync(Buffer.concat(idat), { maxOutputLength: (stride + 1) * height })
   } catch (e) {
-    if (e.code === 'ERR_BUFFER_TOO_LARGE') throw new Error('the PNG holds more data than its size says')
+    // libpng only warns at this, so sharp, where it's installed, still reads the file.
+    if (e.code === 'ERR_BUFFER_TOO_LARGE') throw Object.assign(new Error('the PNG holds more data than its size says'), { tooLong: true })
     throw e
   }
   // Checked before anything is sized from the header, so a cut-off download or a lying header fails here.
