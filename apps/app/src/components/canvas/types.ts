@@ -1,0 +1,81 @@
+/** The canvas's props, and the names the rest of the app uses for its tools and views (components/Canvas.tsx). */
+import type { ShownPath } from '../../lib/doc'
+import type { StickerShapes } from '../../lib/sticker'
+import type { Axis } from '../../lib/mirror'
+import type { NodePart, NodeRef, Pt } from '../../lib/pathdata'
+import type { Affine, Box, MarqueeHow } from '../../lib/transform'
+import type { DrawLayerProps } from '../DrawLayer'
+import type { Zoom } from '../../lib/zoom'
+import type { SnapSettings } from '../../lib/snap'
+import type { Guide } from '../../lib/rulers'
+
+export type ViewMode = 'split' | 'difference' | 'vector'
+export type Tool = 'select' | 'nodes' | 'mirror' | 'fill' | 'gradient' | 'pen' | 'shape' | 'erase' | 'knife'
+/** How a click or marquee combines with the current selection: Shift adds (or toggles), Alt removes. */
+export type SelectMode = 'set' | 'add' | 'toggle' | 'subtract'
+export type Overlays = { paths: boolean; pathColor: string; nodes: boolean; nodeColor: string }
+export type { ShownPath }
+
+export type Props = {
+  imageUrl: string
+  /** The shapes drawn (hidden ones left out). */
+  paths: ShownPath[]
+  /** Shapes drawn but not clickable (#209): a click goes through to what's underneath. */
+  locked?: ReadonlySet<string>
+  width: number
+  height: number
+  mode: ViewMode
+  /** Screen pixels per original-image pixel, or null to fit the window. */
+  zoom: Zoom
+  /** The original image's width in pixels, which 100% is measured against. */
+  naturalWidth: number
+  onZoom: (zoom: Zoom) => void
+  /** Reports the fit-to-window scale whenever the window or image changes. */
+  onFitScale: (scale: number) => void
+  tool: Tool
+  overlays: Overlays
+  /** Drawn behind every shape, as it will be exported; null is transparent. */
+  background: string | null
+  /** A sticker's backing, behind the background, and its cut line; its box can reach past the drawing, and the fit makes room for it. */
+  sticker?: StickerShapes | null
+  /** Selected shapes. In the Nodes tool only the first is edited. */
+  selectedIds: string[]
+  /** Selected nodes of the shape being edited with the Nodes tool. */
+  selectedNodes: NodeRef[]
+  axis: Axis | null
+  onSelect: (id: string | null, mode?: SelectMode) => void
+  /**
+   * The Gradient tool: the selection's gradient line (`a` to `b`, SVG units; null
+   * when it has none yet), and a drag that sets it. `onDone` ends a drag (one undo step).
+   */
+  gradient?: { line: { a: Pt; b: Pt } | null; radial: boolean; onLine: (a: Pt, b: Pt) => void; onDone: () => void }
+  onSelectNodes: (refs: NodeRef[], mode: SelectMode) => void
+  /** A finished marquee, in SVG units: picking shapes it touches, or with ⌘/Ctrl held only those wholly inside. */
+  onMarquee: (rect: Box, mode: SelectMode, how: MarqueeHow) => void
+  /** Double-click on a shape with the Select tool: edit its nodes. */
+  onEnterNodes: (id: string) => void
+  /**
+   * Called on every pointer move while dragging a node or handle; `end` on
+   * release. `smooth` asks for the opposite handle to stay in line.
+   */
+  onDragNode: (ref: NodeRef, part: NodePart, to: Pt, phase: 'move' | 'end', smooth: boolean) => void
+  /** Moving, scaling or rotating the selected shapes: `m` is relative to where the drag began. */
+  onTransform: (m: Affine, phase: 'move' | 'end') => void
+  /** Double-click on the edited shape's outline with the Nodes tool: add a node there (SVG units). */
+  onAddNode: (at: Pt) => void
+  /** The eyedropper is armed: the next click on the image picks a colour from the original there (SVG units). */
+  picking: boolean
+  onPick: (at: Pt) => void
+  /** A view tool in hand (Trace, Sticker & Cut): a mouse drag moves around the image, or a click zooms in (Alt or Shift: out). */
+  view?: 'move' | 'zoom' | null
+  /** The Fill tool's click (SVG units): fill the shape or the area there. */
+  onFill: (at: Pt) => void
+  /** The mirror axis or turn centre, dragged to a new place. */
+  onAxis: (axis: Axis) => void
+  /** Snapping for node and shape drags (#213); ⌘/Ctrl held turns it off for that drag. */
+  snapping?: SnapSettings
+  /** The Pen and Shape tools (#210), the Eraser and the Knife (#211): their settings and what they hand back. */
+  draw?: Omit<DrawLayerProps, 'tool' | 'width' | 'height' | 'unit' | 'toSvg'>
+  /** Rulers along the top and left, and the guides dragged out of them; null or absent hides both. */
+  rulers?: { guides: Guide[]; onGuides: (next: Guide[]) => void; per?: number; hideGuides?: boolean } | null
+}
