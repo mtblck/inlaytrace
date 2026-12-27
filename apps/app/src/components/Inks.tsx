@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Ink, InkEdits } from '../lib/doc'
-import { Section } from './Controls'
+import { Section } from './controls/fields'
 import { PipetteIcon } from './IconButton'
 
 type Props = {

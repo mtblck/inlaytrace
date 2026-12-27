@@ -4,7 +4,7 @@
  * cut line with bleed for cutters and print shops.
  */
 import { useId } from 'react'
-import { Slider } from './Controls'
+import { Slider } from './controls/fields'
 import { BLEED_MAX, CUT_ALONG, CUT_COLORS, CUT_OFFSET_MAX, MARGIN_RANGE, STICKER_DEFAULTS, STICKER_SHAPES, type StickerSettings, type StickerShape } from '../lib/sticker'
 import { normalizeHex } from '../lib/svg'
 

@@ -1,22 +1,21 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { RAIL_ROOM, useWide } from './Workspace'
-import { CUT_COLOR, type ShownPath } from '../lib/doc'
-import { isSmooth, parsePath, type NodePart, type NodeRef, type PathNode, type Pt, type Subpath } from '../lib/pathdata'
-import { angleAt, HANDLE_SET, handlePoint, hasRef, normRect, pathBounds, scaleFromHandle, translate, union, type Affine, type Box, type Handle } from '../lib/transform'
+import { CUT_COLOR } from '../lib/doc'
+import { parsePath, type Pt, type Subpath } from '../lib/pathdata'
+import { angleAt, HANDLE_SET, handlePoint, pathBounds, union } from '../lib/transform'
 import { DrawLayer } from './DrawLayer'
 import { effective } from '../lib/zoom'
 import { useZoomGestures } from './canvas/useZoomGestures'
-import { AxisOverlay, Crosshair, HIT_PX, HitPath, moveAxis, moveBy, OutlinePath, rotateBy, SelectedOutline, VectorPath } from './canvas/parts'
-import { SNAP_PX, SnapIndex, snapMove, snapPoint } from '../lib/snap'
+import { AxisOverlay, HIT_PX, HitPath, OutlinePath, SelectedOutline, VectorPath } from './canvas/parts'
 import { RULER_PX } from '../lib/rulers'
 import { Rulers } from './Rulers'
-import type { Props, SelectMode } from './canvas/types'
+import type { Props } from './canvas/types'
+import { AimLayer } from './canvas/AimLayer'
+import { GradientLayer } from './canvas/GradientLayer'
+import { NodeLayer, NODE_PX } from './canvas/NodeLayer'
+import { useCanvasDrag } from './canvas/useCanvasDrag'
 export type { Overlays, SelectMode, ShownPath, Tool, ViewMode } from './canvas/types'
 
-// On-screen sizes, constant at every zoom: divided by the sheet's scale to get
-// SVG units, so a node is always a 7 px square and a handle a 3 px dot.
-const NODE_PX = 7
-const HANDLE_PX = 3
 /** A fingertip's reach around a node or handle: about 40 px across, near the 44 px touch-target guideline. */
 const TOUCH_HIT_PX = 20
 /** Whether the main pointer is a finger, so nodes and handles take a bigger reach. */
@@ -26,8 +25,6 @@ const BOX_PX = 8
 /** How far above the box the rotate handle sits, on screen. */
 const ROTATE_PX = 22
 const CURSORS: Record<string, string> = { '-1-1': 'nwse-resize', '11': 'nwse-resize', '1-1': 'nesw-resize', '-11': 'nesw-resize', '0-1': 'ns-resize', '01': 'ns-resize', '-10': 'ew-resize', '10': 'ew-resize' }
-/** Screen pixels the pointer must travel before a press on a node becomes a drag. */
-const DRAG_PX = 3
 /** Beyond this many nodes the overlay is skipped: drawing them costs seconds and shows nothing legible. */
 export const MAX_OVERLAY_NODES = 20_000
 
@@ -53,28 +50,6 @@ export function Canvas(props: Props) {
   const reach = stickerBox ? { x: Math.max(0, -stickerBox.x, stickerBox.x + stickerBox.width - width), y: Math.max(0, -stickerBox.y, stickerBox.y + stickerBox.height - height) } : { x: 0, y: 0 }
   const [view, setView] = useState({ w: 0, h: 0 })
   const [split, setSplit] = useState(50)
-  const drag = useRef<
-    | null
-    | { kind: 'split' }
-    | { kind: 'axis' }
-    // `grab` is the node's offset from the pointer at press, so the node keeps
-    // its place under the pointer instead of jumping to it; `moved` stays false
-    // until the pointer travels DRAG_PX, so a plain click selects without editing.
-    // `smooth` is decided once, at the press: a drag that bends a handle past the
-    // threshold shouldn't suddenly let go of its partner.
-    // `origin` is where the node or handle was; `snap`, the nodes it can land on, gathered on the first move.
-    | { kind: 'node'; ref: NodeRef; part: NodePart; grab: Pt; origin: Pt; from: { x: number; y: number }; moved: boolean; smooth: boolean; reselect: boolean; snap?: SnapIndex | null }
-    // Moving the selected shapes; `reselect` narrows a multi-selection to the
-    // pressed shape if the press turns out to be a click.
-    // `last` is the latest transform sent, so a drag the browser cancels still ends where it was.
-    | { kind: 'move'; id: string; start: Pt; from: { x: number; y: number }; moved: boolean; reselect: boolean; last: Affine | null; snap?: { index: SnapIndex | null; moving: Pt[]; box: Box | null } }
-    | { kind: 'scale'; handle: Handle; box: Box; grab: Pt; from: { x: number; y: number }; moved: boolean; last: Affine | null }
-    | { kind: 'rotate'; centre: Pt; start: number; from: { x: number; y: number }; moved: boolean; last: Affine | null }
-    | { kind: 'marquee'; start: Pt; from: { x: number; y: number }; moved: boolean; mode: SelectMode; clickId: string | null }
-  >(null)
-  const [marquee, setMarquee] = useState<(Box & { contain: boolean }) | null>(null)
-  /** The node a drag has snapped to, ringed while it holds. */
-  const [snapAt, setSnapAt] = useState<Pt | null>(null)
 
   const wide = useWide()
   useLayoutEffect(() => {
@@ -151,8 +126,6 @@ export function Canvas(props: Props) {
     return { x: p.x, y: p.y }
   }, [])
 
-  /** The Gradient tool's drag: which end of the line follows the pointer, and where the other end stays. `fresh`: a new line, not a handle. */
-  const gradientDrag = useRef<{ end: 'a' | 'b'; other: Pt; from: { x: number; y: number }; moved: boolean; fresh: boolean } | null>(null)
   const selectedSet = useMemo(() => new Set(props.selectedIds), [props.selectedIds])
   const selectedPaths = useMemo(() => props.paths.filter((p) => selectedSet.has(p.id)), [props.paths, selectedSet])
   // The Nodes tool edits one shape at a time.
@@ -160,33 +133,6 @@ export function Canvas(props: Props) {
   const box = useMemo(() => (tool === 'select' && selectedPaths.length ? union(selectedPaths.map((p) => pathBounds(p.d))) : null), [tool, selectedPaths])
   const selectedSubs = useMemo<Subpath[]>(() => (selected ? parsePath(selected.d) : []), [selected])
   const hit = useMemo(() => (coarsePointer() ? TOUCH_HIT_PX : HIT_PX), [])
-  const nodeList = useMemo(() => selectedSubs.flatMap((s, sub) => s.nodes.map((n, index) => ({ ref: { sub, index }, n }))), [selectedSubs])
-  // Handles show for the selected nodes, and the neighbors' handles on the
-  // segments either side of them (as in Illustrator): those are what bend the
-  // curves through a selected node. Every handle of a traced outline at once
-  // would bury the nodes.
-  const handleList = useMemo(() => {
-    const out: { ref: NodeRef; n: PathNode; part: 'in' | 'out'; at: Pt }[] = []
-    const seen = new Set<string>()
-    const push = (sub: number, index: number, part: 'in' | 'out') => {
-      const n = selectedSubs[sub]?.nodes[index]
-      const at = n?.[part]
-      const k = `${sub}:${index}:${part}`
-      if (!n || !at || seen.has(k)) return
-      seen.add(k)
-      out.push({ ref: { sub, index }, n, part, at })
-    }
-    for (const r of props.selectedNodes) {
-      const s = selectedSubs[r.sub]
-      if (!s?.nodes[r.index]) continue
-      const len = s.nodes.length
-      push(r.sub, r.index, 'in')
-      push(r.sub, r.index, 'out')
-      if (r.index > 0 || s.closed) push(r.sub, (r.index - 1 + len) % len, 'out')
-      if (r.index < len - 1 || s.closed) push(r.sub, (r.index + 1) % len, 'in')
-    }
-    return out
-  }, [selectedSubs, props.selectedNodes])
   // Nodes per path, cached by path data: during a drag only one path changes,
   // so only that one is parsed again.
   const nodeCache = useRef(new Map<string, Pt[]>())
@@ -211,173 +157,7 @@ export function Canvas(props: Props) {
     const r = (n: number) => Math.round(n * 100) / 100
     return allNodes.map((n) => `M${r(n.x - s / 2)} ${r(n.y - s / 2)}h${r(s)}v${r(s)}h${r(-s)}z`).join('')
   }, [allNodes, unit])
-
-  // ---- Pointer handling ----------------------------------------------------
-  const far = (d: { from: { x: number; y: number } }, e: { clientX: number; clientY: number }) => Math.hypot(e.clientX - d.from.x, e.clientY - d.from.y) >= DRAG_PX
-  // ---- Snapping (#213) ----
-  const snapOn = (e: { ctrlKey: boolean; metaKey: boolean }) => !!props.snapping && (props.snapping.nodes || props.snapping.grid) && !e.ctrlKey && !e.metaKey
-  const nodesOf = (paths: ShownPath[]) => paths.flatMap((p) => parsePath(p.d).flatMap((s) => s.nodes.map(({ x, y }) => ({ x, y }))))
-  const at3 = (q: Pt) => `${Math.round(q.x * 1000)},${Math.round(q.y * 1000)}`
-  /** Where a dragged node or handle goes: under the pointer, or snapped to a node (not one moving with it) or the grid. */
-  const nodeTarget = (d: Extract<NonNullable<typeof drag.current>, { kind: 'node' }>, p: Pt, e: RPointerEvent): Pt => {
-    const to = { x: p.x + d.grab.x, y: p.y + d.grab.y }
-    if (!snapOn(e)) {
-      setSnapAt(null)
-      return to
-    }
-    if (d.snap === undefined) {
-      // Not where it started (a neighbour's copy of a shared node moves with it), nor the other selected nodes it carries.
-      const skip = new Set([at3(d.origin)])
-      if (d.part === 'anchor') for (const r of props.selectedNodes) if (selectedSubs[r.sub]?.nodes[r.index]) skip.add(at3(selectedSubs[r.sub].nodes[r.index]))
-      d.snap = props.snapping!.nodes ? new SnapIndex(nodesOf(props.paths).filter((q) => !skip.has(at3(q))), SNAP_PX * unit) : null
-    }
-    const s = snapPoint(to, d.snap, props.snapping!.grid, SNAP_PX * unit)
-    setSnapAt(s.node ? s.at : null)
-    return s.at
-  }
-  /** Moving shapes: by the drag, snapped so one of their nodes lands on a still shape's node, or onto whole pixels. */
-  const moveTarget = (d: Extract<NonNullable<typeof drag.current>, { kind: 'move' }>, p: Pt, e: RPointerEvent): Affine => {
-    const m = moveBy(d.start, p, e.shiftKey)
-    if (!snapOn(e)) {
-      setSnapAt(null)
-      return m
-    }
-    if (!d.snap) {
-      const sel = props.paths.filter((q) => selectedSet.has(q.id))
-      const rest = props.paths.filter((q) => !selectedSet.has(q.id))
-      const nodes = props.snapping!.nodes
-      d.snap = { index: nodes ? new SnapIndex(nodesOf(rest), SNAP_PX * unit) : null, moving: nodes ? nodesOf(sel) : [], box: union(sel.map((q) => pathBounds(q.d))) }
-    }
-    const dx = p.x - d.start.x
-    const dy = p.y - d.start.y
-    const held = { x: e.shiftKey && Math.abs(dx) < Math.abs(dy), y: e.shiftKey && Math.abs(dx) >= Math.abs(dy) }
-    const r = snapMove(m.e, m.f, held, d.snap.moving, d.snap.box, d.snap.index, props.snapping!.grid, SNAP_PX * unit)
-    setSnapAt(r.at)
-    return translate(r.dx, r.dy)
-  }
-  const onMove = (e: RPointerEvent) => {
-    const d = drag.current
-    if (!d) return
-    if (d.kind === 'split') {
-      const rect = sheetRef.current!.getBoundingClientRect()
-      setSplit(Math.min(100, Math.max(0, ((e.clientX - rect.left) / rect.width) * 100)))
-      return
-    }
-    const p = toSvg(e)
-    if (!p) return
-    if (d.kind === 'node') {
-      if (!d.moved && !far(d, e)) return
-      d.moved = true
-      props.onDragNode(d.ref, d.part, nodeTarget(d, p, e), 'move', d.smooth && !e.altKey)
-    } else if (d.kind === 'move') {
-      if (!d.moved && !far(d, e)) return
-      d.moved = true
-      d.last = moveTarget(d, p, e)
-      props.onTransform(d.last, 'move')
-    } else if (d.kind === 'scale') {
-      // Like a node, a handle only starts scaling after DRAG_PX: a click on it changes nothing.
-      if (!d.moved && !far(d, e)) return
-      d.moved = true
-      d.last = scaleFromHandle(d.box, d.handle, { x: p.x + d.grab.x, y: p.y + d.grab.y }, { proportional: e.shiftKey, fromCentre: e.altKey })
-      props.onTransform(d.last, 'move')
-    } else if (d.kind === 'rotate') {
-      if (!d.moved && !far(d, e)) return
-      d.moved = true
-      d.last = rotateBy(d, p, e.shiftKey)
-      props.onTransform(d.last, 'move')
-    } else if (d.kind === 'marquee') {
-      if (!d.moved && !far(d, e)) return
-      d.moved = true
-      setMarquee({ ...normRect(d.start, p), contain: containOf(e) })
-    } else props.onAxis(moveAxis(props.axis!, p, width, height))
-  }
-  const onUp = (e: RPointerEvent) => {
-    const d = drag.current
-    drag.current = null
-    if (!d) return
-    const p = toSvg(e)
-    setSnapAt(null)
-    // A press that never became a drag only selected; it changes nothing.
-    if (d.kind === 'node') {
-      if (d.moved && p) props.onDragNode(d.ref, d.part, nodeTarget(d, p, e), 'end', d.smooth && !e.altKey)
-      else if (!d.moved && d.reselect) props.onSelectNodes([d.ref], 'set')
-    } else if (d.kind === 'move') {
-      if (d.moved) props.onTransform(e.type === 'pointerup' && p ? moveTarget(d, p, e) : d.last!, 'end')
-      else if (d.reselect) props.onSelect(d.id, 'set')
-    } else if (d.kind === 'scale') {
-      if (d.moved)
-        props.onTransform(e.type === 'pointerup' && p ? scaleFromHandle(d.box, d.handle, { x: p.x + d.grab.x, y: p.y + d.grab.y }, { proportional: e.shiftKey, fromCentre: e.altKey }) : d.last!, 'end')
-    } else if (d.kind === 'rotate') {
-      if (d.moved) props.onTransform(e.type === 'pointerup' && p ? rotateBy(d, p, e.shiftKey) : d.last!, 'end')
-    } else if (d.kind === 'marquee') {
-      setMarquee(null)
-      if (d.moved && p) props.onMarquee(normRect(d.start, p), d.mode, containOf(e) ? 'contain' : 'touch')
-      // A plain click on empty canvas clears the selection, and on a shape
-      // (Nodes tool) selects it. A ⇧/⌥-click that misses keeps the selection.
-      else if (!d.moved && d.mode === 'set') props.onSelect(d.clickId, 'set')
-    }
-  }
-  /** Start dragging the anchor or a handle at `at` (SVG units). */
-  const grabNode = (e: RPointerEvent, ref: NodeRef, part: NodePart, at: Pt, node: Subpath['nodes'][number]) => {
-    const already = hasRef(props.selectedNodes, ref)
-    let reselect = false
-    if (part === 'anchor') {
-      if (e.shiftKey) props.onSelectNodes([ref], 'toggle')
-      else if (!already) props.onSelectNodes([ref], 'set')
-      // Pressing one of several selected nodes keeps them all, so they drag
-      // together; a plain click (no drag) then narrows to this one.
-      else reselect = props.selectedNodes.length > 1
-    }
-    // A handle bends its curve and leaves the node selection alone: the handles
-    // on show are the selected nodes', so picking the neighbor would swap them.
-    const p = toSvg(e) ?? at
-    startDrag(e, { kind: 'node', ref, part, grab: { x: at.x - p.x, y: at.y - p.y }, origin: at, from: { x: e.clientX, y: e.clientY }, moved: false, smooth: part !== 'anchor' && isSmooth(node), reselect })
-  }
-  const startDrag = (e: RPointerEvent, next: NonNullable<typeof drag.current>) => {
-    e.stopPropagation()
-    e.preventDefault()
-    drag.current = next
-    try {
-      ;(e.currentTarget as Element).setPointerCapture?.(e.pointerId)
-    } catch {
-      // A tap's press reaches the canvas as the finger lifts (see the touch handling): nothing left to hold.
-    }
-  }
-  /** ⌘/Ctrl held as a marquee ends: only shapes wholly inside it. */
-  const containOf = (e: { metaKey: boolean; ctrlKey: boolean }) => e.metaKey || e.ctrlKey
-  const modeOf = (e: { shiftKey: boolean; altKey: boolean }): SelectMode => (e.altKey ? 'subtract' : e.shiftKey ? 'add' : 'set')
-  const startMarquee = (e: RPointerEvent, clickId: string | null) => {
-    const p = toSvg(e)
-    if (!p || e.button !== 0) return
-    startDrag(e, { kind: 'marquee', start: p, from: { x: e.clientX, y: e.clientY }, moved: false, mode: modeOf(e), clickId })
-  }
-  // Read through a ref so the memoised hit paths can keep one stable callback.
-  const shapeDown = useRef<(e: RPointerEvent, id: string) => void>(() => {})
-  shapeDown.current = (e, id) => {
-    if (tool === 'nodes') {
-      // In the Nodes tool a drag anywhere draws a marquee round nodes; a click picks the shape.
-      if (id === props.selectedIds[0]) startMarquee(e, id)
-      else {
-        e.stopPropagation()
-        props.onSelect(id, 'set')
-      }
-      return
-    }
-    if (tool !== 'select') return
-    if (e.shiftKey) {
-      e.stopPropagation()
-      props.onSelect(id, 'toggle')
-      return
-    }
-    const was = selectedSet.has(id)
-    if (!was) props.onSelect(id, 'set')
-    const p = toSvg(e)
-    if (p) startDrag(e, { kind: 'move', id, start: p, from: { x: e.clientX, y: e.clientY }, moved: false, reselect: was && props.selectedIds.length > 1, last: null })
-  }
-  const onShapeDown = useCallback((e: RPointerEvent, id: string) => shapeDown.current(e, id), [])
-  const enterNodes = useRef(props.onEnterNodes)
-  enterNodes.current = props.onEnterNodes
-  const onShapeDouble = useCallback((id: string) => tool === 'select' && enterNodes.current(id), [tool])
+  const { marquee, snapAt, onMove, onUp, startDrag, grabNode, startMarquee, onShapeDown, onShapeDouble } = useCanvasDrag(props, { tool, width, height, unit, toSvg, sheetRef, setSplit, selectedSet, selectedSubs })
 
   const onSplitKey = (e: KeyboardEvent) => {
     const step = e.shiftKey ? 10 : 2
@@ -389,32 +169,7 @@ export function Canvas(props: Props) {
     e.preventDefault()
   }
 
-  // ---- Keyboard aiming for the Fill tool and the eyedropper (#223) -------------------------
-  // With the click target focused, arrow keys move a crosshair over the image
-  // and Enter or Space fills (or picks) under it, so neither needs a pointer.
   const aiming = props.picking || tool === 'fill'
-  const [cross, setCross] = useState<Pt | null>(null)
-  const [crossShown, setCrossShown] = useState(false)
-  useEffect(() => {
-    if (!aiming) setCross(null)
-  }, [aiming])
-  const onAimKey = (e: KeyboardEvent) => {
-    const at = cross ?? { x: width / 2, y: height / 2 }
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      e.stopPropagation()
-      if (!e.repeat) (props.picking ? props.onPick : props.onFill)(at)
-      return
-    }
-    // A step is a fixed distance on screen at every zoom: 8 px, or 40 with Shift.
-    const d = (e.shiftKey ? 40 : 8) * unit
-    const dx = e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0
-    const dy = e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0
-    if (!dx && !dy) return
-    e.preventDefault()
-    e.stopPropagation()
-    setCross({ x: Math.min(width, Math.max(0, at.x + dx)), y: Math.min(height, Math.max(0, at.y + dy)) })
-  }
 
   const vectorBox = `0 0 ${width} ${height}`
 
@@ -510,81 +265,7 @@ export function Canvas(props: Props) {
                 <path d={nodeOverlay} fill={overlays.nodeColor} opacity={0.9} pointerEvents="none" data-overlay="nodes" data-count={allNodes!.length} />
               )}
 
-              {selected && (
-                // Drawn in layers across all nodes, so a neighbour's generous hit
-                // area can never sit on top of the node you can see: invisible
-                // targets (handles, then anchors) under visible handles, under
-                // visible anchors.
-                <g data-selected={selected.id}>
-                  <path d={selected.d} fill="none" stroke="var(--c-accent)" strokeWidth={2} vectorEffect="non-scaling-stroke" pointerEvents="none" />
-                  {/* The outline as a wide invisible stroke: double-click adds a node there. A
-                      press still behaves as on the shape (a marquee round nodes). */}
-                  <path
-                    d={selected.d}
-                    fill="none"
-                    stroke="transparent"
-                    strokeWidth={HIT_PX}
-                    vectorEffect="non-scaling-stroke"
-                    pointerEvents="stroke"
-                    data-outline-hit=""
-                    style={{ cursor: 'copy' }}
-                    onPointerDown={(e) => {
-                      // A press near the edge belongs to whichever shape is under the
-                      // pointer, so a touching neighbour can still be clicked; only
-                      // the double-click is this stroke's own.
-                      const under = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el instanceof SVGPathElement && el.dataset.pathId)
-                      onShapeDown(e, (under as SVGPathElement | undefined)?.dataset.pathId ?? selected.id)
-                    }}
-                    onDoubleClick={(e) => {
-                      const p = toSvg(e)
-                      if (p) props.onAddNode(p)
-                    }}
-                  />
-                  {handleList.map(({ ref, n, part, at: hnd }) => (
-                    <circle key={`h${ref.sub}:${ref.index}:${part}`} cx={hnd.x} cy={hnd.y} r={hit * unit} fill="transparent" onPointerDown={(e) => grabNode(e, ref, part, hnd, n)} style={{ cursor: 'grab' }} />
-                  ))}
-                  {nodeList.map(({ ref, n }) => (
-                    <circle key={`a${ref.sub}:${ref.index}`} cx={n.x} cy={n.y} r={hit * unit} fill="transparent" onPointerDown={(e) => grabNode(e, ref, 'anchor', n, n)} style={{ cursor: 'move' }} />
-                  ))}
-                  {handleList.map(({ ref, n, part, at: hnd }) => (
-                    <g key={`v${ref.sub}:${ref.index}:${part}`}>
-                      <line x1={n.x} y1={n.y} x2={hnd.x} y2={hnd.y} stroke="var(--c-accent)" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />
-                      <circle
-                        cx={hnd.x}
-                        cy={hnd.y}
-                        r={HANDLE_PX * unit}
-                        fill="var(--c-paper)"
-                        stroke="var(--c-accent)"
-                        strokeWidth={1}
-                        vectorEffect="non-scaling-stroke"
-                        data-handle={`${ref.sub}:${ref.index}:${part}`}
-                        style={{ cursor: 'grab' }}
-                        onPointerDown={(e) => grabNode(e, ref, part, hnd, n)}
-                      />
-                    </g>
-                  ))}
-                  {nodeList.map(({ ref, n }) => {
-                    const isSel = hasRef(props.selectedNodes, ref)
-                    return (
-                      <rect
-                        key={`n${ref.sub}:${ref.index}`}
-                        x={n.x - (NODE_PX * unit) / 2}
-                        y={n.y - (NODE_PX * unit) / 2}
-                        width={NODE_PX * unit}
-                        height={NODE_PX * unit}
-                        fill={isSel ? 'var(--c-accent)' : 'var(--c-paper)'}
-                        stroke="var(--c-accent)"
-                        strokeWidth={1}
-                        vectorEffect="non-scaling-stroke"
-                        data-node={`${ref.sub}:${ref.index}`}
-                        data-node-selected={isSel ? '' : undefined}
-                        style={{ cursor: 'move' }}
-                        onPointerDown={(e) => grabNode(e, ref, 'anchor', n, n)}
-                      />
-                    )
-                  })}
-                </g>
-              )}
+              {selected && <NodeLayer selected={selected} selectedSubs={selectedSubs} selectedNodes={props.selectedNodes} unit={unit} hit={hit} onShapeDown={onShapeDown} onAddNode={props.onAddNode} toSvg={toSvg} grabNode={grabNode} />}
 
               {/* Any other tool (and the Nodes tool's further shapes): the selection's outlines alone, so a
                   shape picked in the Shapes list always shows on the drawing. */}
@@ -594,67 +275,7 @@ export function Canvas(props: Props) {
                 </g>
               )}
 
-              {tool === 'gradient' && props.gradient && !props.picking && (
-                <g
-                  data-gradient-layer=""
-                  style={{ touchAction: 'none' }}
-                  onPointerMove={(e) => {
-                    const d = gradientDrag.current
-                    const at = toSvg(e)
-                    if (!d || !at) return
-                    if (!d.moved && Math.hypot(e.clientX - d.from.x, e.clientY - d.from.y) < 3) return
-                    d.moved = true
-                    if (d.end === 'b') props.gradient!.onLine(d.other, at)
-                    else props.gradient!.onLine(at, d.other)
-                  }}
-                  onPointerUp={(e) => {
-                    const d = gradientDrag.current
-                    gradientDrag.current = null
-                    if (!d) return
-                    if (d.moved) return props.gradient!.onDone()
-                    // A click, not a drag: select the shape under it (or nothing).
-                    if (!d.fresh) return
-                    const hit = document.elementsFromPoint(e.clientX, e.clientY).find((el) => (el as SVGElement).dataset?.pathId) as SVGElement | undefined
-                    props.onSelect(hit?.dataset.pathId ?? null, e.shiftKey ? 'toggle' : 'set')
-                  }}
-                  onPointerCancel={() => (gradientDrag.current = null)}
-                >
-                  {/* The whole canvas: a drag anywhere draws the gradient's line. */}
-                  <rect
-                    x={-1e5}
-                    y={-1e5}
-                    width={2e5}
-                    height={2e5}
-                    fill="transparent"
-                    style={{ cursor: 'crosshair', pointerEvents: 'all' }}
-                    onPointerDown={(e) => {
-                      const at = toSvg(e)
-                      if (!at || e.button !== 0) return
-                      e.currentTarget.setPointerCapture(e.pointerId)
-                      gradientDrag.current = { end: 'b', other: at, from: { x: e.clientX, y: e.clientY }, moved: false, fresh: true }
-                    }}
-                  />
-                  {props.gradient.line &&
-                    (() => {
-                      const { a, b } = props.gradient.line
-                      const grab = (end: 'a' | 'b') => (e: RPointerEvent<SVGCircleElement>) => {
-                        e.stopPropagation()
-                        e.currentTarget.setPointerCapture(e.pointerId)
-                        gradientDrag.current = { end, other: end === 'a' ? b : a, from: { x: e.clientX, y: e.clientY }, moved: false, fresh: false }
-                      }
-                      return (
-                        <g data-gradient-line={props.gradient.radial ? 'radial' : 'linear'}>
-                          {props.gradient.radial && <circle cx={a.x} cy={a.y} r={Math.hypot(b.x - a.x, b.y - a.y)} fill="none" stroke="rgb(0 0 0 / 0.6)" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" pointerEvents="none" />}
-                          <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="rgb(0 0 0 / 0.6)" strokeWidth={4} strokeLinecap="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />
-                          <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#ffffff" strokeWidth={2} strokeLinecap="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />
-                          {/* The start is hollow, the end solid: which way it runs at a glance. */}
-                          <circle cx={a.x} cy={a.y} r={7 * unit} fill="#ffffff" stroke="#16201c" strokeWidth={2} vectorEffect="non-scaling-stroke" style={{ cursor: 'move', pointerEvents: 'all' }} data-gradient-handle="a" onPointerDown={grab('a')} />
-                          <circle cx={b.x} cy={b.y} r={7 * unit} fill="#16201c" stroke="#ffffff" strokeWidth={2} vectorEffect="non-scaling-stroke" style={{ cursor: 'move', pointerEvents: 'all' }} data-gradient-handle="b" onPointerDown={grab('b')} />
-                        </g>
-                      )
-                    })()}
-                </g>
-              )}
+              {tool === 'gradient' && props.gradient && !props.picking && <GradientLayer gradient={props.gradient} unit={unit} toSvg={toSvg} onSelect={props.onSelect} />}
 
               {box && (
                 <g data-selection-box={props.selectedIds.length}>
@@ -720,35 +341,7 @@ export function Canvas(props: Props) {
 
               {tool === 'mirror' && props.axis && <AxisOverlay axis={props.axis} width={width} height={height} unit={unit} onGrab={(e) => startDrag(e, { kind: 'axis' })} />}
 
-              {/* The eyedropper and the Fill tool: over everything, so the click picks or fills instead of selecting. */}
-              {aiming && (
-                <rect
-                  width={width}
-                  height={height}
-                  fill="transparent"
-                  data-picker={props.picking ? '' : undefined}
-                  data-fill-target={props.picking ? undefined : ''}
-                  style={{ cursor: props.picking ? 'crosshair' : 'cell', outline: 'none' }}
-                  tabIndex={0}
-                  role="application"
-                  aria-label={props.picking ? 'Pick a color. Arrow keys move the crosshair, Enter picks the color under it.' : 'Fill. Arrow keys move the crosshair, Enter fills under it.'}
-                  onKeyDown={onAimKey}
-                  onFocus={() => {
-                    setCrossShown(true)
-                    setCross((c) => c ?? { x: width / 2, y: height / 2 })
-                  }}
-                  onBlur={() => setCrossShown(false)}
-                  onPointerDown={(e) => {
-                    // Left button (or a touch or pen) only: a right-click is for the menu, a middle-drag pans.
-                    if (e.button !== 0) return
-                    e.stopPropagation()
-                    e.preventDefault()
-                    const p = toSvg(e)
-                    if (p) (props.picking ? props.onPick : props.onFill)(p)
-                  }}
-                />
-              )}
-              {aiming && crossShown && cross && <Crosshair at={cross} unit={unit} />}
+              {aiming && <AimLayer picking={!!props.picking} width={width} height={height} unit={unit} toSvg={toSvg} onPick={props.onPick} onFill={props.onFill} />}
               {(tool === 'pen' || tool === 'shape' || tool === 'erase' || tool === 'knife') && !props.picking && props.draw && (
                 <DrawLayer tool={tool} width={width} height={height} unit={unit} toSvg={toSvg} {...props.draw} />
               )}

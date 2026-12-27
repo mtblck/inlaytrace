@@ -6,28 +6,19 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { settingsFor, type PresetId, type Settings } from '../engine/presets'
-import { manyColored, type Source } from '../lib/image'
-import { statsOf } from '../lib/svg'
 import { buildSvg, docFromTrace, docOf, inksOf, isLineTrace, strokeCount, visiblePaths } from '../lib/doc'
 import { centreAxis, type Axis } from '../lib/mirror'
-import { SNAP_DEFAULT, type SnapSettings } from '../lib/snap'
 import type { CleanupOp } from '../lib/cleanup'
 import { loadPaper } from '../lib/paper'
-import { usePersisted } from '../lib/persisted'
-import type { Guide as RulerGuide } from '../lib/rulers'
-import type { Zoom } from '../lib/zoom'
 import { sampleNamed } from '../lib/sample'
 import { track } from '../lib/track'
-import type { Overlays, Tool, ViewMode } from '../components/Canvas'
+import type { Tool } from '../components/Canvas'
 import { CLEAN_TOOLS, EDIT_TOOLS, useWide, type ViewTool, type WorkMode } from '../components/Workspace'
-import type { RulerUnit } from '../components/Studio'
 import type { ExportSize } from '../lib/exportSize'
-import { kindOf, lookFor, openingSettings, withLook } from '../lib/guide'
-import { useTraceLine } from '../lib/traceLines'
-import { STAGE } from '../components/Controls'
+import { kindOf, lookFor, openingSettings } from '../lib/guide'
 import { save } from '../lib/save'
 import { useTheme } from '../lib/theme'
-import { useOptimized, usePipeline, useSticker } from './pipeline'
+import { usePipeline, useSticker } from './pipeline'
 import { useGradientEdits } from './editing/useGradientEdits'
 import { usePaperTools } from './editing/usePaperTools'
 import { useSelection } from './editing/useSelection'
@@ -42,9 +33,12 @@ import { useDragOver } from './useDragOver'
 import { useEntry } from './useEntry'
 import { useEyedropper, usePicking } from './useEyedropper'
 import { useOpening } from './useOpening'
+import { usePanels } from './usePanels'
+import { useTraceSettings } from './useTraceSettings'
+import { useStatus } from './useStatus'
+import { useGuidesFollow, useView } from './useView'
 
-/** The parts of Trace's panel a phone shows one at a time (the dock's buttons). */
-export type PhoneView = 'image' | 'type' | 'tune' | 'export'
+export type { PhoneView } from './usePanels'
 
 const NO_CLEANUP: CleanupOp[] = []
 
@@ -53,9 +47,6 @@ const keysOf = <T extends object, K extends keyof T>(o: T, keys: K[]) => Object.
 
 /** Logo's defaults, keeping your own colours: they're about what you can print, not this image. */
 const keepOwnColors = (s: Settings): Settings => ({ ...settingsFor('logo'), ownColors: s.ownColors, useOwnColors: s.useOwnColors })
-const ROWS_KEY = 'inlay:rail-rows'
-/** The row each of Trace's dock views opens on a phone. */
-const PHONE_ROW: Record<PhoneView, string> = { image: 'prepare', type: 'type', tune: 'adjust', export: 'export' }
 
 export function useWorkspace() {
   const sizeSearch = useSizeSearch()
@@ -75,64 +66,21 @@ export function useWorkspace() {
   /** Bumped when a colour picker closes, so the next sweep is its own undo step. */
   const recolorSeq = useRef(0)
   const backgroundSeq = useRef(0)
-  /**
-   * A new image opens on Split, for comparing. The first time you start editing
-   * it (Edit mode, or selecting a shape) the view switches to Vector, so the
-   * original is out of the way. Once per image, and never over a view you
-   * picked yourself.
-   */
-  const viewChosen = useRef(false)
-  const startEditing = useCallback(() => {
-    if (viewChosen.current) return
-    viewChosen.current = true
-    setMode('vector')
-  }, [])
+  const view = useView()
+  const { setMode, setZoom, viewChosen, startEditing, rulerPref, setGuides } = view
   const [tool, setTool] = useState<Tool>('select')
   const entry = useEntry()
   const { editEntry, editFirst, consumeEditEntry, useCase, guideOpen, setGuideOpen } = entry
   /** The workspace's mode (components/Workspace.tsx): Trace sets up the trace, Edit fixes its shapes. */
   const [workMode, setWorkMode] = useState<WorkMode>('trace')
-  /** The rail's open row in each mode (components/Rows.tsx), kept in this browser. */
-  const [openRows, setOpenRows] = usePersisted<Record<WorkMode, string | null>>(ROWS_KEY, { trace: 'type', clean: 'tool', edit: 'tool', sticker: 'sticker' })
-  /** A wide screen's panel, which opens over the canvas from the icon rail at the right (components/Studio.tsx); kept in this browser. */
-  const [panel, setPanel] = usePersisted('inlay:panel', { open: true })
-  const [exportOpen, setExportOpen] = useState(false)
   /** The tool in hand where the mode has none of its own (Trace, Sticker & Cut): move around, zoom, or pick a color from the image. */
   const [viewTool, setViewTool] = useState<ViewTool>('move')
-  const openRow = (mode: WorkMode, id: string | null) => setOpenRows((r) => (r[mode] === id ? r : { ...r, [mode]: id }))
-  /** Which part of Trace's panel a phone shows, picked in the dock. */
-  const [phoneView, setPhoneView] = useState<PhoneView>('type')
-  /** A line under the canvas on a phone, after a dock button that needs something first. */
-  const [dockNote, setDockNote] = useState<string | null>(null)
-  const aside = useRef<HTMLElement>(null)
-  /** The canvas's column, which a phone's panel grip resizes while it drags. */
-  const canvasColumn = useRef<HTMLDivElement>(null)
-  /** A phone's options panel is tucked away under the canvas, its grip and the row under it still showing (components/PanelHandle.tsx). */
-  const [panelDown, setPanelDown] = useState(false)
-  // The note goes after a while, or once there is a selection or another mode (below).
-  useEffect(() => {
-    if (!dockNote) return
-    const t = setTimeout(() => setDockNote(null), 5000)
-    return () => clearTimeout(t)
-  }, [dockNote])
-  const [shortcutsOpen, setShortcutsOpen] = useState(false)
-  /** Opened once, the shortcuts stay on the page: closing the dialog itself is what gives focus back. */
-  const [shortcutsSeen, setShortcutsSeen] = useState(false)
-  if (shortcutsOpen && !shortcutsSeen) setShortcutsSeen(true)
+  const panels = usePanels(workMode)
+  const { openRows, setOpenRows, openRow, panel, setPanel, setDockNote, setPanelDown } = panels
   const [picking, setPicking] = usePicking()
   const [axis, setAxis] = useState<Axis | null>(null)
   /** Whether the user has moved the axis since this image opened; until then a detected one replaces it. */
   const axisTouched = useRef(false)
-  const [overlays, setOverlays] = usePersisted<Overlays>('img-to-svg:overlays', { // key predates the rename; kept so settings survive
-    paths: false,
-    pathColor: '#c4451f',
-    nodes: false,
-    nodeColor: '#2f6fd6',
-  })
-  const [mode, setMode] = useState<ViewMode>('split')
-  /** Screen px per original px, or null to fit; see lib/zoom. */
-  const [zoom, setZoom] = useState<Zoom>(null)
-  const [fitScale, setFitScale] = useState(1)
   const [dragOver, setDragOver] = useDragOver()
   /**
    * The export width and unit, or null for the drawing's own size. The height
@@ -192,11 +140,8 @@ export function useWorkspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when an image opens, not on each new one
   }, [!!source])
   // A new image starts with the panel out.
-  useEffect(() => setPanelDown(false), [source?.name])
-  /** Rulers on the canvas (remembered in this browser), and the guides dragged out of them (for the open image only). */
-  const [rulerPref, setRulerPref] = usePersisted<{ on: boolean; guides: boolean; unit: RulerUnit }>('inlay:rulers', { on: false, guides: true, unit: 'px' })
-  const [guides, setGuides] = useState<RulerGuide[]>([])
-  useEffect(() => setGuides([]), [source?.url])
+  useEffect(() => setPanelDown(false), [source?.name, setPanelDown])
+  useEffect(() => setGuides([]), [source?.url, setGuides])
   /** Undo or redo. A node selection is indices into a shape whose nodes may change, so it is cleared. */
   const historyStep = (dir: 'undo' | 'redo') => {
     session.step(dir)
@@ -257,21 +202,7 @@ export function useWorkspace() {
   const traced = useMemo(() => (trace ? docFromTrace(trace) : null), [trace])
   const doc = traced ? docOf(edits, traced) : null
   const shown = useMemo(() => (doc ? visiblePaths(doc, edits.inks) : []), [doc, edits.inks])
-  // Guides are in the drawing's units: a retrace of the same image at another scale (Fine detail's 2x) keeps
-  // them on the same spot of the drawing; a new image to trace (a crop or a rotation in Clean up) clears them.
-  const guideFrame = useRef<{ w: number; h: number; ow: number; oh: number } | null>(null)
-  const frameW = base?.originalWidth ?? 0
-  const frameH = base?.originalHeight ?? 0
-  useEffect(() => {
-    if (!doc || !frameW || !frameH) return
-    const was = guideFrame.current
-    guideFrame.current = { w: doc.width, h: doc.height, ow: frameW, oh: frameH }
-    if (!was || (was.w === doc.width && was.h === doc.height && was.ow === frameW && was.oh === frameH)) return
-    if (was.ow !== frameW || was.oh !== frameH) return setGuides([])
-    const kx = doc.width / was.w
-    const ky = doc.height / was.h
-    setGuides((gs) => gs.map((g) => ({ ...g, at: Math.round(g.at * (g.axis === 'x' ? kx : ky) * 10) / 10 })))
-  }, [doc?.width, doc?.height, frameW, frameH]) // eslint-disable-line react-hooks/exhaustive-deps
+  useGuidesFollow(setGuides, doc, base?.originalWidth ?? 0, base?.originalHeight ?? 0)
   /** The size every export uses, for the drawing itself (a sticker's page grows round it). */
   const size: ExportSize = useMemo(
     () => (exportSize && doc ? { ...exportSize, height: (exportSize.width * doc.height) / doc.width } : { width: doc?.width ?? 0, height: doc?.height ?? 0, unit: 'px' }),
@@ -306,7 +237,7 @@ export function useWorkspace() {
   }, [startEditing])
   const selection = useSelection({ doc, shown, edits, tool, onEdit: enterEdit })
   const { selectionBox, selectedIds, setSelectedIds, setSelectedNodes,  } = selection
-  useEffect(() => setDockNote(null), [selectedIds, workMode])
+  useEffect(() => setDockNote(null), [selectedIds, workMode, setDockNote])
   const shapes = useShapeEdits({ doc, traced, edits, commit, tool, selection })
   const { editInks, editDoc,  } = shapes
   const gradients = useGradientEdits(edits, selection, editDoc)
@@ -323,8 +254,6 @@ export function useWorkspace() {
     [startEditing, setSelectedIds, setSelectedNodes],
   )
 
-  /** Snapping (#213), remembered on this device. */
-  const [snapping, setSnapping] = usePersisted<SnapSettings>('inlay:snap', SNAP_DEFAULT)
   const moveAxis = (a: Axis) => {
     axisTouched.current = true
     setAxis(a)
@@ -386,25 +315,7 @@ export function useWorkspace() {
   useEffect(() => {
     if (viewTool === 'pick' && (!viewMode || picking?.target !== DRAW_COLOUR)) setViewTool('move')
   }, [viewTool, viewMode, picking])
-  const { fresh, once: optimizedOnce } = useOptimized(client, svg, trace)
-  const traceLine = useTraceLine(status.kind === 'tracing', pipeline.stage)
-  /** What the canvas is waiting on, if anything. Optimising counts once per trace, not after every edit. */
-  const busy = prep.status
-    ? STAGE[prep.status.stage]
-    : status.kind === 'tracing'
-      ? 'Tracing'
-      : (status.kind === 'done' || status.kind === 'opened') && !fresh && !optimizedOnce
-        ? 'Optimizing'
-        : null
-  /** What an image's first trace is waiting on, while there is nothing traced to show; null once there is, or it failed. */
-  const firstTrace = source && !trace && status.kind !== 'error' ? (prep.status ? STAGE[prep.status.stage] : 'Tracing') : null
-  // Numbers come only from the optimised file. While a drag or a sweep keeps
-  // changing the SVG, the last optimised numbers stay up rather than measuring
-  // every intermediate state (20 ms a move on a busy trace).
-  const freshStats = useMemo(() => (fresh ? statsOf(fresh) : null), [fresh])
-  const [keptStats, setKeptStats] = useState<{ source: Source; stats: NonNullable<typeof freshStats> } | null>(null)
-  if (freshStats && source && keptStats?.stats !== freshStats) setKeptStats({ source, stats: freshStats })
-  const stats = freshStats ?? (keptStats?.source === source ? keptStats.stats : null)
+  const { fresh, traceLine, busy, firstTrace, stats } = useStatus(pipeline, svg, source)
 
   // ---- The guided trace ----------------------------------------------------------
   // An SVG opens straight into Edit, and several images into the batch: neither is the guide's.
@@ -425,31 +336,6 @@ export function useWorkspace() {
   }
   /** Stacked shapes run on under one another, and a cut file has every outline whole, the hidden stretches too. */
   const cutOverlaps = !source?.svg && (pipeline.tracedWith ?? settings).shapes === 'stacked'
-  /**
-   * Trace settings re-trace, which replaces detached shapes. Ask first; on
-   * confirm, re-attaching is itself an undoable edit, so Undo brings the
-   * edited shapes back.
-   */
-  const changeSettings = (next: Settings) =>
-    guard('Changing a trace setting re-traces the image and replaces your shape edits. Undo brings them back.', 'Discard edits and re-trace', () => {
-      if (detached) {
-        commit((e) => ({ ...e, doc: null }))
-        selection.clear()
-      }
-      setSettings(next)
-      setPicking(null)
-      // A size search (or its result) was for the settings before this change.
-      cancelSize()
-    })
-
-  /** Search for settings that fit the SVG under `kb`: of the image as traced, the prepared copy when an AI step is on. */
-  const findSize = (kb: number) => traceSource && void sizeSearch.find(kb, settings, traceSource, traceText)
-  const applySize = () => {
-    if (!sizeSearch.run?.result) return
-    // Only what the search changes, on top of the settings as they are now.
-    const { colors, speckle, smoothing } = sizeSearch.run.result.best.settings
-    changeSettings({ ...settings, colors, speckle, smoothing })
-  }
 
   /** An opened SVG, traced as an image instead (the drawing of it), after asking if shapes are edited. */
   const traceInstead = () =>
@@ -460,56 +346,17 @@ export function useWorkspace() {
       setWorkMode('trace')
     })
 
-  /**
-   * Fold one traced colour into another. It's a trace setting, so it re-traces
-   * (asking first if shapes are edited), and the shared edge disappears; Unmerge
-   * in the colour list takes it back.
-   */
-  const mergeInk = (from: string, into: string) => changeSettings({ ...settings, merge: { ...settings.merge, [from]: into } })
-  const unmergeInk = (from: string) => {
-    const merge = { ...settings.merge }
-    delete merge[from]
-    changeSettings({ ...settings, merge })
-  }
+
+  const traceSettings = useTraceSettings({ settings, setSettings, source, traceSource, traceText, sizeSearch, guard, detached, commit, clearSelection: () => selection.clear(), setPicking, presetPicked, setPresetPicked, ownLook, setGuessed })
+  const { changeSettings } = traceSettings
 
   const eyedropper = useEyedropper({ session, doc, inks, image: traceSource ?? base ?? source, picking, setPicking, keep: viewPicking, settingsRef, changeSettings, setFillColour, editInks })
 
-  const many = useMemo(() => (source ? manyColored(source) : null), [source])
-  // Only for an image that opened in a look you had picked for another: a photo is pointed to Poster from any other look, a drawing in many colors to Illustration from Logo.
-  const suggest = presetPicked ? null : many === 'photo' && settings.preset !== 'photo' ? ('photo' as const) : many === 'drawing' && settings.preset === 'logo' ? ('illustration' as const) : null
-
-  /** `extra`: settings to set with it, over what a preset keeps (the guided trace's defaults). */
-  const choosePreset = (id: PresetId, extra: Partial<Settings> = {}) => {
-    setPresetPicked(true)
-    changeSettings({ ...withLook(settings, id, source ? kindOf(source) : null), ...extra })
-  }
-  /** A look you picked yourself, in the panel or the guide, rather than the app's guess. */
-  const pickLook = (id: PresetId, extra?: Partial<Settings>) => {
-    ownLook.current = !!source && !source.svg && id !== lookFor(source)
-    setGuessed(null)
-    choosePreset(id, extra)
-  }
 
   const { theme, toggle } = useTheme()
 
   /** A phone with a trace open: the layout fits the screen, with the canvas above, the panel scrolling below it and the dock at the foot (on a short screen the page scrolls instead: index.css `short`). */
   const docked = !!(source && trace)
-  const showPhone = (v: PhoneView) => {
-    setPhoneView(v)
-    openRow('trace', PHONE_ROW[v])
-    setPanelDown(false)
-    aside.current?.scrollTo({ top: 0 })
-    // On a short screen the page scrolls, not the panel: bring the panel's top back under the header.
-    if (aside.current && aside.current.getBoundingClientRect().top < 56) aside.current.scrollIntoView({ block: 'start' })
-  }
-  /** Scroll the panel on a phone to a part of it, for the dock's Combine and Levels. */
-  const reveal = (selector: string) => {
-    setPanelDown(false)
-    // Open the row that holds it first, so there is something to scroll to.
-    const row = aside.current?.querySelector(selector)?.closest<HTMLElement>('[data-row]')?.dataset.row
-    if (row) openRow(workMode, row)
-    requestAnimationFrame(() => aside.current?.querySelector(selector)?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
-  }
   const editTools = EDIT_TOOLS(lineCount, lineTrace)
   const cleanTools = CLEAN_TOOLS(settings.removeBackground)
   /** Rulers and guides: at the far right of the mode bar on a wide screen, beside the views on a phone. Not in Clean up, which has a canvas of its own. */
@@ -534,15 +381,15 @@ export function useWorkspace() {
     ...gradients,
     ...paper,
     ...eyedropper,
-    sizeSearch, cancelSize, recolorSeq, backgroundSeq, viewChosen, startEditing, openRow, aside, canvasColumn, fileInput, session, historyStep, cleanup,
+    ...panels,
+    ...view,
+    ...traceSettings,
+    sizeSearch, cancelSize, recolorSeq, backgroundSeq, fileInput, session, historyStep, cleanup,
     tracedCleanup, pipeline, startOver, detached, chooseOutside, open, openSample, sampleOpen, cleanable, cleanupPending, traced, doc, shown, size,
     stickerSettings, artIds, svg, stickerInks, inks, strokes, lineCount, lineTrace, selection, shapes, enterNodes, moveAxis, fixInImage, chooseMode, chooseTool,
-    wide, viewMode, viewPicking, chooseViewTool, traceLine, busy, firstTrace, stats, plainSvg, exports, downloadCleanPng, cutOverlaps, changeSettings,
-    findSize, applySize, traceInstead, mergeInk, unmergeInk, suggest, choosePreset, pickLook, docked, showPhone, reveal, editTools, cleanTools,
-    rulersOn, studio, modes, panelShown, pickPanel, batch, setBatch, settings, presetPicked, guessed, tool, setTool, workMode, setWorkMode, openRows,
-    panel, setPanel, exportOpen, setExportOpen, viewTool, phoneView, dockNote, setDockNote, panelDown, setPanelDown, shortcutsOpen, shortcutsSeen, setShortcutsOpen,
-    picking, setPicking, axis, pending, setPending, overlays, setOverlays, mode, setMode, zoom, setZoom, fitScale, setFitScale, dragOver, setDragOver,
-    exportSize, setExportSize, rulerPref, setRulerPref, guides, setGuides, snapping, setSnapping, source, edits, commit, fileBase, base, trace,
+    wide, viewMode, viewPicking, chooseViewTool, traceLine, busy, firstTrace, stats, plainSvg, exports, downloadCleanPng, cutOverlaps, traceInstead, docked, editTools, cleanTools,
+    rulersOn, studio, modes, panelShown, pickPanel, batch, setBatch, settings, presetPicked, guessed, tool, setTool, workMode, setWorkMode, viewTool, picking, setPicking, axis, pending, setPending, dragOver, setDragOver,
+    exportSize, setExportSize, source, edits, commit, fileBase, base, trace,
     traceSource, status, prep, sticker, side, stickerBusy, stickerError, fresh, theme, toggle,
   }
 }
