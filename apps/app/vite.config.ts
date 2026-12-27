@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join, relative } from 'node:path'
 import type { Plugin } from 'vite'
@@ -51,7 +51,7 @@ function serviceWorker(): Plugin {
       }
       walk(outDir)
       // The license notices are read, not run: left out of both caches (the worker-licenses plugin may still be writing one).
-      for (const f of ['third-party-licenses.md', 'fonts-license.txt']) if (files.includes(f)) files.splice(files.indexOf(f), 1)
+      for (const f of ['third-party-licenses.txt', 'fonts-license.txt']) if (files.includes(f)) files.splice(files.indexOf(f), 1)
       const onUse = (f: string) => /\.(onnx|wasm)$/.test(f) || f.startsWith('models/') || (f.startsWith('samples/') && !f.endsWith('-thumb.webp'))
       const shell = files.filter((f) => f !== 'sw.js' && !onUse(f)).sort()
       const hash = createHash('sha256')
@@ -69,9 +69,44 @@ function serviceWorker(): Plugin {
   }
 }
 
+/** Packages whose browser build already has their own dependencies compiled in, so Vite never sees those. */
+const PREBUILT = ['svgo']
+/** Copyright lines for packages that publish no license file (MIT and ISC ask for the notice itself). */
+const COPYRIGHT: Record<string, string> = { 'onnxruntime-web': 'Copyright (c) Microsoft Corporation.', boolbase: 'Copyright (c) Felix Boehm' }
+const ISC = `Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.`
+const MIT = `Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`
+
+/** The folder of package `name` as Node would find it from `from`: the nearest node_modules up the tree. */
+function packageDir(name: string, from: string): string | null {
+  for (let dir = from; ; dir = join(dir, '..')) {
+    const candidate = join(dir, 'node_modules', name)
+    if (existsSync(join(candidate, 'package.json'))) return candidate
+    if (join(dir, '..') === dir) return null
+  }
+}
+
+/** `dir`'s runtime dependencies, and theirs, as package folders. */
+function dependencyDirs(dir: string, into: Set<string>) {
+  const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
+  for (const name of Object.keys(pkg.dependencies ?? {})) {
+    const d = packageDir(name, dir)
+    if (d && !into.has(d)) {
+      into.add(d)
+      dependencyDirs(d, into)
+    }
+  }
+}
+
 /**
  * build.license lists the main build's packages only; the workers (tracer, ONNX Runtime,
- * Tesseract) are built apart. This notes the packages each worker bundles and adds the
+ * Tesseract) are built apart, and a prebuilt bundle (svgo's) hides what it contains. This
+ * notes the packages each worker bundles, and those inside PREBUILT ones, and adds the
  * ones missing to the same file, with their license text.
  */
 function workerLicenses(): { worker: () => Plugin; main: Plugin } {
@@ -95,14 +130,27 @@ function workerLicenses(): { worker: () => Plugin; main: Plugin } {
     configResolved(c) {
       outDir = c.build.outDir
     },
+    // The main build starts before its workers do: a fresh list for each build (--watch).
+    buildStart() {
+      dirs.clear()
+    },
     closeBundle() {
-      const file = join(outDir, 'third-party-licenses.md')
+      const file = join(outDir, 'third-party-licenses.txt')
       let md = readFileSync(file, 'utf8').trimEnd()
+      for (const name of PREBUILT) {
+        const dir = md.includes(`## ${name} - `) ? packageDir(name, here) : null
+        if (dir) dependencyDirs(dir, dirs)
+      }
       for (const dir of [...dirs].sort()) {
         const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
         if (md.includes(`## ${pkg.name} - `)) continue
         const text = readdirSync(dir).find((f) => /^(licen[cs]e|copying)(\.|$)/i.test(f))
-        md += `\n\n## ${pkg.name} - ${pkg.version} (${pkg.license ?? 'see below'})\n\n${text ? readFileSync(join(dir, text), 'utf8').trim() : `No license file in the package; it is published as ${pkg.license}.`}`
+        const notice = text
+          ? readFileSync(join(dir, text), 'utf8').trim()
+          : COPYRIGHT[pkg.name] && (pkg.license === 'MIT' || pkg.license === 'ISC')
+            ? `${COPYRIGHT[pkg.name]}\n\n${pkg.license === 'MIT' ? MIT : ISC}`
+            : `No license file in the package; it is published as ${pkg.license}.`
+        md += `\n\n## ${pkg.name} - ${pkg.version} (${pkg.license ?? 'see below'})\n\n${notice}`
       }
       writeFileSync(file, md + '\n')
     },
@@ -150,7 +198,7 @@ export default defineConfig({
     // on demand (components/onDemand.tsx). SVGO, the largest of those, is only fetched to export or optimize.
     chunkSizeWarningLimit: 600,
     // The bundled packages' license notices (MIT, BSD and the like ask for them), served beside the app; its fonts' are in public/fonts-license.txt.
-    license: { fileName: 'third-party-licenses.md' },
+    license: { fileName: 'third-party-licenses.txt' },
     rolldownOptions: { input: { main: `${here}index.html` } },
   },
   preview: { headers: productionHeaders },
