@@ -34,7 +34,7 @@ export type TracedPath = { d: string; fill: string; stroke?: number; transform?:
 export type Trace = { width: number; height: number; paths: TracedPath[]; groups?: Record<string, { name?: string; parent?: string; layer?: true }> }
 
 const HEX = /^#[0-9a-f]{6}$/
-const PATH_DATA = /^[\d\s,.eE+\-MmLlHhVvCcSsQqTtAaZz]*$/
+export const PATH_DATA = /^[\d\s,.eE+\-MmLlHhVvCcSsQqTtAaZz]*$/
 const TRANSFORM = /^[\w\s(),.+\-]*$/
 
 export function parseTrace(raw: string): Trace {

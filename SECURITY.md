@@ -14,13 +14,18 @@ it) and, once the package is published, in a new `inlaytrace` release.
 
 ## What's in scope
 
-Inlay runs entirely in the browser: images are never uploaded and there is no
-server-side code. The things worth reporting are:
+Inlay traces entirely in the browser: images are never uploaded. The only
+server-side code is the shelved HD mode's API (`server/api.ts`, behind `/api/`),
+which answers 410 to everything except a keepalive and the Paddle webhook while
+HD is off. The things worth reporting are:
 
-- **Markup injection.** The app draws the traced SVG inline. Path data, colours
-  and transforms are validated before they become markup; a way to get script
-  or arbitrary markup through an image, a saved session or a pasted value is a
+- **Markup injection.** The app draws the traced SVG inline. Path data, colors
+  and transforms are validated before they become markup, and so is each shape
+  of a saved session when it is restored; a way to get script or arbitrary
+  markup through an image, an opened SVG, a saved session or a pasted value is a
   vulnerability.
+- **The API.** A way past the 410 gate, a webhook accepted without a valid
+  signature, or any way to read or change the HD beta's account data.
 - **The content security policy.** `vercel.json` sets a strict policy for the
   app and for the site. A bypass, or a page that works only because the policy
   is looser than it says, is in scope.
