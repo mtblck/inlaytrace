@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { addOp, BRUSH_MAX, BRUSH_MIN } from '../lib/cleanup'
 import type { CleanTool } from '../components/CleanUp'
 import { allRefs } from '../lib/transform'
+import { isSingleKey, singleKeysOn } from '../lib/singleKeys'
 import type { Workspace } from './useWorkspace'
 
 /** Clean up's tool keys. */
@@ -98,6 +99,9 @@ export function useKeyboard(w: Workspace) {
         startEditing()
       }
     } else if (mod || e.altKey) {
+      return
+    } else if (isSingleKey(e.key) && !singleKeysOn()) {
+      // One-letter shortcuts are turned off in the shortcuts panel.
       return
     } else if (workMode === 'clean') {
       // Clean up's own keys; Edit's tool keys don't reach past it, so leaving always goes through the mode switch.

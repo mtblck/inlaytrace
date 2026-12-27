@@ -215,7 +215,9 @@ export function StickerPanel({ sticker, onChange, inks, marginLabel, busy, error
               </label>
             </div>
           )}
-          {busy && <p className="num" aria-live="polite">Making the backing…</p>}
+          <p className="num empty:hidden" aria-live="polite">
+            {busy ? 'Making the backing…' : ''}
+          </p>
           {error && (
             <p role="alert" className="text-[12.5px] text-mark">
               Couldn’t make the backing: {error}

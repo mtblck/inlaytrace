@@ -10,6 +10,7 @@ import { smoothingOn, toTraceOptions, type PresetId, type Settings } from '../en
 import { chosenEdge, FINE_BY_DEFAULT, chosenInk, chosenSpeck, COLOUR_RANGE, edgeChoices, INK_CHOICES, kindOf, lookFor, lookOf, LOOKS, MORE_LOOKS, presetNameOf, previewSettings, speckChoices, type Choice } from '../lib/guide'
 import { pixelsOf, type Source } from '../lib/image'
 import { useTraceLine } from '../lib/traceLines'
+import { rescueFocus, stageRegion } from '../lib/focus'
 import type { TraceStage } from 'inlaytrace'
 import { MARGINS, STICKER_DEFAULTS, type StickerSettings } from '../lib/sticker'
 import { formatBytes } from '../lib/svg'
@@ -103,8 +104,21 @@ export function Guide(props: Props) {
   const [step, setStep] = useState<GuideStep>(source ? 'look' : 'image')
   useEffect(() => {
     const d = ref.current
+    // What had focus before the guide: it gets it back when the guide closes (an unmounted dialog doesn't return it).
+    const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
     if (d && !d.open) d.showModal()
+    return () => {
+      requestAnimationFrame(() => rescueFocus(opener?.isConnected ? opener : stageRegion()))
+    }
   }, [])
+  // A step's button (Next, a sample card) is gone once the step changes: its heading takes focus, not the page.
+  useEffect(() => {
+    const body = ref.current?.querySelector<HTMLElement>('[data-guide-body]')
+    const target = body?.querySelector<HTMLElement>('h3') ?? body
+    if (!target) return
+    if (!target.hasAttribute('tabindex')) target.tabIndex = -1
+    rescueFocus(target)
+  }, [step])
   // A new image moves on to choosing a look, and only an image opened here
   // gets the best guess: one opened before has settings you may have tuned.
   const seen = useRef(source)

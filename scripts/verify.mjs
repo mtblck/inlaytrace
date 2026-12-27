@@ -117,7 +117,7 @@ const closeExport = async (page) => {
 /** Pick a mode in the header's Mode dropdown (a wide screen). */
 async function setMode(page, name) {
   const menu = page.locator('[data-pick="Mode"]')
-  if ((await menu.locator('> button').getAttribute('aria-label')) === `Mode: ${name}`) return
+  if ((await menu.locator('> button').getAttribute('aria-label')) === `Mode ${name}`) return
   await menu.locator('> button').click()
   await menu.getByRole('menuitemradio', { name, exact: true }).click()
 }
