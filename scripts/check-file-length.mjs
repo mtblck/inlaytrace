@@ -13,7 +13,6 @@ import { fileURLToPath } from 'node:url'
 
 const LIMIT = 800
 const LONGER = {
-  'apps/app/src/components/Guide.tsx': 950,
   'apps/app/src/lib/svgImport.ts': 850,
   'apps/site/src/styles/landing.css': 850,
   'apps/site/src/styles/mat.css': 1600,
