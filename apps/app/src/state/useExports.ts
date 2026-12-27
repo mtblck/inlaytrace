@@ -21,7 +21,10 @@ export function useExports(drawing: Drawing | null) {
 
   const drawn = !!drawing
   useEffect(() => {
-    if (drawn) void formats().catch(() => {}) // tried again at a click
+    if (!drawn) return
+    // Fetched ahead, so a click still works if the connection drops; tried again at a click.
+    void formats().catch(() => {})
+    void offThread().catch(() => {})
   }, [drawn])
 
   /** Save an export of the whole page, counting it as a sticker too when it is one. */
