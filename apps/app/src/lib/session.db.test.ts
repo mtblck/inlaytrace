@@ -168,7 +168,20 @@ describe('one session per tab', () => {
     })
     const back = await on(old, (s) => s.loadSession())
     expect(back!.image.name).toBe('old.png')
-    expect(back!.copy).toBe(true)
+    expect(back!.copy).toBe(false) // moved into this tab's slot, not copied
+    expect(await on(await openTab(), (s) => s.loadSession())).toBeNull() // so a second tab doesn't bring it back too
+    expect((await on(await reload(old), (s) => s.loadSession()))!.image.name).toBe('old.png')
+  })
+
+  it('saves to the slot it restores from, even when a save comes first', async () => {
+    const a = await openTab()
+    await start(a, 'a.png')
+    closeTab(a)
+    const b = await openTab()
+    const restoring = on(b, (s) => s.loadSession())
+    await on(b, (s) => s.saveImage({ id: 'b', file: imageOf('b.png'), name: 'b.png' }))
+    await restoring
+    expect((await on(await reload(b), (s) => s.loadSession()))!.image.name).toBe('b.png')
   })
 
   it('Start over clears this tab and closed tabs, and leaves other open tabs alone', async () => {
