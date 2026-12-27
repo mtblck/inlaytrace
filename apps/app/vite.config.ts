@@ -50,6 +50,8 @@ function serviceWorker(): Plugin {
         }
       }
       walk(outDir)
+      // The license notices are read, not run: left out of both caches (the worker-licenses plugin may still be writing one).
+      for (const f of ['third-party-licenses.md', 'fonts-license.txt']) if (files.includes(f)) files.splice(files.indexOf(f), 1)
       const onUse = (f: string) => /\.(onnx|wasm)$/.test(f) || f.startsWith('models/') || (f.startsWith('samples/') && !f.endsWith('-thumb.webp'))
       const shell = files.filter((f) => f !== 'sw.js' && !onUse(f)).sort()
       const hash = createHash('sha256')
@@ -66,6 +68,48 @@ function serviceWorker(): Plugin {
     },
   }
 }
+
+/**
+ * build.license lists the main build's packages only; the workers (tracer, ONNX Runtime,
+ * Tesseract) are built apart. This notes the packages each worker bundles and adds the
+ * ones missing to the same file, with their license text.
+ */
+function workerLicenses(): { worker: () => Plugin; main: Plugin } {
+  const dirs = new Set<string>()
+  let outDir = ''
+  const worker = (): Plugin => ({
+    name: 'inlay-worker-licenses',
+    generateBundle(_, bundle) {
+      for (const c of Object.values(bundle)) {
+        if (c.type !== 'chunk') continue
+        for (const id of c.moduleIds) {
+          const m = /^(.*\/node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(id.replace(/\\/g, '/'))
+          if (m) dirs.add(m[1])
+        }
+      }
+    },
+  })
+  const main: Plugin = {
+    name: 'inlay-worker-licenses-write',
+    apply: 'build',
+    configResolved(c) {
+      outDir = c.build.outDir
+    },
+    closeBundle() {
+      const file = join(outDir, 'third-party-licenses.md')
+      let md = readFileSync(file, 'utf8').trimEnd()
+      for (const dir of [...dirs].sort()) {
+        const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
+        if (md.includes(`## ${pkg.name} - `)) continue
+        const text = readdirSync(dir).find((f) => /^(licen[cs]e|copying)(\.|$)/i.test(f))
+        md += `\n\n## ${pkg.name} - ${pkg.version} (${pkg.license ?? 'see below'})\n\n${text ? readFileSync(join(dir, text), 'utf8').trim() : `No license file in the package; it is published as ${pkg.license}.`}`
+      }
+      writeFileSync(file, md + '\n')
+    },
+  }
+  return { worker, main }
+}
+const licenses = workerLicenses()
 
 /**
  * /api/* (accounts, credits, HD) in `vite dev`, as the Vercel Functions serve it.
@@ -93,7 +137,7 @@ export default defineConfig({
   // Run from the repo root (npm scripts, vitest projects), so root is set explicitly.
   root: here,
   base: BASE,
-  plugins: [react(), tailwindcss(), serviceWorker(), api()],
+  plugins: [react(), tailwindcss(), licenses.main, serviceWorker(), api()],
   // In this repo the app uses the tracer's TypeScript source, so there's no
   // package build in the dev loop; npm users get the built dist/.
   resolve: { alias: [{ find: /^inlaytrace\/experimental$/, replacement: `${here}../../packages/inlay/src/experimental.ts` }, { find: /^inlaytrace$/, replacement: `${here}../../packages/inlay/src/index.ts` }] },
@@ -105,10 +149,12 @@ export default defineConfig({
     // Everything needed before an image is open is in the main script, under this; the rest loads
     // on demand (components/onDemand.tsx). SVGO, the largest of those, is only fetched to export or optimize.
     chunkSizeWarningLimit: 600,
+    // The bundled packages' license notices (MIT, BSD and the like ask for them), served beside the app; its fonts' are in public/fonts-license.txt.
+    license: { fileName: 'third-party-licenses.md' },
     rolldownOptions: { input: { main: `${here}index.html` } },
   },
   preview: { headers: productionHeaders },
-  worker: { format: 'es' },
+  worker: { format: 'es', plugins: () => [licenses.worker()] },
   test: {
     environment: 'jsdom',
     // Some trace or match a whole picture: 3.4 s on a usual CI runner, over the default 5 on a slow one.

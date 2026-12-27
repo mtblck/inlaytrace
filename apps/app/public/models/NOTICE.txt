@@ -16,7 +16,7 @@ realesr-general-x4v3.onnx
 
 ocr/eng.traineddata.gz
   Tesseract's English LSTM model (tessdata_best, integer version), used to
-  read text for "Recognise text", run by Tesseract's WebAssembly build
+  read text for "Recognize text", run by Tesseract's WebAssembly build
   (tesseract.js-core). Ray Smith et al., https://github.com/tesseract-ocr.
   Model: https://github.com/tesseract-ocr/tessdata_best (Apache License 2.0),
   as packaged by @tesseract.js-data/eng (4.0.0_best_int), unchanged.

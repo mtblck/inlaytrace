@@ -1,5 +1,5 @@
 /**
- * Builds the fonts that "Recognise text" matches against (apps/app/public/models/fonts/):
+ * Builds the fonts that "Recognize text" matches against (apps/app/public/models/fonts/):
  * each family's static weights from Google Fonts, cut down to Latin and kerning, as WOFF,
  * plus index.json (what the AI worker loads) and LICENSES.txt.
  *
