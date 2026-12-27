@@ -49,7 +49,7 @@ export function SidePanel(w: Workspace) {
   return (
     <aside
       ref={aside}
-      className={`flex w-full shrink-0 flex-col border-rule lg:pb-0 ${studio ? 'lg:relative lg:w-12' : 'lg:w-[340px] lg:border-l'} ${docked ? (panelDown ? 'pb-(--dock-h) lg:flex-none lg:overflow-visible' : 'min-h-0 flex-1 overflow-y-auto pb-[calc(var(--dock-h)+24px)] lg:flex-none lg:overflow-visible') : ''}`}
+      className={`flex w-full shrink-0 flex-col border-rule lg:pb-0 ${studio ? 'lg:relative lg:w-12' : 'lg:w-[340px] lg:border-l'} ${docked ? (panelDown ? 'pb-(--dock-h) lg:flex-none lg:overflow-visible' : 'min-h-0 flex-1 overflow-y-auto pb-[calc(var(--dock-h)+24px)] short:flex-none short:overflow-visible lg:flex-none lg:overflow-visible') : ''}`}
       data-panel={docked && panelDown ? (workMode === 'clean' ? 'down' : 'gone') : undefined}
       data-phone-show={docked && workMode === 'trace' && !source?.svg ? phoneView : undefined}
     >

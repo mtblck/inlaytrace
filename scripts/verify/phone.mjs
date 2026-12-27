@@ -422,3 +422,21 @@ import { url } from './args.mjs'
   check(await pp.getByRole('group', { name: 'History' }).getByRole('button', { name: 'Undo' }).isDisabled(), 'the pinch’s first finger left no stroke behind')
   await pp.close()
 }
+
+// ---- A short window: a phone held sideways, or a laptop at 200% ------------------------------------------------
+{
+  const sw = await newPage({ width: 844, height: 390 }, 'light', { hasTouch: true, isMobile: true })
+  await sw.goto(url)
+  await trySample(sw)
+  await traced(sw)
+  // The page scrolls instead of squeezing the panel above the dock: its last setting can be brought into view.
+  await sw.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight))
+  const { panel, dock, top } = await sw.evaluate(() => {
+    const aside = document.querySelector('aside')
+    const dockEl = document.querySelector('nav[data-dock]')
+    const last = [...aside.querySelectorAll('button, input, select')].filter((e) => e.offsetParent).at(-1)
+    return { panel: Math.round(aside.getBoundingClientRect().height), dock: Math.round(innerHeight - (dockEl?.getBoundingClientRect().top ?? innerHeight)), top: Math.round(last.getBoundingClientRect().bottom) }
+  })
+  check(panel > 200 && top <= 390 - dock, `on a short screen the settings scroll into view above the dock (panel ${panel} px, last control ends at ${top} px)`)
+  await sw.close()
+}

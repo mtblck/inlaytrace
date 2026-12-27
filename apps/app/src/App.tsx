@@ -20,7 +20,7 @@ export default function App() {
 
   return (
     <div
-      className={`flex flex-col ${docked ? 'h-full' : 'min-h-full lg:h-full'}`}
+      className={`flex flex-col ${docked ? 'h-full short:h-auto short:min-h-full' : 'min-h-full lg:h-full'}`}
       onDragOver={(e) => {
         if ([...e.dataTransfer.types].includes('Files')) {
           e.preventDefault()
