@@ -4,6 +4,9 @@
  */
 import { inflateSync } from 'node:zlib'
 
+/** The most pixels a PNG may have here: 100 megapixels, far past what a trace uses. */
+export const MAX_PIXELS = 100_000_000
+
 export function isPng(b) {
   return b.length > 8 && b.readUInt32BE(0) === 0x89504e47 && b.readUInt32BE(4) === 0x0d0a1a0a
 }
@@ -42,9 +45,18 @@ export function decodePng(b) {
   if (interlace) throw Object.assign(new Error('interlaced PNGs need sharp'), { interlaced: true })
   const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[type]
   if (!channels) throw new Error(`unknown PNG colour type ${type}`)
+  if (width * height > MAX_PIXELS) throw new Error(`the PNG is ${width.toLocaleString('en-US')} × ${height.toLocaleString('en-US')}, over the ${MAX_PIXELS / 1e6} megapixels this reads`)
   const bpp = Math.max(1, (channels * depth) >> 3) // bytes per pixel, for filtering
   const stride = Math.ceil((width * channels * depth) / 8)
-  const raw = inflateSync(Buffer.concat(idat))
+  // Unpacked to the size the header gives and no further.
+  let raw
+  try {
+    raw = inflateSync(Buffer.concat(idat), { maxOutputLength: (stride + 1) * height })
+  } catch (e) {
+    // libpng only warns at this, so sharp, where it's installed, still reads the file.
+    if (e.code === 'ERR_BUFFER_TOO_LARGE') throw Object.assign(new Error('the PNG holds more data than its size says'), { tooLong: true })
+    throw e
+  }
   // Checked before anything is sized from the header, so a cut-off download or a lying header fails here.
   if (raw.length < (stride + 1) * height) throw new Error('the PNG is truncated')
   const rows = Buffer.alloc(stride * height)

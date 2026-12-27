@@ -30,8 +30,8 @@ export async function decodeImage(bytes, name) {
     if (isJpeg(bytes)) return decodeJpeg(bytes)
   } catch (e) {
     // The rare kinds the decoders here leave out.
-    if (!e.interlaced && !e.unsupported) throw e
-    return decodeWithSharp(bytes, `${name} is ${e.interlaced ? 'an interlaced PNG' : `a JPEG of a rare kind (${e.unsupported})`}`)
+    if (!e.interlaced && !e.unsupported && !e.tooLong) throw e
+    return decodeWithSharp(bytes, `${name} is ${e.interlaced ? 'an interlaced PNG' : e.tooLong ? 'a PNG with more data than its size says' : `a JPEG of a rare kind (${e.unsupported})`}`)
   }
   return decodeWithSharp(bytes, `${name} isn't a PNG or a JPEG`)
 }
