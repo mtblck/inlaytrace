@@ -35,20 +35,21 @@ const post = (message: FromWorker) => (self as unknown as Worker).postMessage(me
 // SVGO runs in the trace worker: the page passes each SVG on to it (lib/save.ts) and the answer back.
 // The page has already tried again, so an SVG it couldn't optimize fails the export at once.
 let nextSvg = 1
-const optimizing = new Map<number, (svg: string | null) => void>()
+const optimizing = new Map<number, { answer: (svg: string | null) => void }>()
 setOptimizer(
   (svg) =>
     new Promise((resolve, reject) => {
       const svgId = nextSvg++
-      optimizing.set(svgId, (out) => (out == null ? reject(new ExportError('Couldn’t finish the SVG. Try again.')) : resolve(out)))
+      optimizing.set(svgId, { answer: (out) => (out == null ? reject(new ExportError('Couldn’t finish the SVG. Try again.')) : resolve(out)) })
       post({ optimize: svg, svgId })
     }),
 )
 
 self.onmessage = async (e: MessageEvent<ToWorker>) => {
   if ('svgId' in e.data) {
-    optimizing.get(e.data.svgId)?.(e.data.svg)
+    const asked = optimizing.get(e.data.svgId)
     optimizing.delete(e.data.svgId)
+    asked?.answer(e.data.svg)
     return
   }
   const { id, kind, args } = e.data
