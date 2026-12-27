@@ -7,7 +7,7 @@
   "scripts": {
     "fonts": "node scripts/build-fonts.mjs",
     "dev": "vite -c apps/app/vite.config.ts",
-    "build": "npm run hosting:check && node scripts/changelog.mjs --check && npm run lint && npm run build -w packages/inlay && npm run site:build && vite build -c apps/app/vite.config.ts && node scripts/check-hosting.mjs --dist",
+    "build": "npm run hosting:check && node scripts/changelog.mjs --check && npm run lint && npm run build -w packages/inlay && npm run site:build && vite build -c apps/app/vite.config.ts && node scripts/check-hosting.mjs --dist && node scripts/check-budget.mjs",
     "preview": "node scripts/serve.mjs",
     "test": "vitest run",
     "coverage": "vitest run --coverage --coverage.reporter=lcov --coverage.reporter=json-summary --coverage.reporter=text-summary",

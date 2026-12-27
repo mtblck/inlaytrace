@@ -42,8 +42,10 @@ const PREP_SOURCE = `${APP}/assets/prep-(.*)`
 const problems = []
 
 if (config.outputDirectory !== 'dist') problems.push('outputDirectory must be "dist" (the site and the app both build into it).')
-if (!(config.rewrites ?? []).some((r) => r.source === `${APP}/(.*)` && r.destination === `${APP}/index.html`))
-  problems.push(`Missing the app's SPA fallback ${APP}/(.*) → ${APP}/index.html.`)
+/** Everything under the app but its built files: a missing script 404s instead of getting the page, cached for a year. */
+const FALLBACK_SOURCE = `${APP}/((?!assets/).*)`
+if (!(config.rewrites ?? []).some((r) => r.source === FALLBACK_SOURCE && r.destination === `${APP}/index.html`))
+  problems.push(`Missing the app's SPA fallback ${FALLBACK_SOURCE} → ${APP}/index.html.`)
 for (const key of ['cleanUrls', 'trailingSlash', 'routes']) if (key in config) problems.push(`"${key}" is set; it has been seen to stop rewrites applying.`)
 if ((config.redirects ?? []).some((r) => r.source === '/')) problems.push('"/" redirects somewhere; it is the landing page.')
 const redirectTo = (source) => (config.redirects ?? []).find((r) => r.source === source && r.permanent)?.destination
@@ -54,7 +56,7 @@ if (redirectTo(`${OLD}/(.*)`) !== `https://inlaytrace.com${APP}/$1` || redirectT
 const rewrites = config.rewrites ?? []
 const apiAt = rewrites.findIndex((r) => r.source === '/api/(.*)' && r.destination === '/api/server?__route=$1')
 if (apiAt < 0) problems.push('Missing the API rewrite /api/(.*) → /api/server?__route=$1.')
-else if (apiAt > rewrites.findIndex((r) => r.source === `${APP}/(.*)`)) problems.push("The API rewrite must come before the app's fallback.")
+else if (apiAt > rewrites.findIndex((r) => r.source === FALLBACK_SOURCE)) problems.push("The API rewrite must come before the app's fallback.")
 if (!config.functions?.['api/server.ts']) problems.push('vercel.json functions must configure api/server.ts (the API).')
 // HD jobs run in their own function, with time and memory for full-size images.
 const hdAt = rewrites.findIndex((r) => r.source === '/api/hd/(.*)' && r.destination === '/api/hd?__route=hd/$1')

@@ -78,7 +78,7 @@
       "destination": "/api/server?__route=$1"
     },
     {
-      "source": "/app/(.*)",
+      "source": "/app/((?!assets/).*)",
       "destination": "/app/index.html"
     }
   ],
