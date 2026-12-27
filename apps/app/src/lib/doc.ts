@@ -301,7 +301,6 @@ export function pathMarkup(p: { id?: string; d: string; fill: string; stroke?: n
   return p.gradient && p.id ? `<path d="${p.d}" fill="url(#${gradientId(p.id)}) ${p.fill}"${op}/>` : `<path d="${p.d}" fill="${p.fill}"${op}/>`
 }
 
-/** Whether a document draws strokes (centerline) rather than filled shapes. */
 /** How many paths are lines (strokes), not filled shapes. */
 export const strokeCount = (doc: Doc) => doc.paths.reduce((n, p) => n + (p.stroke ? 1 : 0), 0)
 /**
