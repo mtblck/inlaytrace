@@ -4,8 +4,19 @@
  */
 import { ExportError } from './exportSvg'
 import { setOptimizer } from './save'
-import { OFF_THREAD, type FromWorker, type ToWorker } from './exportsShared'
-import * as exports from './exports'
+import type { FromWorker, Kind, ToWorker } from './exportsShared'
+import { cutFile, dxfFile, epsFile, layersZip, objectsZip, pdfFile, swatchesFile } from './exports'
+
+/** What it makes, by name: a plain lookup, so a message can only ever pick one of these. */
+const makers = new Map<Kind, (...args: never[]) => unknown>([
+  ['pdfFile', pdfFile],
+  ['epsFile', epsFile],
+  ['dxfFile', dxfFile],
+  ['cutFile', cutFile],
+  ['swatchesFile', swatchesFile],
+  ['objectsZip', objectsZip],
+  ['layersZip', layersZip],
+])
 
 const post = (message: FromWorker) => (self as unknown as Worker).postMessage(message)
 
@@ -30,8 +41,8 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
   }
   const { id, kind, args } = e.data
   try {
-    if (!OFF_THREAD.includes(kind)) throw new Error(`not made here: ${kind}`)
-    const make = exports[kind] as (...a: unknown[]) => unknown
+    const make = makers.get(kind) as ((...a: unknown[]) => unknown) | undefined
+    if (!make) throw new Error(`not made here: ${kind}`)
     post({ id, file: (await make(...args)) as { blob: Blob; name: string } })
   } catch (error) {
     post({ id, error: error instanceof Error ? error.message : String(error), exportError: error instanceof ExportError })
