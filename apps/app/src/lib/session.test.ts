@@ -75,6 +75,18 @@ describe('restoring a saved session', () => {
     expect(e.background).toBeNull()
     expect(e.doc!.paths).toHaveLength(1)
   })
+
+  it('checks each saved shape the way a fresh trace is checked, since it goes into markup as it is', () => {
+    const shape = { id: 'p1', d: 'M0 0L1 1Z', fill: '#FF0000' }
+    const e = checkEdits({
+      doc: {
+        width: 10,
+        height: 10,
+        paths: [shape, { ...shape, id: 'p2', d: 'M0 0"/><script>alert(1)</script><path d="' }, { ...shape, id: 'p3', fill: 'red" onload="x' }, { ...shape, id: 'p"4' }],
+      },
+    })
+    expect(e.doc!.paths.map((p) => [p.id, p.fill])).toEqual([['p1', '#ff0000']])
+  })
 })
 
 describe('groups in a saved session', () => {

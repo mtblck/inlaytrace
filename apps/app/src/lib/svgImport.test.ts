@@ -97,6 +97,48 @@ describe('importing an SVG', () => {
   })
 })
 
+describe('shapes and paint, case by case', () => {
+  const box = (d: string) => {
+    const ns = nodes(d)
+    const xs = ns.map((n) => n.x)
+    const ys = ns.map((n) => n.y)
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+  }
+
+  it('rounds a rect’s corners, ry following rx, and never past half its side', () => {
+    const [round, capped] = importSvg(svg('<rect width="40" height="20" rx="5"/><rect x="50" width="10" height="10" rx="30"/>')).trace.paths
+    expect(round.d).toContain('C')
+    expect(box(round.d)).toEqual([0, 0, 40, 20])
+    // rx 30 on a 10 px square is capped at 5: the corners meet, the box stays.
+    expect(box(capped.d)).toEqual([50, 0, 60, 10])
+  })
+
+  it('closes a polygon, and leaves a stroked polyline open', () => {
+    const [polygon, polyline] = importSvg(svg('<polygon points="0,0 10,0 10,10"/><polyline points="20 0 30 0 30 10" fill="none" stroke="blue"/>')).trace.paths
+    expect(polygon.d.trim().endsWith('Z')).toBe(true)
+    expect(polyline.d).not.toMatch(/Z\s*$/i)
+    expect(box(polyline.d)).toEqual([20, 0, 30, 10])
+  })
+
+  it('reads relative h and v from the current point', () => {
+    const { trace } = importSvg(svg('<path d="M10 10h20v30h-20z"/>'))
+    expect(box(trace.paths[0].d)).toEqual([10, 10, 30, 40])
+  })
+
+  it('scales an arc whose radii are too small to reach its end, as SVG does', () => {
+    const d = arcsToCubics('M0 0A1 1 0 0 1 20 0')
+    const ns = nodes(d)
+    expect(ns.at(-1)).toMatchObject({ x: 20, y: 0 })
+    // A half circle of radius 10, not a straight line.
+    expect(Math.max(...ns.flatMap((n) => [n.y, n.in?.y ?? n.y, n.out?.y ?? n.y]).map(Math.abs))).toBeGreaterThan(5)
+  })
+
+  it('reads rgb() in numbers and percentages, short hex and names, and skips fill="none"', () => {
+    const { trace } = importSvg(svg('<rect width="1" height="1" fill="rgb(100%, 0%, 50%)"/><rect width="1" height="1" fill="#0f0"/><rect width="1" height="1" fill="navy"/><rect width="1" height="1" fill="none"/>'))
+    expect(trace.paths.map((p) => p.fill)).toEqual(['#ff0080', '#00ff00', '#000080'])
+  })
+})
+
 describe('arc details', () => {
   it('reads minified flags that run into a decimal ("01.5.5")', () => {
     expect(nodes(arcsToCubics('M0 0a5 5 0 01.5.5')).pop()).toMatchObject({ x: 0.5, y: 0.5 })

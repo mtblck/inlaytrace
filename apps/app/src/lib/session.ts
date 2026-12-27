@@ -12,7 +12,7 @@
  * windows, storage full, blocked site data); the app then works as before.
  */
 import { PRESETS, settingsFor, type Settings } from '../engine/presets'
-import { checkGradient, normalizeHex } from './svg'
+import { PATH_DATA, checkGradient, normalizeHex } from './svg'
 import { addColors } from './colors'
 import { checkGroups, cleanName, validOpacity, type Doc, type Edits } from './doc'
 import { checkCleanup } from './cleanup'
@@ -96,10 +96,12 @@ export async function saveImage(image: Omit<SavedImage, 'v'>) {
 }
 export const saveState = async (state: Omit<SavedState, 'v'>) => (await run('readwrite', (s) => s.put({ v: VERSION, ...state }, 'state'))).ok
 export const toStored = async ({ file, ...rest }: Omit<SavedImage, 'v'>): Promise<StoredImage> => ({ v: VERSION, ...rest, bytes: await file.arrayBuffer(), type: file.type })
+// By its tag, not instanceof: a structured clone can come back from another realm's ArrayBuffer (as in tests).
+const isBuffer = (x: unknown): x is ArrayBuffer => Object.prototype.toString.call(x) === '[object ArrayBuffer]'
 /** The stored image with its file again; null for anything that isn't one. */
 export function fromStored(x: unknown): SavedImage | null {
   if (!isObj(x) || x.v !== VERSION || typeof x.name !== 'string' || typeof x.id !== 'string') return null
-  const file = x.file instanceof Blob ? x.file : x.bytes instanceof ArrayBuffer ? new Blob([x.bytes], { type: typeof x.type === 'string' ? x.type : '' }) : null
+  const file = x.file instanceof Blob ? x.file : isBuffer(x.bytes) ? new Blob([x.bytes], { type: typeof x.type === 'string' ? x.type : '' }) : null
   return file && { v: VERSION, id: x.id, name: x.name, file, ...(x.outside === 'keep' || x.outside === 'delete' ? { outside: x.outside } : {}) }
 }
 /** Both records in one transaction, so there's never a moment with only one gone. */
@@ -162,6 +164,8 @@ export function checkSettings(x: unknown): Settings {
   return out
 }
 
+const PATH_ID = /^[\w-]{1,64}$/
+
 /** Saved edits with anything malformed dropped (it would become markup or file contents). */
 export function checkEdits(x: unknown): Edits {
   const empty: Edits = { inks: { recolor: {}, removed: [] }, doc: null, background: null }
@@ -174,13 +178,14 @@ export function checkEdits(x: unknown): Edits {
   const d = x.doc
   if (isObj(d) && typeof d.width === 'number' && typeof d.height === 'number' && Array.isArray(d.paths)) {
     const paths = d.paths
-      .filter((p): p is Doc['paths'][number] => isObj(p) && typeof p.id === 'string' && typeof p.d === 'string' && typeof p.fill === 'string')
+      // Checked as a fresh trace is (parseTrace), since they go into markup as they are.
+      .filter((p): p is Doc['paths'][number] => isObj(p) && typeof p.id === 'string' && PATH_ID.test(p.id) && typeof p.d === 'string' && PATH_DATA.test(p.d) && typeof p.fill === 'string' && !!normalizeHex(p.fill))
       .map(({ id, d, fill, stroke, group, gradient, opacity, name }) => {
         const g = gradient === undefined ? null : checkGradient(gradient)
         return {
           id,
           d,
-          fill,
+          fill: normalizeHex(fill) as string,
           ...(typeof stroke === 'number' && Number.isFinite(stroke) && stroke > 0 ? { stroke } : {}),
           ...(typeof group === 'string' && /^g\d+$/.test(group) ? { group } : {}),
           ...(g ? { gradient: g } : {}),
@@ -193,7 +198,7 @@ export function checkEdits(x: unknown): Edits {
   }
   const cleanup = checkCleanup(x.cleanup)
   // Path ids only, as the doc uses them.
-  const ids = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((i): i is string => typeof i === 'string' && /^[\w-]{1,64}$/.test(i)))] : [])
+  const ids = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((i): i is string => typeof i === 'string' && PATH_ID.test(i)))] : [])
   // Only shapes of the saved doc (they're kept with it, as setting one detaches it).
   const inDoc = new Set(doc?.paths.map((p) => p.id) ?? [])
   const hidden = ids(x.hidden).filter((i) => inDoc.has(i))
