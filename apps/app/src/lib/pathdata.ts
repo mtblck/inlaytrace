@@ -116,19 +116,3 @@ export function deleteNode(subs: Subpath[], ref: NodeRef): Subpath[] {
 }
 
 export const nodeCount = (subs: Subpath[]) => subs.reduce((n, s) => n + s.nodes.length, 0)
-
-/** Flat index ↔ ref, for stepping through nodes with the keyboard. */
-export function refAt(subs: Subpath[], flat: number): NodeRef | null {
-  let k = flat
-  for (let sub = 0; sub < subs.length; sub++) {
-    if (k < subs[sub].nodes.length) return { sub, index: k }
-    k -= subs[sub].nodes.length
-  }
-  return null
-}
-
-export function flatIndex(subs: Subpath[], ref: NodeRef): number {
-  let k = 0
-  for (let s = 0; s < ref.sub; s++) k += subs[s].nodes.length
-  return k + ref.index
-}
