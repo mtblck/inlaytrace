@@ -46,7 +46,7 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           plugin_marketplaces: https://github.com/mtblck/claude-marketplace.git
           plugins: |
-            pr-review@mtblck
+            proofmark@mtblck
             dependency-review@mtblck
             maintenance@mtblck
             repo-setup@mtblck

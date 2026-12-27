@@ -25,8 +25,8 @@ concurrency:
 
 jobs:
   review:
-    # Only PRs opened and pushed by Dependabot, or a manual run (the skill checks
-    # the PR author again and stops if it isn't Dependabot).
+    # Only PRs opened and pushed by Dependabot, or a manual run (the first step checks
+    # that the PR is Dependabot's, and the skill checks again).
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.user.login == 'dependabot[bot]' &&
@@ -48,7 +48,19 @@ jobs:
     steps:
       - if: env.HAS_TOKEN != 'true'
         run: echo "::notice::CLAUDE_CODE_OAUTH_TOKEN is not set as a Dependabot secret; skipping Dependabot review."
-      # Default branch first, so .claude/ (settings, hooks) comes from main, not the PR.
+      # Manual runs skip the check on the job above, so make it here, before any PR
+      # code is fetched: a failure stops every later step.
+      - if: env.HAS_TOKEN == 'true' && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          [[ $PR =~ ^[0-9]+$ ]] || { echo "::error::Give the PR number, digits only."; exit 1; }
+          from=$(gh api "repos/$REPO/pulls/$PR" --jq '"\(.head.repo.full_name) \(.user.login)"')
+          if [ "$from" != "$REPO dependabot[bot]" ]; then
+            echo "::error::PR $PR isn't a Dependabot PR from this repo, so it isn't reviewed here."; exit 1
+          fi
+      # Default branch first, so Claude's settings, hooks and instructions come from main, not the PR.
       - if: env.HAS_TOKEN == 'true'
         uses: actions/checkout@v7.0.1
         with:
@@ -56,26 +68,16 @@ jobs:
           fetch-depth: 0
       # Then the PR's files, to read. Nothing is installed or run from them.
       - if: env.HAS_TOKEN == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          # A manual run names any PR: never one from a fork, whose instructions
-          # would load with the review token.
-          head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.repo.full_name)
-          [ "$head" = "$GITHUB_REPOSITORY" ] || { echo "::error::PR $PR comes from $head, not this repo."; exit 1; }
-          # The skill checks the author again; a manual run on anyone else's PR stops here too.
-          [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .user.login)" = 'dependabot[bot]' ] ||
-            { echo "::error::PR $PR isn't Dependabot's."; exit 1; }
+          main=$(git rev-parse HEAD)
           git fetch --no-tags origin "+refs/pull/$PR/head:refs/remotes/pr/head"
-          # Claude's settings and instructions come from main, not the PR:
-          # every .claude/ folder, .mcp.json and every CLAUDE.md.
-          keep="$RUNNER_TEMP/from-main"
-          mkdir -p "$keep"
-          git ls-files -z -- .claude '*/.claude/*' .mcp.json CLAUDE.md '**/CLAUDE.md' | xargs -0 -r cp --parents -t "$keep"
           git checkout --detach pr/head
-          rm -rf .claude .mcp.json
-          git ls-files -z -- '*/.claude/*' CLAUDE.md '**/CLAUDE.md' CLAUDE.local.md '**/CLAUDE.local.md' | xargs -0 -r rm -f
-          cp -r "$keep/." .
+          # Every file Claude Code acts on when it starts. The action restores these
+          # itself on pull_request events, but not on manual runs.
+          for f in .claude .mcp.json .claude.json CLAUDE.md CLAUDE.local.md AGENTS.md .gitmodules .ripgreprc .husky; do
+            rm -rf -- "$f"
+            if git cat-file -e "$main:$f" 2> /dev/null; then git restore --source="$main" --worktree -- "$f"; fi
+          done
       - if: env.HAS_TOKEN == 'true'
         uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1, pinned: it runs with the token
         with:

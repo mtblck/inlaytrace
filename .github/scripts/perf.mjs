@@ -5,7 +5,7 @@
 //
 // Reads each checkout's build output (.next/static, else dist/, build/ or out/,
 // or $BUILD_OUTPUT; the entry pages in $ENTRIES, default index.html) and the Lighthouse CI results in <out>/lighthouse-<side>/,
-// then writes <out>/summary.json (read by the pr-review performance angle) and
+// then writes <out>/summary.json (read by Proofmark's performance angle) and
 // <out>/summary.md (the job summary). A side that failed to build or measure is
 // left out and noted, never guessed.
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
