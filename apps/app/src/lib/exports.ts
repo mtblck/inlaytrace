@@ -7,7 +7,7 @@ import { strToU8, zipSync } from 'fflate'
 import { buildCutDxf, buildCutSvg } from './cutFile'
 import { layerFiles, visiblePaths } from './doc'
 import { objectFiles } from './objects'
-import { MAX_PNG_PIXELS, optimizeHere } from './save'
+import { MAX_PNG_PIXELS, optimizeSvg } from './save'
 import { withoutBackground, withoutCutLine } from './sticker'
 import { normalizeHex } from './svg'
 import { swatchColors, swatchFile, type SwatchFormat } from './swatches'
@@ -68,7 +68,7 @@ const zipped = (files: Record<string, Uint8Array>, name: string): ExportedFile =
 /** One SVG per ink, and the whole drawing, in a .zip. */
 export async function layersZip(d: Drawing): Promise<ExportedFile> {
   const files: Record<string, Uint8Array> = {}
-  for (const f of layerFiles(d.doc, d.edits.inks, d.name, d.edits.background)) files[f.name] = strToU8(withSize(await optimizeHere(f.svg), d.size))
+  for (const f of layerFiles(d.doc, d.edits.inks, d.name, d.edits.background)) files[f.name] = strToU8(withSize(await optimizeSvg(f.svg), d.size))
   files[`${d.name}-all.svg`] = strToU8(await svgText(d))
   return zipped(files, `${d.name}-layers.zip`)
 }
@@ -80,6 +80,6 @@ export async function objectsZip(d: Drawing): Promise<ExportedFile> {
   const files: Record<string, Uint8Array> = {}
   const sx = d.size.width / d.doc.width
   const sy = d.size.height / d.doc.height
-  for (const f of objects) files[f.name] = strToU8(withSize(await optimizeHere(f.svg), { width: f.box.w * sx, height: f.box.h * sy, unit: d.size.unit }))
+  for (const f of objects) files[f.name] = strToU8(withSize(await optimizeSvg(f.svg), { width: f.box.w * sx, height: f.box.h * sy, unit: d.size.unit }))
   return zipped(files, `${d.name}-objects.zip`)
 }

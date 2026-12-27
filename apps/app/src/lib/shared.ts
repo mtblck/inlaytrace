@@ -51,6 +51,43 @@ const parse = (d: string) => {
   return subs
 }
 
+/** An outline's nodes' box (a shared edge's ends are nodes of both shapes), kept with the parse. */
+type Box = { x0: number; y0: number; x1: number; y1: number }
+const boxes = new WeakMap<Subpath[], Box>()
+const boxOf = (subs: Subpath[]): Box => {
+  let b = boxes.get(subs)
+  if (!b) {
+    b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
+    for (const s of subs) for (const n of s.nodes) (b.x0 = Math.min(b.x0, n.x)), (b.y0 = Math.min(b.y0, n.y)), (b.x1 = Math.max(b.x1, n.x)), (b.y1 = Math.max(b.y1, n.y))
+    boxes.set(subs, b)
+  }
+  return b
+}
+/** Can two shapes share an edge? Only if their boxes touch (to the thousandth `key` rounds to). */
+const touch = (a: Box, b: Box) => a.x0 <= b.x1 + 0.001 && b.x0 <= a.x1 + 0.001 && a.y0 <= b.y1 + 0.001 && b.y0 <= a.y1 + 0.001
+/**
+ * Who runs each segment, over the shapes that can touch `near`: on a big trace
+ * a selection's neighbors are a few of thousands, and indexing them all on every
+ * edit (and every Simplify preview) took tens of ms.
+ */
+function edgeIndex(paths: Doc['paths'], near: Box[], skip?: string): Map<string, string[]> {
+  const index = new Map<string, string[]>()
+  for (const p of paths) {
+    if (p.stroke || p.id === skip) continue
+    const subs = parse(p.d)
+    const b = boxOf(subs)
+    if (!near.some((n) => touch(n, b))) continue
+    for (const s of subs)
+      for (let i = 0; i < segCount(s); i++) {
+        const k = segKey(...ends(s, i))
+        const list = index.get(k)
+        if (list) list.push(p.id)
+        else index.set(k, [p.id])
+      }
+  }
+  return index
+}
+
 /** A segment as it now runs: its ends and the handles between them (null where there's none). */
 type Seg = { a: Pt; ao: Pt | null; bi: Pt | null; b: Pt }
 
@@ -212,13 +249,7 @@ function join(runs: PathNode[][], closed: boolean): Subpath {
 export function simplifyShared(doc: Doc, ids: string[], tolerance: number, frozen: ReadonlySet<string> = new Set()): Doc {
   const want = new Set(ids)
   const shapes = doc.paths.filter((p) => !p.stroke)
-  const index = new Map<string, string[]>()
-  for (const p of shapes)
-    for (const s of parse(p.d))
-      for (let i = 0; i < segCount(s); i++) {
-        const k = segKey(...ends(s, i))
-        index.set(k, [...(index.get(k) ?? []), p.id])
-      }
+  const index = edgeIndex(shapes, shapes.filter((p) => want.has(p.id)).map((p) => boxOf(parse(p.d))))
   // Each run fitted once, under its nodes in order; looked up either way round.
   const fitted = new Map<string, PathNode[] | null>()
   const loops = new Map<string, Subpath | null>()
@@ -305,16 +336,7 @@ export function dissolveShared(doc: Doc, id: string, refs: NodeRef[], frozen: Re
   if (!me) return { doc, kept: [] }
   const subs = parse(me.d)
   // Who else runs each segment back the other way.
-  const index = new Map<string, string[]>()
-  if (!me.stroke)
-    for (const p of doc.paths) {
-      if (p.id === id || p.stroke) continue
-      for (const s of parse(p.d))
-        for (let i = 0; i < segCount(s); i++) {
-          const k = segKey(...ends(s, i))
-          index.set(k, [...(index.get(k) ?? []), p.id])
-        }
-    }
+  const index = me.stroke ? new Map<string, string[]>() : edgeIndex(doc.paths, [boxOf(subs)], id)
   const back = (a: PathNode, b: PathNode) => `${key(b)}|${key(b.in ?? b)}|${key(a.out ?? a)}|${key(a)}`
   const owners = (a: PathNode, b: PathNode) => [...new Set(index.get(back(a, b)) ?? [])].sort().join(' ')
   const go: NodeRef[] = []

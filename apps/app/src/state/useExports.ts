@@ -43,7 +43,7 @@ export function useExports(drawing: Drawing | null) {
     layersError,
     pngError,
     objectsError,
-    svg: async () => drawing && savePage(await svgFile(drawing)),
+    svg: async () => drawing && orSay(setCopyError, () => svgFile(drawing), savePage),
     png: async (scale: number, dpi: number) => drawing && orSay(setPngError, async () => (await formats()).pngFile(drawing, scale, dpi), savePage),
     pdf: async () => drawing && savePage((await formats()).pdfFile(drawing)),
     eps: async () => drawing && savePage((await formats()).epsFile(drawing)),
@@ -69,7 +69,14 @@ export function useExports(drawing: Drawing | null) {
     copy: async () => {
       if (!drawing) return
       setCopyError(null)
-      const text = await svgText(drawing)
+      let text: string
+      try {
+        text = await svgText(drawing)
+      } catch (error) {
+        if (!(error instanceof ExportError)) throw error
+        setCopyError(error.message)
+        return
+      }
       try {
         await navigator.clipboard.writeText(text)
       } catch {

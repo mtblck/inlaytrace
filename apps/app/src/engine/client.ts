@@ -17,7 +17,7 @@ import type { StickerOptions, TraceStage } from 'inlaytrace'
 import type { Settings, TraceOptions } from './presets'
 import type { WorkerRequest, WorkerResponse } from './worker'
 
-type Channel = 'trace' | 'optimize' | 'symmetry' | 'blur' | 'candidate' | 'sticker'
+type Channel = 'trace' | 'optimize' | 'export' | 'symmetry' | 'blur' | 'candidate' | 'sticker'
 /**
  * A request not yet sent. Its message is made when it starts (`make`), so pixels
  * are copied only for the requests the worker actually runs, not for each one
@@ -108,8 +108,12 @@ export class TraceClient {
     return this.send('sticker', (id) => ({ type: 'sticker', id, width, height, paths: shapes, options }))
   }
 
-  optimize(svg: string) {
-    return this.send('optimize', (id) => ({ type: 'optimize', id, svg }))
+  /**
+   * `export`: for a file being made (Download, Copy, a zip's layers), on its own channel, first in line, so the
+   * preview's optimize never supersedes it. An exporter waits for each before asking the next.
+   */
+  optimize(svg: string, channel: 'optimize' | 'export' = 'optimize') {
+    return this.send(channel, (id) => ({ type: 'optimize', id, svg }))
   }
 
   dispose() {
@@ -180,10 +184,10 @@ export class TraceClient {
 
   private pump() {
     if (this.busy) return
-    // Traces first: an optimize of a stale trace is wasted work; a sticker's
+    // An export first (someone is waiting on a file), then traces: an optimize of a stale trace is wasted work; a sticker's
     // backing goes into the SVG, so before the optimize too. Symmetry and
     // blur last: one is only needed once the Mirror tool opens, the other is a hint.
-    const channel = (['trace', 'sticker', 'optimize', 'symmetry', 'blur', 'candidate'] as const).find((c) => this.waiting.has(c))
+    const channel = (['export', 'trace', 'sticker', 'optimize', 'symmetry', 'blur', 'candidate'] as const).find((c) => this.waiting.has(c))
     if (!channel) return
     const next = this.waiting.get(channel)!
     this.waiting.delete(channel)

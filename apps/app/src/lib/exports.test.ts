@@ -1,8 +1,14 @@
 import { strFromU8, unzipSync } from 'fflate'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { optimize } from 'svgo/browser'
+import { SVGO } from '../engine/svgo'
+import { optimizeSvg, setOptimizer } from './save'
 import { NO_INKS, type Doc, type DocPath } from './doc'
 import { cutFile, dxfFile, epsFile, layersZip, objectsZip, pdfFile, pngFile, swatchesFile } from './exports'
 import { ExportError, pageOf, svgFile, type Drawing } from './exportSvg'
+
+// The trace worker's SVGO, run here.
+beforeAll(() => setOptimizer(async (svg) => optimize(svg, SVGO).data))
 
 const rect = (id: string, x: number, y: number, w: number, h: number, fill: string): DocPath => ({ id, fill, d: `M${x} ${y}L${x + w} ${y}L${x + w} ${y + h}L${x} ${y + h}Z` })
 
@@ -32,7 +38,37 @@ describe('exports', () => {
     expect(svg).toContain('fill="red"')
   })
 
-  it('optimizes the SVG itself when the worker has not finished', async () => {
+  it('asks again for an optimize cut short, and says so when it can\'t be done', async () => {
+    let calls = 0
+    setOptimizer(async (svg) => (++calls === 1 ? null : optimize(svg, SVGO).data))
+    expect(await optimizeSvg('<svg xmlns="http://www.w3.org/2000/svg"><!-- drawn --><path d="M0 0h1v1z"/></svg>')).not.toContain('drawn')
+    expect(calls).toBe(2)
+    setOptimizer(async () => null)
+    await expect(optimizeSvg('<svg/>')).rejects.toThrow(ExportError)
+    setOptimizer(async (svg) => optimize(svg, SVGO).data)
+  })
+
+  it('runs two exports one after the other, as the worker keeps one waiting export', async () => {
+    // Like the worker's export channel: a new request pushes out the one still waiting (it gets null).
+    let waiting: ((v: string | null) => void) | null = null
+    setOptimizer(
+      (svg) =>
+        new Promise((resolve) => {
+          waiting?.(null)
+          waiting = resolve
+          setTimeout(() => {
+            if (waiting === resolve) waiting = null
+            resolve(optimize(svg, SVGO).data)
+          }, 5)
+        }),
+    )
+    const [a, b] = await Promise.all([optimizeSvg('<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h1v1z"/></svg>'), optimizeSvg('<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h2v2z"/></svg>')])
+    expect(a).toContain('h1v1')
+    expect(b).toContain('h2v2')
+    setOptimizer(async (svg) => optimize(svg, SVGO).data)
+  })
+
+  it('optimizes the SVG in the worker when the preview has not finished', async () => {
     const svg = await text((await svgFile({ ...drawing, optimized: null })).blob)
     expect(svg).toContain('d="M10 10h20v30H10z"')
     expect(svg).not.toContain('drawn')

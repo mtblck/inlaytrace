@@ -4,7 +4,7 @@
 //   node perf.mjs <base checkout> <head checkout> <out dir>
 //
 // Reads each checkout's build output (.next/static, else dist/, build/ or out/,
-// or $BUILD_OUTPUT) and the Lighthouse CI results in <out>/lighthouse-<side>/,
+// or $BUILD_OUTPUT; the entry pages in $ENTRIES, default index.html) and the Lighthouse CI results in <out>/lighthouse-<side>/,
 // then writes <out>/summary.json (read by the pr-review performance angle) and
 // <out>/summary.md (the job summary). A side that failed to build or measure is
 // left out and noted, never guessed.
@@ -41,10 +41,16 @@ function initialFiles(root, isNext) {
     // so modern browsers skip them.
     return m.rootMainFiles?.length ? m.rootMainFiles : (m.pages?.['/_app'] ?? []);
   }
-  const html = join(root, 'index.html');
-  if (!existsSync(html)) return [];
-  const refs = [...readFileSync(html, 'utf8').matchAll(/(?:src|href)="([^"]+\.(?:js|mjs|css))"/g)];
-  return refs.map((r) => r[1].replace(/^(?:\.?\/)+/, ''));
+  // $ENTRIES: each page's HTML, space-separated, relative to the output (a site and an
+  // app under it: "index.html app/index.html"). Their own scripts and styles are initial.
+  const pages = (process.env.ENTRIES || 'index.html').split(/\s+/).filter(Boolean);
+  return pages.flatMap((page) => {
+    const html = join(root, page);
+    if (!existsSync(html)) return [];
+    const refs = [...readFileSync(html, 'utf8').matchAll(/(?:src|href)="([^"]+\.(?:js|mjs|css))"/g)];
+    // An absolute path (/app/assets/x.js) is relative to the output, a relative one to its page.
+    return refs.map((r) => (r[1].startsWith('/') ? r[1].replace(/^\/+/, '') : join(page, '..', r[1])).replace(/^(?:\.?\/)+/, ''));
+  });
 }
 
 function bundle(dir, side) {

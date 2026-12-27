@@ -11,6 +11,7 @@ import UsePage from '../layouts/UsePage.astro'
 import Art from '../components/Art.astro'
 import art from '../data/art.json'
 import { USE_PAGES } from '../data/uses'
+import { Image } from 'astro:assets'
 import truck from '../art/truck.jpg'
 import truckSvg from '../art/truck.svg?raw'
 import { parsePath } from 'inlaytrace/experimental'
@@ -48,7 +49,7 @@ const faq = [
   faq={faq}
 >
   <figure slot="figure" class="pair">
-    <div><img src={truck.src} alt="A blurry picture of a dump-truck logo" width={truck.width} height={truck.height} /><span class="tag">Your photo</span></div>
+    <div><Image src={truck} alt="A blurry picture of a dump-truck logo" widths={[240, 480, 720]} sizes="(max-width: 860px) 45vw, 240px" loading="eager" /><span class="tag">Your photo</span></div>
     <div>
       <svg viewBox={truckView} role="img" aria-label="Inlay's trace of it with Remove blur: flat, sharp shapes">
         {truckPaths.map((p) => <path d={p.d} fill={p.fill} />)}

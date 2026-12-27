@@ -17,6 +17,7 @@ import { TraceClient } from '../../engine/client'
 import { PrepClient } from '../../engine/prepClient'
 import type { Settings } from '../../engine/presets'
 import { pixelOps, type CleanupOp } from '../../lib/cleanup'
+import { setOptimizer } from '../../lib/save'
 import type { Source } from '../../lib/image'
 import { useCleaned } from './useCleaned'
 import { usePrepared } from './usePrepared'
@@ -32,6 +33,14 @@ export { useSticker } from './useSticker'
 export function usePipeline(source: Source | null, tracedOps: CleanupOp[], ops: CleanupOp[], settings: Settings, { onError, ...events }: TraceEvents & { onError: (message: string) => void }) {
   const client = useMemo(() => new TraceClient(), [])
   useEffect(() => () => client.dispose(), [client])
+  // Exports optimize in this worker too (lib/save.ts), on a channel the preview doesn't supersede.
+  useEffect(() => {
+    setOptimizer(async (svg) => {
+      const r = await client.optimize(svg, 'export')
+      return r?.type === 'optimized' ? r.svg : null
+    })
+    return () => setOptimizer(null)
+  }, [client])
   const prepClient = useMemo(() => new PrepClient(), [])
   useEffect(() => () => prepClient.stop(), [prepClient])
 
