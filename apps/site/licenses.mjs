@@ -54,7 +54,7 @@ export function licenses() {
           if (d) dirs.add(d)
         }
         const seen = new Set()
-        let md = '# Third-party software on inlaytrace.com\n\nThe site (the landing pages and the docs) ships code from these packages. The app at /app/ lists its own in /app/third-party-licenses.txt.'
+        let md = '# Third-party software on inlaytrace.com\n\nThe site (the landing pages and the docs) ships code from these packages. The app at /app/ lists its own in /app/third-party-licenses.txt, and the font licenses are in /app/fonts-license.txt.'
         for (const d of [...dirs].sort()) {
           const pkg = JSON.parse(readFileSync(join(d, 'package.json'), 'utf8'))
           if (seen.has(pkg.name) || pkg.name === 'inlaytrace') continue

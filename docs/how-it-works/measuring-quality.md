@@ -183,7 +183,9 @@ And soft shading (`scripts/fixtures/shaded.svg`: a sky and a hill shaded by
 linear gradients, a ball by a radial one, and a flat house). Flat fills can't
 draw a shade: they band it into tints or fold it into one color. With
 `gradients` (#150, on by default for Illustration and Outline art) each shade
-is one shape with a gradient again:
+is one shape with a gradient again. Logo and Poster turn gradients on by
+themselves when enough of the image is softly shaded, as here, which is why
+Poster's two rows match:
 
 | Preset | Wrong pixels at 4× | Regions | Nodes | Paths | Size |
 | --- | --- | --- | --- | --- | --- |
