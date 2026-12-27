@@ -6,6 +6,7 @@ import { cannotOpen } from '../lib/image'
 import { sampleFile, type Sample } from '../lib/sample'
 import type { OutsideChoice } from '../lib/svgImport'
 import type { Session } from './useSession'
+import { isSvgText } from '../lib/svgText'
 
 /** An action that would throw away edits, waiting for the user to confirm. */
 export type Pending = { message: string; confirm: string; run: () => void }
@@ -82,7 +83,7 @@ export function useOpening(session: Session, guideOpen: boolean, reset: () => vo
       const el = e.target as HTMLElement | null
       const typing = !!el && ((el instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'button', 'color'].includes(el.type)) || el.tagName === 'TEXTAREA' || el.isContentEditable)
       const text = !file && !typing ? (e.clipboardData?.getData('text/plain') ?? '').trim() : ''
-      if (/^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*|<!DOCTYPE[^>]*>\s*)*<svg[\s>]/i.test(text)) file = new File([text], 'pasted.svg', { type: 'image/svg+xml' })
+      if (isSvgText(text)) file = new File([text], 'pasted.svg', { type: 'image/svg+xml' })
       if (file) {
         e.preventDefault()
         open(file, file.name || 'pasted-image')
