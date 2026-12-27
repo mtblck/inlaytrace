@@ -8,53 +8,53 @@ import { intersect } from './fitCorners'
 import { apartFrom } from './shapes'
 
 /** A closed outline this long or shorter, in px, may be a small polygon whose corners are too close to measure. */
-export const SMALL_LOOP = 120
+const SMALL_LOOP = 120
 /** From a JPEG, up to this long: its blur rounds a key's inside corner (an Enter key's notch) past measuring too. */
-export const SMALL_LOSSY = 160
+const SMALL_LOSSY = 160
 /** And this long or longer: a mark smaller than that (a dot, an eye) is too few pixels to tell a polygon from a curve. */
-export const POLY_LEAST = 24
+const POLY_LEAST = 24
 /** But a bar's outline from this long (px): long and thin, it is a rectangle however few its pixels. */
-export const POLY_BAR = 14
+const POLY_BAR = 14
 /** A bar is at least this many times as long as wide: its length squared over its area. */
-export const POLY_LONG = 3
+const POLY_LONG = 3
 /** How far, in px, a small polygon's sides may stray from the outline when finding its corners. */
-export const POLY_OFF = 0.75
+const POLY_OFF = 0.75
 /** The most sides a small polygon is tried with. */
-export const POLY_SIDES = 6
+const POLY_SIDES = 6
 /** The shortest side, in px, a small polygon may have; a shorter one is a rounded corner. */
-export const POLY_SIDE = 3
+const POLY_SIDE = 3
 /** Two sides turning less than this, in degrees, are one. */
-export const POLY_FLAT = 20
+const POLY_FLAT = 20
 /** The most corners the outline is split at before sides are joined. */
-export const POLY_SPLITS = 14
+const POLY_SPLITS = 14
 /** Px at each end of a side left out of its line fit: the anti-aliased rounding at a corner. */
-export const POLY_TRIM = 1.5
+const POLY_TRIM = 1.5
 /** A corner placed where two side lines meet may move this far, in px, from where the outline turned. */
-export const POLY_MOVE = 4
+const POLY_MOVE = 4
 /**
  * A small polygon is kept if it is off the region by no more than this share of what the curves are. Both are
  * measured against the pixel staircase, whose steps make a close call a coin toss, and of two near equals the
  * polygon is the shape that was drawn.
  */
-export const POLY_WINS = 1.15
+const POLY_WINS = 1.15
 /** Opposite sides of a four-sided shape within this many degrees are drawn parallel. */
-export const POLY_PARALLEL = 12
+const POLY_PARALLEL = 12
 /**
  * In a JPEG, a four-sided shape whose opposite sides are parallel (a key cap seen at an angle) is kept off the region
  * by up to this share of the curves: blur rounds its sharp ends past what the corner rounding allows for, and a
  * curve follows that blur into a blob.
  */
-export const POLY_TILE_WINS = 1.8
+const POLY_TILE_WINS = 1.8
 /** A small polygon's corner rounded by less than this, in px, stays sharp (anti-aliasing alone rounds by about half). */
-export const POLY_ROUND = 0.75
+const POLY_ROUND = 0.75
 /** A rounded corner takes at most this share of either side. */
-export const POLY_REACH = 0.45
+const POLY_REACH = 0.45
 
 /**
  * The rectangle a small bar's outline stands for: along its main axis (of the points' spread),
  * as long as the points reach along it, and as wide as `area` (the region's) over that length. Null if it is not long.
  */
-export function rotatedBar(pts: Pt[], area: number): Pt[] | null {
+function rotatedBar(pts: Pt[], area: number): Pt[] | null {
   const n = pts.length
   let cx = 0
   let cy = 0
@@ -262,7 +262,7 @@ export function smallPolygon(outline: Pt[], fitted: Cubic[], cornerAngle: number
  * POLY_ROUND px. A key cap's corners are rounded by a pixel or two; drawn sharp, its narrow ends reached into
  * the gaps between keys. Corners of the same interior angle share a radius.
  */
-export function rounded(corners: Pt[], pts: Pt[]): Cubic[] {
+function rounded(corners: Pt[], pts: Pt[]): Cubic[] {
   const m = corners.length
   const info = corners.map((c, k) => {
     const into = norm(sub(corners[(k - 1 + m) % m], c))
@@ -303,7 +303,7 @@ export function rounded(corners: Pt[], pts: Pt[]): Cubic[] {
 }
 
 /** How far, in degrees, a polygon turns at corner k. */
-export function turnAt(corners: Pt[], k: number) {
+function turnAt(corners: Pt[], k: number) {
   const m = corners.length
   const into = norm(sub(corners[k], corners[(k - 1 + m) % m]))
   const out = norm(sub(corners[(k + 1) % m], corners[k]))
@@ -311,14 +311,14 @@ export function turnAt(corners: Pt[], k: number) {
 }
 
 /** Distance from p to the line through a and b. */
-export function offLine(p: Pt, a: Pt, b: Pt) {
+function offLine(p: Pt, a: Pt, b: Pt) {
   const d = sub(b, a)
   const l = len(d)
   return l < 1e-9 ? dist(p, a) : Math.abs((p.x - a.x) * d.y - (p.y - a.y) * d.x) / l
 }
 
 /** The least-squares line through some points: their centroid and principal direction. */
-export function fitLine(pts: Pt[]) {
+function fitLine(pts: Pt[]) {
   const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length
   const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length
   let sxx = 0

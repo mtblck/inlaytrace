@@ -146,7 +146,7 @@ export function splitNecks(labels: Int32Array, rgba: ArrayLike<number>, w: numbe
 /**
  * Two small shapes of one color that touch only at a corner, across a gap: a 2 × 2 block with the shapes' color on
  * one diagonal and the gap's on the other. Their outlines meet at that point, which makes it a junction of four
- * edges, and neither shape is a closed outline any more (so neither is fitted whole: see `smallPolygon` in fit.ts).
+ * edges, and neither shape is a closed outline any more (so neither is fitted whole: see `smallPolygon` in fitPolygon.ts).
  * Of the two corner pixels, the one nearer the gap's color takes it.
  */
 function partCorners(labels: Int32Array, rgba: ArrayLike<number>, w: number, h: number, rgb: (number[] | null)[], pieces: RegionMap): boolean {
@@ -202,7 +202,7 @@ const RING_MOST = 400
 /**
  * A small shape set in a tray (a key in a keyboard's) that touches the color outside the tray along a short stretch,
  * where the JPEG thinned the tray's rim to nothing. Its outline is then two edges, against the tray and the outside,
- * and neither is a closed outline (so the shape is not fitted whole: see `smallPolygon` in fit.ts), which draws it
+ * and neither is a closed outline (so the shape is not fitted whole: see `smallPolygon` in fitPolygon.ts), which draws it
  * as a blob. The pixels of the outside region along that stretch take the tray's color: the rim, closed again.
  */
 function closeRings(labels: Int32Array, w: number, h: number, drawn: boolean[], pieces: RegionMap): boolean {

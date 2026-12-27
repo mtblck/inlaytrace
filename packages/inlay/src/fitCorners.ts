@@ -6,7 +6,7 @@ export const R = 6 // arc length either side for measuring a turn, in px
 
 // ---- Corners ---------------------------------------------------------------------
 
-export type Corner = { index: number; at: Pt }
+type Corner = { index: number; at: Pt }
 
 /**
  * The point `ds` px along the chain from sample i (negative = backwards).
@@ -31,7 +31,7 @@ export function along(pts: Pt[], closed: boolean, i: number, ds: number): Pt | n
 }
 
 /** Px of chain available before (side -1) or after (side 1) sample i. Points are ≈ 1 px apart. */
-export const room = (n: number, closed: boolean, i: number, side: -1 | 1) => (closed ? Infinity : side < 0 ? i : n - 1 - i)
+const room = (n: number, closed: boolean, i: number, side: -1 | 1) => (closed ? Infinity : side < 0 ? i : n - 1 - i)
 
 /**
  * How far the chain turns at sample i over r px each side, in degrees. Near an
@@ -135,7 +135,7 @@ export function findCorners(pts: Pt[], closed: boolean, cornerAngle: number, max
 }
 
 /** ±2-point moving average; an open chain keeps its ends. Same length and indices as the input. */
-export function lightly(pts: Pt[], closed: boolean): Pt[] {
+function lightly(pts: Pt[], closed: boolean): Pt[] {
   const n = pts.length
   if (n < 6) return pts
   return pts.map((p, i) => {
@@ -167,21 +167,21 @@ export const CREST_DEEP = 2
 /** A fitted piece shorter than this (px) is a stub. */
 export const STUB = 3
 /** The corner of a point whose pixels were followed (one within POINT_AT px of the outline's tip) is placed no more than POINT_PAST px past the outline. */
-export const POINT_AT = 1.5
-export const POINT_PAST = 1.5
+const POINT_AT = 1.5
+const POINT_PAST = 1.5
 export const MIN_GAP = 4 // px: the closest two nodes may be where one of them is a junction
-export const MIN_REACH = 4 // px: the least chain a corner can be measured on, near a junction
-export const ARM_RMS = 0.6 // px: how far a corner's side may wander from a straight line
-export const ARM_BEND = 14 // degrees: how much a corner's side may change direction along its length
-export const MAX_ROUNDING = 1.5 // px: a bend rounded more than this is a curve
-export const MAX_REACH_OUT = 3 * R // px: the furthest a corner's sides may meet from the outline
+const MIN_REACH = 4 // px: the least chain a corner can be measured on, near a junction
+const ARM_RMS = 0.6 // px: how far a corner's side may wander from a straight line
+const ARM_BEND = 14 // degrees: how much a corner's side may change direction along its length
+const MAX_ROUNDING = 1.5 // px: a bend rounded more than this is a curve
+const MAX_REACH_OUT = 3 * R // px: the furthest a corner's sides may meet from the outline
 
 /**
  * A least-squares line through the chain from R/2 to 1.5R px before (side -1)
  * or after (side 1) sample i: a point on it, its direction pointing away from
  * i, and the RMS distance of the points from it. Null near an open end.
  */
-export function arm(pts: Pt[], closed: boolean, i: number, side: -1 | 1) {
+function arm(pts: Pt[], closed: boolean, i: number, side: -1 | 1) {
   // Near an open end, the side is whatever chain is left (at least MIN_REACH px).
   const avail = room(pts.length, closed, i, side)
   if (avail < MIN_REACH) return null

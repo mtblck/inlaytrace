@@ -3,16 +3,16 @@ import { isBlend } from './palette'
 import { distance, hexToRgb, oklab, type Rgb, toHex } from './color'
 
 /** A dark line's middle is darker by this (0–255 lightness) than the picture this far (px, times `scale`) to both its sides. */
-export const INK_DEEP = 40
-export const INK_OUT = 2.5
+const INK_DEEP = 40
+const INK_OUT = 2.5
 /** A line ink stands this far (OKLab) from every color picked, and its pixels lie within INK_SAME of it. */
-export const INK_APART = 0.1
-export const INK_SAME = 0.06
+const INK_APART = 0.1
+const INK_SAME = 0.06
 /** It is the middle of this many px of line at least (times `scale`), and of this share of the picture. */
-export const INK_RUN = 120
-export const INK_SHARE = 0.0001
+const INK_RUN = 120
+const INK_SHARE = 0.0001
 /** At most this many are added. */
-export const INK_MOST = 2
+const INK_MOST = 2
 
 /**
  * The inks of thin drawn lines that the palette has no color for. A painted outline a pixel or two wide is too little

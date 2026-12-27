@@ -9,13 +9,13 @@ import { intersect, MIN_GAP, R } from './fitCorners'
 import { hypot2 } from './hypot'
 import { maxBy, pushAll } from './bulk'
 
-export const END_TRIM = 3 // px at each end of a run that the straight-line test ignores
+const END_TRIM = 3 // px at each end of a run that the straight-line test ignores
 /**
  * A straight line is accepted at 1.5× the curve tolerance. Straight edges are
  * common in flat art, and a ripple along one is almost always JPEG noise (its
  * colour is stored in 16 px blocks), not a shape the artist drew.
  */
-export const LINE_BIAS = 1.5
+const LINE_BIAS = 1.5
 
 // ---- Fitting ---------------------------------------------------------------------
 
@@ -103,8 +103,8 @@ export function fitMixed(s: Smoothed, tolerance: number, t1: Pt, t2: Pt, skipEnd
   return out
 }
 
-export const MAX_SWEEP = 100 // degrees one cubic may turn through
-export const MIN_LINE = 12 // px: shorter straight stretches are left to the curve fit
+const MAX_SWEEP = 100 // degrees one cubic may turn through
+const MIN_LINE = 12 // px: shorter straight stretches are left to the curve fit
 
 /**
  * Maximal straight stretches [start, end] (indices), greedily from the start,
@@ -165,7 +165,7 @@ export function straights(exact: Pt[], radius: Float64Array, tolerance: number):
   return found
 }
 
-export function maxOffLine(run: Pt[], a: Pt, b: Pt) {
+function maxOffLine(run: Pt[], a: Pt, b: Pt) {
   const d = sub(b, a)
   const l = len(d)
   let worst = 0
@@ -181,23 +181,23 @@ export function maxOffLine(run: Pt[], a: Pt, b: Pt) {
  * round end of a stroke) and overshoot it, which reads as a hook. Runs with a
  * tight bend are fitted to a fraction of their tightest radius instead.
  */
-export const curveTolerance = (tolerance: number, minRadius: number) => Math.min(tolerance, Math.max(0.3, minRadius / 8))
+const curveTolerance = (tolerance: number, minRadius: number) => Math.min(tolerance, Math.max(0.3, minRadius / 8))
 
 /** Tangent at an end, pointing into the run, from the point R px in. */
-export function endTangent(run: Pt[], atEnd: boolean): Pt {
+function endTangent(run: Pt[], atEnd: boolean): Pt {
   const n = run.length
   const k = Math.min(n - 1, R)
   return atEnd ? norm(sub(run[n - 1 - k], run[n - 1])) : norm(sub(run[k], run[0]))
 }
 
 /** A piece of a run: the cubic over points `a` to `b`, leaving along `t1` and arriving against `t2`. */
-export type Piece = { a: number; b: number; t1: Pt; t2: Pt; bez: Cubic }
+type Piece = { a: number; b: number; t1: Pt; t2: Pt; bez: Cubic }
 
 /** The turn (degrees) from leaving along `t1` to arriving against `t2`: t2 points backwards from the end, so straight on is t1 = -t2. */
-export const sweepOf = (t1: Pt, t2: Pt) => (Math.acos(Math.max(-1, Math.min(1, -dot(t1, t2)))) * 180) / Math.PI
+const sweepOf = (t1: Pt, t2: Pt) => (Math.acos(Math.max(-1, Math.min(1, -dot(t1, t2)))) * 180) / Math.PI
 
 /** One cubic over `pts` if it stays within tolerance (after a few rounds of reparameterising when it is close), with where it is worst. */
-export function fitOne(pts: Pt[], t1: Pt, t2: Pt, tolerance: number, skipStart: number, skipEnd: number): { bez: Cubic; ok: boolean; split: number } {
+function fitOne(pts: Pt[], t1: Pt, t2: Pt, tolerance: number, skipStart: number, skipEnd: number): { bez: Cubic; ok: boolean; split: number } {
   let { u, arc } = chordParams(pts)
   let cubes = cubesOf(u)
   let bez = generate(pts, u, cubes, t1, t2, arc)
@@ -225,7 +225,7 @@ export function fitOne(pts: Pt[], t1: Pt, t2: Pt, tolerance: number, skipStart: 
  * of neighbours is tried as one cubic, under the same tolerance and the same
  * quarter-turn limit, and joined when it fits.
  */
-export function fitRun(pts: Pt[], t1: Pt, t2: Pt, tolerance: number, depth = 0, skipStart = 0, skipEnd = 0, settling: false | { start: boolean; end: boolean } = false): Cubic[] {
+function fitRun(pts: Pt[], t1: Pt, t2: Pt, tolerance: number, depth = 0, skipStart = 0, skipEnd = 0, settling: false | { start: boolean; end: boolean } = false): Cubic[] {
   const pieces = splitRun(pts, 0, pts.length - 1, t1, t2, tolerance, depth, skipStart, skipEnd)
   const last = pts.length - 1
   for (let i = 0; i < pieces.length - 1; ) {
@@ -244,19 +244,19 @@ export function fitRun(pts: Pt[], t1: Pt, t2: Pt, tolerance: number, depth = 0, 
 }
 
 /** How far across its curve a node is tried (px) and how far its direction is turned (degrees), coarse to fine. */
-export const SETTLE_STEPS: readonly (readonly [number, number])[] = [
+const SETTLE_STEPS: readonly (readonly [number, number])[] = [
   [0.3, 6],
   [0.1, 2],
   [0.04, 0.8],
 ]
 /** A node settles at most this far (px) from where the split put it, and its direction this far (degrees) from the one it was given. */
-export const SETTLE_REACH = 0.75
-export const SETTLE_TURN = 20
+const SETTLE_REACH = 0.75
+const SETTLE_TURN = 20
 /** Times one node may move at one step size before the next node has its turn. */
-export const SETTLE_TRIES = 6
+const SETTLE_TRIES = 6
 
 /** One piece of a run as `settle` weighs it: its points, where each lies along its cubic, and how well the cubic fits. */
-export type Settled = { x: Float64Array; y: Float64Array; u: Float64Array; arc: number; bez: Cubic; sse: number; max: number }
+type Settled = { x: Float64Array; y: Float64Array; u: Float64Array; arc: number; bez: Cubic; sse: number; max: number }
 
 /**
  * The nodes between a run's cubics, settled where the curves fit best. The
@@ -275,7 +275,7 @@ export type Settled = { x: Float64Array; y: Float64Array; u: Float64Array; arc: 
  * Same nodes, nearer the outline: on PerfectVector's benchmark the matching
  * pixels went from 98.44% to 98.56%, with 19 fewer anchors.
  */
-export function settle(pts: Pt[], pieces: Piece[], freeStart: boolean, freeEnd: boolean) {
+function settle(pts: Pt[], pieces: Piece[], freeStart: boolean, freeEnd: boolean) {
   if (pieces.length < 2 && !freeStart && !freeEnd) return
   const cur = pieces.map((p) => {
     const n = p.b - p.a + 1
@@ -353,7 +353,7 @@ export function settle(pts: Pt[], pieces: Piece[], freeStart: boolean, freeEnd: 
   }
 }
 
-export function turned(t: Pt, degrees: number): Pt {
+function turned(t: Pt, degrees: number): Pt {
   const r = (degrees * Math.PI) / 180
   const c = Math.cos(r)
   const k = Math.sin(r)
@@ -367,7 +367,7 @@ export function turned(t: Pt, degrees: number): Pt {
  * each point, and how far the points then are. Without objects: it runs a
  * dozen times for every node.
  */
-export function settled(from: Settled, p0: Pt, p3: Pt, t1: Pt, t2: Pt): Settled {
+function settled(from: Settled, p0: Pt, p3: Pt, t1: Pt, t2: Pt): Settled {
   const { x, y, arc } = from
   const n = x.length
   const tt = t1.x * t2.x + t1.y * t2.y
@@ -433,12 +433,12 @@ export function settled(from: Settled, p0: Pt, p3: Pt, t1: Pt, t2: Pt): Settled 
 }
 
 /** An arc's ends may leave the directions its neighbours were fitted with by this much (degrees): too little to see. */
-export const ARC_KINK = 2
+const ARC_KINK = 2
 /** Gentler bends than this (degrees) are left as the curves they were. */
-export const ARC_MIN = 15
+const ARC_MIN = 15
 /** One arc is tried over at most this many pieces, and turns at most this far (degrees). */
-export const ARC_PIECES = 8
-export const ARC_MAX = 300
+const ARC_PIECES = 8
+const ARC_MAX = 300
 
 /**
  * Round stretches drawn as true arcs. Wherever a circle's arc from one node to
@@ -449,7 +449,7 @@ export const ARC_MAX = 300
  * off a true circle by under 0.03% of its radius), which SVG writers can save
  * as an `A`. Never more pieces than there were.
  */
-export function arcs(pts: Pt[], pieces: Piece[], tolerance: number, skipStart: number, skipEnd: number): Piece[] {
+function arcs(pts: Pt[], pieces: Piece[], tolerance: number, skipStart: number, skipEnd: number): Piece[] {
   const last = pts.length - 1
   const out: Piece[] = []
   for (let i = 0; i < pieces.length; ) {
@@ -472,7 +472,7 @@ export function arcs(pts: Pt[], pieces: Piece[], tolerance: number, skipStart: n
 }
 
 /** The circular arc from `pts[a]` to `pts[b]` as cubics, if one follows the points between (`from` to `to`, counted from `a`) and the end directions. */
-export function arcOver(pts: Pt[], a: number, b: number, t1: Pt, t2: Pt, tolerance: number, from: number, to: number, freeStart: boolean, freeEnd: boolean): Cubic[] | null {
+function arcOver(pts: Pt[], a: number, b: number, t1: Pt, t2: Pt, tolerance: number, from: number, to: number, freeStart: boolean, freeEnd: boolean): Cubic[] | null {
   const p0 = pts[a]
   const p3 = pts[b]
   const h = dist(p0, p3) / 2
@@ -532,7 +532,7 @@ export function arcOver(pts: Pt[], a: number, b: number, t1: Pt, t2: Pt, toleran
 }
 
 /** `fitRun`'s splitting, over points `a` to `b` of `all`. */
-export function splitRun(all: Pt[], a: number, b: number, t1: Pt, t2: Pt, tolerance: number, depth: number, skipStart: number, skipEnd: number): Piece[] {
+function splitRun(all: Pt[], a: number, b: number, t1: Pt, t2: Pt, tolerance: number, depth: number, skipStart: number, skipEnd: number): Piece[] {
   const pts = a === 0 && b === all.length - 1 ? all : all.slice(a, b + 1)
   const n = pts.length
   if (n === 2) {
@@ -560,7 +560,7 @@ export function splitRun(all: Pt[], a: number, b: number, t1: Pt, t2: Pt, tolera
 }
 
 /** Each point's share of the way along the run, and the run's length. */
-export function chordParams(pts: Pt[]) {
+function chordParams(pts: Pt[]) {
   const u = [0]
   for (let i = 1; i < pts.length; i++) u.push(u[i - 1] + dist(pts[i], pts[i - 1]))
   const arc = u[u.length - 1]
@@ -568,13 +568,13 @@ export function chordParams(pts: Pt[]) {
 }
 
 /** (1 - t)³ and t³ for each parameter, in pairs: the slow part of a point on a cubic, and a fit asks for each three times over. */
-export function cubesOf(u: number[]): Float64Array {
+function cubesOf(u: number[]): Float64Array {
   const out = new Float64Array(2 * u.length)
   for (let i = 0; i < u.length; i++) (out[2 * i] = (1 - u[i]) ** 3), (out[2 * i + 1] = u[i] ** 3)
   return out
 }
 /** Least-squares handle lengths along the given tangents (Schneider's GenerateBezier); `arc` is the run's length. */
-export function generate(pts: Pt[], u: number[], cubes: Float64Array, t1: Pt, t2: Pt, arc: number): Cubic {
+function generate(pts: Pt[], u: number[], cubes: Float64Array, t1: Pt, t2: Pt, arc: number): Cubic {
   const p0 = pts[0]
   const p3 = pts[pts.length - 1]
   let c00 = 0
@@ -607,7 +607,7 @@ export function generate(pts: Pt[], u: number[], cubes: Float64Array, t1: Pt, t2
 }
 
 /** Worst squared distance, ignoring `skipStart` / `skipEnd` points at the ends. */
-export function maxError(pts: Pt[], b: Cubic, u: number[], cubes: Float64Array, skipStart = 0, skipEnd = 0) {
+function maxError(pts: Pt[], b: Cubic, u: number[], cubes: Float64Array, skipStart = 0, skipEnd = 0) {
   let error = 0
   let split = Math.floor(pts.length / 2)
   const from = Math.max(1, Math.min(skipStart, Math.floor(pts.length / 4)))
@@ -624,7 +624,7 @@ export function maxError(pts: Pt[], b: Cubic, u: number[], cubes: Float64Array, 
 }
 
 /** One Newton–Raphson step towards the parameter of the point on `b` nearest `p`. */
-export function newton(b: Cubic, p: Pt, u: number, first: number, last: number) {
+function newton(b: Cubic, p: Pt, u: number, first: number, last: number) {
   const d1: Pt[] = [mul(sub(b[1], b[0]), 3), mul(sub(b[2], b[1]), 3), mul(sub(b[3], b[2]), 3)]
   const d2: Pt[] = [mul(sub(d1[1], d1[0]), 2), mul(sub(d1[2], d1[1]), 2)]
   const q = pointAt(b, u, first, last)

@@ -15,7 +15,7 @@
  *  3. Walk the cracks between differently labelled pixels. Where three or more
  *     regions meet (or two meet diagonally) is a junction; every boundary
  *     between two junctions is one chain, with one region on each side.
- *  4. Fit each chain once (src/lib/fit.ts): corners first, then straight lines
+ *  4. Fit each chain once (fit.ts and the fit*.ts files beside it): corners first, then straight lines
  *     where they fit and curves where they don't.
  *  5. Build each region's outline from its chains, reversing the ones it sees
  *     from the other side. Neighbours share the exact same fitted edge: no

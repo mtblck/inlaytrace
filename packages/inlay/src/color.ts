@@ -29,11 +29,11 @@ export function oklabInto(r: number, g: number, b: number, out: { [i: number]: n
 }
 
 /** The last color each slot held (-1: none yet) and its OKLab, for `oklabInto`: a fixed 2 MB. */
-export const LAB_SLOTS = 1 << 16
-export const LAB_KEYS = new Int32Array(LAB_SLOTS).fill(-1)
-export const LAB_KEPT = new Float64Array(LAB_SLOTS * 3)
+const LAB_SLOTS = 1 << 16
+const LAB_KEYS = new Int32Array(LAB_SLOTS).fill(-1)
+const LAB_KEPT = new Float64Array(LAB_SLOTS * 3)
 
-export function convert(r: number, g: number, b: number, out: { [i: number]: number }, at: number) {
+function convert(r: number, g: number, b: number, out: { [i: number]: number }, at: number) {
   const lr = lin(r)
   const lg = lin(g)
   const lb = lin(b)
@@ -45,7 +45,7 @@ export function convert(r: number, g: number, b: number, out: { [i: number]: num
   out[at + 2] = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
 }
 
-export const linear = (c: number) => {
+const linear = (c: number) => {
   c /= 255
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
 }
@@ -55,9 +55,9 @@ export const linear = (c: number) => {
  * mixes per in-between colour (every pair of a 24-colour palette), and the
  * power was half its time. Interpolated, it is within 1e-7 of the formula.
  */
-export const LIN_STEPS = 16
-export const LIN = Float64Array.from({ length: 255 * LIN_STEPS + 2 }, (_, i) => linear(i / LIN_STEPS))
-export function lin(c: number) {
+const LIN_STEPS = 16
+const LIN = Float64Array.from({ length: 255 * LIN_STEPS + 2 }, (_, i) => linear(i / LIN_STEPS))
+function lin(c: number) {
   if (!(c > 0)) return 0
   if (c >= 255) return linear(c)
   const x = c * LIN_STEPS
@@ -69,8 +69,8 @@ export const distance2 = (a: Rgb, b: Rgb) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) 
 export const distance = (a: Rgb, b: Rgb) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 
 export const toHex = (rgb: Rgb) => `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`
-export const HEX6 = /^#[0-9a-f]{6}$/i
-export const HEX3 = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i
+const HEX6 = /^#[0-9a-f]{6}$/i
+const HEX3 = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i
 
 /**
  * A color you give as '#rrggbb' or '#rgb' (any case), as '#rrggbb' in lower case: the form every trace compares and
