@@ -54,13 +54,24 @@ export function useExports(drawing: Drawing | null) {
       const { blob, name } = (await formats()).swatchesFile(drawing, format)
       save(blob, name)
     },
-    layers: async () => drawing && orSay(setLayersError, async () => (await formats()).layersZip(drawing), ({ blob, name }) => save(blob, name)),
+    layers: async () => {
+      if (!drawing) return
+      setLayersError(null)
+      try {
+        const { blob, name } = await (await formats()).layersZip(drawing)
+        save(blob, name)
+      } catch (error) {
+        // Nothing here is the person's to fix but a retry: the part didn't load, or a layer couldn't be optimized.
+        setLayersError(error instanceof ExportError ? error.message : 'Couldn’t make the layers zip. Try again.')
+      }
+    },
     objects: async () => drawing && orSay(setObjectsError, async () => (await formats()).objectsZip(drawing), ({ blob, name }) => save(blob, name)),
     copy: async () => {
       if (!drawing) return
       setCopyError(null)
+      const text = await svgText(drawing)
       try {
-        await navigator.clipboard.writeText(await svgText(drawing))
+        await navigator.clipboard.writeText(text)
       } catch {
         // Refused (no permission, or the page lost focus): the file is still a click away.
         setCopyError('Couldn’t copy: this browser blocked the clipboard. Download the SVG instead.')

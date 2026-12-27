@@ -25,10 +25,9 @@ import {
   replacePath,
   restoreInk,
   visiblePaths,
-  hasEdits,
   isLineTrace,
-  NO_EDITS,
 } from './doc'
+import { hasEdits, NO_EDITS } from './edits'
 import { HISTORY_LIMIT, push, redo, startHistory, undo } from './history'
 
 const RAW = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32">

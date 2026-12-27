@@ -20,9 +20,9 @@ const DOWNLOAD: Record<PrepStage, string> = {
   text: 'the fonts',
 }
 /** The worker's error in words for the person: a failed download says what and how to retry, not "Failed to fetch". */
-export function prepMessage(message: string, stage: PrepStage | null) {
-  if (/failed to fetch|networkerror|load failed|network|fetch/i.test(message))
-    return `Couldn’t download ${DOWNLOAD[stage ?? 'runtime']}. Check your connection, then try again.`
+export function prepMessage(message: string, stage: PrepStage) {
+  if (/fetch|network|load failed/i.test(message))
+    return `Couldn’t download ${DOWNLOAD[stage]}. Check your connection, then try again.`
   return message
 }
 
@@ -38,7 +38,7 @@ export function usePrepared(prepClient: PrepClient, source: Source | null, base:
   const [prepError, setPrepError] = useState<string | null>(null)
   /** Bumped by Try again: the same steps run once more. */
   const [attempt, setAttempt] = useState(0)
-  const stageRef = useRef<PrepStage | null>(null)
+  const stageRef = useRef<PrepStage>('background')
   // Background removal and 4× upscaling run before tracing, in a worker of
   // their own, and give a prepared copy of the image that's traced (and
   // compared against) instead. Upscaling only applies to small images.
@@ -64,8 +64,9 @@ export function usePrepared(prepClient: PrepClient, source: Source | null, base:
     }
     let live = true
     setPrepError(null)
-    stageRef.current = null
-    setPrepStatus({ stage: settings.removeBackground ? 'background' : wantUpscale ? 'upscale' : 'textData', done: 0, total: 0 })
+    const first: PrepStage = settings.removeBackground ? 'background' : wantUpscale ? 'upscale' : 'textData'
+    stageRef.current = first
+    setPrepStatus({ stage: first, done: 0, total: 0 })
     const native = pixelsOf(source, Infinity, false)
     void prepClient
       .prepare(native.rgba, native.width, native.height, { background: settings.removeBackground, ignoreHoles: settings.ignoreHoles, upscale: wantUpscale, text: wantText }, (stage, done, total) => {

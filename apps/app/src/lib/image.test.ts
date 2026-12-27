@@ -82,6 +82,7 @@ describe('loadSource', () => {
   it('says which files it takes when given another kind', async () => {
     await expect(loadSource(new Blob(['x'], { type: 'text/plain' }), 'notes.txt')).rejects.toThrow('That’s a text file. Open a PNG')
     expect(cannotOpen(new Blob(['x'], { type: 'application/pdf' }), 'a.pdf')).toMatch(/^That’s a PDF./)
+    expect(cannotOpen(new Blob(['x'], { type: 'application/postscript' }), 'logo.ai')).toMatch(/^That’s an .ai file\./)
     expect(cannotOpen(new Blob(['x']), 'logo.svg')).toBeNull()
     expect(cannotOpen(new Blob(['x'], { type: 'image/png' }), 'a.png')).toBeNull()
     await expect(loadSource(new Blob(['x']), 'constructor')).rejects.toThrow('an unknown kind')

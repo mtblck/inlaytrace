@@ -42,6 +42,8 @@ const sessions = new Map<string, Promise<ort.InferenceSession>>()
 function session(file: string, stage: PrepStage, id: number) {
   let s = sessions.get(file)
   if (!s) {
+    // Said before the download starts, so a fetch that fails at once is put down to this step.
+    post({ type: 'progress', id, stage, done: 0, total: 0 })
     s = fetchBytes(MODELS + file, (done, total) => post({ type: 'progress', id, stage, done, total })).then((bytes) => ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] }))
     s.catch(() => sessions.delete(file))
     sessions.set(file, s)

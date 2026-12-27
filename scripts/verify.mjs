@@ -1172,6 +1172,12 @@ if (runs('desktop')) {
   await page.getByRole('button', { name: 'Keep editing' }).click()
   check((await page.locator('[data-file-menu] .truncate').first().innerText()) === 'sample-badge', 'Keep editing keeps the current image')
 
+  // A file that isn't an image is refused before the prompt, and the reason shows over the work.
+  await page.locator('input[type=file]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') })
+  const refused = page.getByRole('alert').filter({ hasText: 'That’s a text file' })
+  check((await refused.isVisible({ timeout: 5000 }).catch(() => false)) && (await page.getByRole('alertdialog').count()) === 0, 'a text file is refused with a reason, before any discard prompt')
+  await page.getByRole('button', { name: 'Dismiss' }).click().catch(() => {})
+
   // A colour changed while a discard prompt is open survives confirming it.
   await setMode(page, 'Trace')
   await retrace(page, async () => {
@@ -2298,6 +2304,12 @@ if (runs('editor')) {
     return btoa(s)
   })
   await ai.locator('input[type=file]').setInputFiles({ name: 'small.png', mimeType: 'image/png', buffer: Buffer.from(small, 'base64') })
+  // The Keep stroke is an edit: opening another image asks first.
+  const discardMask = ai.getByRole('button', { name: 'Discard and open' })
+  check(await discardMask.isVisible({ timeout: 5000 }).catch(() => false), 'opening another image after a Clean up stroke asks first')
+  if (await discardMask.isVisible().catch(() => false)) await discardMask.click()
+  await ai.locator('[data-pick="Mode"][data-value="trace"]').waitFor()
+  await ai.locator('[data-stat="paths"]', { hasText: /^\d/ }).waitFor()
   await traced(ai)
   await openRow(ai, 'prepare')
   await ai.getByLabel('Remove the background').uncheck()

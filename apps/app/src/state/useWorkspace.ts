@@ -6,10 +6,9 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { settingsFor, type PresetId, type Settings } from '../engine/presets'
-import type { OutsideChoice } from '../lib/svgImport'
-import { cannotOpen, manyColored, type Source } from '../lib/image'
+import { manyColored, type Source } from '../lib/image'
 import { statsOf } from '../lib/svg'
-import { buildSvg, docFromTrace, docOf, hasEdits, inksOf, isLineTrace, strokeCount, visiblePaths } from '../lib/doc'
+import { buildSvg, docFromTrace, docOf, inksOf, isLineTrace, strokeCount, visiblePaths } from '../lib/doc'
 import { centreAxis, type Axis } from '../lib/mirror'
 import { SNAP_DEFAULT, type SnapSettings } from '../lib/snap'
 import type { CleanupOp } from '../lib/cleanup'
@@ -17,7 +16,7 @@ import { loadPaper } from '../lib/paper'
 import { usePersisted } from '../lib/persisted'
 import type { Guide as RulerGuide } from '../lib/rulers'
 import type { Zoom } from '../lib/zoom'
-import { sampleFile, sampleNamed, type Sample } from '../lib/sample'
+import { sampleNamed } from '../lib/sample'
 import { track } from '../lib/track'
 import type { Overlays, Tool, ViewMode } from '../components/Canvas'
 import { CLEAN_TOOLS, EDIT_TOOLS, useWide, type ViewTool, type WorkMode } from '../components/Workspace'
@@ -42,6 +41,7 @@ import { useCleanUp } from './useCleanUp'
 import { useDragOver } from './useDragOver'
 import { useEntry } from './useEntry'
 import { useEyedropper, usePicking } from './useEyedropper'
+import { useOpening } from './useOpening'
 
 /** The parts of Trace's panel a phone shows one at a time (the dock's buttons). */
 export type PhoneView = 'image' | 'type' | 'tune' | 'export'
@@ -123,8 +123,6 @@ export function useWorkspace() {
   const [axis, setAxis] = useState<Axis | null>(null)
   /** Whether the user has moved the axis since this image opened; until then a detected one replaces it. */
   const axisTouched = useRef(false)
-  /** An action that would throw away shape edits, waiting for the user to confirm. */
-  const [pending, setPending] = useState<{ message: string; confirm: string; run: () => void } | null>(null)
   const [overlays, setOverlays] = usePersisted<Overlays>('img-to-svg:overlays', { // key predates the rename; kept so settings survive
     paths: false,
     pathColor: '#c4451f',
@@ -233,86 +231,17 @@ export function useWorkspace() {
   useEffect(() => {
     if (batch && editFirst.current) consumeEditEntry()
   }, [batch])
-  /** Forget everything: the saved session and what's on screen. Always asks. */
-  const startOver = () =>
-    setPending({
-      message: 'Start over? This clears the image and all your edits, here and from this browser’s storage. It can’t be undone.',
-      confirm: 'Start over',
-      run: () =>
-        void session.clear(() => {
-          resetTrace()
-          selection.clear()
-          setSettings(keepOwnColors)
-          ownLook.current = false
-          setExportSize(null)
-          setPicking(null)
-        }),
-    })
-
   const detached = edits.doc !== null
-  /** Run `action` now, or ask first when it would discard shape edits. */
-  const guard = useCallback(
-    (message: string, confirm: string, action: () => void) => {
-      if (detached) setPending({ message, confirm, run: action })
-      else action()
-    },
-    [detached],
-  )
-  const edited = hasEdits(edits)
-  /** Run `action` now, or ask first when it would discard any edit (opening another image does). */
-  const guardAll = useCallback(
-    (message: string, confirm: string, action: () => void) => {
-      if (edited) setPending({ message, confirm, run: action })
-      else action()
-    },
-    [edited],
-  )
-
-  /** Shapes outside an opened SVG's artboard: open it again without them, or with the artboard grown round them. */
-  const chooseOutside = (choice: OutsideChoice) => {
-    const run = () => void session.reopen(choice)
-    if (edited) setPending({ message: 'Opening the SVG again discards your edits. This can’t be undone.', confirm: choice === 'delete' ? 'Discard and delete them' : 'Discard and keep them', run })
-    else run()
-  }
-
-  const { open: openNow, fetchFile } = session
-  const open = useCallback(
-    (file: Blob, name?: string) => {
-      // A file that can't open says so at once, before anything is discarded for it.
-      const refused = cannotOpen(file, name ?? (file instanceof File ? file.name : 'image'))
-      if (refused) return setLoadError(refused)
-      guardAll('Opening another image discards your edits. This can’t be undone.', 'Discard and open', () => void openNow(file, name))
-    },
-    [guardAll, openNow, setLoadError],
-  )
-
-  /**
-   * A sample opens on its own look, with your own colors kept. In the guide
-   * the look is its best guess instead (Guide's sampleLook), so it gets the guide's
-   * settings as any image opened there does.
-   */
-  const openSample = async (sample: Sample) => {
-    const file = await fetchFile(() => sampleFile(sample), 'The sample could not be loaded.')
-    if (!file) return
-    const settings = (s: Settings): Settings => ({ ...settingsFor(sample.look), ...(guideOpen ? {} : sample.settings), ownColors: s.ownColors, useOwnColors: s.useOwnColors })
-    guardAll('Opening another image discards your edits. This can’t be undone.', 'Discard and open', () => void openNow(file, sample.name, { start: { settings, picked: !guideOpen } }))
-  }
+  const { pending, setPending, startOver, guard, chooseOutside, open, openSample } = useOpening(session, guideOpen, () => {
+    resetTrace()
+    selection.clear()
+    setSettings(keepOwnColors)
+    ownLook.current = false
+    setExportSize(null)
+    setPicking(null)
+  })
   /** The sample on screen, if it is one: the guide starts it on its own look. */
   const sampleOpen = source ? sampleNamed(source.name) : undefined
-
-  useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => {
-      // Not behind an open batch dialog.
-      if (document.querySelector('dialog[open][data-batch]')) return
-      const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'))
-      if (file) {
-        e.preventDefault()
-        open(file, file.name || 'pasted-image')
-      }
-    }
-    window.addEventListener('paste', onPaste)
-    return () => window.removeEventListener('paste', onPaste)
-  }, [open])
 
   // ---- Clean up -----------------------------------------------------------------
   const cleanable = !!source && !source.svg
