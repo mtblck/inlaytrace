@@ -1,6 +1,11 @@
 /** The canvas's column: the drop zone, the first trace on its way, then the canvas with its status strip. On a phone with a trace, a fixed share of the screen, the panel scrolling under it; before one, the drop zone. */
 import { PanelHandle } from '../PanelHandle'
 import { FirstTrace } from '../Tracing'
+import type { TraceStage } from 'inlaytrace'
+
+/** The tracer's steps in order, for a first trace's "3 of 6" (removing blur, when it runs, comes before them). */
+const STEPS: TraceStage[] = ['palette', 'label', 'clean', 'regions', 'fit', 'shapes']
+const traceStep = (stage: TraceStage | null, busy: string) => (busy === 'Tracing' && stage && STEPS.includes(stage) ? { n: STEPS.indexOf(stage) + 1, of: STEPS.length } : null)
 import { Empty } from '../Empty'
 import { ModeRail } from './ModeRail'
 import { StatusStrip } from './StatusStrip'
@@ -50,7 +55,7 @@ export function WorkSurface(w: Workspace) {
           <StatusStrip {...w} />
         </>
       ) : source && firstTrace ? (
-        <FirstTrace imageUrl={source.url} width={source.originalWidth} height={source.originalHeight} busy={firstTrace} line={traceLine} error={prep.error} />
+        <FirstTrace imageUrl={source.url} width={source.originalWidth} height={source.originalHeight} busy={firstTrace} line={traceLine} error={prep.error} step={traceStep(w.pipeline.stage, firstTrace)} onCancel={w.closeImage} />
       ) : (
         <Empty editFirst={editEntry} error={session.error ?? (status.kind === 'error' ? status.message : null)} onChoose={() => fileInput.current?.click()} onSample={openSample} onGuide={() => setGuideOpen(true)} />
       )}

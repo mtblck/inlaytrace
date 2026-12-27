@@ -507,3 +507,40 @@ import { url } from './args.mjs'
   failures.push(...rest)
   await cu.close()
 }
+
+// ---- Exports whose code doesn't arrive say so; pasted SVG code opens; a first trace can be stopped (audit) ----
+{
+  const ex = await newPage({ width: 1440, height: 900 }, 'light', { serviceWorkers: 'block' })
+  await ex.route(/\/assets\/exports-[\w-]+\.js$/, (r) => r.abort('internetdisconnected'))
+  const logged = failures.length
+  await ex.goto(url)
+  // SVG code pasted as text on the empty screen opens as an SVG.
+  await ex.evaluate(() => {
+    const dt = new DataTransfer()
+    dt.setData('text/plain', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M10 10H90V90H10Z" fill="#aa1111"/></svg>')
+    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt }))
+  })
+  await ex.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 }).catch(() => {})
+  check((await ex.locator('svg[aria-label="Traced SVG"] path[fill="#aa1111"]').count()) === 1, 'SVG code pasted on the empty screen opens as an SVG')
+  await ex.locator('[data-export-open]').click()
+  await ex.getByRole('button', { name: 'Download PDF' }).click()
+  await ex.locator('[data-export-error]').waitFor({ timeout: 10_000 }).catch(() => {})
+  check(/didn’t load/.test((await ex.locator('[data-export-error]').textContent().catch(() => '')) ?? ''), 'a PDF whose code didn’t load says so, rather than doing nothing')
+  const expected = /^console: Failed to load resource: net::ERR_INTERNET_DISCONNECTED/
+  const rest = failures.splice(logged).filter((f) => !expected.test(f))
+  failures.push(...rest)
+  await ex.close()
+}
+{
+  const ft = await newPage({ width: 1440, height: 900 })
+  await ft.goto(url)
+  await trySample(ft)
+  const shown = await ft.locator('[data-trace-cancel]').waitFor({ timeout: 5000 }).then(() => true, () => false)
+  if (!shown) console.log('         the sample traced before the first-trace screen could be seen; skipping Stop')
+  else {
+    await ft.locator('[data-trace-cancel]').click()
+    await ft.locator('[data-first-trace]').waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {})
+    check((await ft.locator('[data-first-trace]').count()) === 0 && (await ft.locator('svg[aria-label="Traced SVG"]').count()) === 0, 'Stop and close the image ends a first trace and goes back to the empty screen')
+  }
+  await ft.close()
+}

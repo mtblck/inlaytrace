@@ -180,12 +180,12 @@ export function Guide(props: Props) {
           <p id="guide-confirm" className="text-[13.5px]">
             {props.confirm.message}
           </p>
-          <div className="mt-2 flex gap-2">
-            <button className="btn btn-primary" onClick={() => props.onConfirm(true)}>
-              {props.confirm.confirm}
-            </button>
-            <button className="btn" autoFocus onClick={() => props.onConfirm(false)}>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button className="btn btn-primary" autoFocus onClick={() => props.onConfirm(false)}>
               Keep editing
+            </button>
+            <button className="btn h-auto min-h-8 py-1 text-left whitespace-normal" onClick={() => props.onConfirm(true)}>
+              {props.confirm.confirm}
             </button>
           </div>
         </div>
@@ -604,8 +604,8 @@ function TidyStep(props: Props & { startedOn: { current: string | null } }) {
   else controls = <p className="text-[13.5px] text-ink-muted">Pixel art keeps every pixel as it is: nothing to tidy. On to the finish.</p>
   return (
     <div className="grid min-h-full lg:grid-cols-[1fr_380px]" data-guide-found={props.found?.settings === s ? props.found.colors : undefined}>
-      <div className="mat grid place-items-center p-4 sm:p-6">
-        <Compare imageUrl={props.source?.url ?? ''} svg={props.plainSvg} />
+      <div className="mat p-4 sm:p-6">
+        <div className="lg:sticky lg:top-6">{/* in view while the settings scroll */}<Compare imageUrl={props.source?.url ?? ''} svg={props.plainSvg} /></div>
       </div>
       <div className="space-y-5 border-rule p-4 sm:p-6 lg:border-l">
         <div>

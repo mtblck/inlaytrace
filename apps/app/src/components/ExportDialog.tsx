@@ -20,6 +20,8 @@ type ExportProps = {
   copied: boolean
   copyError: string | null
   layersError: string | null
+  /** PDF, EPS, DXF, the laser cut file or the swatches couldn't be made. */
+  fileError: string | null
   onPng: (scale: number, dpi: number) => void
   maxPixels: number
   pngError: string | null
@@ -156,6 +158,11 @@ export function ExportDialog(p: ExportProps) {
       </section>
 
       <div className="grid gap-3 p-5 sm:grid-cols-2">
+        {p.fileError && (
+          <p role="alert" className="text-[12.5px] text-accent sm:col-span-2" data-export-error="">
+            {p.fileError}
+          </p>
+        )}
         <h3 className="field-label sm:col-span-2">Vector</h3>
         {card(
           'SVG',

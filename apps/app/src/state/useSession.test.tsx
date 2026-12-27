@@ -228,4 +228,13 @@ describe('starting over', () => {
     await act(async () => void vi.advanceTimersByTime(1000))
     expect(store.saveState).not.toHaveBeenCalled()
   })
+
+  it('says so when the browser kept the saved copy', async () => {
+    await show()
+    await open('a')
+    store.clearSession.mockResolvedValueOnce(false)
+    await act(async () => session.clear(vi.fn()))
+    expect(session.source).toBeNull()
+    expect(session.error).toMatch(/didn’t delete the saved copy/)
+  })
 })

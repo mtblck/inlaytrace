@@ -74,6 +74,12 @@ export function SidePanel(w: Workspace) {
             {workMode === 'clean' ? <PhoneDownload {...w} /> : <OverlayToggles overlays={overlays} onChange={setOverlays} />}
           </div>
         )}
+        {/* A phone has no status strip: a failed re-trace says so here, at the top of the panel. */}
+        {docked && !wide && w.status.kind === 'error' && (
+          <p role="alert" className="border-b border-rule px-4 py-2 text-[13px] text-accent" data-phone-error="">
+            {w.status.message}
+          </p>
+        )}
         {/* On a phone the whole aside scrolls (docked), so this must not shrink inside it. */}
         <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           <RowsProvider open={openRows[workMode]} onOpen={(id) => openRow(workMode, id)}>

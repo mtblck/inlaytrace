@@ -179,7 +179,7 @@ export function useWorkspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when a batch starts; editFirst is a ref
   }, [batch])
   const detached = edits.doc !== null
-  const { pending, setPending, startOver, guard, chooseOutside, open, openSample } = useOpening(session, guideOpen, () => {
+  const { pending, setPending, startOver, closeImage, guard, chooseOutside, open, openSample } = useOpening(session, guideOpen, () => {
     resetTrace()
     selection.clear()
     setSettings(keepOwnColors)
@@ -385,12 +385,14 @@ export function useWorkspace() {
     ...view,
     ...traceSettings,
     sizeSearch, cancelSize, recolorSeq, backgroundSeq, fileInput, session, historyStep, cleanup,
-    tracedCleanup, pipeline, startOver, detached, chooseOutside, open, openSample, sampleOpen, cleanable, cleanupPending, traced, doc, shown, size,
+    tracedCleanup, pipeline, startOver, closeImage, detached, chooseOutside, open, openSample, sampleOpen, cleanable, cleanupPending, traced, doc, shown, size,
     stickerSettings, artIds, svg, stickerInks, inks, strokes, lineCount, lineTrace, selection, shapes, enterNodes, moveAxis, fixInImage, chooseMode, chooseTool,
     wide, viewMode, viewPicking, chooseViewTool, traceLine, busy, firstTrace, stats, plainSvg, exports, downloadCleanPng, cutOverlaps, traceInstead, docked, editTools, cleanTools,
     rulersOn, studio, modes, panelShown, pickPanel, batch, setBatch, settings, presetPicked, guessed, tool, setTool, workMode, setWorkMode, viewTool, picking, setPicking, axis, pending, setPending, dragOver, setDragOver,
     exportSize, setExportSize, source, edits, commit, fileBase, base, trace,
     traceSource, status, prep, sticker, side, stickerBusy, stickerError, fresh, theme, toggle,
+    // What downloads is the drawing on screen: not during a re-trace, nor while the sticker is worked out.
+    exportable: !!trace && !stickerBusy && status.kind !== 'tracing',
   }
 }
 

@@ -3,9 +3,9 @@
 import type { Workspace } from '../../state/useWorkspace'
 
 export function PhoneDownload(w: Workspace) {
-  const { exports, trace, stickerBusy } = w
+  const { exports, exportable } = w
   return (
-    <button className="btn btn-primary h-10 shrink-0 px-4" disabled={!trace || stickerBusy} onClick={exports.svg}>
+    <button className="btn btn-primary h-10 shrink-0 px-4" disabled={!exportable} onClick={exports.svg}>
       Download SVG
     </button>
   )

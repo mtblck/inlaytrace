@@ -15,6 +15,8 @@ export function useExports(drawing: Drawing | null) {
   const [objectsError, setObjectsError] = useState<string | null>(null)
   const [layersError, setLayersError] = useState<string | null>(null)
   const [copyError, setCopyError] = useState<string | null>(null)
+  /** PDF, EPS, DXF, the laser cut file or the swatches couldn't be made: most often their code didn't load. */
+  const [fileError, setFileError] = useState<string | null>(null)
 
   const drawn = !!drawing
   useEffect(() => {
@@ -25,6 +27,15 @@ export function useExports(drawing: Drawing | null) {
   const savePage = ({ blob, name }: ExportedFile) => {
     if (drawing?.sticker) track('sticker')
     save(blob, name)
+  }
+  /** A format whose code is fetched on use (lib/exports.ts): made and saved, or said why not, never a click that does nothing. */
+  const fetched = async (make: (f: Awaited<ReturnType<typeof formats>>) => ExportedFile | Promise<ExportedFile>, done: (file: ExportedFile) => void = savePage) => {
+    setFileError(null)
+    try {
+      done(await make(await formats()))
+    } catch (error) {
+      setFileError(error instanceof ExportError ? error.message : 'Couldn’t make that file: its part of the app didn’t load. Check the connection and try again.')
+    }
   }
   /** `make` a file and hand it on; one that can't be made is said beside its button. */
   const orSay = async (setError: (message: string | null) => void, make: () => Promise<ExportedFile>, done: (file: ExportedFile) => void) => {
@@ -45,15 +56,12 @@ export function useExports(drawing: Drawing | null) {
     objectsError,
     svg: async () => drawing && orSay(setCopyError, () => svgFile(drawing), savePage),
     png: async (scale: number, dpi: number) => drawing && orSay(setPngError, async () => (await formats()).pngFile(drawing, scale, dpi), savePage),
-    pdf: async () => drawing && savePage((await formats()).pdfFile(drawing)),
-    eps: async () => drawing && savePage((await formats()).epsFile(drawing)),
-    dxf: async (curves?: DxfCurves) => drawing && savePage((await formats()).dxfFile(drawing, curves)),
-    cut: async (format: 'svg' | 'dxf', curves?: DxfCurves) => drawing && savePage((await formats()).cutFile(drawing, format, curves)),
-    swatches: async (format: SwatchFormat) => {
-      if (!drawing) return
-      const { blob, name } = (await formats()).swatchesFile(drawing, format)
-      save(blob, name)
-    },
+    fileError,
+    pdf: async () => drawing && fetched((f) => f.pdfFile(drawing)),
+    eps: async () => drawing && fetched((f) => f.epsFile(drawing)),
+    dxf: async (curves?: DxfCurves) => drawing && fetched((f) => f.dxfFile(drawing, curves)),
+    cut: async (format: 'svg' | 'dxf', curves?: DxfCurves) => drawing && fetched((f) => f.cutFile(drawing, format, curves)),
+    swatches: async (format: SwatchFormat) => drawing && fetched((f) => f.swatchesFile(drawing, format), ({ blob, name }) => save(blob, name)),
     layers: async () => {
       if (!drawing) return
       setLayersError(null)
