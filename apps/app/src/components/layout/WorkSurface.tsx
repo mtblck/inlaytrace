@@ -18,7 +18,7 @@ export function WorkSurface(w: Workspace) {
     if (showing) rescueFocus(stage.current)
   }, [showing])
   return (
-    <div ref={canvasColumn} className={`relative flex min-w-0 flex-col lg:min-h-0 lg:flex-1 ${docked ? (panelDown ? 'min-h-0 flex-1' : 'h-[46svh] min-h-[260px] shrink-0 lg:h-auto lg:min-h-0') : 'min-h-[52vh] flex-1'}`}>
+    <div ref={canvasColumn} className={`relative flex min-w-0 flex-col lg:min-h-0 lg:flex-1 ${docked ? (panelDown ? 'min-h-0 flex-1' : 'h-[46svh] min-h-[260px] shrink-0 short:h-[calc(100svh-var(--dock-h)-56px)] short:min-h-[220px] lg:h-auto lg:min-h-0') : 'min-h-[52vh] flex-1'}`}>
       {source && trace ? (
         <>
           <div ref={stage} tabIndex={-1} role="region" aria-label="Drawing" data-stage-region="" className="flex min-h-0 flex-1 flex-col outline-none lg:flex-row">

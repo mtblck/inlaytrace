@@ -7,7 +7,9 @@
  * one reopened after it was closed) takes over the newest slot no open tab
  * holds; a duplicated tab, whose sessionStorage names a slot its original still
  * holds, gets a copy in a slot of its own. Without Web Locks or sessionStorage
- * each page load is a new tab.
+ * each page load is a new tab, and other open tabs look closed: each load
+ * restores the newest slot, and Start over or pruning can delete another tab's,
+ * as when there was one session per browser.
  *
  * The slot '' is the one saved before each tab had its own: it is never held.
  */

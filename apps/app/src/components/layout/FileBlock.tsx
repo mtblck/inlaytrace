@@ -27,7 +27,7 @@ export function FileBlock(w: Workspace) {
       {source && session.note && (
         <p className="border-b border-rule px-5 py-2 text-[12px] text-ink-faint" data-session={session.note} data-phone="image">
           {session.note === 'unsaved'
-            ? 'This browser wouldn’t keep your image (its storage may be full or blocked), so a reload starts empty. Download your work before you leave.'
+            ? 'This browser didn’t keep your image, so a reload starts empty. Download your work before you leave.'
             : `${session.note === 'restored' ? 'Restored from your last visit. ' : ''}Your image and edits are kept in this browser only, so a reload doesn’t lose them.`}
         </p>
       )}

@@ -63,6 +63,20 @@
   --c-mat-panel: rgb(13 22 19 / 0.82);
 }
 
+/*
+ * A short window below the desktop layout: a laptop zoomed to 200%, a phone held
+ * sideways. The docked layout's fixed-height canvas would leave the panel a sliver
+ * above the dock, so there the page scrolls instead (App.tsx, WorkSurface, SidePanel).
+ */
+@custom-variant short (@media (max-height: 560px) and (width < 64rem));
+@media (max-height: 560px) and (width < 64rem) {
+  /* What's scrolled into view (focus, a dock button's section) clears the sticky header and the dock. */
+  html {
+    scroll-padding-top: 3.5rem;
+    scroll-padding-bottom: var(--dock-h);
+  }
+}
+
 @theme inline {
   --color-paper: var(--c-paper);
   --color-paper-sunk: var(--c-paper-sunk);
