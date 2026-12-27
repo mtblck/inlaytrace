@@ -21,7 +21,6 @@ const LONGER = {
   'packages/inlay/src/skeleton.ts': 1000,
   'packages/inlay/src/specks.ts': 1300,
   'packages/inlay/src/strokes.ts': 950,
-  'scripts/verify.mjs': 2950,
 }
 
 const root = fileURLToPath(new URL('..', import.meta.url))

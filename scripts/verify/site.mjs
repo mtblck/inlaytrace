@@ -1,0 +1,261 @@
+/** The site part: the landing page and docs, plus first looks, batch and centerline in the app. Run by verify.mjs. */
+import { unzipSync } from 'fflate'
+import { readFileSync } from 'node:fs'
+import { browser, check, exportSvg, fixturePng, newPage, openRow, retrace, SCRIPTS, setMode, shot, siteOrigin, traced, trySample, VECTOR } from './kit.mjs'
+import { url } from './args.mjs'
+
+// ---- Each image shows at once, and opens in the look that suits it -----------------
+{
+  const ph = await newPage({ width: 1440, height: 900 })
+  await ph.goto(url)
+  const upload = (file) => ph.locator('input[type=file]').setInputFiles(typeof file === 'string' ? new URL(file, SCRIPTS).pathname : file)
+  const look = async (name) => (await ph.getByRole('radio', { name }).getAttribute('aria-checked')) === 'true'
+  const count = (selector) => ph.locator(selector).count()
+  const suggestions = async () => (await count('[data-photo-hint]')) + (await count('[data-drawing-hint]'))
+  const shot = ph.waitForFunction(() => {
+    const img = document.querySelector('[data-first-trace] img')
+    if (!img?.complete || !img.naturalWidth) return false
+    const r = img.getBoundingClientRect()
+    return { shape: r.width / r.height / (img.naturalWidth / img.naturalHeight), wide: r.width, text: document.body.innerText, said: document.querySelector('[data-first-status]')?.textContent }
+  })
+  await upload('./fixtures/photos/rocket.jpg')
+  const first = await (await shot).jsonValue()
+  check(Math.abs(first.shape - 1) < 0.01 && first.wide > 300, `the image is on the canvas while its first trace runs (${Math.round(first.wide)} px wide)`)
+  check(!/0 × 0/.test(first.text), 'and Export gives no size until there is one')
+  check(first.said === 'Tracing rocket…', `a screen reader hears what is being traced (${first.said})`)
+  await traced(ph)
+  check((await ph.locator('[data-traces]').getAttribute('data-traces')) === '1' && (await look(/^Poster/)), 'a photo is traced once, straight in Poster')
+  check((await count('[data-guessed="photo"]')) === 1 && (await suggestions()) === 0, 'the app says it picked the look, and suggests nothing more')
+  // A painted poster has as many colors as a photo, but flat paint: Illustration suits it, not Poster.
+  await upload('../apps/app/public/samples/pumpkin-patch.webp')
+  await ph.locator('[data-guessed="illustration"]').waitFor({ timeout: 15_000 })
+  check(await look(/^Illustration/), 'a drawing in many colors opens in Illustration')
+  // Picked by hand, a look is yours: the next image opens in it, and the guess is only suggested.
+  await ph.getByRole('radio', { name: /^Logo/ }).click()
+  check((await count('[data-guessed]')) === 0 && (await suggestions()) === 0, 'a look picked by hand is left alone')
+  await upload('./fixtures/photos/rocket.jpg')
+  await ph.locator('[data-photo-hint]').waitFor({ timeout: 15_000 })
+  check((await look(/^Logo/)) && (await count('[data-guessed]')) === 0, 'and the next image keeps it, with Poster suggested for a photo')
+  await ph.getByRole('button', { name: 'Use Poster' }).click()
+  check((await look(/^Poster/)) && (await suggestions()) === 0, 'Use Poster picks it, and the suggestion goes')
+  // Taking the app's suggestion isn't a look of your own: the next image is guessed again.
+  await upload({ name: 'emblem.png', mimeType: 'image/png', buffer: Buffer.from(await fixturePng(ph, 'emblem.svg'), 'base64') })
+  await ph.locator('[data-guessed="logo"]').waitFor({ timeout: 15_000 })
+  check((await look(/^Logo/)) && (await suggestions()) === 0, 'a logo then opens in Logo, with nothing suggested')
+  await ph.close()
+}
+
+// ---- Batch: several images, one zip --------------------------------------------
+{
+  const bt = await newPage({ width: 1440, height: 900 })
+  await bt.goto(url)
+  const a = Buffer.from(await fixturePng(bt, 'emblem.svg'), 'base64')
+  const b = Buffer.from(await fixturePng(bt, 'pinwheel.svg'), 'base64')
+  await bt.locator('input[type=file]').setInputFiles([
+    { name: 'emblem.png', mimeType: 'image/png', buffer: a },
+    { name: 'pinwheel.png', mimeType: 'image/png', buffer: b },
+    { name: 'emblem.png', mimeType: 'image/png', buffer: b },
+    { name: 'drawing.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="5" height="5"/></svg>') },
+  ])
+  const dialog = bt.locator('[data-batch]')
+  await dialog.waitFor()
+  check((await dialog.getByRole('listitem').count()) === 4, 'dropping several images opens the batch, one row each')
+  await dialog.getByRole('button', { name: 'Trace all' }).click()
+  await dialog.getByRole('button', { name: 'Download zip' }).and(bt.locator(':enabled')).waitFor({ timeout: 60_000 })
+  check((await dialog.locator('[data-batch-item="done"]').count()) === 3 && (await dialog.locator('[data-batch-item="skipped"]').count()) === 1, 'three traced, the SVG skipped')
+  const [dl] = await Promise.all([bt.waitForEvent('download'), dialog.getByRole('button', { name: 'Download zip' }).click()])
+  const names = Object.keys(unzipSync(readFileSync(await dl.path())))
+  check(names.sort().join() === 'emblem-2.svg,emblem.svg,pinwheel.svg', `the zip has an SVG per image, same names kept apart (${names.join(', ')})`)
+  check((await bt.getByRole('button', { name: 'Try a sample' }).count()) === 1, 'and nothing opened on the page meanwhile')
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await bt.close()
+}
+
+// ---- Centerline: single strokes ----------------------------------------------
+{
+  const cl = await newPage({ width: 1440, height: 900 })
+  await cl.goto(url)
+  await cl.locator('input[type=file]').setInputFiles({ name: 'drawing.png', mimeType: 'image/png', buffer: Buffer.from(await fixturePng(cl, 'strokes.svg'), 'base64') })
+  await traced(cl)
+  await retrace(cl, () => cl.getByRole('radio', { name: /Centerline/ }).click())
+  const strokes = cl.locator(`${VECTOR}[fill="none"][stroke]`)
+  const n = await strokes.count()
+  const subpaths = n ? ((await strokes.first().getAttribute('d')).match(/M/g) ?? []).length : 0
+  check(n > 0 && subpaths >= 5 && subpaths <= 8, `Centerline draws the pen drawing as single strokes (${subpaths} strokes for 6 drawn)`)
+  const auto = await cl.getByText(/^Auto \([\d.]+ px\)$/).innerText()
+  const measured = Number(/([\d.]+)/.exec(auto)[1])
+  // Drawn 3 units wide on a 200-unit drawing; small images are upscaled to trace, so in trace pixels:
+  const drawn = (3 / 200) * Number(/width="([\d.]+)"/.exec(await exportSvg(cl))[1])
+  check(Math.abs(measured - drawn) < 0.15 * drawn, `the stroke width is measured from the ink (${auto}; drawn ${drawn.toFixed(1)} px)`)
+  await openRow(cl, 'adjust')
+  await retrace(cl, () => cl.getByLabel('Stroke width').fill('2'))
+  check((await strokes.first().getAttribute('stroke-width')) === '2', 'a set stroke width is what gets drawn')
+  const svg = await exportSvg(cl)
+  check(/fill="none"/.test(svg) && /stroke-width="2"/.test(svg) && /stroke-linecap="round"/.test(svg), 'the exported SVG keeps the strokes, round-capped')
+  await setMode(cl, 'Edit')
+  check(await cl.getByRole('radio', { name: 'Mirror' }).isDisabled(), 'Mirror is off for strokes (its booleans work on filled shapes)')
+  await shot(cl, '07c-centerline')
+  await cl.close()
+}
+
+// ---- The site: landing page and docs ----------------------------------------
+if (siteOrigin) {
+  console.log(`\n  site ${siteOrigin}\n`)
+  const landing = await newPage({ width: 1440, height: 900 })
+  const res = await landing.goto(siteOrigin)
+  check(res?.ok(), `landing page loads (${res?.status()})`)
+  const siteCsp = res?.headers()['content-security-policy'] ?? ''
+  check(siteCsp.includes("'sha256-") && !siteCsp.includes('worker-src'), "the landing page gets the site's CSP, not the app's")
+  const trace = await landing.getByRole('link', { name: 'Trace an image' }).getAttribute('href')
+  check((await landing.request.get(new URL(trace, siteOrigin).href)).ok(), `"Trace an image" leads to the app (${trace})`)
+  // Every same-site link on the page resolves.
+  const hrefs = [...new Set(await landing.locator('a[href^="/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href'))))]
+  const broken = []
+  for (const h of hrefs) if (!(await landing.request.get(new URL(h, siteOrigin).href)).ok()) broken.push(h)
+  check(!broken.length, `the landing page's ${hrefs.length} links resolve${broken.length ? ` (broken: ${broken.join(', ')})` : ''}`)
+  const meta = await landing.evaluate(() => ({
+    canonical: document.querySelector('link[rel=canonical]')?.getAttribute('href'),
+    og: document.querySelector('meta[property="og:image"]')?.getAttribute('content'),
+    data: [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent)['@type']),
+  }))
+  check(meta.canonical === 'https://inlaytrace.com/' && meta.og === 'https://inlaytrace.com/og.png' && meta.data.includes('SoftwareApplication'), `the landing page has a canonical, a share image and SoftwareApplication data (${JSON.stringify(meta)})`)
+  check((await landing.request.get(new URL('og.png', siteOrigin).href)).ok(), 'the share image loads')
+  await shot(landing, '11-landing')
+
+  // The use-case pages: each in the sitemap, its button opening the guide set up for its job.
+  const useSitemap = await (await landing.request.get(new URL('sitemap-0.xml', siteOrigin).href)).text()
+  for (const [path, use] of [['cricut/', 'cricut'], ['laser-cutting/', 'laser'], ['single-line-svg/', 'plotter'], ['screen-printing/', 'screen-print'], ['blurry-logo-to-vector/', 'blurry-logo']]) {
+    const page = await newPage({ width: 1280, height: 900 })
+    const r = await page.goto(new URL(path, siteOrigin).href)
+    const cta = await page.locator('.m-hero .button').getAttribute('href')
+    const faq = await page.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent)['@type']))
+    check(r?.ok() && useSitemap.includes(`/${path}`) && cta === `/app/?guide=${use}` && faq.includes('FAQPage'), `/${path} loads, is in the sitemap, has FAQ data, and its button opens the guide for ${use} (${cta})`)
+    await page.close()
+  }
+
+  // The comparison page keeps the old hero: the badge as pixels and as shapes, split by a line the range input and a drag both move.
+  const cmp = await newPage({ width: 1440, height: 900 })
+  check((await cmp.goto(new URL('compare/', siteOrigin).href))?.ok(), 'the comparison page loads')
+  const pos = () => cmp.locator('#compare').evaluate((el) => parseFloat(el.style.getPropertyValue('--pos')))
+  await cmp.waitForFunction(() => parseFloat(document.getElementById('compare')?.style.getPropertyValue('--pos')) === 50, null, { timeout: 5000 }).catch(() => {})
+  check((await pos()) === 50 && (await cmp.locator('#compare circle.node').count()) > 50, `the comparison hero sweeps to the middle and marks Inlay's nodes (${await cmp.locator('#compare circle.node').count()})`)
+  const range = cmp.getByRole('slider', { name: 'Pixels or shapes' })
+  await range.focus()
+  for (let i = 0; i < 10; i++) await cmp.keyboard.press('ArrowRight')
+  check((await pos()) === 60, `the arrow keys move the line (${await pos()}%)`)
+  const box = await cmp.locator('#compare').boundingBox()
+  await cmp.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2)
+  await cmp.mouse.down()
+  await cmp.mouse.move(box.x + box.width * 0.25, box.y + box.height / 2)
+  await cmp.mouse.up()
+  check(Math.abs((await pos()) - 25) < 1.5 && Math.abs(Number(await range.inputValue()) - 25) <= 1, `dragging the picture moves the line and the slider with it (${(await pos()).toFixed(1)}%)`)
+  await cmp.close()
+
+  const still = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+  const quiet = await still.newPage()
+  await quiet.goto(new URL('compare/', siteOrigin).href)
+  await quiet.waitForTimeout(300)
+  check((await quiet.locator('#compare').evaluate((el) => el.style.getPropertyValue('--pos'))) === '50%', 'with reduced motion the hero starts still, at the middle')
+  await still.close()
+
+  // The app's old address (mattblack.space/tools/img-to-svg/ before inlaytrace.com) keeps working.
+  const old = await landing.request.get(new URL('tools/img-to-svg/some/deep/link', siteOrigin).href, { maxRedirects: 0 })
+  check(old.status() === 308 && old.headers().location === 'https://inlaytrace.com/app/some/deep/link', `the old app address redirects to inlaytrace.com/app/ (${old.status()} → ${old.headers().location})`)
+  const privacy = await landing.request.get(new URL('privacy/', siteOrigin).href)
+  check(privacy.ok() && (await privacy.text()).includes('images never leave your device'), 'the privacy page loads')
+  // Inlay is free: the terms and privacy notice keep room for paid features later, and the paid pages are gone.
+  // Privacy still names Paddle and Supabase, for accounts left from the HD beta; the terms don't sell anything.
+  for (const [path, must] of [['terms/', 'Inlay has no paid features today'], ['privacy/', 'If we add paid features'], ['privacy/', 'If you joined the HD beta']]) {
+    const r = await landing.request.get(new URL(path, siteOrigin).href)
+    check(r.ok() && (await r.text()).includes(must), `/${path} loads and says “${must}”`)
+  }
+  const terms = await (await landing.request.get(new URL('terms/', siteOrigin).href)).text()
+  check(!terms.includes('Paddle') && !terms.includes('Merchant of Record'), "the terms don't mention Paddle")
+  for (const path of ['pricing/', 'refunds', 'app/buy/', 'app/account']) {
+    const r = await landing.request.get(new URL(path, siteOrigin).href, { maxRedirects: 0 })
+    const to = path.startsWith('app/') ? '/app/' : '/'
+    check(r.status() === 307 && r.headers().location === to, `/${path} redirects to ${to} (${r.status()} → ${r.headers().location})`)
+  }
+  // The SVG editor page (#201): listed in the sitemap, and its button opens the app ready to edit.
+  const editorPage = await newPage({ width: 1280, height: 900 })
+  check((await editorPage.goto(new URL('svg-editor/', siteOrigin).href))?.ok(), 'the SVG editor page loads')
+  const sitemap = await (await editorPage.request.get(new URL('sitemap-0.xml', siteOrigin).href)).text()
+  check(sitemap.includes('/svg-editor/'), 'the SVG editor page is in the sitemap')
+  await editorPage.getByRole('link', { name: 'Open the SVG editor' }).click()
+  await editorPage.waitForURL(/\/app\/\?mode=edit/)
+  check(await editorPage.getByRole('heading', { name: 'Drop an SVG to edit' }).isVisible(), 'it opens the app ready for an SVG')
+  await trySample(editorPage)
+  await editorPage.locator('[data-pick="Mode"]').waitFor()
+  check((await editorPage.locator('[data-pick="Mode"]').getAttribute('data-value')) === 'edit', 'and the first file opens in Edit mode')
+  // Having opened a file, the link is used up: a reload brings the work back rather than an empty editor.
+  check(!editorPage.url().includes('mode=edit'), 'opening a file drops ?mode=edit from the URL')
+  await traced(editorPage)
+  await editorPage.waitForTimeout(1500) // the session saves just after the trace
+  await editorPage.reload()
+  await editorPage.locator('[data-pick="Mode"]').waitFor({ timeout: 15000 }).catch(() => {})
+  check((await editorPage.getByRole('heading', { name: 'Drop an SVG to edit' }).count()) === 0 && (await editorPage.locator('[data-pick="Mode"]').count()) === 1, 'a reload afterwards restores the work')
+  await editorPage.close()
+  const footer = await landing.locator('footer a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))
+  check(footer.includes('/svg-editor/'), 'the footer links to the SVG editor page')
+  check(['/terms/', '/privacy/', 'https://ko-fi.com/mtblck'].every((h) => footer.includes(h)) && !footer.some((h) => /pricing|refunds/.test(h)), 'the footer links to terms, privacy and Ko-fi, and not to pricing or refunds')
+  // The floating tip button shows over the page and tucks away while the footer (with its own Ko-fi link) is on screen.
+  const floating = landing.locator('body > a.tipjar')
+  await landing.evaluate(() => window.scrollTo(0, 0))
+  const shownAtTop = await floating.isVisible()
+  await landing.locator('footer.foot').scrollIntoViewIfNeeded()
+  const tucked = await landing.waitForFunction(() => document.querySelector('body > a.tipjar')?.hasAttribute('data-tucked'), null, { timeout: 3000 }).then(() => true, () => false)
+  check(shownAtTop && tucked && (await floating.getAttribute('href')) === 'https://ko-fi.com/mtblck', `the site's tip button shows, links to Ko-fi, and tucks away at the footer (shown ${shownAtTop}, tucked ${tucked})`)
+  const guessed = await landing.request.get(new URL('docs/', siteOrigin).href)
+  check(guessed.ok() && guessed.url().endsWith('/docs/overview/'), `/docs/ leads to the docs (${guessed.url()})`)
+  const docs = await newPage({ width: 1440, height: 900 })
+  const docsRes = await docs.goto(new URL('docs/package/getting-started/', siteOrigin).href)
+  check(docsRes?.ok() && (await docs.locator('h1').first().innerText()) === 'Getting started', 'a docs page loads')
+  // Search is Pagefind: WebAssembly plus a hashed inline script, both of which the CSP must allow.
+  await docs.getByRole('button', { name: 'Search' }).click()
+  await docs.locator('dialog[open] input').fill('palette')
+  const found = await docs.locator('dialog[open] .pagefind-ui__result-link').first().waitFor({ timeout: 15_000 }).then(() => true, () => false)
+  check(found, 'docs search finds results under the CSP')
+  await shot(docs, '12-docs-search')
+  await docs.keyboard.press('Escape')
+
+  const docsDark = await newPage({ width: 1440, height: 900 }, 'dark')
+  await docsDark.goto(new URL('docs/overview/', siteOrigin).href)
+  check((await docsDark.evaluate(() => document.documentElement.dataset.theme)) === 'dark', 'docs follow a dark preference')
+  const landingDark = await newPage({ width: 1440, height: 900 }, 'dark')
+  await landingDark.goto(siteOrigin)
+  const bg = await landingDark.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)
+  check(bg === 'rgb(35, 68, 58)', `the landing page is the cutting mat in a dark theme too (${bg})`)
+
+  for (const path of ['', 'cricut/', 'compare/', 'docs/package/getting-started/']) {
+    const phone = await newPage({ width: 390, height: 844 })
+    await phone.goto(new URL(path, siteOrigin).href)
+    const over = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    check(over <= 0, `no horizontal scroll on a phone at /${path} (${over}px)`)
+    if (!path) {
+      await shot(phone, '13-landing-mobile')
+      // The landing page on a phone: a sticky header whose links, app button and tip sit behind a menu button, and the app
+      // button floating once the hero's has gone.
+      check((await phone.locator('header.top > nav').isHidden()) && (await phone.locator('.tipjar:not(.menu-tip)').isHidden()), 'on a phone the header folds its links and the tip into its menu')
+      await phone.locator('.menu-button').click()
+      const menu = phone.locator('#site-menu')
+      check((await menu.getByRole('link', { name: 'Open the app' }).isVisible()) && (await menu.locator('.menu-tip').isVisible()) && (await menu.getByRole('link', { name: 'Docs' }).isVisible()), 'and the menu opens with the links, the app button and the tip')
+      await phone.keyboard.press('Escape')
+      check(await menu.isHidden(), 'and Esc closes it')
+      const float = phone.locator('.float-app')
+      check(!(await float.evaluate((el) => el.hasAttribute('data-show'))), 'the floating app button waits while the hero’s is on screen')
+      await phone.locator('#machines-title').scrollIntoViewIfNeeded()
+      await phone.waitForTimeout(400)
+      check(await float.evaluate((el) => el.hasAttribute('data-show')), 'and floats in once it has scrolled away')
+      check((await phone.locator('header.top').boundingBox()).y === 0, 'the header stays at the top')
+      await phone.locator('footer.foot').scrollIntoViewIfNeeded()
+      await phone.waitForTimeout(400)
+      check(!(await float.evaluate((el) => el.hasAttribute('data-show'))), 'and it steps aside for the footer')
+    }
+    if (path === 'compare/') {
+      await phone.locator('.trio-tabs').getByRole('button', { name: 'VTracer' }).click()
+      await phone.waitForTimeout(800)
+      const vt = await phone.locator('#trio-vtracer').boundingBox()
+      check(vt.x >= 0 && vt.x + vt.width <= 390, 'the VTracer button swipes its close-up into view')
+    }
+  }
+}
