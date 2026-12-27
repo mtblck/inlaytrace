@@ -1,6 +1,6 @@
 /** Target size: the search for trace settings whose SVG fits under a size, and how far it has got. */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { SizeRun } from '../components/Controls'
+import type { SizeRun } from '../components/controls/TargetSize'
 import { TracePool } from '../engine/pool'
 import { maxTraceEdge, type Settings } from '../engine/presets'
 import type { Candidate } from '../engine/targetSize'

@@ -8,7 +8,7 @@ import type { Box } from '../lib/transform'
 import type { AlignHow, DistributeHow } from '../lib/align'
 import type { SnapSettings } from '../lib/snap'
 import { actionLabel, AXIS_CHOICES, axisFor, SHAPE_KINDS } from './toolChoices'
-import { Section } from './Controls'
+import { Section } from './controls/fields'
 import { ALT, MOD, SHIFT, TOUCH } from '../lib/keys'
 import { TOOL_LABEL } from './Workspace'
 

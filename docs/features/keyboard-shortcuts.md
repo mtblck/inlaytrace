@@ -112,6 +112,6 @@ panel. The choice is kept in this browser.
 ## How it works
 
 One list (`SHORTCUTS` in `apps/app/src/components/Shortcuts.tsx`) feeds the panel; the
-handlers are in `state/useKeyboard.ts` (editing), `components/canvas/useZoomGestures.ts` (zoom) and `Canvas.tsx` (drag modifiers).
+handlers are in `state/useKeyboard.ts` (editing), `components/canvas/useZoomGestures.ts` (zoom), `components/canvas/useCanvasDrag.ts` (drag modifiers), and `components/canvas/useDrawKeys.ts` and `components/clean/useCleanAim.ts` (drawing and Clean up from the keyboard).
 The panel is a native modal `<dialog>`, so the browser traps focus, closes it on
 Esc and makes the page behind it inert.

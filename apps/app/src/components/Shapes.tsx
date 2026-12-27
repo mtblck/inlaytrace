@@ -23,7 +23,7 @@ import { pathBounds, type Box } from '../lib/transform'
 import { MOD, SHIFT, TOUCH } from '../lib/keys'
 import { useRowFocusRescue } from '../lib/focus'
 import type { SelectMode } from './Canvas'
-import { Section, Slider } from './Controls'
+import { Section, Slider } from './controls/fields'
 
 export type ShapeFlag = 'hidden' | 'locked'
 export type StylePatch = { fill?: string; stroke?: number | null; opacity?: number }

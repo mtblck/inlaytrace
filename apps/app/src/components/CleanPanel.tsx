@@ -20,7 +20,7 @@ import { backgroundOf } from '../lib/cleanupPixels'
 import { cleanedPixels, pngOf } from '../lib/cleanupRun'
 import type { Ink } from '../lib/doc'
 import type { Source } from '../lib/image'
-import { Section, Slider } from './Controls'
+import { Section, Slider } from './controls/fields'
 import { fillOp, hex2, isMaskTool, isPaintTool, selectionOf, sizeToSlider, sliderToSize, type BrushTool, type CleanTool, type CropDraft, type MaskState } from './CleanUp'
 
 /** The crop fields before a box is drawn: the whole image. */

@@ -6,7 +6,7 @@ import { track } from '../../lib/track'
 import { marginLabel } from '../../lib/sticker'
 import { Guide } from '../Guide'
 import { bestSettings, setGuideSkipped } from '../../lib/guide'
-import { fontsUsed, STAGE } from '../Controls'
+import { fontsUsed, STAGE } from '../controls/Prepare'
 import type { Workspace } from '../../state/useWorkspace'
 
 export function GuideWindow(w: Workspace) {
