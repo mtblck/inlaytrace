@@ -14,7 +14,8 @@
  * error. The flags and exit codes are covered by semver (docs/package.md).
  */
 import { existsSync, statSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, resolve } from 'node:path'
 import { availableParallelism } from 'node:os'
 import { parseArgs } from 'node:util'
 import { batch, reportEntry } from './batch.mjs'
@@ -142,43 +143,54 @@ if (many) {
   process.exitCode = await single(positionals[0])
 }
 
-/** One image, as before batches: to stdout, or to the file -o names (written over if it's there). */
+/** One image, as before batches: to stdout, or to the file -o names (written over if it's there). A failure is in the report too. */
 async function single(input) {
   const start = performance.now()
+  const record = await traceOne(input)
+  record.ms = Math.round(performance.now() - start)
+  if (record.status === 'failed') console.error(`inlaytrace: ${record.error}`)
+  if (values.report) {
+    const count = (s) => (record.status === s ? 1 : 0)
+    const totals = { files: 1, traced: count('traced'), skipped: count('skipped'), failed: count('failed'), warned: record.warnings?.length ? 1 : 0, ms: record.ms }
+    try {
+      await mkdir(dirname(resolve(values.report)), { recursive: true })
+      await writeFile(values.report, JSON.stringify({ inlaytrace: version, jobs: 1, files: [reportEntry(record)], totals }, null, 2) + '\n')
+    } catch (e) {
+      fail(`can't write ${values.report}: ${e.code ?? e.message}`)
+    }
+  }
+  if (record.status === 'failed') return 1
+  return values.strict && record.warnings?.length ? 1 : 0
+}
+
+/** Trace one image and write its SVG: what happened, as a report record. */
+async function traceOne(input) {
+  const failed = (error) => ({ input, output: out ?? null, status: 'failed', error })
   let bytes
   try {
     bytes = await readFile(input)
   } catch (e) {
-    fail(`can't read ${input}: ${e.code ?? e.message}`)
+    return failed(`can't read ${input}: ${e.code ?? e.message}`)
   }
-  let record
   if (isSvg(bytes)) {
     if (!values.quiet) console.error(`inlaytrace: skipped ${input}: an SVG already`)
-    record = { input, output: out ?? null, status: 'skipped', reason: 'an SVG already' }
-  } else {
-    let t
+    return { input, output: out ?? null, status: 'skipped', reason: 'an SVG already' }
+  }
+  let t
+  try {
+    t = await traceBytes(bytes, input, options, optimize)
+  } catch (e) {
+    return failed(e.message)
+  }
+  if (out) {
     try {
-      t = await traceBytes(bytes, input, options, optimize)
+      await writeFile(out, t.svg)
     } catch (e) {
-      fail(e.message)
+      return failed(`can't write ${out}: ${e.code ?? e.message}`)
     }
-    if (out) {
-      try {
-        await writeFile(out, t.svg)
-      } catch (e) {
-        fail(`can't write ${out}: ${e.code ?? e.message}`)
-      }
-      if (!values.quiet) console.error(`inlaytrace: ${input} → ${out} (${t.width} × ${t.height}, ${(Buffer.byteLength(t.svg) / 1024).toFixed(1)} KB)`)
-    } else process.stdout.write(t.svg)
-    if (!values.quiet) for (const w of t.warnings) console.error(`inlaytrace: warning (${w.code}): ${w.message}`)
-    const { svg, ...rest } = t
-    record = { input, output: out ?? null, status: 'traced', ...rest, bytes: Buffer.byteLength(svg) }
-  }
-  record.ms = Math.round(performance.now() - start)
-  if (values.report) {
-    const traced = record.status === 'traced' ? 1 : 0
-    const totals = { files: 1, traced, skipped: 1 - traced, failed: 0, warned: record.warnings?.length ? 1 : 0, ms: record.ms }
-    await writeFile(values.report, JSON.stringify({ inlaytrace: version, jobs: 1, files: [reportEntry(record)], totals }, null, 2) + '\n')
-  }
-  return values.strict && record.warnings?.length ? 1 : 0
+    if (!values.quiet) console.error(`inlaytrace: ${input} → ${out} (${t.width} × ${t.height}, ${(Buffer.byteLength(t.svg) / 1024).toFixed(1)} KB)`)
+  } else process.stdout.write(t.svg)
+  if (!values.quiet) for (const w of t.warnings) console.error(`inlaytrace: warning (${w.code}): ${w.message}`)
+  const { svg, ...rest } = t
+  return { input, output: out ?? null, status: 'traced', ...rest, bytes: Buffer.byteLength(svg) }
 }

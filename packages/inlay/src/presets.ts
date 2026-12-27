@@ -185,6 +185,7 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   const { width, height } = image
   checkSize(width, height, image.data.length)
   checkScale(options.scale)
+  checkNumbers(options)
   const o = { ...p, ...defined(options), ...settled(p, options) }
   if (p.kind === 'color') Object.assign(o, checkColors(o))
   const fit = { speckle: o.speckle ?? 0, tolerance: o.tolerance ?? 1, cornerAngle: o.cornerAngle ?? 45, ...(o.smoothing !== undefined ? { smoothing: o.smoothing } : {}) }
@@ -423,6 +424,24 @@ function checkSize(width: number, height: number, length: number) {
 /** Throws unless `scale` is left out or a finite number above 0 (NaN would switch the clean-up off without a word). */
 function checkScale(scale: number | undefined) {
   if (scale !== undefined && !(Number.isFinite(scale) && scale > 0)) throw new Error(`\`scale\` must be a number above 0, not ${scale}.`)
+}
+
+/**
+ * The number options, each checked when given (null counts as not given, as JSON configs write it), so a value
+ * that can't mean anything (`colors: 0`, a `threshold` of "128") throws instead of tracing an empty drawing.
+ */
+function checkNumbers(o: TraceOptions) {
+  const at = (key: keyof TraceOptions, ok: (n: number) => boolean, rule: string) => {
+    const v: unknown = o[key]
+    if (v != null && !(typeof v === 'number' && Number.isFinite(v) && ok(v))) throw new Error(`\`${key}\` must be ${rule}, not ${JSON.stringify(v)}.`)
+  }
+  at('colors', (n) => Number.isInteger(n) && n >= 1, 'a whole number from 1')
+  at('speckle', (n) => n >= 0, 'a number from 0')
+  at('tolerance', (n) => n > 0, 'a number above 0')
+  at('cornerAngle', (n) => n >= 0 && n <= 180, 'a number of degrees from 0 to 180')
+  at('smoothing', (n) => n >= 0, 'a number from 0')
+  at('strokeWidth', (n) => n > 0, 'a number above 0')
+  if (o.threshold !== 'auto') at('threshold', (n) => n >= 0 && n <= 255, "a number from 0 to 255, 'auto' or null")
 }
 
 /** A palette and a merge map with every color checked (hex, '#rrggbb' or '#rgb') and written as lower-case '#rrggbb'. Throws a clear Error for one that isn't. */
