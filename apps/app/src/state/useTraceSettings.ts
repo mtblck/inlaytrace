@@ -28,7 +28,6 @@ type Args = {
 export function useTraceSettings(a: Args) {
   const { settings, setSettings, source, traceSource, traceText, sizeSearch, guard, detached, commit, setPicking, presetPicked, setPresetPicked, ownLook, setGuessed } = a
   const cancelSize = sizeSearch.cancel
-  const selection = { clear: a.clearSelection }
   /**
    * Trace settings re-trace, which replaces detached shapes. Ask first; on
    * confirm, re-attaching is itself an undoable edit, so Undo brings the
@@ -38,7 +37,7 @@ export function useTraceSettings(a: Args) {
     guard('Changing a trace setting re-traces the image and replaces your shape edits. Undo brings them back.', 'Discard edits and re-trace', () => {
       if (detached) {
         commit((e) => ({ ...e, doc: null }))
-        selection.clear()
+        a.clearSelection()
       }
       setSettings(next)
       setPicking(null)
