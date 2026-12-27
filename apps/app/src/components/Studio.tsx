@@ -61,7 +61,7 @@ export function PickMenu<T extends string>(p: { name: string; value: T; items: P
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`${p.name}: ${current?.label ?? ''}`}
+        aria-label={`${p.name} ${current?.label ?? ''}`}
         onClick={() => setOpen((v) => !v)}
         className="flex h-9 items-center gap-2 rounded-md border border-rule bg-paper px-2.5 text-[13px] hover:bg-paper-sunk"
       >

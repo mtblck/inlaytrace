@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import './index.css'
 import { startCounting } from './lib/track'
+import { installRadioGroups } from './lib/radioGroups'
 
 // Page views, engaged visits and the counted actions (lib/track.ts): nothing off inlaytrace.com.
 startCounting()
@@ -11,6 +12,9 @@ startCounting()
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL }).catch(() => {})
 }
+
+// Arrow keys and one Tab stop for every radio group (lib/radioGroups.ts).
+installRadioGroups()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

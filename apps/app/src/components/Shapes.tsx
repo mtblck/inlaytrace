@@ -21,6 +21,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEven
 import { ancestry, type GroupInfo, type ShownPath } from '../lib/doc'
 import { pathBounds, type Box } from '../lib/transform'
 import { MOD, SHIFT, TOUCH } from '../lib/keys'
+import { useRowFocusRescue } from '../lib/focus'
 import type { SelectMode } from './Canvas'
 import { Section, Slider } from './Controls'
 
@@ -136,6 +137,8 @@ export function ShapesList(p: {
   useEffect(() => {
     listRef.current?.querySelector('[data-picked]')?.scrollIntoView({ block: 'nearest' })
   }, [p.selected, by])
+  // A row deleted while it had focus: the row now in its place (or the last) takes it, not the page.
+  const rowFocus = useRowFocusRescue(listRef, '[data-row-key] > button', tree)
   // Stable for the memoised rows, whatever App passes this render.
   const rename = useRef(p.onRename)
   rename.current = p.onRename
@@ -226,7 +229,12 @@ export function ShapesList(p: {
   const anyLocked = p.locked.size > 0
   return (
     <Section title="Layers" row="shapes" summary={`${p.paths.length.toLocaleString()} shapes${p.selected.size ? `, ${p.selected.size} selected` : ''}`}>
-      <div className="space-y-3" data-shapes="" ref={listRef}>
+      <div
+        className="space-y-3"
+        data-shapes=""
+        ref={listRef}
+        {...rowFocus}
+      >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[12.5px]">
           <Toggle label="List by" value={by} options={[['layers', 'Layers'], ['colour', 'Color']]} onChange={setBy} />
           {by === 'colour' && <Toggle label="Order" value={sort} options={[['order', 'Paint order'], ['size', 'Size']]} onChange={setSort} />}

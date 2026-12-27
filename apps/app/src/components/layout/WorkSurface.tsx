@@ -6,14 +6,22 @@ import { ModeRail } from './ModeRail'
 import { StatusStrip } from './StatusStrip'
 import { Stage } from './Stage'
 import type { Workspace } from '../../state/useWorkspace'
+import { useEffect, useRef } from 'react'
+import { rescueFocus } from '../../lib/focus'
 
 export function WorkSurface(w: Workspace) {
   const { aside, canvasColumn, fileInput, session, openSample, wide, traceLine, firstTrace, docked, editEntry, setGuideOpen, workMode, panelDown, setPanelDown, dragOver, source, trace, status, prep } = w
+  // A sample card or the drop zone's button had focus and is gone: the drawing takes it, not the page.
+  const stage = useRef<HTMLDivElement>(null)
+  const showing = !!(source && trace)
+  useEffect(() => {
+    if (showing) rescueFocus(stage.current)
+  }, [showing])
   return (
-    <div ref={canvasColumn} className={`relative flex min-w-0 flex-col lg:min-h-0 lg:flex-1 ${docked ? (panelDown ? 'min-h-0 flex-1' : 'h-[46svh] shrink-0 lg:h-auto') : 'min-h-[52vh] flex-1'}`}>
+    <div ref={canvasColumn} className={`relative flex min-w-0 flex-col lg:min-h-0 lg:flex-1 ${docked ? (panelDown ? 'min-h-0 flex-1' : 'h-[46svh] min-h-[260px] shrink-0 lg:h-auto lg:min-h-0') : 'min-h-[52vh] flex-1'}`}>
       {source && trace ? (
         <>
-          <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+          <div ref={stage} tabIndex={-1} role="region" aria-label="Drawing" data-stage-region="" className="flex min-h-0 flex-1 flex-col outline-none lg:flex-row">
             {/* Docked down the left edge in every mode, so the canvas keeps its place when the mode changes. */}
             {wide && <ModeRail {...w} />}
             <Stage {...w} source={source} />
@@ -26,7 +34,14 @@ export function WorkSurface(w: Workspace) {
           {session.error && (
             <div role="alert" className="flex items-start gap-3 border-t border-rule bg-paper-sunk px-4 py-2 text-[13px] text-accent">
               <span className="min-w-0 flex-1">{session.error}</span>
-              <button type="button" className="shrink-0 text-ink-muted underline hover:text-ink" onClick={() => session.setError(null)}>
+              <button
+                type="button"
+                className="shrink-0 text-ink-muted underline hover:text-ink"
+                onClick={() => {
+                  session.setError(null)
+                  stage.current?.focus({ preventScroll: true })
+                }}
+              >
                 Dismiss
               </button>
             </div>

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { ALT, MAC, MOD, REDO_KEYS, SHIFT, UNDO_KEYS } from '../lib/keys'
+import { setSingleKeys, useSingleKeys } from '../lib/singleKeys'
 
 type Row = { keys: string[]; does: string }
 
@@ -135,6 +136,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
           Close
         </button>
       </div>
+      <SingleKeysSwitch />
       {MODES.map((mode) => (
         <div key={mode} className="border-b border-rule-soft px-5 py-4 last:border-b-0" data-shortcuts-mode={mode}>
           <h3 className="mb-3 text-[13px] font-semibold text-ink">{mode}</h3>
@@ -163,5 +165,19 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
       ))}
       <p className="field-hint border-t border-rule px-5 py-3">Shortcuts don’t fire while you’re typing in a field. Nudges are in pixels of the trace.</p>
     </dialog>
+  )
+}
+
+/** Turning one-letter shortcuts off (WCAG 2.1.4), for speech input or keys pressed by mistake. */
+function SingleKeysSwitch() {
+  const on = useSingleKeys()
+  return (
+    <label className="flex items-start gap-2 border-b border-rule-soft px-5 py-3 text-[13px]">
+      <input type="checkbox" className="mt-0.5" checked={on} onChange={(e) => setSingleKeys(e.target.checked)} data-single-keys="" />
+      <span>
+        One-letter shortcuts
+        <span className="block text-ink-muted">Letters, digits and other single keys (? and [ ] too) pick tools and views and size the brush. Turn them off if you use speech input or press them by mistake; shortcuts with {MOD}, and Delete, Esc, Enter, Space and the arrows, still work. The Keyboard shortcuts button opens this list either way.</span>
+      </span>
+    </label>
   )
 }

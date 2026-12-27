@@ -404,6 +404,21 @@
   }
 }
 
+/* Text fields, menus and color wells drawn with the hairline rule: their edge is the control's
+   boundary, so it takes a color 3:1 or more against the paper (WCAG 1.4.11; the rule is 1.3:1).
+   Unlayered, so it wins over the utility. */
+:is(input, select, textarea).border-rule {
+  border-color: var(--c-ink-faint);
+}
+
+/* Focus rings drawn as box shadows vanish in forced colors: give every focused control an outline there. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+}
+
 /* ---- The phone's dock (components/Dock.tsx) --------------------------------
    Flush with the foot of the screen, full width; the Modes button is a slot like the others. */
 .dock {

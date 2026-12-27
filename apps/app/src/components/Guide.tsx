@@ -10,6 +10,7 @@ import { smoothingOn, toTraceOptions, type PresetId, type Settings } from '../en
 import { chosenEdge, FINE_BY_DEFAULT, chosenInk, chosenSpeck, COLOUR_RANGE, edgeChoices, INK_CHOICES, kindOf, lookFor, lookOf, LOOKS, MORE_LOOKS, presetNameOf, previewSettings, speckChoices, type Choice } from '../lib/guide'
 import { pixelsOf, type Source } from '../lib/image'
 import { useTraceLine } from '../lib/traceLines'
+import { useDialogFocus } from '../lib/focus'
 import type { TraceStage } from 'inlaytrace'
 import { MARGINS, STICKER_DEFAULTS, type StickerSettings } from '../lib/sticker'
 import { formatBytes } from '../lib/svg'
@@ -101,6 +102,8 @@ export function Guide(props: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const { source } = props
   const [step, setStep] = useState<GuideStep>(source ? 'look' : 'image')
+  // Focus goes back to what opened the guide when it closes, and to each step's heading as it changes.
+  useDialogFocus(ref, step, 'guide-title')
   useEffect(() => {
     const d = ref.current
     if (d && !d.open) d.showModal()
