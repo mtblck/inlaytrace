@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lineInks } from './palette'
+import { lineInks } from './lineInks'
 
 /** A skin-colored half and an orange half, with a line 2 px wide in `ink` between them, 200 px long. */
 function parted(ink: [number, number, number], w = 60, h = 200) {

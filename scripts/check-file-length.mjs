@@ -14,9 +14,7 @@ import { fileURLToPath } from 'node:url'
 const LIMIT = 800
 const LONGER = {
   'packages/inlay/src/deblur.ts': 1950,
-  'packages/inlay/src/fit.ts': 1800,
   'packages/inlay/src/gradient.ts': 950,
-  'packages/inlay/src/palette.ts': 950,
   'packages/inlay/src/ridges.ts': 850,
   'packages/inlay/src/skeleton.ts': 1000,
   'packages/inlay/src/specks.ts': 1300,

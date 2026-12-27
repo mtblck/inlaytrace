@@ -8,7 +8,8 @@
  */
 import { centerline } from './centerline'
 import { run, toSvg, traceSteps, type InlayOptions, type InlayResult, type TraceStep } from './inlay'
-import { exactPaletteSteps, lineInks, normalizeHex, oklab, peakPaletteSteps, quantizePaletteSteps } from './palette'
+import { lineInks } from './lineInks'
+import { exactPaletteSteps, normalizeHex, oklab, peakPaletteSteps, quantizePaletteSteps } from './palette'
 import { deblurSteps } from './deblur'
 import { boostLines, smoothSteps, SIGMA_COLOR } from './smooth'
 import { drive, within, type AbortSignalLike, type Pauses } from './pause'
