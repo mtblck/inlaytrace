@@ -59,7 +59,7 @@ export function LookCard({ look, svg, full, sharpening, line, on, best, onPick }
 // ---- 3 · Tidy up ------------------------------------------------------------
 
 /** The original on the left and the trace on the right, parted by a handle. */
-export function Compare({ imageUrl, svg }: { imageUrl: string; svg: string }) {
+export function Compare({ imageUrl, svg, aspect = 1 }: { imageUrl: string; svg: string; aspect?: number }) {
   const url = useSvgUrl(svg)
   const [at, setAt] = useState(50)
   const box = useRef<HTMLDivElement>(null)
@@ -76,8 +76,9 @@ export function Compare({ imageUrl, svg }: { imageUrl: string; svg: string }) {
   }
   return (
     <div className="relative mx-auto w-full max-w-[640px]">
-      <div ref={box} className="checker relative overflow-hidden rounded-lg border border-rule">
-        <img src={imageUrl} alt="Your image" className="block h-auto w-full" />
+      {/* As wide as fits the window's height too (`aspect` is width over height), so a tall image shows whole beside the settings; never so narrow the handle and labels don't fit. */}
+      <div ref={box} className="checker relative mx-auto overflow-hidden rounded-lg border border-rule" style={{ maxWidth: `max(min(100%, 240px), min(100%, calc((100dvh - 16rem) * ${aspect})))` }}>
+        <img src={imageUrl} alt="Your image" className="block h-auto w-full" data-guide-compare="" />
         {url && <img src={url} alt="The trace" className="checker absolute inset-0 h-full w-full object-contain" style={{ clipPath: `inset(0 0 0 ${at}%)` }} />}
         <span className="pointer-events-none absolute top-2 left-2 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">Your image</span>
         <span className="pointer-events-none absolute top-2 right-2 rounded bg-ink/70 px-2 py-0.5 text-[12px] text-paper">SVG</span>

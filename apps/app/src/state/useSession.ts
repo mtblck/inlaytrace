@@ -120,7 +120,7 @@ export function useSession({ restoreFirst, onOpened }: { restoreFirst: boolean; 
     id.current = null
     // Cleared before the screen is: once the empty page shows, a reload (or
     // closing the tab) can't bring the old session back.
-    await clearSession()
+    const deleted = await clearSession()
     // A file opened while that ran (dropped straight after) stays on screen.
     if (seq !== openSeq.current) return
     fileRef.current = null
@@ -130,6 +130,8 @@ export function useSession({ restoreFirst, onOpened }: { restoreFirst: boolean; 
     setNote(null)
     setTitle(null)
     reset()
+    // The screen is empty either way; if the browser kept the saved copy, say so rather than look done.
+    setError(deleted ? null : 'This browser didn’t delete the saved copy of your image, so a reload may bring it back. Clearing this site’s data in the browser’s settings removes it.')
   }
 
   const restoredOnce = useRef(false)

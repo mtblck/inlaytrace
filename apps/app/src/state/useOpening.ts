@@ -6,6 +6,7 @@ import { cannotOpen } from '../lib/image'
 import { sampleFile, type Sample } from '../lib/sample'
 import type { OutsideChoice } from '../lib/svgImport'
 import type { Session } from './useSession'
+import { isSvgText } from '../lib/svgText'
 
 /** An action that would throw away edits, waiting for the user to confirm. */
 export type Pending = { message: string; confirm: string; run: () => void }
@@ -22,6 +23,9 @@ export function useOpening(session: Session, guideOpen: boolean, reset: () => vo
       confirm: 'Start over',
       run: () => void session.clear(reset),
     })
+
+  /** Close the image without asking: for a first trace that's still running, when there is nothing to lose yet. */
+  const closeImage = () => void session.clear(reset)
 
   const detached = edits.doc !== null
   /** Run `action` now, or ask first when it would discard shape edits. */
@@ -72,9 +76,14 @@ export function useOpening(session: Session, guideOpen: boolean, reset: () => vo
   }
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
-      // Not behind an open batch dialog.
-      if (document.querySelector('dialog[open][data-batch]')) return
-      const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'))
+      // Not behind an open dialog (the batch, Export or Shortcuts), only the guide's, which opens images itself.
+      if (document.querySelector('dialog[open]:not([data-guide])')) return
+      let file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'))
+      // SVG code copied as text (from a code editor, or Copy SVG): opened as an SVG file, unless it's going into a field.
+      const el = e.target as HTMLElement | null
+      const typing = !!el && ((el instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'button', 'color'].includes(el.type)) || el.tagName === 'TEXTAREA' || el.isContentEditable)
+      const text = !file && !typing ? (e.clipboardData?.getData('text/plain') ?? '').trim() : ''
+      if (isSvgText(text)) file = new File([text], 'pasted.svg', { type: 'image/svg+xml' })
       if (file) {
         e.preventDefault()
         open(file, file.name || 'pasted-image')
@@ -84,5 +93,5 @@ export function useOpening(session: Session, guideOpen: boolean, reset: () => vo
     return () => window.removeEventListener('paste', onPaste)
   }, [open])
 
-  return { pending, setPending, startOver, guard, chooseOutside, open, openSample }
+  return { pending, setPending, startOver, closeImage, guard, chooseOutside, open, openSample }
 }

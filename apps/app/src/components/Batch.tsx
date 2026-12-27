@@ -77,9 +77,10 @@ export function BatchDialog({ files, settings, onClose, onSave }: { files: File[
         </p>
         <ul className="divide-y divide-rule-soft rounded-md border border-rule text-[13px]" aria-label="Images">
           {items.map((it, i) => (
-            <li key={i} className="flex items-baseline justify-between gap-3 px-3 py-1.5" data-batch-item={it.state}>
-              <span className="truncate">{it.name}</span>
-              <span className={`num shrink-0 text-[12px] ${it.state === 'failed' ? 'text-accent' : 'text-ink-muted'}`}>
+            <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-3 px-3 py-1.5" data-batch-item={it.state}>
+              <span className="min-w-0 truncate">{it.name}</span>
+              {/* A reason goes on its own line under the name, so a long one never hides which file it was. */}
+              <span className={`num text-[12px] ${it.state === 'failed' ? 'text-accent' : 'text-ink-muted'} ${it.message && (it.state === 'failed' || it.state === 'skipped') ? 'basis-full' : 'shrink-0'}`}>
                 {it.state === 'waiting' && (phase === 'running' ? 'Waiting' : '')}
                 {it.state === 'tracing' && 'Tracing…'}
                 {it.state === 'done' && formatBytes(it.bytes ?? 0)}

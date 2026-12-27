@@ -39,9 +39,13 @@ type Props = {
   line: string | null
   /** A step before the trace that failed, so no trace is coming until it is tried again or turned off. */
   error: string | null
+  /** How far the trace is, by its steps (null before it starts, or while an AI step runs). */
+  step: { n: number; of: number } | null
+  /** Stop, and close the image. */
+  onCancel: () => void
 }
 
-export function FirstTrace({ imageUrl, width, height, busy, line, error }: Props) {
+export function FirstTrace({ imageUrl, width, height, busy, line, error, step, onCancel }: Props) {
   return (
     <div className="mat relative min-h-0 flex-1 overflow-hidden" data-first-trace="">
       <div className="absolute inset-8 grid place-items-center" style={{ containerType: 'size' }}>
@@ -58,9 +62,20 @@ export function FirstTrace({ imageUrl, width, height, busy, line, error }: Props
         <div aria-hidden="true">
           <BusyPill busy={busy}>
             <BusyLabel busy={busy} line={line} />
+            {step && (
+              <span className="num text-[12px] font-normal text-ink-muted" data-trace-step={`${step.n}/${step.of}`}>
+                {step.n} of {step.of}
+              </span>
+            )}
           </BusyPill>
         </div>
       )}
+      {/* A long first trace can be stopped: nothing is lost, as nothing is traced or edited yet. */}
+      <div className="absolute inset-x-0 bottom-4 z-10 grid place-items-center">
+        <button className="btn bg-paper shadow-sm" onClick={onCancel} data-trace-cancel="">
+          {error ? 'Close the image' : 'Stop and close the image'}
+        </button>
+      </div>
     </div>
   )
 }

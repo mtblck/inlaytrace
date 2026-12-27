@@ -179,7 +179,7 @@ export function useWorkspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when a batch starts; editFirst is a ref
   }, [batch])
   const detached = edits.doc !== null
-  const { pending, setPending, startOver, guard, chooseOutside, open, openSample } = useOpening(session, guideOpen, () => {
+  const { pending, setPending, startOver, closeImage, guard, chooseOutside, open, openSample } = useOpening(session, guideOpen, () => {
     resetTrace()
     selection.clear()
     setSettings(keepOwnColors)
@@ -236,7 +236,7 @@ export function useWorkspace() {
     startEditing()
   }, [startEditing])
   const selection = useSelection({ doc, shown, edits, tool, onEdit: enterEdit })
-  const { selectionBox, selectedIds, setSelectedIds, setSelectedNodes,  } = selection
+  const { selectionBox, selectedIds, setSelectedIds, setSelectedNodes } = selection
   useEffect(() => setDockNote(null), [selectedIds, workMode, setDockNote])
   const shapes = useShapeEdits({ doc, traced, edits, commit, tool, selection })
   const { editInks, editDoc,  } = shapes
@@ -346,12 +346,10 @@ export function useWorkspace() {
       setWorkMode('trace')
     })
 
-
   const traceSettings = useTraceSettings({ settings, setSettings, source, traceSource, traceText, sizeSearch, guard, detached, commit, clearSelection: () => selection.clear(), setPicking, presetPicked, setPresetPicked, ownLook, setGuessed })
   const { changeSettings } = traceSettings
 
   const eyedropper = useEyedropper({ session, doc, inks, image: traceSource ?? base ?? source, picking, setPicking, keep: viewPicking, settingsRef, changeSettings, setFillColour, editInks })
-
 
   const { theme, toggle } = useTheme()
 
@@ -385,12 +383,14 @@ export function useWorkspace() {
     ...view,
     ...traceSettings,
     sizeSearch, cancelSize, recolorSeq, backgroundSeq, fileInput, session, historyStep, cleanup,
-    tracedCleanup, pipeline, startOver, detached, chooseOutside, open, openSample, sampleOpen, cleanable, cleanupPending, traced, doc, shown, size,
+    tracedCleanup, pipeline, startOver, closeImage, detached, chooseOutside, open, openSample, sampleOpen, cleanable, cleanupPending, traced, doc, shown, size,
     stickerSettings, artIds, svg, stickerInks, inks, strokes, lineCount, lineTrace, selection, shapes, enterNodes, moveAxis, fixInImage, chooseMode, chooseTool,
     wide, viewMode, viewPicking, chooseViewTool, traceLine, busy, firstTrace, stats, plainSvg, exports, downloadCleanPng, cutOverlaps, traceInstead, docked, editTools, cleanTools,
     rulersOn, studio, modes, panelShown, pickPanel, batch, setBatch, settings, presetPicked, guessed, tool, setTool, workMode, setWorkMode, viewTool, picking, setPicking, axis, pending, setPending, dragOver, setDragOver,
     exportSize, setExportSize, source, edits, commit, fileBase, base, trace,
     traceSource, status, prep, sticker, side, stickerBusy, stickerError, fresh, theme, toggle,
+    // What downloads is the drawing on screen: not during a re-trace, nor while the sticker is worked out.
+    exportable: !!trace && !stickerBusy && status.kind !== 'tracing',
   }
 }
 

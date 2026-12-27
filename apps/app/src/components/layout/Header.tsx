@@ -34,8 +34,7 @@ export function Header(w: Workspace) {
     setGuides,
     source,
     fileBase,
-    trace,
-    stickerBusy,
+    exportable,
     theme,
     toggle,
   } = w
@@ -133,7 +132,7 @@ export function Header(w: Workspace) {
             (workMode === 'clean' ? (
               <DownloadSplit label="Download PNG" disabled={false} onDownload={downloadCleanPng} onOptions={() => setExportOpen(true)} data={{ 'data-download-png': '' }} />
             ) : (
-              <DownloadSplit label="Download SVG" disabled={!trace || stickerBusy} onDownload={exports.svg} onOptions={() => setExportOpen(true)} />
+              <DownloadSplit label="Download SVG" disabled={!exportable} onDownload={exports.svg} onOptions={() => setExportOpen(true)} />
             ))}
         </div>
       </div>

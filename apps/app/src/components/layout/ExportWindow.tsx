@@ -6,7 +6,7 @@ import { onDemand } from '../onDemand'
 const ExportDialog = onDemand(() => import('../ExportDialog').then((m) => m.ExportDialog))
 
 export function ExportWindow(w: Workspace) {
-  const { doc, shown, size, stickerSettings, exports, cutOverlaps, studio, exportOpen, setExportOpen, exportSize, setExportSize, edits, fileBase, trace, stickerBusy } = w
+  const { doc, shown, size, stickerSettings, exports, cutOverlaps, studio, exportOpen, setExportOpen, exportSize, setExportSize, edits, fileBase, exportable } = w
   if (!studio || !doc) return null
   return (
     <ExportDialog
@@ -19,12 +19,13 @@ export function ExportWindow(w: Workspace) {
       onSize={(s) => setExportSize({ width: s.width, unit: s.unit })}
       onReset={() => setExportSize(null)}
       isDefault={exportSize === null}
-      disabled={!trace || stickerBusy}
+      disabled={!exportable}
       onSvg={exports.svg}
       onCopy={exports.copy}
       copied={exports.copied}
       copyError={exports.copyError}
       layersError={exports.layersError}
+      fileError={exports.fileError}
       onPng={exports.png}
       maxPixels={MAX_PNG_PIXELS}
       pngError={exports.pngError}
