@@ -4,8 +4,10 @@ name: Claude review
 # draft is marked ready for review. Not on every push, to keep usage down.
 # To review new pushes, run this workflow from the Actions tab with the PR number;
 # it then reviews only what changed since the last review.
-# The review is the Proofmark plugin (proofmark@mtblck from mtblck/claude-marketplace), so a PR can't
-# change how it is reviewed.
+# The review is the Proofmark plugin (proofmark@mtblck from mtblck/claude-marketplace), so a PR
+# can't change the review itself. A PR that edits this file is reviewed by its own edited copy,
+# though (the action runs the PR's workflow when it is given the job's token): count such a PR as
+# unreviewed until a manual run from main, which uses main's copy, has reviewed it.
 on:
   pull_request:
     types: [opened, ready_for_review, reopened]
@@ -31,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # The review runs with this job's own token (github_token below), so these are all it
-    # can do: read the code and comment on the PR.
+    # can do: read the code and write to the PR (comments and reviews).
     permissions:
       contents: read
       pull-requests: write
