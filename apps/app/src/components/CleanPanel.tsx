@@ -97,8 +97,14 @@ export function CleanPanel(p: {
                           if (!Number.isFinite(v)) return
                           const d = { ...(p.draft ?? WHOLE) }
                           const f = Math.max(0, v) / n
-                          if (k === 'x') d.x = Math.min(f, 1 - d.width)
-                          else if (k === 'y') d.y = Math.min(f, 1 - d.height)
+                          // With no box yet the draft is the whole image: Left and Top then shrink it to fit, rather than snapping back to 0.
+                          if (k === 'x') {
+                            d.x = Math.min(f, p.draft ? 1 - d.width : 1 - MIN_CROP_PX / n)
+                            if (!p.draft) d.width = 1 - d.x
+                          } else if (k === 'y') {
+                            d.y = Math.min(f, p.draft ? 1 - d.height : 1 - MIN_CROP_PX / n)
+                            if (!p.draft) d.height = 1 - d.y
+                          }
                           else if (k === 'width') d.width = Math.min(Math.max(f, MIN_CROP_PX / n), 1 - d.x)
                           else d.height = Math.min(Math.max(f, MIN_CROP_PX / n), 1 - d.y)
                           p.onDraft(d)

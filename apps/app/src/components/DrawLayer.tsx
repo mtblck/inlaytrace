@@ -4,14 +4,13 @@
  * into a path, a brush stroke or a cut, previewed as you go. The geometry is
  * lib/draw.ts and lib/cut.ts; this only gathers points.
  *
- * Each works from the keyboard too, like the Fill tool (#223): with the sheet
- * focused, arrow keys move a crosshair and Space or Enter acts where it is (a
- * Pen node; or a shape's, a cut's or an eraser stroke's start, then its end).
+ * Each works from the keyboard too (canvas/useDrawKeys).
  */
-import { useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { lineEnd, penDrag, penPath, shapePath, type PenNode, type ShapeSettings } from '../lib/draw'
 import type { Pt } from '../lib/pathdata'
 import { Crosshair } from './canvas/parts'
+import { useDrawKeys } from './canvas/useDrawKeys'
 
 export type DrawTool = 'pen' | 'shape' | 'erase' | 'knife'
 /** A request from the panel to the Pen, numbered so the same one can be sent twice. */
@@ -64,16 +63,10 @@ export function DrawLayer(p: DrawLayerProps) {
   const live = useRef({ nodes, p })
   live.current = { nodes, p }
 
-  /** The keyboard's crosshair, shown while the sheet has focus, and a start it has set (with the Eraser's track from it). */
-  const [cross, setCross] = useState<Pt | null>(null)
-  const [focused, setFocused] = useState(false)
-  const [anchor, setAnchor] = useState<{ at: Pt; track: Pt[] } | null>(null)
-
   // A tool change drops a half-drawn path.
   useEffect(() => {
     setNodes([])
     setPress(null)
-    setAnchor(null)
   }, [p.tool])
 
   // While the Pen has nodes down, Enter or Esc ends the path as a line and
@@ -171,50 +164,15 @@ export function DrawLayer(p: DrawLayerProps) {
     }
   }
 
-  // ---- The keyboard ----------------------------------------------------------------------
-  const onKey = (e: RKeyboardEvent<SVGRectElement>) => {
-    const at = cross ?? { x: p.width / 2, y: p.height / 2 }
-    if (e.key === 'Escape' && anchor) {
-      setAnchor(null)
-    } else if (e.key === ' ' || (e.key === 'Enter' && p.tool !== 'pen')) {
-      if (e.repeat) return e.preventDefault()
-      if (p.tool === 'pen') {
-        if (nearFirst(at) && canClose) {
-          p.onDrawn(penPath(nodes, true), false)
-          setNodes([])
-        } else setNodes([...nodes, { x: at.x, y: at.y, out: null }])
-      } else if (!anchor) setAnchor({ at, track: [at] })
-      else {
-        if (p.tool === 'erase') p.onErase(anchor.track)
-        else if (p.tool === 'knife') {
-          if (Math.hypot(at.x - anchor.at.x, at.y - anchor.at.y) > 0) p.onKnife(anchor.at, at)
-        } else {
-          const d = shapePath(p.shape, anchor.at, at, { min: 2 * p.unit })
-          if (d) p.onDrawn(d, p.shape.kind === 'line')
-        }
-        setAnchor(null)
-      }
-    } else {
-      // A step is a fixed distance on screen at every zoom: 8 px, or 40 with Shift.
-      const d = (e.shiftKey ? 40 : 8) * p.unit
-      const dx = e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0
-      const dy = e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0
-      if (!dx && !dy) return
-      const to = { x: Math.min(p.width, Math.max(0, at.x + dx)), y: Math.min(p.height, Math.max(0, at.y + dy)) }
-      setCross(to)
-      if (anchor && p.tool === 'erase') setAnchor({ ...anchor, track: [...anchor.track, to] })
-    }
-    e.preventDefault()
-    e.stopPropagation()
-  }
+  const { cross, anchor, keys } = useDrawKeys(p, nodes, setNodes, (at) => nearFirst(at) && canClose)
   // The keyboard's start and crosshair stand in for a press and the pointer, in the preview.
   const held: Press | null = press ?? (anchor && cross ? { at: anchor.at, client: anchor.at, to: cross, track: anchor.track, closing: false } : null)
-  const pointer = hover ?? (focused ? cross : null)
+  const pointer = hover ?? cross
 
   // ---- Preview -------------------------------------------------------------------------
   let preview: { d: string; open: boolean } | null = null
   if (p.tool === 'shape' && held?.to) {
-    const d = shapePath(p.shape, held.at, held.to, { ...mods, min: 0 })
+    const d = shapePath(p.shape, held.at, held.to, press ? { ...mods, min: 0 } : { min: 0 })
     if (d) preview = { d, open: p.shape.kind === 'line' }
   } else if (p.tool === 'pen' && press?.closing) {
     const all = press.to ? [penDrag(press.at, press.to), ...nodes.slice(1)] : nodes
@@ -288,7 +246,7 @@ export function DrawLayer(p: DrawLayerProps) {
           data-pen-node=""
         />
       ))}
-      {focused && cross && <Crosshair at={cross} unit={p.unit} />}
+      {cross && <Crosshair at={cross} unit={p.unit} />}
       <rect
         width={p.width}
         height={p.height}
@@ -299,13 +257,7 @@ export function DrawLayer(p: DrawLayerProps) {
         tabIndex={0}
         role="application"
         aria-label={KEYS[p.tool]}
-        onKeyDown={onKey}
-        onFocus={(e) => {
-          if (!e.currentTarget.matches(':focus-visible')) return
-          setFocused(true)
-          setCross((c) => c ?? { x: p.width / 2, y: p.height / 2 })
-        }}
-        onBlur={() => setFocused(false)}
+        {...keys}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}

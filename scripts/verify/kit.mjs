@@ -310,6 +310,9 @@ export async function nodeOpChecks(page, label) {
   const second = await picked()
   await page.keyboard.press('[')
   check(first && second && first !== second && (await picked()) === first && (await page.locator('[data-node-selected]').count()) === 1, `${label}: ] and [ step from node to node (${first} → ${second} → back)`)
+  await page.keyboard.press('Shift+]')
+  await page.keyboard.press('Shift+[')
+  check((await page.locator('[data-node-selected]').count()) === 2, `${label}: with Shift, ] adds the next node and [ going back keeps both (${await page.locator('[data-node-selected]').count()})`)
   await page.keyboard.press('Escape')
 
   // A corner (a node with no handles) and a curved node (one with both), read with every node selected so every handle shows.

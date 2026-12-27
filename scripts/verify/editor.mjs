@@ -229,14 +229,15 @@ import { url } from './args.mjs'
   const times = (k, n) => Array(n).fill(k)
   const target = dp.locator('[data-draw-target]')
   // The Pen is still out: three nodes, then back onto the first, which closes the shape.
+  // Focused by script (as after a click), the keys wait until an arrow shows the crosshair.
   await target.focus()
-  await keys('Space', ...times('ArrowRight', 5), 'Space', ...times('ArrowDown', 5), 'Space', ...times('ArrowUp', 5), ...times('ArrowLeft', 5), 'Space')
+  await keys('ArrowLeft', 'ArrowRight', 'Space', ...times('ArrowRight', 5), 'Space', ...times('ArrowDown', 5), 'Space', ...times('ArrowUp', 5), ...times('ArrowLeft', 5), 'Space')
   await dp.waitForFunction(() => document.querySelectorAll('[data-pen-node]').length === 0, null, { timeout: 5000 }).catch(() => {})
   check((await dp.locator(VECTOR).count()) === 6 && /Z$/.test(await dp.locator(VECTOR).last().getAttribute('d')), 'the Pen draws a closed shape from the keyboard')
   await dp.keyboard.press(`${MOD}+z`)
   await dp.keyboard.press('u')
   await target.focus()
-  await keys('Space', ...times('ArrowRight', 6), ...times('ArrowDown', 4))
+  await keys('ArrowLeft', 'ArrowRight', 'Space', ...times('ArrowRight', 6), ...times('ArrowDown', 4))
   check((await target.getAttribute('data-draw-start')) !== null && (await dp.locator('[data-draw-preview]').count()) === 1, 'Space sets a shape’s first corner, and the arrows preview it')
   await keys('Space')
   check((await dp.locator(VECTOR).count()) === 6 && (await target.getAttribute('data-draw-start')) === null, 'and Space again draws it')
@@ -267,6 +268,39 @@ import { url } from './args.mjs'
   await dp.keyboard.press(`${MOD}+z`)
   const back = await dp.locator('svg[aria-label="Traced SVG"] path[fill="#dd2255"]').first().getAttribute('d')
   check((back.match(/M/g) ?? []).length === 1, 'one Undo puts it back')
+  // From the keyboard: the crosshair starts in the middle (100, 100); go to just left of the rectangle at y 120, then across it.
+  const kbUnit = 200 / sheet.width
+  const goTo = async (x, y) => {
+    const at = (await dp.locator('[data-crosshair]').getAttribute('data-crosshair').catch(() => null))?.split(',').map(Number) ?? [100, 100]
+    const n = (d) => Math.round(Math.abs(d) / (8 * kbUnit))
+    await keys(...times(x < at[0] ? 'ArrowLeft' : 'ArrowRight', n(x - at[0])), ...times(y < at[1] ? 'ArrowUp' : 'ArrowDown', n(y - at[1])))
+  }
+  await target.focus()
+  await goTo(90, 120)
+  await keys('Space')
+  await goTo(190, 120)
+  check((await dp.locator('[data-erase-track]').count()) === 1, 'the Eraser’s keyboard stroke shows as it goes')
+  await keys('Space')
+  await dp.waitForFunction(() => (document.querySelectorAll('svg[aria-label="Traced SVG"] path[fill="#dd2255"]')[0]?.getAttribute('d').match(/M/g) ?? []).length === 2, null, { timeout: 15000 }).catch(() => {})
+  const keyed = await dp.locator('svg[aria-label="Traced SVG"] path[fill="#dd2255"]').first().getAttribute('d')
+  check((keyed.match(/M/g) ?? []).length === 2, 'the Eraser rubs a band out from the keyboard too')
+  await dp.keyboard.press(`${MOD}+z`)
+  const pinks = () => dp.locator('svg[aria-label="Traced SVG"] path[fill="#dd2255"]').evaluateAll((els) => els.map((el) => (el.getAttribute('d').match(/M/g) ?? []).length).join())
+  // The shapes drawn above are this pink too: the rectangle is the first.
+  const pinkCount = await dp.locator('svg[aria-label="Traced SVG"] path[fill="#dd2255"]').count()
+  check((await pinks()).split(',').every((n) => n === '1'), `and Undo puts it back (${await pinks()})`)
+  await dp.keyboard.press('c')
+  await target.focus()
+  await goTo(90, 120)
+  await keys('Space')
+  check((await target.getAttribute('data-draw-start')) !== null, 'Space starts a cut')
+  await keys('Escape')
+  check((await target.getAttribute('data-draw-start')) === null, 'and Esc drops it')
+  await keys('Space')
+  await goTo(190, 120)
+  await keys('Space')
+  await dp.waitForFunction((n) => document.querySelectorAll('svg[aria-label="Traced SVG"] path[fill="#dd2255"]').length === n, pinkCount + 1, { timeout: 15000 }).catch(() => {})
+  check((await dp.locator('svg[aria-label="Traced SVG"] path[fill="#dd2255"]').count()) === pinkCount + 1, `the Knife cuts the rectangle in two from the keyboard (${pinkCount} → ${await dp.locator('svg[aria-label="Traced SVG"] path[fill="#dd2255"]').count()} pink shapes)`)
   await dp.close()
 }
 

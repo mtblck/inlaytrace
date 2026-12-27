@@ -139,7 +139,8 @@ export function useKeyboard(w: Workspace) {
       const last = selectedNodes.at(-1)
       const i = last ? refs.findIndex((r) => r.sub === last.sub && r.index === last.index) : -1
       const next = refs[(i + (e.code === 'BracketRight' ? 1 : refs.length - (i < 0 ? 0 : 1))) % refs.length]
-      setSelectedNodes(e.shiftKey && !selectedNodes.some((r) => r.sub === next.sub && r.index === next.index) ? [...selectedNodes, next] : [next])
+      // With Shift it is added, or moved to the end if it's already selected, so the next step goes on from it.
+      setSelectedNodes(e.shiftKey ? [...selectedNodes.filter((r) => r.sub !== next.sub || r.index !== next.index), next] : [next])
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedIds.length && tool !== 'mirror') {
       e.preventDefault()
       deleteSelection()

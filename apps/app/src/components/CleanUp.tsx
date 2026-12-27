@@ -12,8 +12,9 @@
  * (pinch, ⌘/Ctrl + wheel or the buttons) and pans (two fingers, the wheel, or Space or the middle
  * button and drag) on its own, since painting needs a close look.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent as RFocusEvent, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { RAIL_ROOM, useWide } from './Workspace'
+import { useCleanAim } from './clean/useCleanAim'
 import { BRUSH_MAX,
   BRUSH_MIN,
   clamp,
@@ -332,9 +333,6 @@ export function CleanCanvas(p: {
   const drag = useRef<Drag | null>(null)
   const [line, setLine] = useState<{ a: Pt; b: Pt } | null>(null)
   const [cursor, setCursor] = useState<Pt | null>(null)
-  /** The keyboard's crosshair for Fill and the wand, in the image's 0..1 coordinates, while the image has focus. */
-  const [aim, setAim] = useState<Pt | null>(null)
-  const [aimShown, setAimShown] = useState(false)
   const minW = MIN_CROP_PX / img.width
   const minH = MIN_CROP_PX / img.height
 
@@ -544,29 +542,14 @@ export function CleanCanvas(p: {
     : []
   const paintTool = isPaintTool(p.tool) && !p.showOriginal
   const pixelScale = scale * view.k
-  // Fill and the magic wand from the keyboard, as in Edit (#223): with the image
-  // focused, arrow keys move a crosshair and Enter or Space acts under it.
+  // Fill and the magic wand from the keyboard (clean/useCleanAim).
   const aiming = (p.tool === 'fill' || p.tool === 'wand') && !p.showOriginal
-  const onAimKey = (e: RKeyboardEvent<HTMLDivElement>) => {
-    const at = aim ?? { x: 0.5, y: 0.5 }
-    if (e.key === 'Enter' || e.key === ' ') {
-      if (!e.repeat) {
-        const seed = [Math.min(round(at.x, 5), 0.99999), Math.min(round(at.y, 5), 0.99999)]
-        if (p.picking) p.onPick(pixelHex(img, at.x, at.y))
-        else if (p.tool === 'fill') p.onFill(fillOp(seed, p.fill, p.brush.color))
-        else p.onWand(e.shiftKey && p.wand && p.wand.length < MAX_SEEDS * 2 ? [...p.wand, ...seed] : seed)
-      }
-    } else {
-      // 8 screen pixels a step, 40 with Shift, at any zoom.
-      const step = e.shiftKey ? 40 : 8
-      const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
-      const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
-      if (!dx && !dy) return
-      setAim({ x: Math.min(1, Math.max(0, at.x + dx / (w * view.k))), y: Math.min(1, Math.max(0, at.y + dy / (h * view.k))) })
-    }
-    e.preventDefault()
-    e.stopPropagation()
-  }
+  const { aim, ...aimKeys } = useCleanAim({ w: w * view.k, h: h * view.k }, (at, shift) => {
+    const seed = [Math.min(round(at.x, 5), 0.99999), Math.min(round(at.y, 5), 0.99999)]
+    if (p.picking) p.onPick(pixelHex(img, at.x, at.y))
+    else if (p.tool === 'fill') p.onFill(fillOp(seed, p.fill, p.brush.color))
+    else p.onWand(shift && p.wand && p.wand.length < MAX_SEEDS * 2 ? [...p.wand, ...seed] : seed)
+  })
   return (
     <div
       ref={boxRef}
@@ -592,17 +575,10 @@ export function CleanCanvas(p: {
           tabIndex: 0,
           role: 'application',
           'aria-label': `${p.tool === 'fill' ? 'Fill' : 'Magic wand'}. Arrow keys move the crosshair, Enter ${p.tool === 'fill' ? 'fills' : 'selects'} under it.`,
-          onKeyDown: onAimKey,
-          onFocus: (e: RFocusEvent<HTMLDivElement>) => {
-            // From the keyboard only: a click that focuses the image needs no crosshair.
-            if (!e.currentTarget.matches(':focus-visible')) return
-            setAimShown(true)
-            setAim((a) => a ?? { x: 0.5, y: 0.5 })
-          },
-          onBlur: () => setAimShown(false),
+          ...aimKeys,
         })}
       >
-        {aiming && aimShown && aim && (
+        {aiming && aim && (
           <div
             className="pointer-events-none absolute z-10 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1.5px_#111]"
             style={{ left: `${aim.x * 100}%`, top: `${aim.y * 100}%`, scale: 1 / view.k }}
