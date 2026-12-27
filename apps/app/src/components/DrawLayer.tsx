@@ -3,10 +3,14 @@
  * the canvas: a transparent sheet over the drawing that turns pointer drags
  * into a path, a brush stroke or a cut, previewed as you go. The geometry is
  * lib/draw.ts and lib/cut.ts; this only gathers points.
+ *
+ * Each works from the keyboard too (canvas/useDrawKeys).
  */
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { lineEnd, penDrag, penPath, shapePath, type PenNode, type ShapeSettings } from '../lib/draw'
 import type { Pt } from '../lib/pathdata'
+import { Crosshair } from './canvas/parts'
+import { useDrawKeys } from './canvas/useDrawKeys'
 
 export type DrawTool = 'pen' | 'shape' | 'erase' | 'knife'
 /** A request from the panel to the Pen, numbered so the same one can be sent twice. */
@@ -42,6 +46,14 @@ const NODE_PX = 7
 
 /** A press under way: where it began, where the pointer is once it moved, the Eraser's track, and whether it closes the Pen's path. */
 type Press = { at: Pt; client: Pt; to: Pt | null; track: Pt[]; closing: boolean }
+
+/** What the keys do with each tool, for the sheet's label. */
+const KEYS: Record<DrawTool, string> = {
+  pen: 'Pen. Arrow keys move the crosshair, Space puts a node down (on the first node, it closes the shape), Enter ends the path as a line, Backspace takes back a node.',
+  shape: 'Shape. Arrow keys move the crosshair, Space sets one corner, then Space again the opposite corner. Escape cancels.',
+  knife: 'Knife. Arrow keys move the crosshair, Space starts the cut, then Space again ends it. Escape cancels.',
+  erase: 'Eraser. Arrow keys move the crosshair, Space starts erasing, arrows erase as they move, Space stops. Escape cancels.',
+}
 
 export function DrawLayer(p: DrawLayerProps) {
   const [nodes, setNodes] = useState<PenNode[]>([])
@@ -152,10 +164,15 @@ export function DrawLayer(p: DrawLayerProps) {
     }
   }
 
+  const { cross, anchor, keys } = useDrawKeys(p, nodes, setNodes, (at) => nearFirst(at) && canClose)
+  // The keyboard's start and crosshair stand in for a press and the pointer, in the preview.
+  const held: Press | null = press ?? (anchor && cross ? { at: anchor.at, client: anchor.at, to: cross, track: anchor.track, closing: false } : null)
+  const pointer = hover ?? cross
+
   // ---- Preview -------------------------------------------------------------------------
   let preview: { d: string; open: boolean } | null = null
-  if (p.tool === 'shape' && press?.to) {
-    const d = shapePath(p.shape, press.at, press.to, { ...mods, min: 0 })
+  if (p.tool === 'shape' && held?.to) {
+    const d = shapePath(p.shape, held.at, held.to, press ? { ...mods, min: 0 } : { min: 0 })
     if (d) preview = { d, open: p.shape.kind === 'line' }
   } else if (p.tool === 'pen' && press?.closing) {
     const all = press.to ? [penDrag(press.at, press.to), ...nodes.slice(1)] : nodes
@@ -163,12 +180,12 @@ export function DrawLayer(p: DrawLayerProps) {
   } else if (p.tool === 'pen' && nodes.length + (press ? 1 : 0) > 0) {
     // The nodes so far, the one being placed, and a rubber band to the pointer.
     const placing = press ? [press.to ? penDrag(press.at, press.to) : { x: press.at.x, y: press.at.y, out: null }] : []
-    const next = !press && hover ? [nearFirst(hover) && canClose ? { ...nodes[0], out: null } : { x: hover.x, y: hover.y, out: null }] : []
+    const next = !press && pointer ? [nearFirst(pointer) && canClose ? { ...nodes[0], out: null } : { x: pointer.x, y: pointer.y, out: null }] : []
     const all = [...nodes, ...placing, ...next]
     if (all.length >= 2) preview = { d: penPath(all, false), open: true }
   }
-  const track = p.tool === 'erase' && press ? press.track.map((q) => `${q.x},${q.y}`).join(' ') : null
-  const knife = p.tool === 'knife' && press?.to ? { a: press.at, b: lineEnd(press.at, press.to, mods.shift) } : null
+  const track = p.tool === 'erase' && held ? held.track.map((q) => `${q.x},${q.y}`).join(' ') : null
+  const knife = p.tool === 'knife' && held?.to ? { a: held.at, b: press ? lineEnd(held.at, held.to, mods.shift) : held.to } : null
   const handle = p.tool === 'pen' && press?.to ? { a: { x: 2 * press.at.x - press.to.x, y: 2 * press.at.y - press.to.y }, b: press.to } : null
   const s = NODE_PX * p.unit
 
@@ -177,7 +194,7 @@ export function DrawLayer(p: DrawLayerProps) {
       {track !== null && (
         // The Eraser's track: a single point draws as a dot (a zero-length line with round caps).
         <polyline
-          points={press!.track.length > 1 ? track : `${track} ${track}`}
+          points={held!.track.length > 1 ? track : `${track} ${track}`}
           fill="none"
           stroke="var(--c-accent)"
           strokeOpacity={0.35}
@@ -221,7 +238,7 @@ export function DrawLayer(p: DrawLayerProps) {
           y={n.y - s / 2}
           width={s}
           height={s}
-          fill={i === 0 && nearFirst(hover) && canClose ? 'var(--c-accent)' : 'white'}
+          fill={i === 0 && nearFirst(pointer) && canClose ? 'var(--c-accent)' : 'white'}
           stroke="var(--c-accent)"
           strokeWidth={1}
           vectorEffect="non-scaling-stroke"
@@ -229,12 +246,18 @@ export function DrawLayer(p: DrawLayerProps) {
           data-pen-node=""
         />
       ))}
+      {cross && <Crosshair at={cross} unit={p.unit} />}
       <rect
         width={p.width}
         height={p.height}
         fill="transparent"
-        style={{ cursor: p.tool === 'pen' && nearFirst(hover) && canClose ? 'pointer' : p.tool === 'erase' ? 'none' : 'crosshair', touchAction: 'none' }}
+        style={{ cursor: p.tool === 'pen' && nearFirst(hover) && canClose ? 'pointer' : p.tool === 'erase' ? 'none' : 'crosshair', touchAction: 'none', outline: 'none' }}
         data-draw-target=""
+        data-draw-start={anchor ? `${Math.round(anchor.at.x)},${Math.round(anchor.at.y)}` : undefined}
+        tabIndex={0}
+        role="application"
+        aria-label={KEYS[p.tool]}
+        {...keys}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}

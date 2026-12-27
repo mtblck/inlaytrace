@@ -256,6 +256,15 @@ import { url } from './args.mjs'
   check((await rail.getByRole('radio').allInnerTexts()).join() === 'Crop,Straighten,Brush,Eraser,Despeckle,Heal,Fill,Magic wand,Keep,Remove', 'Clean up has Crop, Straighten, Brush, Eraser, Despeckle, Heal, Fill, Magic wand, Keep and Remove in its rail')
   check((await rail.getByRole('radio', { name: 'Keep' }).isDisabled()) && (await rail.getByRole('radio', { name: 'Remove' }).isDisabled()), 'Keep and Remove wait for Remove the background')
   check((await size()) === '640x640', `Clean up shows the image at its own size (${await size()})`)
+  // The crop fields are there from the start, showing the whole image, so a crop can be typed.
+  const cropW = cp.getByLabel('Crop width')
+  check((await cropW.inputValue()) === '640' && (await cp.locator('[data-crop-fields] ~ div').getByRole('button', { name: 'Crop', exact: true }).isDisabled()), 'the crop fields show the whole image before any box is drawn')
+  await cropW.fill('320')
+  check((await cp.locator('[data-crop-draft]').count()) === 1, 'typing a width makes the crop box')
+  await cp.locator('[data-crop-fields] ~ div').getByRole('button', { name: 'Cancel' }).click()
+  await cp.getByLabel('Crop left').fill('100')
+  check((await cp.getByLabel('Crop left').inputValue()) === '100' && (await cropW.inputValue()) === '540', `typing Left first makes a box from there to the edge (${await cp.getByLabel('Crop left').inputValue()}, ${await cropW.inputValue()} wide)`)
+  await cp.locator('[data-crop-fields] ~ div').getByRole('button', { name: 'Cancel' }).click()
   // Crop: draw a box, then apply it.
   const ov = await cp.locator('[data-clean-overlay]').boundingBox()
   await cp.mouse.move(ov.x + ov.width * 0.25, ov.y + ov.height * 0.25)
@@ -334,6 +343,16 @@ import { url } from './args.mjs'
   check((await pixel(0.02, 0.02)) === '0,255,0,255', `Fill fills the area clicked in the brush color (${await pixel(0.02, 0.02)})`)
   await cp.keyboard.press(`${MOD}+z`)
   check((await pixel(0.02, 0.02)) === corner, 'Undo takes the fill away')
+  // The click left the image focused: Space is still the pan, and fills nothing.
+  await cp.keyboard.press('Space')
+  check((await pixel(0.02, 0.02)) === corner && (await cp.locator('[data-crosshair]').count()) === 0, 'Space after a click fills nothing, and shows no crosshair')
+  // From the keyboard: arrows show the crosshair and move it to the corner, Enter fills there.
+  for (let i = 0; i < 30; i++) await cp.keyboard.press('Shift+ArrowLeft')
+  for (let i = 0; i < 30; i++) await cp.keyboard.press('Shift+ArrowUp')
+  check((await cp.locator('[data-crosshair]').getAttribute('data-crosshair')) === '0,0', `the arrows move Fill's crosshair (${await cp.locator('[data-crosshair]').getAttribute('data-crosshair')})`)
+  await cp.keyboard.press('Enter')
+  check((await pixel(0.02, 0.02)) === '0,255,0,255', `Enter fills under the crosshair (${await pixel(0.02, 0.02)})`)
+  await cp.keyboard.press(`${MOD}+z`)
   await cp.keyboard.press('w')
   await click(0.02, 0.02)
   const selected = () => cp.locator('[data-wand-selection]').getAttribute('data-wand-selection').catch(() => null)

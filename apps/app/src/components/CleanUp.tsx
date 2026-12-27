@@ -14,6 +14,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { RAIL_ROOM, useWide } from './Workspace'
+import { useCleanAim } from './clean/useCleanAim'
 import { BRUSH_MAX,
   BRUSH_MIN,
   clamp,
@@ -541,6 +542,14 @@ export function CleanCanvas(p: {
     : []
   const paintTool = isPaintTool(p.tool) && !p.showOriginal
   const pixelScale = scale * view.k
+  // Fill and the magic wand from the keyboard (clean/useCleanAim).
+  const aiming = (p.tool === 'fill' || p.tool === 'wand') && !p.showOriginal
+  const { aim, ...aimKeys } = useCleanAim({ w: w * view.k, h: h * view.k }, (at, shift) => {
+    const seed = [Math.min(round(at.x, 5), 0.99999), Math.min(round(at.y, 5), 0.99999)]
+    if (p.picking) p.onPick(pixelHex(img, at.x, at.y))
+    else if (p.tool === 'fill') p.onFill(fillOp(seed, p.fill, p.brush.color))
+    else p.onWand(shift && p.wand && p.wand.length < MAX_SEEDS * 2 ? [...p.wand, ...seed] : seed)
+  })
   return (
     <div
       ref={boxRef}
@@ -558,7 +567,24 @@ export function CleanCanvas(p: {
         setCursor(null)
       }}
     >
-      <div ref={imageRef} className="relative touch-none" style={{ width: w, height: h, transform: `translate(${view.tx}px, ${view.ty}px) scale(${view.k})` }}>
+      <div
+        ref={imageRef}
+        className="relative touch-none outline-none"
+        style={{ width: w, height: h, transform: `translate(${view.tx}px, ${view.ty}px) scale(${view.k})` }}
+        {...(aiming && {
+          tabIndex: 0,
+          role: 'application',
+          'aria-label': `${p.tool === 'fill' ? 'Fill' : 'Magic wand'}. Arrow keys move the crosshair, Enter ${p.tool === 'fill' ? 'fills' : 'selects'} under it.`,
+          ...aimKeys,
+        })}
+      >
+        {aiming && aim && (
+          <div
+            className="pointer-events-none absolute z-10 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1.5px_#111]"
+            style={{ left: `${aim.x * 100}%`, top: `${aim.y * 100}%`, scale: 1 / view.k }}
+            data-crosshair={`${round(aim.x, 3)},${round(aim.y, 3)}`}
+          />
+        )}
         <canvas
           ref={canvasRef}
           className="absolute inset-0 h-full w-full"

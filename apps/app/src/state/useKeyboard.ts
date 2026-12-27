@@ -131,6 +131,16 @@ export function useKeyboard(w: Workspace) {
     } else if (key === 'f' && workMode === 'edit' && selectedIds.length && cleanable && !e.shiftKey) {
       e.preventDefault()
       fixInImage()
+    } else if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && tool === 'nodes' && editingSubs && workMode === 'edit') {
+      // [ and ] step through the shape's nodes, so one can be picked without a pointer; Shift adds it to the selection.
+      e.preventDefault()
+      const refs = allRefs(editingSubs)
+      if (!refs.length) return
+      const last = selectedNodes.at(-1)
+      const i = last ? refs.findIndex((r) => r.sub === last.sub && r.index === last.index) : -1
+      const next = refs[(i + (e.code === 'BracketRight' ? 1 : refs.length - (i < 0 ? 0 : 1))) % refs.length]
+      // With Shift it is added, or moved to the end if it's already selected, so the next step goes on from it.
+      setSelectedNodes(e.shiftKey ? [...selectedNodes.filter((r) => r.sub !== next.sub || r.index !== next.index), next] : [next])
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedIds.length && tool !== 'mirror') {
       e.preventDefault()
       deleteSelection()

@@ -20,7 +20,7 @@ panel. The choice is kept in this browser.
 
 | Keys | Does |
 | --- | --- |
-| C | Crop: drag a box on the image |
+| C | Crop: drag a box on the image, or type its size and place in the panel |
 | Enter | Crop to the box |
 | Esc | Cancel the box, or the wand's selection |
 | L | Straighten: drag along a line that should be level or upright |
@@ -36,6 +36,7 @@ panel. The choice is kept in this browser.
 | [ / ] | Brush smaller, bigger (every brush) |
 | Shift [ / Shift ] | Brush softer, harder |
 | ⌥ click | Pick the brush color from the image (Brush, Fill, Magic wand) |
+| Tab, arrows, Enter | Fill or Magic wand without a pointer: Tab to the image, move the crosshair (⇧ for bigger steps), Enter fills or selects under it |
 | Space drag | Pan when zoomed in (or drag with the middle button) |
 | ⌘ + / ⌘ − / ⌘ 0 | Zoom the image in, out, back to fit (pinch and ⌘ wheel too) |
 
@@ -53,12 +54,14 @@ panel. The choice is kept in this browser.
 | P | Pen: click for corners, drag for curves, click the first node to close |
 | Enter or Esc | Pen: end an open path as a line |
 | Backspace | Pen: take back the last node |
-| U | Shape: drag a rectangle, ellipse, polygon or line |
+| U | Shape: drag a rectangle, ellipse, polygon or line, or press *Add shape* in the panel for one in the middle |
 | ⇧ drag, ⌥ drag | Shape: a square, circle or 45° line; from the center |
 | E | Eraser: rub out part of the shapes (the selected ones, if any) |
 | C | Knife: drag a line through shapes to cut them in pieces (⇧ for 45°) |
+| Tab, arrows, Space | Pen, Shape, Eraser and Knife without a pointer: Tab to the image, move the crosshair (⇧ for bigger steps), Space puts a node down (on the first node, it closes the path), or starts and then ends a shape, a stroke or a cut; Esc cancels |
 | Double-click a shape | Edit its nodes (from Select) |
 | Double-click the outline | Add a node there (Node select) |
+| [ / ] | Node select: step to the previous or next node (⇧ adds it to the selection) |
 
 ## Selection (Edit mode)
 
@@ -66,7 +69,8 @@ panel. The choice is kept in this browser.
 | --- | --- |
 | ⌘A | Select all shapes, or all nodes of the shape with Node select |
 | ⇧ click | Add to or remove from the selection |
-| Drag on empty canvas | Select shapes wholly inside (nodes inside, with Node select) |
+| Drag on empty canvas | Select the shapes it touches (nodes inside, with Node select) |
+| ⌘ drag | Select only the shapes wholly inside |
 | ⇧ drag, ⌥ drag | Add to / remove from the selection |
 | Esc | Put the eyedropper away; deselect nodes, then shapes; then go back to Select |
 
