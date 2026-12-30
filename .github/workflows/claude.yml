@@ -51,7 +51,6 @@ jobs:
           plugin_marketplaces: https://github.com/mtblck/claude-marketplace.git
           plugins: |
             proofmark@mtblck
-            dependency-review@mtblck
             maintenance@mtblck
             repo-setup@mtblck
             superpowers@mtblck
