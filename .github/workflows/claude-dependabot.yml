@@ -5,6 +5,8 @@ name: Dependabot review
 # comment with a verdict (and updates it when Dependabot pushes again); it never
 # merges, approves or installs anything. The review is Proofmark's dependabot skill,
 # loaded from mtblck/claude-marketplace, so a PR can't change how it is reviewed.
+# Claude runs with a read-only token and writes the comment to a file; the `post` job,
+# which runs no Claude and no PR code, posts it.
 #
 # Runs started by Dependabot only see *Dependabot* secrets: add
 # CLAUDE_CODE_OAUTH_TOKEN under Settings -> Secrets and variables -> Dependabot as
@@ -34,14 +36,15 @@ jobs:
        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Dependabot runs get a read-only token unless the workflow asks for more.
-    # Write is only for the one comment.
+    # Read-only: this job reads the PR and registries and posts nothing.
     permissions:
       contents: read
-      pull-requests: write
-      issues: write
+      pull-requests: read
+      issues: read
       checks: read
       security-events: read
+    outputs:
+      has_comment: ${{ steps.comment.outputs.has_comment }}
     env:
       PR: ${{ github.event.pull_request.number || inputs.pr }}
       HAS_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
@@ -79,14 +82,69 @@ jobs:
             if git cat-file -e "$main:$f" 2> /dev/null; then git restore --source="$main" --worktree -- "$f"; fi
           done
       - if: env.HAS_TOKEN == 'true'
+        run: mkdir -p /tmp/depreview
+      - if: env.HAS_TOKEN == 'true'
         uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1, pinned: it runs with the token
+        env:
+          # Keeps the Anthropic token and runner credentials out of Bash subprocesses.
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           allowed_bots: dependabot[bot]
           plugin_marketplaces: https://github.com/mtblck/claude-marketplace.git
           plugins: proofmark@mtblck
-          prompt: "/proofmark:dependabot --comment ${{ github.repository }}/pull/${{ env.PR }}"
+          prompt: "/proofmark:dependabot --out ${{ github.repository }}/pull/${{ env.PR }}"
           claude_args: >-
-            --allowedTools "Read,Grep,Glob,Agent,Bash(gh api:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git rev-parse:*),Bash(git cat-file:*),Bash(npm view:*),Bash(npm diff:*),Bash(npm pack:*),Bash(jq:*),Bash(mkdir -p /tmp/depreview/:*),Bash(tar -xzf:*),Bash(unzip -q:*),Bash(diff -r:*),Bash(curl -sSf https://api.osv.dev/:*),Bash(curl -sSf https://pypi.org/:*),Bash(curl -sSfL https://files.pythonhosted.org/:*),Bash(curl -sSf https://crates.io/:*),Bash(curl -sSfL https://static.crates.io/:*)"
+            --allowedTools "Read,Grep,Glob,Agent,Bash(gh api:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git rev-parse:*),Bash(git cat-file:*),Bash(npm view:*),Bash(npm diff --ignore-scripts:*),Bash(npm pack --ignore-scripts --pack-destination /tmp/depreview/*),Bash(jq:*),Bash(mkdir -p /tmp/depreview/*),Bash(tar -xzf /tmp/depreview/*),Bash(unzip -q /tmp/depreview/*),Bash(diff -r:*),Edit(//tmp/depreview/comment.md),Bash(curl -sSf https://api.osv.dev/*),Bash(curl -sSf https://pypi.org/*),Bash(curl -sSfL https://files.pythonhosted.org/*),Bash(curl -sSf https://crates.io/*),Bash(curl -sSfL https://static.crates.io/*)"
           show_full_output: true
+      # Only the comment leaves this job, never the unpacked packages.
+      - id: comment
+        if: env.HAS_TOKEN == 'true'
+        run: |
+          if [ -s /tmp/depreview/comment.md ]; then
+            echo "has_comment=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No comment to post (this head was already reviewed, or the review stopped)."
+          fi
+      - if: steps.comment.outputs.has_comment == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: dependabot-review
+          path: /tmp/depreview/comment.md
+          retention-days: 1
+
+  post:
+    # Posts the review's comment, or updates the one it posted before. No Claude and no
+    # PR code run here, and this is the only job that can write.
+    needs: review
+    if: needs.review.outputs.has_comment == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dependabot-review
+          path: review
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number || inputs.pr }}
+        run: |
+          set -o pipefail
+          [[ $PR =~ ^[0-9]+$ ]] || { echo "::error::Bad PR number."; exit 1; }
+          body=review/comment.md
+          if [ "$(wc -c < "$body")" -gt 60000 ]; then echo "::error::Comment too long."; exit 1; fi
+          if ! grep -q '^<!-- dependabot-review head=[0-9a-f]\{40\} -->$' "$body"; then
+            echo "::error::The comment has no review marker, so it isn't posted."; exit 1
+          fi
+          id=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- dependabot-review head="))) | .id' | tail -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F "body=@$body" > /dev/null
+          else
+            gh api "repos/$REPO/issues/$PR/comments" -F "body=@$body" > /dev/null
+          fi
