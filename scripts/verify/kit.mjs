@@ -47,38 +47,49 @@ export async function traced(page) {
 /** Run an action that should cause a new trace, and wait for that trace. */
 /** The rail folds each section to a row, one open at a time (components/Rows.tsx): open the one a check reaches into. */
 export async function openRow(page, id) {
-  // A wide screen's studio: Export is a dialog behind Download's arrow, the sticker a mode of its own, and the panel may be shut.
+  // A wide screen's studio: Export is a dialog behind Download's arrow, and the sticker is in the Make step.
   if ((await page.locator('[data-studio-panel]').count()) > 0) {
     if (id === 'export') {
       if ((await page.locator('[data-export-dialog][open]').count()) === 0) await page.locator('[data-export-open]').click()
       return
     }
     if (id === 'sticker') await setMode(page, 'Sticker & Cut')
-    if ((await page.locator('[data-studio-panel]').getAttribute('data-studio-panel')) === 'closed') await page.locator('[data-panel-toggle]').click()
   }
   const row = page.locator(`[data-row="${id}"]`).first()
   if ((await row.getAttribute('data-open')) === null) await row.locator('[aria-expanded]').first().click()
+}
+/** Click empty header space, between the image's menu and the steps: blurs a field without following a link or changing step. */
+export async function blurField(page) {
+  const bar = await page.locator('[data-step-bar]').boundingBox()
+  await page.locator('header').click({ position: { x: bar ? bar.x - 24 : 700, y: 28 } })
 }
 /** Close the Export dialog, so the page behind it takes clicks again. */
 export const closeExport = async (page) => {
   if ((await page.locator('[data-export-dialog][open]').count()) > 0) await page.locator('[data-export-dialog]').getByRole('button', { name: 'Close' }).click()
 }
-/** Pick a mode in the header's Mode dropdown (a wide screen). */
+/** Each mode by the name these checks use, as the step it is in the header (ADR 0016); Edit is the Edit shapes toggle over the canvas. */
+const STEP = { 'Clean up': 'clean', Trace: 'trace', 'Sticker & Cut': 'sticker' }
+/** The mode a wide screen's studio is in: the step bar's `data-step-bar`. */
+export const modeOf = (page) => page.locator('[data-step-bar]').getAttribute('data-step-bar')
+/** The view in force, lowercase (split, difference, vector). */
+export const viewOf = async (page) => (await page.getByRole('radiogroup', { name: 'Compare' }).getByRole('radio', { checked: true }).getAttribute('aria-label'))?.toLowerCase()
+/** Go to a mode on a wide screen: its step in the header, or Edit shapes. */
 export async function setMode(page, name) {
-  const menu = page.locator('[data-pick="Mode"]')
-  if ((await menu.locator('> button').getAttribute('aria-label')) === `Mode ${name}`) return
-  await menu.locator('> button').click()
-  await menu.getByRole('menuitemradio', { name, exact: true }).click()
+  if (name === 'Edit') {
+    // Image has no Edit shapes: it is over Look and Make.
+    if ((await modeOf(page)) === 'clean') await page.locator('[data-step="trace"]').click()
+    if ((await modeOf(page)) !== 'edit') await page.locator('[data-edit-toggle]').click()
+    return
+  }
+  if ((await modeOf(page)) === STEP[name]) return
+  await page.locator(`[data-step="${STEP[name]}"]`).click()
 }
-/** Pick Split, Difference or Vector: the header's View dropdown on a wide screen, the buttons under the canvas on a phone. */
+/** Pick Split, Difference or Vector: the buttons at the canvas's foot. */
 export async function setView(page, name) {
-  const menu = page.locator('[data-pick="View"]')
-  if ((await menu.count()) === 0) return page.getByRole('radio', { name }).click()
-  if ((await menu.getAttribute('data-value')) === name.toLowerCase()) return
-  await menu.locator('> button').click()
-  await menu.getByRole('menuitemradio', { name, exact: true }).click()
+  const radio = page.getByRole('radiogroup', { name: 'Compare' }).getByRole('radio', { name, exact: true })
+  if ((await radio.getAttribute('aria-checked')) !== 'true') await radio.click()
 }
-/** Pick an item in the header's Rulers dropdown, then shut it. */
+/** Pick an item in the Rulers dropdown at the canvas's top right, then shut it. */
 export async function rulerMenu(page, name) {
   const menu = page.locator('[data-ruler-menu]')
   await menu.locator('> button').click()
@@ -541,7 +552,7 @@ export async function selectChecks(page, label, id, n) {
   await page.keyboard.press(`${MOD}+z`)
   const x0 = Number(await page.getByLabel('X position').inputValue())
   await page.mouse.move(at.x, at.y) // focus back on the canvas, out of the field
-  await page.locator('header').click({ position: { x: 700, y: 28 } }) // empty header space: blurs the field without following a link
+  await blurField(page)
   await page.keyboard.press('Shift+ArrowRight')
   const x1 = Number(await page.getByLabel('X position').inputValue())
   check(near(x1 - x0, 10, 0.02), `${label}: Shift+→ nudges 10 px (${x0} → ${x1})`)

@@ -12,7 +12,7 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, 
 import { MODE_LABEL, type WorkMode } from './Workspace'
 
 /** Arrow keys, Home and End move focus between a menu's enabled items (the menu pattern's roving focus). */
-function menuKeys(e: ReactKeyboardEvent<HTMLElement>) {
+export function menuKeys(e: ReactKeyboardEvent<HTMLElement>) {
   const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]
   if (step === undefined && e.key !== 'Home' && e.key !== 'End') return
   const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)')]
@@ -347,70 +347,3 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
  * The header's ⋯ menu on a phone: the theme, and the links the sidebar's footer
  * line holds on a wide screen.
  */
-export function MoreMenu(p: { theme: 'light' | 'dark'; onTheme: () => void; supportUrl: string }) {
-  const [open, setOpen] = useState(false)
-  const button = useRef<HTMLButtonElement>(null)
-  const list = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    list.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true })
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      e.stopPropagation()
-      setOpen(false)
-      button.current?.focus()
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [open])
-  const item = 'flex h-11 w-full items-center px-4 text-left text-[14px] text-ink hover:bg-paper-sunk'
-  return (
-    <div className="relative lg:hidden">
-      <button
-        ref={button}
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label="More"
-        onClick={() => setOpen((v) => !v)}
-        className="grid size-9 place-items-center rounded-md text-ink-muted hover:bg-paper-sunk hover:text-ink"
-      >
-        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-          <circle cx="12" cy="5" r="1.7" />
-          <circle cx="12" cy="12" r="1.7" />
-          <circle cx="12" cy="19" r="1.7" />
-        </svg>
-      </button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-40" aria-hidden="true" onClick={() => setOpen(false)} />
-          <div ref={list} role="menu" aria-label="More" onKeyDown={menuKeys} className="absolute top-11 right-0 z-50 w-56 overflow-hidden rounded-lg border border-rule bg-paper py-1 shadow-lg">
-            <button
-              type="button"
-              role="menuitem"
-              className={item}
-              onClick={() => {
-                setOpen(false)
-                p.onTheme()
-              }}
-            >
-              {p.theme === 'dark' ? 'Use light theme' : 'Use dark theme'}
-            </button>
-            <a role="menuitem" className={item} href="/docs/overview/" target="_blank" rel="noopener">
-              Docs
-            </a>
-            <a role="menuitem" className={item} href="/privacy/" target="_blank" rel="noopener">
-              Privacy
-            </a>
-            <a role="menuitem" className={item} href="https://github.com/mtblck/inlaytrace" target="_blank" rel="noopener">
-              Source
-            </a>
-            <a role="menuitem" className={item} href={p.supportUrl} target="_blank" rel="noopener">
-              Support Inlay
-            </a>
-          </div>
-        </>
-      )}
-    </div>
-  )
-}

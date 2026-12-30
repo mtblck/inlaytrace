@@ -1,5 +1,5 @@
 /** The editor part, first half: groups and paint order, opening SVGs, the fill, pen and shape tools, shared edges and separate areas. Run by verify.mjs. */
-import { check, exportSvg, fileMenu, fixturePng, MOD, newPage, openRow, pointOn, retrace, setMode, traced, trySample, VECTOR } from './kit.mjs'
+import { check, exportSvg, fileMenu, fixturePng, MOD, modeOf, newPage, openRow, pointOn, retrace, setMode, traced, trySample, VECTOR, viewOf } from './kit.mjs'
 import { url } from './args.mjs'
 
 // ---- Groups and paint order ------------------------------------------------
@@ -47,8 +47,8 @@ import { url } from './args.mjs'
 </svg>`
   await sv.locator('input[type=file]').setInputFiles({ name: 'drawing.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
   await sv.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
-  check((await sv.locator('[data-pick="Mode"]').getAttribute('data-value')) === 'edit', 'an SVG opens straight into the Edit tab')
-  check((await sv.locator('[data-pick="View"]').getAttribute('data-value')) === 'vector', 'and in the Vector view: there is nothing to compare it with')
+  check((await modeOf(sv)) === 'edit', 'an SVG opens straight into the Edit tab')
+  check((await viewOf(sv)) === 'vector', 'and in the Vector view: there is nothing to compare it with')
   check((await sv.locator(VECTOR).count()) === 3, `its three shapes are the drawing (${await sv.locator(VECTOR).count()})`)
   check((await sv.locator('svg[aria-label="Traced SVG"] linearGradient').count()) === 1, 'the gradient is drawn as a gradient')
   await setMode(sv, 'Trace')

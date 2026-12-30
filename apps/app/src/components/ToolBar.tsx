@@ -78,7 +78,7 @@ export function ToolBar(p: ToolBarProps) {
   )
 }
 
-/** The tool's settings themselves: in a phone's bar above, and in a wide screen's context bar under the header (layout/ContextBar.tsx). */
+/** The tool's settings themselves, in a phone's bar above. */
 export function ToolFields(p: Omit<ToolBarProps, 'onMore'>) {
   const colour = (label: string) => (
     <input type="color" className="size-8 shrink-0 cursor-pointer rounded border border-rule" value={p.colour} onChange={(e) => p.onColour(e.target.value)} aria-label={label} />

@@ -1,8 +1,7 @@
 /**
- * The studio shell's pieces on a wide screen: the header's dropdowns (the
- * image, the mode, the view), Download with its Export dialog, the static
- * icon rail at the right whose panel opens beside the canvas, and the color
- * swatch at the foot of the tool box. A phone keeps its dock and panel
+ * The studio shell's pieces on a wide screen: the image's menu in the header,
+ * the rulers' menu over the canvas, Download with its Export dialog, and the
+ * color swatch at the foot of the tool box. A phone keeps its dock and panel
  * (components/Dock.tsx).
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
@@ -38,75 +37,6 @@ function menuKeys(e: ReactKeyboardEvent<HTMLElement>) {
   e.preventDefault()
   const at = items.indexOf(document.activeElement as HTMLElement)
   items[e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (at + step! + items.length) % items.length].focus({ preventScroll: true })
-}
-
-export type PickItem<T extends string> = { id: T; label: string; hint?: string; mark?: ReactNode }
-
-/**
- * A dropdown that picks one of a few: the mode, the view. The button shows
- * what it sets and the choice in force; the list says what each one is for.
- */
-export function PickMenu<T extends string>(p: { name: string; value: T; items: PickItem<T>[]; onPick: (id: T) => void; mark?: ReactNode; data?: string }) {
-  const [open, setOpen] = useState(false)
-  const button = useRef<HTMLButtonElement>(null)
-  const list = useRef<HTMLDivElement>(null)
-  useEscape(open, () => setOpen(false), button)
-  useEffect(() => {
-    if (open) (list.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? list.current?.querySelector<HTMLElement>('[role="menuitemradio"]'))?.focus({ preventScroll: true })
-  }, [open])
-  const current = p.items.find((i) => i.id === p.value)
-  return (
-    <div className="relative shrink-0" data-pick={p.name} data-value={p.value} data-items={p.data}>
-      <button
-        ref={button}
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={`${p.name} ${current?.label ?? ''}`}
-        onClick={() => setOpen((v) => !v)}
-        className="flex h-9 items-center gap-2 rounded-md border border-rule bg-paper px-2.5 text-[13px] hover:bg-paper-sunk"
-      >
-        <span className="text-ink-muted">{p.name}</span>
-        <span className="font-medium text-ink">{current?.label}</span>
-        {p.mark}
-        {CHEVRON}
-      </button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-40" aria-hidden="true" onClick={() => setOpen(false)} />
-          <div ref={list} role="menu" aria-label={p.name} onKeyDown={menuKeys} className="absolute top-10 left-0 z-50 w-max max-w-[320px] min-w-full overflow-hidden rounded-lg border border-rule bg-paper py-1 shadow-lg">
-            {p.items.map((it) => (
-              <button
-                key={it.id}
-                type="button"
-                role="menuitemradio"
-                aria-checked={p.value === it.id}
-                aria-label={it.label}
-                title={it.hint}
-                onClick={() => {
-                  setOpen(false)
-                  button.current?.focus()
-                  p.onPick(it.id)
-                }}
-                className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-paper-sunk"
-              >
-                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={`mt-0.5 shrink-0 text-accent ${p.value === it.id ? '' : 'invisible'}`}>
-                  <path d="M3 8.5l3.5 3.5L13 4.5" />
-                </svg>
-                <span className="min-w-0">
-                  <span className="flex items-center gap-1.5 text-[13.5px] font-medium text-ink">
-                    {it.label}
-                    {it.mark}
-                  </span>
-                  {it.hint && <span className="block text-[12.5px] text-ink-muted">{it.hint}</span>}
-                </span>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
-  )
 }
 
 /** The image's name in the header; its popover holds what the panel's top used to: rename, replace, start over. */
@@ -152,7 +82,7 @@ const RULER_UNITS: [RulerUnit, string, string][] = [
   ['mm', 'Millimeters', 'Millimeters at the export size'],
 ]
 
-/** Rulers and guides, beside the View dropdown: show or hide each, clear the guides, and the units the rulers read in. */
+/** Rulers and guides, at the canvas's top right: show or hide each, clear the guides, and the units the rulers read in. */
 export function RulerMenu(p: {
   on: boolean
   guidesShown: boolean
@@ -268,73 +198,6 @@ export function DownloadSplit(p: { label: string; disabled: boolean; onDownload:
         </svg>
       </button>
     </div>
-  )
-}
-
-const railIcon = (d: string) => (
-  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
-    <path d={d} />
-  </svg>
-)
-/** The panel rows' icons, by row id (components/Rows.tsx). */
-export const PANEL_ICON: Record<string, ReactNode> = {
-  type: railIcon('M2.5 2.5h5.5v5.5H2.5zM13 8a2.75 2.75 0 100-5.5A2.75 2.75 0 0013 8zM5.25 10.5l3 5h-6zM10.5 10.5h5v5h-5z'),
-  prepare: railIcon('M3 15L11.5 6.5M10 5l3 3M13.5 1.5v3M15 3h-3M5 2.5v2M6 3.5H4M15 10.5v2M16 11.5h-2'),
-  adjust: railIcon('M2.5 5h6M12.5 5h3M2.5 13h3M9.5 13h6M10.5 3v4M7.5 11v4'),
-  tool: railIcon('M5 3.5l10 6-4.5 1.2L8.2 15z'),
-  rotate: railIcon('M14.5 9a5.5 5.5 0 11-1.8-4.1M14.5 2.5v3h-3'),
-  levels: railIcon('M2.5 15.5h13M4 15.5V11M7.5 15.5V5M11 15.5V8M14.5 15.5V2.5'),
-  cleaned: railIcon('M2.5 3.5h13v11h-13zM2.5 12l3.5-3.5 3 3 2.5-2.5 4 4M12 6.75a.75.75 0 100-.01'),
-  shapes: railIcon('M9 2l7 3.75-7 3.75-7-3.75zM2 9.25L9 13l7-3.75M2 12.75l7 3.75 7-3.75'),
-  colors: railIcon('M9 2.5a6.5 6.5 0 000 13c1 0 1.5-.6 1.5-1.4 0-.9-.8-1.2-.8-2 0-.7.6-1.1 1.4-1.1h1.6a2.8 2.8 0 002.8-2.8C15.5 5 12.6 2.5 9 2.5zM5.5 9h.01M7 6h.01M10.5 5.5h.01'),
-  sticker: railIcon('M3 3h12v7.5L10.5 15H3zM15 10.5h-4.5V15'),
-  style: railIcon('M9 2.5c2.5 3 4.5 5.3 4.5 7.8a4.5 4.5 0 01-9 0C4.5 7.8 6.5 5.5 9 2.5z'),
-}
-
-export type PanelItem = { id: string; label: string; icon?: ReactNode }
-
-/**
- * The static rail at the right edge: one icon per row of the mode's panel.
- * An icon opens the panel on that row, as a column beside the canvas, which
- * refits the image to the room left; the open row's icon closes the panel again.
- */
-export function PanelRail(p: { items: PanelItem[]; open: string | null; shown: boolean; onPick: (id: string) => void; onToggle: () => void; panelId: string }) {
-  return (
-    <nav aria-label="Panels" className="z-30 hidden h-full w-12 shrink-0 flex-col items-center gap-1 border-l border-rule bg-paper py-2 lg:flex" data-panel-rail="">
-      {p.items.map((it) => {
-        const on = p.shown && p.open === it.id
-        return (
-          <button
-            key={it.id}
-            type="button"
-            aria-label={it.label}
-            aria-expanded={on}
-            aria-controls={p.panelId}
-            title={it.label}
-            onClick={() => p.onPick(it.id)}
-            className={`grid size-9 place-items-center rounded-md ${on ? 'bg-accent-dim text-accent' : 'text-ink-muted hover:bg-paper-sunk hover:text-ink'}`}
-            data-panel-icon={it.id}
-          >
-            {it.icon ?? PANEL_ICON[it.id]}
-          </button>
-        )
-      })}
-      <span className="grow" />
-      <button
-        type="button"
-        aria-label={p.shown ? 'Hide the panel' : 'Show the panel'}
-        aria-expanded={p.shown}
-        aria-controls={p.panelId}
-        title={p.shown ? 'Hide the panel' : 'Show the panel'}
-        onClick={p.onToggle}
-        className="grid size-9 place-items-center rounded-md text-ink-faint hover:bg-paper-sunk hover:text-ink"
-        data-panel-toggle=""
-      >
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={p.shown ? 'rotate-180' : ''}>
-          <path d="M8 4L4 8l4 4M12 4L8 8l4 4" />
-        </svg>
-      </button>
-    </nav>
   )
 }
 

@@ -14,6 +14,7 @@ import { sampleNamed } from '../lib/sample'
 import { track } from '../lib/track'
 import type { Tool } from '../components/Canvas'
 import { CLEAN_TOOLS, EDIT_TOOLS, useWide, type ViewTool, type WorkMode } from '../components/Workspace'
+import type { Step } from '../components/layout/StepBar'
 import type { ExportSize } from '../lib/exportSize'
 import { kindOf, lookFor, openingSettings } from '../lib/guide'
 import { save } from '../lib/save'
@@ -73,10 +74,13 @@ export function useWorkspace() {
   const { editEntry, editFirst, consumeEditEntry, useCase, guideOpen, setGuideOpen } = entry
   /** The workspace's mode (components/Workspace.tsx): Trace sets up the trace, Edit fixes its shapes. */
   const [workMode, setWorkMode] = useState<WorkMode>('trace')
+  /** The last step that wasn't Edit shapes, which Edit shapes sits over and goes back to. */
+  const [homeStep, setHomeStep] = useState<Step>('trace')
+  if (workMode !== 'edit' && workMode !== homeStep) setHomeStep(workMode)
   /** The tool in hand where the mode has none of its own (Trace, Sticker & Cut): move around, zoom, or pick a color from the image. */
   const [viewTool, setViewTool] = useState<ViewTool>('move')
   const panels = usePanels(workMode)
-  const { openRows, setOpenRows, openRow, panel, setPanel, setDockNote, setPanelDown } = panels
+  const { setOpenRows, openRow, setDockNote, setPanelDown } = panels
   const [picking, setPicking] = usePicking()
   const [axis, setAxis] = useState<Axis | null>(null)
   /** Whether the user has moved the axis since this image opened; until then a detected one replaces it. */
@@ -363,14 +367,10 @@ export function useWorkspace() {
   /** The studio shell: a wide screen with a trace open (components/Studio.tsx). */
   const studio = docked && wide
   const modes: WorkMode[] = [...(cleanable ? (['clean'] as const) : []), 'trace', 'edit', ...(wide ? (['sticker'] as const) : [])]
-  /** The panel shows whenever something in it is waiting for an answer, open or not. */
-  const outsidePrompt = !!(source?.svg && source.svg.outside > 0 && !source.svg.outsideChoice)
-  const panelShown = panel.open || !!pending || outsidePrompt
-  const pickPanel = (id: string) => {
-    if (panelShown && openRows[workMode] === id) return setPanel({ open: false })
-    openRow(workMode, id)
-    setPanel({ open: true })
-  }
+  /** The studio's steps (components/layout/StepBar.tsx). An opened SVG's Look says what it kept, and offers to trace it as an image instead. */
+  const steps: Step[] = [...(cleanable ? (['clean'] as const) : []), 'trace', 'sticker']
+  /** Leave Edit shapes for the step it was opened from. */
+  const doneEditing = () => chooseMode(homeStep === 'clean' ? 'trace' : homeStep)
 
   return {
     ...entry,
@@ -387,7 +387,7 @@ export function useWorkspace() {
     tracedCleanup, pipeline, startOver, closeImage, detached, chooseOutside, open, openSample, sampleOpen, cleanable, cleanupPending, traced, doc, shown, size,
     stickerSettings, artIds, svg, stickerInks, inks, strokes, lineCount, lineTrace, selection, shapes, enterNodes, moveAxis, fixInImage, chooseMode, chooseTool,
     wide, viewMode, viewPicking, chooseViewTool, traceLine, busy, firstTrace, stats, plainSvg, exports, downloadCleanPng, cutOverlaps, traceInstead, docked, editTools, cleanTools,
-    rulersOn, studio, modes, panelShown, pickPanel, batch, setBatch, settings, presetPicked, guessed, tool, setTool, workMode, setWorkMode, viewTool, picking, setPicking, axis, pending, setPending, dragOver, setDragOver,
+    rulersOn, studio, modes, steps, homeStep, doneEditing, batch, setBatch, settings, presetPicked, guessed, tool, setTool, workMode, setWorkMode, viewTool, picking, setPicking, axis, pending, setPending, dragOver, setDragOver,
     exportSize, setExportSize, source, edits, commit, fileBase, base, trace,
     traceSource, status, prep, sticker, side, stickerBusy, stickerError, fresh, theme, toggle,
     // What downloads is the drawing on screen: not during a re-trace, nor while the sticker is worked out.

@@ -111,7 +111,7 @@ export const CLEAN_TOOLS = (removeBackground: boolean): RailTool<keyof typeof CL
   },
 ]
 
-/** Trace and Sticker & Cut have no tools of their own, so the rail holds the ones for looking: these, in every such mode. */
+/** Look and Make (Trace, Sticker & Cut) have no tools of their own: these are picked from the keyboard (H, Z, I) there. */
 export type ViewTool = 'move' | 'zoom' | 'pick'
 export const VIEW_TOOL_LABEL: Record<ViewTool, string> = { move: 'Move', zoom: 'Zoom', pick: 'Eyedropper' }
 export const VIEW_TOOLS: RailTool<ViewTool>[] = [
@@ -127,7 +127,7 @@ export const VIEW_TOOLS: RailTool<ViewTool>[] = [
  * the tools, the color in hand. Undo and Redo sit in the header.
  */
 export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; onTool: (t: T) => void; swatch?: (slim: boolean) => ReactNode }) {
-  const [box, setBox] = usePersisted('inlay:tool-box', { slim: true })
+  const [box, setBox] = usePersisted('inlay:tool-box', { slim: false })
   const slim = box.slim
   // With one-letter shortcuts off, their keys aren't offered.
   const keys = useSingleKeys()

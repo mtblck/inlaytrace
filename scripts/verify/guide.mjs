@@ -170,7 +170,7 @@ import { url } from './args.mjs'
   const discard = sym.getByRole('button', { name: /Discard/ })
   if (await discard.isVisible().catch(() => false)) await discard.click()
   // The new image opens in Trace: wait for it, not for the last image's trace line.
-  await sym.locator('[data-pick="Mode"][data-value="trace"]').waitFor()
+  await sym.locator('[data-step-bar="trace"]').waitFor()
   await traced(sym)
   await setMode(sym, 'Edit')
   await sym.getByRole('radio', { name: 'Mirror' }).click()

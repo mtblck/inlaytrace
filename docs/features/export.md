@@ -4,7 +4,7 @@ order: 7
 
 # Export
 
-**Download SVG** is in the header in every mode (Clean Up's is **Download
+**Download SVG** is in the header at every step (Image's is **Download
 PNG**, the cleaned image). The arrow beside it opens **Export**: a dialog
 with every other way out as a card (SVG, PDF, EPS, DXF, PNG, the two zips and
 swatches), each saying what it is for, with the size settings beside them.

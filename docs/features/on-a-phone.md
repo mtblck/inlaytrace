@@ -68,7 +68,7 @@ finger began.
 ## The header
 
 In Edit and Clean up, *Undo* and *Redo* are in the header (on a wide screen
-they're in the mode bar above the canvas). The heart opens a menu to tip on
+they float over the canvas). The heart opens a menu to tip on
 Ko-fi or star the repo, and the ⋯
 menu has the theme, the docs, privacy and the source.
 

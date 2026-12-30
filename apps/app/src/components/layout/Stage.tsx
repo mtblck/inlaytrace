@@ -9,6 +9,7 @@ import { Canvas } from '../Canvas'
 import { ToolBar } from '../ToolBar'
 import { convert } from '../../lib/exportSize'
 import { BusyLabel, BusyPill } from '../Tracing'
+import { CanvasFloats } from './CanvasFloats'
 import type { Workspace } from '../../state/useWorkspace'
 
 // Clean up is loaded the first time it opens, with the replay it runs.
@@ -34,6 +35,7 @@ export function Stage(w: Workspace & { source: Source }) {
     screenDropper,
     pickFromScreen,
     docked,
+    studio,
     reveal,
     rulersOn,
     tool,
@@ -187,6 +189,7 @@ export function Stage(w: Workspace & { source: Source }) {
         draw={{ shape, colour: fillColour, strokeWidth: drawStroke, onDrawn, eraserWidth, onErase, onKnife, penCommand, onPenNodes: setPenNodes }}
         rulers={rulersOn ? { guides, onGuides: setGuides, hideGuides: !rulerPref.guides, per: rulerPref.unit === 'px' || !doc ? 1 : convert(size.width, size.unit, rulerPref.unit) / doc.width } : null}
       />
+      {studio && <CanvasFloats {...w} />}
       {busy && (
         <BusyPill busy={busy}>
           <BusyLabel busy={busy} line={traceLine} />
