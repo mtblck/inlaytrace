@@ -6,7 +6,7 @@ public: false
 
 - **Status:** Accepted
 - **Date:** 2026-12-30
-- **PR:** <https://github.com/mtblck/inlaytrace/pulls?q=head:claude/project-thread-5z6hif>
+- **PR:** [#514](https://github.com/mtblck/inlaytrace/pull/514)
 
 ## Context
 
