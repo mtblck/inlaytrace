@@ -7,7 +7,7 @@ import { OverlayToggles } from '../OverlayToggles'
 import { PhoneDownload } from './PhoneDownload'
 import { FileBlock } from './FileBlock'
 import { StatusLine } from './StatusLine'
-import { AboutLinks } from './StatusStrip'
+import { AboutLinks } from './AboutLinks'
 import { Prompts } from './Prompts'
 import { CleanSection } from './CleanSection'
 import { TraceSection } from './TraceSection'
@@ -76,8 +76,9 @@ export function SidePanel(w: Workspace) {
             {workMode === 'clean' ? <PhoneDownload {...w} /> : <OverlayToggles overlays={overlays} onChange={setOverlays} />}
           </div>
         )}
-        {/* A phone has no status strip: a failed re-trace says so here, at the top of the panel. */}
-        {docked && !wide && w.status.kind === 'error' && (
+        {/* A failed re-trace says so here, at the top of the panel: a phone has no status strip, and beside the open
+              panel a wide screen's strip has room for only the start of the message. */}
+        {docked && (!wide || panelShown) && w.status.kind === 'error' && (
           <p role="alert" className="border-b border-rule px-4 py-2 text-[13px] text-accent" data-phone-error="">
             {w.status.message}
           </p>
@@ -111,22 +112,10 @@ export function SidePanel(w: Workspace) {
           </div>
         )}
         {/* Beside the canvas the status strip has no room for these, so the open panel ends in them. */}
-        {studio && <AboutLinks className="h-13 justify-end border-t border-rule px-5" />}
+        {studio && <AboutLinks className="flex h-13 justify-end border-t border-rule px-5" />}
       </div>
       {/* Before a trace opens there is no status strip, so one quiet line ends the sidebar. A phone has these in the header's menu. */}
-      {!studio && (
-        <nav aria-label="About Inlay" className="hidden items-center justify-end gap-4 border-t border-rule px-5 py-2.5 text-[12px] text-ink-muted lg:flex lg:h-13 lg:py-0">
-          <a href="/docs/overview/" target="_blank" rel="noopener" className="hover:text-ink">
-            Docs
-          </a>
-          <a href="/privacy/" target="_blank" rel="noopener" className="hover:text-ink">
-            Privacy
-          </a>
-          <a href="https://github.com/mtblck/inlaytrace" target="_blank" rel="noopener" className="hover:text-ink">
-            Source
-          </a>
-        </nav>
-      )}
+      {!studio && <AboutLinks className="hidden justify-end border-t border-rule px-5 lg:flex lg:h-13" />}
     </aside>
   )
 }

@@ -43,12 +43,14 @@ click on it replaces that color.
 ## Panels, on the right
 
 A narrow strip of icons, one for each row of settings. An icon opens its row
-in a panel that slides out **over** the canvas, so the drawing never moves or
-shrinks; the arrows at the strip's foot fold the panel away. Rows fold to one
+in a panel beside the canvas, and the drawing refits to the room that is left;
+the arrows at the strip's foot fold the panel away and give the room back. Rows fold to one
 line and only one is open at a time. A row's title and arrow stay where they
 are when it opens.
 
 ## Under the canvas
 
 A strip with the drawing's numbers (paths, nodes, size), the Paths and Nodes
-overlays, zoom, and links to Docs, Privacy and Source.
+overlays, zoom, and links to Docs, Privacy and Source. While the panel is open
+the links move to its foot, and on a window narrower than 1,536 px the node
+count waits until the panel is shut.

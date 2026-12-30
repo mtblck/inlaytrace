@@ -6,7 +6,8 @@ import { OverlayToggles } from '../OverlayToggles'
 import { ZoomControl } from '../ZoomControl'
 import { PhoneDownload } from './PhoneDownload'
 import { CompareViews } from './CompareViews'
-import { StatusLine } from './StatusLine'
+import { StatusLine, statusText } from './StatusLine'
+import { AboutLinks } from './AboutLinks'
 import type { Workspace } from '../../state/useWorkspace'
 
 export function StatusStrip(w: Workspace) {
@@ -25,14 +26,15 @@ export function StatusStrip(w: Workspace) {
         </div>
       )}
       {/* A wide screen's status strip: what was made, the overlays and zoom, and the links out. Beside the open panel it
-            is 588 px wide in a 1024 px window, so the node count waits for 1536 px, the status line is cut short, and the
-            links move to the panel's foot (SidePanel). */}
+            is 636 px wide in a 1024 px window, so while the panel is open the node count waits for 1536 px, the status line
+            is cut short (its title has it whole; an error also shows at the top of the panel) and the links move to the
+            panel's foot (SidePanel). */}
       {wide && (
         <div className="num flex min-w-0 shrink items-baseline gap-x-3 overflow-hidden whitespace-nowrap" aria-live="polite">
           <span data-stat="paths">{stats ? counted(stats.paths, 'path') : '—'}</span>
-          <span data-stat="nodes" className="hidden 2xl:inline">{stats ? counted(stats.nodes, 'node') : '—'}</span>
+          <span data-stat="nodes" className={studio && panelShown ? 'hidden 2xl:inline' : undefined}>{stats ? counted(stats.nodes, 'node') : '—'}</span>
           <span data-stat="size">{stats ? formatBytes(stats.bytes) : '—'}</span>
-          <span className="min-w-16 truncate text-ink-faint">
+          <span className="min-w-16 truncate text-ink-faint" title={statusText(w) ?? undefined}>
             <StatusLine {...w} />
           </span>
         </div>
@@ -44,24 +46,7 @@ export function StatusStrip(w: Workspace) {
           <ZoomControl zoom={zoom} fit={fitScale} onZoom={setZoom} />
         </span>
       )}
-      {wide && !(studio && panelShown) && <AboutLinks className="ml-auto" />}
+      {wide && !(studio && panelShown) && <AboutLinks className="ml-auto flex" />}
     </div>
-  )
-}
-
-/** Docs, Privacy and Source, in new tabs so a trace in progress stays open. */
-export function AboutLinks({ className = '' }: { className?: string }) {
-  return (
-    <nav aria-label="About Inlay" className={`${className} flex shrink-0 items-center gap-4 text-[12px] text-ink-muted`}>
-      <a href="/docs/overview/" target="_blank" rel="noopener" className="inline-flex h-6 items-center hover:text-ink">
-        Docs
-      </a>
-      <a href="/privacy/" target="_blank" rel="noopener" className="inline-flex h-6 items-center hover:text-ink">
-        Privacy
-      </a>
-      <a href="https://github.com/mtblck/inlaytrace" target="_blank" rel="noopener" className="inline-flex h-6 items-center hover:text-ink">
-        Source
-      </a>
-    </nav>
   )
 }

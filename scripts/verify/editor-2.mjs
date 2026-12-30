@@ -89,6 +89,7 @@ import { url } from './args.mjs'
   check((await rp.locator('[data-studio-panel]').getAttribute('data-studio-panel')) === 'closed' && (await rp.locator('[data-row="adjust"]').isHidden()), 'the open row’s icon shuts the panel')
   const shutStage = await box('[data-stage]')
   check(Math.abs(shutStage.width - openStage.width - 340) <= 1 && shutStage.x === openStage.x, `and the canvas takes the panel's room (${Math.round(openStage.width)} to ${Math.round(shutStage.width)} px wide)`)
+  check(await rp.locator('[data-status-strip] [data-stat="nodes"]').isVisible(), 'with the panel shut, the strip has room for the node count again')
   await rp.locator('[data-panel-icon="prepare"]').click()
   check((await open()) === 'prepare' && (await rp.locator('[data-row="prepare"]').isVisible()) && (await rp.locator('[data-panel-icon="prepare"]').getAttribute('aria-expanded')) === 'true', 'another row’s icon opens the panel on that row')
   // Sticker & Cut, a mode of its own.
