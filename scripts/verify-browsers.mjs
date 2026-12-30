@@ -74,9 +74,7 @@ async function run(engine) {
     await traced(page)
     check((await shapes(page)) > 5, `a JPEG opens and traces (${await shapes(page)} shapes)`)
 
-    const mode = page.locator('[data-pick="Mode"]')
-    await mode.locator('> button').click()
-    await mode.getByRole('menuitemradio', { name: 'Edit', exact: true }).click()
+    await page.locator('[data-edit-toggle]').click()
     // A shape's middle can be under another, so ask the page where a click lands on one.
     const at = await page.evaluate(() => {
       const box = document.querySelector('main').getBoundingClientRect()

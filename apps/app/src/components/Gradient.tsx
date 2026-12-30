@@ -33,61 +33,6 @@ const StyleSwitch = ({ g, onChange, keyOf }: { g: Gradient; onChange: Props['onC
   </div>
 )
 
-/**
- * The Gradient tool in the context bar: what takes one click. Style, a look at
- * the gradient (a click opens the panel's stop editor), the picked stop's
- * color, the angle of a linear one, Reverse and Remove. Stops are added and
- * moved in the panel, where the bar has room for handles.
- */
-export function GradientBar(p: Props & { onOpenPanel: () => void }) {
-  const seq = useRef(0)
-  const key = (k: string) => `gradient-bar-${k}-${seq.current}`
-  const done = () => seq.current++
-  const g = p.gradient
-  if (!p.shapes) return null
-  if (!g)
-    return (
-      <button className="btn h-8 shrink-0 px-2.5" onClick={p.onAdd} data-bar-gradient-add="">
-        Add a gradient
-      </button>
-    )
-  const at = Math.min(p.picked, g.stops.length - 1)
-  return (
-    <div className="flex min-w-0 items-center gap-2.5" data-bar-gradient="" onPointerUp={done} onKeyUp={done} onBlur={done}>
-      <StyleSwitch g={g} onChange={p.onChange} keyOf={key} />
-      <button className="h-6 w-[120px] shrink-0 rounded border border-rule" style={{ background: paintOf(g) }} onClick={p.onOpenPanel} aria-label={`Gradient of ${g.stops.length} stops. Edit its stops in the panel`} title="Edit the stops in the panel" data-bar-gradient-preview="" />
-      <label className="flex shrink-0 items-center gap-1.5">
-        <span className="text-ink-muted">Stop {at + 1}</span>
-        <input type="color" className="size-7 cursor-pointer rounded border border-rule" value={g.stops[at].color} onChange={(e) => p.onChange((x) => colorStop(x, at, e.target.value), key(`color-${at}`))} aria-label={`Color of stop ${at + 1}`} data-bar-gradient-color="" />
-      </label>
-      {g.type === 'linear' && (
-        <label className="flex shrink-0 items-center gap-1.5">
-          <span className="text-ink-muted">Angle</span>
-          <input
-            type="number"
-            step={15}
-            className="w-16 rounded-md border border-rule bg-paper px-2 py-1 font-mono text-[13px]"
-            value={angleOf(g)}
-            onChange={(e) => {
-              const v = Number(e.target.value)
-              if (e.target.value.trim() && Number.isFinite(v)) p.onChange((x) => withAngle(x, ((v % 360) + 360) % 360), key('angle'))
-            }}
-            aria-label="Gradient angle, degrees"
-            data-bar-gradient-angle=""
-          />
-          <span className="text-ink-muted">°</span>
-        </label>
-      )}
-      <button className="btn h-8 shrink-0 px-2.5" onClick={() => p.onChange(reversed, key('reverse'))} title="Swap the gradient’s ends">
-        Reverse
-      </button>
-      <button className="btn h-8 shrink-0 px-2.5" onClick={p.onRemove} data-bar-gradient-remove="">
-        Remove
-      </button>
-    </div>
-  )
-}
-
 export function GradientFields(p: Props) {
   const { picked, onPicked: setPicked } = p
   const bar = useRef<HTMLDivElement>(null)
@@ -124,6 +69,23 @@ export function GradientFields(p: Props) {
       <div className="flex items-center gap-2 text-[12.5px]">
         <span className="text-ink-muted">Style</span>
         <StyleSwitch g={g} onChange={p.onChange} keyOf={key} />
+        {g.type === 'linear' && (
+          <label className="flex shrink-0 items-center gap-1">
+            <input
+              type="number"
+              step={15}
+              className="w-14 rounded-md border border-rule bg-paper px-1.5 py-0.5 font-mono text-[12.5px]"
+              value={angleOf(g)}
+              onChange={(e) => {
+                const v = Number(e.target.value)
+                if (e.target.value.trim() && Number.isFinite(v)) p.onChange((x) => withAngle(x, ((v % 360) + 360) % 360), key('angle'))
+              }}
+              aria-label="Gradient angle, degrees"
+              data-gradient-angle=""
+            />
+            <span className="text-ink-muted">°</span>
+          </label>
+        )}
         <button className="btn ml-auto h-7 px-2 text-[12.5px]" onClick={() => p.onChange(reversed, key('reverse'))} title="Swap the gradient’s ends">
           Reverse
         </button>

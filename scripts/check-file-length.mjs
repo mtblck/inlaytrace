@@ -18,7 +18,6 @@ const LIMIT = 400
 const LONGER = {
   'apps/app/src/components/CleanPanel.tsx': 432,
   'apps/app/src/components/CleanUp.tsx': 699,
-  'apps/app/src/components/Dock.tsx': 416,
   'apps/app/src/components/EditPanel.tsx': 744,
   'apps/app/src/components/Guide.tsx': 748,
   'apps/app/src/components/Shapes.tsx': 607,

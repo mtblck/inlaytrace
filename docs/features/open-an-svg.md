@@ -46,7 +46,7 @@ scale, reshape nodes, group, mirror, then export it like any trace.
 
 ## What doesn't, and is said so
 
-Trace mode lists anything the editor can't keep as it was:
+The Look step lists anything the editor can't keep as it was:
 
 - **Patterns** are drawn in one color, and **gradient strokes** in their
   first stop's color.

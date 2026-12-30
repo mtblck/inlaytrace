@@ -6,7 +6,7 @@ order: 6
 
 ## Undo and redo
 
-*Undo* and *Redo* in the header, or ⌘/Ctrl + Z and ⇧⌘Z / Ctrl + Y. Up to 100
+*Undo* and *Redo* at the canvas's top left in the Image and Make steps and while editing shapes (in the header on a phone), or ⌘/Ctrl + Z and ⇧⌘Z / Ctrl + Y. Up to 100
 steps.
 
 One step is one thing you meant to do: a whole node drag, one session in a
@@ -27,7 +27,7 @@ The document is these parts (`apps/app/src/lib/doc.ts`):
 
 `doc` stays empty, meaning "whatever the tracer produces", until your first
 shape edit (a node drag, a delete, a mirror). That edit copies the trace into an
-editable document, and Edit gets a dot in the header's Mode dropdown to show it.
+editable document, and **Edit shapes** over the canvas gets a dot to show it.
 
 From then on, changing a trace setting or opening another image would throw
 those edits away, so it asks first:

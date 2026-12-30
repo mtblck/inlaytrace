@@ -1,7 +1,7 @@
 /** The desktop part: the sample traced on a wide screen, settings, exports, exact shapes and gradients. Run by verify.mjs. */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { alphaAt, check, closeExport, editorChecks, exportSvg, fileMenu, fixturePng, INKS, MOD, newPage, openRow, pointOn, retrace, rulerMenu, SCRIPTS, setMode, setView, shot, traced, trySample, VECTOR } from './kit.mjs'
+import { alphaAt, check, closeExport, editorChecks, exportSvg, fileMenu, fixturePng, INKS, MOD, modeOf, newPage, openRow, pointOn, retrace, rulerMenu, SCRIPTS, setMode, setView, shot, traced, trySample, VECTOR } from './kit.mjs'
 import { shots, url } from './args.mjs'
 
 // ---- Desktop, sample image ------------------------------------------------
@@ -74,36 +74,34 @@ import { shots, url } from './args.mjs'
   }
 
   // The view: Split to compare, then Vector once editing starts, unless you chose.
-  const viewIs = async (name) => (await page.locator('[data-pick="View"]').getAttribute('data-value')) === name.toLowerCase()
+  const viewIs = async (name) => (await page.getByRole('radiogroup', { name: 'Compare' }).getByRole('radio', { name, exact: true }).getAttribute('aria-checked')) === 'true'
   check(await viewIs('Split'), 'a new image opens on Split')
-  // The workspace shell (#198): modes above the canvas, Edit's tools in a rail beside it.
-  const modes = (await page.locator('[data-pick="Mode"]').getAttribute('data-items')).split(' ')
-  check(modes.join() === 'clean,trace,edit,sticker', `the Mode dropdown offers Clean up, Trace, Edit and Sticker & Cut (${modes.join(', ')})`)
-  check((await page.locator('[data-rail]').getByRole('radio').allInnerTexts()).join() === 'Move,Zoom,Eyedropper' && (await page.locator('[data-rail] [data-fill-swatch]').count()) === 1, 'Trace has the rail too: Move, Zoom and Eyedropper, then the swatch')
-  const stageBox = async () => JSON.stringify(await page.locator('[data-stage]').boundingBox())
-  const traceStage = await stageBox()
+  // The studio's steps (ADR 0016): Image, Look and Make in the header, Edit shapes a toggle over the canvas.
+  const steps = (await page.locator('[data-step-bar]').getAttribute('data-steps')).split(' ')
+  check(steps.join() === 'clean,trace,sticker' && (await page.locator('[data-step-bar] [aria-current="step"]').getAttribute('data-step')) === 'trace', `the header's steps are Image, Look and Make, on Look (${steps.join(', ')})`)
+  check((await page.locator('[data-rail]').count()) === 0 && (await page.locator('[data-context-bar]').count()) === 0 && (await page.locator('[data-panel-toggle]').count()) === 0, 'Look has no tool rail, context bar or icon rail')
+  check((await page.locator('[data-step-head]').getByText('Step 2 of 3').count()) === 1 && (await page.locator('[data-step-next="sticker"]').isVisible()), 'the panel says which step this is and leads on to Make')
   await setMode(page, 'Edit')
-  check((await stageBox()) === traceStage, `the canvas keeps its place and size in Edit: the tool rail is docked in every mode (${traceStage} vs ${await stageBox()})`)
   check(await viewIs('Vector'), 'starting to edit switches to Vector, hiding the original')
+  check((await modeOf(page)) === 'edit' && (await page.locator('[data-step-bar] [aria-current="step"]').getAttribute('data-step')) === 'trace', 'Edit shapes keeps Look lit in the steps')
   const rail = page.locator('[data-rail]')
   {
     const r = await rail.boundingBox()
     const st = await page.locator('[data-stage]').boundingBox()
     check(r && st && Math.abs(st.x - (r.x + r.width)) < 1, `the canvas starts where the docked rail ends (${r && r.x + r.width} vs ${st && st.x})`)
   }
-  check((await rail.getByRole('radio').count()) === 9 && (await rail.getByRole('button', { name: 'Undo' }).count()) === 0, 'Edit mode shows the tool rail: Select, Node select, Mirror, Fill, Gradient, Pen, Shape, Eraser and Knife')
+  check((await rail.getByRole('radio').count()) === 9 && (await rail.getByRole('button', { name: 'Undo' }).count()) === 0, 'Edit shapes shows the tool rail: Select, Node select, Mirror, Fill, Gradient, Pen, Shape, Eraser and Knife')
   {
-    // The rail shows icons, or icons with names; the tools keep their names either way.
-    const slim = (await rail.boundingBox()).width
-    await rail.getByRole('button', { name: 'Show tool names' }).click()
+    // The rail shows icons with names, or icons only; the tools keep their names either way.
     const named = (await rail.boundingBox()).width
-    check(slim < 60 && named > 150 && (await rail.getByRole('radio', { name: 'Select', exact: true }).count()) === 1, `Show tool names widens the rail (${slim} -> ${named} px)`)
     await rail.getByRole('button', { name: 'Icons only' }).click()
-    check((await rail.boundingBox()).width === slim, 'Icons only folds it again')
+    const slim = (await rail.boundingBox()).width
+    check(slim < 60 && named > 150 && (await rail.getByRole('radio', { name: 'Select', exact: true }).count()) === 1, `the rail names its tools, and Icons only narrows it (${named} -> ${slim} px)`)
+    await rail.getByRole('button', { name: 'Show tool names' }).click()
+    check((await rail.boundingBox()).width === named, 'Show tool names widens it again')
   }
-  // The mode bar: the modes, then Split/Difference/Vector, then Undo and Redo.
-  const modeBar = page.locator('[data-workspace]')
-  check((await modeBar.locator('[data-pick="View"]').count()) === 1 && (await modeBar.getByRole('group', { name: 'History' }).getByRole('button', { name: 'Undo' }).count()) === 1, 'the header holds the View dropdown and Undo and Redo')
+  // Over the canvas while editing: Undo and Redo, the rulers, and Done editing.
+  check((await page.locator('[data-stage]').getByRole('group', { name: 'History' }).getByRole('button', { name: 'Undo' }).count()) === 1 && (await page.locator('[data-edit-done]').isVisible()), 'Undo, Redo and Done editing float over the canvas')
   await rail.getByRole('radio', { name: 'Node select' }).click()
   check((await page.locator('#panel-edit h2').first().innerText()) === 'Node select', 'the panel follows the rail’s tool')
   // Leaving Edit puts its tools away: back on Select, nothing selected, so Delete can't act unseen.
@@ -338,6 +336,11 @@ import { shots, url } from './args.mjs'
   // The shortcuts panel: ? opens it, Esc closes it.
   await page.keyboard.press('Shift+Slash')
   const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  /** Pick an item in the studio's More menu. */
+  const more = async (name) => {
+    await page.locator('[data-more-menu] > button').click()
+    await page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name }).click()
+  }
   await dialog.waitFor()
   check((await dialog.locator('kbd').count()) > 15, `? opens the shortcuts panel (${await dialog.locator('kbd').count()} keys listed)`)
   check((await dialog.locator('[data-shortcuts-mode]').evaluateAll((els) => els.map((e) => e.dataset.shortcutsMode))).join() === 'Clean up mode,Edit mode,Every mode', 'the shortcuts panel lists shortcuts per mode')
@@ -348,8 +351,8 @@ import { shots, url } from './args.mjs'
 
   // One-letter shortcuts can be turned off (WCAG 2.1.4): then ? and V do nothing, and the header button still opens the list.
   {
-    const modeNow = () => page.locator('[data-pick="Mode"] > button').getAttribute('aria-label')
-    await page.getByRole('button', { name: 'Keyboard shortcuts' }).click()
+    const modeNow = () => modeOf(page)
+    await more('Keyboard shortcuts')
     await dialog.locator('[data-single-keys]').uncheck()
     await page.keyboard.press('Escape')
     await dialog.waitFor({ state: 'hidden' })
@@ -358,7 +361,7 @@ import { shots, url } from './args.mjs'
     await page.keyboard.press('Shift+Slash')
     const opened = await dialog.waitFor({ timeout: 800 }).then(() => true, () => false)
     check(!opened && (await modeNow()) === before, `with one-letter shortcuts off, ? and V do nothing (${before})`)
-    await page.getByRole('button', { name: 'Keyboard shortcuts' }).click()
+    await more('Keyboard shortcuts')
     await dialog.locator('[data-single-keys]').check()
     await page.keyboard.press('Escape')
     await dialog.waitFor({ state: 'hidden' })
@@ -379,24 +382,22 @@ import { shots, url } from './args.mjs'
   await page.keyboard.press('Escape')
   check(apiRequests.length === 0, `the app never calls /api: no sign-in, credits or HD (${apiRequests.join(', ') || 'no calls'})`)
 
-  // Header icons: the keyboard opens the same panel; the tooltip shows on keyboard focus; sun/moon switches theme.
-  const kb = page.getByRole('button', { name: 'Keyboard shortcuts' })
-  await kb.click()
+  // The studio's More menu holds the shortcuts and the theme (the header's icons before a trace), with the links out.
+  await more('Keyboard shortcuts')
   await dialog.waitFor()
   await page.keyboard.press('Escape')
   await dialog.waitFor({ state: 'hidden' })
-  await kb.focus()
-  await page.keyboard.press('Shift+Tab')
-  await page.keyboard.press('Tab')
-  await page.waitForTimeout(400)
-  const tipOpacity = await kb.locator('span').evaluate((el) => getComputedStyle(el).opacity)
-  check(tipOpacity === '1', `the keyboard icon opens the panel, and its tooltip shows on keyboard focus (opacity ${tipOpacity})`)
-  await page.getByRole('button', { name: 'Use dark theme' }).click()
+  const back = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))
+  check(back === 'More', `the More menu opens the shortcuts panel, and closing it puts focus back on More (${back})`)
+  await more('Use dark theme')
   const themed = await page.evaluate(() => document.documentElement.dataset.theme)
   await shot(page, '04e-dark-header')
-  await page.getByRole('button', { name: 'Use light theme' }).click()
-  check(themed === 'dark' && (await page.evaluate(() => document.documentElement.dataset.theme)) !== 'dark', 'the moon switches to dark, then the sun back to light')
-  await kb.blur()
+  await more('Use light theme')
+  check(themed === 'dark' && (await page.evaluate(() => document.documentElement.dataset.theme)) !== 'dark', 'the More menu switches to dark, then back to light')
+  await page.locator('[data-more-menu] > button').click()
+  const privacy = page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: 'Privacy' })
+  check((await privacy.getAttribute('href')) === '/privacy/' && (await privacy.getAttribute('target')) === '_blank', 'and links to the privacy page, in a new tab')
+  await page.keyboard.press('Escape')
 
   // ---- Zoom ---------------------------------------------------------------------
   {

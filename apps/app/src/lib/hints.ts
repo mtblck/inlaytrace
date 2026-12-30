@@ -1,7 +1,6 @@
-/** The one-line explanations of the views, the modes and the tools: tooltips, dropdowns and the context bar. */
+/** The one-line explanations of the views and the tools: tooltips, and the line over the canvas (layout/CanvasFloats.tsx). */
 import type { Tool } from '../components/Canvas'
 import type { CleanTool } from '../components/CleanUp'
-import type { WorkMode } from '../components/Workspace'
 
 /** Each way of comparing the trace with the image. */
 export const COMPARE_HINT = {
@@ -10,7 +9,7 @@ export const COMPARE_HINT = {
   vector: 'The SVG on its own, over a check pattern where it is transparent.',
 } as const
 
-/** Each tool in a line (the context bar's right end). */
+/** Each tool in a line (over the canvas's foot). */
 export const EDIT_HINT: Record<Tool, string> = {
   select: 'Click a shape to select it, Shift-click to add more. Drag to move.',
   nodes: 'Click a shape to show its nodes, then drag a node or its handles.',
@@ -39,10 +38,3 @@ export const VIEWS = [
   ['difference', 'Difference'],
   ['vector', 'Vector'],
 ] as const
-/** Each mode, in a sentence (the Mode dropdown). */
-export const MODE_HINT: Record<WorkMode, string> = {
-  clean: 'Fix the image before it is traced.',
-  trace: 'Pick a look and tune the trace.',
-  edit: 'Move, reshape and recolor the shapes.',
-  sticker: 'Add a backing and a cut line for cutters and print shops.',
-}

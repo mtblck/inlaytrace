@@ -14,6 +14,7 @@ import { sampleNamed } from '../lib/sample'
 import { track } from '../lib/track'
 import type { Tool } from '../components/Canvas'
 import { CLEAN_TOOLS, EDIT_TOOLS, useWide, type ViewTool, type WorkMode } from '../components/Workspace'
+import { useSteps } from './useSteps'
 import type { ExportSize } from '../lib/exportSize'
 import { kindOf, lookFor, openingSettings } from '../lib/guide'
 import { save } from '../lib/save'
@@ -76,7 +77,7 @@ export function useWorkspace() {
   /** The tool in hand where the mode has none of its own (Trace, Sticker & Cut): move around, zoom, or pick a color from the image. */
   const [viewTool, setViewTool] = useState<ViewTool>('move')
   const panels = usePanels(workMode)
-  const { openRows, setOpenRows, openRow, panel, setPanel, setDockNote, setPanelDown } = panels
+  const { setOpenRows, openRow, setDockNote, setPanelDown } = panels
   const [picking, setPicking] = usePicking()
   const [axis, setAxis] = useState<Axis | null>(null)
   /** Whether the user has moved the axis since this image opened; until then a detected one replaces it. */
@@ -362,15 +363,8 @@ export function useWorkspace() {
   const rulersOn = rulerPref.on && workMode !== 'clean'
   /** The studio shell: a wide screen with a trace open (components/Studio.tsx). */
   const studio = docked && wide
-  const modes: WorkMode[] = [...(cleanable ? (['clean'] as const) : []), 'trace', 'edit', ...(wide ? (['sticker'] as const) : [])]
-  /** The panel shows whenever something in it is waiting for an answer, open or not. */
-  const outsidePrompt = !!(source?.svg && source.svg.outside > 0 && !source.svg.outsideChoice)
-  const panelShown = panel.open || !!pending || outsidePrompt
-  const pickPanel = (id: string) => {
-    if (panelShown && openRows[workMode] === id) return setPanel({ open: false })
-    openRow(workMode, id)
-    setPanel({ open: true })
-  }
+  const stepState = useSteps(workMode, cleanable, source?.url ?? null)
+  const doneEditing = () => chooseMode(stepState.doneStep)
 
   return {
     ...entry,
@@ -387,7 +381,7 @@ export function useWorkspace() {
     tracedCleanup, pipeline, startOver, closeImage, detached, chooseOutside, open, openSample, sampleOpen, cleanable, cleanupPending, traced, doc, shown, size,
     stickerSettings, artIds, svg, stickerInks, inks, strokes, lineCount, lineTrace, selection, shapes, enterNodes, moveAxis, fixInImage, chooseMode, chooseTool,
     wide, viewMode, viewPicking, chooseViewTool, traceLine, busy, firstTrace, stats, plainSvg, exports, downloadCleanPng, cutOverlaps, traceInstead, docked, editTools, cleanTools,
-    rulersOn, studio, modes, panelShown, pickPanel, batch, setBatch, settings, presetPicked, guessed, tool, setTool, workMode, setWorkMode, viewTool, picking, setPicking, axis, pending, setPending, dragOver, setDragOver,
+    rulersOn, studio, ...stepState, doneEditing, batch, setBatch, settings, presetPicked, guessed, tool, setTool, workMode, setWorkMode, viewTool, picking, setPicking, axis, pending, setPending, dragOver, setDragOver,
     exportSize, setExportSize, source, edits, commit, fileBase, base, trace,
     traceSource, status, prep, sticker, side, stickerBusy, stickerError, fresh, theme, toggle,
     // What downloads is the drawing on screen: not during a re-trace, nor while the sticker is worked out.

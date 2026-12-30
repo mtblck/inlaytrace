@@ -11,7 +11,7 @@ import { AboutLinks } from './AboutLinks'
 import type { Workspace } from '../../state/useWorkspace'
 
 export function StatusStrip(w: Workspace) {
-  const { wide, studio, panelShown, stats, workMode, overlays, setOverlays, zoom, setZoom, fitScale, rulerPref, setRulerPref } = w
+  const { wide, studio, stats, workMode, overlays, setOverlays, zoom, setZoom, fitScale, rulerPref, setRulerPref } = w
   return (
     <div
       className={`${workMode === 'clean' ? 'hidden lg:flex' : 'flex'} flex-wrap items-center justify-between gap-x-3 gap-y-2 border-rule px-4 py-2 lg:border-t lg:h-13 lg:flex-nowrap lg:justify-start lg:gap-x-5 lg:py-0`}
@@ -25,14 +25,13 @@ export function StatusStrip(w: Workspace) {
           </IconButton>
         </div>
       )}
-      {/* A wide screen's status strip: what was made, the overlays and zoom, and the links out. Beside the open panel it
-            is 636 px wide in a 1024 px window, so while the panel is open the node count waits for 1536 px, the status line
-            is cut short (its title has it whole; an error also shows at the top of the panel) and the links move to the
-            panel's foot (SidePanel). */}
+      {/* A wide screen's status strip: what was made, the overlays and zoom. Beside the studio's panel it is 636 px wide
+            in a 1024 px window, so the node count waits for 1536 px, the status line is cut short (its title has it whole;
+            an error also shows at the top of the panel) and the links out are in the header's More menu. */}
       {wide && (
         <div className="num flex min-w-0 shrink items-baseline gap-x-3 overflow-hidden whitespace-nowrap" aria-live="polite">
           <span data-stat="paths">{stats ? counted(stats.paths, 'path') : '—'}</span>
-          <span data-stat="nodes" className={studio && panelShown ? 'hidden 2xl:inline' : undefined}>{stats ? counted(stats.nodes, 'node') : '—'}</span>
+          <span data-stat="nodes" className={studio ? 'hidden 2xl:inline' : undefined}>{stats ? counted(stats.nodes, 'node') : '—'}</span>
           <span data-stat="size">{stats ? formatBytes(stats.bytes) : '—'}</span>
           <span className="min-w-16 truncate text-ink-faint" title={statusText(w) ?? undefined}>
             <StatusLine {...w} />
@@ -46,7 +45,7 @@ export function StatusStrip(w: Workspace) {
           <ZoomControl zoom={zoom} fit={fitScale} onZoom={setZoom} />
         </span>
       )}
-      {wide && !(studio && panelShown) && <AboutLinks className="ml-auto flex" />}
+      {wide && !studio && <AboutLinks className="ml-auto flex" />}
     </div>
   )
 }

@@ -9,6 +9,7 @@ import { Canvas } from '../Canvas'
 import { ToolBar } from '../ToolBar'
 import { convert } from '../../lib/exportSize'
 import { BusyLabel, BusyPill } from '../Tracing'
+import { CanvasFloats } from './CanvasFloats'
 import type { Workspace } from '../../state/useWorkspace'
 
 // Clean up is loaded the first time it opens, with the replay it runs.
@@ -34,6 +35,7 @@ export function Stage(w: Workspace & { source: Source }) {
     screenDropper,
     pickFromScreen,
     docked,
+    studio,
     reveal,
     rulersOn,
     tool,
@@ -108,7 +110,7 @@ export function Stage(w: Workspace & { source: Source }) {
   return (
     <div className="relative min-h-0 flex-1" data-stage="" data-rulers={rulersOn ? '' : undefined} style={{ '--ruler': rulersOn ? `${RULER_PX}px` : '0px' } as CSSProperties}>
       {picking && (
-        <div role="status" className="absolute top-[calc(var(--ruler)+0.75rem)] left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-md border border-rule bg-paper px-3 py-2 text-[13px] shadow-md" data-picking={picking.target}>
+        <div role="status" className={`absolute ${studio ? 'top-[calc(var(--ruler)+3.75rem)]' : 'top-[calc(var(--ruler)+0.75rem)]'} left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-md border border-rule bg-paper px-3 py-2 text-[13px] shadow-md`} data-picking={picking.target}>
           <span>Click the image to pick a color from the original.</span>
           {screenDropper && (
             <button className="text-ink-muted underline-offset-2 hover:text-ink hover:underline" onClick={pickFromScreen}>
@@ -187,6 +189,7 @@ export function Stage(w: Workspace & { source: Source }) {
         draw={{ shape, colour: fillColour, strokeWidth: drawStroke, onDrawn, eraserWidth, onErase, onKnife, penCommand, onPenNodes: setPenNodes }}
         rulers={rulersOn ? { guides, onGuides: setGuides, hideGuides: !rulerPref.guides, per: rulerPref.unit === 'px' || !doc ? 1 : convert(size.width, size.unit, rulerPref.unit) / doc.width } : null}
       />
+      {studio && <CanvasFloats {...w} />}
       {busy && (
         <BusyPill busy={busy}>
           <BusyLabel busy={busy} line={traceLine} />

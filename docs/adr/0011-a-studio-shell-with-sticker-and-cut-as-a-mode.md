@@ -4,7 +4,7 @@ public: false
 
 # 0011: A studio shell on wide screens, with Sticker & Cut as a fourth mode
 
-- **Status:** Accepted
+- **Status:** Superseded by [0016](0016-three-steps-with-edit-shapes-as-a-toggle.md)
 - **Date:** 2026-12-15
 - **PR:** [#419](https://github.com/mtblck/inlaytrace/pull/419)
 

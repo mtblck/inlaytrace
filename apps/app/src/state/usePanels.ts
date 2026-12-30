@@ -9,12 +9,10 @@ const ROWS_KEY = 'inlay:rail-rows'
 /** The row each of Trace's dock views opens on a phone. */
 const PHONE_ROW: Record<PhoneView, string> = { image: 'prepare', type: 'type', tune: 'adjust', export: 'export' }
 
-/** The panels round the canvas: the rail's rows, the wide screen's panel, a phone's dock view and tucked panel, and the dialogs. */
+/** The panels round the canvas: the panel's rows, a phone's dock view and tucked panel, and the dialogs. */
 export function usePanels(workMode: WorkMode) {
-  /** The rail's open row in each mode (components/Rows.tsx), kept in this browser. */
+  /** The panel's open row in each mode (components/Rows.tsx), kept in this browser. */
   const [openRows, setOpenRows] = usePersisted<Record<WorkMode, string | null>>(ROWS_KEY, { trace: 'type', clean: 'tool', edit: 'tool', sticker: 'sticker' })
-  /** A wide screen's panel, which opens beside the canvas from the icon rail at the right (components/Studio.tsx); kept in this browser. */
-  const [panel, setPanel] = usePersisted('inlay:panel', { open: true })
   const [exportOpen, setExportOpen] = useState(false)
   const openRow = (mode: WorkMode, id: string | null) => setOpenRows((r) => (r[mode] === id ? r : { ...r, [mode]: id }))
   /** Which part of Trace's panel a phone shows, picked in the dock. */
@@ -53,5 +51,5 @@ export function usePanels(workMode: WorkMode) {
     requestAnimationFrame(() => aside.current?.querySelector(selector)?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
   }
 
-  return { openRows, setOpenRows, openRow, panel, setPanel, exportOpen, setExportOpen, phoneView, showPhone, reveal, dockNote, setDockNote, aside, canvasColumn, panelDown, setPanelDown, shortcutsOpen, setShortcutsOpen, shortcutsSeen }
+  return { openRows, setOpenRows, openRow, exportOpen, setExportOpen, phoneView, showPhone, reveal, dockNote, setDockNote, aside, canvasColumn, panelDown, setPanelDown, shortcutsOpen, setShortcutsOpen, shortcutsSeen }
 }

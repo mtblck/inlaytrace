@@ -1,7 +1,7 @@
 /** The editor part, second half: align and snap, the rail's rows, group by object, layers, the gradient tool, the shapes list and AI preparation. Run by verify.mjs. */
 import { unzipSync } from 'fflate'
 import { readFileSync } from 'node:fs'
-import { alphaAt, check, closeExport, exportSvg, failures, fixturePng, MOD, newPage, openRow, pointOn, retrace, SCRIPTS, setMode, shot, traced, trySample, VECTOR } from './kit.mjs'
+import { alphaAt, check, closeExport, exportSvg, failures, fixturePng, MOD, modeOf, newPage, openRow, pointOn, retrace, SCRIPTS, setMode, shot, traced, trySample, VECTOR } from './kit.mjs'
 import { url } from './args.mjs'
 
 // ---- Align, distribute and snap (#213) ------------------------------------------------
@@ -80,24 +80,30 @@ import { url } from './args.mjs'
   check((await rp.locator('[data-row="adjust"] [data-row-summary]').innerText()).includes('colors'), 'a folded row sums up its settings')
   await openRow(rp, 'adjust')
   check((await open()) === 'adjust', 'opening a row folds the one that was open')
-  // The icon rail at the right: a row's icon opens the panel on that row, as a column beside the canvas; the open row's icon shuts the panel.
-  const box = (sel) => rp.locator(sel).boundingBox()
-  const openStage = await box('[data-stage]')
-  const openPanel = await box('[data-studio-panel]')
-  check(openStage.x + openStage.width <= openPanel.x + 1, `the open panel sits beside the canvas, not over it (stage ends at ${Math.round(openStage.x + openStage.width)}, panel starts at ${Math.round(openPanel.x)})`)
-  await rp.locator('[data-panel-icon="adjust"]').click()
-  check((await rp.locator('[data-studio-panel]').getAttribute('data-studio-panel')) === 'closed' && (await rp.locator('[data-row="adjust"]').isHidden()), 'the open row’s icon shuts the panel')
-  const shutStage = await box('[data-stage]')
-  check(Math.abs(shutStage.width - openStage.width - 340) <= 1 && shutStage.x === openStage.x, `and the canvas takes the panel's room (${Math.round(openStage.width)} to ${Math.round(shutStage.width)} px wide)`)
-  check(await rp.locator('[data-status-strip] [data-stat="nodes"]').isVisible(), 'with the panel shut, the strip has room for the node count again')
-  await rp.locator('[data-panel-icon="prepare"]').click()
-  check((await open()) === 'prepare' && (await rp.locator('[data-row="prepare"]').isVisible()) && (await rp.locator('[data-panel-icon="prepare"]').getAttribute('aria-expanded')) === 'true', 'another row’s icon opens the panel on that row')
-  // Sticker & Cut, a mode of its own.
-  await setMode(rp, 'Sticker & Cut')
-  check((await open()) === 'sticker' && (await rp.locator('[data-rail]').getByRole('radio').count()) === 3, 'Sticker & Cut is a mode with the sticker’s options as its panel and the three view tools')
+  // The step's panel sits beside the canvas, always open: its title, its rows, then the way on.
+  const openStage = await rp.locator('[data-stage]').boundingBox()
+  const openPanel = await rp.locator('[data-studio-panel]').boundingBox()
+  check(openStage.x + openStage.width <= openPanel.x + 1, `the panel sits beside the canvas, not over it (stage ends at ${Math.round(openStage.x + openStage.width)}, panel starts at ${Math.round(openPanel.x)})`)
+  await openRow(rp, 'prepare')
+  // Make, the third step: the sticker and the file types, no tools of its own.
+  await rp.locator('[data-step-next="sticker"]').click()
+  check((await modeOf(rp)) === 'sticker' && (await open()) === 'sticker' && (await rp.locator('[data-row="export"]').count()) === 1 && (await rp.locator('[data-rail]').count()) === 0, 'Next leads to Make, with the sticker’s options and the file types as its rows')
   await rp.locator('[data-row="sticker"] [role=switch]').first().check()
   check(await rp.evaluate(() => document.documentElement.scrollHeight <= innerHeight), 'with Sticker on, the page stays the window’s height: the panel scrolls on its own')
   check(await rp.getByRole('button', { name: 'Download SVG' }).isVisible(), 'and Download stays in view, in the header')
+  // Make has Undo and Redo where every step keeps them, the same height as Edit shapes beside them; Edit shapes from Make goes back to Make.
+  const histH = await rp.getByRole('group', { name: 'History' }).evaluate((e) => e.getBoundingClientRect().height)
+  const editH = await rp.locator('[data-edit-toggle]').evaluate((e) => e.getBoundingClientRect().height)
+  check(Math.abs(histH - editH) < 0.5 && (await rp.getByRole('button', { name: 'Undo' }).isEnabled()), `Make has Undo, as tall as Edit shapes (${histH} and ${editH} px)`)
+  await rp.locator('[data-edit-toggle]').click()
+  check(await rp.evaluate(() => document.activeElement?.hasAttribute('data-edit-done')), 'Edit shapes hands focus to Done editing')
+  const rowH = await rp.evaluate(() => ['[data-stage] [aria-label="History"]', '[data-ruler-menu] > button', '[data-edit-done]'].map((q) => document.querySelector(q)?.getBoundingClientRect().height))
+  check(rowH.every((h) => h === 36), `in Edit shapes, Undo and Redo, the rulers and Done editing are all 36 px tall (${rowH.join(', ')})`)
+  await rp.locator('[data-edit-done]').click()
+  check((await modeOf(rp)) === 'sticker' && (await rp.evaluate(() => document.activeElement?.hasAttribute('data-edit-toggle'))), 'Done editing goes back to Make, with focus on Edit shapes')
+  await rp.locator('[data-step-back]').click()
+  check((await modeOf(rp)) === 'trace', 'Back goes from Make to Look')
+  await rp.locator('[data-step-next="sticker"]').click()
   // Cut line options: round the art (a kiss cut), in cyan, named CutContour for print shops.
   await rp.getByRole('switch', { name: 'Add a cut line' }).check()
   await rp.getByRole('radiogroup', { name: 'Cut along' }).getByRole('radio', { name: 'Around the art' }).click()
@@ -127,20 +133,18 @@ import { url } from './args.mjs'
   const exportCards = await rp.locator('[data-export-dialog] [data-export-card]').evaluateAll((els) => els.map((e) => e.dataset.exportCard).join())
   check(exportCards === 'SVG,PDF,EPS,DXF,Laser cut,PNG,ZIP,ZIP,Swatches' && (await rp.locator('[data-row="export"]').count()) === 0, `Export is a dialog of format cards, no longer a row (${exportCards})`)
   await closeExport(rp)
-  // The context bar under the header: the tool in hand, and its options while the panel's tool row isn't showing them.
-  const bar = rp.getByRole('toolbar', { name: 'Tool options' })
-  check((await bar.getAttribute('data-context-bar')) === 'select' && (await bar.locator('[data-bar-delete]').count()) === 0, 'the context bar names the tool, and leaves its options to the panel’s open tool row')
-  await rp.locator('[data-panel-icon="tool"]').click()
-  check((await bar.locator('[data-bar-delete]').isVisible()) && (await bar.getByRole('group', { name: 'Align selection' }).getByRole('button').count()) === 6, 'with the panel shut, the bar holds the selection’s align, group and delete')
-  await rp.locator('[data-panel-toggle]').click()
-  // Trace's own tools: Zoom zooms where you click, Move drags the view, the Eyedropper picks into the swatch and stays in hand.
+  // A line over the canvas's foot on the tool in hand, where the context bar was.
+  check((await rp.locator('[data-canvas-hint]').innerText()).startsWith('Click a shape to select it'), 'a line over the canvas says what the tool does')
+  await rp.locator('[data-edit-done]').click()
+  check((await modeOf(rp)) === 'trace', 'Done editing goes back to the step it was opened from (Look)')
+  // Look's keys: Zoom zooms where you click, Move drags the view, the Eyedropper picks into the draw color.
   await setMode(rp, 'Trace')
   const zoomNow = async () => Number(await rp.locator('.mat[data-zoom]').getAttribute('data-zoom'))
   const st = await rp.locator('[data-stage]').boundingBox()
   const mid = [st.x + st.width / 2 - 100, st.y + st.height / 2]
   const fitZoom = await zoomNow()
   await rp.keyboard.press('z')
-  check((await rp.locator('[data-rail]').getByRole('radio', { name: 'Zoom' }).getAttribute('aria-checked')) === 'true' && (await bar.getAttribute('data-context-bar')) === 'zoom', 'Z picks the Zoom tool')
+  check((await rp.locator('[data-canvas-hint]').innerText()).startsWith('Click to zoom in'), 'Z picks the Zoom tool, and the line over the canvas says so')
   await rp.mouse.click(...mid)
   await rp.mouse.click(...mid)
   check((await zoomNow()) > fitZoom, `a click with Zoom zooms in (${fitZoom} -> ${await zoomNow()})`)
@@ -153,13 +157,14 @@ import { url } from './args.mjs'
   await rp.mouse.up()
   check((await scrollNow()) === before + 80, `a drag with Move moves the view (${before} -> ${await scrollNow()})`)
   await rp.keyboard.press('i')
-  const inHand = await rp.locator('[data-rail] [data-fill-swatch]').getAttribute('data-fill-swatch')
+  check(await rp.locator('[data-picking]').isVisible(), 'I picks the Eyedropper, which says what a click does')
   await rp.mouse.click(...mid)
-  const pickedNow = await rp.locator('[data-rail] [data-fill-swatch]').getAttribute('data-fill-swatch')
-  check(pickedNow !== inHand && (await rp.locator('[data-rail]').getByRole('radio', { name: 'Eyedropper' }).getAttribute('aria-checked')) === 'true', `the Eyedropper picks the image's color into the swatch and stays in hand (${inHand} -> ${pickedNow})`)
   await rp.keyboard.press('Escape')
-  // The tool follows the cancelled pick a render later: wait for it rather than read at once.
-  check(await rp.locator('[data-rail]').getByRole('radio', { name: 'Move', checked: true }).waitFor({ timeout: 3000 }).then(() => true, () => false), 'Esc puts the Eyedropper down, back to Move')
+  check(await rp.locator('[data-picking]').waitFor({ state: 'hidden', timeout: 3000 }).then(() => true, () => false), 'Esc puts the Eyedropper down')
+  await setMode(rp, 'Edit')
+  await rp.keyboard.press('Escape')
+  const pickedNow = await rp.locator('[data-rail] [data-fill-swatch]').getAttribute('data-fill-swatch')
+  check(pickedNow !== '#112233' && /^#[0-9a-f]{6}$/.test(pickedNow), `the Eyedropper's pick is the draw color in Edit shapes (${pickedNow})`)
   await rp.close()
 }
 
@@ -240,19 +245,15 @@ import { url } from './args.mjs'
   await gp.keyboard.press('g')
   const sheet = await gp.locator('svg[aria-label="Traced SVG"]').boundingBox()
   const at = (x, y) => [sheet.x + (sheet.width * x) / 200, sheet.y + (sheet.height * y) / 200]
-  // The middle of the card: left of the panel, which lies over the drawing's right side.
+  // The middle of the card.
   await gp.mouse.click(...at(70, 100))
   const fields = gp.locator('[data-gradient-fields]')
-  // With the panel folded away, the bar under the header has the tool's quick options.
-  if ((await gp.locator('[data-studio-panel]').getAttribute('data-studio-panel')) === 'open') await gp.locator('[data-panel-toggle]').click()
-  const gbar = gp.locator('[data-context-bar]')
-  await gbar.locator('[data-bar-gradient-add]').click()
-  await gbar.locator('[data-bar-gradient-angle]').fill('90')
+  // The panel's tool row has the gradient: add one, and its Angle turns the line about its middle.
+  await openRow(gp, 'tool')
+  await fields.locator('[data-gradient-add]').click()
+  await fields.locator('[data-gradient-angle]').fill('90')
   const turned = /<linearGradient[^>]*>/.exec(await exportSvg(gp))?.[0] ?? ''
-  check(/x1="100"/.test(turned) && /x2="100"/.test(turned) && /y1="40"/.test(turned) && /y2="160"/.test(turned), `the bar adds a gradient and its Angle turns the line about its middle (${turned})`)
-  await gbar.locator('[data-bar-gradient-preview]').click()
-  await fields.waitFor()
-  check((await gbar.locator('[data-bar-gradient]').count()) === 0, 'the bar’s preview opens the stop editor in the panel, and the bar’s copy of the options goes')
+  check(/x1="100"/.test(turned) && /x2="100"/.test(turned) && /y1="40"/.test(turned) && /y2="160"/.test(turned), `the panel adds a gradient and its Angle turns the line about its middle (${turned})`)
   await fields.locator('[data-gradient-remove]').click()
   await openRow(gp, 'tool')
   await fields.locator('[data-gradient-add]').click()
@@ -452,7 +453,7 @@ import { url } from './args.mjs'
   const discardMask = ai.getByRole('button', { name: 'Discard and open' })
   check(await discardMask.isVisible({ timeout: 5000 }).catch(() => false), 'opening another image after a Clean up stroke asks first')
   if (await discardMask.isVisible().catch(() => false)) await discardMask.click()
-  await ai.locator('[data-pick="Mode"][data-value="trace"]').waitFor()
+  await ai.locator('[data-step-bar="trace"]').waitFor()
   await ai.locator('[data-stat="paths"]', { hasText: /^\d/ }).waitFor()
   await traced(ai)
   await openRow(ai, 'prepare')
@@ -507,7 +508,7 @@ import { url } from './args.mjs'
   await traced(cu)
   await setMode(cu, 'Clean up')
   await cu.locator('[data-part-failed]').first().waitFor()
-  check((await cu.locator('[data-pick="Mode"]').isVisible()) && (await cu.locator('[data-app-failed]').count()) === 0, 'Clean up that fails to load says so, and the rest of the app stays')
+  check((await cu.locator('[data-step-bar]').isVisible()) && (await cu.locator('[data-app-failed]').count()) === 0, 'Clean up that fails to load says so, and the rest of the app stays')
   // Expected here, and only here: the blocked downloads (the parts are fetched ahead once an image is open) and React's note of the error it caught.
   const expected = /^console: (Failed to load resource: net::ERR_INTERNET_DISCONNECTED|\S+: Part of the app didn’t load)/
   const rest = failures.splice(logged).filter((f) => !expected.test(f))

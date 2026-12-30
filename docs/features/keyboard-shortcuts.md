@@ -4,7 +4,7 @@ order: 8
 
 # Keyboard shortcuts
 
-Press **?** (or the keyboard icon in the header) for the list in the app. ⌘ on a Mac,
+Press **?** (or *Keyboard shortcuts* in the header's More menu; before an image is open, the keyboard icon) for the list in the app. ⌘ on a Mac,
 Ctrl elsewhere; ⌥ is Alt. Shortcuts don't fire while you're typing in a field.
 The panel lists them by mode: Clean up's tools, Edit mode's tools, selection
 and editing keys, then those that work in every mode (history and view). A tool key from Trace
@@ -103,8 +103,8 @@ panel. The choice is kept in this browser.
 | ⌘ 0 | Fit to window |
 | ⌘ 1 | 100% |
 | ⌘ + scroll, pinch | Zoom around the pointer |
-| H, Z, I | Move, Zoom, Eyedropper: the tools in Trace and Sticker & Cut (a wide screen) |
-| ⇧ R | Show or hide the rulers (Trace and Edit) |
+| H, Z, I | Move, Zoom, Eyedropper, in Look and Make (a wide screen) |
+| ⇧ R | Show or hide the rulers (Look, Make and Edit shapes) |
 | ← ↑ → ↓ (⇧ for 10), Delete | Move or remove a guide, when it has focus |
 | ← → (⇧ for bigger steps), Home, End | Move the split handle, when it has focus |
 | ? | Show the shortcuts panel |

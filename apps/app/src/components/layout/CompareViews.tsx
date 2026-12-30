@@ -1,4 +1,4 @@
-/** Split, Difference and Vector, in the canvas's foot on a phone (a wide screen has them in the header's View menu). Active in the primary buttons' mustard. */
+/** Split, Difference and Vector: in the canvas's foot on a phone, floating at the foot of the canvas on a wide screen (CanvasFloats). Active in the primary buttons' mustard. */
 import { COMPARE_HINT, VIEWS } from '../../lib/hints'
 import type { Workspace } from '../../state/useWorkspace'
 

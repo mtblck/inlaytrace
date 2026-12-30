@@ -1,7 +1,5 @@
-/** The panel: a phone's column under the canvas, and on a wide screen a column beside the canvas that the icon rail opens and shuts. */
-import type { CSSProperties } from 'react'
+/** The panel: a phone's column under the canvas, and on a wide screen the step's column beside the canvas. */
 import { counted, formatBytes } from '../../lib/svg'
-import { PanelRail, type PanelItem } from '../Studio'
 import { RowsProvider } from '../Rows'
 import { OverlayToggles } from '../OverlayToggles'
 import { PhoneDownload } from './PhoneDownload'
@@ -9,6 +7,7 @@ import { FileBlock } from './FileBlock'
 import { StatusLine } from './StatusLine'
 import { AboutLinks } from './AboutLinks'
 import { Prompts } from './Prompts'
+import { StepFoot, StepHead } from './StepHead'
 import { CleanSection } from './CleanSection'
 import { TraceSection } from './TraceSection'
 import { StickerSection } from './StickerSection'
@@ -18,54 +17,18 @@ import { onDemand } from '../onDemand'
 
 const EditSection = onDemand(() => import('./EditSection').then((m) => m.EditSection))
 
-/** The panel's width on a wide screen, beside the canvas. */
-export const PANEL_W = 340
-
 export function SidePanel(w: Workspace) {
-  const { openRow, aside, cleanable, doc, wide, stats, docked, editTools, cleanTools, studio, panelShown, pickPanel, tool, workMode, openRows, setPanel, phoneView, dockNote, panelDown, overlays, setOverlays, cleanTool, source } = w
-  const toolRow = workMode === 'edit' ? editTools.find((t) => t.id === tool) : workMode === 'clean' ? cleanTools.find((t) => t.id === cleanTool) : undefined
-  const panelItems: PanelItem[] =
-    workMode === 'sticker'
-      ? [{ id: 'sticker', label: 'Sticker & cut lines' }]
-      : workMode === 'edit'
-        ? [
-            { id: 'tool', label: `${toolRow?.label ?? 'Tool'} options`, icon: toolRow?.icon },
-            { id: 'shapes', label: 'Layers' },
-            { id: 'colors', label: 'Colors' },
-          ]
-        : workMode === 'clean'
-          ? [
-              { id: 'tool', label: `${toolRow?.label ?? 'Tool'} options`, icon: toolRow?.icon },
-              { id: 'rotate', label: 'Rotate and flip' },
-              { id: 'levels', label: 'Levels' },
-              { id: 'cleaned', label: 'Cleaned image' },
-            ]
-          : source?.svg
-            ? []
-            : [
-                { id: 'type', label: 'What is it?' },
-                { id: 'prepare', label: 'Prepare' },
-                { id: 'adjust', label: 'Adjust' },
-              ]
+  const { openRow, aside, cleanable, doc, wide, stats, docked, studio, workMode, openRows, phoneView, dockNote, panelDown, overlays, setOverlays, source } = w
   return (
     <aside
       ref={aside}
-      style={{ '--studio-w': `${PANEL_W + 48}px` } as CSSProperties}
-      className={`flex w-full shrink-0 flex-col border-rule lg:pb-0 ${studio ? (panelShown ? 'lg:w-(--studio-w) lg:flex-row-reverse' : 'lg:w-12 lg:flex-row-reverse') : 'lg:w-[340px] lg:border-l'} ${docked ? (panelDown ? 'pb-(--dock-h) lg:flex-none lg:overflow-visible' : 'min-h-0 flex-1 overflow-y-auto pb-[calc(var(--dock-h)+24px)] short:flex-none short:overflow-visible lg:flex-none lg:overflow-visible') : ''}`}
+      className={`flex w-full shrink-0 flex-col border-rule lg:w-[340px] lg:pb-0 ${studio ? 'lg:border-l lg:bg-paper' : 'lg:border-l'} ${docked ? (panelDown ? 'pb-(--dock-h) lg:flex-none lg:overflow-visible' : 'min-h-0 flex-1 overflow-y-auto pb-[calc(var(--dock-h)+24px)] short:flex-none short:overflow-visible lg:flex-none lg:overflow-visible') : ''}`}
       data-panel={docked && panelDown ? (workMode === 'clean' ? 'down' : 'gone') : undefined}
       data-phone-show={docked && workMode === 'trace' && !source?.svg ? phoneView : undefined}
     >
-      {studio && <PanelRail items={panelItems} open={openRows[workMode] ?? null} shown={panelShown} onPick={pickPanel} onToggle={() => setPanel({ open: !panelShown })} panelId="studio-panel" />}
-      {/* On a wide screen with a trace open, the panel: a column to the left of the icon rail, so the canvas fits the room beside it. A phone's panel is the column itself. */}
-      <div
-        id="studio-panel"
-        hidden={studio && !panelShown}
-        className={
-          studio ? 'max-lg:contents lg:flex lg:min-h-0 lg:w-(--panel-w) lg:shrink-0 lg:flex-col lg:border-l lg:border-rule lg:bg-paper' : 'contents'
-        }
-        style={{ '--panel-w': `${PANEL_W}px` } as CSSProperties}
-        data-studio-panel={studio ? (panelShown ? 'open' : 'closed') : undefined}
-      >
+      {/* On a wide screen with a trace open, the step's panel beside the canvas: its title, its rows, then the way back and on. A phone's panel is the column itself. */}
+      <div id="studio-panel" className={studio ? 'max-lg:contents lg:flex lg:min-h-0 lg:flex-1 lg:flex-col' : 'contents'} data-studio-panel={studio ? workMode : undefined}>
+        {studio && <StepHead {...w} />}
         {/* A phone's stats bar at the top of the panel, with the overlays (Download is above it, beside the views), or in
               Clean up, which has no views, Download itself. On a wide screen these are in the column's foot. */}
         {docked && !wide && (
@@ -78,7 +41,7 @@ export function SidePanel(w: Workspace) {
         )}
         {/* A failed re-trace says so here, at the top of the panel: a phone has no status strip, and beside the open
               panel a wide screen's strip has room for only the start of the message. */}
-        {docked && (!wide || panelShown) && w.status.kind === 'error' && (
+        {docked && w.status.kind === 'error' && (
           <p role="alert" className="border-b border-rule px-4 py-2 text-[13px] text-accent" data-phone-error="">
             {w.status.message}
           </p>
@@ -93,7 +56,7 @@ export function SidePanel(w: Workspace) {
             <TraceSection {...w} />
             {/* The finish and the other ways out, rows like the mode's own; on a phone, the dock's Export view. */}
             {source && doc && (!studio || workMode === 'sticker') && <StickerSection {...w} doc={doc} />}
-            {source && !studio && <ExportSection {...w} />}
+            {source && (!studio || workMode === 'sticker') && <ExportSection {...w} />}
           </RowsProvider>
         </div>
 
@@ -111,8 +74,7 @@ export function SidePanel(w: Workspace) {
             </p>
           </div>
         )}
-        {/* Beside the canvas the status strip has no room for these, so the open panel ends in them. */}
-        {studio && <AboutLinks className="flex h-13 justify-end border-t border-rule px-5" />}
+        {studio && <StepFoot {...w} />}
       </div>
       {/* Before a trace opens there is no status strip, so one quiet line ends the sidebar. A phone has these in the header's menu. */}
       {!studio && <AboutLinks className="hidden justify-end border-t border-rule px-5 lg:flex lg:h-13" />}

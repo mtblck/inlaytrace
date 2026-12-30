@@ -7,7 +7,7 @@ order: 3.5
 Inlay's Edit mode is a small SVG editor for fixing and finishing drawings,
 traced or opened as SVG. Three ways in:
 
-- **Mode** in the header: choose **Edit** ([The workspace](workspace.md)).
+- **Edit shapes** at the top left of the canvas ([The workspace](workspace.md)).
   On a phone, *Modes* in the dock switches to Edit
   ([On a phone](on-a-phone.md)).
 - **A tool's key** (V, A, M, G).
