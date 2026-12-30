@@ -97,6 +97,8 @@ import { url } from './args.mjs'
   check(Math.abs(histH - editH) < 0.5 && (await rp.getByRole('button', { name: 'Undo' }).isEnabled()), `Make has Undo, as tall as Edit shapes (${histH} and ${editH} px)`)
   await rp.locator('[data-edit-toggle]').click()
   check(await rp.evaluate(() => document.activeElement?.hasAttribute('data-edit-done')), 'Edit shapes hands focus to Done editing')
+  const rowH = await rp.evaluate(() => ['[data-stage] [aria-label="History"]', '[data-ruler-menu] > button', '[data-edit-done]'].map((q) => document.querySelector(q)?.getBoundingClientRect().height))
+  check(rowH.every((h) => h === 36), `in Edit shapes, Undo and Redo, the rulers and Done editing are all 36 px tall (${rowH.join(', ')})`)
   await rp.locator('[data-edit-done]').click()
   check((await modeOf(rp)) === 'sticker' && (await rp.evaluate(() => document.activeElement?.hasAttribute('data-edit-toggle'))), 'Done editing goes back to Make, with focus on Edit shapes')
   await rp.locator('[data-step-back]').click()

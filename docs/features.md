@@ -10,15 +10,15 @@ Everything the tool does, how to use it, and how it works underneath.
 | --- | --- | --- |
 | A walk-through for beginners: pick a look by eye, tidy it up, finish as an SVG or a sticker; set up for a job from the use-case pages | The landing page's buttons, the use-case pages (`?guide=cricut`), *Guide me* in the app | [Guided trace](features/guided-trace.md) |
 | The phone layout: the dock, its mode button and tools, and the sticky header | Below 1024 px wide | [On a phone](features/on-a-phone.md) |
-| Crop, straighten, rotate and flip the image; paint over gaps and erase marks; levels and threshold; a cleaned PNG | Clean up mode | [Clean up](features/clean-up.md) |
-| The SVG editor: Edit SVG beside Download, and a page that opens the app ready to edit | Edit mode, [/svg-editor/](https://inlaytrace.com/svg-editor/) | [The SVG editor](features/svg-editor.md) |
-| Presets and settings, including Centerline single strokes for plotters and a target file size | Trace mode | [Presets and settings](features/presets-and-settings.md) |
+| Crop, straighten, rotate and flip the image; paint over gaps and erase marks; levels and threshold; a cleaned PNG | The Image step | [Clean up](features/clean-up.md) |
+| The SVG editor: Edit SVG beside Download, and a page that opens the app ready to edit | Edit shapes, [/svg-editor/](https://inlaytrace.com/svg-editor/) | [The SVG editor](features/svg-editor.md) |
+| Presets and settings, including Centerline single strokes for plotters and a target file size | The Look step | [Presets and settings](features/presets-and-settings.md) |
 | Split, Difference and Vector views, overlays, zoom | Bar under the image | [Comparing and zooming](features/comparing-and-zoom.md) |
-| Replace, pick, merge and remove colors, background | Edit mode → Colors | [Colors and background](features/colours-and-background.md) |
+| Replace, pick, merge and remove colors, background | Edit shapes → Colors | [Colors and background](features/colours-and-background.md) |
 | Open an existing SVG to edit, rather than trace | Drop or choose an .svg | [Open an SVG](features/open-an-svg.md) |
-| Select, move and scale shapes; edit nodes and curves; delete | Edit mode → Select, Node select | [Editing shapes](features/editing-shapes.md) |
-| Mirror one half onto the other, or repeat a slice around a center (detected for you) | Edit mode → Mirror | [Mirror](features/mirror.md) |
-| Undo, redo, and what happens to edits when you re-trace | Edit mode, keyboard | [Undo and the edit model](features/undo-and-edits.md) |
+| Select, move and scale shapes; edit nodes and curves; delete | Edit shapes → Select, Node select | [Editing shapes](features/editing-shapes.md) |
+| Mirror one half onto the other, or repeat a slice around a center (detected for you) | Edit shapes → Mirror | [Mirror](features/mirror.md) |
+| Undo, redo, and what happens to edits when you re-trace | Edit shapes, keyboard | [Undo and the edit model](features/undo-and-edits.md) |
 | Trace many images with one preset, download a zip | Drop or choose several | [Batch](features/batch.md) |
 | Download, copy, layers zip; size, PNG, PDF, EPS, DXF | Download at the foot of the panel; the rest in its Export row | [Export](features/export.md) |
 | A sticker: a solid backing around the art (its outline, a circle, oval, square or rectangle), with a cut line and bleed for cutters | The panel's Sticker & cut lines row | [Export → Sticker](features/export.md#sticker) |

@@ -6,7 +6,7 @@ order: 6
 
 ## Undo and redo
 
-*Undo* and *Redo* over the canvas while editing shapes or fixing the image (in the header on a phone), or ⌘/Ctrl + Z and ⇧⌘Z / Ctrl + Y. Up to 100
+*Undo* and *Redo* at the canvas's top left in the Image and Make steps and while editing shapes (in the header on a phone), or ⌘/Ctrl + Z and ⇧⌘Z / Ctrl + Y. Up to 100
 steps.
 
 One step is one thing you meant to do: a whole node drag, one session in a

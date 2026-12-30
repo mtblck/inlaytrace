@@ -44,9 +44,7 @@ export function CanvasFloats(w: Workspace) {
       ? CLEAN_HINT[cleanTool]
       : viewTool === 'zoom'
         ? `Click to zoom in, ${ALT}-click to zoom out.`
-        : viewTool === 'pick'
-          ? 'Click the image to pick a color. Esc puts the Eyedropper down.'
-          : null
+        : null
   return (
     <>
       {/* The top left: Edit shapes over Look and Make, then Undo and Redo, in one place for every step that has them. */}

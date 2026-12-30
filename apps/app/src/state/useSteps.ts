@@ -7,7 +7,8 @@ import type { WorkMode } from '../components/Workspace'
  * last step that wasn't Edit shapes, which Done editing goes back to. A new
  * image starts from Look, so one that opens straight into Edit shapes (an SVG,
  * a restored edit) isn't put over the previous image's step. `image` is the
- * open image's object URL, new with each open.
+ * open image's object URL, new with each open: keeping or deleting what lies
+ * outside an SVG's artboard reopens it, so that goes back to Look too.
  */
 export function useSteps(workMode: WorkMode, cleanable: boolean, image: string | null) {
   const [homeStep, setHomeStep] = useState<Step>('trace')
