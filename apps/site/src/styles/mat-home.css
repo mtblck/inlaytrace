@@ -141,6 +141,10 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+/* The header stays at the top, so the strip's link lands below it. */
+#files-title {
+  scroll-margin-top: 110px;
+}
 .files-section .table-wrap {
   max-width: 44em;
 }

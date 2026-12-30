@@ -185,10 +185,10 @@ const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
       </div>
       <pre><code>{`import { trace, toSvg } from 'inlaytrace'
 
-  const result = trace(imageData, { preset: 'logo' })
+const result = trace(imageData, { preset: 'logo' })
 
-  result.paths // [{ d, fill }, …]
-  toSvg(result) // '<svg …>'`}</code></pre>
+result.paths // [{ d, fill }, …]
+toSvg(result) // '<svg …>'`}</code></pre>
     </section>
 
   </div>
