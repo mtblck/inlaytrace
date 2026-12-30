@@ -128,7 +128,7 @@ export function RulerMenu(p: {
       {open && (
         <>
           <div className="fixed inset-0 z-40" aria-hidden="true" onClick={() => setOpen(false)} />
-          <div ref={list} role="menu" aria-label="Rulers and guides" onKeyDown={menuKeys} className="absolute top-10 left-0 z-50 w-60 overflow-hidden rounded-lg border border-rule bg-paper py-1 shadow-lg">
+          <div ref={list} role="menu" aria-label="Rulers and guides" onKeyDown={menuKeys} className="absolute top-10 right-0 z-50 w-60 overflow-hidden rounded-lg border border-rule bg-paper py-1 shadow-lg">
             <button type="button" role="menuitemcheckbox" aria-checked={p.on} aria-keyshortcuts="Shift+R" className={item} onClick={() => p.onRulers(!p.on)}>
               {tick(p.on)}
               <span className="flex-1">Show rulers</span>

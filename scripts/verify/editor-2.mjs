@@ -91,6 +91,17 @@ import { url } from './args.mjs'
   await rp.locator('[data-row="sticker"] [role=switch]').first().check()
   check(await rp.evaluate(() => document.documentElement.scrollHeight <= innerHeight), 'with Sticker on, the page stays the window’s height: the panel scrolls on its own')
   check(await rp.getByRole('button', { name: 'Download SVG' }).isVisible(), 'and Download stays in view, in the header')
+  // Make has Undo and Redo where every step keeps them, the same height as Edit shapes beside them; Edit shapes from Make goes back to Make.
+  const histH = await rp.getByRole('group', { name: 'History' }).evaluate((e) => e.getBoundingClientRect().height)
+  const editH = await rp.locator('[data-edit-toggle]').evaluate((e) => e.getBoundingClientRect().height)
+  check(Math.abs(histH - editH) < 0.5 && (await rp.getByRole('button', { name: 'Undo' }).isEnabled()), `Make has Undo, as tall as Edit shapes (${histH} and ${editH} px)`)
+  await rp.locator('[data-edit-toggle]').click()
+  check(await rp.evaluate(() => document.activeElement?.hasAttribute('data-edit-done')), 'Edit shapes hands focus to Done editing')
+  await rp.locator('[data-edit-done]').click()
+  check((await modeOf(rp)) === 'sticker' && (await rp.evaluate(() => document.activeElement?.hasAttribute('data-edit-toggle'))), 'Done editing goes back to Make, with focus on Edit shapes')
+  await rp.locator('[data-step-back]').click()
+  check((await modeOf(rp)) === 'trace', 'Back goes from Make to Look')
+  await rp.locator('[data-step-next="sticker"]').click()
   // Cut line options: round the art (a kiss cut), in cyan, named CutContour for print shops.
   await rp.getByRole('switch', { name: 'Add a cut line' }).check()
   await rp.getByRole('radiogroup', { name: 'Cut along' }).getByRole('radio', { name: 'Around the art' }).click()

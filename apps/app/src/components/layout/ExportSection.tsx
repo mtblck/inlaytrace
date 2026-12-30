@@ -10,7 +10,7 @@ export function ExportSection(w: Workspace) {
   const { doc, shown, size, exports, cutOverlaps, exportSize, setExportSize, edits, exportable } = w
   return (
     <Row id="export" title="Export" phone="export" summary={doc ? `SVG · ${size.width.toLocaleString()} × ${size.height.toLocaleString()} ${size.unit}` : 'SVG'}>
-      <div className="grid grid-cols-2 gap-2" id="export">
+      <div className="grid grid-cols-2 gap-2">
         <button className="btn" disabled={!exportable} onClick={exports.copy}>
           {exports.copied ? 'Copied' : 'Copy SVG'}
         </button>

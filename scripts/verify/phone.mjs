@@ -88,7 +88,7 @@ import { url } from './args.mjs'
   // The phone's dock: Trace's panel one part at a time, and the Modes button for the others.
   const dock = mobile.locator('[data-dock]')
   check(await dock.isVisible(), 'a phone has the dock at the foot of the screen')
-  check((await mobile.locator('[data-workspace]').isHidden()) && (await mobile.locator('[data-rail]').count()) === 0, 'and no mode tabs or tool rail above the canvas')
+  check((await mobile.locator('[data-step-bar]').count()) === 0 && (await mobile.locator('[data-rail]').count()) === 0, 'and no mode tabs or tool rail above the canvas')
   check(await mobile.getByRole('radiogroup', { name: 'Image type' }).isVisible(), 'Trace opens on Type')
   check(await mobile.locator('[data-section="adjust"]').isHidden(), 'with Adjust put away')
   await dock.locator('[data-dock-slot=tune]').click()

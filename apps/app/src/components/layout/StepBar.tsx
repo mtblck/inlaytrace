@@ -4,16 +4,8 @@
  * toggle over Look or Make, so it lights the step it was opened from.
  */
 import { PRESETS } from '../../engine/presets'
-import type { WorkMode } from '../Workspace'
+import { STEP_LABEL, stepOf, type Step } from '../../lib/steps'
 import type { Workspace } from '../../state/useWorkspace'
-
-/** A step and the mode it opens. */
-export type Step = 'clean' | 'trace' | 'sticker'
-
-export const STEP_LABEL: Record<Step, string> = { clean: 'Image', trace: 'Look', sticker: 'Make' }
-
-/** The step a mode belongs to: Edit shapes sits over the step it was opened from. */
-export const stepOf = (mode: WorkMode, home: Step): Step => (mode === 'edit' ? home : mode)
 
 /** The line under each step's name: what it holds now. */
 function stepNote(step: Step, w: Workspace): string {
@@ -24,7 +16,7 @@ function stepNote(step: Step, w: Workspace): string {
 
 export function StepBar(w: Workspace) {
   const { steps, workMode, homeStep, chooseMode } = w
-  const current = stepOf(workMode, homeStep)
+  const current = stepOf(workMode, homeStep, steps)
   return (
     <nav aria-label="Steps" className="flex shrink-0 items-center gap-0.5 rounded-lg bg-paper-sunk p-1" data-step-bar={workMode} data-steps={steps.join(' ')}>
       <ol className="flex items-center gap-0.5">
@@ -54,6 +46,7 @@ export function StepBar(w: Workspace) {
                 </span>
                 <span className="flex flex-col leading-tight">
                   <span className={`text-[13.5px] font-medium ${on ? 'text-ink' : 'text-ink-muted'}`}>{STEP_LABEL[s]}</span>
+                  {done && <span className="sr-only">(done)</span>}
                   <span className="hidden max-w-[140px] truncate text-[12px] text-ink-muted xl:block" data-step-note="">
                     {stepNote(s, w)}
                   </span>

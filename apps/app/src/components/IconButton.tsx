@@ -42,7 +42,7 @@ export const KeyboardIcon = () => (
  * keyboard focus (a native `title` only shows on hover, after a delay). The
  * accessible name comes from `label`; the tooltip is the same text for sight.
  */
-export function IconButton({ label, hint, onClick, children, pressed, ...rest }: { label: string; hint?: string; onClick: () => void; children: ReactNode; disabled?: boolean; pressed?: boolean; 'aria-keyshortcuts'?: string }) {
+export function IconButton({ label, hint, onClick, children, pressed, compact, ...rest }: { label: string; hint?: string; onClick: () => void; children: ReactNode; disabled?: boolean; pressed?: boolean; compact?: boolean; 'aria-keyshortcuts'?: string }) {
   return (
     <button
       type="button"
@@ -50,7 +50,8 @@ export function IconButton({ label, hint, onClick, children, pressed, ...rest }:
       aria-label={label}
       // A toggle (pressed given) shows its on state in the tool rail's accent.
       aria-pressed={pressed}
-      className={`group relative grid size-9 place-items-center rounded-md disabled:cursor-not-allowed disabled:text-ink-faint disabled:hover:bg-transparent ${pressed ? 'bg-accent-dim text-accent' : 'text-ink-muted hover:bg-paper-sunk hover:text-ink'}`}
+      // compact fits a 36 px bordered group, the height of the canvas's other floating buttons.
+      className={`group relative grid ${compact ? 'size-8' : 'size-9'} place-items-center rounded-md disabled:cursor-not-allowed disabled:text-ink-faint disabled:hover:bg-transparent ${pressed ? 'bg-accent-dim text-accent' : 'text-ink-muted hover:bg-paper-sunk hover:text-ink'}`}
       {...rest}
     >
       {children}

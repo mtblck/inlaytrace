@@ -36,6 +36,6 @@ Everything the tool does, how to use it, and how it works underneath.
    the preset that suits it. *Simple badge* is the quick one.
 2. Pick the preset that matches the image and adjust colors, specks,
    smoothing and corners. Check the result in Split and Difference.
-3. Switch to Edit mode (above the canvas). The view switches to the SVG on its own. Remove a
+3. Press *Edit shapes* (at the canvas's top left). The view switches to the SVG on its own. Remove a
    background color, recolor, fix a node or two, or mirror a symmetrical logo.
 4. Download the SVG, or the layers zip for printing or cutting.

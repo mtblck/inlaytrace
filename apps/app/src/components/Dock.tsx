@@ -343,7 +343,3 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
   )
 }
 
-/**
- * The header's ⋯ menu on a phone: the theme, and the links the sidebar's footer
- * line holds on a wide screen.
- */

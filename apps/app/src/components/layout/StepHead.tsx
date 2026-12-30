@@ -1,5 +1,5 @@
 /** The top and foot of the studio's panel: which step this is and what it is for, then the way back and on (ADR 0016). */
-import { STEP_LABEL, stepOf, type Step } from './StepBar'
+import { STEP_LABEL, stepOf, type Step } from '../../lib/steps'
 import type { Workspace } from '../../state/useWorkspace'
 
 const TITLE: Record<Step | 'edit', [string, string]> = {
@@ -17,7 +17,7 @@ const NEXT: Record<Step, string> = { clean: 'pick a look', trace: 'what it’s f
 
 export function StepHead(w: Workspace) {
   const { workMode, steps, homeStep, source } = w
-  const step = stepOf(workMode, homeStep)
+  const step = stepOf(workMode, homeStep, steps)
   const [title, line] = workMode === 'trace' && source?.svg ? SVG_LOOK : TITLE[workMode === 'edit' ? 'edit' : step]
   return (
     <div className="border-b border-rule px-5 pt-4 pb-3" data-step-head={workMode}>
@@ -35,7 +35,7 @@ export function StepFoot(w: Workspace) {
   const back = steps[at - 1]
   const next = steps[at + 1]
   return (
-    <nav aria-label="Step" className="flex h-13 shrink-0 items-center justify-between gap-3 border-t border-rule px-5" data-step-foot="">
+    <nav aria-label="Step buttons" className="flex h-13 shrink-0 items-center justify-between gap-3 border-t border-rule px-5" data-step-foot="">
       {back ? (
         <button type="button" className="flex h-9 items-center gap-1.5 rounded-md px-1 text-[13.5px] text-ink-muted hover:text-ink" onClick={() => chooseMode(back)} data-step-back={back}>
           <span aria-hidden="true">←</span> {STEP_LABEL[back]}

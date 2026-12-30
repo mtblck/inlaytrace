@@ -45,20 +45,25 @@ export function MoreMenu(p: { theme: 'light' | 'dark'; onTheme: () => void; supp
               role="menuitem"
               className={item}
               onClick={() => {
+                // The menu goes, so focus goes back to its button rather than to the page.
                 setOpen(false)
+                button.current?.focus()
                 p.onTheme()
               }}
             >
               {p.theme === 'dark' ? 'Use light theme' : 'Use dark theme'}
             </button>
-            {p.onShortcuts && (
+            {/* Only on a wide screen, where there's a keyboard to use them; a hidden item would still take the arrow keys. */}
+            {p.wide && p.onShortcuts && (
               <button
                 type="button"
                 role="menuitem"
                 aria-keyshortcuts="?"
-                className={`${item} max-lg:hidden`}
+                className={item}
                 onClick={() => {
                   setOpen(false)
+                  // The dialog hands focus back to what had it: the menu's button, not the item that goes.
+                  button.current?.focus()
                   p.onShortcuts!()
                 }}
               >
