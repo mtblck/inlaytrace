@@ -621,9 +621,10 @@ function engraveGray(image: ImageLike, options?: GrayOptions): Float32Array
 Each pixel's darkness, from 0 (no burn) to 1 (full burn). It is the Rec. 709
 luminance after `brightness` (-1 to 1, added), `contrast` (-1 to 1,
 stretched around middle gray) and `gamma` (above 1 darkens the midtones).
-Transparent pixels count as white. `invert` is for materials where the laser
-leaves the light mark, such as slate, black acrylic or black anodized
-aluminum. `dither` and `halftone` both start from it and take the same
+Transparent pixels never burn, with or without `invert`, which is for
+materials where the laser leaves the light mark, such as slate, black acrylic
+or black anodized aluminum. Options that aren't finite numbers fall back to
+their defaults. `dither` and `halftone` both start from it and take the same
 options.
 
 #### `dither(image, options?)` and `bitmapToRgba(bitmap, ink?, paper?)`
@@ -655,7 +656,9 @@ The photo as vector shapes on a grid `cell` px apart (default 8), turned to
 covers as much of its cell as the photo is dark there. Dots grow to fill solid
 at full black, and lines thicken until they meet. Darkness under `floor`
 (default 0.04) draws nothing, so pale areas stay clean. The result is one
-compound path in `ink`, as an `InlayResult`, so `toSvg` writes it.
+compound path in `ink`, as an `InlayResult`, so `toSvg` writes it. The grid
+never has more than about 400,000 cells: on a large photo, a `cell` smaller
+than that allows is raised to fit.
 
 #### `tumblerWrap({ top, bottom, height })`
 

@@ -26,6 +26,15 @@ describe('engraveGray', () => {
   it('inverts for light-burn materials', () => {
     expect(engraveGray(flat(1, 1, 0), { invert: true })[0]).toBeCloseTo(0)
   })
+  it('never burns a transparent background, inverted or not', () => {
+    expect(engraveGray(flat(2, 2, 255, 0), { invert: true })[0]).toBe(0)
+    expect(engraveGray(flat(2, 2, 0, 0), { invert: true })[0]).toBe(0)
+  })
+  it('falls back to the defaults for options that are not finite numbers', () => {
+    const mid = flat(1, 1, 128)
+    expect(engraveGray(mid, { brightness: NaN, contrast: Infinity, gamma: NaN })[0]).toBeCloseTo(engraveGray(mid)[0])
+    expect(halftone(ramp(40, 40), { cell: NaN, angle: NaN }).paths[0].d).not.toContain('NaN')
+  })
   it('brightness lightens and gamma darkens the midtones', () => {
     const mid = flat(1, 1, 128)
     const base = engraveGray(mid)[0]
@@ -56,6 +65,7 @@ describe('dither', () => {
   it('bitmapToRgba paints burned pixels in ink and leaves the rest transparent', () => {
     const px = bitmapToRgba({ width: 2, height: 1, bits: new Uint8Array([1, 0]) }, '#ff0000')
     expect([...px]).toEqual([255, 0, 0, 255, 0, 0, 0, 0])
+    expect([...bitmapToRgba({ width: 1, height: 1, bits: new Uint8Array([1]) }, '#fff')]).toEqual([255, 255, 255, 255])
   })
 })
 
@@ -85,6 +95,13 @@ describe('halftone', () => {
     const light = radii.filter((d) => d.x < 40).map((d) => d.r)
     const dark = radii.filter((d) => d.x > 80).map((d) => d.r)
     expect(Math.max(...light)).toBeLessThan(Math.min(...dark))
+  })
+})
+
+describe('halftone limits', () => {
+  it('keeps the grid to about 400,000 cells on a large image', () => {
+    const r = halftone(flat(2000, 1500, 0), { cell: 2, shape: 'square', angle: 0 })
+    expect(r.paths[0].d.split('M').length - 1).toBeLessThan(420_000)
   })
 })
 

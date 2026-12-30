@@ -7,6 +7,7 @@
  * files. These are previews, not color-accurate predictions: real results
  * depend on the material, the laser and its settings.
  */
+import { rgb } from './engrave'
 
 export type MaterialName = 'birch' | 'walnut' | 'slate' | 'leather' | 'acrylic-black' | 'acrylic-clear' | 'anodized-black' | 'cork'
 
@@ -88,9 +89,4 @@ function valueNoise(seed: number) {
     const b = hash(x0, y0 + 1) + (hash(x0 + 1, y0 + 1) - hash(x0, y0 + 1)) * tx
     return a + (b - a) * ty
   }
-}
-
-function rgb(hex: string): [number, number, number] {
-  const n = parseInt(hex.slice(1), 16)
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }

@@ -31,25 +31,25 @@ export type GrayOptions = {
 
 /**
  * Each pixel's darkness, 0 (no burn) to 1 (full burn), after the adjustments.
- * Transparent pixels count as no burn.
+ * Transparent pixels never burn, with `invert` or without; half-transparent ones burn by half.
  */
 export function engraveGray(image: ImageLike, o: GrayOptions = {}): Float32Array {
   const { width: w, height: h, data } = image
-  const brightness = clamp(o.brightness ?? 0, -1, 1)
-  const contrast = clamp(o.contrast ?? 0, -1, 1)
-  const gamma = Math.max(0.05, o.gamma ?? 1)
+  const brightness = clamp(finite(o.brightness, 0), -1, 1)
+  const contrast = clamp(finite(o.contrast, 0), -1, 1)
+  const gamma = Math.max(0.05, finite(o.gamma, 1))
   // A contrast of 1 is a hard threshold in the limit; 0.99 keeps it finite.
   const k = contrast >= 0 ? 1 / (1 - Math.min(contrast, 0.99)) : 1 + contrast
   const out = new Float32Array(w * h)
   for (let i = 0; i < w * h; i++) {
     const a = data[i * 4 + 3] / 255
-    // Rec. 709 luminance of the sRGB values, over white where transparent.
+    // Rec. 709 luminance of the sRGB values.
     const lum = (0.2126 * data[i * 4] + 0.7152 * data[i * 4 + 1] + 0.0722 * data[i * 4 + 2]) / 255
-    let v = lum * a + (1 - a)
-    v = (v - 0.5) * k + 0.5 + brightness
+    let v = (lum - 0.5) * k + 0.5 + brightness
     v = Math.pow(clamp(v, 0, 1), gamma)
     const dark = 1 - v
-    out[i] = o.invert ? 1 - dark : dark
+    // Weighted by opacity after inverting, so a transparent background never burns, inverted or not.
+    out[i] = (o.invert ? 1 - dark : dark) * a
   }
   return out
 }
@@ -112,7 +112,7 @@ export function dither(image: ImageLike, o: DitherOptions = {}): Bitmap {
   return { width: w, height: h, bits }
 }
 
-/** A bitmap as RGBA pixels: burned pixels in `ink`, the rest transparent (or `paper`). Colors are #rrggbb. */
+/** A bitmap as RGBA pixels: burned pixels in `ink`, the rest transparent (or `paper`). Colors are #rgb or #rrggbb. */
 export function bitmapToRgba(b: Bitmap, ink = '#000000', paper?: string): Uint8ClampedArray {
   const [ir, ig, ib] = rgb(ink)
   const p = paper ? rgb(paper) : null
@@ -142,9 +142,10 @@ export type HalftoneOptions = GrayOptions & {
 export function halftone(image: ImageLike, o: HalftoneOptions = {}): InlayResult {
   const { width: w, height: h } = image
   const shape = o.shape ?? 'dot'
-  const cell = Math.max(2, o.cell ?? 8)
-  const angle = ((o.angle ?? (shape === 'line' ? 0 : 45)) * Math.PI) / 180
-  const floor = o.floor ?? 0.04
+  // At most about 400,000 cells, so a large photo with a small cell can't build a path too long to hold.
+  const cell = Math.max(2, Math.sqrt((w * h) / 400_000), finite(o.cell, 8))
+  const angle = (finite(o.angle, shape === 'line' ? 0 : 45) * Math.PI) / 180
+  const floor = finite(o.floor, 0.04)
   const dark = engraveGray(image, o)
   const cos = Math.cos(angle)
   const sin = Math.sin(angle)
@@ -232,7 +233,14 @@ function square(x: number, y: number, s: number, cos: number, sin: number): stri
 
 const num = (v: number) => String(Math.round(v * 100) / 100)
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
-function rgb(hex: string): [number, number, number] {
-  const n = parseInt(hex.replace('#', '').slice(0, 6), 16) || 0
+/** An option's value, or its default when it is missing or not a finite number (an empty input's NaN). */
+const finite = (v: number | undefined, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
+
+/** #rgb or #rrggbb as [r, g, b]; anything else is black. */
+export function rgb(hex: string): [number, number, number] {
+  let h = hex.trim().replace(/^#/, '')
+  if (/^[0-9a-f]{3}$/i.test(h)) h = h.replace(/./g, (c) => c + c)
+  if (!/^[0-9a-f]{6}$/i.test(h)) return [0, 0, 0]
+  const n = parseInt(h, 16)
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }
