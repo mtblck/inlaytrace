@@ -13,7 +13,7 @@ const PHONE_ROW: Record<PhoneView, string> = { image: 'prepare', type: 'type', t
 export function usePanels(workMode: WorkMode) {
   /** The rail's open row in each mode (components/Rows.tsx), kept in this browser. */
   const [openRows, setOpenRows] = usePersisted<Record<WorkMode, string | null>>(ROWS_KEY, { trace: 'type', clean: 'tool', edit: 'tool', sticker: 'sticker' })
-  /** A wide screen's panel, which opens over the canvas from the icon rail at the right (components/Studio.tsx); kept in this browser. */
+  /** A wide screen's panel, which opens beside the canvas from the icon rail at the right (components/Studio.tsx); kept in this browser. */
   const [panel, setPanel] = usePersisted('inlay:panel', { open: true })
   const [exportOpen, setExportOpen] = useState(false)
   const openRow = (mode: WorkMode, id: string | null) => setOpenRows((r) => (r[mode] === id ? r : { ...r, [mode]: id }))

@@ -176,11 +176,10 @@ export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; o
 
 /**
  * The room the canvas leaves at each side on a wide screen when it fits the
- * image, on both sides so the image stays centered: enough that most of a
- * fitted image stays clear of the panel, which opens over the canvas's right
- * side (340 px) without moving or resizing it.
+ * image, on both sides so the image stays centered. The panel is a column
+ * beside the canvas, so this is only a margin round the art.
  */
-export const RAIL_ROOM = 196
+export const RAIL_ROOM = 40
 
 const WIDE = '(min-width: 1024px)'
 let wideQuery: MediaQueryList | null = null

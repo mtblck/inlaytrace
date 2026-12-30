@@ -1,4 +1,4 @@
-/** The panel: a phone's column under the canvas, and on a wide screen what opens over the canvas from the icon rail. */
+/** The panel: a phone's column under the canvas, and on a wide screen a column beside the canvas that the icon rail opens and shuts. */
 import type { CSSProperties } from 'react'
 import { counted, formatBytes } from '../../lib/svg'
 import { PanelRail, type PanelItem } from '../Studio'
@@ -7,6 +7,7 @@ import { OverlayToggles } from '../OverlayToggles'
 import { PhoneDownload } from './PhoneDownload'
 import { FileBlock } from './FileBlock'
 import { StatusLine } from './StatusLine'
+import { AboutLinks } from './StatusStrip'
 import { Prompts } from './Prompts'
 import { CleanSection } from './CleanSection'
 import { TraceSection } from './TraceSection'
@@ -17,7 +18,7 @@ import { onDemand } from '../onDemand'
 
 const EditSection = onDemand(() => import('./EditSection').then((m) => m.EditSection))
 
-/** The panel's width on a wide screen, where it opens over the canvas. */
+/** The panel's width on a wide screen, beside the canvas. */
 export const PANEL_W = 340
 
 export function SidePanel(w: Workspace) {
@@ -49,17 +50,18 @@ export function SidePanel(w: Workspace) {
   return (
     <aside
       ref={aside}
-      className={`flex w-full shrink-0 flex-col border-rule lg:pb-0 ${studio ? 'lg:relative lg:w-12' : 'lg:w-[340px] lg:border-l'} ${docked ? (panelDown ? 'pb-(--dock-h) lg:flex-none lg:overflow-visible' : 'min-h-0 flex-1 overflow-y-auto pb-[calc(var(--dock-h)+24px)] short:flex-none short:overflow-visible lg:flex-none lg:overflow-visible') : ''}`}
+      style={{ '--studio-w': `${PANEL_W + 48}px` } as CSSProperties}
+      className={`flex w-full shrink-0 flex-col border-rule lg:pb-0 ${studio ? (panelShown ? 'lg:w-(--studio-w) lg:flex-row-reverse' : 'lg:w-12 lg:flex-row-reverse') : 'lg:w-[340px] lg:border-l'} ${docked ? (panelDown ? 'pb-(--dock-h) lg:flex-none lg:overflow-visible' : 'min-h-0 flex-1 overflow-y-auto pb-[calc(var(--dock-h)+24px)] short:flex-none short:overflow-visible lg:flex-none lg:overflow-visible') : ''}`}
       data-panel={docked && panelDown ? (workMode === 'clean' ? 'down' : 'gone') : undefined}
       data-phone-show={docked && workMode === 'trace' && !source?.svg ? phoneView : undefined}
     >
       {studio && <PanelRail items={panelItems} open={openRows[workMode] ?? null} shown={panelShown} onPick={pickPanel} onToggle={() => setPanel({ open: !panelShown })} panelId="studio-panel" />}
-      {/* On a wide screen with a trace open, the panel: it opens over the canvas, to the left of the icon rail, and stops above the status strip. A phone's panel is the column itself. */}
+      {/* On a wide screen with a trace open, the panel: a column to the left of the icon rail, so the canvas fits the room beside it. A phone's panel is the column itself. */}
       <div
         id="studio-panel"
         hidden={studio && !panelShown}
         className={
-          studio ? 'max-lg:contents lg:absolute lg:top-0 lg:right-full lg:bottom-13 lg:z-20 lg:flex lg:w-(--panel-w) lg:flex-col lg:border-b lg:border-l lg:border-rule lg:bg-paper lg:shadow-[-8px_0_24px_rgb(0_0_0/0.18)]' : 'contents'
+          studio ? 'max-lg:contents lg:flex lg:min-h-0 lg:w-(--panel-w) lg:shrink-0 lg:flex-col lg:border-l lg:border-rule lg:bg-paper' : 'contents'
         }
         style={{ '--panel-w': `${PANEL_W}px` } as CSSProperties}
         data-studio-panel={studio ? (panelShown ? 'open' : 'closed') : undefined}
@@ -108,6 +110,8 @@ export function SidePanel(w: Workspace) {
             </p>
           </div>
         )}
+        {/* Beside the canvas the status strip has no room for these, so the open panel ends in them. */}
+        {studio && <AboutLinks className="h-13 justify-end border-t border-rule px-5" />}
       </div>
       {/* Before a trace opens there is no status strip, so one quiet line ends the sidebar. A phone has these in the header's menu. */}
       {!studio && (
