@@ -9,12 +9,12 @@ defaults, and every setting can be changed afterwards. Changing anything
 re-traces within about 120 ms of the last change.
 
 On a wide screen the Look step's panel shows every preset as a small trace of
-your image, made from a 512 px copy once the image's own first trace is in
-(Pixel art from 256 px), with the best guess marked. Logo, Illustration,
+your image as Clean up left it, made from a 512 px copy once the image's own
+first trace is in (Pixel art from 256 px), with the best guess marked. Logo, Illustration,
 Outline art, Line art and Poster show at once; Centerline and Pixel art are
 under **More looks**. Under them, **Fine-tune** has Colors, Ignore specks and
-Smoothing, and **All settings** has the Prepare and Adjust rows with every
-other setting. On a phone the presets are the Type view's grid.
+Smoothing (Adjust leaves those three out there), and **All settings** has the
+Prepare and Adjust rows with every other setting. On a phone the presets are the Type view's grid.
 
 ## Presets
 

@@ -126,6 +126,14 @@ import { shots, url } from './args.mjs'
   }
   await setView(page, 'Split')
 
+  // The Look step: five looks as tiles, Centerline and Pixel art behind More looks, every name in full.
+  const lookTiles = await page.getByRole('radiogroup', { name: 'Look' }).getByRole('radio').evaluateAll((els) => els.map((e) => e.dataset.look).join())
+  check(lookTiles === 'logo,illustration,outline,lineart,photo' && (await page.locator('[data-more-looks]').isVisible()), `the Look step shows five looks, Outline art among them, and More looks for the rest (${lookTiles})`)
+  await page.locator('[data-more-looks]').click()
+  const focusedLook = await page.waitForFunction(() => document.activeElement?.dataset.look, null, { timeout: 2000 }).then((h) => h.jsonValue()).catch(() => null)
+  check(focusedLook === 'centerline' && (await page.locator('[data-look="pixel"]').count()) === 1, `More looks adds Centerline and Pixel art, with focus on the first (${focusedLook})`)
+  const cutNames = await page.locator('[data-look] > span:last-child').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))
+  check(cutNames.length === 0, `every look's name fits its tile (${cutNames.join(', ') || 'none cut off'})`)
   // Preset change re-traces.
   await chooseLook(page, /Line art/)
   check((await page.locator(INKS).count()) === 1, 'line art traces to a single ink')
@@ -368,12 +376,13 @@ import { shots, url } from './args.mjs'
 
   // The Look step: every look as a small trace of the image, with the guess marked, the look in use described in full, then Fine-tune.
   const looks = page.getByRole('radiogroup', { name: 'Look' })
-  const tiles = await looks.getByRole('radio').evaluateAll((els) => els.map((e) => e.dataset.look).join())
-  check(tiles === 'logo,illustration,outline,lineart,photo' || tiles === 'logo,illustration,outline,lineart,photo,centerline,pixel', `the Look step shows the looks as tiles, Outline art among them and Pixel art behind More looks (${tiles})`)
   await page.waitForFunction(() => document.querySelectorAll('[data-look][data-look-ready]').length >= 5, null, { timeout: 60_000 })
   check((await looks.getByRole('radio', { name: /best guess$/ }).count()) === 1, 'each look has its own small trace, and one is marked the best guess')
   check((await page.locator('[data-look-hint]').innerText()).length > 20 && (await page.locator('[data-section="fine-tune"]').getByRole('slider').count()) >= 2, 'the look in use is described, and Fine-tune has its sliders')
-  check((await page.getByRole('radiogroup', { name: 'Image type' }).count()) === 0 && (await page.locator('[data-row="adjust"]').count()) === 1, 'no type grid beside them: Adjust and Prepare are under All settings')
+  check(
+    (await page.getByRole('radiogroup', { name: 'Image type' }).count()) === 0 && (await page.locator('[data-row="adjust"]').count()) === 1 && (await page.getByRole('slider', { name: 'Ignore specks' }).count()) === 1,
+    'no type grid beside them, Prepare and Adjust under All settings, and each Fine-tune slider only once',
+  )
 
   // Inlay is free: the header has a tip button (tipjar) opening a menu of Ko-fi and the GitHub repo, each in a new tab, and nothing to sign in to or buy.
   const tip = page.locator('header button.tipjar')

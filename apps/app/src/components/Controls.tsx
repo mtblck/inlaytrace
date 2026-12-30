@@ -43,7 +43,7 @@ type Props = SizeProps & {
   onPickOwn?: () => void
   /** Open the guided trace, which picks the type by its look. */
   onGuide?: () => void
-  /** The type grid ("What is it?"); the studio's Look step picks the look instead. */
+  /** The type grid ("What is it?") and Adjust's Colors, Ignore specks and Smoothing: the studio's Look step has the looks and these three (Fine-tune) instead. */
   types?: boolean
 }
 
@@ -133,7 +133,7 @@ export function Controls({ settings, onChange, onPreset, suggest, guessed, shade
         <div className="space-y-4">
           {canOwnColors(p) && <OwnColors settings={settings} onChange={onChange} picking={!!pickingOwn} onPick={onPickOwn} />}
 
-          {!isInk(p) && !ownPaletteOf(settings) && (
+          {types && !isInk(p) && !ownPaletteOf(settings) && (
             <Slider
               label={greys ? 'Grays' : 'Colors'}
               value={settings.colors}
@@ -240,11 +240,11 @@ export function Controls({ settings, onChange, onPreset, suggest, guessed, shade
             </label>
           )}
 
-          <Slider label="Ignore specks" value={settings.speckle} min={0} max={32} step={1} onChange={(v) => set('speckle', v)} format={(v) => (v === 0 ? 'Off' : `${v} px`)} hint="Drops shapes smaller than this. Raise it for noisy scans." />
+          {types && <Slider label="Ignore specks" value={settings.speckle} min={0} max={32} step={1} onChange={(v) => set('speckle', v)} format={(v) => (v === 0 ? 'Off' : `${v} px`)} hint="Drops shapes smaller than this. Raise it for noisy scans." />}
 
           {p !== 'pixel' && (
             <>
-              <Slider label="Smoothing" value={settings.smoothing} min={0} max={3} step={0.25} onChange={(v) => set('smoothing', v)} format={smoothingLabel} hint="How far the outline may stray from the pixels. Higher means fewer nodes and a smaller file." />
+              {types && <Slider label="Smoothing" value={settings.smoothing} min={0} max={3} step={0.25} onChange={(v) => set('smoothing', v)} format={smoothingLabel} hint="How far the outline may stray from the pixels. Higher means fewer nodes and a smaller file." />}
               <Slider label="Corners" value={settings.corners} min={0} max={180} step={5} onChange={(v) => set('corners', v)} format={(v) => `${v}°`} hint="Bends sharper than this stay corners; gentler ones become curves." />
             </>
           )}
