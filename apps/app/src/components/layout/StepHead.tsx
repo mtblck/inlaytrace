@@ -5,7 +5,7 @@ import type { Workspace } from '../../state/useWorkspace'
 const TITLE: Record<Step | 'edit', [string, string]> = {
   clean: ['Fix the image', 'Crop, straighten or paint out marks before it is traced. Skip this if the image is fine.'],
   trace: ['Pick a look', 'How the image is turned into shapes. Change it and the drawing traces again.'],
-  sticker: ['What it’s for', 'Add a backing and a cut line for a cutter or print shop, or pick another file type.'],
+  sticker: ['What it’s for', 'Pick what you’re making: it sets up the drawing and what Download saves.'],
   edit: ['Editing shapes', 'Move, reshape and recolor the shapes. Done editing goes back to the step you came from.'],
 }
 

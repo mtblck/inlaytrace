@@ -12,6 +12,7 @@ export function Header(w: Workspace) {
     session,
     historyStep,
     exports,
+    card,
     downloadCleanPng,
     docked,
     studio,
@@ -75,7 +76,8 @@ export function Header(w: Workspace) {
             (workMode === 'clean' ? (
               <DownloadSplit label="Download PNG" disabled={false} onDownload={downloadCleanPng} onOptions={() => setExportOpen(true)} data={{ 'data-download-png': '' }} />
             ) : (
-              <DownloadSplit label="Download SVG" disabled={!exportable} onDownload={exports.svg} onOptions={() => setExportOpen(true)} />
+              // The Make step's card says what Download saves (make/cards.ts).
+              <DownloadSplit label={card.download.label} disabled={!exportable} onDownload={() => void card.download.run(exports)} onOptions={() => setExportOpen(true)} data={{ 'data-download': card.id }} />
             ))}
         </div>
       </div>

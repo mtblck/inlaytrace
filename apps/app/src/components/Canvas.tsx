@@ -258,7 +258,7 @@ export function Canvas(props: Props) {
                 paths.map((p) => !props.locked?.has(p.id) && <HitPath key={p.id} id={p.id} d={p.d} stroke={p.stroke} unit={p.stroke ? unit : 1} movable={tool === 'select' && selectedSet.has(p.id)} onDown={onShapeDown} onDouble={onShapeDouble} />)}
 
               {overlays.paths && (
-                <g fill="none" stroke={overlays.pathColor} strokeWidth={1} pointerEvents="none">
+                <g fill="none" stroke={overlays.pathColor} strokeWidth={1} pointerEvents="none" data-outlines="">
                   {paths.map((p) => (
                     <OutlinePath key={p.id} d={p.d} />
                   ))}

@@ -1,0 +1,62 @@
+/**
+ * The Make step's cards (ADR 0016): what the drawing is for. A card lays its
+ * settings over the look, labels the header's Download and picks its file, and
+ * can draw a preview on the canvas. The jobs come from the site's use-case
+ * pages (lib/uses.ts), so `?guide=laser` and the Laser cut card set up the same
+ * way. A card that adds a feature of its own (Engrave, a tumbler wrap) adds an
+ * entry here, with its own options panel in components/make/.
+ */
+import type { PresetId, Settings } from '../engine/presets'
+import { USES, type UseId } from '../lib/uses'
+import type { StickerSettings } from '../lib/sticker'
+import type { useExports } from '../state/useExports'
+
+type Exports = ReturnType<typeof useExports>
+
+export type MakeCardId = 'print' | 'sticker' | 'cricut' | 'laser' | 'plotter' | 'screen-print'
+
+export type MakeCard = {
+  id: MakeCardId
+  label: string
+  /** One line under the card's name. */
+  blurb: string
+  /** Settings it lays over the look, as its use-case page's (lib/uses.ts). */
+  settings?: (preset: PresetId) => Partial<Settings>
+  /** A look it needs, whatever was picked in Look: a plotter draws single strokes. */
+  look?: PresetId
+  /** The sticker it turns on; every other card turns the sticker off. */
+  sticker?: StickerSettings
+  /** The header's Download: its label, and the file it saves. */
+  download: { label: string; run: (x: Exports) => Promise<unknown> | void }
+  /** What the canvas draws over the drawing while the card is picked: the outlines a laser or plotter follows. */
+  preview?: 'outlines'
+}
+
+const job = (id: UseId) => USES.find((u) => u.id === id)!
+
+export const MAKE_CARDS: MakeCard[] = [
+  { id: 'print', label: 'Print or web', blurb: 'The SVG as it is, for print, the web or another app.', download: { label: 'Download SVG', run: (x) => x.svg() } },
+  {
+    id: 'sticker',
+    label: 'Sticker',
+    blurb: job('sticker').note,
+    sticker: job('sticker').sticker!,
+    download: { label: 'Download sticker SVG', run: (x) => x.svg() },
+  },
+  { id: 'cricut', label: 'Cricut and Silhouette', blurb: job('cricut').note, settings: job('cricut').settings, download: { label: 'Download layers (.zip)', run: (x) => x.layers() } },
+  {
+    id: 'laser',
+    label: 'Laser cut',
+    blurb: 'Tiled outlines with tiny specks tidied away, saved as a cut file: red cut lines, each shared edge cut once.',
+    settings: job('laser').settings,
+    download: { label: 'Download cut file', run: (x) => x.cut('svg') },
+    preview: 'outlines',
+  },
+  { id: 'plotter', label: 'Pen plotter', blurb: job('plotter').note, look: 'centerline', settings: job('plotter').settings, download: { label: 'Download DXF', run: (x) => x.dxf() }, preview: 'outlines' },
+  { id: 'screen-print', label: 'Screen print', blurb: job('screen-print').note, settings: job('screen-print').settings, download: { label: 'Download layers (.zip)', run: (x) => x.layers() } },
+]
+
+export const cardById = (id: MakeCardId): MakeCard => MAKE_CARDS.find((c) => c.id === id) ?? MAKE_CARDS[0]
+
+/** The card a use-case page's job opens on: its own, or Print or web for a job that isn't a Make card (a blurry logo). */
+export const cardForUse = (id: UseId | undefined): MakeCardId => MAKE_CARDS.find((c) => c.id === id)?.id ?? 'print'

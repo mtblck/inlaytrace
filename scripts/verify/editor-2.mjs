@@ -85,12 +85,24 @@ import { url } from './args.mjs'
   const openPanel = await rp.locator('[data-studio-panel]').boundingBox()
   check(openStage.x + openStage.width <= openPanel.x + 1, `the panel sits beside the canvas, not over it (stage ends at ${Math.round(openStage.x + openStage.width)}, panel starts at ${Math.round(openPanel.x)})`)
   await openRow(rp, 'prepare')
-  // Make, the third step: the sticker and the file types, no tools of its own.
+  // Make, the third step: a card for what the drawing is for, which names what Download saves. No tools of its own.
   await rp.locator('[data-step-next="sticker"]').click()
-  check((await modeOf(rp)) === 'sticker' && (await open()) === 'sticker' && (await rp.locator('[data-row="export"]').count()) === 1 && (await rp.locator('[data-rail]').count()) === 0, 'Next leads to Make, with the sticker’s options and the file types as its rows')
-  await rp.locator('[data-row="sticker"] [role=switch]').first().check()
+  await rp.locator('[data-make-cards]').waitFor()
+  const cards = await rp.locator('[data-make-card]').evaluateAll((els) => els.map((e) => e.dataset.makeCard).join())
+  const download = () => rp.locator('header [data-download]').first()
+  check(
+    (await modeOf(rp)) === 'sticker' && cards === 'print,sticker,cricut,laser,plotter,screen-print' && (await rp.locator('[data-rail]').count()) === 0 && (await rp.locator('[data-row="export"]').count()) === 0,
+    `Next leads to Make, with its cards and no rows of file types (${cards})`,
+  )
+  check((await rp.locator('[data-make-card="print"]').getAttribute('aria-checked')) === 'true' && (await download().innerText()) === 'Download SVG' && (await rp.locator('[data-step="sticker"] [data-step-note]').innerText()) === 'Print or web', 'it starts on Print or web: Download SVG, and the step bar says so')
+  await rp.locator('[data-make-card="laser"]').click()
+  await rp.locator('[data-outlines]').first().waitFor({ timeout: 15_000 }).catch(() => {})
+  check((await download().innerText()) === 'Download cut file' && (await rp.locator('[data-outlines]').count()) > 0, 'Laser cut makes Download save the cut file, and shows the outlines it cuts on the canvas')
+  await rp.locator('[data-make-card="sticker"]').click()
+  await rp.locator('[data-row="sticker"]').waitFor()
+  check((await download().innerText()) === 'Download sticker SVG' && (await rp.locator('[data-row="sticker"] [role=switch]').first().isChecked()), 'the Sticker card turns the sticker on, with its options under the cards')
   check(await rp.evaluate(() => document.documentElement.scrollHeight <= innerHeight), 'with Sticker on, the page stays the window’s height: the panel scrolls on its own')
-  check(await rp.getByRole('button', { name: 'Download SVG' }).isVisible(), 'and Download stays in view, in the header')
+  check(await download().isVisible(), 'and Download stays in view, in the header')
   // Make has Undo and Redo where every step keeps them, the same height as Edit shapes beside them; Edit shapes from Make goes back to Make.
   const histH = await rp.getByRole('group', { name: 'History' }).evaluate((e) => e.getBoundingClientRect().height)
   const editH = await rp.locator('[data-edit-toggle]').evaluate((e) => e.getBoundingClientRect().height)

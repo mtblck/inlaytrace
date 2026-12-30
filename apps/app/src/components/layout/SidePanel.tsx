@@ -16,6 +16,7 @@ import type { Workspace } from '../../state/useWorkspace'
 import { onDemand } from '../onDemand'
 
 const EditSection = onDemand(() => import('./EditSection').then((m) => m.EditSection))
+const MakeStep = onDemand(() => import('../make/MakeStep').then((m) => m.MakeStep))
 
 export function SidePanel(w: Workspace) {
   const { openRow, aside, cleanable, doc, wide, stats, docked, studio, workMode, openRows, phoneView, dockNote, panelDown, overlays, setOverlays, source } = w
@@ -55,8 +56,10 @@ export function SidePanel(w: Workspace) {
             {doc && <EditSection {...w} />}
             <TraceSection {...w} />
             {/* The finish and the other ways out, rows like the mode's own; on a phone, the dock's Export view. */}
-            {source && doc && (!studio || workMode === 'sticker') && <StickerSection {...w} doc={doc} />}
-            {source && (!studio || workMode === 'sticker') && <ExportSection {...w} />}
+            {/* In the studio, Make's cards (with the sticker's options in its card); every file type is in the export dialog. */}
+            {studio && workMode === 'sticker' && <MakeStep {...w} />}
+            {source && doc && !studio && <StickerSection {...w} doc={doc} />}
+            {source && !studio && <ExportSection {...w} />}
           </RowsProvider>
         </div>
 

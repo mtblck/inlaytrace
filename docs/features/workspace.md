@@ -18,8 +18,14 @@ its dock ([On a phone](on-a-phone.md)).
   trace of the image, the best guess marked, then Fine-tune and All settings
   ([Presets and settings](presets-and-settings.md)). For an
   opened SVG it lists what was kept, and can trace it as an image instead.
-- **Make** is what the drawing is for: a sticker's backing and cut line, and
-  every file type.
+- **Make** is what the drawing is for, as a card: **Print or web**,
+  **Sticker**, **Cricut and Silhouette**, **Laser cut**, **Pen plotter** and
+  **Screen print**. The card sets up the drawing for the job (Laser cut tidies
+  specks and cuts every shape out; Pen plotter traces it as Centerline), names
+  what the header's Download saves, and for a laser or plotter shows the
+  lines on the canvas. Sticker opens the sticker's backing and cut line under
+  the cards. **Every file type and size** opens Export. On a phone, and before
+  a trace opens, Make is the sticker row and the Export row instead.
 
 Each step's panel says which step it is, and ends with the way back and
 **Next**. A step's name in the header goes straight to it; under each name, on
@@ -52,7 +58,8 @@ starts Edit shapes too.
   **Start over**.
 - Support, and **More**: the keyboard shortcuts, the theme, Docs, Privacy and
   Source.
-- **Download SVG** saves the drawing in one click. The arrow beside it opens
+- **Download SVG** saves the drawing in one click (named for the Make card
+  on a wide screen: **Download cut file** for Laser cut, and so on). The arrow beside it opens
   **Export**, a dialog with every other way out laid out as cards
   ([Export](export.md)). In Image the button is **Download PNG**.
 

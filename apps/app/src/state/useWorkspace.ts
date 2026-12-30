@@ -15,6 +15,7 @@ import { track } from '../lib/track'
 import type { Tool } from '../components/Canvas'
 import { CLEAN_TOOLS, EDIT_TOOLS, useWide, type ViewTool, type WorkMode } from '../components/Workspace'
 import { useSteps } from './useSteps'
+import { useMake } from './useMake'
 import type { ExportSize } from '../lib/exportSize'
 import { kindOf, lookFor, openingSettings } from '../lib/guide'
 import { save } from '../lib/save'
@@ -364,6 +365,7 @@ export function useWorkspace() {
   /** The studio shell: a wide screen with a trace open (components/Studio.tsx). */
   const studio = docked && wide
   const stepState = useSteps(workMode, cleanable, source?.url ?? null)
+  const make = useMake({ settings, stickerSettings, useCase: entry.useCase, changeSettings, pickLook: traceSettings.pickLook, setSticker: (next) => commit((e) => ({ ...e, sticker: next }), null) })
   const doneEditing = () => chooseMode(stepState.doneStep)
 
   return {
@@ -381,7 +383,7 @@ export function useWorkspace() {
     tracedCleanup, pipeline, startOver, closeImage, detached, chooseOutside, open, openSample, sampleOpen, cleanable, cleanupPending, traced, doc, shown, size,
     stickerSettings, artIds, svg, stickerInks, inks, strokes, lineCount, lineTrace, selection, shapes, enterNodes, moveAxis, fixInImage, chooseMode, chooseTool,
     wide, viewMode, viewPicking, chooseViewTool, traceLine, busy, firstTrace, stats, plainSvg, exports, downloadCleanPng, cutOverlaps, traceInstead, docked, editTools, cleanTools,
-    rulersOn, studio, ...stepState, doneEditing, batch, setBatch, settings, presetPicked, guessed, tool, setTool, workMode, setWorkMode, viewTool, picking, setPicking, axis, pending, setPending, dragOver, setDragOver,
+    rulersOn, studio, ...stepState, doneEditing, ...make, batch, setBatch, settings, presetPicked, guessed, tool, setTool, workMode, setWorkMode, viewTool, picking, setPicking, axis, pending, setPending, dragOver, setDragOver,
     exportSize, setExportSize, source, edits, commit, fileBase, base, trace,
     traceSource, status, prep, sticker, side, stickerBusy, stickerError, fresh, theme, toggle,
     // What downloads is the drawing on screen: not during a re-trace, nor while the sticker is worked out.
