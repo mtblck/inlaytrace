@@ -604,3 +604,90 @@ idempotent after the first pass, so editing one node never nudges the rest.
 #### `mapPoints(subpaths, f)`
 
 Applies `f` to every node and handle, for transforms.
+
+### Making things
+
+Building blocks for engraving photos, wrapping tumblers and previewing a
+material. They change no trace. Each one is plain arithmetic, so the same
+input always gives the same output.
+
+#### `engraveGray(image, options?)`
+
+```ts
+type GrayOptions = { brightness?: number; contrast?: number; gamma?: number; invert?: boolean }
+function engraveGray(image: ImageLike, options?: GrayOptions): Float32Array
+```
+
+Each pixel's darkness, from 0 (no burn) to 1 (full burn). It is the Rec. 709
+luminance after `brightness` (-1 to 1, added), `contrast` (-1 to 1,
+stretched around middle gray) and `gamma` (above 1 darkens the midtones).
+Transparent pixels never burn, with or without `invert`, which is for
+materials where the laser leaves the light mark, such as slate, black acrylic
+or black anodized aluminum. Options that aren't finite numbers fall back to
+their defaults. `dither` and `halftone` both start from it and take the same
+options.
+
+#### `dither(image, options?)` and `bitmapToRgba(bitmap, ink?, paper?)`
+
+```ts
+type Bitmap = { width: number; height: number; bits: Uint8Array }
+function dither(image: ImageLike, options?: GrayOptions & { method?: 'floyd-steinberg' | 'atkinson' | 'ordered' }): Bitmap
+function bitmapToRgba(bitmap: Bitmap, ink?: string, paper?: string): Uint8ClampedArray
+```
+
+A 1-bit image at the photo's own size: `bits[y * width + x]` is 1 where the
+laser burns. Floyd–Steinberg (the default) keeps the most tone. Atkinson
+passes on only 6/8 of the error, so highlights and shadows stay clean, which
+suits wood. Ordered uses an 8 × 8 Bayer matrix, a regular pattern that
+engraves evenly at speed. Dither at the engraving's real resolution (for
+example 254 px per inch at 0.1 mm lines), because scaling a dithered image
+afterward ruins it. `bitmapToRgba` paints burned pixels in `ink` (default
+black) and leaves the rest transparent, or in `paper` when given.
+
+#### `halftone(image, options?)`
+
+```ts
+type HalftoneOptions = GrayOptions & { cell?: number; angle?: number; shape?: 'dot' | 'square' | 'line'; ink?: string; floor?: number }
+function halftone(image: ImageLike, options?: HalftoneOptions): InlayResult
+```
+
+The photo as vector shapes on a grid `cell` px apart (default 8), turned to
+`angle` degrees (default 45 for dots and squares, 0 for lines). Each shape
+covers as much of its cell as the photo is dark there. Dots grow to fill solid
+at full black, and lines thicken until they meet. Darkness under `floor`
+(default 0.04) draws nothing, so pale areas stay clean. The result is one
+compound path in `ink`, as an `InlayResult`, so `toSvg` writes it. The grid
+never has more than about 400,000 cells: on a large photo, a `cell` smaller
+than that allows is raised to fit.
+
+#### `tumblerWrap({ top, bottom, height })`
+
+```ts
+type Wrap = { tapered: boolean; width: number; depth: number; outline: string; place(p: Pt): Pt; warp(d: string): string }
+function tumblerWrap(t: { top: number; bottom: number; height: number }): Wrap
+```
+
+A flat template for a tumbler, in the unit of the sizes you give (mm or
+inches). `top` and `bottom` are the rims' outside diameters, and `height` is
+measured straight up. A straight tumbler unrolls to a rectangle as wide as its
+circumference. A tapered one unrolls to an arc-shaped band. `outline` is that
+shape, for cutting the wrap paper or vinyl. Art is measured on the cup: `x`
+runs along the circumference at its own height, from the wrap's center line,
+and `y` runs down from the top rim. `warp` lays that art flat so every length
+on the cup's surface is kept, and it splits curves so no piece turns more
+than 2°. A cup wider at the bottom gives the band flipped.
+
+#### `MATERIALS` and `materialTexture(name, width, height, options?)`
+
+```ts
+type MaterialName = 'birch' | 'walnut' | 'slate' | 'leather' | 'acrylic-black' | 'acrylic-clear' | 'anodized-black' | 'cork'
+function materialTexture(name: MaterialName, width: number, height: number, options?: { scale?: number; seed?: number }): Uint8ClampedArray
+```
+
+Each material in `MATERIALS` has a label, its surface `base` color, the
+color a full `burn` leaves, and `lightBurn` (true where the burn is lighter
+than the surface, so engrave with `invert`). `materialTexture` draws the
+surface as RGBA pixels from seeded noise: wood grain, speckle or smooth.
+`scale` is pixels per millimeter, and `seed` picks one surface among many.
+These are for previews. Real results depend on the material, the laser and
+its settings.

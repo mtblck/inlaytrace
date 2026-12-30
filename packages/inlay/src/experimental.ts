@@ -14,3 +14,6 @@ export { parsePath, serializePath, mapPoints, type Pt, type PathNode, type Subpa
 export { detectSymmetry, detectSymmetryAsync, type Symmetry, type MirrorSymmetry, type RotationalSymmetry, type SymmetryOptions } from './symmetry'
 export { backgroundsOf, type BackgroundShape } from './background'
 export { inColor, isPhotograph, looksInky, looksLikePhoto } from './guess'
+export { engraveGray, dither, bitmapToRgba, halftone, type GrayOptions, type DitherMethod, type DitherOptions, type Bitmap, type HalftoneShape, type HalftoneOptions } from './engrave'
+export { tumblerWrap, type Tumbler, type Wrap } from './tumbler'
+export { MATERIALS, materialTexture, type Material, type MaterialName } from './materials'
