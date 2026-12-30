@@ -14,6 +14,8 @@ import Seam from '../components/Seam.astro'
 import Machines from '../components/Machines.astro'
 import Art from '../components/Art.astro'
 import Private from '../components/Private.astro'
+import Made from '../components/Made.astro'
+import { APPS } from '../data/apps'
 import art from '../data/art.json'
 import sample from '../data/sample.json'
 import { USE_PAGES } from '../data/uses'
@@ -23,13 +25,30 @@ const GUIDED = '/app/?guide'
 const title = 'Free image to SVG converter for cutting and printing · Inlay'
 const description =
   'Turn a PNG or JPG into an SVG ready for Cricut, laser cutters, plotters and screen printing: shapes that fit together exactly, stickers with a cut line, DXF and layers. Free, and your image is never uploaded.'
+/** The questions makers ask before they trust a free tool (also the page's FAQPage data). */
+const faq = [
+  { q: 'Can I sell what I make with it?', a: 'Yes. You keep all rights in your images and in the SVGs and other files Inlay makes from them, and Inlay puts no limit or credit line on what you do with them. You do need the right to use the picture you start from.' },
+  { q: 'Is it really free?', a: "Yes: no account, no watermark, no daily limit and no paid tier. Inlay is open source, and there's a tip jar if it saves you time." },
+  { q: 'Is my image uploaded?', a: 'No. Tracing, background removal, upscaling and text recognition all run in your browser, and the image never leaves your device. After your first visit, tracing even works offline.' },
+  { q: 'Which file does my machine want?', a: 'Cricut Design Space takes SVG. Silhouette Studio takes DXF, or SVG in Designer Edition and up. LightBurn and xTool take SVG or DXF, Glowforge SVG or PDF, and print shops PDF or EPS. The list above has more.' },
+  { q: 'Does it trace in color?', a: 'Yes. Every color becomes its own set of shapes, and touching colors share one edge, so vinyl layers line up. You can download one file per color for layering or screens.' },
+  { q: 'What if my picture is blurry or tiny?', a: 'Remove blur works out the flat shapes behind a soft photo, and a 2× option traces small images at twice the size. Both run on your device.' },
+]
+const schema = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  },
+]
+
 type Shape = { d: string; fill: string; transform?: string }
 /** The close-up square the score script picked (scripts/site-assets.mjs), as on /compare/. */
 const view = `${sample.crop.x} ${sample.crop.y} ${sample.crop.w} ${sample.crop.h}`
 const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
 ---
 
-<Page title={title} description={description} floatingApp mat>
+<Page title={title} description={description} schema={schema} floatingApp mat>
   <section class="m-hero" aria-labelledby="hero-title">
     <div>
       <h1 id="hero-title">Image to SVG, ready to cut.</h1>
@@ -51,9 +70,17 @@ const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
     </figure>
   </section>
 
-  <Seam />
+  <section class="apps-strip" aria-labelledby="apps-title">
+    <h2 id="apps-title">Opens in the software you already use</h2>
+    <ul>{APPS.map((a) => <li>{a.name}</li>)}</ul>
+    <a href="#files-title">Which file each one takes</a>
+  </section>
 
   <Machines />
+
+  <Made />
+
+  <Seam />
 
   <Private trace />
 
@@ -87,60 +114,84 @@ const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
       <li><strong>PNG</strong><span>Up to 600 dpi</span></li>
       <li><strong>ZIP</strong><span>One SVG per color, or a whole batch</span></li>
     </ul>
-  </section>
-
-  <section class="band" aria-labelledby="checked-title">
-    <div>
-      <h2 id="checked-title">Checked, not eyeballed.</h2>
-      <p class="sub">
-        Every change to the tracer is scored: a badge drawn in code is traced from a JPEG, rendered back at 4× and compared with the clean art, pixel by pixel.
-        Here it is against VTracer {sample.vtracer.version}, the open-source tracer Inlay replaced, at the settings it replaced.
-      </p>
-      <p><a href="/compare/">How Inlay compares</a> · <a href="/docs/how-it-works/measuring-quality/">How we test</a></p>
+    <div class="table-wrap">
+      <table aria-label="Which of Inlay's files each program imports">
+        <thead><tr><th scope="col">Program</th><th scope="col">Takes</th></tr></thead>
+        <tbody>
+          {APPS.map((a) => <tr><th scope="row">{a.name}</th><td>{a.files}{a.note && <span class="note"> ({a.note})</span>}</td></tr>)}
+        </tbody>
+      </table>
     </div>
-    <div class="proof">
-      <span class="reg tl" aria-hidden="true"></span><span class="reg tr" aria-hidden="true"></span>
-      <div class="proof-crops">
-        <figure>
-          <svg viewBox={view} role="img" aria-label="A close-up of Inlay's trace of the badge">
-            {(sample.inlay as Shape[]).map((p) => <path d={p.d} fill={p.fill} />)}
-          </svg>
-          <figcaption><b>Inlay</b> {sample.wrongInWindow.inlay} px off</figcaption>
-        </figure>
-        <figure>
-          <svg viewBox={view} role="img" aria-label="The same close-up of VTracer's trace">
-            {(sample.percolour as Shape[]).map((p) => <path d={p.d} fill={p.fill} transform={p.transform} />)}
-          </svg>
-          <figcaption><b>VTracer</b> {sample.wrongInWindow.percolour} px off</figcaption>
-        </figure>
-      </div>
-      <p class="proof-note">The same {sample.crop.w} px square of the badge, traced from the JPEG.</p>
-      <dl class="stats">
-      <div><dt>Pixels wrong</dt><dd>{sample.wrongPct.inlay.toFixed(2)}%<span>VTracer {sample.wrongPct.percolour.toFixed(2)}%</span></dd></div>
-      <div><dt>Nodes</dt><dd>{sample.nodes.inlay}<span>VTracer {sample.nodes.percolour}</span></dd></div>
+  </section>
+  <section class="faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">Questions</h2>
+    <dl>
+      {
+        faq.map((f) => (
+          <>
+            <dt>{f.q}</dt>
+            <dd>{f.a}</dd>
+          </>
+        ))
+      }
     </dl>
-    </div>
   </section>
-
-  <section class="band" aria-labelledby="code-title">
-    <div>
-      <h2 id="code-title">The same tracer, in your code.</h2>
-      <p class="sub">Pure TypeScript with no WebAssembly, for browsers, Web Workers and Node. MIT licensed. Or trace a whole folder from the <a href="/docs/package/command-line/">command line</a>.</p>
-      <div class="actions">
-        <div class="install">
-          <code id="install-cmd">npm install inlaytrace</code>
-          <button type="button" class="copy" data-copy="install-cmd">Copy</button>
-        </div>
-        <a href="/docs/package/getting-started/">Getting started</a>
+  <div class="dev">
+    <p class="kicker">Under the hood</p>
+    <section class="band" aria-labelledby="checked-title">
+      <div>
+        <h2 id="checked-title">Checked, not eyeballed.</h2>
+        <p class="sub">
+          Every change to the tracer is scored: a badge drawn in code is traced from a JPEG, rendered back at 4× and compared with the clean art, pixel by pixel.
+          Here it is against VTracer {sample.vtracer.version}, the open-source tracer Inlay replaced, at the settings it replaced.
+        </p>
+        <p><a href="/compare/">How Inlay compares</a> · <a href="/docs/how-it-works/measuring-quality/">How we test</a></p>
       </div>
-    </div>
-    <pre><code>{`import { trace, toSvg } from 'inlaytrace'
+      <div class="proof">
+        <span class="reg tl" aria-hidden="true"></span><span class="reg tr" aria-hidden="true"></span>
+        <div class="proof-crops">
+          <figure>
+            <svg viewBox={view} role="img" aria-label="A close-up of Inlay's trace of the badge">
+              {(sample.inlay as Shape[]).map((p) => <path d={p.d} fill={p.fill} />)}
+            </svg>
+            <figcaption><b>Inlay</b> {sample.wrongInWindow.inlay} px off</figcaption>
+          </figure>
+          <figure>
+            <svg viewBox={view} role="img" aria-label="The same close-up of VTracer's trace">
+              {(sample.percolour as Shape[]).map((p) => <path d={p.d} fill={p.fill} transform={p.transform} />)}
+            </svg>
+            <figcaption><b>VTracer</b> {sample.wrongInWindow.percolour} px off</figcaption>
+          </figure>
+        </div>
+        <p class="proof-note">The same {sample.crop.w} px square of the badge, traced from the JPEG.</p>
+        <dl class="stats">
+        <div><dt>Pixels wrong</dt><dd>{sample.wrongPct.inlay.toFixed(2)}%<span>VTracer {sample.wrongPct.percolour.toFixed(2)}%</span></dd></div>
+        <div><dt>Nodes</dt><dd>{sample.nodes.inlay}<span>VTracer {sample.nodes.percolour}</span></dd></div>
+      </dl>
+      </div>
+    </section>
 
-const result = trace(imageData, { preset: 'logo' })
+    <section class="band" aria-labelledby="code-title">
+      <div>
+        <h2 id="code-title">The same tracer, in your code.</h2>
+        <p class="sub">Pure TypeScript with no WebAssembly, for browsers, Web Workers and Node. MIT licensed. Or trace a whole folder from the <a href="/docs/package/command-line/">command line</a>.</p>
+        <div class="actions">
+          <div class="install">
+            <code id="install-cmd">npm install inlaytrace</code>
+            <button type="button" class="copy" data-copy="install-cmd">Copy</button>
+          </div>
+          <a href="/docs/package/getting-started/">Getting started</a>
+        </div>
+      </div>
+      <pre><code>{`import { trace, toSvg } from 'inlaytrace'
 
-result.paths // [{ d, fill }, …]
-toSvg(result) // '<svg …>'`}</code></pre>
-  </section>
+  const result = trace(imageData, { preset: 'logo' })
+
+  result.paths // [{ d, fill }, …]
+  toSvg(result) // '<svg …>'`}</code></pre>
+    </section>
+
+  </div>
 
   <section class="promise" aria-label="What you can count on">
     <div><strong>Open source</strong><p>MIT licensed, on GitHub and npm. Read exactly what it does with your image.</p></div>

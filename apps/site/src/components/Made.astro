@@ -1,0 +1,67 @@
+---
+/**
+ * "What people make": the finished things, not the machines. Each object is
+ * drawn here (a tumbler, a shirt, a wood sign, a plotted card) and carries a
+ * real Inlay trace (src/data/layers.ts, src/data/art.json), so the caption says
+ * they're mockups and the art is real. A photo of a real one can replace any of them.
+ */
+import Art from './Art.astro'
+import Layers from './Layers.astro'
+import { potatoes, robot, seasons } from '../data/layers'
+import { USE_PAGES } from '../data/uses'
+---
+
+<section class="made-section" aria-labelledby="made-title">
+  <h2 id="made-title">What people make with it.</h2>
+  <p class="sub">The objects are drawn; the art on each one is a real Inlay trace, as it downloads.</p>
+  <ul class="made">
+    <li>
+      <a href={USE_PAGES.cricut.href}>
+        <div class="obj tumbler" aria-hidden="true">
+          <svg viewBox="0 0 200 240" class="body">
+            <rect x="40" y="10" width="120" height="22" rx="6" fill="#2b2f31" />
+            <path d="M44 34 H156 L146 228 Q100 236 54 228 Z" fill="url(#steel)" />
+            <defs>
+              <linearGradient id="steel" x1="0" x2="1">
+                <stop offset="0" stop-color="#7d8a8f" /><stop offset="0.35" stop-color="#dfe5e7" /><stop offset="0.6" stop-color="#b5c0c4" /><stop offset="1" stop-color="#6d797e" />
+              </linearGradient>
+            </defs>
+          </svg>
+          <div class="art"><Layers set={potatoes} /></div>
+        </div>
+        <h3>Vinyl on a tumbler</h3>
+        <p>Four colors of permanent vinyl, cut and layered.</p>
+      </a>
+    </li>
+    <li>
+      <a href={USE_PAGES.screen.href}>
+        <div class="obj shirt" aria-hidden="true">
+          <svg viewBox="0 0 200 200" class="body">
+            <path d="M70 14 Q100 30 130 14 L178 36 L196 82 L162 94 L156 76 L156 190 L44 190 L44 76 L38 94 L4 82 L22 36 Z" fill="#e9e5dc" stroke="#c9c3b6" stroke-width="1.5" />
+          </svg>
+          <div class="art"><Layers set={robot} /></div>
+        </div>
+        <h3>A screen-printed shirt</h3>
+        <p>One screen per color, from the layers zip.</p>
+      </a>
+    </li>
+    <li>
+      <a href={USE_PAGES.laser.href}>
+        <div class="obj wood-sign" aria-hidden="true">
+          <div class="art"><Layers set={seasons} class="burn" /></div>
+        </div>
+        <h3>An engraved wood sign</h3>
+        <p>Closed shapes, filled to engrave.</p>
+      </a>
+    </li>
+    <li>
+      <a href={USE_PAGES.plotter.href}>
+        <div class="obj card" aria-hidden="true">
+          <div class="art"><Art name="fernCenterline" ink="#1d4ed8" weight={0.6} /></div>
+        </div>
+        <h3>A pen-plotted card</h3>
+        <p>Single strokes, so the pen draws each line once.</p>
+      </a>
+    </li>
+  </ul>
+</section>
