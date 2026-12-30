@@ -1,7 +1,7 @@
 /**
  * The studio shell's pieces on a wide screen: the header's dropdowns (the
  * image, the mode, the view), Download with its Export dialog, the static
- * icon rail at the right whose panel opens over the canvas, and the color
+ * icon rail at the right whose panel opens beside the canvas, and the color
  * swatch at the foot of the tool box. A phone keeps its dock and panel
  * (components/Dock.tsx).
  */
@@ -295,8 +295,8 @@ export type PanelItem = { id: string; label: string; icon?: ReactNode }
 
 /**
  * The static rail at the right edge: one icon per row of the mode's panel.
- * An icon opens the panel on that row, over the canvas, so the canvas never
- * moves or narrows; the open row's icon closes the panel again.
+ * An icon opens the panel on that row, as a column beside the canvas, which
+ * refits the image to the room left; the open row's icon closes the panel again.
  */
 export function PanelRail(p: { items: PanelItem[]; open: string | null; shown: boolean; onPick: (id: string) => void; onToggle: () => void; panelId: string }) {
   return (

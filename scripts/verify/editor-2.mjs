@@ -80,12 +80,16 @@ import { url } from './args.mjs'
   check((await rp.locator('[data-row="adjust"] [data-row-summary]').innerText()).includes('colors'), 'a folded row sums up its settings')
   await openRow(rp, 'adjust')
   check((await open()) === 'adjust', 'opening a row folds the one that was open')
-  // The icon rail at the right: a row's icon opens the panel on that row, over the canvas; the open row's icon shuts the panel.
-  const stage = async () => JSON.stringify(await rp.locator('[data-stage]').boundingBox())
-  const openStage = await stage()
+  // The icon rail at the right: a row's icon opens the panel on that row, as a column beside the canvas; the open row's icon shuts the panel.
+  const box = (sel) => rp.locator(sel).boundingBox()
+  const openStage = await box('[data-stage]')
+  const openPanel = await box('[data-studio-panel]')
+  check(openStage.x + openStage.width <= openPanel.x + 1, `the open panel sits beside the canvas, not over it (stage ends at ${Math.round(openStage.x + openStage.width)}, panel starts at ${Math.round(openPanel.x)})`)
   await rp.locator('[data-panel-icon="adjust"]').click()
   check((await rp.locator('[data-studio-panel]').getAttribute('data-studio-panel')) === 'closed' && (await rp.locator('[data-row="adjust"]').isHidden()), 'the open row’s icon shuts the panel')
-  check((await stage()) === openStage, 'and the canvas keeps its place and size: the panel opens over it')
+  const shutStage = await box('[data-stage]')
+  check(Math.abs(shutStage.width - openStage.width - 340) <= 1 && shutStage.x === openStage.x, `and the canvas takes the panel's room (${Math.round(openStage.width)} to ${Math.round(shutStage.width)} px wide)`)
+  check(await rp.locator('[data-status-strip] [data-stat="nodes"]').isVisible(), 'with the panel shut, the strip has room for the node count again')
   await rp.locator('[data-panel-icon="prepare"]').click()
   check((await open()) === 'prepare' && (await rp.locator('[data-row="prepare"]').isVisible()) && (await rp.locator('[data-panel-icon="prepare"]').getAttribute('aria-expanded')) === 'true', 'another row’s icon opens the panel on that row')
   // Sticker & Cut, a mode of its own.

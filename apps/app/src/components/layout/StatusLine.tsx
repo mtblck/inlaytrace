@@ -3,14 +3,15 @@
 import type { Workspace } from '../../state/useWorkspace'
 
 export function StatusLine(w: Workspace) {
-  const { status, fresh } = w
-  return status.kind === 'tracing' ? (
-    'Tracing…'
-  ) : status.kind === 'done' ? (
-    `Traced in ${status.ms.toLocaleString()} ms${fresh ? '' : ', optimizing…'}`
-  ) : status.kind === 'opened' ? (
-    `Opened the SVG${fresh ? '' : ', optimizing…'}`
-  ) : status.kind === 'error' ? (
-    <span className="text-accent">{status.message}</span>
-  ) : null
+  const text = statusText(w)
+  return w.status.kind === 'error' ? <span className="text-accent">{text}</span> : text
+}
+
+/** The status as plain text, also the status strip's title for a line it cuts short. */
+export function statusText({ status, fresh }: Pick<Workspace, 'status' | 'fresh'>): string | null {
+  if (status.kind === 'tracing') return 'Tracing…'
+  if (status.kind === 'done') return `Traced in ${status.ms.toLocaleString()} ms${fresh ? '' : ', optimizing…'}`
+  if (status.kind === 'opened') return `Opened the SVG${fresh ? '' : ', optimizing…'}`
+  if (status.kind === 'error') return status.message
+  return null
 }

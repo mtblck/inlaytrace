@@ -8,7 +8,7 @@ Edit mode, from the **Mode** dropdown in the header (on a phone, *Modes*
 in the dock). Its tools are in the tool rail on the left (the arrows at its foot show their names;
 in the dock, on a phone: see [On a phone](on-a-phone.md)): *Select* (V) for whole
 shapes, *Node select* (A, grouped with Select) for one shape's nodes and curves, *Mirror* (M), *Fill* (K), *Pen* (P), *Shape* (U), *Eraser* (E) and *Knife* (C). *Undo* and *Redo* are in the header. The panel (sliding out
-over the canvas from the strip on the right; below the canvas on a phone)
+beside the canvas, opened from the strip on the right; below the canvas on a phone)
 shows the chosen tool's settings, then the colors. Selecting a shape from the canvas switches to Edit mode; going back
 to Trace mode deselects and puts the tool back to Select.
 
