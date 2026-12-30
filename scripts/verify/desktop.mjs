@@ -1,7 +1,7 @@
 /** The desktop part: the sample traced on a wide screen, settings, exports, exact shapes and gradients. Run by verify.mjs. */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { alphaAt, check, closeExport, editorChecks, exportSvg, fileMenu, fixturePng, INKS, MOD, modeOf, newPage, openRow, pointOn, retrace, rulerMenu, SCRIPTS, setMode, setView, shot, traced, trySample, VECTOR } from './kit.mjs'
+import { alphaAt, check, closeExport, editorChecks, exportSvg, fileMenu, fixturePng, INKS, MOD, modeOf, newPage, openRow, pointOn, chooseLook, retrace, rulerMenu, SCRIPTS, setMode, setView, shot, traced, trySample, VECTOR } from './kit.mjs'
 import { shots, url } from './args.mjs'
 
 // ---- Desktop, sample image ------------------------------------------------
@@ -126,17 +126,25 @@ import { shots, url } from './args.mjs'
   }
   await setView(page, 'Split')
 
+  // The Look step: five looks as tiles, Centerline and Pixel art behind More looks, every name in full.
+  const lookTiles = await page.getByRole('radiogroup', { name: 'Look' }).getByRole('radio').evaluateAll((els) => els.map((e) => e.dataset.look).join())
+  check(lookTiles === 'logo,illustration,outline,lineart,photo' && (await page.locator('[data-more-looks]').isVisible()), `the Look step shows five looks, Outline art among them, and More looks for the rest (${lookTiles})`)
+  await page.locator('[data-more-looks]').click()
+  const focusedLook = await page.waitForFunction(() => document.activeElement?.dataset.look, null, { timeout: 2000 }).then((h) => h.jsonValue()).catch(() => null)
+  check(focusedLook === 'centerline' && (await page.locator('[data-look="pixel"]').count()) === 1, `More looks adds Centerline and Pixel art, with focus on the first (${focusedLook})`)
+  const cutNames = await page.locator('[data-look] > span:last-child').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))
+  check(cutNames.length === 0, `every look's name fits its tile (${cutNames.join(', ') || 'none cut off'})`)
   // Preset change re-traces.
-  await retrace(page, () => page.getByRole('radio', { name: /Line art/ }).click())
+  await chooseLook(page, /Line art/)
   check((await page.locator(INKS).count()) === 1, 'line art traces to a single ink')
-  await retrace(page, () => page.getByRole('radio', { name: /Pixel art/ }).click())
+  await chooseLook(page, /Pixel art/)
   {
     // Pixel art goes through Inlay's staircase: every coordinate a whole pixel, only straight lines.
     const ds = await page.locator(VECTOR).evaluateAll((els) => els.map((e) => e.getAttribute('d')))
     const fractional = ds.join(' ').match(/\d+\.\d+/g) ?? []
     check(ds.length > 3 && fractional.length === 0 && !ds.some((d) => /[CQSA]/i.test(d)), `pixel art is drawn on whole pixels with straight lines (${ds.length} paths)`)
   }
-  await retrace(page, () => page.getByRole('radio', { name: /^Poster/ }).click())
+  await chooseLook(page, /^Poster/)
   {
     // Poster is Inlay too (#53): a quantized palette, stacked by default (cut out loses accuracy on photos); Cut out re-traces with holes cut.
     const stacked = await page.locator(VECTOR).count()
@@ -147,9 +155,8 @@ import { shots, url } from './args.mjs'
     await retrace(page, () => shapes.getByRole('radio', { name: 'Cut out' }).click())
     const subpaths = await page.locator(VECTOR).evaluateAll((els) => els.reduce((n, e) => n + (e.getAttribute('d').match(/M/g) ?? []).length, 0))
     check(subpaths > stacked, `Cut out gives shapes with holes (${subpaths} subpaths in ${await page.locator(VECTOR).count()} paths)`)
-    await openRow(page, 'type')
   }
-  await retrace(page, () => page.getByRole('radio', { name: /^Logo/ }).click())
+  await chooseLook(page, /^Logo/)
 
   // ---- Colours: replace and remove ------------------------------------------
   await setMode(page, 'Edit')
@@ -367,9 +374,15 @@ import { shots, url } from './args.mjs'
     await dialog.waitFor({ state: 'hidden' })
   }
 
-  // Each preset's description shows in full under its name (side by side, they were cut off).
-  const cut = await page.getByRole('radiogroup', { name: 'Image type' }).locator('.field-hint').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))
-  check(cut.length === 0, `every preset's description fits (${cut.join(', ') || 'none cut off'})`)
+  // The Look step: every look as a small trace of the image, with the guess marked, the look in use described in full, then Fine-tune.
+  const looks = page.getByRole('radiogroup', { name: 'Look' })
+  await page.waitForFunction(() => document.querySelectorAll('[data-look][data-look-ready]').length >= 5, null, { timeout: 60_000 })
+  check((await looks.getByRole('radio', { name: /best guess$/ }).count()) === 1, 'each look has its own small trace, and one is marked the best guess')
+  check((await page.locator('[data-look-hint]').innerText()).length > 20 && (await page.locator('[data-section="fine-tune"]').getByRole('slider').count()) >= 2, 'the look in use is described, and Fine-tune has its sliders')
+  check(
+    (await page.getByRole('radiogroup', { name: 'Image type' }).count()) === 0 && (await page.locator('[data-row="adjust"]').count()) === 1 && (await page.getByRole('slider', { name: 'Ignore specks' }).count()) === 1,
+    'no type grid beside them, Prepare and Adjust under All settings, and each Fine-tune slider only once',
+  )
 
   // Inlay is free: the header has a tip button (tipjar) opening a menu of Ko-fi and the GitHub repo, each in a new tab, and nothing to sign in to or buy.
   const tip = page.locator('header button.tipjar')
@@ -469,7 +482,7 @@ import { shots, url } from './args.mjs'
   // A colour changed while a discard prompt is open survives confirming it.
   await setMode(page, 'Trace')
   await retrace(page, async () => {
-    await page.getByRole('radio', { name: /^Logo/ }).click()
+    await page.locator('[data-section="fine-tune"]').getByRole('slider', { name: 'Ignore specks' }).fill('9')
     await page.getByRole('alertdialog').waitFor()
     await setMode(page, 'Edit')
     await openRow(page, 'colors')
@@ -487,7 +500,7 @@ if (process.env.FIXTURE) {
   await fx.goto(url)
   await fx.locator('input[type=file]').setInputFiles(process.env.FIXTURE)
   await traced(fx)
-  await retrace(fx, () => fx.getByRole('radio', { name: /Line art/ }).click())
+  await chooseLook(fx, /Line art/)
   const light = await fx.getByRole('radio', { name: 'Light on dark' }).getAttribute('aria-checked')
   console.log(`         fixture: ${(await fileMenu(fx), await fx.locator('[data-image-info]').innerText())}, light ink auto-selected: ${light}`)
   await fx.keyboard.press('Escape')
@@ -541,7 +554,7 @@ if (process.env.FIXTURE) {
   await gr.goto(url)
   await gr.locator('input[type=file]').setInputFiles({ name: 'shaded.png', mimeType: 'image/png', buffer: Buffer.from(await fixturePng(gr, 'shaded.svg'), 'base64') })
   await traced(gr)
-  await retrace(gr, () => gr.getByRole('radio', { name: /^Illustration/ }).click())
+  await chooseLook(gr, /^Illustration/)
   const shaded = () => gr.locator(VECTOR).evaluateAll((ps) => ps.filter((p) => /^url\(#/.test(p.getAttribute('fill') ?? '')).length)
   check((await shaded()) === 3, `Illustration draws the sky, hill and ball with gradients (${await shaded()})`)
   const exported = await exportSvg(gr)

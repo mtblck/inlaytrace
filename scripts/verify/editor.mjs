@@ -1,5 +1,5 @@
 /** The editor part, first half: groups and paint order, opening SVGs, the fill, pen and shape tools, shared edges and separate areas. Run by verify.mjs. */
-import { check, exportSvg, fileMenu, fixturePng, MOD, modeOf, newPage, openRow, pointOn, retrace, setMode, traced, trySample, VECTOR, viewOf } from './kit.mjs'
+import { check, exportSvg, fileMenu, fixturePng, MOD, modeOf, newPage, openRow, pointOn, chooseLook, retrace, setMode, traced, trySample, VECTOR, viewOf } from './kit.mjs'
 import { url } from './args.mjs'
 
 // ---- Groups and paint order ------------------------------------------------
@@ -106,7 +106,7 @@ import { url } from './args.mjs'
   await fp.goto(url)
   await fp.locator('input[type=file]').setInputFiles({ name: 'colouring.png', mimeType: 'image/png', buffer: Buffer.from(await fixturePng(fp, 'colouring.svg'), 'base64') })
   await traced(fp)
-  await retrace(fp, () => fp.getByRole('radio', { name: /Line art/ }).click())
+  await chooseLook(fp, /Line art/)
   await setMode(fp, 'Edit')
   const before = await fp.locator(VECTOR).count()
   await fp.keyboard.press('k')

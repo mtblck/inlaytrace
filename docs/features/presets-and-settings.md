@@ -8,6 +8,14 @@ order: 1
 defaults, and every setting can be changed afterwards. Changing anything
 re-traces within about 120 ms of the last change.
 
+On a wide screen the Look step's panel shows every preset as a small trace of
+your image as Clean up left it, made from a 512 px copy once the image's own
+first trace is in (Pixel art from 256 px), with the best guess marked. Logo, Illustration,
+Outline art, Line art and Poster show at once; Centerline and Pixel art are
+under **More looks**. Under them, **Fine-tune** has Colors, Ignore specks and
+Smoothing (Adjust leaves those three out there), and **All settings** has the
+Prepare and Adjust rows with every other setting. On a phone the presets are the Type view's grid.
+
 ## Presets
 
 | Preset | For | Tracer | Defaults |
@@ -22,8 +30,8 @@ re-traces within about 120 ms of the last change.
 
 **Each image opens on the preset that suits it**, so its first trace is the
 right kind: Poster for a photo, Illustration for a drawing in many colors, Line
-art for ink on paper, Logo for the rest. A line under the presets says it was
-picked for you and why. An image counts as many-colored when it takes more than
+art for ink on paper, Logo for the rest. The Look step marks it as the best
+guess (on a phone, a line under the presets says it was picked for you and why). An image counts as many-colored when it takes more than
 30 colors, at 4 bits a channel, to cover 90% of it drawn at 96 px, and grain and
 soft shading tell a photo from a drawing.
 

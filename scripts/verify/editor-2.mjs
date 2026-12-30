@@ -76,7 +76,7 @@ import { url } from './args.mjs'
   await trySample(rp)
   await traced(rp)
   const open = () => rp.locator('aside [data-row][data-open]').evaluateAll((els) => els.map((e) => e.dataset.row).join())
-  check((await open()) === 'type', `Trace opens on What is it?, the other rows folded (${await open()})`)
+  check((await open()) === '' && (await rp.locator('[data-section="look"]').isVisible()), `Look opens on the looks and Fine-tune, All settings' rows folded (${await open() || 'none open'})`)
   check((await rp.locator('[data-row="adjust"] [data-row-summary]').innerText()).includes('colors'), 'a folded row sums up its settings')
   await openRow(rp, 'adjust')
   check((await open()) === 'adjust', 'opening a row folds the one that was open')

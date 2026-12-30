@@ -8,7 +8,7 @@ A walk-through for anyone new to tracing: pick a look by eye, tidy it up with
 a few plain choices, and download. It opens from the landing page's **Trace
 an image** and **Open the app** buttons (the app's `?guide` link), from
 **Guide me through it** in the empty drop box, and from **Not sure? Guide me**
-beside *What is it?*. **Don't guide me next time** (on its first step) keeps
+beside the looks in the Look step (beside *What is it?* on a phone). **Don't guide me next time** (on its first step) keeps
 the landing page's buttons from opening it again on this browser; the other
 two links still do.
 

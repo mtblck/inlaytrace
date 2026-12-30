@@ -1,7 +1,7 @@
 /** The site part: the landing page and docs, plus first looks, batch and centerline in the app. Run by verify.mjs. */
 import { unzipSync } from 'fflate'
 import { readFileSync } from 'node:fs'
-import { browser, check, exportSvg, fixturePng, modeOf, newPage, openRow, retrace, SCRIPTS, setMode, shot, siteOrigin, traced, trySample, VECTOR } from './kit.mjs'
+import { browser, check, exportSvg, fixturePng, modeOf, newPage, openRow, chooseLook, retrace, SCRIPTS, setMode, shot, siteOrigin, traced, trySample, VECTOR } from './kit.mjs'
 import { url } from './args.mjs'
 
 // ---- Each image shows at once, and opens in the look that suits it -----------------
@@ -25,7 +25,8 @@ import { url } from './args.mjs'
   check(first.said === 'Tracing rocket…', `a screen reader hears what is being traced (${first.said})`)
   await traced(ph)
   check((await ph.locator('[data-traces]').getAttribute('data-traces')) === '1' && (await look(/^Poster/)), 'a photo is traced once, straight in Poster')
-  check((await count('[data-guessed="photo"]')) === 1 && (await suggestions()) === 0, 'the app says it picked the look, and suggests nothing more')
+  await ph.locator('[data-look="photo"][aria-label$="best guess"]').waitFor({ timeout: 60_000 })
+  check((await suggestions()) === 0, 'the Look step marks Poster as the best guess, and suggests nothing more')
   // A painted poster has as many colors as a photo, but flat paint: Illustration suits it, not Poster.
   await upload('../apps/app/public/samples/pumpkin-patch.webp')
   await ph.locator('[data-guessed="illustration"]').waitFor({ timeout: 15_000 })
@@ -77,7 +78,7 @@ import { url } from './args.mjs'
   await cl.goto(url)
   await cl.locator('input[type=file]').setInputFiles({ name: 'drawing.png', mimeType: 'image/png', buffer: Buffer.from(await fixturePng(cl, 'strokes.svg'), 'base64') })
   await traced(cl)
-  await retrace(cl, () => cl.getByRole('radio', { name: /Centerline/ }).click())
+  await chooseLook(cl, /Centerline/)
   const strokes = cl.locator(`${VECTOR}[fill="none"][stroke]`)
   const n = await strokes.count()
   const subpaths = n ? ((await strokes.first().getAttribute('d')).match(/M/g) ?? []).length : 0
