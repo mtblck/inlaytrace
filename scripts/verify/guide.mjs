@@ -83,8 +83,7 @@ import { url } from './args.mjs'
   check(!(await gd.getByRole('checkbox', { name: /Keep painted outlines/ }).isChecked()), 'Keep painted outlines, turned off in Tidy up, is off in the full app')
   // Don't guide me next time keeps ?guide shut.
   // The panel is scrolled down to the export column: click it where it is.
-  await openRow(gd, 'type')
-  await gd.locator('[data-section="what-is-it"] [data-guide-me]').evaluate((b) => b.click())
+  await gd.locator('[data-section="look"] [data-guide-me]').evaluate((b) => b.click())
   await dialog.getByRole('button', { name: '← Back' }).click()
   await dialog.getByLabel('Don’t guide me next time').check()
   await dialog.getByRole('button', { name: 'Close the guide' }).click()

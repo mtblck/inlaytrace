@@ -14,7 +14,9 @@ its dock ([On a phone](on-a-phone.md)).
 - **Image** fixes the image before it is traced: crop, straighten, paint out
   marks, remove the background ([Clean up](clean-up.md)). Skip it if the image
   is fine. An opened SVG has no Image step.
-- **Look** picks how the image is turned into shapes, and its settings. For an
+- **Look** picks how the image is turned into shapes: each look as a small
+  trace of the image, the best guess marked, then Fine-tune and All settings
+  ([Presets and settings](presets-and-settings.md)). For an
   opened SVG it lists what was kept, and can trace it as an image instead.
 - **Make** is what the drawing is for: a sticker's backing and cut line, and
   every file type.

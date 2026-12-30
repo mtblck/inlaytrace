@@ -5,13 +5,12 @@
  * is chosen here is what the full app shows when the guide closes.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { TraceClient } from '../engine/client'
-import { smoothingOn, toTraceOptions, type PresetId, type Settings } from '../engine/presets'
-import { chosenEdge, FINE_BY_DEFAULT, chosenInk, chosenSpeck, COLOUR_RANGE, edgeChoices, INK_CHOICES, kindOf, lookFor, lookOf, LOOKS, MORE_LOOKS, previewSettings, speckChoices, type Choice } from '../lib/guide'
-import { pixelsOf, type Source } from '../lib/image'
+import { smoothingOn, type PresetId, type Settings } from '../engine/presets'
+import { chosenEdge, FINE_BY_DEFAULT, chosenInk, chosenSpeck, COLOUR_RANGE, edgeChoices, INK_CHOICES, lookOf, LOOKS, MORE_LOOKS, speckChoices, type Choice } from '../lib/guide'
+import { useLookPreviews } from '../state/useLookPreviews'
+import { type Source } from '../lib/image'
 import { useTraceLine } from '../lib/traceLines'
 import { useDialogFocus } from '../lib/focus'
-import type { TraceStage } from 'inlaytrace'
 import { MARGINS, STICKER_DEFAULTS, type StickerSettings } from '../lib/sticker'
 import { formatBytes } from '../lib/svg'
 import { guessWith, type Sample } from '../lib/sample'
@@ -319,62 +318,6 @@ function ImageStep(props: Props & { onNext: () => void }) {
 
 // ---- 2 · Look ---------------------------------------------------------------
 
-/** The long side of the quick copy each Look card is first traced from. */
-const PREVIEW_EDGE = 512
-
-type Previews = { source: Source; guess: PresetId; svgs: Partial<Record<PresetId, string | null>> }
-
-/**
- * Each look traced from a 512 px copy (Pixel art from 256 px), the best guess
- * first, so every card has something in a second or two. The card you pick then
- * shows the app's own trace of the image (LookStep), at full size with every
- * setting on: only the look in use is traced in full. Tracing them all that way
- * took minutes on a poster, and held up the one you wanted.
- */
-function usePreviews(source: Source, pick?: (guess: PresetId) => PresetId) {
-  const pickNow = useRef(pick)
-  pickNow.current = pick
-  const [previews, setPreviews] = useState<Previews | null>(null)
-  // The card being traced and the tracer's step in it, for the card's line (lib/traceLines).
-  const [now, setNow] = useState<{ id: PresetId; stage: TraceStage | null } | null>(null)
-  useEffect(() => {
-    const client = new TraceClient()
-    let stopped = false
-    let tracing: PresetId | null = null
-    client.onStage = (stage) => {
-      const id = tracing
-      if (!stopped && id) setNow({ id, stage })
-    }
-    const guessed = lookFor(source)
-    const guess = pickNow.current ? pickNow.current(guessed) : guessed
-    // At 256 px a drawing's outlines were a pixel or two wide, so Poster dropped them and the other looks came out rough.
-    const card = pixelsOf(source, PREVIEW_EDGE, false)
-    const image = kindOf(source)
-    setPreviews({ source, guess, svgs: {} })
-    const order = [guess, ...[...LOOKS, ...MORE_LOOKS].map((l) => l.id).filter((id) => id !== guess)]
-    void (async () => {
-      for (const id of order) {
-        // Pixel art stays small: its card shows the squares, and a photo as pixel art at 512 px is a lot of them.
-        const px = id === 'pixel' ? pixelsOf(source, 256, false) : card
-        tracing = id
-        // Bare settings: Remove blur alone took a blurry truck's first card from 0.3 to 3.6 s.
-        const res = await client.trace(px.rgba, px.width, px.height, toTraceOptions(previewSettings(id, image)))
-        if (stopped) return
-        const svg = res?.type === 'traced' ? res.svg : null
-        setPreviews((p) => (p && p.source === source ? { ...p, svgs: { ...p.svgs, [id]: svg } } : p))
-      }
-      tracing = null
-      setNow(null)
-    })()
-    return () => {
-      stopped = true
-      setNow(null)
-      client.dispose()
-    }
-  }, [source])
-  return { previews: previews?.source === source ? previews : null, now: previews?.source === source ? now : null }
-}
-
 /** The full trace of each look picked for `source` so far, so going back to one shows it at once, not its quick preview again. */
 function useFullTraces({ source, settings, found, working, plainSvg }: Pick<Props, 'settings' | 'found' | 'working' | 'plainSvg'> & { source: Source }) {
   const [full, setFull] = useState<{ source: Source; svgs: Partial<Record<PresetId, string>> }>({ source, svgs: {} })
@@ -391,7 +334,7 @@ function LookStep(props: Props & { source: Source; guessable: boolean }) {
   // A sample's own look is the guess (a job still has its say over it).
   const { sampleLook, useCase } = props
   const pick = guessWith(sampleLook, useCase?.look)
-  const { previews, now } = usePreviews(props.source, pick)
+  const { previews, now } = useLookPreviews(props.source, pick)
   const full = useFullTraces(props)
   const chosen = lookOf(props.settings.preset).id
   const [more, setMore] = useState(MORE_LOOKS.some((l) => l.id === chosen))

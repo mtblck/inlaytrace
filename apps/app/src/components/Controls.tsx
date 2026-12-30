@@ -43,9 +43,11 @@ type Props = SizeProps & {
   onPickOwn?: () => void
   /** Open the guided trace, which picks the type by its look. */
   onGuide?: () => void
+  /** The type grid ("What is it?"); the studio's Look step picks the look instead. */
+  types?: boolean
 }
 
-export function Controls({ settings, onChange, onPreset, suggest, guessed, shaded = false, measuredStroke, prep, pickingOwn, onPickOwn, onGuide, ...size }: Props) {
+export function Controls({ settings, onChange, onPreset, suggest, guessed, shaded = false, measuredStroke, prep, pickingOwn, onPickOwn, onGuide, types = true, ...size }: Props) {
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => onChange({ ...settings, [key]: value })
   const p = settings.preset
   const greys = settings.grayscale && canGrayscale(p) && !ownPaletteOf(settings)
@@ -56,60 +58,62 @@ export function Controls({ settings, onChange, onPreset, suggest, guessed, shade
 
   return (
     <>
-      <Section
-        title="What is it?"
-        phone="type"
-        row="type"
-        summary={presetById(p).label}
-        action={
-          onGuide && (
-            <button className="text-[12.5px] font-medium text-accent hover:underline" onClick={onGuide} title="Pick by the look instead: see each one traced, tidy it up and download" data-guide-me="">
-              Not sure? Guide me
-            </button>
-          )
-        }
-      >
-        {/* A two-column grid: on a desktop so Adjust stays in view (#123), on a phone as the dock's Type view.
-            The chosen preset's description sits under it. */}
-        <div role="radiogroup" aria-label="Image type" className="grid grid-cols-2 gap-2">
-          {PRESETS.map((preset) => {
-            const active = preset.id === p
-            return (
-              <button
-                key={preset.id}
-                role="radio"
-                aria-checked={active}
-                aria-describedby={active ? `${hintId}` : undefined}
-                onClick={() => onPreset(preset.id)}
-                className={`flex h-12 min-w-0 items-center gap-2 rounded-md px-3 text-left text-[14px] whitespace-nowrap transition-colors ${
-                  active ? 'border-2 border-ink bg-paper-sunk font-semibold text-ink' : 'border border-rule bg-paper font-medium text-ink hover:border-ink-faint'
-                }`}
-              >
-                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" className={`shrink-0 ${active ? 'text-ink' : 'text-ink-faint'}`}>
-                  <path d={PRESET_ICONS[preset.id]} />
-                </svg>
-                {preset.label}
+      {types && (
+        <Section
+          title="What is it?"
+          phone="type"
+          row="type"
+          summary={presetById(p).label}
+          action={
+            onGuide && (
+              <button className="text-[12.5px] font-medium text-accent hover:underline" onClick={onGuide} title="Pick by the look instead: see each one traced, tidy it up and download" data-guide-me="">
+                Not sure? Guide me
               </button>
             )
-          })}
-        </div>
-        <p id={hintId} className="field-hint mt-2">
-          {presetById(p).hint}.
-        </p>
-        {guessed && GUESSED[guessed] && (
-          <p className="field-hint mt-1" data-guessed={guessed}>
-            Picked for you: {GUESSED[guessed]}.
-          </p>
-        )}
-        {suggest && (
-          <div className="mt-3 flex items-center gap-3 rounded-md bg-paper-sunk px-3 py-2.5" {...(suggest === 'photo' ? { 'data-photo-hint': '' } : { 'data-drawing-hint': '' })}>
-            <p className="flex-1 text-[13px]">{suggest === 'photo' ? 'This looks like a photo. Poster usually suits photos better.' : 'This drawing has many colors. Illustration usually suits it better.'}</p>
-            <button className="btn shrink-0" onClick={() => onPreset(suggest)}>
-              {suggest === 'photo' ? 'Use Poster' : 'Use Illustration'}
-            </button>
+          }
+        >
+          {/* A two-column grid: on a desktop so Adjust stays in view (#123), on a phone as the dock's Type view.
+              The chosen preset's description sits under it. */}
+          <div role="radiogroup" aria-label="Image type" className="grid grid-cols-2 gap-2">
+            {PRESETS.map((preset) => {
+              const active = preset.id === p
+              return (
+                <button
+                  key={preset.id}
+                  role="radio"
+                  aria-checked={active}
+                  aria-describedby={active ? `${hintId}` : undefined}
+                  onClick={() => onPreset(preset.id)}
+                  className={`flex h-12 min-w-0 items-center gap-2 rounded-md px-3 text-left text-[14px] whitespace-nowrap transition-colors ${
+                    active ? 'border-2 border-ink bg-paper-sunk font-semibold text-ink' : 'border border-rule bg-paper font-medium text-ink hover:border-ink-faint'
+                  }`}
+                >
+                  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" className={`shrink-0 ${active ? 'text-ink' : 'text-ink-faint'}`}>
+                    <path d={PRESET_ICONS[preset.id]} />
+                  </svg>
+                  {preset.label}
+                </button>
+              )
+            })}
           </div>
-        )}
-      </Section>
+          <p id={hintId} className="field-hint mt-2">
+            {presetById(p).hint}.
+          </p>
+          {guessed && GUESSED[guessed] && (
+            <p className="field-hint mt-1" data-guessed={guessed}>
+              Picked for you: {GUESSED[guessed]}.
+            </p>
+          )}
+          {suggest && (
+            <div className="mt-3 flex items-center gap-3 rounded-md bg-paper-sunk px-3 py-2.5" {...(suggest === 'photo' ? { 'data-photo-hint': '' } : { 'data-drawing-hint': '' })}>
+              <p className="flex-1 text-[13px]">{suggest === 'photo' ? 'This looks like a photo. Poster usually suits photos better.' : 'This drawing has many colors. Illustration usually suits it better.'}</p>
+              <button className="btn shrink-0" onClick={() => onPreset(suggest)}>
+                {suggest === 'photo' ? 'Use Poster' : 'Use Illustration'}
+              </button>
+            </div>
+          )}
+        </Section>
+      )}
 
       {prep && <Prepare settings={settings} set={set} onChange={onChange} prep={prep} />}
 

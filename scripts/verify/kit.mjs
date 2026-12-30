@@ -102,6 +102,18 @@ export async function fileMenu(page) {
   if ((await button.count()) && (await button.getAttribute('aria-expanded')) === 'false') await button.click()
 }
 
+/**
+ * Pick a look by its preset's name, and wait for the re-trace. In the studio the Look step's tiles are the radios, and
+ * Centerline and Pixel art are behind More looks; picking the look in use does nothing, so nothing is waited for.
+ */
+export async function chooseLook(page, name) {
+  const radio = page.getByRole('radio', { name }).first()
+  const more = page.locator('[data-more-looks]')
+  if ((await page.getByRole('radio', { name }).count()) === 0 && (await more.count())) await more.click()
+  if ((await radio.getAttribute('aria-checked')) === 'true') return
+  await retrace(page, () => radio.click())
+}
+
 export async function retrace(page, action) {
   const main = page.locator('main')
   const before = Number(await main.getAttribute('data-traces'))
