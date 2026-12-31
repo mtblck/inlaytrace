@@ -43,7 +43,8 @@ function toKind(was: PrintOptions, kind: PrintKind): PrintOptions {
   return { ...was, kind, width: keep('width'), base: keep('base'), raise: keep('raise') }
 }
 
-type Built = { model: PrintModel | null; error: string | null }
+/** The preview's model, or why there is none; `bad` when the options it was made from had a size out of range. */
+type Built = { model: PrintModel | null; error: string | null; bad: boolean }
 
 export function PrintSection({ doc, edits, jobs }: Workspace & { doc: Doc }) {
   const { print: o, setPrint } = jobs
@@ -57,19 +58,21 @@ export function PrintSection({ doc, edits, jobs }: Workspace & { doc: Doc }) {
   const { kind: k, width, base, raise, height, tallest, noBackground } = useDeferredValue(o)
   const built = useMemo((): Built => {
     const shape: PrintOptions = { kind: k, width, base, raise, height, tallest, noBackground, format: '3mf' }
-    if (printProblem(shape)) return { model: null, error: null }
+    if (printProblem(shape)) return { model: null, error: null, bad: true }
     try {
-      return { model: printModel(doc, edits.inks, shape, false), error: null }
+      return { model: printModel(doc, edits.inks, shape, false), error: null, bad: false }
     } catch (error) {
-      return { model: null, error: error instanceof Error ? error.message : String(error) }
+      return { model: null, error: error instanceof Error ? error.message : String(error), bad: false }
     }
   }, [doc, edits.inks, k, width, base, raise, height, tallest, noBackground])
-  // While a size is being retyped (from 150 to 1 to 15), the last good preview stays, so the panel doesn't jump.
-  const [good, setGood] = useState<PrintModel | null>(built.model)
-  if (built.model && built.model !== good) setGood(built.model)
-  const model = problem ? good : built.model
+  // While a size is being retyped (from 150 to 1 to 15), the last good preview of this drawing and kind
+  // stays, so the panel doesn't jump; it also stands in while the preview catches up with the fields.
+  const [good, setGood] = useState<{ model: PrintModel; doc: Doc; kind: PrintKind } | null>(null)
+  if (built.model && built.model !== good?.model) setGood({ model: built.model, doc, kind: k })
+  const waiting = !!problem || built.bad
+  const model = built.model ?? (waiting && good?.doc === doc && good.kind === o.kind ? good.model : null)
   const preview = useMemo(() => (model?.parts.length ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(previewSvg(model))}` : null), [model])
-  const empty = !problem && !built.error && !built.model?.parts.length
+  const empty = !waiting && !built.error && !built.model?.parts.length
   const note = problem ?? built.error ?? (empty ? 'There’s nothing to print: every color is removed, or the shapes are too small at this width.' : '')
   const field = (key: SizeField, label: string, hint?: string) => {
     const [min, max] = PRINT_LIMITS[key]

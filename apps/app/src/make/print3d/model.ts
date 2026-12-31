@@ -136,7 +136,7 @@ export function printModel(doc: Doc, inks: InkEdits, o: PrintOptions, fine = tru
   const { shapes, colors, behind } = got
   const b = boundsOf(shapes)!
   const cell = cellFor(Math.max(b.x1 - b.x0, b.y1 - b.y0))
-  const pad = (o.kind === 'cutter' ? CUTTER.wall + CUTTER.lip : o.kind === 'keychain' ? KEYCHAIN.border + KEYCHAIN.ring * 2 + KEYCHAIN.overlap : 0) + cell * 3
+  const pad = (o.kind === 'cutter' ? CUTTER.wall + CUTTER.lip : o.kind === 'keychain' ? KEYCHAIN.border + KEYCHAIN.ring * 2 + 2 : 0) + cell * 3
   const g = rasterize(shapes, cell, pad)
   if (!g) return null
   const tol = fine ? Math.min(0.03, cell * 0.4) : cell * 0.5
@@ -149,6 +149,8 @@ export function printModel(doc: Doc, inks: InkEdits, o: PrintOptions, fine = tru
   if (o.kind === 'cutter') return model(cutterParts(at, o), 0)
   if (o.kind === 'keychain') {
     const clean = outlineOf(g, cell)
+    // Every piece under the outline's smallest: nothing big enough for a plate at this width.
+    if (!clean.includes(1)) return null
     // Art the outline left out (a speck far from the rest) would float with no plate under it.
     for (let i = 0; i < clean.length; i++) if (!clean[i]) g.ink[i] = -1
     const plate: Part = { name: 'Plate', color: behind ?? '#FFFFFF', polygons: polys(keychainField(clean, g.w, g.h, cell)), z0: 0, z1: o.base }

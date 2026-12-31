@@ -257,6 +257,11 @@ describe('3D print shapes', () => {
     expect(m.parts.map((p) => p.name)).toEqual(['Plate', 'Color #000000'])
   })
 
+  it('has nothing to print on a keychain whose pieces are all too small at its width', () => {
+    const dots = page(Array.from({ length: 8 }, (_, k) => ({ id: `d${k}`, d: square(5 + k * 25, 45, 10), fill: '#000000' })))
+    expect(printModel(dots, NO_INKS, opts({ kind: 'keychain', width: 10, base: 3, raise: 1.2 }))).toBeNull()
+  })
+
   it('fills from the exact rings when thinned ones cross', () => {
     const outer = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }]
     const hole = [{ x: 2, y: 2 }, { x: 2, y: 8 }, { x: 8, y: 8 }, { x: 8, y: 2 }]

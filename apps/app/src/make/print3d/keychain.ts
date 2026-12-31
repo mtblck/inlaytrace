@@ -18,8 +18,7 @@ export const KEYCHAIN = {
   /** The ring's outer radius and its hole's. */
   ring: 4.5,
   hole: 2.2,
-  /** How far the ring reaches into the plate, and how far its hole stays above it. */
-  overlap: 2,
+  /** How far the ring's hole stays above the plate. */
   clear: 0.4,
 }
 
@@ -74,10 +73,11 @@ export function ringAt(v: Float32Array, clean: Uint8Array, w: number, h: number,
     return out
   }
   const place = (mid: number) => {
-    // Where the ring meets the plate (its lowest point near the middle), and the highest the plate comes under the hole.
+    // The ring sits as low as its hole allows: just above the highest the plate comes under the hole. It fits
+    // when it then still reaches 1 mm into the plate where the plate is lowest near the middle.
     const meet = range(mid, 1, Math.max)
     const under = range(mid, KEYCHAIN.hole + 0.5, Math.min)
-    return { x: (mid + 0.5) * cell, y: Math.min(meet - KEYCHAIN.ring + KEYCHAIN.overlap, under - KEYCHAIN.hole - KEYCHAIN.clear), fits: meet - under <= KEYCHAIN.ring - KEYCHAIN.hole - KEYCHAIN.clear - 1 }
+    return { x: (mid + 0.5) * cell, y: under - KEYCHAIN.hole - KEYCHAIN.clear, fits: meet - under <= KEYCHAIN.ring - KEYCHAIN.hole - KEYCHAIN.clear - 1 }
   }
   const middle = place(Math.round((x0 + x1) / 2))
   if (middle.fits) return middle
