@@ -17,13 +17,35 @@ const SVG = 'http://www.w3.org/2000/svg'
 const DROP = new Set(['script', 'foreignobject', 'iframe', 'object', 'embed', 'handler', 'listener', 'audio', 'video', 'canvas', 'discard'])
 /** Animations, which can set any attribute: dropped when they aim at a link, a handler or a style. */
 const ANIMATIONS = new Set(['set', 'animate', 'animatetransform', 'animatemotion', 'animatecolor'])
-/** A reference this file may keep: to itself, or an image written into it. */
-const SAFE_URL = /^(#|data:image\/(png|jpe?g|gif|webp|avif|bmp);)/i
-/** url(...) and @import in CSS, so outside ones can go. */
-const CSS_URL = /url\(\s*(['"]?)(.*?)\1\s*\)/gi
-const CSS_IMPORT = /@import[^;]*;?/gi
+/** A reference this file may keep: to itself, or an image or font written into it. */
+const SAFE_URL = /^(#|data:(image\/(png|jpe?g|gif|webp|avif|bmp)|font\/[\w.+-]+|application\/(x-)?font-[\w.+-]+)[;,])/i
+/** url(...) in CSS, so outside ones can go. */
+const CSS_URL = /url\(\s*(['"]?)([\s\S]*?)\1\s*\)/gi
+/** What reaches out with no url(): an @import, or image-set() with plain strings. */
+const CSS_REACH = /@import|image-set\(/i
 
-const cleanCss = (css: string) => css.replace(CSS_IMPORT, '').replace(CSS_URL, (whole, _q, ref: string) => (SAFE_URL.test(ref.trim()) ? whole : 'none'))
+/** CSS as a browser reads it, in one pass: escapes (`u\72l(`) decoded, line continuations joined. */
+const decodeCss = (css: string) =>
+  css.replace(/\\(?:\r?\n|([0-9a-f]{1,6})\s?|([\s\S]))/gi, (_, hex?: string, ch?: string) =>
+    hex ? String.fromCodePoint(Math.min(parseInt(hex, 16), 0x10ffff) || 0xfffd) : (ch ?? ''),
+  )
+const reachesOut = (css: string) => CSS_REACH.test(css) || [...css.matchAll(CSS_URL)].some((m) => !SAFE_URL.test(m[2].trim()))
+const dropOutside = (css: string) => css.replace(CSS_URL, (whole, _q, ref: string) => (SAFE_URL.test(ref.trim()) ? whole : 'none'))
+
+/**
+ * CSS with nothing that loads from outside the file. Written as files are, it
+ * comes back as it was, less the outside url()s. One that still reaches out
+ * once decoded (escapes, image-set, @import) is only ever a trick: it comes
+ * back decoded, with no backslashes left to decode again, and cleaned.
+ */
+function cleanCss(css: string): string {
+  const plain = dropOutside(css)
+  if (!reachesOut(decodeCss(plain))) return plain
+  const flat = dropOutside(decodeCss(css).replace(/\\/g, ''))
+    .replace(/@import[^;]*;?/gi, '')
+    .replace(/(-webkit-)?image-set\(/gi, 'none(')
+  return reachesOut(flat) ? '' : flat
+}
 
 /** The SVG's text with everything that could run or reach out taken out; unreadable text comes back empty. */
 export function cleanSvg(text: string): string {
@@ -44,7 +66,7 @@ export function cleanSvg(text: string): string {
         continue
       }
       if (ANIMATIONS.has(name)) {
-        const target = (kid.getAttribute('attributeName') ?? '').toLowerCase()
+        const target = (kid.getAttribute('attributeName') ?? '').trim().toLowerCase()
         if (!target || /(^|:)href$|^on|^style$/.test(target)) {
           kid.remove()
           continue
