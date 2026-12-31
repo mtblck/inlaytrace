@@ -12,8 +12,10 @@ in the changelog. Add one with `npx changeset`, or write it by hand:
 Corners at junctions of three colors no longer drift by half a pixel.
 ```
 
-While the package is 0.x, `minor` means a breaking change and `patch` anything
-else. Changes to the app, the site or the docs don't need one. Write the text
+Pick the bump by the rules in
+[docs/package.md § Versions](../docs/package.md#versions): `major` for a
+breaking change, `minor` for a new option, preset or export or a change to the
+traced output, `patch` for a fix. Changes to the app, the site or the docs don't need one. Write the text
 for someone reading release notes: it goes into the changelog and the GitHub
 release as written (`changelog.mjs` here formats it).
 

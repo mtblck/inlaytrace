@@ -78,8 +78,8 @@ Keep `packages/inlay` free of DOM and app imports; it runs in Node and workers.
 The package versions with [Changesets](.changeset/README.md):
 
 1. A PR that changes what `inlaytrace` users get adds a changeset
-   (`npx changeset`): `patch` or, while the package is 0.x, `minor` for a
-   breaking change, plus a line for the changelog.
+   (`npx changeset`): `major`, `minor` or `patch` by the rules in
+   [docs/package.md § Versions](docs/package.md#versions), plus a line for the changelog.
 2. To release, a PR runs `npm run version-packages`, which bumps the version,
    writes `packages/inlay/CHANGELOG.md` from the changesets, copies it to
    the root [`CHANGELOG.md`](CHANGELOG.md) (the docs site's Changelog page is
