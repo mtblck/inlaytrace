@@ -380,6 +380,7 @@ describe('clean-up list', () => {
     expect(checkCleanup([{ kind: 'paint', tool: 'heal', size: 0.05, hardness: 1, points: [0.5, 0.5, 1] }])).toHaveLength(1)
     expect(checkCleanup([{ ...stroke, tool: 'despeckle' }])).toBeNull() // only the brush has a colour
     expect(checkCleanup([{ kind: 'mask', tool: 'keep', size: 0.05, hardness: 1, points: [0.5, 0.5, 1] }])).toEqual([{ kind: 'mask', tool: 'keep', size: 0.05, hardness: 1, points: [0.5, 0.5, 1] }])
+    for (const tool of ['detail', 'plain']) expect(checkCleanup([{ kind: 'mask', tool, size: 0.05, hardness: 1, points: [0.5, 0.5, 1] }])).toHaveLength(1)
     expect(checkCleanup([{ kind: 'mask', tool: 'brush', size: 0.05, hardness: 1, points: [0.5, 0.5, 1] }])).toBeNull()
     expect(checkCleanup([{ kind: 'paint', tool: 'keep', size: 0.05, hardness: 1, points: [0.5, 0.5, 1] }])).toBeNull()
     expect(checkCleanup('nope')).toBeNull()

@@ -110,6 +110,20 @@ describe('TraceClient', () => {
     expect(await optimize).toMatchObject({ type: 'optimized' })
   })
 
+  it('a trace stops a running Detail area, and a newer area the older one', async () => {
+    const c = new TraceClient()
+    const area = c.detail(px, 1, 1, options)
+    void trace(c)
+    expect(await area).toBeNull()
+    expect(kinds(made[0])).toEqual(['trace', 'cancel'])
+    made[0].reply({ type: 'cancelled', id: 1 })
+    made[0].reply({ type: 'error', id: 2, message: 'x' })
+    const older = c.detail(px, 1, 1, options)
+    void c.detail(px, 1, 1, options)
+    expect(await older).toBeNull()
+    expect(kinds(made[0]).slice(-2)).toEqual(['trace', 'cancel'])
+  })
+
   it('replaces a worker that hasn’t stopped within STOP_GRACE of starting the trace', async () => {
     vi.useFakeTimers()
     try {
