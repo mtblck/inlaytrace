@@ -82,7 +82,7 @@ export function cleanSvg(text: string): string {
       if (name.startsWith('on')) el.removeAttributeNode(attr)
       else if (name === 'href' || name === 'src') {
         if (!SAFE_URL.test(attr.value.trim())) el.removeAttributeNode(attr)
-      } else if (name === 'style' || /url\(/i.test(attr.value)) el.setAttribute(attr.name, cleanCss(attr.value))
+      } else if (name === 'style' || /url\(|\\/i.test(attr.value)) el.setAttribute(attr.name, cleanCss(attr.value))
     }
     if (el.localName === 'style') el.textContent = cleanCss(el.textContent ?? '')
   }

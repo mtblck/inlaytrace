@@ -52,11 +52,13 @@ describe('cleanSvg', () => {
       String.raw`<style>svg{background:url(http://evil.example/5;x)}</style>`,
       `<style>svg{background:image-set("http://evil.example/6" 1x)}</style>`,
       String.raw`<rect width="9" height="9" style="background-image:\75rl(http://evil.example/7)"/>`,
+      String.raw`<rect width="9" height="9" fill="u\72l(http://evil.example/8#a)" filter="\75rl(http://evil.example/9#f)"/>`,
+      String.raw`<rect width="9" height="9"><animate attributeName="fill" to="u\72l(http://evil.example/10#a)"/></rect>`,
     ]
     for (const t of tricks) {
       const out = cleanSvg(`<svg xmlns="http://www.w3.org/2000/svg">${t}<rect width="5" height="5"/></svg>`)
       const doc = new DOMParser().parseFromString(out, 'image/svg+xml')
-      const css = [...doc.querySelectorAll('style')].map((s) => s.textContent).join('') + [...doc.querySelectorAll('[style]')].map((e) => e.getAttribute('style')).join('')
+      const css = [...doc.querySelectorAll('style')].map((s) => s.textContent).join('') + [...doc.querySelectorAll('*')].flatMap((e) => [...e.attributes].map((a) => a.value)).join(' ')
       const decoded = css.replace(/\\(?:\n|([0-9a-f]{1,6})\s?|(.))/gi, (_, h, c) => (h ? String.fromCodePoint(parseInt(h, 16)) : (c ?? '')))
       expect(decoded, t).not.toMatch(/url\(\s*['"]?http|@import|image-set/i)
       expect(doc.querySelectorAll('rect').length).toBeGreaterThan(0)
