@@ -93,6 +93,7 @@ the fitting the Inlay app uses for it:
 | `centerline` | Single strokes down the ink's middle, for plotters and engraving |
 | `poster` | Photos flattened into color bands |
 | `pixel` | Pixel art: exact colors, every pixel edge kept |
+| `lowpoly` | Flat triangles, smaller where the image has detail |
 
 Any [option](options.md) overrides the preset's default:
 

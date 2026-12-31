@@ -135,12 +135,12 @@ trace returns, and nothing else in the package keeps state.
 
 ```ts
 const presets: Record<PresetName, PresetDefaults>
-type PresetName = 'logo' | 'illustration' | 'outline' | 'lineart' | 'centerline' | 'poster' | 'pixel'
+type PresetName = 'logo' | 'illustration' | 'outline' | 'lineart' | 'centerline' | 'poster' | 'pixel' | 'lowpoly'
 ```
 
 Each preset's defaults (`colors`, `speckle`, `tolerance`, `cornerAngle`,
-`exactShapes`, `shapes`, `strokes`, `gradients`, `closeGaps`, `threshold`) and its
-`kind`: `'color'`, `'ink'` or `'centerline'`. `shapes` is `'cutout'` or
+`exactShapes`, `shapes`, `strokes`, `gradients`, `closeGaps`, `threshold`, `triangles`) and its
+`kind`: `'color'`, `'ink'`, `'centerline'` or `'lowpoly'`. New presets, and new kinds with them, come in minor versions, so treat both as open sets. `shapes` is `'cutout'` or
 `'layers'` (Poster), and left out where it does nothing (Pixel art, the ink
 presets). Read-only; to change one, pass the option to `trace`. Before 0.17
 `shapes` here was what `exactShapes` is; `layers`, its other name, went in 0.18.
@@ -676,21 +676,10 @@ spiral from the middle, `spacing` between turns, that wiggles wider where the
 photo is darker and lifts where it is white. `line` draws one unbroken line
 through points spread by the photo's darkness (its tones stretched and
 squared, so the shadows crowd), in nearest-neighbor order untangled by 2-opt;
-`MAX_LINE_POINTS` (12,000) caps the points. Darkness under `floor` (default
+At most 12,000 points. Darkness under `floor` (default
 0.04) draws nothing. A spiral has at most 120 turns and hatching 250 rows from
-the middle out: a `spacing` smaller than that allows is raised to fit.
-
-#### `lowPoly(rgba, width, height, options?)`
-
-```ts
-type LowPolyOptions = { triangles?: number; colors?: number; palette?: string[] }
-function lowPoly(rgba: ArrayLike<number>, width: number, height: number, options?: LowPolyOptions): InlayResult
-```
-
-What `trace(image, { preset: 'lowpoly' })` draws: about `triangles` flat
-triangles (default 2000), each the average of the pixels it covers, snapped to
-`colors` colors clustered as Poster picks them (default 32) or to your own
-`palette`. One path per color.
+the middle out: a `spacing` smaller than that allows is raised to fit, and
+`plotSpacing(width, height, style, spacing)` gives the spacing `plot` will use.
 
 #### `tumblerWrap({ top, bottom, height })`
 

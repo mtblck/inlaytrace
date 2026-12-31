@@ -9,7 +9,7 @@
  * always give the same triangles.
  */
 import type { InlayResult, InlayPath } from './inlay'
-import { oklab, quantizePalette, type Rgb } from './palette'
+import { hexToRgb, oklab, quantizePalette } from './palette'
 import type { Pt } from './path'
 import { delaunay, spreadPoints } from './stipple'
 
@@ -34,7 +34,7 @@ export function lowPoly(px: ArrayLike<number>, width: number, height: number, o:
   const pts = points(px, w, h, total)
   const tris = delaunay(pts)
   const palette = o.palette?.length ? o.palette : quantizePalette(px, Math.max(1, Math.round(o.colors ?? 32)))
-  const labs = palette.map((hex) => oklab(rgbOf(hex)))
+  const labs = palette.map((hex) => oklab(hexToRgb(hex)))
   const parts = new Map<string, string[]>()
   for (const [a, b, c] of tris) {
     const A = pts[a]!
@@ -193,7 +193,3 @@ function triangle(A: Pt, B: Pt, C: Pt, w: number, h: number): string {
 }
 
 const num = (v: number) => String(Math.round(v * 100) / 100)
-const rgbOf = (hex: string): Rgb => {
-  const n = parseInt(hex.slice(1), 16)
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
-}

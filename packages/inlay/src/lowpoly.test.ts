@@ -25,6 +25,17 @@ describe('lowpoly preset', () => {
     expect(r.paths.length).toBeLessThanOrEqual(4)
     expect(r.paths.some((p) => p.fill.startsWith('#') && parseInt(p.fill.slice(5), 16) > 150)).toBe(true)
   })
+  it('keeps close to the count asked across the slider, on a large image too', () => {
+    let last = 0
+    for (const n of [200, 300, 400, 1000, 4000]) {
+      const r = trace(halves(1200, 800), { preset: 'lowpoly', triangles: n, colors: 4 })
+      const got = r.paths.reduce((s, p) => s + count(p.d), 0)
+      expect(got, String(n)).toBeGreaterThan(n * 0.8)
+      expect(got, String(n)).toBeLessThan(n * 1.2)
+      expect(got).toBeGreaterThan(last)
+      last = got
+    }
+  })
   it('fills with your own palette when given one', () => {
     const r = trace(halves(60, 40), { preset: 'lowpoly', triangles: 200, palette: ['#ff0000', '#0000ff'] })
     expect(new Set(r.paths.map((p) => p.fill))).toEqual(new Set(['#ff0000', '#0000ff']))

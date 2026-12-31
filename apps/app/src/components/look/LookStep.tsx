@@ -13,7 +13,8 @@ import { GUESSED, lookOf, LOOKS, MORE_LOOKS, presetNameOf, type Look } from '../
 import { guessWith } from '../../lib/sample'
 import { useLookPreviews } from '../../state/useLookPreviews'
 import { Slider } from '../controls/fields'
-import { smoothingLabel, TrianglesSlider } from '../Controls'
+import { smoothingLabel } from '../Controls'
+import { TrianglesSlider } from '../controls/TrianglesSlider'
 import { useSvgUrl } from '../../state/useSvgUrl'
 import type { Workspace } from '../../state/useWorkspace'
 

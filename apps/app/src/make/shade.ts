@@ -5,7 +5,7 @@
  * Cricut's Draw) reads it. The work is the package's (inlaytrace/experimental:
  * plot); here are the sizes and the file.
  */
-import { plot } from 'inlaytrace/experimental'
+import { plot, plotSpacing } from 'inlaytrace/experimental'
 import { pixelsAt, clampNum } from './engrave'
 import type { ShadeOptions, ShadeStyle } from './options'
 
@@ -33,6 +33,16 @@ export function shadeGrid(o: Pick<ShadeOptions, 'width' | 'spacing' | 'pen'>, w:
   const pxPerMm = pw / mmW
   return { mmW, mmH, pw, ph, pxPerMm, spacing: spacing * pxPerMm, pen: clampNum(o.pen, 0.05, 5) * pxPerMm }
 }
+
+/** The grid scaled by `f` (under 1) for a preview: the same drawing, since `plot` scales with the pixels. */
+export const scaledGrid = (g: ReturnType<typeof shadeGrid>, f: number) => {
+  const pw = Math.max(1, Math.round(g.pw * f))
+  const k = pw / g.pw
+  return { ...g, pw, ph: Math.max(1, Math.round(g.ph * k)), pxPerMm: g.pxPerMm * k, spacing: g.spacing * k, pen: g.pen * k }
+}
+
+/** The spacing the file is drawn at, in mm: the one asked for, unless that is finer than a spiral's 120 turns or 250 rows of hatching allow at this size. */
+export const drawnSpacing = (o: ShadeOptions, g: ReturnType<typeof shadeGrid>) => plotSpacing(g.pw, g.ph, o.style, g.spacing) / g.pxPerMm
 
 /** The package's options for these, at the grid's pixels. */
 export const plotOptions = (o: ShadeOptions, g: ReturnType<typeof shadeGrid>) => ({ style: o.style, brightness: o.brightness, contrast: o.contrast, spacing: g.spacing, pen: g.pen })

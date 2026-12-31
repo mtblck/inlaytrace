@@ -8,7 +8,7 @@ import { zipSync, strToU8 } from 'fflate'
 import { loadSource, pixelsOf } from '../lib/image'
 import type { TraceClient } from './client'
 import { inLanes } from './pool'
-import { maxTraceEdge, toTraceOptions, type Settings } from './presets'
+import { finerFor, maxTraceEdge, toTraceOptions, type Settings } from './presets'
 
 /** The name an image's SVG gets in the zip: its own, with -2, -3… for repeats. */
 export function zipName(file: string, index: number, used: Set<string>) {
@@ -48,7 +48,7 @@ export async function runBatch(files: File[], settings: Settings, clients: Trace
         const source = await loadSource(file, file.name)
         let pixels
         try {
-          pixels = pixelsOf(source, maxTraceEdge(settings.preset), settings.preset !== 'pixel', settings.fineDetail)
+          pixels = pixelsOf(source, maxTraceEdge(settings.preset), settings.preset !== 'pixel', finerFor(settings))
         } finally {
           source.bitmap.close()
           URL.revokeObjectURL(source.url)

@@ -7,7 +7,7 @@ import { useId } from 'react'
 import { Slider } from '../controls/fields'
 import { Row } from '../Rows'
 import { clampNum } from '../../make/engrave'
-import { SHADE_STYLES, type ShadeOptions } from '../../make/shade'
+import { drawnSpacing, shadeGrid, SHADE_STYLES, type ShadeOptions } from '../../make/shade'
 import type { Workspace } from '../../state/useWorkspace'
 
 const select = 'min-w-0 flex-1 rounded-md border border-rule bg-paper px-1.5 py-1 text-[13px]'
@@ -20,6 +20,9 @@ export function ShadeSection({ source, jobs }: Workspace) {
   const style = SHADE_STYLES.find((s) => s.id === o.style) ?? SHADE_STYLES[0]
   const photo = source && !source.svg ? source : null
   const mmH = photo ? (clampNum(o.width, 10, 2000) * photo.bitmap.height) / photo.bitmap.width : 0
+  // The spacing the file gets: a spiral has at most 120 turns and hatching 250 rows from the middle out.
+  const drawn = photo ? drawnSpacing(o, shadeGrid(o, photo.bitmap.width, photo.bitmap.height)) : 0
+  const raised = drawn > clampNum(o.spacing, 0.2, 20) * 1.01
   /** A typed number shown as typed; an emptied field stays empty. */
   const shown = (v: number) => (Number.isFinite(v) ? v : '')
   const field = (id: string, label: string, key: 'width' | 'spacing' | 'pen', lo: number, hi: number, step: number, after: string) => (
@@ -56,6 +59,11 @@ export function ShadeSection({ source, jobs }: Workspace) {
         <Slider label="Contrast" value={o.contrast} min={-0.5} max={0.8} step={0.01} format={signed} hint="More contrast keeps faces and edges clear." onChange={(v) => set({ contrast: v })} />
         {field(ids.width, 'Width', 'width', 10, 2000, 1, `mm (10 to 2,000)${photo ? `, ${Math.round(mmH)} mm tall` : ''}`)}
         {field(ids.spacing, 'Spacing', 'spacing', 0.2, 20, 0.1, o.style === 'spiral' ? 'mm between turns' : o.style === 'line' ? 'mm between the line’s closest passes' : 'mm between lines')}
+        {raised && (
+          <p className="field-hint" data-spacing-raised="">
+            {o.style === 'spiral' ? 'A spiral has at most 120 turns' : 'Crosshatching has at most 250 rows from the middle out'}, so at this width the lines are {Math.round(drawn * 100) / 100} mm apart.
+          </p>
+        )}
         {field(ids.pen, 'Pen', 'pen', 0.05, 5, 0.05, 'mm, your pen’s line width')}
       </div>
     </Row>

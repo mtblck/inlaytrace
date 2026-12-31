@@ -5,7 +5,7 @@
  */
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { runTrace } from './run'
-import { PRESETS, canOwnColors, gradientsOn, ownPaletteOf, settingsFor, smoothingOn, toTraceOptions, type TraceOptions } from './presets'
+import { PRESETS, canOwnColors, gradientsOn, ownPaletteOf, settingsFor, smoothingOn, toTraceOptions, type TraceOptions, finerFor } from './presets'
 import { parseTrace } from '../lib/svg'
 import { inksOf } from '../lib/doc'
 import { checkSettings } from '../lib/session'
@@ -341,6 +341,10 @@ describe('the package API, as the browser sees it (#163)', () => {
 })
 
 describe('Low-poly', () => {
+  it('leaves a 2× carried over from another look off', () => {
+    expect(finerFor({ ...settingsFor('lowpoly'), fineDetail: true })).toBe(false)
+    expect(finerFor({ ...settingsFor('illustration'), fineDetail: true })).toBe(true)
+  })
   it('passes only its own options: colors, triangles, grays and your own colors', () => {
     expect(toTraceOptions(settingsFor('lowpoly'))).toEqual({ preset: 'lowpoly', colors: 32, triangles: 2000 })
     expect(toTraceOptions({ ...settingsFor('lowpoly'), triangles: 500, ownColors: ['#ff0000', '#ffffff'], useOwnColors: true })).toEqual({ preset: 'lowpoly', colors: 32, triangles: 500, palette: ['#ff0000', '#ffffff'] })

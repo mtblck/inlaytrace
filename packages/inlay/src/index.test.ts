@@ -22,7 +22,7 @@ describe('the public API', () => {
     expect(Object.keys(inlay).sort()).toEqual(['centerline', 'clearCaches', 'exactPalette', 'guessPreset', 'oklab', 'peakPalette', 'presets', 'quantizePalette', 'sticker', 'stickerSvg', 'toSvg', 'trace', 'traceAsync', 'traceInlay', 'traceWarnings'].sort())
   })
   it('exports the building blocks from inlaytrace/experimental, and only there', () => {
-    const blocks = ['MATERIALS', 'MAX_LINE_POINTS', 'backgroundsOf', 'bitmapToRgba', 'boostLines', 'deblur', 'detectSymmetry', 'detectSymmetryAsync', 'dither', 'edgeBlur', 'engraveGray', 'fitChain', 'halftone', 'inColor', 'isFlat', 'isPhotograph', 'looksInky', 'looksLikePhoto', 'lowPoly', 'mapPoints', 'materialTexture', 'noiseLevel', 'parsePath', 'plot', 'pointAt', 'serializePath', 'shadeLevel', 'smoothShading', 'tumblerWrap']
+    const blocks = ['MATERIALS', 'backgroundsOf', 'bitmapToRgba', 'boostLines', 'deblur', 'detectSymmetry', 'detectSymmetryAsync', 'dither', 'edgeBlur', 'engraveGray', 'fitChain', 'halftone', 'inColor', 'isFlat', 'isPhotograph', 'looksInky', 'looksLikePhoto', 'mapPoints', 'materialTexture', 'noiseLevel', 'parsePath', 'plot', 'plotSpacing', 'pointAt', 'serializePath', 'shadeLevel', 'smoothShading', 'tumblerWrap']
     expect(Object.keys(experimental).sort()).toEqual(blocks)
     for (const name of blocks) expect(inlay).not.toHaveProperty(name)
   })

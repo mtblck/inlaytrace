@@ -20,7 +20,7 @@ const PANELS = new Set(['sticker', 'laser', 'engrave', 'shading', 'tumbler'])
 let lastCard: string | null = null
 
 export function MakeStep(w: Workspace) {
-  const { card, chooseCard, doc, setExportOpen, cutOverlaps, openRow, wide } = w
+  const { card, chooseCard, doc, setExportOpen, cutOverlaps, openRow, wide, settings } = w
   // A card with options of its own opens them once it is the card (a cancelled re-trace leaves it unpicked):
   // only on a change of card, kept across visits to Make, so a row folded by hand stays folded.
   const open = useRef(openRow)
@@ -56,6 +56,11 @@ export function MakeStep(w: Workspace) {
         <p id="make-blurb" className="field-hint mt-2" aria-live="polite" data-make-blurb="">
           {card.blurb} <span className="text-ink">{card.download.label} is {wide ? 'in the header' : 'above the panel'}.</span>
         </p>
+        {card.id === 'laser' && settings.preset === 'lowpoly' && (
+          <p className="field-hint mt-2 text-accent" data-cut-overlaps="">
+            Low-poly’s triangles overlap a hair so no seams show, so the laser would cut each edge between two colors twice. For a cut file, pick another look.
+          </p>
+        )}
         {card.id === 'laser' && cutOverlaps && (
           <p className="field-hint mt-2 text-accent" data-cut-overlaps="">
             {CUT_OVERLAPS}

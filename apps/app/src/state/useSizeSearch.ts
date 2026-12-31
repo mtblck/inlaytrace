@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { SizeRun } from '../components/controls/TargetSize'
 import { TracePool } from '../engine/pool'
-import { maxTraceEdge, type Settings } from '../engine/presets'
+import { finerFor, maxTraceEdge, type Settings } from '../engine/presets'
 import type { Candidate } from '../engine/targetSize'
 import { paintOut, type TextRun } from '../engine/text/match'
 import { pixelsOf, type Source } from '../lib/image'
@@ -22,7 +22,7 @@ export function useSizeSearch() {
 
   /** Search from `from` for settings that fit `source`'s SVG under `kb`. `text` is set as type rather than traced. */
   const find = async (kb: number, from: Settings, source: Source, text: TextRun[]) => {
-    const { rgba, width, height, upscale: scale } = pixelsOf(source, maxTraceEdge(from.preset), from.preset !== 'pixel', from.fineDetail)
+    const { rgba, width, height, upscale: scale } = pixelsOf(source, maxTraceEdge(from.preset), from.preset !== 'pixel', finerFor(from))
     // Recognized text is the same whatever the settings: it's painted out of what
     // the search traces, and its markup counts against the target.
     if (text.length) paintOut(rgba, width, height, text, width / source.bitmap.width)

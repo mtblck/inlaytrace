@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { PRESETS, isFaceted, canGrayscale, canOwnColors, closesGaps, ownPaletteOf, gradientsOn, hasExactShapes, hasGradients, isInk, presetById, shadesItself, toleranceFor, type PresetId, type Settings } from '../engine/presets'
 import { GUESSED } from '../lib/guide'
 import { Section, Slider } from './controls/fields'
+import { TrianglesSlider } from './controls/TrianglesSlider'
 import { OwnColors } from './controls/OwnColors'
 import { Prepare, type PrepInfo } from './controls/Prepare'
 import { TargetSize, type SizeProps } from './controls/TargetSize'
@@ -326,7 +327,7 @@ export function Controls({ settings, onChange, onPreset, suggest, guessed, shade
         </div>
       </Section>
 
-      {size.onFindSize && <TargetSize {...size} onFindSize={size.onFindSize} />}
+      {size.onFindSize && <TargetSize {...size} faceted={isFaceted(p)} onFindSize={size.onFindSize} />}
     </>
   )
 }
@@ -338,11 +339,6 @@ export function adjustSummary(s: Settings): string {
   if (isFaceted(s.preset)) return [colors, `about ${s.triangles.toLocaleString('en-US')} triangles`].join(' · ')
   return [colors, s.speckle ? `specks ${s.speckle} px` : 'no speck filter', s.preset !== 'pixel' && smoothingLabel(s.smoothing)].filter(Boolean).join(' · ')
 }
-
-/** Low-poly's one slider of its own, in Adjust and in the Look step's Fine-tune. */
-export const TrianglesSlider = ({ value, onChange }: { value: number; onChange: (v: number) => void }) => (
-  <Slider label="Triangles" value={value} min={200} max={10000} step={100} onChange={onChange} format={(v) => `about ${v.toLocaleString('en-US')}`} hint="More triangles follow the picture more closely; fewer look bolder and make a smaller file." />
-)
 
 /** Smoothing shows the fitting tolerance it sets: Inlay always fits within one (±0.25 px at the bottom of the scale). */
 export const smoothingLabel = (v: number) => `±${toleranceFor(v).toFixed(2)} px`

@@ -45,16 +45,23 @@ export const MAX_TURNS = 120
 /** At most this many points on a one-line drawing, so the untangling stays within a second or two. */
 export const MAX_LINE_POINTS = 12_000
 
+/**
+ * The spacing `plot` draws at, in px, for an image `w` × `h`: the one asked for (default 6), raised where needed to
+ * at most MAX_TURNS turns of a spiral (its points grow with the square of that) or 250 rows of hatching from the middle out.
+ */
+export function plotSpacing(w: number, h: number, style: PlotStyle = 'hatch', spacing?: number): number {
+  return Math.max(1, Math.hypot(w, h) / 2 / (style === 'spiral' ? MAX_TURNS : style === 'hatch' ? 250 : Infinity), finite(spacing, 6))
+}
+
 /** A photo as pen strokes: one path, each stroke a run of straight steps. */
 export function plot(image: ImageLike, o: PlotOptions = {}): InlayResult {
   const { width: w, height: h } = image
   const style = o.style ?? 'hatch'
-  // At most MAX_TURNS turns of the spiral (its points grow with the square of that) or 250 rows of hatching from the middle out.
-  const spacing = Math.max(1, Math.hypot(w, h) / 2 / (style === 'spiral' ? MAX_TURNS : 250), finite(o.spacing, 6))
+  const spacing = plotSpacing(w, h, style, o.spacing)
   const dark = engraveGray(image, o)
   const floor = finite(o.floor, 0.04)
   const at = sampler(dark, w, h, spacing)
-  const runs = style === 'spiral' ? spiral(at, w, h, spacing, floor) : style === 'line' ? oneLine(dark, w, h, spacing, floor) : hatch(at, w, h, spacing, finite(o.angle, 45), Math.round(clamp(finite(o.layers, 4), 1, 4)))
+  const runs = style === 'spiral' ? spiral(at, w, h, spacing, floor) : style === 'line' ? oneLine(dark, w, h, spacing, floor) : hatch(at, w, h, spacing, finite(o.angle, 45), Math.round(clamp(finite(o.layers, 4), 1, 4)), floor)
   const d = runs
     .filter((r) => r.length > 1)
     .map((r) => `M${r.map((p) => `${num(p.x)} ${num(p.y)}`).join('L')}`)
@@ -85,13 +92,15 @@ const STEPS: Record<number, number[]> = { 1: [0.5], 2: [0.3, 0.65], 3: [0.22, 0.
 /** Each layer's turn from the first: across it, then the two diagonals between. */
 const TURNS = [0, 90, 45, -45]
 
-function hatch(at: (x: number, y: number) => number, w: number, h: number, spacing: number, angle: number, layers: number): Pt[][] {
+function hatch(at: (x: number, y: number) => number, w: number, h: number, spacing: number, angle: number, layers: number, floor: number): Pt[][] {
   const out: Pt[][] = []
   const cx = w / 2
   const cy = h / 2
   const reach = Math.hypot(w, h) / 2 + spacing
   const step = spacing / 3
-  STEPS[layers]!.forEach((from, k) => {
+  STEPS[layers]!.forEach((start, k) => {
+    // No layer starts below `floor`, so pale areas stay clean.
+    const from = Math.max(start, floor)
     const a = ((angle + TURNS[k]!) * Math.PI) / 180
     const cos = Math.cos(a)
     const sin = Math.sin(a)
@@ -146,7 +155,8 @@ function spiral(at: (x: number, y: number) => number, w: number, h: number, spac
     if (d < floor) flush()
     else {
       const amp = (spacing / 2) * 0.9 * Math.min(1, d) * Math.sin((2 * Math.PI * walked) / wave)
-      run.push({ x: x + amp * Math.cos(theta), y: y + amp * Math.sin(theta) })
+      // Held inside the image, so a wiggle at the edge doesn't run past the paper.
+      run.push({ x: clamp(x + amp * Math.cos(theta), 0, w), y: clamp(y + amp * Math.sin(theta), 0, h) })
     }
     // Steps of the same length along the spiral: dθ = ds / r, slower near the middle.
     theta += ds / Math.max(r, spacing)

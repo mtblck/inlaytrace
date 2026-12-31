@@ -194,8 +194,6 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   checkNumbers(options)
   const o = { ...p, ...defined(options), ...settled(p, options) }
   if (p.kind !== 'ink' && p.kind !== 'centerline') Object.assign(o, checkColors(o))
-  // Low-poly (lowpoly.ts), in greys as the color presets do it when asked.
-  if (p.kind === 'lowpoly') return lowPoly(o.grayscale && !o.palette?.length ? toGray(image.data) : image.data, width, height, o)
   const fit = { speckle: o.speckle ?? 0, tolerance: o.tolerance ?? 1, cornerAngle: o.cornerAngle ?? 45, ...(o.smoothing !== undefined ? { smoothing: o.smoothing } : {}) }
   const scale = o.scale ?? 1
   // The caches below are keyed by hashes of the pixels, each taken once a trace and only if wanted: the deblurred
@@ -209,6 +207,8 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   const source = () => `${width}x${height}:${hash(image.data)}`
   // What is kept for another image goes as soon as this one is traced (#370): each is a full copy of the pixels.
   if (lastSmoothed.length || lastDeblurred) forget(source())
+  // Low-poly (lowpoly.ts), in greys as the color presets do it when asked.
+  if (p.kind === 'lowpoly') return lowPoly(o.grayscale && !o.palette?.length ? toGray(image.data) : image.data, width, height, o)
   let px: ArrayLike<number> = image.data
   if (p.kind !== 'color') {
     // Ink is always the dark side: for light ink on dark, flip a copy first.

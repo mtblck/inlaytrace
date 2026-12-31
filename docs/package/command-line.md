@@ -170,7 +170,7 @@ install it.
 | Flag | What it does |
 | --- | --- |
 | `-o`, `--output <path>` | The SVG file for one image; the folder for several. |
-| `-p`, `--preset <name>` | `auto`, `logo` (default), `illustration`, `outline`, `lineart`, `centerline`, `poster` or `pixel`. |
+| `-p`, `--preset <name>` | `auto`, `logo` (default), `illustration`, `outline`, `lineart`, `centerline`, `poster`, `pixel` or `lowpoly`. |
 | `-c`, `--colors <n>` | At most this many colors. |
 | `--palette <list>` | Your own colors, comma-separated: `'#111111,#e63946'`. |
 | `--merge <list>` | Fold traced colors into others, comma-separated: `'#e9a13b=#d9542b'`. |

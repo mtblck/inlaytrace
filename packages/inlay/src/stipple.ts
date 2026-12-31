@@ -8,20 +8,38 @@ import type { Pt } from './path'
 
 /**
  * About `count` points, more where `weight` is higher, spread evenly by
- * error diffusion (Floyd–Steinberg on the density, serpentine): each pixel's
+ * error diffusion (Floyd–Steinberg on the density, serpentine): each cell's
  * share of `count` adds up until it passes one half, and the rest moves on to
  * its neighbours, so points keep their distance without a random throw.
- * A pixel holds one point at most, so a share over one is cut to one.
+ * Thin densities leak their error off the edges before any cell fills, so the
+ * weights are first summed into cells big enough to hold a fifth of a point
+ * each on average, and the scale is then searched both ways for the count.
+ * A cell holds one point at most, at its middle.
  */
 export function spreadPoints(weight: Float32Array, w: number, h: number, count: number): Pt[] {
   let sum = 0
   for (let i = 0; i < weight.length; i++) sum += Math.max(0, weight[i]!)
   if (!(sum > 0) || count < 1) return []
-  // Thin densities lose some of their error off the edges, so the count comes out short: asked again, scaled up, twice at most.
+  const c = Math.max(1, Math.floor(Math.sqrt((w * h * 0.2) / count)))
+  const cw = Math.ceil(w / c)
+  const ch = Math.ceil(h / c)
+  const cells = new Float32Array(cw * ch)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) cells[Math.floor(y / c) * cw + Math.floor(x / c)]! += Math.max(0, weight[y * w + x]!)
+  // The cells' points, at their middles in the image's pixels.
+  const at = (k: number) => diffuse(cells, cw, ch, k).map((p) => ({ x: Math.min(w, (p.x - 0.5) * c + c / 2), y: Math.min(h, (p.y - 0.5) * c + c / 2) }))
   let k = count / sum
-  let out = diffuse(weight, w, h, k)
-  for (let tries = 0; tries < 2 && out.length < count * 0.95 && out.length > 0; tries++) out = diffuse(weight, w, h, (k *= count / out.length))
-  return out
+  let best = at(k)
+  // Bisected on the scale's logarithm: a few tries bring the count within a few percent.
+  let lo = 0
+  let hi = 0
+  for (let tries = 0; tries < 8 && Math.abs(best.length - count) > count * 0.03; tries++) {
+    if (best.length < count) lo = k
+    else hi = k
+    k = hi ? (lo ? Math.sqrt(lo * hi) : hi / 2) : k * 2
+    const next = at(k)
+    if (Math.abs(next.length - count) < Math.abs(best.length - count)) best = next
+  }
+  return best
 }
 
 function diffuse(weight: Float32Array, w: number, h: number, k: number): Pt[] {
@@ -51,6 +69,9 @@ function diffuse(weight: Float32Array, w: number, h: number, k: number): Pt[] {
 
 /**
  * The Delaunay triangles of `pts` (Bowyer–Watson), as index triples, counter-clockwise on screen.
+ * Give the hull's corners among the points (low-poly gives the image's corners and sides): the
+ * triangle the points start inside is large but finite, so a few thin triangles at a hull of
+ * scattered points can be missing.
  * The points are added left to right, so a triangle whose circle ends left of the next point is
  * done and left out of the search: about n·√n tests, not n². Repeated points are skipped.
  */

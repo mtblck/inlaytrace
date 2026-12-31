@@ -166,6 +166,10 @@ export const canGrayscale = (id: PresetId) => id === 'photo' || id === 'illustra
 
 /** Low-poly draws triangles, not traced outlines: a Triangles slider in place of Ignore specks, Smoothing and Corners. */
 export const isFaceted = (id: PresetId) => id === 'lowpoly'
+/** Trace at 2×, where the look gains from it: Low-poly's triangles don't, so a 2× carried over from another look is left off. */
+export const finerFor = (s: Pick<Settings, 'fineDetail' | 'preset'>) => s.fineDetail && !isFaceted(s.preset)
+/** The Triangles slider's ends, which a restored session is held to as well. */
+export const TRIANGLES = { min: 200, max: 10_000 } as const
 
 /** Merging colours: the flat-art presets, whose palettes are real colours (Poster's are cluster averages). */
 export const canMerge = (id: PresetId) => id === 'logo' || id === 'illustration' || id === 'outline' || id === 'pixel'
