@@ -1,13 +1,12 @@
 /**
- * The tools that work out new outlines with paper.js: Unite and its kin, the
- * Eraser, the Knife, Fill and Mirror; with the Pen and Shape tools, which
+ * The tools that work out new outlines with paper.js (Unite and its kin are
+ * commands, state/editing/useCommands): the Eraser, the Knife, Fill and Mirror; with the Pen and Shape tools, which
  * share Fill's color. paper.js loads the first time one is used, so each works
  * on the drawing as it is after that wait, and says so when it fails.
  */
 import { useMemo, useRef, useState } from 'react'
 import { inksOf, newId, shownFill, type Doc, type Edits } from '../../lib/doc'
 import { mirrorDoc, type Axis } from '../../lib/mirror'
-import { booleanOp, type BooleanOp } from '../../lib/boolean'
 import { bucketFill } from '../../lib/bucket'
 import { addShape, SHAPE_DEFAULT, type ShapeSettings } from '../../lib/draw'
 import { eraseDoc, knifeDoc } from '../../lib/cut'
@@ -32,30 +31,6 @@ type Input = {
 
 export function usePaperTools({ doc, edits, inks, axis, setTool, onEdit, selection, editDoc }: Input) {
   const { lockedSet, drawn, selectableIds, docRef, selectedIds, setSelectedIds, setSelectedNodes } = selection
-  /** Unite, Subtract, Intersect or Divide the selection (#207); resolves to why it couldn't, or null. */
-  const combining = useRef(false)
-  const combineSelection = async (op: BooleanOp): Promise<string | null> => {
-    const ids = selectedIds
-    if (combining.current || ids.length < 2) return null
-    combining.current = true
-    try {
-      const paper = await loadPaper()
-      // The drawing as it is now, after the wait for paper.js: edits made meanwhile are kept.
-      const current = docRef.current
-      if (!current) return null
-      const r = booleanOp(paper, current, ids, op)
-      if ('error' in r) return r.error
-      editDoc(() => r.doc)
-      setSelectedIds(r.selected)
-      setSelectedNodes([])
-      return null
-    } catch (error) {
-      return `That didn’t work: ${error instanceof Error ? error.message : String(error)}. Your drawing is unchanged.`
-    } finally {
-      combining.current = false
-    }
-  }
-
   // ---- Fill tool (#193) -----------------------------------------------------------
   const [fillColour, setFillColour] = useState('#f2c14e')
   // ---- Pen and Shape tools (#210): they draw in the Fill tool's colour --------------
@@ -168,7 +143,6 @@ export function usePaperTools({ doc, edits, inks, axis, setTool, onEdit, selecti
   }
 
   return {
-    combineSelection,
     onDrawn,
     onErase,
     onKnife,

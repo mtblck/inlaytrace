@@ -1,7 +1,7 @@
 /** Edits to the drawing's shapes and nodes, each one undo step. The first one detaches the drawing from its trace. */
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { arrange, deletePath, docOf, flagIds, groupPaths, replacePath, stylePath, ungroupPaths, type Arrange, type Doc, type Edits } from '../../lib/doc'
-import { breakApart, breaksApart } from '../../lib/apart'
+import { breaksApart } from '../../lib/apart'
 import type { ShapeFlag, StylePatch } from '../../components/Shapes'
 import { dissolveShared, followShared, simplifyShared } from '../../lib/shared'
 import { groupByObject } from '../../lib/objects'
@@ -222,14 +222,6 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
   const ungroupSelection = () => selectedIds.length && editDoc((d) => ungroupPaths(d, selectedIds))
   /** Whether a selected shape draws separate areas that Break apart would make shapes of their own. */
   const breakable = useMemo(() => selectedPaths.some(breaksApart), [selectedPaths])
-  const breakApartSelection = () => {
-    if (!docRef.current || !breakable) return
-    const { doc: next, selected } = breakApart(docRef.current, selectedIds)
-    if (next === docRef.current) return
-    editDoc(() => next)
-    setSelectedIds(selected)
-    setSelectedNodes([])
-  }
   const arrangeSelection = (how: Arrange) => selectedIds.length && editDoc((d) => arrange(d, selectedIds, how))
   /** Align and distribute (#213): each shape or whole group is one item, moved as one undo step. */
   const moveItems = (moves: (boxes: Box[]) => { dx: number; dy: number }[]) => {
@@ -322,7 +314,6 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
     groupSelection,
     ungroupSelection,
     breakable,
-    breakApartSelection,
     arrangeSelection,
     alignSelection,
     distributeSelection,

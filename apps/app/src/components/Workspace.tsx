@@ -16,7 +16,7 @@ import { useSingleKeys } from '../lib/singleKeys'
 export type WorkMode = 'clean' | 'trace' | 'edit' | 'sticker'
 
 /** `groupEnd` draws a divider after the tool, closing a group (Select and Node select). */
-export type RailTool<T extends string> = { id: T; label: string; key: string; icon: ReactNode; disabled?: string; groupEnd?: boolean }
+export type RailTool<T extends string> = { id: T; label: string; key: string; /** The key as aria-keyshortcuts names it, where `key` is a symbol. */ ariaKey?: string; icon: ReactNode; disabled?: string; groupEnd?: boolean }
 
 const icon = (d: string) => (
   <svg aria-hidden="true" className="shrink-0" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
@@ -43,9 +43,11 @@ export const EDIT_TOOLS = (lines: number, lineTrace = lines > 0): RailTool<Tool>
   { id: 'nodes', label: TOOL_LABEL.nodes, key: 'A', icon: arrow(false), groupEnd: true },
   {
     id: 'builder',
-    label: TOOL_LABEL.builder,
+    // Short in the rail, where “Shape builder” is cut to “Shape…” beside the Shape tool's name.
+    label: 'Builder',
     // The symbol on every system: the rail's key column is too narrow for “Shift”.
     key: '⇧M',
+    ariaKey: 'Shift+M',
     // Two overlapping circles with a plus where they meet.
     icon: icon('M7 12.5a4.5 4.5 0 110-9 4.5 4.5 0 010 9zM11 14.5a4.5 4.5 0 110-9 4.5 4.5 0 010 9zM9 8v2M8 9h2'),
     ...(lineTrace ? { disabled: 'The Shape builder merges filled shapes, and this trace has lines' } : {}),
@@ -141,7 +143,7 @@ export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; o
             <button
               role="radio"
               aria-checked={p.tool === t.id}
-              aria-keyshortcuts={keys ? t.key : undefined}
+              aria-keyshortcuts={keys ? (t.ariaKey ?? t.key) : undefined}
               title={t.disabled ?? (keys ? `${t.label} (${t.key})` : t.label)}
               disabled={!!t.disabled}
               onClick={() => p.onTool(t.id)}

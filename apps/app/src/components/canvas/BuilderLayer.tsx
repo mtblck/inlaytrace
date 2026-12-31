@@ -1,7 +1,7 @@
 /**
  * The Shape builder on the canvas (after Vezeria's and Illustrator's): drag
- * across shapes to merge them into one, in the color of the shape the drag
- * started on; set to delete (or with Alt, Option, held), every shape the drag
+ * across filled shapes to merge them into one, in the color of the first one
+ * crossed (lines are passed over); set to delete (or with Alt, Option, held), every shape the drag
  * crosses is deleted instead, and a click deletes the one shape under it.
  *
  * The shapes are found under the pointer by the browser's own hit test of the
@@ -14,6 +14,8 @@ import type { ShownPath } from './types'
 
 /** Screen pixels between the points checked along a fast drag, so a small shape between two moves isn't skipped. */
 const STEP_PX = 4
+/** At most this many hit tests for one pointer move: a fast flick checks fewer, farther apart. */
+const MAX_STEPS = 24
 
 /** The topmost shape at a client point, by its hit shape on the overlay. */
 export function shapeAt(x: number, y: number): string | null {
@@ -28,15 +30,15 @@ export function shapeAt(x: number, y: number): string | null {
 export function BuilderLayer(p: { width: number; height: number; paths: ShownPath[]; removes?: boolean; toSvg: (e: { clientX: number; clientY: number }) => Pt | null; onBuild: (ids: string[], remove: boolean) => void }) {
   const [touched, setTouched] = useState<string[]>([])
   const [hover, setHover] = useState<string | null>(null)
-  const [remove, setRemove] = useState(false)
+  const [remove, setRemove] = useState(!!p.removes)
   const [trail, setTrail] = useState<Pt[]>([])
-  const press = useRef<{ last: { x: number; y: number }; ids: string[] } | null>(null)
+  const press = useRef<{ last: { x: number; y: number }; ids: string[]; trail: { x: number; y: number } } | null>(null)
   const byId = useMemo(() => new Map(p.paths.map((x) => [x.id, x])), [p.paths])
 
   const take = (x: number, y: number) => {
     const at = press.current
     if (!at) return
-    const steps = Math.max(1, Math.ceil(Math.hypot(x - at.last.x, y - at.last.y) / STEP_PX))
+    const steps = Math.min(MAX_STEPS, Math.max(1, Math.ceil(Math.hypot(x - at.last.x, y - at.last.y) / STEP_PX)))
     let added = false
     for (let i = 1; i <= steps; i++) {
       const id = shapeAt(at.last.x + ((x - at.last.x) * i) / steps, at.last.y + ((y - at.last.y) * i) / steps)
@@ -54,7 +56,7 @@ export function BuilderLayer(p: { width: number; height: number; paths: ShownPat
     e.stopPropagation()
     e.preventDefault()
     e.currentTarget.setPointerCapture?.(e.pointerId)
-    press.current = { last: { x: e.clientX, y: e.clientY }, ids: [] }
+    press.current = { last: { x: e.clientX, y: e.clientY }, ids: [], trail: { x: e.clientX, y: e.clientY } }
     setRemove(e.altKey !== !!p.removes)
     const q = p.toSvg(e)
     setTrail(q ? [q] : [])
@@ -62,9 +64,13 @@ export function BuilderLayer(p: { width: number; height: number; paths: ShownPat
     setTouched([...press.current.ids])
   }
   const onMove = (e: RPointerEvent<SVGRectElement>) => {
-    if (!press.current) return setHover(shapeAt(e.clientX, e.clientY))
     setRemove(e.altKey !== !!p.removes)
+    const at = press.current
+    if (!at) return setHover(shapeAt(e.clientX, e.clientY))
     take(e.clientX, e.clientY)
+    // The trail gains a point every few pixels, not every move.
+    if (Math.hypot(e.clientX - at.trail.x, e.clientY - at.trail.y) < 3) return
+    at.trail = { x: e.clientX, y: e.clientY }
     const q = p.toSvg(e)
     if (q) setTrail((t) => [...t, q])
   }
@@ -73,13 +79,14 @@ export function BuilderLayer(p: { width: number; height: number; paths: ShownPat
     press.current = null
     setTouched([])
     setTrail([])
-    if (!at || e.type === 'pointercancel' || !at.ids.length) return
-    // A merge needs two shapes; a delete takes even one.
+    if (!at || e.type === 'pointercancel') return
     const remove = e.altKey !== !!p.removes
-    if (remove || at.ids.length > 1) p.onBuild(at.ids, remove)
+    // Lines can't be merged, so a merge passes over them; a delete takes them too, and even one shape.
+    const ids = remove ? at.ids : at.ids.filter((id) => !byId.get(id)?.stroke)
+    if (ids.length) p.onBuild(ids, remove)
   }
 
-  const shown = touched.length ? touched : hover ? [hover] : []
+  const shown = (touched.length ? touched : hover ? [hover] : []).filter((id) => remove || !byId.get(id)?.stroke)
   return (
     <g data-builder={touched.length ? (remove ? 'remove' : 'merge') : ''}>
       {shown.map((id) => {

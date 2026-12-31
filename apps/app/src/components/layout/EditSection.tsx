@@ -52,8 +52,6 @@ export function EditSection(w: Workspace) {
     groupSelection,
     ungroupSelection,
     breakable,
-    breakApartSelection,
-    arrangeSelection,
     alignSelection,
     distributeSelection,
     groupObjects,
@@ -62,7 +60,6 @@ export function EditSection(w: Workspace) {
     setShareEdges,
     objectsNote,
     gradientProps,
-    combineSelection,
     previewCommand,
     doCommand,
     buildRemoves,
@@ -123,15 +120,15 @@ export function EditSection(w: Workspace) {
           onDeleteSelection={deleteSelection}
           onGroup={groupSelection}
           onUngroup={ungroupSelection}
-          onBreakApart={breakable ? breakApartSelection : undefined}
+          onBreakApart={breakable ? () => void doCommand({ kind: 'apart' }) : undefined}
           onGroupObjects={groupObjects}
           onAlign={alignSelection}
           onDistribute={distributeSelection}
           snapping={snapping}
           onSnapping={setSnapping}
           objectsNote={objectsNote}
-          onArrange={arrangeSelection}
-          onCombine={combineSelection}
+          onArrange={(how) => void doCommand({ kind: 'arrange', how })}
+          onCombine={(op) => doCommand({ kind: 'combine', op })}
           onPreview={previewCommand}
           onCommand={doCommand}
           tidyPaths={selectedPaths.filter((p) => !p.stroke)}

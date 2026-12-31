@@ -14,6 +14,8 @@ import type { MenuAt } from '../state/editing/useCommands'
 
 type Item = { label: string; hint?: string; command?: Command; run?: () => void; danger?: boolean }
 
+const article = (word: string) => (/^[aeiou]/.test(word) ? 'an' : 'a')
+
 export type SelectionMenuProps = {
   at: MenuAt
   /** The selected shapes. */
@@ -26,10 +28,12 @@ export type SelectionMenuProps = {
   onGroup: () => void
   onUngroup: () => void
   onEditNodes: (id: string) => void
+  /** Set in Node select with nodes selected: Delete removes those nodes, as the Delete key does. */
+  onDeleteNodes?: () => void
 }
 
 /** The menu's items for this selection, in groups. */
-export function menuItems(p: Pick<SelectionMenuProps, 'paths' | 'breakable' | 'grouped' | 'onGroup' | 'onUngroup' | 'onEditNodes'>): Item[][] {
+export function menuItems(p: Pick<SelectionMenuProps, 'paths' | 'breakable' | 'grouped' | 'onGroup' | 'onUngroup' | 'onEditNodes' | 'onDeleteNodes'>): Item[][] {
   const filled = p.paths.filter((x) => !x.stroke)
   const combine: Item[] =
     filled.length >= 2 && filled.length === p.paths.length
@@ -44,7 +48,7 @@ export function menuItems(p: Pick<SelectionMenuProps, 'paths' | 'breakable' | 'g
   const best = filled.length === 1 ? tidyFits(filled[0].d)?.[0] : null
   const shape: Item[] = [
     ...(p.breakable ? [{ label: 'Break apart', hint: 'Make each separate area a shape of its own', command: { kind: 'apart' } } as Item] : []),
-    ...(filled.length > 1 || best ? [{ label: best ? `Tidy into a ${TIDY_LABEL[best.kind].toLowerCase()}` : 'Tidy shapes', hint: 'Redraw as the clean shape it’s closest to', command: { kind: 'tidy', shape: 'best' } } as Item] : []),
+    ...(filled.length > 1 || best ? [{ label: best ? `Tidy into ${article(TIDY_LABEL[best.kind].toLowerCase())} ${TIDY_LABEL[best.kind].toLowerCase()}` : 'Tidy shapes', hint: 'Redraw as the clean shape it’s closest to', command: { kind: 'tidy', shape: 'best' } } as Item] : []),
   ]
   const order: Item[] = [
     ...(p.paths.length > 1 ? [{ label: 'Group', run: p.onGroup }] : []),
@@ -53,7 +57,11 @@ export function menuItems(p: Pick<SelectionMenuProps, 'paths' | 'breakable' | 'g
     { label: 'Send to back', command: { kind: 'arrange', how: 'back' } },
     ...(p.paths.length === 1 ? [{ label: 'Edit nodes', run: () => p.onEditNodes(p.paths[0].id) }] : []),
   ]
-  const remove: Item[] = [{ label: p.paths.length > 1 ? `Delete ${p.paths.length} shapes` : 'Delete', command: { kind: 'delete' }, danger: true }]
+  const remove: Item[] = [
+    p.onDeleteNodes
+      ? { label: 'Delete nodes', hint: 'Remove the selected nodes and refit the curve', run: p.onDeleteNodes, danger: true }
+      : { label: p.paths.length > 1 ? `Delete ${p.paths.length} shapes` : 'Delete', command: { kind: 'delete' }, danger: true },
+  ]
   return [combine, shape, order, remove].filter((g) => g.length)
 }
 
@@ -62,7 +70,9 @@ export function SelectionMenu(p: SelectionMenuProps) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [place, setPlace] = useState(p.at)
-  const groups = useMemo(() => menuItems(p), [p.paths, p.breakable, p.grouped]) // eslint-disable-line react-hooks/exhaustive-deps -- the handlers are fresh each render
+  const groups = useMemo(() => menuItems(p), [p.paths, p.breakable, p.grouped, !!p.onDeleteNodes]) // eslint-disable-line react-hooks/exhaustive-deps -- the handlers are fresh each render
+  // Focus previews only once the keyboard is in use: opened by a right-click, the drawing changes only on hover.
+  const keyed = useRef(!!p.at.keys)
   const flat = groups.flat()
   const { onClose, onPreview } = p
 
@@ -100,6 +110,7 @@ export function SelectionMenu(p: SelectionMenuProps) {
   }
 
   const onKey = (e: KeyboardEvent) => {
+    keyed.current = true
     const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
     const at = items.indexOf(document.activeElement as HTMLElement)
     const go = (i: number) => items[(i + items.length) % items.length]?.focus()
@@ -133,11 +144,12 @@ export function SelectionMenu(p: SelectionMenuProps) {
               type="button"
               role="menuitem"
               tabIndex={-1}
-              disabled={busy}
+              // aria-disabled, not disabled: a disabled button drops focus to the page, and the arrow keys with it.
+              aria-disabled={busy || undefined}
               title={item.hint}
               className={`block w-full px-3 py-1 text-left hover:bg-ink/5 focus:bg-ink/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--c-accent)] focus-visible:ring-inset ${item.danger ? 'text-accent' : ''}`}
               onPointerEnter={() => onPreview(item.command ?? null)}
-              onFocus={() => onPreview(item.command ?? null)}
+              onFocus={() => keyed.current && onPreview(item.command ?? null)}
               onClick={() => void pick(item)}
               data-menu-item={item.label}
             >

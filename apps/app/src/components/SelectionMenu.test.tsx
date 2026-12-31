@@ -27,6 +27,11 @@ describe('menuItems', () => {
     const flat = labels([square('a', 0), square('b', 20)], { breakable: true, grouped: true }).flat()
     expect(flat).toEqual(expect.arrayContaining(['Break apart', 'Group', 'Ungroup', 'Delete 2 shapes']))
   })
+  it('says “an ellipse”, and deletes just the nodes in Node select', () => {
+    const oval = 'M0 5C0 2.2 4.5 0 10 0C15.5 0 20 2.2 20 5C20 7.8 15.5 10 10 10C4.5 10 0 7.8 0 5Z'
+    expect(labels([square('a', 0, { d: oval })]).flat()).toContain('Tidy into an ellipse')
+    expect(labels([square('a', 0)], { onDeleteNodes: noop }).flat().at(-1)).toBe('Delete nodes')
+  })
 })
 
 describe('SelectionMenu', () => {
@@ -48,8 +53,13 @@ describe('SelectionMenu', () => {
   }
   const key = (k: string) => act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })))
 
-  it('focuses the first item, previews what is focused and moves with the arrow keys', () => {
-    const p = open()
+  it('focuses the first item, previews what is focused from the keyboard and moves with the arrow keys', () => {
+    // Opened by a right-click: the first item has focus, but the drawing waits for a hover or a key.
+    const q = open()
+    expect(document.activeElement?.textContent).toBe('Unite')
+    expect(q.onPreview).not.toHaveBeenCalled()
+    act(() => root.render(<></>))
+    const p = open({ at: { x: 10, y: 10, keys: true } })
     expect(document.activeElement?.textContent).toBe('Unite')
     expect(p.onPreview).toHaveBeenLastCalledWith({ kind: 'combine', op: 'unite' })
     key('ArrowDown')
@@ -65,9 +75,15 @@ describe('SelectionMenu', () => {
     expect(p.onCommand).toHaveBeenCalledWith({ kind: 'combine', op: 'unite' })
     expect(p.onClose).toHaveBeenCalled()
     const q = open({ onCommand: vi.fn(async () => 'These shapes don’t all overlap.'), onClose: vi.fn() })
-    await act(async () => (host.querySelector('[data-menu-item="Intersect"]') as HTMLElement).click())
+    await act(async () => {
+      const item = host.querySelector('[data-menu-item="Intersect"]') as HTMLElement
+      item.focus()
+      item.click()
+    })
     expect(q.onClose).not.toHaveBeenCalled()
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('overlap')
+    // Focus stays on the item, so the arrow keys still move through the menu.
+    expect(document.activeElement?.getAttribute('data-menu-item')).toBe('Intersect')
   })
   it('closes on Escape and on a press outside', () => {
     const p = open()

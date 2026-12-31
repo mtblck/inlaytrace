@@ -33,6 +33,7 @@ export function CombineFields(p: { shapes: number; onCombine: (op: BooleanOp) =>
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const run = async (op: BooleanOp) => {
+    if (busy) return
     p.onPreview?.(null)
     setBusy(true)
     setError(await p.onCombine(op))
@@ -50,7 +51,7 @@ export function CombineFields(p: { shapes: number; onCombine: (op: BooleanOp) =>
             ['divide', 'Divide', 'Split into pieces at every edge, each in the color on top'],
           ] as const
         ).map(([op, label, hint]) => (
-          <button key={op} className="btn h-7 px-1 text-[12px]" disabled={p.shapes < 2 || busy} onClick={() => void run(op)} title={hint} {...previewOn(p.onPreview, { kind: 'combine', op })}>
+          <button key={op} className="btn h-7 px-1 text-[12px]" disabled={p.shapes < 2} aria-disabled={busy || undefined} onClick={() => void run(op)} title={hint} {...previewOn(p.onPreview, { kind: 'combine', op })}>
             {label}
           </button>
         ))}
@@ -78,7 +79,9 @@ export function TidyFields(p: { paths: DocPath[]; onCommand: (c: Command) => Pro
   if (!p.paths.length || (one && !fits)) return null
   const best = fits?.[0]?.kind
   const offered: TidyKind[] = fits ? TIDY_KINDS.filter((k) => fits.some((f) => f.kind === k)) : TIDY_KINDS
+  // While one runs the buttons stay focusable (aria-disabled): a disabled button would drop the focus.
   const run = async (shape: TidyKind | 'best') => {
+    if (busy) return
     p.onPreview?.(null)
     setBusy(true)
     setError(await p.onCommand({ kind: 'tidy', shape }))
@@ -96,7 +99,7 @@ export function TidyFields(p: { paths: DocPath[]; onCommand: (c: Command) => Pro
           <button
             key={k}
             className={`btn h-7 px-1 text-[12px] ${k === best ? 'border-[var(--c-accent)]' : ''}`}
-            disabled={busy}
+            aria-disabled={busy || undefined}
             onClick={() => void run(k)}
             title={`Redraw as a clean ${TIDY_LABEL[k].toLowerCase()}${k === best ? ' (the closest fit)' : ''}`}
             aria-describedby={k === best ? 'tidy-best' : undefined}
@@ -113,7 +116,7 @@ export function TidyFields(p: { paths: DocPath[]; onCommand: (c: Command) => Pro
           : `Each shape is redrawn as the shape you pick. Holes and separate pieces stay as they are.`}
       </p>
       {!one && (
-        <button className="btn w-full" disabled={busy} onClick={() => void run('best')} {...previewOn(p.onPreview, { kind: 'tidy', shape: 'best' })}>
+        <button className="btn w-full" aria-disabled={busy || undefined} onClick={() => void run('best')} {...previewOn(p.onPreview, { kind: 'tidy', shape: 'best' })}>
           Tidy each into its closest shape
         </button>
       )}
@@ -158,7 +161,6 @@ export function SimplifyFields({ now, preview, onSimplify, shared, onPreview }: 
           // Dragging the slider shows the result at each step, as hovering the button does.
           onPreview?.({ kind: 'simplify', tolerance: Number(e.target.value) })
         }}
-        onPointerUp={() => onPreview?.(null)}
         onBlur={() => onPreview?.(null)}
         className="w-full accent-[var(--c-accent)]"
       />
@@ -185,8 +187,9 @@ export function SimplifyFields({ now, preview, onSimplify, shared, onPreview }: 
 /** The Shape builder's settings: whether a drag merges or deletes (Alt swaps it for one drag), and why the last one did nothing. */
 export function BuilderFields(p: { remove: boolean; onRemove: (on: boolean) => void; error: string | null }) {
   return (
-    <div className="space-y-2" data-builder-fields="">
-      <div role="radiogroup" aria-label="A drag across shapes" className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-rule bg-rule">
+    <div className="space-y-1.5" data-builder-fields="">
+      <span className="field-label" id="builder-drag">A drag</span>
+      <div role="radiogroup" aria-labelledby="builder-drag" className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-rule bg-rule">
         {(
           [
             [false, 'Merge'],
@@ -206,8 +209,8 @@ export function BuilderFields(p: { remove: boolean; onRemove: (on: boolean) => v
         ))}
       </div>
       <p className="field-hint">
-        {p.remove ? 'Drag across shapes, or click one, to delete them.' : 'Drag across shapes to merge them into one, in the color of the shape you started on.'}
-        {TOUCH ? '' : ` Hold ${ALT} to ${p.remove ? 'merge' : 'delete'} instead.`} To do this from the keyboard, select the shapes and use Unite or Delete.
+        {p.remove ? 'Drag across shapes, or click one, to delete them.' : 'Drag across shapes to merge them into one, in the color of the first shape you cross.'}
+        {TOUCH ? '' : ` Hold ${ALT} to ${p.remove ? 'merge' : 'delete'} instead.`} From the keyboard, select the shapes and use Unite (which keeps the back shape’s color) or Delete.
       </p>
       {p.error && (
         <p role="alert" className="text-[12.5px] text-accent">

@@ -17,12 +17,14 @@ const commandKey = (c: Command) => JSON.stringify(c)
 
 /** How long a pointer rests on a command before its result is drawn: passing over the menu shouldn't flicker the drawing. */
 export const PREVIEW_DELAY_MS = 120
+/** Above this many selected shapes nothing is previewed: a boolean over thousands of paths would stall each hover. */
+export const PREVIEW_MAX_SHAPES = 300
 
 /** What the canvas draws instead of the drawing while a command is hovered. */
 export type CommandPreview = { key: string; base: Doc; doc: Doc; selected: string[] }
 
-/** Where the right-click menu opens, in client pixels. */
-export type MenuAt = { x: number; y: number }
+/** Where the menu opens; `keys` when the keyboard opened it, so its first item previews at once. */
+export type MenuAt = { x: number; y: number; keys?: boolean }
 
 type Input = {
   doc: Doc | null
@@ -47,13 +49,15 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks }: Input
     timer.current = null
     setPreview(null)
   }, [])
-  // A new selection or an edit makes any preview stale.
-  useEffect(() => stopPreview(), [selectedIds, stopPreview])
+  // A new selection or an edit makes any preview stale (and the next hover of the same command works it out again).
+  useEffect(() => stopPreview(), [selectedIds, doc, stopPreview])
+  const shown = useRef(preview)
+  shown.current = preview
 
   /** Start drawing `c`'s result after a short rest; null stops. */
   const previewCommand = useCallback(
     (c: Command | null) => {
-      if (!c) return stopPreview()
+      if (!c || live.current.selectedIds.length > PREVIEW_MAX_SHAPES) return stopPreview()
       const key = commandKey(c)
       if (wanted.current === key) return
       wanted.current = key
@@ -78,10 +82,21 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks }: Input
   )
 
   /** Do `c` on the selection (or on `on`, the Shape builder's shapes), as one undo step; resolves to why it couldn't, or null. */
+  const running = useRef(false)
   const doCommand = useCallback(
     async (c: Command, on?: string[]): Promise<string | null> => {
+      // The result already drawn, when it's of this command on the drawing as it is.
+      const seen = shown.current
       stopPreview()
+      if (running.current) return null
+      running.current = true
       try {
+        if (!on && seen && seen.key === commandKey(c) && seen.base === docRef.current) {
+          editDoc(() => seen.doc)
+          setSelectedIds(seen.selected)
+          setSelectedNodes([])
+          return null
+        }
         const { needsPaper, runCommand } = await loadCommands()
         const paper = needsPaper(c) ? await loadPaper() : null
         // The drawing as it is now, after any wait for paper.js: edits made meanwhile are kept.
@@ -96,6 +111,8 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks }: Input
         return null
       } catch (error) {
         return `That didn’t work: ${error instanceof Error ? error.message : String(error)}. Your drawing is unchanged.`
+      } finally {
+        running.current = false
       }
     },
     [docRef, editDoc, setSelectedIds, setSelectedNodes, stopPreview],
@@ -107,10 +124,13 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks }: Input
   const [buildRemoves, setBuildRemoves] = useState(false)
   const buildShapes = useCallback(
     async (ids: string[], remove: boolean) => {
+      if (!remove && ids.length < 2) return setBuildError('Drag across two or more shapes to merge them.')
       setBuildError(await doCommand(remove ? { kind: 'delete' } : { kind: 'merge', keep: ids[0] }, ids))
     },
     [doCommand],
   )
+  // An undo, or any other edit, leaves the last drag's message behind.
+  useEffect(() => setBuildError(null), [doc])
 
   const [menuAt, setMenuAt] = useState<MenuAt | null>(null)
   // Nothing selected (deleted, undone, another mode): the menu has nothing to act on.

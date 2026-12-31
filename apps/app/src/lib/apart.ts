@@ -137,11 +137,26 @@ function poly(s: Subpath): Poly {
 function cross(a: Poly, b: Poly) {
   if (a.box.x1 <= b.box.x0 || b.box.x1 <= a.box.x0 || a.box.y1 <= b.box.y0 || b.box.y1 <= a.box.y0) return false
   const tol = 1e-6 * Math.max(1, b.box.x1 - b.box.x0, b.box.y1 - b.box.y0)
+  // No edge of b near a's box (an island well inside a frame): a lies all on one side of b.
+  const { x0, y0, x1, y1 } = a.box
+  let near = false
+  for (let i = 0, j = b.pts.length - 1; i < b.pts.length && !near; j = i++) {
+    const p = b.pts[i]
+    const q = b.pts[j]
+    near = Math.max(p.x, q.x) >= x0 - tol && Math.min(p.x, q.x) <= x1 + tol && Math.max(p.y, q.y) >= y0 - tol && Math.min(p.y, q.y) <= y1 + tol
+  }
+  if (!near) return false
   let inside = false
   let outside = false
-  for (const p of a.pts) {
-    if (nearEdge(b.pts, p, tol)) continue
-    if (contains(b.pts, p)) inside = true
+  // About 64 points along a, like inside()'s probes: every point would cost |a|·|b| for each pair
+  // of nested outlines (a frame round many islands), seconds on a big compound path.
+  const step = Math.max(1, Math.floor(a.pts.length / 64))
+  for (let k = 0; k < a.pts.length; k += step) {
+    const p = a.pts[k]
+    const bb = b.box
+    if (p.x < bb.x0 - tol || p.x > bb.x1 + tol || p.y < bb.y0 - tol || p.y > bb.y1 + tol) outside = true
+    else if (nearEdge(b.pts, p, tol)) continue
+    else if (contains(b.pts, p)) inside = true
     else outside = true
     if (inside && outside) return true
   }

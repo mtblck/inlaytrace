@@ -49,4 +49,21 @@ describe('contours that cross', () => {
     const d = 'M0 240L640 240L640 480L0 480ZM80 240C80 328 152 400 240 400C328 400 400 328 400 240C400 152 328 80 240 80C152 80 80 152 80 240Z'
     expect(breaksApart({ d })).toBe(false)
   })
+
+  it('stays quick on a frame round many islands, which never cross it', () => {
+    // A ring with 300 holes, each with an island: 301 outlines nested in the frame, ~13,000 points.
+    const ring = (cx: number, cy: number, r: number, cw: boolean, n: number) => {
+      let d = ''
+      for (let i = 0; i <= n; i++) {
+        const a = ((cw ? 1 : -1) * 2 * Math.PI * i) / n
+        d += `${i ? 'L' : 'M'}${cx + r * Math.cos(a)} ${cy + r * Math.sin(a)}`
+      }
+      return d + 'Z'
+    }
+    let d = ring(160, 160, 320, true, 320) + ring(160, 160, 300, false, 320)
+    for (let i = 0; i < 300; i++) d += ring((i % 18) * 18, Math.floor(i / 18) * 18, 8.5, false, 40) + ring((i % 18) * 18, Math.floor(i / 18) * 18, 3, true, 40)
+    const start = performance.now()
+    expect(areasOf(parsePath(d))).toHaveLength(301)
+    expect(performance.now() - start).toBeLessThan(1500)
+  })
 })

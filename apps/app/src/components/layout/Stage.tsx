@@ -136,6 +136,8 @@ export function Stage(w: Workspace & { source: Source }) {
     openMenu(at)
     return true
   }
+  // With a sticker the drawing's background is left out, of a command's preview too.
+  const background = sticker ? new Set(drawn.filter((p) => !artIds.has(p.id)).map((p) => p.id)) : null
   return (
     <div className="relative min-h-0 flex-1" data-stage="" data-rulers={rulersOn ? '' : undefined} style={{ '--ruler': rulersOn ? `${RULER_PX}px` : '0px' } as CSSProperties}>
       {picking && (
@@ -182,7 +184,7 @@ export function Stage(w: Workspace & { source: Source }) {
       <div className="contents" inert={showsMaterial(w)}>
       <Canvas
         imageUrl={(traceSource ?? source).url}
-        paths={previewPaths ?? (sticker ? drawn.filter((p) => artIds.has(p.id)) : drawn)}
+        paths={background ? (previewPaths ?? drawn).filter((p) => !background.has(p.id)) : (previewPaths ?? drawn)}
         locked={lockedSet}
         width={doc!.width}
         height={doc!.height}
@@ -240,6 +242,7 @@ export function Stage(w: Workspace & { source: Source }) {
           onGroup={groupSelection}
           onUngroup={ungroupSelection}
           onEditNodes={enterNodes}
+          onDeleteNodes={tool === 'nodes' && editing && selectedNodes.length ? deleteSelection : undefined}
         />
       )}
       {busy && (

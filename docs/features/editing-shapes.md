@@ -168,11 +168,13 @@ result on the canvas; Enter or a click does it, and Esc closes the menu.
 The Shape builder joins or removes traced pieces by dragging over them, the
 quickest way to fold a face that was traced in three tones into one. Drag
 across the shapes to merge and the ones you cross light up; let go and they
-become one shape, in the color of the shape the drag began on, painted where
-the lowest of them was. Hold ⌥ (Alt), or set the panel to *Delete*, and the
-shapes you cross are deleted instead; a click deletes the one under it.
-Locked shapes are passed over. From the keyboard, select the shapes and use
-Unite or Delete, which do the same.
+become one shape, in the color of the first shape you crossed, painted where
+the lowest of them was. Lines are passed over, since they can't be merged.
+Hold ⌥ (Alt), or set the panel to *Delete*, and the shapes you cross are
+deleted instead; a click deletes the one under it. Locked shapes are passed
+over. From the keyboard, select the shapes and use Delete, or Unite, which
+joins them too but keeps the back shape's color and paints the result where
+the front one was.
 
 ## Fill and stroke
 

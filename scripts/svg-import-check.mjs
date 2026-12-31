@@ -20,7 +20,7 @@
  *   npm run check:svg-import -- --all             every file
  *   npm run check:svg-import -- --only flag-icons --worst 30 --out /tmp/svg-import
  *
- * `--out` writes report.json and, for the worst files, before/after PNGs. `--min 0.9`
+ * `--out` writes report.json and, for the worst files, the SVGs as the app opened them. `--min 0.9`
  * fails (exit 1) when fewer than that share of the files match, so CI can hold a line.
  */
 import { createHash } from 'node:crypto'
