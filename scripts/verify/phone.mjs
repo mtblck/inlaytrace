@@ -19,9 +19,10 @@ import { url } from './args.mjs'
   await sg.goto(url)
   await sg.getByRole('button', { name: 'Try a sample' }).click()
   await sg.locator('[data-sample="sample-night-window"]').click()
-  await traced(sg)
-  const own = sg.locator('[data-section="look"] [data-look="illustration"]')
-  check((await own.getAttribute('aria-checked')) === 'true' && /best guess/.test((await own.getAttribute('aria-label')) ?? ''), 'the night window sample starts on Smooth colors, its best guess')
+  // Only the look is checked here, so this waits for it, not for the 2× trace (slow on CI runners).
+  const own = sg.locator('[data-section="look"] [data-look="illustration"][aria-checked="true"]')
+  await own.waitFor({ timeout: 60_000 })
+  check(/best guess/.test((await own.getAttribute('aria-label')) ?? ''), 'the night window sample starts on Smooth colors, its best guess')
   await sg.close()
 }
 
