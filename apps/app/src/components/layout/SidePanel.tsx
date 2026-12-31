@@ -49,11 +49,17 @@ export function SidePanel(w: Workspace) {
         )}
         {/* In the studio the header's Download saves the Make card's file at every step: a failed one says so here. */}
         {studio &&
-          [w.exports.copyError, w.exports.fileError, w.exports.layersError].filter(Boolean).map((e) => (
+          [w.exports.copyError, w.exports.fileError, w.exports.layersError, w.jobs.errorFor(w.card.id)].filter(Boolean).map((e) => (
             <p key={e} role="alert" className="border-b border-rule px-5 py-2 text-[13px] text-accent" data-download-error="">
               {e}
             </p>
           ))}
+        {/* Always there, so a screen reader hears it start: a large engraving holds the page for a few seconds. */}
+        {studio && (
+          <p role="status" className="border-b border-rule px-5 py-2 text-[13px] text-ink empty:hidden" data-making="">
+            {w.jobs.making === 'engrave' ? 'Making the engraving… a large one can take a few seconds.' : w.jobs.making === 'tumbler' ? 'Making the wrap…' : ''}
+          </p>
+        )}
         {/* On a phone the whole aside scrolls (docked), so this must not shrink inside it. */}
         <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           <RowsProvider open={openRows[workMode]} onOpen={(id) => openRow(workMode, id)}>

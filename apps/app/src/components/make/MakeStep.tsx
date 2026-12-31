@@ -5,13 +5,29 @@
  * Every other file type and the size are in the export dialog; a failed
  * download says so at the top of the panel (SidePanel). Loads on demand.
  */
+import { useEffect, useRef } from 'react'
 import { MAKE_CARDS } from '../../make/cards'
 import { CUT_OVERLAPS } from '../../lib/cutFile'
 import { StickerSection } from '../layout/StickerSection'
+import { EngraveSection } from './EngraveSection'
+import { TumblerSection } from './TumblerSection'
 import type { Workspace } from '../../state/useWorkspace'
 
+const PANELS = new Set(['sticker', 'engrave', 'tumbler'])
+/** The card whose row was last opened, for the page's life. */
+let lastCard: string | null = null
+
 export function MakeStep(w: Workspace) {
-  const { card, chooseCard, doc, setExportOpen, cutOverlaps } = w
+  const { card, chooseCard, doc, setExportOpen, cutOverlaps, openRow } = w
+  // A card with options of its own opens them once it is the card (a cancelled re-trace leaves it unpicked):
+  // only on a change of card, kept across visits to Make, so a row folded by hand stays folded.
+  const open = useRef(openRow)
+  open.current = openRow
+  useEffect(() => {
+    if (card.id === lastCard) return
+    lastCard = card.id
+    if (PANELS.has(card.id)) open.current('sticker', card.id)
+  }, [card.id])
   return (
     <>
       <section className="border-b border-rule px-5 py-4" data-section="make" aria-labelledby="make-title">
@@ -48,6 +64,8 @@ export function MakeStep(w: Workspace) {
         </button>
       </section>
       {card.id === 'sticker' && doc && <StickerSection {...w} doc={doc} />}
+      {card.id === 'engrave' && <EngraveSection {...w} />}
+      {card.id === 'tumbler' && doc && <TumblerSection {...w} doc={doc} />}
     </>
   )
 }

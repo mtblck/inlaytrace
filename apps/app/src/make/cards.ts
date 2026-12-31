@@ -10,10 +10,11 @@ import type { PresetId, Settings } from '../engine/presets'
 import { USES, type UseId } from '../lib/uses'
 import type { StickerSettings } from '../lib/sticker'
 import type { useExports } from '../state/useExports'
+import type { MakeFiles } from '../state/useMakeJobs'
 
-type Exports = ReturnType<typeof useExports>
+type Exports = ReturnType<typeof useExports> & MakeFiles
 
-export type MakeCardId = 'print' | 'sticker' | 'cricut' | 'laser' | 'plotter' | 'screen-print'
+export type MakeCardId = 'print' | 'sticker' | 'cricut' | 'laser' | 'plotter' | 'screen-print' | 'engrave' | 'tumbler'
 
 export type MakeCard = {
   id: MakeCardId
@@ -54,9 +55,24 @@ export const MAKE_CARDS: MakeCard[] = [
   },
   { id: 'plotter', label: 'Pen plotter', blurb: job('plotter').note, look: 'centerline', settings: job('plotter').settings, download: { label: 'Download DXF', run: (x) => x.dxf() }, preview: 'outlines' },
   { id: 'screen-print', label: 'Screen print', blurb: job('screen-print').note, settings: job('screen-print').settings, download: { label: 'Download layers (.zip)', run: (x) => x.layers() } },
+  {
+    id: 'engrave',
+    label: 'Engrave a photo',
+    blurb: 'The photo itself, not the trace, as dots a laser burns: a PNG at your laser’s dots per inch, or halftone dots or lines as an SVG.',
+    download: { label: 'Download engraving', run: (x) => x.engraving() },
+  },
+  {
+    id: 'tumbler',
+    label: 'Tumbler wrap',
+    blurb: 'The drawing laid flat for a cup, bent to the cup’s taper so it stands straight once wrapped, with the wrap’s outline to cut along.',
+    download: { label: 'Download wrap SVG', run: (x) => x.wrap() },
+  },
 ]
 
 export const cardById = (id: MakeCardId): MakeCard => MAKE_CARDS.find((c) => c.id === id) ?? MAKE_CARDS[0]
 
 /** The card a use-case page's job opens on: its own, or Print or web for a job that isn't a Make card (a blurry logo). */
 export const cardForUse = (id: UseId | undefined): MakeCardId => MAKE_CARDS.find((c) => c.id === id)?.id ?? 'print'
+
+/** The Engrave card's view is up: the canvas shows the photo engraved (components/make/EngraveStage), and the trace's views, overlays and zoom step aside. */
+export const showsEngraving = (w: { studio: boolean; workMode: string; card: MakeCard }) => w.studio && w.workMode === 'sticker' && w.card.id === 'engrave'

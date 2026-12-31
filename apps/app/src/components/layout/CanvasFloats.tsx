@@ -10,6 +10,7 @@ import { CLEAN_HINT, EDIT_HINT } from '../../lib/hints'
 import { RulerMenu } from '../Studio'
 import { IconButton, RedoIcon, UndoIcon } from '../IconButton'
 import { CompareViews } from './CompareViews'
+import { showsEngraving } from '../../make/cards'
 import { EditedDot } from './EditedDot'
 import type { Workspace } from '../../state/useWorkspace'
 
@@ -67,9 +68,10 @@ export function CanvasFloats(w: Workspace) {
             {detached && <EditedDot />}
           </button>
         )}
-        {workMode !== 'trace' && history}
+        {/* Under the Engrave view, Undo and the rulers would act on a trace that isn't showing. */}
+        {workMode !== 'trace' && !showsEngraving(w) && history}
       </div>
-      {!clean && (
+      {!clean && !showsEngraving(w) && (
         <div className="absolute top-[calc(var(--ruler)+0.75rem)] right-3 z-10 flex items-center gap-2">
           <RulerMenu
             on={rulerPref.on}
@@ -105,7 +107,7 @@ export function CanvasFloats(w: Workspace) {
             {hint}
           </p>
         )}
-        {!clean && (
+        {!clean && !showsEngraving(w) && (
           <div className="pointer-events-auto rounded-md shadow-sm" data-views="">
             <CompareViews {...w} />
           </div>
