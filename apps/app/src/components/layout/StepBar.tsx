@@ -11,7 +11,7 @@ import type { Workspace } from '../../state/useWorkspace'
 function stepNote(step: Step, w: Workspace): string {
   if (step === 'clean') return w.cleanup.length ? `${w.cleanup.length} ${w.cleanup.length === 1 ? 'change' : 'changes'}` : 'As it came'
   if (step === 'trace') return w.source?.svg ? 'Your SVG' : PRESETS.find((x) => x.id === w.settings.preset)?.label ?? w.settings.preset
-  return w.stickerSettings ? 'Sticker' : 'What it’s for'
+  return w.card.label
 }
 
 export function StepBar(w: Workspace) {

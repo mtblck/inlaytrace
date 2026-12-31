@@ -53,7 +53,12 @@ export async function openRow(page, id) {
       if ((await page.locator('[data-export-dialog][open]').count()) === 0) await page.locator('[data-export-open]').click()
       return
     }
-    if (id === 'sticker') await setMode(page, 'Sticker & Cut')
+    if (id === 'sticker') {
+      // The sticker's row is the Sticker card's options in Make (make/cards.ts).
+      await setMode(page, 'Sticker & Cut')
+      const card = page.locator('[data-make-card="sticker"]')
+      if ((await card.getAttribute('aria-checked')) !== 'true') await card.click()
+    }
   }
   const row = page.locator(`[data-row="${id}"]`).first()
   if ((await row.getAttribute('data-open')) === null) await row.locator('[aria-expanded]').first().click()
@@ -183,7 +188,9 @@ export async function fixturePng(page, file) {
 export async function exportSvg(page) {
   await page.getByText(/^(Traced in [\d,]+ ms|Opened the SVG)$/).waitFor()
   // With the Export dialog open, its own button: the header's is behind it.
-  const button = (await page.locator('[data-export-dialog][open]').count()) ? page.locator('[data-export-svg]') : page.getByRole('button', { name: 'Download SVG' })
+  // In the studio the header's Download is named for the Make card (Download sticker SVG): it saves an SVG on Print or web and Sticker.
+  const header = page.locator('header [data-download="print"], header [data-download="sticker"]')
+  const button = (await page.locator('[data-export-dialog][open]').count()) ? page.locator('[data-export-svg]') : (await header.count()) ? header.first() : page.getByRole('button', { name: 'Download SVG' })
   const [dl] = await Promise.all([page.waitForEvent('download'), button.click()])
   return readFileSync(await dl.path(), 'utf8')
 }

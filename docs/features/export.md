@@ -5,7 +5,10 @@ order: 7
 # Export
 
 **Download SVG** is in the header at every step (Image's is **Download
-PNG**, the cleaned image). The arrow beside it opens **Export**: a dialog
+PNG**, the cleaned image). On a wide screen, the card picked in Make names
+what it saves: **Download sticker SVG**, **Download layers (.zip)** for Cricut
+and Silhouette or screen print, **Download cut file** for a laser, and
+**Download DXF** for a pen plotter ([The workspace](workspace.md)). The arrow beside it opens **Export**: a dialog
 with every other way out as a card (SVG, PDF, EPS, DXF, PNG, the two zips and
 swatches), each saying what it is for, with the size settings beside them.
 On a phone, Download SVG is in the panel's top row and the rest are in its
@@ -87,7 +90,9 @@ settings fold away under *Size and other formats* in the Export row.
 
 ## Sticker
 
-The **Sticker backing** switch, in the panel's **Sticker & cut lines** row, puts a solid backing
+The **Sticker backing** switch, in the panel's **Sticker & cut lines** row (on a
+wide screen, under the cards in Make once **Sticker** is picked, which turns it
+on), puts a solid backing
 behind the whole drawing, and every download (SVG, PNG, PDF, EPS, DXF) becomes
 the sticker: its page is the backing's bounds at the export size's scale.
 The drawing's own background shape is left out, so the backing shows round
