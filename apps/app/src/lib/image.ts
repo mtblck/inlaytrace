@@ -107,16 +107,18 @@ async function loadTiff(file: Blob, name: string): Promise<Source> {
 
 /**
  * An SVG to edit. Its shapes are read as data (svgImport.ts); the file itself
- * is only ever drawn as an image, where browsers run no scripts and load
- * nothing else, for the "before" side and the eyedropper.
+ * is only ever drawn as an image, for the "before" side and the eyedropper,
+ * and from a copy with nothing in it that could run or load anything
+ * (svgClean.ts), in case the picture is opened on its own.
  */
 async function loadSvg(file: Blob, name: string, outside?: OutsideChoice): Promise<Source> {
   const text = await file.text()
-  const { importSvg } = await import('./svgImport')
+  const [{ importSvg }, { cleanSvg }] = await Promise.all([import('./svgImport'), import('./svgClean')])
   const svg = importSvg(text, outside)
+  const picture = cleanSvg(text)
   if (!svg.trace.paths.length) throw new Error(`That SVG has no shapes this can edit${svg.notes.length ? ` (it has ${svg.notes.join(', ')})` : ''}.`)
   const { width, height } = svg.trace
-  const url = URL.createObjectURL(new Blob([svg.grown ? grownPicture(text, svg.grown, width, height) : text], { type: 'image/svg+xml' }))
+  const url = URL.createObjectURL(new Blob([svg.grown ? grownPicture(picture, svg.grown, width, height) : picture], { type: 'image/svg+xml' }))
   // Drawn at least 1024 px on its long edge, so the eyedropper has real pixels.
   const scale = Math.max(1, 1024 / Math.max(width, height))
   const w = Math.max(1, Math.round(width * scale))
