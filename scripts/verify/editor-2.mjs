@@ -654,3 +654,40 @@ import { url } from './args.mjs'
   }
   await bad.close()
 }
+
+// ---- More detail in one area: the Detail brush marks it, leaving Clean up traces it at 2× and sets it in ----
+{
+  const md = await newPage({ width: 1440, height: 900 })
+  await md.goto(url)
+  await trySample(md)
+  await traced(md)
+  const before = await exportSvg(md)
+  await setMode(md, 'Clean up')
+  await md.locator('[data-clean-canvas]').waitFor()
+  await md.keyboard.press('t')
+  const tint = () => md.locator('[data-mask-removed]').getAttribute('data-mask-removed').then(Number)
+  check((await tint()) === 0, 'Detail shows no area before one is painted')
+  const box = await md.locator('[data-clean-overlay]').boundingBox()
+  const paint = async (from, to) => {
+    await md.mouse.move(box.x + box.width * from, box.y + box.height * 0.5)
+    await md.mouse.down()
+    await md.mouse.move(box.x + box.width * to, box.y + box.height * 0.5, { steps: 10 })
+    await md.mouse.up()
+  }
+  await paint(0.3, 0.7)
+  const painted = await tint()
+  check(painted > 0.005, `a Detail stroke tints the area to trace at 2× (${painted})`)
+  // Less detail takes part of it back.
+  await md.keyboard.press('y')
+  await paint(0.6, 0.7)
+  check((await tint()) < painted, `Less detail takes the tint off where it paints (${painted} → ${await tint()})`)
+  await shot(md, '20a-detail-area')
+  await setMode(md, 'Trace')
+  await md.locator('[data-detail-notice="working"]').waitFor({ timeout: 15_000 })
+  await md.locator('[data-detail-notice]').waitFor({ state: 'detached', timeout: 60_000 })
+  const after = await exportSvg(md)
+  check(after !== before, 'leaving Clean up traces the painted area again and sets it into the trace')
+  check((await md.locator('[data-detail-notice]').count()) === 0, 'and says nothing more once it is in')
+  await shot(md, '20b-detail-traced')
+  await md.close()
+}

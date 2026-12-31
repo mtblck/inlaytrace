@@ -30,6 +30,8 @@ export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row
       { keys: ['Delete'], does: 'Clear the wand’s selection to the background' },
       { keys: ['K'], does: 'Keep: paint back in what Remove the background took' },
       { keys: ['R'], does: 'Remove: take away what Remove the background left' },
+      { keys: ['T'], does: 'Detail: paint an area to trace at 2×' },
+      { keys: ['Y'], does: 'Less detail: take an area back out' },
       { keys: ['[', ']'], does: 'Brush smaller, bigger (every brush)' },
       { keys: [`${SHIFT} [`, `${SHIFT} ]`], does: 'Brush softer, harder' },
       { keys: [`${ALT} click`], does: 'Pick the brush color from the image (Brush, Fill, Magic wand)' },

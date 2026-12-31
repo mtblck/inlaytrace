@@ -4,7 +4,7 @@ import { FINE_BY_DEFAULT } from '../../lib/guide'
 import { Section } from './fields'
 
 /** The AI steps: whether the image is small enough to upscale, and what's running. */
-export type PrepInfo = { smallImage: boolean; finer: boolean; textPreset: boolean; smoothable: boolean; blurry: boolean; smoothed: boolean; text: { family: string; weight: number; size: number }[] | null; status: { stage: PrepStage; done: number; total: number; behind?: boolean } | null; error: string | null; retry?: () => void; sharper?: (() => void) | null }
+export type PrepInfo = { smallImage: boolean; finer: boolean; textPreset: boolean; smoothable: boolean; blurry: boolean; smoothed: boolean; text: { family: string; weight: number; size: number }[] | null; status: { stage: PrepStage; done: number; total: number; behind?: boolean } | null; error: string | null; retry?: () => void; sharper?: (() => void) | null; symmetry?: { auto: boolean; onAuto: (on: boolean) => void } }
 
 /** Prepare, folded: the steps that are on, or Off. */
 export function prepareSummary(s: Settings): string {
@@ -128,6 +128,15 @@ export function Prepare({ settings, set, onChange, prep }: { settings: Settings;
           <p className="text-[12.5px]" data-text-found="">
             {prep.text.length ? `Set as type: ${fontsUsed(prep.text)}.` : 'No text matched a font well enough, so it’s traced.'}
           </p>
+        )}
+        {prep.symmetry && (
+          <label className="flex items-start gap-2 text-[13px]">
+            <input type="checkbox" className="mt-0.5 accent-[var(--c-accent)]" checked={prep.symmetry.auto} onChange={(e) => prep.symmetry!.onAuto(e.target.checked)} />
+            <span>
+              Make symmetrical images exact
+              <span className="field-hint block">When 98% or more of the image mirrors or repeats around a center, the trace is made exactly symmetrical, and the canvas says so. Between 95% and 98%, or with a Detail area painted, it asks. Not for stroked lines, text set as type or shapes you've edited.</span>
+            </span>
+          </label>
         )}
         <p className="field-hint">All of these run in your browser; your image isn't uploaded. The models download from this site the first time.</p>
         {busy && (
