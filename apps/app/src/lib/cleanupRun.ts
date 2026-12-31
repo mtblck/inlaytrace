@@ -83,10 +83,10 @@ export async function cleanedSource(source: Source, ops: CleanupOp[]): Promise<S
  * list's later crops and turns. `source` is the original, whose proportions
  * the list started from. A copy; the result as it came stays as it was.
  * With `detail`, the Detail strokes take alpha away and Less detail brings it
- * back instead: over `plainMask`, what's left shows the area traced at 2×.
+ * back instead: over `plainMask`, what's left shows the area traced at 2×. Hard-edged, as the area is.
  */
 export function withMaskStrokes(rgba: Uint8ClampedArray, width: number, height: number, source: Source, ops: CleanupOp[], detail = false): Uint8ClampedArray {
-  const strokes = detail ? detailStrokes(source, ops).map((o) => ({ ...o, tool: o.tool === 'detail' ? ('remove' as const) : ('keep' as const) })) : backgroundStrokes(source, ops)
+  const strokes = detail ? detailStrokes(source, ops).map((o) => ({ ...o, tool: o.tool === 'detail' ? ('remove' as const) : ('keep' as const), hardness: 1 })) : backgroundStrokes(source, ops)
   if (!strokes.length) return rgba
   const out = rgba.slice()
   applyMaskStrokes(out, width, height, strokes)

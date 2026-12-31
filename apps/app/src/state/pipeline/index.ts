@@ -57,8 +57,8 @@ export function usePipeline(source: Source | null, tracedOps: CleanupOp[], ops: 
   const pixelsStale = opsPixelJson !== pixelJson
   const { traceSource, traceText, ...prep } = usePrepared(prepClient, source, base, tracedOps, settings, !pixelsStale, hold)
   const traced = useTrace(client, base, traceSource, traceText, settings, events)
-  const detail = useDetail(client, traceSource, traced.trace, traced.tracedWith, tracedOps, traceText)
-  const symmetric = useSymmetric(detail.trace, traced.symmetry, { text: traceText.length > 0, detached })
+  const detail = useDetail(client, source, traceSource, traced.trace, traced.tracedWith, tracedOps, traceText)
+  const symmetric = useSymmetric(detail.trace, traced.symmetry, { text: traceText.length > 0, detached, area: detail.painted, waiting: detail.status.kind === 'working' })
 
   return {
     client,

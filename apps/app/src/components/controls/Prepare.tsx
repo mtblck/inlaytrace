@@ -134,7 +134,7 @@ export function Prepare({ settings, set, onChange, prep }: { settings: Settings;
             <input type="checkbox" className="mt-0.5 accent-[var(--c-accent)]" checked={prep.symmetry.auto} onChange={(e) => prep.symmetry!.onAuto(e.target.checked)} />
             <span>
               Make symmetrical images exact
-              <span className="field-hint block">When 98% or more of the image mirrors or repeats around a center, the trace is made exactly symmetrical, and the canvas says so. Between 95% and 98%, it asks. Not for stroked lines.</span>
+              <span className="field-hint block">When 98% or more of the image mirrors or repeats around a center, the trace is made exactly symmetrical, and the canvas says so. Between 95% and 98%, or with a Detail area painted, it asks. Not for stroked lines, text set as type or shapes you've edited.</span>
             </span>
           </label>
         )}

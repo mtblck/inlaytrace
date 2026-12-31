@@ -97,6 +97,8 @@ export function useTrace(client: TraceClient, base: Source | null, traceSource: 
         // Once per set of pixels, not per trace: settings don't change the answer.
         // Asked after the trace, so detection never delays the first preview.
         const pixels = (symmetryOf.current = cached.pixels)
+        // The last answer was for other pixels (cropped, turned, cleaned): not this trace's until this one's is in.
+        setDetected(null)
         void client.symmetry(rgba, width, height).then((res) => {
           if (symmetryOf.current !== pixels) return
           // Dropped (the worker restarted) or failed: the next trace asks again.

@@ -113,9 +113,10 @@ Paint a little past what needs the detail: where the edge of the area crosses
 an outline, the two traces can meet with a small step. With *Cut out* and
 *Stacked*, the area's shapes reach 0.75 px over the ones around them, so no
 hairline shows along the edge; with *Tiled* they meet exactly, so nothing
-overlaps. An area so big it can't be traced larger (past 3200 px at 2×) says so;
-turn on *Trace at 2×* then. The strokes are part of the clean-up list like
-Keep and Remove, so Undo and the session carry them.
+overlaps. It is traced at up to 2×, and at most 3200 px across: a bigger area is traced
+at less, and one too big for 1.25× says so (paint a smaller one). The strokes are part of the clean-up list like
+Keep and Remove, so Undo and the session carry them. On a tablet they're on the
+tool rail; a phone's dock doesn't have them yet.
 
 ## Fill (G) and the magic wand (W)
 

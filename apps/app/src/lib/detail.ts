@@ -34,7 +34,7 @@ import { mapPoints, parsePath, serializePath } from './pathdata'
 import { moveGradient, type Trace, type TracedPath } from './svg'
 
 type Paper = typeof PaperNS
-type Item = InstanceType<Paper['PathItem']>
+export type Item = InstanceType<Paper['PathItem']>
 
 /** How many times the trace's own size the area is traced at, at most; and the long edge it may not pass. */
 export const DETAIL_SCALE = 2
@@ -194,11 +194,13 @@ function isEmpty(item: Item) {
 }
 
 /** The box's pixels from the image traced, at `k` times the trace's size, with text set as type painted out as the trace's own pixels are. */
-export function cropOf(source: Source, traced: Trace, box: Box, k: number, text: TextRun[]) {
+/** `pixel`: scaled up by whole pixels, unsmoothed, as Pixel art's image is. */
+export function cropOf(source: Source, traced: Trace, box: Box, k: number, text: TextRun[], pixel = false) {
   const f = source.bitmap.width / traced.width
   const width = Math.max(1, Math.round(box.width * k))
   const height = Math.max(1, Math.round(box.height * k))
   const ctx = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!
+  ctx.imageSmoothingEnabled = !pixel
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(source.bitmap, box.x * f, box.y * f, box.width * f, box.height * f, 0, 0, width, height)
   const rgba = ctx.getImageData(0, 0, width, height).data

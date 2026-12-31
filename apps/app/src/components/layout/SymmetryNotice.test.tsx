@@ -45,8 +45,8 @@ const lopsided: Trace = { width: 100, height: 100, paths: [{ d: square(0, 0, 100
 const axis = (score: number): FoundAxis => ({ orientation: 'vertical', position: 50, keep: 'start', score })
 
 let seen: Symmetric
-function Harness({ trace, found, text = false, detached = false }: { trace: Trace; found: FoundAxis | null; text?: boolean; detached?: boolean }) {
-  seen = useSymmetric(trace, found, { text, detached })
+function Harness({ trace, found, text = false, detached = false, area = false, waiting = false }: { trace: Trace; found: FoundAxis | null; text?: boolean; detached?: boolean; area?: boolean; waiting?: boolean }) {
+  seen = useSymmetric(trace, found, { text, detached, area, waiting })
   return <SymmetryNotice symmetric={seen} />
 }
 const show = async (p: Parameters<typeof Harness>[0]) => {
@@ -101,6 +101,32 @@ describe('automatic symmetry', () => {
     await show({ trace: lopsided, found })
     await show({ trace: lopsided, found, detached: true })
     expect(seen.applied).toBe(found)
+    // The edited shapes keep it, so it can't be undone from here.
+    expect(button('Keep it as drawn')).toBeUndefined()
+  })
+
+  it('only offers it with a Detail area painted, and waits for the area when asked', async () => {
+    const found = axis(0.99)
+    await show({ trace: lopsided, found, area: true, waiting: true })
+    expect(seen.trace).toBe(lopsided)
+    expect(notice()?.textContent).toContain("but a Detail area is painted, so it wasn't made exact by itself")
+    await act(async () => button('Make it symmetrical')!.click())
+    await act(async () => {})
+    expect(seen.trace).toBe(lopsided)
+    await show({ trace: lopsided, found, area: true })
+    expect(redRight()).toBeCloseTo(90, 3)
+  })
+
+  it('gives focus to the drawing when a button takes itself away', async () => {
+    const region = document.body.appendChild(Object.assign(document.createElement('div'), { tabIndex: -1 }))
+    region.setAttribute('data-stage-region', '')
+    await show({ trace: lopsided, found: axis(0.99) })
+    const keep = button('Keep it as drawn')!
+    keep.focus()
+    await act(async () => keep.click())
+    await act(() => new Promise((done) => setTimeout(done)))
+    expect(document.activeElement).toBe(region)
+    region.remove()
   })
 
   it('does nothing, and offers nothing, with it turned off', async () => {

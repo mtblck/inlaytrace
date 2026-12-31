@@ -1837,7 +1837,7 @@ touching one node never nudges the rest of the drawing.
 half-plane, reflect that across the axis, and unite the two. A shape that
 crossed the axis comes out as one seamless shape rather than two halves that
 meet; shapes entirely on the discarded side are dropped; paint order and fills
-are kept. The geometry is paper.js (MIT), loaded only when you mirror: 72 KB
+are kept. The geometry is paper.js (MIT), loaded only when you mirror (or, later, for automatic symmetry and a Detail area): 72 KB
 gzipped against an 89 KB app. The unit tests run the same core build under
 jsdom, and `verify` renders the exported SVG and compares each half against
 the other (0.0% of pixels differ on a real logo).

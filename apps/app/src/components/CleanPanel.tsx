@@ -306,7 +306,7 @@ function BrushFields(p: {
         </p>
       )}
       <Slider label="Size" value={sizeToSlider(b.size)} min={0} max={1} step={0.005} hint="[ and ] make it smaller and bigger." format={() => `${b.size} px`} onChange={(v) => p.onBrush({ ...b, size: sliderToSize(v) })} />
-      <Slider
+      {!isDetailTool(p.tool) && <Slider
         label="Hardness"
         value={Math.round(b.hardness * 100)}
         min={0}
@@ -315,7 +315,7 @@ function BrushFields(p: {
         hint="Hard for a crisp edge that joins an outline; soft to even out a blotchy fill. Shift + [ and ] change it."
         format={(v) => `${v}%`}
         onChange={(v) => p.onBrush({ ...b, hardness: v / 100 })}
-      />
+      />}
       {p.tool === 'brush' && <ColourFields {...p} />}
     </div>
   )
