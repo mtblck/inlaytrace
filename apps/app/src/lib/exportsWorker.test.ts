@@ -51,6 +51,15 @@ describe('export worker', () => {
     expect(posted.filter((p) => 'optimize' in p).length).toBeGreaterThan(0)
   })
 
+  it('draws a gradient along a line in the first file it makes', async () => {
+    // A worker's first file: the band code (alongBands.ts) hasn't loaded here before this.
+    const along = { type: 'along' as const, points: [[10, 25], [90, 25]] as [number, number][], stops: [{ offset: 0, color: '#ff0000' }, { offset: 1, color: '#0000ff' }] }
+    await send({ id: 9, kind: 'epsFile', args: [{ ...drawing, doc: { ...doc, paths: [{ ...doc.paths[0], gradient: along }] } }] })
+    const m = await answerOf(9)
+    expect(m.error).toBeUndefined()
+    expect(((await (m.file as { blob: Blob }).blob.text()).match(/shfill/g) ?? []).length).toBeGreaterThan(2)
+  })
+
   it('says why a file could not be made, and whether it is for the person', async () => {
     // Only the background: nothing to put in an objects zip.
     await send({ id: 2, kind: 'objectsZip', args: [{ ...drawing, doc: { ...doc, paths: [{ id: 'bg', fill: '#ffffff', d: 'M0 0L100 0L100 50L0 50Z' }] } }] })

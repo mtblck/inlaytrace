@@ -5,6 +5,7 @@
 import { ExportError, type Drawing, type ExportedFile } from './exportSvg'
 import { setOptimizer } from './save'
 import type { FromWorker, Kind, ToWorker } from './exportsShared'
+import { loadBands } from './alongGradient'
 import { cutFile, dxfFile, epsFile, layersZip, objectsZip, pdfFile, swatchesFile } from './exports'
 
 /** The file a message asks for, each format called by name, so a message can only ever pick one of these. */
@@ -54,6 +55,10 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
   }
   const { id, kind, args } = e.data
   try {
+    // This worker has its own copy of the gradient-along-a-line code: its bands load before any file is made (alongGradient.ts).
+    await loadBands().catch(() => {
+      throw new ExportError('Part of the app didn’t load. Check your connection, then try again.')
+    })
     post({ id, file: await make(kind, args) })
   } catch (error) {
     post({ id, error: error instanceof Error ? error.message : String(error), exportError: error instanceof ExportError })

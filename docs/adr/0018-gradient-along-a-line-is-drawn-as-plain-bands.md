@@ -2,7 +2,7 @@
 public: false
 ---
 
-# 0017: A gradient along a line is written as plain linear-gradient bands
+# 0018: A gradient along a line is written as plain linear-gradient bands
 
 - **Status:** Accepted
 - **Date:** 2026-12-31
@@ -23,7 +23,8 @@ everywhere but runs to hundreds of kilobytes per shape.
 
 We keep the drawn line in the document (`{ type: 'along', points, stops }`,
 app-only, never in the `inlaytrace` package) and draw it everywhere from the
-same parts (`apps/app/src/lib/alongGradient.ts`): the line sampled every few
+same parts (`apps/app/src/lib/alongGradient.ts`, its bands worked out in
+`alongBands.ts`, which loads the first time one is drawn): the line sampled every few
 pixels (9 to 121 samples), each sample's Voronoi cell within the shape's box
 as one band, filled with an ordinary linear gradient along the line there, all
 clipped to the shape over its average color. SVG writes them as a `<g>` with a
@@ -32,6 +33,8 @@ as the one shape; PDF and EPS paint the bands as axial shadings inside a clip.
 
 ## Consequences
 
+Until `alongBands.ts` has loaded, the canvas draws the shape in its average
+color; the export worker waits for it before making any file.
 Every program that reads SVG clipping paths and linear gradients shows what
 Inlay shows, and the canvas draws the same parts, so the two can't drift. A
 shape costs about 25 to 35 KB. Each point takes the color of the nearest part
