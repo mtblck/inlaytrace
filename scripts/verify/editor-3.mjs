@@ -1,0 +1,103 @@
+/** The editor part, third: commands previewed before they run, the right-click menu, Tidy and the Shape builder. Run by verify.mjs. */
+import { check, newPage, pointOn, shot, VECTOR } from './kit.mjs'
+import { url } from './args.mjs'
+
+{
+  const page = await newPage({ width: 1440, height: 900 })
+  await page.goto(url)
+  // A lumpy circle (every other point pushed out) and two squares that overlap, on a pale ground.
+  const lumpy = Array.from({ length: 48 }, (_, i) => {
+    const t = (2 * Math.PI * i) / 48
+    const r = 30 + (i % 2 ? 1.2 : -1.2)
+    return `${i ? 'L' : 'M'}${(60 + r * Math.cos(t)).toFixed(2)} ${(60 + r * Math.sin(t)).toFixed(2)}`
+  }).join('')
+  const file = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120">
+  <rect width="240" height="120" fill="#eeeeee"/>
+  <path d="${lumpy}Z" fill="#3366cc"/>
+  <rect x="120" y="20" width="50" height="50" fill="#e0a030"/>
+  <rect x="150" y="45" width="50" height="50" fill="#202020"/>
+</svg>`
+  await page.locator('input[type=file]').setInputFiles({ name: 'shapes.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
+  await page.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  const ds = () => page.locator(VECTOR).evaluateAll((els) => els.map((e) => e.getAttribute('d')))
+  const fills = () => page.locator(VECTOR).evaluateAll((els) => els.map((e) => e.getAttribute('fill')))
+  const ids = await page.locator('path[data-path-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-path-id')))
+  const [, circle, back, front] = ids
+  const at = { circle: await pointOn(page, circle), back: await pointOn(page, back), front: await pointOn(page, front) }
+  const before = await ds()
+
+  // ---- Hovering Unite draws its result; leaving puts the drawing back; pressing applies it.
+  await page.mouse.click(at.back.x, at.back.y)
+  await page.keyboard.down('Shift')
+  await page.mouse.click(at.front.x, at.front.y)
+  await page.keyboard.up('Shift')
+  const unite = page.locator('[data-combine]').getByRole('button', { name: 'Unite' })
+  await unite.hover()
+  await page.waitForFunction((n) => document.querySelectorAll('svg[aria-label="Traced SVG"] path').length === n, before.length - 1, { timeout: 10_000 }).catch(() => {})
+  check((await ds()).length === before.length - 1, 'hovering Unite draws the two squares as one shape')
+  await shot(page, 'preview-unite')
+  await page.mouse.move(5, 5)
+  await page.waitForFunction((n) => document.querySelectorAll('svg[aria-label="Traced SVG"] path').length === n, before.length, { timeout: 5_000 }).catch(() => {})
+  check((await ds()).join() === before.join(), 'moving away puts the drawing back as it was')
+  await unite.click()
+  await page.waitForFunction((n) => document.querySelectorAll('svg[aria-label="Traced SVG"] path').length === n, before.length - 1, { timeout: 10_000 }).catch(() => {})
+  check((await ds()).length === before.length - 1, 'pressing Unite does what it showed')
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z')
+  check((await ds()).join() === before.join(), 'one Undo takes it back')
+
+  // ---- The right-click menu: on the circle, with Tidy named and previewed.
+  await page.keyboard.press('Escape')
+  await page.mouse.click(at.circle.x, at.circle.y, { button: 'right' })
+  const menu = page.getByRole('menu', { name: 'Selection' })
+  await menu.waitFor({ timeout: 10_000 })
+  const tidy = menu.getByRole('menuitem', { name: 'Tidy into a circle' })
+  check((await tidy.count()) === 1, 'right-clicking the lumpy circle opens the menu, offering to tidy it into a circle')
+  check((await page.locator('[data-selection-outline], [data-selection-box]').count()) > 0, 'and selects it')
+  await tidy.hover()
+  const nodes = (d) => (d.match(/[LC]/g) ?? []).length
+  await page.waitForFunction(() => [...document.querySelectorAll('svg[aria-label="Traced SVG"] path')].some((p) => ((p.getAttribute('d') ?? '').match(/C/g) ?? []).length === 4), null, { timeout: 10_000 }).catch(() => {})
+  check((await ds()).some((d) => nodes(d) === 4), 'hovering Tidy draws the circle as four smooth curves')
+  await shot(page, 'menu-tidy')
+  await page.keyboard.press('Escape')
+  check((await menu.count()) === 0 && (await ds()).join() === before.join(), 'Esc closes the menu and the drawing is unchanged')
+
+  // ---- From the keyboard: Shift+F10 opens it with focus inside; arrows move; Enter picks.
+  await page.keyboard.press('Shift+F10')
+  await menu.waitFor({ timeout: 5_000 })
+  check(await menu.evaluate((m) => m.contains(document.activeElement)), 'Shift+F10 opens the menu with focus on its first command')
+  await page.keyboard.press('End')
+  check((await page.evaluate(() => document.activeElement?.textContent)) === 'Delete', 'End goes to the last command, Delete')
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => [...document.querySelectorAll('svg[aria-label="Traced SVG"] path')].some((p) => ((p.getAttribute('d') ?? '').match(/C/g) ?? []).length === 4), null, { timeout: 10_000 }).catch(() => {})
+  check((await menu.count()) === 0 && (await ds()).some((d) => nodes(d) === 4), 'Enter on Tidy tidies the circle and closes the menu')
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z')
+
+  // ---- The Tidy buttons in the panel mark the closest shape.
+  await page.mouse.click(at.circle.x, at.circle.y)
+  const best = page.locator('[data-tidy] button.border-\\[var\\(--c-accent\\)\\]')
+  check((await best.getAttribute('data-tidy-kind')) === 'circle', 'the panel’s Tidy marks Circle as the closest fit')
+
+  // ---- The Shape builder: a drag from one square to the other merges them, in the first one's color.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Shift+M')
+  check((await page.locator('[data-builder-target]').count()) === 1, 'Shift+M picks the Shape builder')
+  const fillsBefore = await fills()
+  await page.mouse.move(at.front.x, at.front.y)
+  await page.mouse.down()
+  await page.mouse.move((at.front.x + at.back.x) / 2, (at.front.y + at.back.y) / 2, { steps: 4 })
+  await page.mouse.move(at.back.x, at.back.y, { steps: 4 })
+  check((await page.locator('[data-builder-shape]').count()) === 2, 'the drag picks out both squares as it crosses them')
+  await shot(page, 'builder-drag')
+  await page.mouse.up()
+  await page.waitForFunction((n) => document.querySelectorAll('svg[aria-label="Traced SVG"] path').length === n, before.length - 1, { timeout: 10_000 }).catch(() => {})
+  const merged = await fills()
+  check(merged.length === fillsBefore.length - 1 && merged.includes(fillsBefore[3]) && !merged.includes(fillsBefore[2]), `they merge into one shape in the color the drag began on (${merged.join(' ')})`)
+  // With Alt held, a click deletes the shape under it.
+  await page.keyboard.down('Alt')
+  await page.mouse.click(at.circle.x, at.circle.y)
+  await page.keyboard.up('Alt')
+  await page.waitForFunction((n) => document.querySelectorAll('svg[aria-label="Traced SVG"] path').length === n, before.length - 2, { timeout: 10_000 }).catch(() => {})
+  check(!(await fills()).includes(fillsBefore[1]), 'an Alt-click with the Shape builder deletes the shape under it')
+  await page.close()
+}

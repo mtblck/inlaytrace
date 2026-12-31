@@ -25,6 +25,7 @@ import { useGradientEdits } from './editing/useGradientEdits'
 import { usePaperTools } from './editing/usePaperTools'
 import { useSelection } from './editing/useSelection'
 import { useShapeEdits } from './editing/useShapeEdits'
+import { useCommands } from './editing/useCommands'
 import { useExports } from './useExports'
 import { useMakeJobs } from './useMakeJobs'
 import { useSavedSession, useSession, type OnOpened } from './useSession'
@@ -40,7 +41,6 @@ import { usePanels } from './usePanels'
 import { useTraceSettings } from './useTraceSettings'
 import { useStatus } from './useStatus'
 import { useGuidesFollow, useView } from './useView'
-
 
 const NO_CLEANUP: CleanupOp[] = []
 
@@ -252,6 +252,7 @@ export function useWorkspace() {
   const { editInks, editDoc,  } = shapes
   const gradients = useGradientEdits(edits, selection, editDoc)
   const paper = usePaperTools({ doc, edits, inks, axis, setTool, onEdit: enterEdit, selection, editDoc })
+  const commands = useCommands({ doc, selection, editDoc, shareEdges: shapes.shareEdges, inks: edits.inks })
   const { setFillColour, setCutError, setFillError,  } = paper
   const enterNodes = useCallback(
     (id: string) => {
@@ -371,6 +372,7 @@ export function useWorkspace() {
     ...shapes,
     ...gradients,
     ...paper,
+    ...commands,
     ...eyedropper,
     ...panels,
     ...view,

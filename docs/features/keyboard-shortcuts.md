@@ -46,6 +46,7 @@ panel. The choice is kept in this browser.
 | --- | --- |
 | V | Select: pick, move and scale shapes |
 | A | Node select: edit one shape's nodes and curves |
+| ⇧M | Shape builder: drag across shapes to merge them into one, in the color of the first; hold ⌥ to delete what the drag crosses |
 | M | Mirror |
 | F | Fix in image: open Clean up zoomed on the selected shapes |
 | K | Fill: fill a shape, or the area between shapes, with a color |
@@ -73,6 +74,7 @@ panel. The choice is kept in this browser.
 | ⌘ drag | Select only the shapes wholly inside |
 | ⇧ drag, ⌥ drag | Add to / remove from the selection |
 | Esc | Put the eyedropper away; deselect nodes, then shapes; then go back to Select |
+| Right-click, Menu key, ⇧F10 | The selection's menu: Combine, Break apart, Tidy, Group, paint order, Delete. Pointing at (or arrowing to) a command shows its result first |
 
 ## Editing (Edit mode)
 
