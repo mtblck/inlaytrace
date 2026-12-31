@@ -17,7 +17,7 @@ import { CLEAN_TOOLS, EDIT_TOOLS, useWide, type ViewTool, type WorkMode } from '
 import { useSteps } from './useSteps'
 import { useMake } from './useMake'
 import type { ExportSize } from '../lib/exportSize'
-import { kindOf, lookFor, openingSettings } from '../lib/guide'
+import { arrivalSettings, forJob, kindOf, lookFor, openingSettings } from '../lib/guide'
 import { save } from '../lib/save'
 import { useTheme } from '../lib/theme'
 import { usePipeline, useSticker } from './pipeline'
@@ -60,7 +60,7 @@ export function useWorkspace() {
   const [settings, setSettings] = useState<Settings>(() => settingsFor('logo'))
   const settingsRef = useRef(settings)
   settingsRef.current = settings
-  /** Whether a preset was chosen for the image on screen; until one is, the guide starts it on its best guess. */
+  /** Whether a preset was chosen for the image on screen; until one is, Look may suggest another. */
   const [presetPicked, setPresetPicked] = useState(false)
   /** The look the app opened the image on screen in, guessed from the image; null once you pick one, or when it wasn't guessed. */
   const [guessed, setGuessed] = useState<PresetId | null>(null)
@@ -73,7 +73,7 @@ export function useWorkspace() {
   const { setMode, setZoom, viewChosen, startEditing, rulerPref, setGuides } = view
   const [tool, setTool] = useState<Tool>('select')
   const entry = useEntry()
-  const { editEntry, editFirst, consumeEditEntry, useCase, guideOpen, setGuideOpen } = entry
+  const { editEntry, editFirst, consumeEditEntry, guided, useCase } = entry
   /** The workspace's mode (components/Workspace.tsx): Trace sets up the trace, Edit fixes its shapes. */
   const [workMode, setWorkMode] = useState<WorkMode>('trace')
   /** The tool in hand where the mode has none of its own (Trace, Sticker & Cut): move around, zoom, or pick a color from the image. */
@@ -100,12 +100,16 @@ export function useWorkspace() {
     const after = sampleNamed(previous)?.settings
     resetTrace()
     setPresetPicked(!!restore || !!start?.picked)
-    const guess = restore || start || next.svg || ownLook.current ? null : lookFor(next)
+    const own = restore || start || next.svg || ownLook.current ? null : lookFor(next)
+    // Arrived from the site or a use-case page: the job's look, with the settings that make the best artwork (lib/guide arrivalSettings).
+    const guess = own && useCase ? useCase.look(own) : own
     setGuessed(guess)
+    entry.setJobOn(!!useCase && !restore && !next.svg && (!!start || !!own))
     if (restore) {
       setSettings({ ...restore.settings, merge: restore.settings.merge ?? {} })
     } else if (start) {
-      setSettings(start.settings)
+      // A sample opened from a use-case page keeps its own tuning, set up for the job on top.
+      setSettings(useCase ? (s: Settings) => forJob(start.settings(s), useCase, kindOf(next)) : start.settings)
     } else {
       // Merges name this image's colours; another image starts without them.
       // Smoothing turned off by hand was about that image's noise, and gradients about its shading: this one is measured afresh.
@@ -113,7 +117,8 @@ export function useWorkspace() {
         const kept = after ? { ...s, ...keysOf(settingsFor(s.preset), Object.keys(after) as (keyof Settings)[]) } : s
         const plain = kept.autoSmooth && kept.autoGradients ? kept : { ...kept, autoSmooth: true, autoGradients: true }
         const fresh = Object.keys(plain.merge).length ? { ...plain, merge: {} } : plain
-        return guess ? openingSettings(fresh, guess, kindOf(next)) : fresh
+        const opening = guess ? openingSettings(fresh, guess, kindOf(next)) : fresh
+        return guess && guided ? arrivalSettings(opening, guess, next, useCase) : opening
       })
     }
     // An SVG sized in inches or mm exports at that size, as it was.
@@ -182,7 +187,7 @@ export function useWorkspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when a batch starts; editFirst is a ref
   }, [batch])
   const detached = edits.doc !== null
-  const { pending, setPending, startOver, closeImage, guard, chooseOutside, open, openSample } = useOpening(session, guideOpen, () => {
+  const { pending, setPending, startOver, closeImage, guard, chooseOutside, open, openSample } = useOpening(session, () => {
     resetTrace()
     selection.clear()
     setSettings(keepOwnColors)
@@ -190,7 +195,7 @@ export function useWorkspace() {
     setExportSize(null)
     setPicking(null)
   })
-  /** The sample on screen, if it is one: the guide starts it on its own look. */
+  /** The sample on screen, if it is one: Look marks its own look as the best guess. */
   const sampleOpen = source ? sampleNamed(source.name) : undefined
 
   // ---- Clean up -----------------------------------------------------------------
@@ -322,14 +327,6 @@ export function useWorkspace() {
   }, [viewTool, viewMode, picking])
   const { fresh, traceLine, busy, firstTrace, stats } = useStatus(pipeline, svg, source)
 
-  // ---- The guided trace ----------------------------------------------------------
-  // An SVG opens straight into Edit, and several images into the batch: neither is the guide's.
-  useEffect(() => {
-    if (source?.svg || batch) setGuideOpen(false)
-  }, [source, batch, setGuideOpen])
-  /** The drawing without a sticker, for the guide's compare. */
-  const plainSvg = useMemo(() => (guideOpen && doc ? buildSvg(doc, edits.inks, undefined, edits.background) : ''), [guideOpen, doc, edits.inks, edits.background])
-
   // ---- Export -------------------------------------------------------------
   /** What every export is made from (lib/exports.ts). */
   const jobs = useMakeJobs(source, doc ? { doc, inks: edits.inks, name: fileBase } : null)
@@ -352,7 +349,7 @@ export function useWorkspace() {
       setWorkMode('trace')
     })
 
-  const traceSettings = useTraceSettings({ settings, setSettings, source, traceSource, traceText, sizeSearch, guard, detached, commit, clearSelection: () => selection.clear(), setPicking, presetPicked, setPresetPicked, ownLook, setGuessed })
+  const traceSettings = useTraceSettings({ settings, setSettings, source, traceSource, traceText, sizeSearch, guard, detached, commit, clearSelection: () => selection.clear(), setPicking, presetPicked, setPresetPicked, ownLook, setGuessed, jobLook: useCase?.look })
   const { changeSettings } = traceSettings
 
   const eyedropper = useEyedropper({ session, doc, inks, image: traceSource ?? base ?? source, picking, setPicking, keep: viewPicking, settingsRef, changeSettings, setFillColour, editInks })
@@ -367,7 +364,7 @@ export function useWorkspace() {
   /** The studio shell: a wide screen with a trace open (components/Studio.tsx). */
   const studio = docked && wide
   const stepState = useSteps(workMode, cleanable, source?.url ?? null)
-  const make = useMake({ settings, stickerSettings, useCase: entry.useCase, image: source?.url ?? null, traced: !source?.svg, changeSettings, pickLook: traceSettings.pickLook, setSticker: (next) => commit((e) => ({ ...e, sticker: next }), null) })
+  const make = useMake({ settings, stickerSettings, useCase: entry.jobOn ? useCase : null, guided, name: source?.name ?? null, image: source?.url ?? null, traced: !source?.svg, changeSettings, pickLook: traceSettings.pickLook, setSticker: (next) => commit((e) => ({ ...e, sticker: next }), null), settleSticker: (next) => session.settle((e) => ({ ...e, sticker: next })) })
   const doneEditing = () => chooseMode(stepState.doneStep)
 
   return {
@@ -384,7 +381,7 @@ export function useWorkspace() {
     sizeSearch, cancelSize, recolorSeq, backgroundSeq, fileInput, session, historyStep, cleanup,
     tracedCleanup, pipeline, startOver, closeImage, detached, chooseOutside, open, openSample, sampleOpen, cleanable, cleanupPending, traced, doc, shown, size,
     stickerSettings, artIds, svg, stickerInks, inks, strokes, lineCount, lineTrace, selection, shapes, enterNodes, moveAxis, fixInImage, chooseMode, chooseTool,
-    wide, viewMode, viewPicking, chooseViewTool, traceLine, busy, firstTrace, stats, plainSvg, exports, downloadCleanPng, cutOverlaps, traceInstead, docked, editTools, cleanTools,
+    wide, viewMode, viewPicking, chooseViewTool, traceLine, busy, firstTrace, stats, exports, downloadCleanPng, cutOverlaps, traceInstead, docked, editTools, cleanTools,
     rulersOn, studio, jobs, ...stepState, doneEditing, ...make, batch, setBatch, settings, presetPicked, guessed, tool, setTool, workMode, setWorkMode, viewTool, picking, setPicking, axis, pending, setPending, dragOver, setDragOver,
     exportSize, setExportSize, source, edits, commit, fileBase, base, trace,
     traceSource, status, prep, sticker, side, stickerBusy, stickerError, fresh, theme, toggle,

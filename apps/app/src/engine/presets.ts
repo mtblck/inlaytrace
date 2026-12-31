@@ -69,7 +69,7 @@ export type Settings = {
   aiUpscale: boolean
   /** Trace an image of 512 px or more at up to twice its size, so 1 px lines and small features survive. */
   fineDetail: boolean
-  /** `fineDetail` was set by the guide, not by hand: a new preset takes its own default (lib/guide `fineFor`). Off once the switch is touched. */
+  /** `fineDetail` was set for you (an image opened from the site, lib/guide `bestSettings`), not by hand: a new preset takes its own default (lib/guide `fineFor`). Off once the switch is touched. */
   autoFine: boolean
   /** Line art, Centerline and Outline art: join a line's ends across small breaks before tracing (gaps.ts). */
   closeGaps: boolean

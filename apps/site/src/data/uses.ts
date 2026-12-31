@@ -1,6 +1,6 @@
 /**
  * The site's use-case pages, one per job people search for.
- * Each page's buttons open the app's guided trace set up for the job: `app`
+ * Each page's buttons open the app set up for the job: `app`
  * is a use in apps/app/src/lib/uses.ts (a test there checks every one exists).
  */
 export type UsePage = {

@@ -1,8 +1,7 @@
 /**
  * "Try a sample", the step after: four sample images to pick from, each
  * saying what it shows off and the look it opens on, and the small badge.
- * Shown in place of the drop box's buttons (on the mat) and in the guide's
- * Image step (on paper). Focus moves to its heading as it opens, since the
+ * Shown in place of the drop box's buttons (on the mat). Focus moves to its heading as it opens, since the
  * button that opened it is gone; `onBack` should put it back on that button.
  */
 import { useEffect, useRef, useState } from 'react'

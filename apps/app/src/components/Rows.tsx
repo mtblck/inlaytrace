@@ -19,7 +19,7 @@ export function RowsProvider({ open, onOpen, children }: Rows & { children: Reac
   return <RowsContext.Provider value={value}>{children}</RowsContext.Provider>
 }
 
-/** Whether a row is open: always, outside a RowsProvider (the guide, a dialog). */
+/** Whether a row is open: always, outside a RowsProvider (a dialog). */
 export function useRowOpen(id: string | undefined): boolean {
   const rows = useContext(RowsContext)
   return !rows || !id || rows.open === id
@@ -36,7 +36,7 @@ type RowProps = {
   title: ReactNode
   /** One line shown on the closed row: the settings at a glance. */
   summary?: ReactNode
-  /** A small action beside the title, shown while open (Reset, Guide me). */
+  /** A small action beside the title, shown while open (Reset). */
   action?: ReactNode
   /** The row that follows the canvas's tool: marked with a dot. */
   tool?: boolean

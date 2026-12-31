@@ -3,7 +3,7 @@
  * settings over the look, labels the header's Download and picks its file, and
  * can draw a preview on the canvas. The settings come from the site's use-case
  * pages (lib/uses.ts), so `?guide=laser` and the Laser cut card tidy and tile
- * the same way (the guide also picks a flat look; a card keeps the look picked). A card that adds a feature of its own (Engrave, a tumbler wrap) adds an
+ * the same way (the link also picks a flat look; a card keeps the look picked). A card that adds a feature of its own (Engrave, a tumbler wrap) adds an
  * entry here, with its own options panel in components/make/.
  */
 import type { PresetId, Settings } from '../engine/presets'

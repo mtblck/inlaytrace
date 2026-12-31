@@ -58,8 +58,9 @@ instead, with no overlaps.
 ## Quick start
 
 **In the browser:** [open the app](https://inlaytrace.com/app/), drop in an
-image or pick a sample, and download the SVG. A guided trace walks you through
-the settings if you're not sure which to use.
+image or pick a sample, and download the SVG. It works in three steps (Image,
+Look, Make), starts on its best guess, and shows a short tip at each step the
+first time.
 
 <p align="center">
   <img src=".github/readme/compare.gif" alt="Dragging the split handle across the traced Blue jay sample: the original image on the left side of the handle and the SVG on the right line up" width="640">

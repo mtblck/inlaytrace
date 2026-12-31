@@ -19,7 +19,6 @@ const LONGER = {
   'apps/app/src/components/CleanPanel.tsx': 432,
   'apps/app/src/components/CleanUp.tsx': 699,
   'apps/app/src/components/EditPanel.tsx': 744,
-  'apps/app/src/components/Guide.tsx': 691,
   'apps/app/src/components/Shapes.tsx': 607,
   'apps/app/src/engine/text/match.ts': 763,
   'apps/app/src/index.css': 507,

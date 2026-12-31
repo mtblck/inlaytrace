@@ -15,7 +15,7 @@ import { useEffect, useRef } from 'react'
 import { rescueFocus } from '../../lib/focus'
 
 export function WorkSurface(w: Workspace) {
-  const { aside, canvasColumn, fileInput, session, openSample, wide, traceLine, firstTrace, docked, editEntry, setGuideOpen, workMode, panelDown, setPanelDown, dragOver, source, trace, status, prep } = w
+  const { aside, canvasColumn, fileInput, session, openSample, wide, traceLine, firstTrace, docked, editEntry, workMode, panelDown, setPanelDown, dragOver, source, trace, status, prep } = w
   // A sample card or the drop zone's button had focus and is gone: the drawing takes it, not the page.
   const stage = useRef<HTMLDivElement>(null)
   const showing = !!(source && trace)
@@ -57,7 +57,7 @@ export function WorkSurface(w: Workspace) {
       ) : source && firstTrace ? (
         <FirstTrace imageUrl={source.url} width={source.originalWidth} height={source.originalHeight} busy={firstTrace} line={traceLine} error={prep.error} step={traceStep(w.pipeline.stage, firstTrace)} onCancel={w.closeImage} />
       ) : (
-        <Empty editFirst={editEntry} error={session.error ?? (status.kind === 'error' ? status.message : null)} onChoose={() => fileInput.current?.click()} onSample={openSample} onGuide={() => setGuideOpen(true)} />
+        <Empty editFirst={editEntry} error={session.error ?? (status.kind === 'error' ? status.message : null)} onChoose={() => fileInput.current?.click()} onSample={openSample} />
       )}
       {dragOver && <div className="pointer-events-none absolute inset-3 grid place-items-center rounded-lg border-2 border-dashed border-accent bg-paper/80 text-[15px] font-medium text-accent">Drop to trace</div>}
     </div>

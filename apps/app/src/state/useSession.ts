@@ -164,6 +164,8 @@ export function useSession({ restoreFirst, onOpened }: { restoreFirst: boolean; 
       }),
     [],
   )
+  /** Lay a change into the edits the image opened with, as if it had come with them: no Undo step (a sticker job's sticker). */
+  const settle = useCallback((next: (present: Edits) => Edits) => setHistory((h) => (h.past.length || h.future.length ? h : { ...h, present: next(h.present) })), [])
   const step = useCallback((dir: 'undo' | 'redo') => setHistory((h) => (dir === 'undo' ? undo(h) : redo(h))), [])
   /** Take an opened SVG as an image to trace, rather than as its own shapes. */
   const dropShapes = () => setSource((s) => (s ? { ...s, svg: undefined } : s))
@@ -181,6 +183,7 @@ export function useSession({ restoreFirst, onOpened }: { restoreFirst: boolean; 
     canUndo: history.past.length > 0,
     canRedo: history.future.length > 0,
     commit,
+    settle,
     step,
     open,
     reopen,

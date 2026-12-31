@@ -42,5 +42,8 @@ were, so sessions, shortcuts and links keep working. Phones keep their dock.
 - H, Z and I still pick Move, Zoom and the Eyedropper in Look and Make, but
   have no buttons there.
 - Image has no Edit shapes: editing goes through Look.
+- The guided trace's window goes too: its steps were these steps. A link from the site (`?guide`,
+  `?guide=laser`) opens the app with the guide's best settings for the image and the job's look and Make
+  card, and each step shows a short tip the first time it's reached, in place of the walk-through.
 - The 12 px text floor, 24 px targets (44 px on a phone) and a clean axe run
   from 0011 still hold.

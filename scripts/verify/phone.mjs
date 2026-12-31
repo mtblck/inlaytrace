@@ -14,17 +14,15 @@ import { url } from './args.mjs'
   check((await sp.getByRole('radio', { name: /^Poster/ }).getAttribute('aria-checked')) === 'true' && (await sp.locator('[data-file-menu] .truncate').first().innerText()) === 'sample-cardinal', 'the cardinal photo opens on Poster')
   await sp.close()
 
-  // In the guide, a sample's own look is the best guess.
+  // A sample's own look is its best guess in Look.
   const sg = await newPage({ width: 1440, height: 900 })
-  const guideUrl = new URL(url)
-  guideUrl.searchParams.set('guide', '')
-  await sg.goto(guideUrl.href)
-  const dialog = sg.locator('dialog[data-guide]')
-  await dialog.getByRole('button', { name: 'Try a sample' }).click()
-  await dialog.locator('[data-sample="sample-night-window"]').click()
-  await sg.locator('dialog[data-guide="look"]').waitFor()
-  await sg.waitForFunction(() => document.querySelector('[data-look="illustration"] img'), null, { timeout: 30_000 })
-  check((await dialog.locator('[data-look="illustration"]').getAttribute('aria-checked')) === 'true', 'in the guide, the night window sample starts on Smooth colors')
+  await sg.goto(url)
+  await sg.getByRole('button', { name: 'Try a sample' }).click()
+  await sg.locator('[data-sample="sample-night-window"]').click()
+  // Only the look is checked here, so this waits for it, not for the 2× trace (slow on CI runners).
+  const own = sg.locator('[data-section="look"] [data-look="illustration"][aria-checked="true"]')
+  await own.waitFor({ timeout: 60_000 })
+  check(/best guess/.test((await own.getAttribute('aria-label')) ?? ''), 'the night window sample starts on Smooth colors, its best guess')
   await sg.close()
 }
 

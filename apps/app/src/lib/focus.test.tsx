@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, useRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { rescueFocus, useDialogFocus, useRowFocusRescue } from './focus'
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { rescueFocus, useRowFocusRescue } from './focus'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -71,51 +71,6 @@ describe('useRowFocusRescue', () => {
     act(() => row('b').blur())
     act(() => root.render(<Rows keys={['a', 'c']} />))
     expect(document.activeElement).toBe(document.body)
-  })
-})
-
-function Dialog({ step }: { step: number }) {
-  const ref = useRef<HTMLDivElement>(null)
-  useDialogFocus(ref, step, 'dialog-title')
-  return (
-    <div ref={ref}>
-      <h2 id="dialog-title">Guide</h2>
-      <div data-guide-body>{step < 2 && <h3>Step {step}</h3>}</div>
-    </div>
-  )
-}
-
-describe('useDialogFocus', () => {
-  it('focuses each step’s heading, or the title when a step has none', () => {
-    act(() => root.render(<Dialog step={0} />))
-    expect(document.activeElement?.textContent).toBe('Step 0')
-    act(() => (document.activeElement as HTMLElement).blur())
-    act(() => root.render(<Dialog step={2} />))
-    expect(document.activeElement?.id).toBe('dialog-title')
-  })
-
-  it('gives focus back to the opener once it unmounts (Dismiss), and to the drawing if the opener is gone', () => {
-    vi.useFakeTimers({ toFake: ['requestAnimationFrame'] })
-    try {
-      const opener = document.body.appendChild(document.createElement('button'))
-      opener.focus()
-      act(() => root.render(<Dialog step={2} />))
-      act(() => root.render(<></>))
-      vi.advanceTimersToNextFrame()
-      expect(document.activeElement).toBe(opener)
-
-      const stage = document.body.appendChild(document.createElement('div'))
-      stage.dataset.stageRegion = ''
-      stage.tabIndex = -1
-      opener.focus()
-      act(() => root.render(<Dialog step={2} />))
-      opener.remove()
-      act(() => root.render(<></>))
-      vi.advanceTimersToNextFrame()
-      expect(document.activeElement).toBe(stage)
-    } finally {
-      vi.useRealTimers()
-    }
   })
 })
 

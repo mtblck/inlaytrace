@@ -14,12 +14,12 @@ import { guessWith } from '../../lib/sample'
 import { useLookPreviews } from '../../state/useLookPreviews'
 import { Slider } from '../controls/fields'
 import { smoothingLabel } from '../Controls'
-import { useSvgUrl } from '../guide/parts'
+import { useSvgUrl } from '../../state/useSvgUrl'
 import type { Workspace } from '../../state/useWorkspace'
 
 export function LookStep(w: Workspace) {
-  const { source, base, settings, changeSettings, pickLook, guessed, suggest, sampleOpen, useCase, setGuideOpen } = w
-  // The best guess: a sample's own look or a use-case page's, as the guide has it, else the one the image opened in.
+  const { source, base, settings, changeSettings, pickLook, guessed, suggest, sampleOpen, useCase } = w
+  // The best guess: a sample's own look or a use-case page's, else the one the image opened in.
   const pick = guessWith(sampleOpen?.look ?? guessed, useCase?.look)
   const { previews } = useLookPreviews(base ?? source!, pick, !!base)
   const firstMore = useRef<HTMLButtonElement>(null)
@@ -32,14 +32,9 @@ export function LookStep(w: Workspace) {
   return (
     <>
       <section className="border-b border-rule px-5 py-4" data-section="look" aria-labelledby="look-title">
-        <div className="mb-3 flex items-baseline justify-between">
-          <h3 id="look-title" className="text-[13px] font-semibold text-ink">
-            Look
-          </h3>
-          <button className="text-[12.5px] font-medium text-accent hover:underline" onClick={() => setGuideOpen(true)} data-guide-me="">
-            Not sure? Guide me
-          </button>
-        </div>
+        <h3 id="look-title" className="mb-3 text-[13px] font-semibold text-ink">
+          Look
+        </h3>
         <div role="radiogroup" aria-label="Look" aria-describedby="look-hint" className="grid grid-cols-3 gap-2" data-looks="">
           {shown.map((l) => (
             <LookTile

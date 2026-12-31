@@ -1,7 +1,6 @@
-/** How the app was opened: the SVG editor's link, the guide's, a use-case page's, or none of them. */
+/** How the app was opened: the SVG editor's link, the site's (?guide), a use-case page's, or none of them. */
 import { useEffect, useRef, useState } from 'react'
 import { track } from '../lib/track'
-import { guideSkipped } from '../lib/guide'
 import { findUse } from '../lib/uses'
 
 export function useEntry() {
@@ -9,17 +8,15 @@ export function useEntry() {
   const [editEntry] = useState(() => typeof location !== 'undefined' && new URLSearchParams(location.search).get('mode') === 'edit')
   const editFirst = useRef(editEntry)
   /**
-   * The guided trace (components/Guide.tsx): opened by the landing page's links
-   * (/app/?guide) unless you asked not to be guided, or by Guide me. Never for
-   * the SVG editor link.
-   *
-   * The job a use-case page sent you for (/app/?guide=cricut, lib/uses.ts): the guide starts set up
-   * for it. Those links open the guide even if you asked not to be guided: it's what they're for.
+   * Arrived from the site (/app/?guide, the landing page's buttons) or a use-case page with its job
+   * (/app/?guide=cricut, lib/uses.ts): images opened on this page load start on the job's look and
+   * Make card with the best settings (useWorkspace's onOpened, state/useMake). Never for the SVG editor link.
    */
-  const [useCase, setUseCase] = useState(() => (typeof location !== 'undefined' && !editEntry ? findUse(new URLSearchParams(location.search).get('guide')) : null))
-  const [guideOpen, setGuideOpen] = useState(() => typeof location !== 'undefined' && new URLSearchParams(location.search).has('guide') && !editEntry && (!!useCase || !guideSkipped()))
-  const [skipGuide, setSkipGuide] = useState(guideSkipped)
-  // ?guide has done its job once read: a reload brings back the work, not the guide.
+  const [guided] = useState(() => typeof location !== 'undefined' && !editEntry && new URLSearchParams(location.search).has('guide'))
+  const [useCase] = useState(() => (guided ? findUse(new URLSearchParams(location.search).get('guide')) : null))
+  /** Whether the image on screen was set up for that job (set as it opens): not one restored, opened as an SVG, or opened on a look you picked yourself. */
+  const [jobOn, setJobOn] = useState(false)
+  // ?guide has done its job once read: a reload brings back the work as it was.
   useEffect(() => {
     // Arrived from a use-case page (or its link): counted once per page load, by name only, not the job.
     if (useCase) track('use_guide', 'arrival')
@@ -40,5 +37,5 @@ export function useEntry() {
     window.history.replaceState(window.history.state, '', url)
   }
 
-  return { editEntry, editFirst, consumeEditEntry, useCase, setUseCase, guideOpen, setGuideOpen, skipGuide, setSkipGuide }
+  return { editEntry, editFirst, consumeEditEntry, guided, useCase, jobOn, setJobOn }
 }

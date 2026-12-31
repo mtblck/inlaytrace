@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { settingsFor } from '../engine/presets'
-import { bestSettings, chosenEdge, FINE_BY_DEFAULT, fineFor, chosenInk, chosenSpeck, edgeChoices, guessLook, lookOf, openingSettings, presetNameOf, previewSettings, speckChoices, withLook } from './guide'
+import { arrivalSettings, bestSettings, FINE_BY_DEFAULT, fineFor, guessLook, lookOf, openingSettings, presetNameOf, previewSettings, speckChoices, withLook } from './guide'
 import { sampleNamed, SAMPLES } from './sample'
+import { USES } from './uses'
+import type { Source } from './image'
 
 /** `n` pixels of one colour, as RGBA. */
 const px = (n: number, r: number, g: number, b: number, a = 255) => Array.from({ length: n }, () => [r, g, b, a]).flat()
@@ -83,23 +85,10 @@ describe('guide', () => {
     expect(lookOf('centerline').title).toBe('Single-line strokes')
   })
 
-  it('starts each choice on the preset’s own setting', () => {
-    for (const id of ['logo', 'illustration', 'lineart'] as const) {
-      const s = settingsFor(id)
-      expect(chosenEdge(s).label).toBe('Balanced')
-      expect(chosenSpeck(s).label).toBe('Tidy')
-    }
-    expect(chosenInk(settingsFor('lineart'))?.label).toBe('Auto')
-  })
-
-  it('reads each choice back once picked', () => {
-    const s = settingsFor('logo')
-    for (const c of edgeChoices('logo')) expect(chosenEdge({ ...s, smoothing: c.value }).label).toBe(c.label)
-    for (const c of speckChoices('logo')) expect(chosenSpeck({ ...s, speckle: c.value }).label).toBe(c.label)
-    expect(new Set(edgeChoices('illustration').map((c) => c.value)).size).toBe(3)
-    expect(chosenInk({ ...s, threshold: 90 })?.label).toBe('Darkest only')
-    expect(chosenInk({ ...s, threshold: 170 })?.label).toBe('Faint lines too')
-    expect(chosenInk({ ...s, threshold: null })).toBeNull()
+  it('offers Tidier specks well past the preset’s own', () => {
+    const [keep, own, tidier] = speckChoices('logo')
+    expect([keep.value, own.value]).toEqual([0, Math.max(1, settingsFor('logo').speckle)])
+    expect(tidier.value).toBeGreaterThanOrEqual(8)
   })
 
   it('previews ink looks as light ink on a dark background', () => {
@@ -130,5 +119,14 @@ describe('guide', () => {
     const merged = { ...settingsFor('logo'), colors: 3, merge: { '#111111': '#222222' } }
     expect(withLook(merged, 'logo', null)).toEqual({ ...settingsFor('logo'), merge: merged.merge })
     expect(withLook(merged, 'illustration', null).merge).toEqual({})
+  })
+})
+
+describe('arrivalSettings', () => {
+  const source = { bitmap: { width: 300, height: 200 } } as unknown as Source
+  it('gives an image from the site the best settings, text off, and the job’s on top', () => {
+    const s = arrivalSettings(settingsFor('logo'), 'logo', source, USES.find((u) => u.id === 'laser')!)
+    expect([s.deblur, s.keepOutlines, s.recogniseText, s.aiUpscale]).toEqual([true, true, false, true])
+    expect(s.shapes).toBe('tiled')
   })
 })

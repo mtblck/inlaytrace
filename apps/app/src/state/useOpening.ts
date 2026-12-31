@@ -11,8 +11,8 @@ import { isSvgText } from '../lib/svgText'
 /** An action that would throw away edits, waiting for the user to confirm. */
 export type Pending = { message: string; confirm: string; run: () => void }
 
-/** `guideOpen`: a sample opened in the guide gets the guide's best guess, not its own look. `reset`: what Start over puts away besides the session. */
-export function useOpening(session: Session, guideOpen: boolean, reset: () => void) {
+/** `reset`: what Start over puts away besides the session. */
+export function useOpening(session: Session, reset: () => void) {
   const [pending, setPending] = useState<Pending | null>(null)
   const { edits, open: openNow, fetchFile, setError } = session
 
@@ -63,21 +63,17 @@ export function useOpening(session: Session, guideOpen: boolean, reset: () => vo
     [guardAll, openNow, setError],
   )
 
-  /**
-   * A sample opens on its own look, with your own colors kept. In the guide
-   * the look is its best guess instead (Guide's sampleLook), so it gets the guide's
-   * settings as any image opened there does.
-   */
+  /** A sample opens on its own look and settings, with your own colors kept. */
   const openSample = async (sample: Sample) => {
     const file = await fetchFile(() => sampleFile(sample), 'The sample could not be loaded.')
     if (!file) return
-    const settings = (s: Settings): Settings => ({ ...settingsFor(sample.look), ...(guideOpen ? {} : sample.settings), ownColors: s.ownColors, useOwnColors: s.useOwnColors })
-    guardAll('Opening another image discards your edits. This can’t be undone.', 'Discard and open', () => void openNow(file, sample.name, { start: { settings, picked: !guideOpen } }))
+    const settings = (s: Settings): Settings => ({ ...settingsFor(sample.look), ...sample.settings, ownColors: s.ownColors, useOwnColors: s.useOwnColors })
+    guardAll('Opening another image discards your edits. This can’t be undone.', 'Discard and open', () => void openNow(file, sample.name, { start: { settings, picked: true } }))
   }
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
-      // Not behind an open dialog (the batch, Export or Shortcuts), only the guide's, which opens images itself.
-      if (document.querySelector('dialog[open]:not([data-guide])')) return
+      // Not behind an open dialog (the batch, Export or Shortcuts).
+      if (document.querySelector('dialog[open]')) return
       let file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'))
       // SVG code copied as text (from a code editor, or Copy SVG): opened as an SVG file, unless it's going into a field.
       const el = e.target as HTMLElement | null

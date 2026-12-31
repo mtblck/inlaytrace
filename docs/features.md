@@ -8,7 +8,7 @@ Everything the tool does, how to use it, and how it works underneath.
 
 | Feature | Where | Page |
 | --- | --- | --- |
-| A walk-through for beginners: pick a look by eye, tidy it up, finish as an SVG or a sticker; set up for a job from the use-case pages | The landing page's buttons, the use-case pages (`?guide=cricut`), *Guide me* in the app | [Guided trace](features/guided-trace.md) |
+| Arriving from the site: first-run tips in each step, the best settings for a beginner's image, and a job set up from the use-case pages | The landing page's buttons, the use-case pages (`?guide=cricut`) | [Starting from the site](features/guided-trace.md) |
 | The phone layout: the dock, its mode button and tools, and the sticky header | Below 1024 px wide | [On a phone](features/on-a-phone.md) |
 | Crop, straighten, rotate and flip the image; paint over gaps and erase marks; levels and threshold; a cleaned PNG | The Image step | [Clean up](features/clean-up.md) |
 | The SVG editor: Edit SVG beside Download, and a page that opens the app ready to edit | Edit shapes, [/svg-editor/](https://inlaytrace.com/svg-editor/) | [The SVG editor](features/svg-editor.md) |

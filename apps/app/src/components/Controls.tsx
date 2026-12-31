@@ -41,13 +41,11 @@ type Props = SizeProps & {
   /** The eyedropper is armed to add one of your own colours, and the button that arms it. */
   pickingOwn?: boolean
   onPickOwn?: () => void
-  /** Open the guided trace, which picks the type by its look. */
-  onGuide?: () => void
   /** The type grid ("What is it?") and Adjust's Colors, Ignore specks and Smoothing: the studio's Look step has the looks and these three (Fine-tune) instead. */
   types?: boolean
 }
 
-export function Controls({ settings, onChange, onPreset, suggest, guessed, shaded = false, measuredStroke, prep, pickingOwn, onPickOwn, onGuide, types = true, ...size }: Props) {
+export function Controls({ settings, onChange, onPreset, suggest, guessed, shaded = false, measuredStroke, prep, pickingOwn, onPickOwn, types = true, ...size }: Props) {
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => onChange({ ...settings, [key]: value })
   const p = settings.preset
   const greys = settings.grayscale && canGrayscale(p) && !ownPaletteOf(settings)
@@ -64,13 +62,6 @@ export function Controls({ settings, onChange, onPreset, suggest, guessed, shade
           phone="type"
           row="type"
           summary={presetById(p).label}
-          action={
-            onGuide && (
-              <button className="text-[12.5px] font-medium text-accent hover:underline" onClick={onGuide} title="Pick by the look instead: see each one traced, tidy it up and download" data-guide-me="">
-                Not sure? Guide me
-              </button>
-            )
-          }
         >
           {/* A two-column grid: on a desktop so Adjust stays in view (#123), on a phone as the dock's Type view.
               The chosen preset's description sits under it. */}

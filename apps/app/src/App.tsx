@@ -12,14 +12,13 @@ import { useWorkspace } from './state/useWorkspace'
 import { onDemand } from './components/onDemand'
 import { useFocusRescue } from './lib/focusRescue'
 
-const GuideWindow = onDemand(() => import('./components/layout/GuideWindow').then((m) => m.GuideWindow))
 const ShortcutsDialog = onDemand(() => import('./components/Shortcuts').then((m) => m.ShortcutsDialog))
 
 export default function App() {
   const w = useWorkspace()
   useKeyboard(w)
   useFocusRescue()
-  const { fileInput, pipeline, open, firstTrace, docked, batch, setBatch, guideOpen, shortcutsOpen, shortcutsSeen, setShortcutsOpen, setDragOver, fileBase } = w
+  const { fileInput, pipeline, open, firstTrace, docked, batch, setBatch, shortcutsOpen, shortcutsSeen, setShortcutsOpen, setDragOver, fileBase } = w
 
   // The empty page scrolls; on a short screen, where the page still scrolls once a trace opens, start it at the top.
   useEffect(() => {
@@ -55,7 +54,6 @@ export default function App() {
 
       {shortcutsSeen && <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />}
       <ExportWindow {...w} />
-      {guideOpen && <GuideWindow {...w} />}
       <BatchWindow {...w} />
 
       <input
@@ -82,7 +80,7 @@ export default function App() {
 
       {/* On the page from the start, so a screen reader hears of an image's first trace; the canvas's own status arrives with it. */}
       <p role="status" className="sr-only" data-first-status="">
-        {firstTrace && !guideOpen && `${firstTrace} ${fileBase}…`}
+        {firstTrace && `${firstTrace} ${fileBase}…`}
       </p>
       {docked && <PhoneDock {...w} />}
     </div>

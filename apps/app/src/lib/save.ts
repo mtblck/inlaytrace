@@ -4,9 +4,17 @@ import { track } from './track'
 /** Safari's canvas limit, the smallest of the browsers': anything larger fails to draw. */
 export const MAX_PNG_PIXELS = 16_777_216
 
+const onSave = new Set<() => void>()
+/** Call `f` on every download from now on, until the returned function is called (state/useMake's guided count). */
+export function whenSaved(f: () => void) {
+  onSave.add(f)
+  return () => void onSave.delete(f)
+}
+
 /** Download a file, and count it. */
 export function save(blob: Blob, name: string) {
   track('downloaded')
+  for (const f of onSave) f()
   const url = URL.createObjectURL(blob)
   const a = Object.assign(document.createElement('a'), { href: url, download: name })
   a.click()

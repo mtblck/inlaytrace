@@ -22,6 +22,8 @@ type Args = {
   setPresetPicked: (v: boolean) => void
   ownLook: MutableRefObject<boolean>
   setGuessed: (v: PresetId | null) => void
+  /** A use-case page's look for the app's guess (lib/uses), so its look isn't taken for one you picked. */
+  jobLook?: (guess: PresetId) => PresetId
 }
 
 /** Changing the trace settings: every change asks before it replaces edited shapes, and re-traces. Looks, merges and the size search go through it. */
@@ -76,7 +78,7 @@ export function useTraceSettings(a: Args) {
   }
   /** A look you picked yourself, in the panel or the guide, rather than the app's guess. */
   const pickLook = (id: PresetId, extra?: Partial<Settings>, after?: () => void) => {
-    ownLook.current = !!source && !source.svg && id !== lookFor(source)
+    ownLook.current = !!source && !source.svg && id !== (a.jobLook ?? ((g: PresetId) => g))(lookFor(source))
     setGuessed(null)
     choosePreset(id, extra, after)
   }
