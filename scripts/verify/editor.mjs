@@ -363,6 +363,8 @@ import { url } from './args.mjs'
   await bp.waitForFunction(() => document.querySelectorAll('path[data-path-id]').length === 1, null, { timeout: 10000 }).catch(() => {})
   check((await shapes.count()) === 1 && (await bp.locator('[data-break-apart]').isEnabled()), 'after Unite, one shape of two areas, and Break apart is on')
   await bp.locator('[data-break-apart]').click()
+  // Break apart runs as a command, loaded with the first one: wait for it.
+  await bp.waitForFunction(() => document.querySelectorAll('path[data-path-id]').length === 2, null, { timeout: 10000 }).catch(() => {})
   check((await shapes.count()) === 2 && (await bp.locator('[data-selection-box]').getAttribute('data-selection-box')) === '2', 'Break apart makes it two shapes, both selected')
   await bp.mouse.click(...at(100, 110))
   await bp.mouse.click(...at(165, 75))

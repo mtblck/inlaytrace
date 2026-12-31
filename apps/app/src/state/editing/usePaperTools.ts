@@ -6,10 +6,9 @@
  */
 import { useMemo, useRef, useState } from 'react'
 import { inksOf, newId, shownFill, type Doc, type Edits } from '../../lib/doc'
-import { mirrorDoc, type Axis } from '../../lib/mirror'
-import { bucketFill } from '../../lib/bucket'
+import type { Axis } from '../../lib/mirror'
 import { addShape, SHAPE_DEFAULT, type ShapeSettings } from '../../lib/draw'
-import { eraseDoc, knifeDoc } from '../../lib/cut'
+import type { eraseDoc } from '../../lib/cut'
 import type { PenCommand } from '../../components/DrawLayer'
 import { loadPaper } from '../../lib/paper'
 import type { Pt } from '../../lib/pathdata'
@@ -28,6 +27,9 @@ type Input = {
   selection: Selection
   editDoc: ShapeEdits['editDoc']
 }
+
+// The Eraser's, Knife's, Fill's and Mirror's geometry loads with paper.js, when one is first used.
+const loadCut = () => import('../../lib/cut')
 
 export function usePaperTools({ doc, edits, inks, axis, setTool, onEdit, selection, editDoc }: Input) {
   const { lockedSet, drawn, selectableIds, docRef, selectedIds, setSelectedIds, setSelectedNodes } = selection
@@ -56,7 +58,8 @@ export function usePaperTools({ doc, edits, inks, axis, setTool, onEdit, selecti
   const cuttingRef = useRef(false)
   const cutInputs = useRef({ selectedIds, selectableIds })
   cutInputs.current = { selectedIds, selectableIds }
-  const cutWith = async (run: (paper: Awaited<ReturnType<typeof loadPaper>>, doc: Doc, targets: string[]) => ReturnType<typeof eraseDoc>, keep: 'add' | 'trim') => {
+  type Cut = typeof import('../../lib/cut')
+  const cutWith = async (run: (paper: Awaited<ReturnType<typeof loadPaper>>, cut: Cut, doc: Doc, targets: string[]) => ReturnType<typeof eraseDoc>, keep: 'add' | 'trim') => {
     // One cut at a time; the panel says "Working…" meanwhile, so a drag made then isn't silently lost.
     if (cuttingRef.current) return setCutError('Still working on the last one: try again in a moment.')
     cuttingRef.current = true
@@ -64,12 +67,12 @@ export function usePaperTools({ doc, edits, inks, axis, setTool, onEdit, selecti
     setCutError(null)
     setCutNote(null)
     try {
-      const paper = await loadPaper()
+      const [paper, cut] = await Promise.all([loadPaper(), loadCut()])
       const current = docRef.current
       if (!current) return
       const { selectedIds, selectableIds } = cutInputs.current
       const sel = selectedIds.filter((id) => selectableIds.has(id))
-      const r = run(paper, current, sel.length ? sel : [...selectableIds])
+      const r = run(paper, cut, current, sel.length ? sel : [...selectableIds])
       if ('error' in r) return setCutError(r.error)
       editDoc(() => r.doc)
       if ('note' in r && r.note) setCutNote(r.note)
@@ -82,8 +85,8 @@ export function usePaperTools({ doc, edits, inks, axis, setTool, onEdit, selecti
       setCutting(false)
     }
   }
-  const onErase = (points: Pt[]) => void cutWith((paper, doc, targets) => eraseDoc(paper, doc, targets, points, eraserWidth), 'trim')
-  const onKnife = (a: Pt, b: Pt) => void cutWith((paper, doc, targets) => knifeDoc(paper, doc, targets, a, b), 'add')
+  const onErase = (points: Pt[]) => void cutWith((paper, cut, doc, targets) => cut.eraseDoc(paper, doc, targets, points, eraserWidth), 'trim')
+  const onKnife = (a: Pt, b: Pt) => void cutWith((paper, cut, doc, targets) => cut.knifeDoc(paper, doc, targets, a, b), 'add')
 
   const [fillError, setFillError] = useState<string | null>(null)
   const [filling, setFilling] = useState(false)
@@ -101,7 +104,7 @@ export function usePaperTools({ doc, edits, inks, axis, setTool, onEdit, selecti
     setFilling(true)
     setFillError(null)
     try {
-      const paper = await loadPaper()
+      const [paper, { bucketFill }] = await Promise.all([loadPaper(), import('../../lib/bucket')])
       // Let "Filling…" paint before a big drawing's booleans hold the thread.
       await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)))
       // The drawing as it is now, after the wait for paper.js.
@@ -126,7 +129,7 @@ export function usePaperTools({ doc, edits, inks, axis, setTool, onEdit, selecti
     setMirroring(true)
     setMirrorError(null)
     try {
-      const paper = await loadPaper()
+      const [paper, { mirrorDoc }] = await Promise.all([loadPaper(), import('../../lib/mirror')])
       // Mirrors the drawing as it was when the button was pressed (the button is
       // disabled meanwhile); colour edits made while paper.js loaded are kept.
       const mirrored = mirrorDoc(paper, doc, axis)
