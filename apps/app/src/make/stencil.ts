@@ -16,9 +16,10 @@
  */
 import type PaperNS from 'paper/dist/paper-core'
 import { scopeFor } from '../lib/mirror'
-import { parsePath, serializePath, type Subpath } from '../lib/pathdata'
-import { flatten } from '../lib/offset'
+import { parsePath, type Subpath } from '../lib/pathdata'
+import { flatten } from '../lib/polyline'
 import type { Drawable } from '../lib/vectorExport'
+import { rgbOf } from '../lib/colors'
 import { cutSvgOf } from '../lib/cutFile'
 import type { ExportSize } from '../lib/exportSize'
 
@@ -37,6 +38,8 @@ export type StencilShape = {
   sheet: { x: number; y: number; width: number; height: number }
   islands: number
   bridges: number
+  /** The drawing has no filled shapes at all (a Centerline trace is all lines): nothing to cut either way. */
+  noShapes?: boolean
 }
 
 /** Points tried along a hole for its bridges, at most: half a bridge apart on a small one. */
@@ -45,18 +48,16 @@ const MOST_SAMPLES = 160
 const TWO_BRIDGES = 12
 
 const luma = (hex: string) => {
-  const h = hex.replace('#', '')
-  const n = h.length === 3 ? h.replace(/./g, (c) => c + c) : h.slice(0, 6)
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16) / 255)
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  const [r, g, b] = rgbOf(hex)
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
 }
 
-/** The fills that are cut: those darker (or lighter) than the middle, or the darkest (lightest) one when none is. */
+/** The fills that are cut: those darker (or lighter) than the middle. With none dark, the darkest; with none light, none (a one-ink drawing's light part is the sheet itself). */
 export function cutFills(drawing: Drawable, cut: StencilCut): Set<string> {
   const fills = [...new Set(drawing.paths.filter((p) => p.stroke == null).map((p) => p.fill.toLowerCase()))]
   const dark = cut === 'dark'
   const picked = fills.filter((f) => (dark ? luma(f) < 0.5 : luma(f) >= 0.5))
-  if (picked.length || !fills.length) return new Set(picked)
+  if (picked.length || !fills.length || !dark) return new Set(picked)
   const sorted = [...fills].sort((a, b) => luma(a) - luma(b))
   return new Set([dark ? sorted[0] : sorted[sorted.length - 1]])
 }
@@ -125,6 +126,12 @@ function nearIndex(path: Path, cell: number) {
   }
 }
 
+/** Why a stencil has nothing to cut, in words: for the preview and the download. */
+export function nothingToCut(st: StencilShape, cut: StencilCut): string {
+  if (st.noShapes) return 'The drawing is all lines, with no shapes to cut out: pick a look with shapes, like Logo.'
+  return `Nothing in the drawing is ${cut} enough to cut: choose ${cut === 'dark' ? 'Light' : 'Dark'} parts under Cut out.`
+}
+
 /** Points along a ring, about `step` apart (at most `most` of them), with how far along each lies. */
 function samples(path: Path, step: number, most: number): { at: number; p: Point }[] {
   const n = Math.max(8, Math.min(most, Math.ceil(path.length / step)))
@@ -141,15 +148,18 @@ function samples(path: Path, step: number, most: number): { at: number; p: Point
  */
 export function stencilOf(paper: Paper, drawing: Drawable, o: { cut: StencilCut; bridge: number; margin: number; tiled?: boolean }): StencilShape {
   const s = scopeFor(paper)
-  const sheet = { x: -o.margin, y: -o.margin, width: drawing.width + 2 * o.margin, height: drawing.height + 2 * o.margin }
+  // At least a bridge wide, so a bridge out to the page's edge still ends on sheet.
+  const margin = Math.max(o.margin, o.bridge)
+  const sheet = { x: -margin, y: -margin, width: drawing.width + 2 * margin, height: drawing.height + 2 * margin }
   const fills = cutFills(drawing, o.cut)
   const parts = drawing.paths.filter((p) => p.stroke == null && fills.has(p.fill.toLowerCase()))
+  if (!drawing.paths.some((p) => p.stroke == null)) return { cut: [], sheet, islands: 0, bridges: 0, noShapes: true }
   const item = (d: string) => new s.CompoundPath({ pathData: d, insert: false }) as Item
   let area: Item | null
   if (o.tiled) {
-    // Tiled shapes don't overlap, so what shows of the cut colors is just their shapes: one color's never touch
-    // (the tracer joins them), and two or more are joined pairwise, so no join is of one big area and a small piece.
-    let items = fills.size === 1 ? [item(parts.map((p) => p.d).join(''))] : parts.map((p) => item(p.d))
+    // Tiled shapes don't overlap, so what shows of the cut colors is just their shapes, joined (two recolored to
+    // one fill can touch) pairwise, so no join is of one big area and a small piece.
+    let items = parts.map((p) => item(p.d))
     while (items.length > 1) items = Array.from({ length: Math.ceil(items.length / 2) }, (_, i) => (items[2 * i + 1] ? (items[2 * i].unite(items[2 * i + 1], { insert: false }) as Item) : items[2 * i]))
     area = items[0] ?? null
   } else {
@@ -205,9 +215,6 @@ export function stencilOf(paper: Paper, drawing: Drawable, o: { cut: StencilCut;
   const cut = strips.length ? (area.subtract(new s.CompoundPath({ children: strips, insert: false }) as Item, { insert: false }) as Item) : area
   return { cut: cut.pathData ? parsePath(cut.pathData) : [], sheet, islands: holes.length, bridges: strips.length }
 }
-
-/** The stencil's outline as path data: the cut parts, in drawing px (for the preview). */
-export const stencilPath = (st: StencilShape) => serializePath(st.cut)
 
 /**
  * The stencil as a cut file (lib/cutFile's red hairlines): the sheet's edge and the parts cut out of it.

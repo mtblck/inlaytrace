@@ -1,9 +1,12 @@
-/** The Stencil card's view on a wide screen or a phone: the sheet with its cut-outs and bridges, in place of the trace. */
+/**
+ * The Stencil card's view on a wide screen or a phone: the sheet with its cut-outs and bridges, in place of the trace.
+ * Worked out on the page (paper.js wants a canvas), a moment after the last change: a photo's many shapes take a second or two.
+ */
 import { useEffect, useId, useRef, useState } from 'react'
 import { cutPreviewSize } from '../../make/cutPreview'
 import { serializePath } from '../../lib/pathdata'
 import { convert } from '../../lib/exportSize'
-import type { StencilShape } from '../../make/stencil'
+import { nothingToCut, type StencilShape } from '../../make/stencil'
 import type { Workspace } from '../../state/useWorkspace'
 
 /** A clear plastic stencil sheet's tint, on the mat. */
@@ -31,9 +34,13 @@ export function StencilStage({ doc, edits, size, jobs, exportable }: Workspace) 
           setFailed(false)
         }
       } catch {
-        if (!gone) setFailed(true)
+        if (!gone) {
+          // No stale stencil beside the message.
+          setShape(null)
+          setFailed(true)
+        }
       }
-    }, 150)
+    }, 400)
     return () => {
       gone = true
       clearTimeout(t)
@@ -63,13 +70,13 @@ export function StencilStage({ doc, edits, size, jobs, exportable }: Workspace) 
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[var(--c-mat)] p-[calc(var(--ruler)+1.4rem)_2rem_2rem]" data-stencil-stage="">
       <p id={captionId} className="num shrink-0 text-[12px] text-[var(--c-on-mat)]">
-        {shape && exportable ? `Stencil, ${Math.round(mmW)} × ${Math.round(mmH)} mm, ${counts}` : 'Cutting the stencil…'}
+        {shape && exportable ? `Stencil, ${Math.round(mmW)} × ${Math.round(mmH)} mm, ${counts}` : 'Stencil'}
       </p>
       <div className="flex min-h-0 w-full flex-1 items-center justify-center">
         <canvas ref={ref} width={w} height={h} className="block max-h-full max-w-full object-contain" role="img" aria-label="Preview of the stencil: the sheet with the cut parts open" aria-describedby={captionId} data-stencil-preview="" />
       </div>
       <p role="status" className="shrink-0 text-[12px] text-[var(--c-on-mat)]">
-        {failed ? 'The preview couldn’t be drawn. Try the download, or check the connection.' : shape && !shape.cut.length ? `Nothing in the drawing is ${o.cut} enough to cut: choose ${o.cut === 'dark' ? 'Light' : 'Dark'} parts.` : ''}
+        {failed ? 'The stencil couldn’t be worked out. If this keeps happening, check the connection and try again.' : !shape || !exportable ? 'Cutting the stencil…' : !shape.cut.length ? nothingToCut(shape, o.cut) : ''}
       </p>
     </div>
   )

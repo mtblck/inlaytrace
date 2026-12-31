@@ -76,9 +76,9 @@ export function useMakeJobs(source: Source | null, drawing: { doc: Doc; inks: In
     stencil: () =>
       attempt('stencil', async () => {
         if (!drawing) throw new Error('There’s no drawing to cut a stencil from yet.')
-        const { stencilFor, stencilSvg } = await import('../make/stencilRun')
+        const { nothingToCut, stencilFor, stencilSvg } = await import('../make/stencilRun')
         const st = await stencilFor(drawing.doc, drawing.inks, drawing.size, stencil, !!drawing.tiled)
-        if (!st.cut.length) throw new Error(`Nothing in the drawing is ${stencil.cut} enough to cut. Choose ${stencil.cut === 'dark' ? 'Light' : 'Dark'} parts under Cut out.`)
+        if (!st.cut.length) throw new Error(nothingToCut(st, stencil.cut))
         return { blob: new Blob([stencilSvg(st, drawing.doc.width, drawing.size)], { type: 'image/svg+xml' }), name: `${name}-stencil.svg` }
       }),
   }

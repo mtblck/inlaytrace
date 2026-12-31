@@ -169,8 +169,8 @@ export function Stage(w: Workspace & { source: Source }) {
         onZoom={setZoom}
         onFitScale={setFitScale}
         tool={tool}
-        // A Make card that cuts or draws outlines shows them while it's picked (make/cards.ts), as the Paths overlay.
-        overlays={docked && workMode === 'sticker' && card.preview === 'outlines' ? { ...overlays, paths: true, marks: w.thin?.spots } : { ...overlays, marks: w.thin?.spots }}
+        // A Make card that cuts or draws outlines shows them while it's picked (make/cards.ts), as the Paths overlay, and its thin parts circled.
+        overlays={{ ...overlays, paths: overlays.paths || (docked && workMode === 'sticker' && card.preview === 'outlines'), marks: w.thin && w.thin !== 'failed' ? w.thin.spots : null }}
         background={edits.background}
         sticker={sticker}
         selectedIds={selectedIds}

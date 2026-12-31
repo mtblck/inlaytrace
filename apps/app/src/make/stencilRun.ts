@@ -6,10 +6,17 @@ import { pxPerMm, type ExportSize } from '../lib/exportSize'
 import type { StencilOptions } from './options'
 import { stencilOf, type StencilShape } from './stencil'
 
-export { stencilSvg } from './stencil'
+export { nothingToCut, stencilSvg } from './stencil'
+
+/** The last stencil worked out: the download right after the preview takes it, not seconds more of work. */
+let kept: { key: unknown[]; shape: StencilShape } | null = null
 
 export async function stencilFor(doc: Doc, inks: InkEdits, size: ExportSize, o: StencilOptions, tiled: boolean): Promise<StencilShape> {
+  const key = [doc, inks, size.width, size.unit, o.cut, o.bridge, o.margin, tiled]
+  if (kept && kept.key.every((v, i) => v === key[i])) return kept.shape
   const paper = await loadPaper()
-  const k = pxPerMm(size, doc.width)
-  return stencilOf(paper, drawableOf({ doc, edits: { inks, background: null }, sticker: null }), { cut: o.cut, bridge: o.bridge * k, margin: o.margin * k, tiled })
+  const k = pxPerMm(doc.width, size)
+  const shape = stencilOf(paper, drawableOf({ doc, edits: { inks, background: null }, sticker: null }), { cut: o.cut, bridge: o.bridge * k, margin: o.margin * k, tiled })
+  kept = { key, shape }
+  return shape
 }

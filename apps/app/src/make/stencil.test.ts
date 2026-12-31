@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import type PaperNS from 'paper/dist/paper-core'
 import { cutFills, stencilOf } from './stencil'
-import { flatten, winding } from '../lib/offset'
+import { flatten, winding } from '../lib/polyline'
 import type { Drawable } from '../lib/vectorExport'
 
 let paper: typeof PaperNS
@@ -107,5 +107,22 @@ describe('the stencil of tiled shapes', () => {
     expect(st.islands).toBe(1)
     expect(filled(st.cut, 65, 50)).toBe(true)
     expect(filled(st.cut, 35, 50)).toBe(false)
+  })
+})
+
+describe('a stencil with nothing to cut', () => {
+  it('says why: no light part in one ink, or no shapes at all', async () => {
+    const { nothingToCut } = await import('./stencil')
+    const ink: Drawable = { width: 50, height: 50, background: null, paths: [{ d: square(10, 10, 40, 40), fill: '#000000' }] }
+    const light = stencilOf(paper, ink, { cut: 'light', bridge: 2, margin: 5 })
+    expect(light.cut).toEqual([])
+    expect(nothingToCut(light, 'light')).toContain('Dark parts')
+    const lines = stencilOf(paper, { ...ink, paths: [{ d: 'M0 0L50 50', fill: '#000000', stroke: 2 }] }, { cut: 'dark', bridge: 2, margin: 5 })
+    expect(lines.noShapes).toBe(true)
+    expect(nothingToCut(lines, 'dark')).toContain('all lines')
+  })
+
+  it('keeps the margin at least a bridge wide', () => {
+    expect(stencilOf(paper, letterO(40), { cut: 'dark', bridge: 3, margin: 0 }).sheet.x).toBe(-3)
   })
 })

@@ -117,3 +117,17 @@ describe('exports', () => {
     await expect(pngFile(drawing, 40, 300)).rejects.toThrow('8000 × 4000 is larger than browsers can draw')
   })
 })
+
+describe('the laser cut file with a kerf', () => {
+  it('takes the kerf in mm at the export size: each piece grows by half of it, in the SVG and the DXF', async () => {
+    // 100 drawing px exported 100 mm wide: 1 px a mm, so a 0.4 mm kerf grows the red piece's 10..30 to 9.8..30.2.
+    const mm: Drawing = { ...drawing, size: { width: 100, height: 50, unit: 'mm' } }
+    const svg = await text(cutFile(mm, 'svg', 'arcs', 0.4).blob)
+    expect(svg).toContain('M9.8 9.8L30.2 9.8L30.2 40.2L9.8 40.2Z')
+    // The sheet's own rectangle stays out, as with no kerf.
+    expect(svg).not.toMatch(/M-0\.2 -0\.2/)
+    const dxf = await text(cutFile(mm, 'dxf', 'lines', 0.4).blob)
+    expect(dxf).toMatch(/\n9\.8\r?\n/)
+    expect(dxf).toMatch(/\n30\.2\r?\n/)
+  })
+})

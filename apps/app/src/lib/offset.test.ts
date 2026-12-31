@@ -34,6 +34,14 @@ describe('growing a shape', () => {
     for (const n of ring.nodes) expect(Math.hypot(n.x - 10, n.y - 10)).toBeCloseTo(12)
   })
 
+  it('keeps a sharp notch’s meeting point, with no loop, where the outline closes in', () => {
+    const [ring] = growShape(parsePath('M0 0L100 0L100 100L50 4L0 100Z'), 1)
+    // One node at the notch (the two sharp outer corners are bevelled), moved down into the gap as the piece grows.
+    const notch = ring.nodes.filter((n) => Math.abs(n.x - 50) < 1)
+    expect(notch).toHaveLength(1)
+    expect(notch[0].y).toBeGreaterThan(4)
+  })
+
   it('bevels a spike instead of running its point far out', () => {
     const [ring] = growShape(parsePath('M0 0L100 4L0 8Z'), 1)
     expect(ring.nodes.length).toBe(4)

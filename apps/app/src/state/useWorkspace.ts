@@ -329,7 +329,7 @@ export function useWorkspace() {
 
   // ---- Export -------------------------------------------------------------
   /** What every export is made from (lib/exports.ts). */
-  const jobs = useMakeJobs(source, doc ? { doc, inks: edits.inks, name: fileBase, size, tiled: tracesTiled(!source?.svg, pipeline.tracedWith ?? settings) } : null)
+  const jobs = useMakeJobs(source, doc ? { doc, inks: edits.inks, name: fileBase, size, tiled: tracesTiled(!source?.svg && !detached, pipeline.tracedWith ?? settings) } : null)
   const exports = { ...useExports(doc ? { name: fileBase, doc, edits, sticker, size, svg, optimized: fresh } : null, jobs.cut.kerf), ...jobs.files }
   /** Clean up's own download: the cleaned image as a PNG (cleanupRun loads with Clean up). */
   const downloadCleanPng = async () => {

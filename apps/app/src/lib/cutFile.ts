@@ -16,6 +16,9 @@
  * kerf (its holes shrunk as much), so a piece comes out its drawn size and
  * pieces cut from different sheets fit snugly into each other, as an inlay
  * needs. A shared edge is then cut once for each piece either side of it.
+ * That holds for Tiled shapes, each just what shows of it: Cut out writes a
+ * shape whole under those painted on it, so its piece would have no hole for
+ * them (the Laser cut card says so, `KERF_NESTED`).
  */
 import { parsePath, serializePath, type PathNode, type Pt, type Subpath } from './pathdata'
 import { toPt, type ExportSize } from './exportSize'
@@ -200,9 +203,14 @@ export function cutLines(drawing: Drawable, o: CutOptions = {}): { cut: Subpath[
   const sticker = drawing.sticker
   if (sticker) return { cut: half ? growShape(parsePath(sticker.cut ?? sticker.backing), half) : parsePath(sticker.cut ?? sticker.backing), score: [...art, ...lines] }
   if (!half) return { cut: art, score: lines }
-  const pieces = drawing.paths.filter((p) => p.stroke == null).flatMap((p) => growShape(parsePath(p.d), half))
+  // The background's own rectangle is the sheet, left out as without a kerf unless the frame is asked for.
+  const onFrame = (s: Subpath) => s.nodes.every((n) => side(n) !== 0 && !n.in && !n.out)
+  const pieces = drawing.paths.filter((p) => p.stroke == null).flatMap((p) => growShape(parsePath(p.d).filter((s) => o.frame || !onFrame(s)), half))
   return { cut: pieces, score: lines }
 }
+
+/** Shown by the Laser cut card's kerf when shapes may lie on one another, so a piece has no hole for those on it. */
+export const KERF_NESTED = 'A kerf fits pieces together only when no shape lies on another, as with Shapes set to Tiled and no shapes drawn or moved since: here a piece would have no hole for those on it.'
 
 /** Shown by the Laser cut buttons when the trace is stacked. */
 export const CUT_OVERLAPS = 'These shapes are stacked, so the file also holds the outlines hidden under them. For a cut file, set Shapes to Cut out or Tiled.'

@@ -42,7 +42,7 @@ describe('too thin to cut', () => {
   })
 
   it('checks each shape on its own, and leaves strokes out', () => {
-    const d: Drawable = { ...page([rect(10, 10, 50, 50), rect(50, 10, 51, 50)]), paths: [{ d: rect(10, 10, 50, 50), fill: '#000' }, { d: rect(50, 10, 51, 50), fill: '#f00' }, { d: 'M0 100L100 100', fill: '#000', stroke: 1 }] }
+    const d: Drawable = { ...page([rect(10, 10, 50, 50), rect(50, 10, 51, 50)]), paths: [{ d: rect(10, 10, 50, 50), fill: '#000' }, { d: rect(50, 10, 51, 50), fill: '#f00' }, { d: rect(0, 100, 100, 101), fill: '#000', stroke: 1 }] }
     expect(thinParts(d, 4).parts).toBe(1)
   })
 })

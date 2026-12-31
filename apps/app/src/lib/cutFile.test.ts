@@ -118,13 +118,17 @@ describe('the laser cut file', () => {
 describe('the laser cut file with a kerf', () => {
   it('cuts each piece whole, grown by half the kerf, so a shared edge is cut once per piece', () => {
     const { cut } = cutLines(tiles, { kerf: 0.4 })
-    expect(cut).toHaveLength(3)
+    // The background's rectangle is the page's frame, left out as without a kerf.
+    expect(cut).toHaveLength(2)
     expect(cut.every((s) => s.closed)).toBe(true)
-    const orange = cut[1].nodes.map((n) => n.x)
+    const orange = cut[0].nodes.map((n) => n.x)
     expect(Math.min(...orange)).toBeCloseTo(19.8)
     expect(Math.max(...orange)).toBeCloseTo(50.2)
-    const blue = cut[2].nodes.map((n) => n.x)
+    const blue = cut[1].nodes.map((n) => n.x)
     expect(Math.min(...blue)).toBeCloseTo(49.8)
+    const framed = cutLines(tiles, { kerf: 0.4, frame: true }).cut
+    expect(framed).toHaveLength(3)
+    expect(Math.min(...framed[0].nodes.map((n) => n.x))).toBeCloseTo(-0.2)
   })
 
   it('grows a sticker’s cut and still scores the art', () => {

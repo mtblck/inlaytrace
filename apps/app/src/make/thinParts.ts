@@ -10,23 +10,27 @@
  * to the disk, so a thin bit counts only where it joins two wider parts (a
  * neck), stands alone (a whole thin piece), or is long enough to be a
  * strand of its own (about twice the width allowed).
+ *
+ * The distance transform is the one `packages/inlay/src/sticker.ts` uses,
+ * copied: the package keeps it to itself.
  */
-import { flatten } from '../lib/offset'
+import { flatten } from '../lib/polyline'
 import { parsePath, type Pt } from '../lib/pathdata'
 import type { Drawable } from '../lib/vectorExport'
+import { MOST_SPOTS } from './options'
 
 /** A place on a thin part, in drawing px, to circle: a long part has one every few widths along it. */
 export type ThinSpot = { x: number; y: number; r: number }
 
-/** What the check found: how many thin parts, and the spots to circle on them. */
-export type ThinFound = { parts: number; spots: ThinSpot[] }
+/** What the check found: how many thin parts, and the spots to circle on them. `coarse`: the drawing is too big for the width to be checked at all. */
+export type ThinFound = { parts: number; spots: ThinSpot[]; coarse?: boolean }
 
 /** Bitmap pixels, all pieces together, at most: the check's resolution drops on a big drawing to stay within it. */
-const BUDGET = 3_000_000
+const BUDGET = 2_000_000
+/** Below this disk radius in cells, a bitmap can't tell a thin part from a wide one. */
+const LEAST_DISK = 1.5
 /** The disk's radius in bitmap pixels, at best. */
 const DISK_PX = 3
-/** At most this many parts are counted: past it the drawing as a whole is too fine. */
-export const MOST_SPOTS = 200
 /** A spot covers this many times the width allowed, so a long part is circled along its length, not in one big ring. */
 const SPOT_SPAN = 3
 
@@ -120,12 +124,16 @@ function components(set: Uint8Array, w: number, h: number): { label: Int32Array;
       const c = stack.pop()!
       const x = c % w
       const y = (c - x) / w
-      for (const n of [x > 0 ? c - 1 : -1, x < w - 1 ? c + 1 : -1, y > 0 ? c - w : -1, y < h - 1 ? c + w : -1]) {
-        if (n >= 0 && set[n] && !label[n]) {
+      const visit = (n: number) => {
+        if (set[n] && !label[n]) {
           label[n] = count
           stack.push(n)
         }
       }
+      if (x > 0) visit(c - 1)
+      if (x < w - 1) visit(c + 1)
+      if (y > 0) visit(c - w)
+      if (y < h - 1) visit(c + w)
     }
   }
   return { label, count }
@@ -162,7 +170,10 @@ export function thinIn(inside: Uint8Array, w: number, h: number, r: number): { a
     const box = boxes[b]
     box.area++
     box.pixels.push(i)
-    for (const n of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) if (n >= 0 && cores.label[n]) box.touches.add(cores.label[n])
+    if (x > 0 && cores.label[i - 1]) box.touches.add(cores.label[i - 1])
+    if (x < w - 1 && cores.label[i + 1]) box.touches.add(cores.label[i + 1])
+    if (y > 0 && cores.label[i - w]) box.touches.add(cores.label[i - w])
+    if (y < h - 1 && cores.label[i + w]) box.touches.add(cores.label[i + w])
   }
   // A strand: as much area as a part half the width allowed and twice as long.
   const strand = Math.max(4, r2)
@@ -200,6 +211,7 @@ export function thinParts(drawing: Drawable, least: number): ThinFound {
   // Cells per drawing px: the disk DISK_PX cells across its radius, or what the budget allows.
   const k = Math.min((2 * DISK_PX) / least, Math.sqrt(BUDGET / area))
   const r = (least / 2) * k
+  if (r < LEAST_DISK) return { ...found, coarse: true }
   const span = SPOT_SPAN * least * k
   for (const p of pieces) {
     const w = Math.max(1, Math.ceil((p.x1 - p.x0) * k))

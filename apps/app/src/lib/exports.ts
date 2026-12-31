@@ -20,7 +20,7 @@ export const dxfFile = (d: Drawing, curves: DxfCurves = 'arcs'): ExportedFile =>
 
 /** The laser cut file: outlines only, red cuts and blue score lines; each shared edge once, or with a kerf (mm) each piece whole, grown by half of it. */
 export function cutFile(d: Drawing, format: 'svg' | 'dxf', curves: DxfCurves = 'arcs', kerfMm = 0): ExportedFile {
-  const o = { kerf: kerfMm > 0 ? kerfMm * pxPerMm(pageOf(d), pageOfDrawable(drawable(d)).width) : 0 }
+  const o = { kerf: kerfMm > 0 ? kerfMm * pxPerMm(pageOfDrawable(drawable(d)).width, pageOf(d)) : 0 }
   const blob = format === 'svg' ? new Blob([buildCutSvg(drawable(d), pageOf(d), o)], { type: 'image/svg+xml' }) : new Blob([buildCutDxf(drawable(d), pageOf(d), { ...o, curves })], { type: 'application/dxf' })
   return { blob, name: `${d.name}-cut.${format}` }
 }

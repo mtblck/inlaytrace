@@ -34,20 +34,27 @@ its dock ([On a phone](on-a-phone.md)).
     is cut once, for pieces cut from one sheet. Above 0, each piece is cut
     on its own, its outline moved out by half the kerf (its holes in by as
     much), so it comes out its drawn size and pieces cut from different
-    sheets fit snugly, as an inlay needs. The DXF in Export uses it too.
+    sheets fit snugly, as an inlay needs. That needs Tiled shapes, each just
+    what shows of it (the card's own setting): in Cut out a shape runs on
+    whole under those painted on it, so its piece would have no hole for
+    them, and the card says so. The page's own rectangle stays out, and the
+    laser cut files in Export and the material preview use the kerf too.
   - **Too thin to cut**: Laser cut's and Cricut and Silhouette's **Cutting**
     row checks for parts narrower than **Thinnest part** (0.5 mm by
     default) at the export size, and circles them on the canvas: a vinyl
     blade tears them and they won't weed, a laser burns them away or they
     snap. A piece is checked on its own, and a thin bit counts where it joins
     two wider parts, stands alone, or runs on for about twice the width; a
-    sharp point alone doesn't. Set it to 0 to turn the check off.
+    sharp point alone doesn't. Set it to 0 to turn the check off. A drawing
+    too big to check at that width says so rather than finding nothing.
   - **Stencil** traces the drawing in two colors and cuts the dark parts
     (or, under **Cut out**, the light ones) out of a sheet to paint or spray
     through. Every middle the cut goes all the way round, like an O's, gets a
     **bridge** (1.5 mm wide by default) across to the rest of the sheet where
     it comes nearest, and a big one a second on its far side, so nothing falls
-    out. The sheet runs past the drawing by the **Margin** (10 mm). The canvas
+    out. The sheet runs past the drawing by the **Margin** (10 mm, and at
+    least a bridge wide). A line-only trace (Centerline) has no shapes to
+    cut, and the canvas says so. The canvas
     shows the sheet with its cut-outs and how many middles it holds, and
     **Download stencil SVG** saves the sheet's edge and the cut-outs as red
     hairlines, at the export size plus the margin. A photo with fine detail

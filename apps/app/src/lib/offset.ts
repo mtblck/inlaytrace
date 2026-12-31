@@ -11,6 +11,7 @@
  * drawn either way round shrinks.
  */
 import type { PathNode, Pt, Subpath } from './pathdata'
+import { flatten, winding } from './polyline'
 
 /** A corner sharper than this many offsets out is bevelled, so a spike's offset doesn't run off to a far point. */
 const MITER_LIMIT = 4
@@ -18,43 +19,6 @@ const MITER_LIMIT = 4
 const sub = (a: Pt, b: Pt) => ({ x: a.x - b.x, y: a.y - b.y })
 const len = (v: Pt) => Math.hypot(v.x, v.y)
 const near = (a: Pt, b: Pt) => len(sub(a, b)) < 1e-9
-
-/** A ring's points along its curves, `per` to a segment: enough to tell inside from out. */
-export function flatten(s: Subpath, per = 8): Pt[] {
-  const n = s.nodes
-  const out: Pt[] = []
-  const count = s.closed ? n.length : n.length - 1
-  for (let i = 0; i < count; i++) {
-    const a = n[i]
-    const b = n[(i + 1) % n.length]
-    out.push({ x: a.x, y: a.y })
-    if (!a.out && !b.in) continue
-    const c1 = a.out ?? a
-    const c2 = b.in ?? b
-    for (let k = 1; k < per; k++) {
-      const t = k / per
-      const u = 1 - t
-      out.push({ x: u * u * u * a.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * b.x, y: u * u * u * a.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * b.y })
-    }
-  }
-  if (!s.closed && n.length) out.push({ x: n[n.length - 1].x, y: n[n.length - 1].y })
-  return out
-}
-
-/** The nonzero winding number of rings round `p`. */
-export function winding(rings: Pt[][], p: Pt): number {
-  let w = 0
-  for (const r of rings) {
-    for (let i = 0; i < r.length; i++) {
-      const a = r[i]
-      const b = r[(i + 1) % r.length]
-      if (a.y <= p.y) {
-        if (b.y > p.y && (b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y) > 0) w++
-      } else if (b.y <= p.y && (b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y) < 0) w--
-    }
-  }
-  return w
-}
 
 /** The unit normal to the left of travel along `t` (x right, y down: (t.y, -t.x) turned the other way). */
 const left = (t: Pt) => {
@@ -84,7 +48,7 @@ function segments(s: Subpath): Seg[] {
 
 /**
  * The ring moved `by` outward, `side` (1 or -1) saying which way its left normal points: out of the fill (1) or in.
- * Each node goes where its two moved edges meet; past the miter limit, the corner is bevelled with a second node.
+ * Each node goes where its two moved edges meet; past the miter limit, a corner that opens out is bevelled with a second node.
  */
 function offsetRing(s: Subpath, by: number, side: number): Subpath {
   const segs = segments(s)
@@ -102,7 +66,10 @@ function offsetRing(s: Subpath, by: number, side: number): Subpath {
     const outHandle = seg.curved ? { x: (p.out ?? p).x + d * nOut.x, y: (p.out ?? p).y + d * nOut.y } : null
     const k = 1 + cos
     const miter = k > 1e-6 ? { x: (d * (nIn.x + nOut.x)) / k, y: (d * (nIn.y + nOut.y)) / k } : null
-    if (miter && len(miter) <= MITER_LIMIT * Math.abs(d)) {
+    // A corner the offset opens out from (convex on the side it grows to) is bevelled past the limit; one it
+    // closes in on keeps the meeting point however far, or the two moved edges would cross in a loop.
+    const opens = d * ((nOut.x - nIn.x) * prev.t1.x + (nOut.y - nIn.y) * prev.t1.y) > 0
+    if (miter && (!opens || len(miter) <= MITER_LIMIT * Math.abs(d))) {
       nodes.push({ x: p.x + miter.x, y: p.y + miter.y, in: inHandle, out: outHandle })
     } else {
       nodes.push({ x: p.x + d * nIn.x, y: p.y + d * nIn.y, in: inHandle, out: null })

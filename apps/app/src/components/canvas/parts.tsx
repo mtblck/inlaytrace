@@ -163,7 +163,7 @@ export const ThinMarks = memo(function ThinMarks({ marks }: { marks: readonly { 
   return (
     <g fill="none" pointerEvents="none" data-thin-marks={marks.length}>
       {(['halo', 'ring'] as const).map((layer) => (
-        <g key={layer} stroke={layer === 'halo' ? '#16201c' : 'var(--c-mark)'} strokeWidth={layer === 'halo' ? 4 : 2} opacity={layer === 'halo' ? 0.55 : 1}>
+        <g key={layer} stroke={layer === 'halo' ? 'var(--c-mark-ink)' : 'var(--c-mark)'} strokeWidth={layer === 'halo' ? 5 : 2}>
           {marks.map((m, i) => (
             <circle key={i} cx={m.x} cy={m.y} r={m.r} vectorEffect="non-scaling-stroke" />
           ))}

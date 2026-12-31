@@ -48,7 +48,7 @@ export const MAKE_CARDS: MakeCard[] = [
   {
     id: 'laser',
     label: 'Laser cut',
-    blurb: 'Outlines for pieces that fit together side by side, with tiny specks tidied away, saved as a cut file: red cut lines, each shared edge cut once.',
+    blurb: 'Outlines for pieces that fit together side by side, with tiny specks tidied away, saved as a cut file: red cut lines, each shared edge cut once, or each piece whole with a kerf.',
     settings: job('laser').settings,
     download: { label: 'Download cut file', run: (x) => x.cut('svg') },
     preview: 'outlines',

@@ -5,55 +5,57 @@
  */
 import { useId } from 'react'
 import { Row } from '../Rows'
-import { MOST_SPOTS } from '../../make/thinParts'
+import { MmField } from './MmField'
+import { KERF_NESTED } from '../../lib/cutFile'
+import { MOST_KERF, MOST_SPOTS } from '../../make/options'
+import type { ThinFound } from '../../make/thinParts'
 import type { Workspace } from '../../state/useWorkspace'
 
-const number = 'num w-20 rounded-md border border-rule bg-paper px-1.5 py-1 text-[13px]'
-
-/** What the check found, in words. */
-export function thinNote(parts: number | null, mm: number, laser: boolean): string {
+/** What the check found, in words. `hidden`: a material preview covers the canvas, so the circles don't show. */
+export function thinNote(found: ThinFound | 'failed' | null, mm: number, o: { laser: boolean; hidden?: boolean }): string {
   if (!(mm > 0)) return 'Off: set a width to check for parts too thin to cut.'
-  if (parts == null) return 'Checking for parts too thin to cut…'
+  if (found === 'failed') return 'The thin-part check couldn’t run. The files still download.'
+  if (found == null) return 'Checking for parts too thin to cut…'
+  if (found.coarse) return `The drawing is too big to check for parts ${mm} mm wide at this size: try a larger width.`
+  const parts = found.parts
   if (!parts) return `No part is thinner than ${mm} mm at the export size.`
-  const what = laser ? 'a laser may burn them away or they may snap' : 'a blade may tear them, and they are hard to weed'
+  const what = o.laser ? 'a laser may burn them away or they may snap' : 'a blade may tear them, and they are hard to weed'
   const count = parts >= MOST_SPOTS ? `${MOST_SPOTS} or more parts are` : parts === 1 ? '1 part is' : `${parts} parts are`
-  return `${count} thinner than ${mm} mm, circled on the canvas: ${what}. Make the drawing bigger, tidy more specks away, or edit those shapes.`
+  const where = o.hidden ? 'circled on the canvas once the preview is off' : 'circled on the canvas'
+  return `${count} thinner than ${mm} mm, ${where}: ${what}. Make the drawing bigger, tidy more specks away, or edit those shapes.`
+}
+
+/** The row's one-line summary. */
+function summaryOf(laser: boolean, kerf: number, thinMm: number, found: ThinFound | 'failed' | null) {
+  const parts = found && found !== 'failed' && !found.coarse ? found.parts : null
+  const thin = !(thinMm > 0) ? 'No thin check' : found === 'failed' ? 'Thin check off' : found == null ? 'Checking…' : parts == null ? 'Too big to check' : parts ? `${parts >= MOST_SPOTS ? `${MOST_SPOTS}+` : parts} too thin` : 'Nothing too thin'
+  return [laser ? (kerf > 0 ? `Kerf ${kerf} mm` : 'No kerf') : null, thin].filter(Boolean).join(' · ')
 }
 
 export function CutChecks({ jobs, thin, card }: Workspace) {
-  const { cut, setCut } = jobs
+  const { cut, setCut, cutOn, tiled } = jobs
   const laser = card.id === 'laser'
-  const ids = { kerf: useId(), thin: useId(), note: useId(), kerfHint: useId() }
-  const found = thin?.parts ?? 0
+  const ids = { note: useId(), kerfHint: useId() }
+  const flagged = !!thin && thin !== 'failed' && thin.parts > 0
   return (
-    <Row id="cut-checks" title="Cutting" summary={[laser ? (cut.kerf > 0 ? `Kerf ${cut.kerf} mm` : 'No kerf') : null, cut.thin > 0 ? (thin ? (found ? `${found >= MOST_SPOTS ? `${MOST_SPOTS}+` : found} too thin` : 'Nothing too thin') : 'Checking…') : 'No thin check'].filter(Boolean).join(' · ')}>
+    <Row id="cut-checks" title="Cutting" summary={summaryOf(laser, cut.kerf, cut.thin, thin)}>
       <div className="space-y-3 px-5 pb-4" data-cut-checks="">
         {laser && (
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <label htmlFor={ids.kerf} className="field-label w-24">
-                Kerf
-              </label>
-              <input id={ids.kerf} type="number" inputMode="decimal" min={0} max={2} step={0.05} className={number} value={Number.isFinite(cut.kerf) ? cut.kerf : ''} aria-describedby={ids.kerfHint} onChange={(e) => setCut((c) => ({ ...c, kerf: Math.max(0, e.target.valueAsNumber || 0) }))} data-kerf="" />
-              <span className="field-hint">mm</span>
-            </div>
-            <p id={ids.kerfHint} className="field-hint">
+            <MmField label="Kerf" value={cut.kerf} min={0} max={MOST_KERF} step={0.05} describedBy={ids.kerfHint} onChange={(kerf) => setCut((c) => ({ ...c, kerf }))} data="kerf" />
+            <p id={ids.kerfHint} className={`field-hint ${cut.kerf > 0 && !tiled ? 'text-accent' : ''}`} data-kerf-hint="">
               {cut.kerf > 0
-                ? 'Each piece is cut on its own, its outline moved out by half the kerf, so it comes out its drawn size and pieces cut from different sheets fit snugly, as an inlay needs.'
+                ? tiled
+                  ? 'Each piece is cut on its own, its outline moved out by half the kerf, so it comes out its drawn size and pieces cut from different sheets fit snugly, as an inlay needs.'
+                  : KERF_NESTED
                 : 'How wide your laser cuts, often 0.1 to 0.3 mm. At 0, an edge two pieces share is cut once, for pieces cut from one sheet.'}
             </p>
           </div>
         )}
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <label htmlFor={ids.thin} className="field-label w-24">
-              Thinnest part
-            </label>
-            <input id={ids.thin} type="number" inputMode="decimal" min={0} step={0.1} className={number} value={Number.isFinite(cut.thin) ? cut.thin : ''} aria-describedby={ids.note} onChange={(e) => setCut((c) => ({ ...c, thin: Math.max(0, e.target.valueAsNumber || 0) }))} data-thin="" />
-            <span className="field-hint">mm</span>
-          </div>
-          <p id={ids.note} role="status" className={`field-hint ${found ? 'text-accent' : ''}`} data-thin-note="">
-            {thinNote(thin?.parts ?? null, cut.thin, laser)}
+          <MmField label="Thinnest part" value={cut.thin} min={0} max={20} step={0.1} describedBy={ids.note} onChange={(mm) => setCut((c) => ({ ...c, thin: mm }))} data="thin" />
+          <p id={ids.note} role="status" className={`field-hint ${flagged ? 'text-accent' : ''}`} data-thin-note="">
+            {thinNote(thin, cut.thin, { laser, hidden: laser && cutOn !== 'off' })}
           </p>
         </div>
       </div>
