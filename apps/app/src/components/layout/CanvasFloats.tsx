@@ -10,6 +10,7 @@ import { CLEAN_HINT, EDIT_HINT } from '../../lib/hints'
 import { RulerMenu } from '../Studio'
 import { IconButton, RedoIcon, UndoIcon } from '../IconButton'
 import { CompareViews } from './CompareViews'
+import { showsEngraving } from '../../make/cards'
 import { EditedDot } from './EditedDot'
 import type { Workspace } from '../../state/useWorkspace'
 
@@ -105,7 +106,7 @@ export function CanvasFloats(w: Workspace) {
             {hint}
           </p>
         )}
-        {!clean && (
+        {!clean && !showsEngraving(w) && (
           <div className="pointer-events-auto rounded-md shadow-sm" data-views="">
             <CompareViews {...w} />
           </div>

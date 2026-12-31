@@ -39,7 +39,7 @@ export function artFit(o: WrapOptions, doc: { width: number; height: number }) {
   return { width, wraps: width > round, past: width > round / 2 }
 }
 
-/** The wrap as SVG text, or null with nothing to draw. Throws with a sentence when the sizes can't make one. */
+/** The wrap as SVG text. Throws with a sentence when the sizes can't make one. */
 export function wrapSvg(doc: Doc, inks: InkEdits, o: WrapOptions): string {
   const problem = wrapProblem(o)
   if (problem) throw new Error(problem)
@@ -50,11 +50,15 @@ export function wrapSvg(doc: Doc, inks: InkEdits, o: WrapOptions): string {
   const onCup = (p: { x: number; y: number }) => ({ x: (p.x - doc.width / 2) * s, y: top + p.y * s })
   const shown = visiblePaths(doc, inks)
   const paths = o.noBackground ? withoutBackground(shown, doc.width, doc.height) : shown
-  const art = paths.map((p) =>
-    // Gradients are laid out in the drawing's px and don't bend with it: each shape keeps its flat color.
-    pathMarkup({ d: wrap.warp(serializePath(mapPoints(parsePath(p.d), onCup))), fill: p.fill, ...(p.stroke ? { stroke: p.stroke * s } : {}), ...(p.opacity !== undefined ? { opacity: p.opacity } : {}) }),
-  )
   const n = (v: number) => String(Math.round(v * 1000) / 1000)
+  const art = paths.map((p) => {
+    const d = wrap.warp(serializePath(mapPoints(parsePath(p.d), onCup)))
+    // Gradients are laid out in the drawing's px and don't bend with it: each shape keeps its flat color.
+    if (!p.stroke) return pathMarkup({ d, fill: p.fill, ...(p.opacity !== undefined ? { opacity: p.opacity } : {}) })
+    // A line's width in the cup's unit, written finer than pathMarkup's 0.01: a hairline in inches is 0.003.
+    const op = p.opacity !== undefined ? ` opacity="${n(p.opacity)}"` : ''
+    return `<path d="${d}" fill="none" stroke="${p.fill}" stroke-width="${Number((p.stroke * s).toPrecision(4))}" stroke-linecap="round" stroke-linejoin="round"${op}/>`
+  })
   const hair = o.unit === 'mm' ? 0.1 : 0.004
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${n(wrap.width)}${o.unit}" height="${n(wrap.depth)}${o.unit}" viewBox="0 0 ${n(wrap.width)} ${n(wrap.depth)}">` +

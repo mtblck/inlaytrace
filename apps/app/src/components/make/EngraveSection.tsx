@@ -1,47 +1,36 @@
 /**
  * The Engrave card's options (make/engrave.ts): the style, the material it
- * goes on, the tone, and the size, with a preview of the burn on that
- * material. The preview is drawn smaller than the file, so its dots are
- * coarser than the laser's; the materials are approximations, not color
- * matches (inlaytrace's materials.ts).
+ * goes on, the tone, and the size. The canvas shows the burn on that
+ * material (EngraveStage); a failed download says so at the top of the panel (SidePanel).
  */
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId } from 'react'
 import { MATERIALS, type MaterialName } from 'inlaytrace/experimental'
 import { Slider } from '../controls/fields'
 import { Row } from '../Rows'
-import { clampNum, ENGRAVE_STYLES, engravePixels, forMaterial, isHalftone, type EngraveOptions } from '../../make/engrave'
-import { drawEngraving } from '../../make/engravePreview'
+import { clampNum, ENGRAVE_STYLES, engravePixels, forMaterial, halftoneGrid, isHalftone, type EngraveOptions } from '../../make/engrave'
 import type { Workspace } from '../../state/useWorkspace'
 
 const select = 'min-w-0 flex-1 rounded-md border border-rule bg-paper px-1.5 py-1 text-[13px]'
 const number = 'num w-20 rounded-md border border-rule bg-paper px-1.5 py-1 text-[13px]'
 
-export function EngraveSection({ source, jobs, studio }: Workspace) {
-  const { engrave: o, setEngrave, jobError } = jobs
+export function EngraveSection({ source, jobs }: Workspace) {
+  const { engrave: o, setEngrave } = jobs
   const set = (patch: Partial<EngraveOptions>) => setEngrave((was) => ({ ...was, ...patch }))
   const ids = { material: useId(), style: useId(), width: useId(), dpi: useId(), cell: useId() }
   const style = ENGRAVE_STYLES.find((s) => s.id === o.style) ?? ENGRAVE_STYLES[0]
   const photo = source && !source.svg ? source : null
-  const mmH = photo ? (o.width * photo.bitmap.height) / photo.bitmap.width : 0
+  const mmW = clampNum(o.width, 5, 2000)
+  const mmH = photo ? (mmW * photo.bitmap.height) / photo.bitmap.width : 0
   const px = photo ? engravePixels(o, photo.bitmap.width, photo.bitmap.height) : null
+  const grid = photo && isHalftone(o.style) ? halftoneGrid(o, photo.bitmap.width, photo.bitmap.height) : null
+  /** A typed number shown as typed; an emptied field stays empty. */
+  const shown = (v: number) => (Number.isFinite(v) ? v : '')
   return (
     <Row id="engrave" title="Engraving" summary={`${style.label} on ${MATERIALS[o.material].label.toLowerCase()}`}>
       <div className="space-y-3 px-5 pb-4" data-engrave="">
-        {jobError && (
-          <p role="alert" className="field-hint text-accent">
-            {jobError}
-          </p>
-        )}
-        {!photo ? (
-          <p className="field-hint">Engraving works from a photo or picture. Open one to engrave it; an opened SVG has no photo to work from.</p>
-        ) : studio ? (
-          <p className="field-hint">The canvas shows the engraving on the material. It’s a preview: real burns depend on the material and your laser’s settings.</p>
-        ) : (
-          <figure>
-            <EngravePreview bitmap={photo.bitmap} o={o} most={720} className="block h-auto w-full rounded-md border border-rule" />
-            <figcaption className="field-hint mt-1">A preview: real burns depend on the material and your laser’s settings.</figcaption>
-          </figure>
-        )}
+        <p className="field-hint">
+          {photo ? 'The canvas shows the engraving on the material. It’s a preview: real burns depend on the material and your laser’s settings.' : 'Engraving works from a photo or picture. Open one to engrave it; an opened SVG has no photo to work from.'}
+        </p>
         <div className="flex items-center gap-2">
           <label htmlFor={ids.material} className="field-label w-20">
             Material
@@ -84,16 +73,17 @@ export function EngraveSection({ source, jobs, studio }: Workspace) {
           <label htmlFor={ids.width} className="field-label w-20">
             Width
           </label>
-          <input id={ids.width} type="number" inputMode="decimal" min={5} max={2000} step={1} className={number} value={o.width} onChange={(e) => set({ width: e.target.valueAsNumber })} onBlur={() => set({ width: clampNum(o.width, 5, 2000) })} />
-          <span className="field-hint">mm{photo ? `, ${Math.round(mmH)} mm tall` : ''}</span>
+          <input id={ids.width} type="number" inputMode="decimal" min={5} max={2000} step={1} className={number} value={shown(o.width)} onChange={(e) => set({ width: e.target.valueAsNumber })} onBlur={() => set({ width: clampNum(o.width, 5, 2000) })} />
+          <span className="field-hint">mm (5 to 2,000){photo ? `, ${Math.round(mmH)} mm tall` : ''}</span>
         </div>
         {isHalftone(o.style) ? (
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor={ids.cell} className="field-label w-20">
               Spacing
             </label>
-            <input id={ids.cell} type="number" inputMode="decimal" min={0.3} max={10} step={0.1} className={number} value={o.cell} onChange={(e) => set({ cell: e.target.valueAsNumber })} onBlur={() => set({ cell: clampNum(o.cell, 0.3, 10) })} />
+            <input id={ids.cell} type="number" inputMode="decimal" min={0.3} max={10} step={0.1} className={number} value={shown(o.cell)} onChange={(e) => set({ cell: e.target.valueAsNumber })} onBlur={() => set({ cell: clampNum(o.cell, 0.3, 10) })} />
             <span className="field-hint">mm between {o.style === 'dots' ? 'dots' : 'lines'}</span>
+            {grid?.changed && <p className="field-hint w-full">At this size the file’s spacing is {Math.round(grid.cell * 100) / 100} mm, the finest it can hold.</p>}
           </div>
         ) : (
           <div>
@@ -101,7 +91,7 @@ export function EngraveSection({ source, jobs, studio }: Workspace) {
               <label htmlFor={ids.dpi} className="field-label w-20">
                 Resolution
               </label>
-              <input id={ids.dpi} type="number" inputMode="numeric" min={50} max={1200} step={1} className={number} value={o.dpi} onChange={(e) => set({ dpi: e.target.valueAsNumber })} onBlur={() => set({ dpi: Math.round(clampNum(o.dpi, 50, 1200)) })} />
+              <input id={ids.dpi} type="number" inputMode="numeric" min={50} max={1200} step={1} className={number} value={shown(o.dpi)} onChange={(e) => set({ dpi: e.target.valueAsNumber })} onBlur={() => set({ dpi: Math.round(clampNum(o.dpi, 50, 1200)) })} />
               <span className="field-hint">dpi</span>
             </div>
             <p className="field-hint mt-1">
@@ -115,32 +105,3 @@ export function EngraveSection({ source, jobs, studio }: Workspace) {
 }
 
 const signed = (v: number) => (v > 0 ? `+${Math.round(v * 100)}` : String(Math.round(v * 100)))
-
-/** The burn on the material, redrawn a moment after the options stop changing: on the canvas on a wide screen (EngraveStage), here on a phone. */
-export function EngravePreview({ bitmap, o, most, className }: { bitmap: ImageBitmap; o: EngraveOptions; most: number; className: string }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  const [failed, setFailed] = useState(false)
-  // At the file's own pixels where it can, so the dots look as they will: at most `most` across.
-  const file = engravePixels(o, bitmap.width, bitmap.height)
-  const w = Math.max(1, Math.min(most, isHalftone(o.style) ? bitmap.width : file.width))
-  const h = Math.max(1, Math.round((w * bitmap.height) / bitmap.width))
-  useEffect(() => {
-    const t = setTimeout(() => {
-      const ctx = ref.current?.getContext('2d')
-      if (!ctx) return
-      try {
-        drawEngraving(ctx, bitmap, o, w, h)
-        setFailed(false)
-      } catch {
-        setFailed(true)
-      }
-    }, 150)
-    return () => clearTimeout(t)
-  }, [bitmap, o, w, h])
-  return (
-    <>
-      <canvas ref={ref} width={w} height={h} className={className} role="img" aria-label={`Preview of the engraving on ${MATERIALS[o.material].label.toLowerCase()}`} data-engrave-preview="" />
-      {failed && <p className="field-hint">The preview couldn’t be drawn; the download still works.</p>}
-    </>
-  )
-}

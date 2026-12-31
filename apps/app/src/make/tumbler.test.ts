@@ -49,4 +49,12 @@ describe('tumbler wraps', () => {
     expect(inches).toMatchObject({ unit: 'in', top: 3.54, height: 4.72 })
     expect(inUnit(inches, 'mm').top).toBeCloseTo(89.9, 1)
   })
+
+  it('keeps a hairline a hairline in inches, and warns when the art overlaps itself', () => {
+    const lines: Doc = { width: 1000, height: 1000, paths: [{ id: 'l', d: 'M100 500L900 500', fill: '#000000', stroke: 1 }] }
+    const svg = wrapSvg(lines, NO_INKS, { ...inUnit(WRAP_DEFAULTS, 'in'), art: 3 })
+    // 1 px on a 1,000 px drawing 3 in tall is 0.003 in, not rounded to 0.
+    expect(svg).toContain('stroke-width="0.003"')
+    expect(artFit({ ...WRAP_DEFAULTS, art: 80 }, { width: 1000, height: 50 }).wraps).toBe(true)
+  })
 })

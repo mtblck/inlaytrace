@@ -73,3 +73,6 @@ export const cardById = (id: MakeCardId): MakeCard => MAKE_CARDS.find((c) => c.i
 
 /** The card a use-case page's job opens on: its own, or Print or web for a job that isn't a Make card (a blurry logo). */
 export const cardForUse = (id: UseId | undefined): MakeCardId => MAKE_CARDS.find((c) => c.id === id)?.id ?? 'print'
+
+/** The Engrave card's view is up: the canvas shows the photo engraved (components/make/EngraveStage), and the trace's views, overlays and zoom step aside. */
+export const showsEngraving = (w: { studio: boolean; workMode: string; card: MakeCard }) => w.studio && w.workMode === 'sticker' && w.card.id === 'engrave'

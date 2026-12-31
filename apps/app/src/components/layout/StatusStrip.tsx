@@ -4,6 +4,7 @@ import { SHIFT, TOUCH } from '../../lib/keys'
 import { IconButton, RulerIcon } from '../IconButton'
 import { OverlayToggles } from '../OverlayToggles'
 import { ZoomControl } from '../ZoomControl'
+import { showsEngraving } from '../../make/cards'
 import { PhoneDownload } from './PhoneDownload'
 import { CompareViews } from './CompareViews'
 import { StatusLine, statusText } from './StatusLine'
@@ -39,8 +40,9 @@ export function StatusStrip(w: Workspace) {
         </div>
       )}
       {/* A phone keeps Download up here, beside the views, and the overlays in the bar below with the stats. */}
-      {wide ? workMode !== 'clean' && <OverlayToggles overlays={overlays} onChange={setOverlays} /> : <PhoneDownload {...w} />}
-      {workMode !== 'clean' && (
+      {/* The Engrave card's view is the photo, not the trace: no overlays or zoom (make/cards.ts). */}
+      {wide ? workMode !== 'clean' && !showsEngraving(w) && <OverlayToggles overlays={overlays} onChange={setOverlays} /> : <PhoneDownload {...w} />}
+      {workMode !== 'clean' && !showsEngraving(w) && (
         <span className="hidden sm:contents">
           <ZoomControl zoom={zoom} fit={fitScale} onZoom={setZoom} />
         </span>

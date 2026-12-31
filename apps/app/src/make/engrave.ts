@@ -9,6 +9,7 @@
  */
 import { bitmapToRgba, dither, halftone, MATERIALS, type MaterialName } from 'inlaytrace/experimental'
 import type { EngraveOptions, EngraveStyle } from './options'
+import { MAX_PNG_PIXELS } from '../lib/save'
 
 export { ENGRAVE_DEFAULTS, type EngraveOptions, type EngraveStyle } from './options'
 
@@ -22,25 +23,25 @@ export const ENGRAVE_STYLES: { id: EngraveStyle; label: string; hint: string }[]
 ]
 
 
-/** The largest dithered file, in pixels: Safari's canvas limit (lib/save.ts's MAX_PNG_PIXELS). */
-const MAX_PIXELS = 16_777_216
-
 export const isHalftone = (s: EngraveStyle): s is 'dots' | 'lines' => s === 'dots' || s === 'lines'
 
 /** A material's own default: invert where its burn is the light mark. */
 export const forMaterial = (o: EngraveOptions, material: MaterialName): EngraveOptions => ({ ...o, material, invert: MATERIALS[material].lightBurn })
 
-/** The dithered file's pixels for a photo `w` × `h`: the width in mm at the dpi, capped so the browser can draw it. */
+/**
+ * The dithered file's pixels for a photo `w` × `h`: the width in mm at the dpi, capped so the browser can draw it,
+ * and the dpi that gives (lower than asked when capped), so the file still opens at its width in mm.
+ */
 export function engravePixels(o: Pick<EngraveOptions, 'width' | 'dpi'>, w: number, h: number) {
   const wide = Math.max(1, Math.round((clampNum(o.width, 5, 2000) / 25.4) * clampNum(o.dpi, 50, 1200)))
   let width = wide
   let height = Math.max(1, Math.round((wide * h) / w))
-  const over = Math.sqrt((width * height) / MAX_PIXELS)
+  const over = Math.sqrt((width * height) / MAX_PNG_PIXELS)
   if (over > 1) {
     width = Math.floor(width / over)
     height = Math.floor(height / over)
   }
-  return { width, height, capped: over > 1 }
+  return { width, height, capped: over > 1, dpi: (width / clampNum(o.width, 5, 2000)) * 25.4 }
 }
 
 /** The photo drawn at `width` × `height`, as pixels. */
@@ -59,29 +60,48 @@ export function packageOptions(o: EngraveOptions, pxPerMm: number) {
   return { ...gray, method: o.style }
 }
 
+/**
+ * How a halftone is laid out for a photo `w` × `h`: its size in mm, the pixels it is traced at, and
+ * the spacing it gets. That is the spacing asked for, unless the grid would pass the package's
+ * 400,000 cells, when it is as fine as that allows. The photo is traced at 3 px a cell or more
+ * (redrawn larger where it is small), at least 2,400 px across where it is that big, and at most 6,000.
+ */
+export function halftoneGrid(o: Pick<EngraveOptions, 'width' | 'cell'>, w: number, h: number) {
+  const mmW = clampNum(o.width, 5, 2000)
+  const mmH = (mmW * h) / w
+  const asked = clampNum(o.cell, 0.3, 10)
+  let cell = Math.max(asked, Math.sqrt((mmW * mmH) / 400_000))
+  const long = Math.max(w, h)
+  const want = Math.max(Math.min(long, 2400), Math.ceil((3 * Math.max(mmW, mmH)) / cell))
+  const s = Math.min(want, 6000) / long
+  const pw = Math.max(1, Math.round(w * s))
+  const ph = Math.max(1, Math.round(h * s))
+  const pxPerMm = pw / mmW
+  // The package draws no cell under 2 px.
+  cell = Math.max(cell, 2 / pxPerMm)
+  return { mmW, mmH, pw, ph, pxPerMm, cell, changed: cell > asked * 1.01 }
+}
+
+/** A halftone's paths as an SVG sized in mm, its viewBox the pixels it was traced at. */
+export function halftoneSvg(paths: { d: string }[], g: Pick<ReturnType<typeof halftoneGrid>, 'mmW' | 'mmH' | 'pw' | 'ph'>): string {
+  const body = paths.map((p) => `<path d="${p.d}" fill="#000000"/>`).join('')
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${mm(g.mmW)}mm" height="${mm(g.mmH)}mm" viewBox="0 0 ${g.pw} ${g.ph}">${body}</svg>`
+}
+
 /** The engraving as a file, named after the photo. */
 export async function engraveFile(bitmap: ImageBitmap, o: EngraveOptions, name: string): Promise<{ blob: Blob; name: string }> {
   const w = bitmap.width
   const h = bitmap.height
-  const mmW = clampNum(o.width, 5, 2000)
-  const mmH = (mmW * h) / w
   if (isHalftone(o.style)) {
-    // Traced at the photo's own pixels, at most 2,400 px across: the dots are far bigger than that.
-    const s = Math.min(1, 2400 / Math.max(w, h))
-    const pw = Math.max(1, Math.round(w * s))
-    const ph = Math.max(1, Math.round(h * s))
-    const result = halftone(pixelsAt(bitmap, pw, ph), packageOptions(o, pw / mmW))
-    const paths = result.paths.map((p) => `<path d="${p.d}" fill="#000000"/>`).join('')
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${mm(mmW)}mm" height="${mm(mmH)}mm" viewBox="0 0 ${pw} ${ph}">${paths}</svg>`
-    return { blob: new Blob([svg], { type: 'image/svg+xml' }), name: `${name}-engrave.svg` }
+    const g = halftoneGrid(o, w, h)
+    const result = halftone(pixelsAt(bitmap, g.pw, g.ph), packageOptions({ ...o, cell: g.cell }, g.pxPerMm))
+    return { blob: new Blob([halftoneSvg(result.paths, g)], { type: 'image/svg+xml' }), name: `${name}-engrave.svg` }
   }
-  const { width, height } = engravePixels(o, w, h)
+  const { width, height, dpi } = engravePixels(o, w, h)
   const bits = dither(pixelsAt(bitmap, width, height), packageOptions(o, 0))
   const canvas = new OffscreenCanvas(width, height)
   canvas.getContext('2d')!.putImageData(new ImageData(bitmapToRgba(bits, '#000000', '#ffffff') as Uint8ClampedArray<ArrayBuffer>, width, height), 0, 0)
   const png = await canvas.convertToBlob({ type: 'image/png' })
-  // The dpi actually used, if the size was capped: the file still opens at its width in mm.
-  const dpi = (width / mmW) * 25.4
   return { blob: new Blob([withDpi(new Uint8Array(await png.arrayBuffer()), dpi)], { type: 'image/png' }), name: `${name}-engrave.png` }
 }
 

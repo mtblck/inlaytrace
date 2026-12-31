@@ -5,6 +5,7 @@
  * Every other file type and the size are in the export dialog; a failed
  * download says so at the top of the panel (SidePanel). Loads on demand.
  */
+import { useEffect, useRef } from 'react'
 import { MAKE_CARDS } from '../../make/cards'
 import { CUT_OVERLAPS } from '../../lib/cutFile'
 import { StickerSection } from '../layout/StickerSection'
@@ -16,6 +17,13 @@ const PANELS = new Set(['sticker', 'engrave', 'tumbler'])
 
 export function MakeStep(w: Workspace) {
   const { card, chooseCard, doc, setExportOpen, cutOverlaps, openRow } = w
+  // A card with options of its own opens them once it is the card (a cancelled re-trace leaves it unpicked).
+  // Only on a change of card, so the row can still be folded by hand (openRow is new each render).
+  const open = useRef(openRow)
+  open.current = openRow
+  useEffect(() => {
+    if (PANELS.has(card.id)) open.current('sticker', card.id)
+  }, [card.id])
   return (
     <>
       <section className="border-b border-rule px-5 py-4" data-section="make" aria-labelledby="make-title">
@@ -30,11 +38,7 @@ export function MakeStep(w: Workspace) {
                 key={c.id}
                 role="radio"
                 aria-checked={on}
-                onClick={() => {
-                  chooseCard(c.id)
-                  // A card with options of its own opens them.
-                  if (PANELS.has(c.id)) openRow('sticker', c.id)
-                }}
+                onClick={() => chooseCard(c.id)}
                 className={`flex min-h-12 items-center rounded-md px-3 py-2 text-left text-[13.5px] leading-snug ${on ? 'border-2 border-ink bg-paper-sunk font-semibold text-ink' : 'border border-rule bg-paper font-medium text-ink hover:border-ink-faint'}`}
                 data-make-card={c.id}
               >

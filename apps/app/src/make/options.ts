@@ -1,7 +1,7 @@
 /**
  * The Engrave and Tumbler wrap cards' options and their defaults, apart from
- * the code that makes their files (engrave.ts, tumbler.ts), which loads only
- * when a card is picked or a file is made: the workspace holds these from the start.
+ * the code that makes their files (engrave.ts, tumbler.ts), which loads with
+ * the Make step or at a download: the workspace holds these from the start.
  */
 import type { DitherMethod, MaterialName } from 'inlaytrace/experimental'
 
