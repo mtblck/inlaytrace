@@ -27,8 +27,10 @@ export function MmField({ label, value, min, max, step, onChange, describedBy, d
         value={typed ?? String(value)}
         aria-describedby={[unit, describedBy].filter(Boolean).join(' ')}
         onChange={(e) => {
-          setTyped(e.target.value)
-          if (Number.isFinite(e.target.valueAsNumber)) onChange(keep(e.target.valueAsNumber))
+          const n = e.target.valueAsNumber
+          // A number past the range shows as the one taken; an empty or half-typed one stays as typed.
+          setTyped(Number.isFinite(n) && keep(n) !== n ? String(keep(n)) : e.target.value)
+          if (Number.isFinite(n)) onChange(keep(n))
         }}
         onBlur={() => setTyped(null)}
         data-mm={data}

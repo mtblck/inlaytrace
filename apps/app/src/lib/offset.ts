@@ -69,7 +69,10 @@ function offsetRing(s: Subpath, by: number, side: number): Subpath {
     // A corner the offset opens out from (convex on the side it grows to) is bevelled past the limit; one it
     // closes in on keeps the meeting point however far, or the two moved edges would cross in a loop.
     const opens = d * ((nOut.x - nIn.x) * prev.t1.x + (nOut.y - nIn.y) * prev.t1.y) > 0
-    if (miter && (!opens || len(miter) <= MITER_LIMIT * Math.abs(d))) {
+    if (!miter && !opens) {
+      // A hairpin closing on itself: its two moved edges meet back at the node.
+      nodes.push({ x: p.x, y: p.y, in: inHandle, out: outHandle })
+    } else if (miter && (!opens || len(miter) <= MITER_LIMIT * Math.abs(d))) {
       nodes.push({ x: p.x + miter.x, y: p.y + miter.y, in: inHandle, out: outHandle })
     } else {
       nodes.push({ x: p.x + d * nIn.x, y: p.y + d * nIn.y, in: inHandle, out: null })

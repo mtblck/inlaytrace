@@ -8,6 +8,7 @@ import { Row } from '../Rows'
 import { MmField } from './MmField'
 import { KERF_NESTED } from '../../lib/cutFile'
 import { MOST_KERF, MOST_SPOTS } from '../../make/options'
+import { showsCut } from '../../make/cards'
 import type { ThinFound } from '../../make/thinParts'
 import type { Workspace } from '../../state/useWorkspace'
 
@@ -32,8 +33,9 @@ function summaryOf(laser: boolean, kerf: number, thinMm: number, found: ThinFoun
   return [laser ? (kerf > 0 ? `Kerf ${kerf} mm` : 'No kerf') : null, thin].filter(Boolean).join(' · ')
 }
 
-export function CutChecks({ jobs, thin, card }: Workspace) {
-  const { cut, setCut, cutOn, tiled } = jobs
+export function CutChecks(w: Workspace) {
+  const { jobs, thin, card } = w
+  const { cut, setCut, tiled } = jobs
   const laser = card.id === 'laser'
   const ids = { note: useId(), kerfHint: useId() }
   const flagged = !!thin && thin !== 'failed' && thin.parts > 0
@@ -55,7 +57,7 @@ export function CutChecks({ jobs, thin, card }: Workspace) {
         <div className="space-y-1">
           <MmField label="Thinnest part" value={cut.thin} min={0} max={20} step={0.1} describedBy={ids.note} onChange={(mm) => setCut((c) => ({ ...c, thin: mm }))} data="thin" />
           <p id={ids.note} role="status" className={`field-hint ${flagged ? 'text-accent' : ''}`} data-thin-note="">
-            {thinNote(thin, cut.thin, { laser, hidden: laser && cutOn !== 'off' })}
+            {thinNote(thin, cut.thin, { laser, hidden: showsCut(w) })}
           </p>
         </div>
       </div>

@@ -126,6 +126,9 @@ describe('the laser cut file with a kerf', () => {
     expect(Math.max(...orange)).toBeCloseTo(50.2)
     const blue = cut[1].nodes.map((n) => n.x)
     expect(Math.min(...blue)).toBeCloseTo(49.8)
+    // A band from side to side touches the frame but isn't it.
+    const band: Drawable = { ...tiles, paths: [{ d: rect(0, 20, 100, 40), fill: '#ff0000' }, { d: 'M0 0L100 0L0 60Z', fill: '#00ff00' }] }
+    expect(cutLines(band, { kerf: 0.4 }).cut).toHaveLength(2)
     const framed = cutLines(tiles, { kerf: 0.4, frame: true }).cut
     expect(framed).toHaveLength(3)
     expect(Math.min(...framed[0].nodes.map((n) => n.x))).toBeCloseTo(-0.2)

@@ -204,7 +204,12 @@ export function cutLines(drawing: Drawable, o: CutOptions = {}): { cut: Subpath[
   if (sticker) return { cut: half ? growShape(parsePath(sticker.cut ?? sticker.backing), half) : parsePath(sticker.cut ?? sticker.backing), score: [...art, ...lines] }
   if (!half) return { cut: art, score: lines }
   // The background's own rectangle is the sheet, left out as without a kerf unless the frame is asked for.
-  const onFrame = (s: Subpath) => s.nodes.every((n) => side(n) !== 0 && !n.in && !n.out)
+  const onFrame = (s: Subpath) =>
+    s.nodes.every((n, i) => {
+      const m = s.nodes[(i + 1) % s.nodes.length]
+      // Every edge straight along one side, as for the edges left out without a kerf.
+      return !n.out && !m.in && (side(n) & side(m)) !== 0
+    })
   const pieces = drawing.paths.filter((p) => p.stroke == null).flatMap((p) => growShape(parsePath(p.d).filter((s) => o.frame || !onFrame(s)), half))
   return { cut: pieces, score: lines }
 }
