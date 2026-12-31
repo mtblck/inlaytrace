@@ -7,9 +7,11 @@
  * so the package and the app can't drift apart.
  */
 import { centerline } from './centerline'
+import { lowPoly } from './lowpoly'
+import { toGray } from './color'
 import { run, toSvg, traceSteps, type InlayOptions, type InlayResult, type TraceStep } from './inlay'
 import { lineInks } from './lineInks'
-import { exactPaletteSteps, oklab, peakPaletteSteps, quantizePaletteSteps } from './palette'
+import { exactPaletteSteps, peakPaletteSteps, quantizePaletteSteps } from './palette'
 import { deblurSteps } from './deblur'
 import { boostLines, smoothSteps, SIGMA_COLOR } from './smooth'
 import { drive, within, type AbortSignalLike, type Pauses } from './pause'
@@ -19,7 +21,7 @@ import { lineInk } from './lines'
 import { stage } from './stages'
 import { checkColors, checkImage, checkNumbers, checkScale, checkSize } from './checks'
 
-export type PresetName = 'logo' | 'illustration' | 'outline' | 'lineart' | 'centerline' | 'poster' | 'pixel'
+export type PresetName = 'logo' | 'illustration' | 'outline' | 'lineart' | 'centerline' | 'poster' | 'pixel' | 'lowpoly'
 
 /**
  * Anything shaped like ImageData: RGBA bytes (4 a pixel), row by row, and the size. A browser's or a Worker's `ImageData`
@@ -98,12 +100,14 @@ export type TraceOptions = {
   keepOutlines?: boolean
   /** Color presets but pixel art: trace in grays only, `colors` of them (each pixel's OKLab lightness, as a gray). */
   grayscale?: boolean
+  /** Low-poly only: about how many triangles. Default 2000. */
+  triangles?: number
 }
 
 /** A preset's defaults: what `trace` uses for every option not given. */
-export type PresetDefaults = Readonly<Pick<TraceOptions, 'colors' | 'speckle' | 'tolerance' | 'cornerAngle' | 'exactShapes' | 'strokes' | 'gradients' | 'closeGaps' | 'threshold'>> & {
-  /** Which kind of trace: filled color shapes, one ink's shapes, or strokes down the ink's middle. */
-  readonly kind: 'color' | 'ink' | 'centerline'
+export type PresetDefaults = Readonly<Pick<TraceOptions, 'colors' | 'speckle' | 'tolerance' | 'cornerAngle' | 'exactShapes' | 'strokes' | 'gradients' | 'closeGaps' | 'threshold' | 'triangles'>> & {
+  /** Which kind of trace: filled color shapes, one ink's shapes, strokes down the ink's middle, or flat triangles. */
+  readonly kind: 'color' | 'ink' | 'centerline' | 'lowpoly'
   /** How the shapes lie on one another: `'cutout'`, or `'layers'` for Poster. Not given for Pixel art (always tiled) or the ink presets. */
   readonly shapes?: Exclude<ShapeMode, 'tiled'>
 }
@@ -122,6 +126,7 @@ export const presets: Readonly<Record<PresetName, PresetDefaults>> = {
   centerline: { kind: 'centerline', threshold: 'auto', speckle: 4, tolerance: 1, cornerAngle: 45, closeGaps: true },
   poster: { kind: 'color', colors: 24, speckle: 8, tolerance: 0.75, cornerAngle: 90, shapes: 'layers' },
   pixel: { kind: 'color', colors: 32, speckle: 0, tolerance: 0.25, cornerAngle: 0 },
+  lowpoly: { kind: 'lowpoly', colors: 32, triangles: 2000, speckle: 0, tolerance: 1, cornerAngle: 0 },
 }
 
 const PICKER: Partial<Record<PresetName, Picker>> = { logo: 'peak', illustration: 'peak', outline: 'peak', poster: 'quantize', pixel: 'exact' }
@@ -188,7 +193,7 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   checkScale(options.scale)
   checkNumbers(options)
   const o = { ...p, ...defined(options), ...settled(p, options) }
-  if (p.kind === 'color') Object.assign(o, checkColors(o))
+  if (p.kind !== 'ink' && p.kind !== 'centerline') Object.assign(o, checkColors(o))
   const fit = { speckle: o.speckle ?? 0, tolerance: o.tolerance ?? 1, cornerAngle: o.cornerAngle ?? 45, ...(o.smoothing !== undefined ? { smoothing: o.smoothing } : {}) }
   const scale = o.scale ?? 1
   // The caches below are keyed by hashes of the pixels, each taken once a trace and only if wanted: the deblurred
@@ -202,6 +207,8 @@ function* presetSteps(image: ImageLike, options: TraceOptions = {}): Generator<T
   const source = () => `${width}x${height}:${hash(image.data)}`
   // What is kept for another image goes as soon as this one is traced (#370): each is a full copy of the pixels.
   if (lastSmoothed.length || lastDeblurred) forget(source())
+  // Low-poly (lowpoly.ts), in greys as the color presets do it when asked.
+  if (p.kind === 'lowpoly') return lowPoly(o.grayscale && !o.palette?.length ? toGray(image.data) : image.data, width, height, o)
   let px: ArrayLike<number> = image.data
   if (p.kind !== 'color') {
     // Ink is always the dark side: for light ink on dark, flip a copy first.
@@ -392,26 +399,6 @@ function* deblurred(px: ArrayLike<number>, width: number, height: number, scale:
   }
 }
 const DEBLUR_PAUSES = 36
-
-/** sRGB (0–255) of the grey whose OKLab lightness is `l`: for a grey, L is the cube root of its linear light. */
-const greyOf = (l: number) => {
-  const y = Math.min(1, Math.max(0, l)) ** 3
-  return Math.round(255 * (y <= 0.0031308 ? 12.92 * y : 1.055 * y ** (1 / 2.4) - 0.055))
-}
-
-/** A copy of the image in greys of each pixel's own OKLab lightness; alpha kept. */
-function toGray(px: ArrayLike<number>): Uint8ClampedArray {
-  const out = new Uint8ClampedArray(px.length)
-  const seen = new Map<number, number>()
-  for (let i = 0; i < px.length; i += 4) {
-    const key = (px[i]! << 16) | (px[i + 1]! << 8) | px[i + 2]!
-    let v = seen.get(key)
-    if (v === undefined) seen.set(key, (v = greyOf(oklab([px[i]!, px[i + 1]!, px[i + 2]!])[0])))
-    out[i] = out[i + 1] = out[i + 2] = v
-    out[i + 3] = px[i + 3]!
-  }
-  return out
-}
 
 /**
  * Options removed in 0.18, each with what to use instead. Given, they throw rather than being ignored,

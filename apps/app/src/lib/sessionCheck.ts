@@ -3,7 +3,7 @@
  * (lib/session.ts): anything malformed is dropped, since it becomes markup or
  * file contents.
  */
-import { PRESETS, settingsFor, type Settings } from '../engine/presets'
+import { PRESETS, settingsFor, TRIANGLES, type Settings } from '../engine/presets'
 import { PATH_DATA, checkGradient, normalizeHex } from './svg'
 import { addColors } from './colors'
 import { checkGroups, cleanName, validOpacity, type Doc, type Edits } from './doc'
@@ -41,6 +41,7 @@ export function checkSettings(x: unknown): Settings {
   if (typeof x.grayscale === 'boolean') out.grayscale = x.grayscale
   if (typeof x.recogniseText === 'boolean') out.recogniseText = x.recogniseText
   if (typeof x.strokeWidth === 'number' && Number.isFinite(x.strokeWidth) && x.strokeWidth >= 0) out.strokeWidth = x.strokeWidth
+  if (typeof x.triangles === 'number' && Number.isFinite(x.triangles)) out.triangles = Math.round(Math.min(TRIANGLES.max, Math.max(TRIANGLES.min, x.triangles)))
   if (x.shapes === 'stacked' || x.shapes === 'cutout' || (x.shapes === 'tiled' && (preset === 'logo' || preset === 'illustration' || preset === 'outline'))) out.shapes = x.shapes
   // Saved before Logo and Poster drew gradients by themselves: left on, as a new image has it.
   if (typeof x.autoGradients === 'boolean') out.autoGradients = x.autoGradients

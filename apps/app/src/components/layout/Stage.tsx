@@ -10,13 +10,14 @@ import { ToolBar } from '../ToolBar'
 import { convert } from '../../lib/exportSize'
 import { BusyLabel, BusyPill } from '../Tracing'
 import { CanvasFloats } from './CanvasFloats'
-import { showsCut, showsEngraving, showsMaterial, showsStencil } from '../../make/cards'
+import { showsCut, showsEngraving, showsMaterial, showsShading, showsStencil } from '../../make/cards'
 import type { Workspace } from '../../state/useWorkspace'
 
 // Clean up is loaded the first time it opens, with the replay it runs.
 const CleanCanvas = onDemand(() => import('../CleanUp').then((m) => m.CleanCanvas))
 // The Engrave card's view of the photo on its material, loaded with the card.
 const EngraveStage = onDemand(() => import('../make/EngraveStage').then((m) => m.EngraveStage))
+const ShadeStage = onDemand(() => import('../make/ShadeStage').then((m) => m.ShadeStage))
 const CutStage = onDemand(() => import('../make/CutStage').then((m) => m.CutStage))
 const StencilStage = onDemand(() => import('../make/StencilStage').then((m) => m.StencilStage))
 // The right-click menu, loaded the first time it opens.
@@ -229,6 +230,7 @@ export function Stage(w: Workspace & { source: Source }) {
       />
       </div>
       {showsEngraving(w) && <EngraveStage {...w} />}
+      {showsShading(w) && <ShadeStage {...w} />}
       {showsCut(w) && <CutStage {...w} />}
       {showsStencil(w) && <StencilStage {...w} />}
       {studio && <CanvasFloats {...w} />}

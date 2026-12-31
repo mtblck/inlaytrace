@@ -91,7 +91,7 @@ import { url } from './args.mjs'
   const cards = await rp.locator('[data-make-card]').evaluateAll((els) => els.map((e) => e.dataset.makeCard).join())
   const download = () => rp.locator('header [data-download]').first()
   check(
-    (await modeOf(rp)) === 'sticker' && cards === 'print,sticker,cricut,laser,stencil,plotter,screen-print,engrave,tumbler,print3d' && (await rp.locator('[data-rail]').count()) === 0 && (await rp.locator('[data-row="export"]').count()) === 0,
+    (await modeOf(rp)) === 'sticker' && cards === 'print,sticker,cricut,laser,stencil,plotter,screen-print,engrave,shading,tumbler,print3d' && (await rp.locator('[data-rail]').count()) === 0 && (await rp.locator('[data-row="export"]').count()) === 0,
     `Next leads to Make, with its cards and no rows of file types (${cards})`,
   )
   check((await rp.locator('[data-make-card="print"]').getAttribute('aria-checked')) === 'true' && (await download().innerText()) === 'Download SVG' && (await rp.locator('[data-step="sticker"] [data-step-note]').innerText()) === 'Print or web', 'it starts on Print or web: Download SVG, and the step bar says so')

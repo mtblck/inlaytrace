@@ -76,6 +76,7 @@ has the rest.
 | `centerline` | Single strokes down the middle of the ink, at the width measured from it, for pen plotters and engraving. |
 | `poster` | Photos as flat color bands: colors clustered (k-means in OKLab, deterministic), each shape whole, larger first. |
 | `pixel` | Pixel art: exact colors, no clean-up of lone pixels, no curve fitting; every boundary is its pixel staircase. |
+| `lowpoly` | Low-poly: about `triangles` flat triangles (2000), smaller where the image has detail, in colors clustered as Poster picks them (32). |
 
 Any option overrides the preset: `colors`, `palette` (your own colors, as
 `#rrggbb`, or `#rgb`; anything else throws), `merge` (`{ '#from': '#into' }`), `speckle`, `tolerance`,

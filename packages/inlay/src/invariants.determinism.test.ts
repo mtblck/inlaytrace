@@ -13,7 +13,7 @@ describe('determinism', () => {
     const clean = render(fixtures.find((f) => f.name === name)!.svg, 240)
     return { name, img: lossy(clean) }
   })
-  const ALL: PresetName[] = ['logo', 'illustration', 'outline', 'lineart', 'centerline', 'poster', 'pixel']
+  const ALL: PresetName[] = ['logo', 'illustration', 'outline', 'lineart', 'centerline', 'poster', 'pixel', 'lowpoly']
   it.each(ALL)('%s: the same bytes twice, and traceAsync agrees', async (preset) => {
     for (const { img } of pick) {
       const a = trace(img, { preset })
@@ -55,7 +55,7 @@ describe('degenerate images', () => {
     { threshold: null, invert: true, linesOnly: true },
     { threshold: 0, strokeWidth: 0.5 },
   ]
-  const PRESETS: PresetName[] = ['logo', 'illustration', 'outline', 'lineart', 'centerline', 'poster', 'pixel']
+  const PRESETS: PresetName[] = ['logo', 'illustration', 'outline', 'lineart', 'centerline', 'poster', 'pixel', 'lowpoly']
   it.each(Object.keys(images))('%s: every preset and option set traces, with finite numbers', (name) => {
     const img = images[name]
     for (const preset of PRESETS)

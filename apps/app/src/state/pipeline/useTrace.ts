@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TraceStage } from 'inlaytrace'
 import type { TraceClient } from '../../engine/client'
-import { canSmooth, maxTraceEdge, toTraceOptions, type Settings } from '../../engine/presets'
+import { canSmooth, finerFor, maxTraceEdge, toTraceOptions, type Settings } from '../../engine/presets'
 import { paintOut, type TextRun } from '../../engine/text/match'
 import { BLURRY, blurPixels, pixelsOf, type Pixels, type Source } from '../../lib/image'
 import { likelyAxis, type Axis } from '../../lib/mirror'
@@ -80,7 +80,7 @@ export function useTrace(client: TraceClient, base: Source | null, traceSource: 
       const maxEdge = maxTraceEdge(settings.preset)
       const upscale = settings.preset !== 'pixel'
       let cached = pixelCache.current
-      const fine = settings.fineDetail
+      const fine = finerFor(settings)
       if (!cached || cached.source !== source || cached.maxEdge !== maxEdge || cached.upscale !== upscale || cached.fine !== fine) {
         cached = { source, maxEdge, upscale, fine, pixels: pixelsOf(source, maxEdge, upscale, fine) }
         pixelCache.current = cached

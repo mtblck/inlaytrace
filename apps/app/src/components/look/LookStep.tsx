@@ -8,12 +8,13 @@
  * image as Clean up left it, once that is ready.
  */
 import { useRef, useState, type Ref } from 'react'
-import { isInk, ownPaletteOf, canGrayscale } from '../../engine/presets'
+import { isFaceted, isInk, ownPaletteOf, canGrayscale } from '../../engine/presets'
 import { GUESSED, lookOf, LOOKS, MORE_LOOKS, presetNameOf, type Look } from '../../lib/guide'
 import { guessWith } from '../../lib/sample'
 import { useLookPreviews } from '../../state/useLookPreviews'
 import { Slider } from '../controls/fields'
 import { smoothingLabel } from '../Controls'
+import { TrianglesSlider } from '../controls/TrianglesSlider'
 import { useSvgUrl } from '../../state/useSvgUrl'
 import type { Workspace } from '../../state/useWorkspace'
 
@@ -87,8 +88,9 @@ export function LookStep(w: Workspace) {
         {!isInk(p) && !ownPaletteOf(settings) && (
           <Slider label={greys ? 'Grays' : 'Colors'} value={settings.colors} min={2} max={64} step={1} onChange={(v) => set('colors', v)} format={(v) => `${v}`} hint={greys ? 'How many shades of gray, white and black included.' : 'Fewer means a smaller file. If two colors merge into one, raise this.'} />
         )}
-        <Slider label="Ignore specks" value={settings.speckle} min={0} max={32} step={1} onChange={(v) => set('speckle', v)} format={(v) => (v === 0 ? 'Off' : `${v} px`)} hint="Drops shapes smaller than this. Raise it for noisy scans." />
-        {p !== 'pixel' && <Slider label="Smoothing" value={settings.smoothing} min={0} max={3} step={0.25} onChange={(v) => set('smoothing', v)} format={smoothingLabel} hint="How far the outline may stray from the pixels. Higher means fewer nodes and a smaller file." />}
+        {isFaceted(p) && <TrianglesSlider value={settings.triangles} onChange={(v) => set('triangles', v)} />}
+        {!isFaceted(p) && <Slider label="Ignore specks" value={settings.speckle} min={0} max={32} step={1} onChange={(v) => set('speckle', v)} format={(v) => (v === 0 ? 'Off' : `${v} px`)} hint="Drops shapes smaller than this. Raise it for noisy scans." />}
+        {p !== 'pixel' && !isFaceted(p) && <Slider label="Smoothing" value={settings.smoothing} min={0} max={3} step={0.25} onChange={(v) => set('smoothing', v)} format={smoothingLabel} hint="How far the outline may stray from the pixels. Higher means fewer nodes and a smaller file." />}
       </section>
       <h3 className="px-5 pt-4 pb-1 text-[12px] font-semibold tracking-wide text-ink-muted uppercase" data-all-settings="">
         All settings

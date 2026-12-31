@@ -47,9 +47,11 @@ instead, with no overlaps.
 
 - **Shared edges.** Each color boundary is fitted once and used by both
   neighbors; shapes are side by side or one on another, never partly
-  overlapping ([how it works](docs/how-it-works/inlay.md)).
-- **Seven presets**: Logo, Illustration, Outline art, Line art, Centerline,
-  Poster and Pixel art ([presets](packages/inlay/README.md#presets)).
+  overlapping ([how it works](docs/how-it-works/inlay.md)). Low-poly, which
+  draws triangles rather than traced edges, is the exception: its triangles
+  overlap by 0.3 px so no seam shows.
+- **Eight presets**: Logo, Illustration, Outline art, Line art, Centerline,
+  Poster, Pixel art and Low-poly ([presets](packages/inlay/README.md#presets)).
 - **Exports** SVG, PDF, EPS, DXF and PNG from the app, plus stickers with a cut line.
 - **Private by design.** The app traces in your browser; images are never
   uploaded ([privacy](https://inlaytrace.com/privacy)).

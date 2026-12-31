@@ -15,7 +15,6 @@
 import type { Settings } from '../engine/presets'
 import type { Edits } from './doc'
 import type { OutsideChoice } from './svgImport'
-import { checkEdits, checkSettings, checkTitle, isObj } from './sessionCheck'
 import { chooseRestore, heldSlots, newSessionId, ownSlot } from './tabSlot'
 
 const VERSION = 1
@@ -84,7 +83,7 @@ async function run<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBReq
 }
 
 export { newSessionId }
-export { checkEdits, checkSettings, checkTitle }
+const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
 
 /** Slots kept for closed tabs, newest first; older ones are deleted. */
 const KEEP = 2
@@ -191,6 +190,8 @@ async function loadSlot(slot: string) {
   if (!img) return null
   const st = (await run('readonly', (s) => s.get(stateKey(slot)) as IDBRequest<unknown>)).result as SavedState | undefined
   const usable = st && st.v === VERSION && st.id === img.id
+  // The checks load with a saved session, not with the page.
+  const { checkEdits, checkSettings, checkTitle } = await import('./sessionCheck')
   return { image: img, settings: checkSettings(usable ? st.settings : null), edits: checkEdits(usable ? st.edits : null), title: usable ? checkTitle(st.title) : null }
 }
 

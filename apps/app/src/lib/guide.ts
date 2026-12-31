@@ -23,6 +23,7 @@ export const LOOKS: Look[] = [
 export const MORE_LOOKS: Look[] = [
   { id: 'centerline', title: 'Single-line strokes', hint: 'One stroke down the middle of each line, for pen plotters and engraving.' },
   { id: 'pixel', title: 'Pixel art', hint: 'Every pixel a square, nothing smoothed.' },
+  { id: 'lowpoly', title: 'Low-poly', hint: 'The picture as flat triangles, smaller ones where it has detail. Posters, prints, game art.' },
 ]
 
 /** The look a preset belongs to (one each). */

@@ -126,12 +126,12 @@ import { shots, url } from './args.mjs'
   }
   await setView(page, 'Split')
 
-  // The Look step: five looks as tiles, Centerline and Pixel art behind More looks, every name in full.
+  // The Look step: five looks as tiles, Centerline, Pixel art and Low-poly behind More looks, every name in full.
   const lookTiles = await page.getByRole('radiogroup', { name: 'Look' }).getByRole('radio').evaluateAll((els) => els.map((e) => e.dataset.look).join())
   check(lookTiles === 'logo,illustration,outline,lineart,photo' && (await page.locator('[data-more-looks]').isVisible()), `the Look step shows five looks, Outline art among them, and More looks for the rest (${lookTiles})`)
   await page.locator('[data-more-looks]').click()
   const focusedLook = await page.waitForFunction(() => document.activeElement?.dataset.look, null, { timeout: 2000 }).then((h) => h.jsonValue()).catch(() => null)
-  check(focusedLook === 'centerline' && (await page.locator('[data-look="pixel"]').count()) === 1, `More looks adds Centerline and Pixel art, with focus on the first (${focusedLook})`)
+  check(focusedLook === 'centerline' && (await page.locator('[data-look="pixel"]').count()) === 1 && (await page.locator('[data-look="lowpoly"]').count()) === 1, `More looks adds Centerline, Pixel art and Low-poly, with focus on the first (${focusedLook})`)
   const cutNames = await page.locator('[data-look] > span:last-child').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))
   check(cutNames.length === 0, `every look's name fits its tile (${cutNames.join(', ') || 'none cut off'})`)
   // Preset change re-traces.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { checkEdits, checkSettings, checkTitle, fromStored, toStored } from './session'
+import { fromStored, toStored } from './session'
+import { checkEdits, checkSettings, checkTitle } from './sessionCheck'
 import { settingsFor } from '../engine/presets'
 import { buildSvg, flagIds, groupPaths, ownFill, reserveGroups, stylePath } from './doc'
 

@@ -101,3 +101,13 @@ describe('moves with your own colors', () => {
     expect(moves(settingsFor('logo'), false).some((m) => m.colors < settingsFor('logo').colors)).toBe(true)
   })
 })
+
+describe('low-poly moves', () => {
+  it('trades triangles, never smoothing or specks', () => {
+    const s = { ...settingsFor('lowpoly'), triangles: 2000 }
+    const out = moves(s, true)
+    expect(out.some((m) => m.triangles === 1000)).toBe(true)
+    expect(out.every((m) => m.smoothing === s.smoothing && m.speckle === s.speckle)).toBe(true)
+    expect(moves({ ...s, triangles: 200 }, true).some((m) => m.triangles !== 200)).toBe(false)
+  })
+})

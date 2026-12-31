@@ -14,6 +14,8 @@ export type SizeProps = {
   onFindSize?: (kb: number) => void
   onApplySize?: () => void
   onCancelSize?: () => void
+  /** Low-poly: the search lowers the triangles, not the smoothing and specks. */
+  faceted?: boolean
 }
 
 /** The settings a search chose, in words: only what differs from where it started. */
@@ -22,6 +24,7 @@ function changes(from: Settings, to: Settings) {
   if (to.colors !== from.colors) out.push(`${to.colors} colors`)
   if (to.speckle !== from.speckle) out.push(`specks ${to.speckle} px`)
   if (to.smoothing !== from.smoothing) out.push(`smoothing ${to.smoothing}`)
+  if (to.triangles !== from.triangles) out.push(`about ${to.triangles.toLocaleString('en-US')} triangles`)
   return out.length ? out.join(', ') : 'the current settings'
 }
 
@@ -64,7 +67,7 @@ export function TargetSize(p: SizeProps & { onFindSize: (kb: number) => void }) 
             Find settings
           </button>
         </form>
-        {!run && <p className="field-hint">Tries smoother curves, fewer specks and fewer colors, and keeps the most accurate trace that fits.{p.currentBytes ? ` Now ${formatBytes(p.currentBytes)}.` : ''}</p>}
+        {!run && <p className="field-hint">Tries {p.faceted ? 'fewer triangles' : 'smoother curves, fewer specks'} and fewer colors, and keeps the most accurate trace that fits.{p.currentBytes ? ` Now ${formatBytes(p.currentBytes)}.` : ''}</p>}
         {run && !r && !run.error && (
           <div className="flex items-center justify-between gap-3 text-[12.5px]" role="status">
             <span>

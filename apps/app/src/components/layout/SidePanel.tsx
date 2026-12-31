@@ -59,7 +59,7 @@ export function SidePanel(w: Workspace) {
         {/* Always there, so a screen reader hears it start: a large engraving holds the page for a few seconds. */}
         {docked && (
           <p role="status" className="border-b border-rule px-5 py-2 text-[13px] text-ink empty:hidden" data-making="">
-            {w.jobs.making === 'engrave' ? 'Making the engraving… a large one can take a few seconds.' : w.jobs.making === 'tumbler' ? 'Making the wrap…' : w.jobs.making === 'print3d' ? 'Making the 3D file… a detailed drawing can take a few seconds.' : ''}
+            {w.jobs.making === 'engrave' ? 'Making the engraving… a large one can take a few seconds.' : w.jobs.making === 'shading' ? 'Drawing the strokes… a large one can take a few seconds.' : w.jobs.making === 'tumbler' ? 'Making the wrap…' : w.jobs.making === 'print3d' ? 'Making the 3D file… a detailed drawing can take a few seconds.' : ''}
           </p>
         )}
         {/* On a phone the whole aside scrolls (docked), so this must not shrink inside it. */}

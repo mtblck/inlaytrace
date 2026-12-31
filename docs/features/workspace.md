@@ -20,7 +20,7 @@ its dock ([On a phone](on-a-phone.md)).
   opened SVG it lists what was kept, and can trace it as an image instead.
 - **Make** is what the drawing is for, as a card: **Print or web**,
   **Sticker**, **Cricut and Silhouette**, **Laser cut**, **Stencil**, **Pen plotter**,
-  **Screen print**, **Engrave a photo**, **Tumbler wrap** and **3D print**. The card sets up
+  **Screen print**, **Engrave a photo**, **Plotter shading**, **Tumbler wrap** and **3D print**. The card sets up
   the drawing for the job (Laser cut tidies specks and cuts every shape out;
   Pen plotter traces it as Centerline), names what the header's Download
   saves, and for a laser or plotter shows the lines on the canvas. Sticker
@@ -71,6 +71,14 @@ its dock ([On a phone](on-a-phone.md)).
     lower dpi that keeps its width, and a halftone past 400,000 dots gets the
     finest spacing that allows; the panel says when either happens. A failed
     download says so at the top of the panel, at any step.
+  - **Plotter shading** also works from the photo itself: it draws it in pen
+    strokes for a plotter, as **Crosshatch** (rows of lines, crossed up to four
+    times where the photo is darker), **Spiral** (one spiral that wiggles wider
+    in the dark and lifts on white) or **One line** (a single line that never
+    lifts, closer together in the shadows). Set the brightness, contrast,
+    width in mm, the spacing between lines and your pen's width; the canvas
+    shows the strokes on paper. The SVG is sized in mm, every stroke a line
+    with no fill.
   - **Tumbler wrap** lays the drawing flat for a cup: give the outside
     diameter at the top and bottom of the band and its height (mm or inches),
     and how tall the art should be. A straight cup gives a rectangle its
