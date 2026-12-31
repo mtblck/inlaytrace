@@ -30,7 +30,7 @@ export { useSticker } from './useSticker'
  * `tracedOps` is the Clean up list to trace and `ops` the list as edited: they
  * differ while Clean up is open, which holds the trace still.
  */
-/** `hold`: the shapes are edited, so an upscaled image's trace waits to be asked for (usePrepared). */
+/** `hold`: the trace is edited, so an upscaled image's trace waits to be asked for (usePrepared). */
 export function usePipeline(source: Source | null, tracedOps: CleanupOp[], ops: CleanupOp[], settings: Settings, { onError, hold = false, ...events }: TraceEvents & { onError: (message: string) => void; hold?: boolean }) {
   const client = useMemo(() => new TraceClient(), [])
   useEffect(() => () => client.dispose(), [client])

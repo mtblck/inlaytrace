@@ -165,7 +165,7 @@ export function useWorkspace() {
   const tracedCleanup = workMode === 'clean' && heldCleanup ? heldCleanup : cleanup
   const pipeline = usePipeline(source, tracedCleanup, cleanup, settings, {
     onError: setLoadError,
-    hold: edits.doc !== null,
+    hold: edits.doc !== null || edits.inks.removed.length > 0 || Object.keys(edits.inks.recolor).length > 0,
     // Once per image, not per retrace as the settings change; never the sample or a restored session.
     onTraced: (s) => session.counted.current && track('traced', s.name),
     onSymmetry: (found) => {

@@ -85,7 +85,7 @@ export function useTraceSettings(a: Args) {
     choosePreset(id, extra, after)
   }
 
-  /** The held upscaled trace: taking it replaces the edited shapes, so it asks first, like a setting. */
+  /** The held upscaled trace: taking it re-traces, which asks first when shapes are edited, like a setting. Ink edits carry over as on any re-trace. */
   const takeSharper = a.sharper
     ? () =>
         guard('Tracing the upscaled image replaces your shape edits. Undo brings them back.', 'Discard edits and re-trace', () => {

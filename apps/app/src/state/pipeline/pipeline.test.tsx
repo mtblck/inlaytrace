@@ -262,6 +262,8 @@ describe('a small image to upscale', () => {
     expect(seen.traceSource).toBe(a)
     expect(fills()).toEqual(['#ff0000'])
     expect(seen.prep.error).toBe('Couldn’t download the upscaling model, so this is traced without upscaling. Check your connection, then try again.')
+    // It doesn't stand in for the trace, as an error before a first trace does.
+    expect(seen.prep.errorBlocks).toBe(false)
     // Try again runs the upscale once more, and the trace stays meanwhile.
     await act(async () => seen.prep.retry())
     expect(asked.prepare).toHaveLength(2)
@@ -282,6 +284,22 @@ describe('a small image to upscale', () => {
     await wait()
     expect(seen.traceSource?.url).toBe('blob:prepared')
     expect(seen.prep.sharper).toBeNull()
+    // Taken, it stays when there are edits again.
+    await show({ source: a, settings: upscale, hold: true })
+    await wait()
+    expect(seen.traceSource?.url).toBe('blob:prepared')
+  })
+
+  it('takes the held upscaled image once the edits are undone', async () => {
+    const a = image('a')
+    await show({ source: a, settings: upscale, hold: true })
+    await wait()
+    await answer(asked.prepare[0], big)
+    await wait()
+    expect(seen.traceSource).toBe(a)
+    await show({ source: a, settings: upscale, hold: false })
+    await wait()
+    expect(seen.traceSource?.url).toBe('blob:prepared')
   })
 
   it('runs the other steps without upscaling first, and traces that meanwhile', async () => {
@@ -294,6 +312,19 @@ describe('a small image to upscale', () => {
     expect(asked.prepare[1].args[3]).toMatchObject({ background: true, upscale: true })
     expect(seen.prep.status).toMatchObject({ behind: true })
     expect(asked.trace).toHaveLength(1)
+    const quick = seen.traceSource
+    await answer(asked.prepare[1], big)
+    await wait()
+    expect(asked.trace).toHaveLength(2)
+    expect(seen.traceSource).not.toBe(quick)
+    expect(seen.prep.status).toBeNull()
+  })
+
+  it('an error before any trace still stands in for it', async () => {
+    await show({ source: image('a'), settings: { ...upscale, removeBackground: true } })
+    await answer(asked.prepare[0], new Error('Failed to fetch'))
+    expect(seen.prep.errorBlocks).toBe(true)
+    expect(seen.traceSource).toBeNull()
   })
 })
 
@@ -320,6 +351,7 @@ describe('a failed AI step', () => {
     expect(prepMessage('TypeError: NetworkError when attempting to fetch resource.', 'textData')).toMatch(/the text recognition data/)
     expect(prepMessage('Out of memory', 'upscale')).toBe('Out of memory')
     const { upscaleFailed } = await import('./usePrepared')
-    expect(upscaleFailed('Out of memory')).toBe('Upscaling failed (Out of memory), so this is traced without it.')
+    expect(upscaleFailed('Out of memory', 'upscale')).toBe('Upscaling failed, so this is traced without it. Out of memory')
+    expect(upscaleFailed('Couldn’t download the fonts. Check your connection, then try again.', 'textData')).toBe('Couldn’t download the fonts. Check your connection, then try again. This is traced without upscaling.')
   })
 })

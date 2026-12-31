@@ -9,6 +9,7 @@ const traceStep = (stage: TraceStage | null, busy: string) => (busy === 'Tracing
 import { Empty } from '../Empty'
 import { ModeRail } from './ModeRail'
 import { StatusStrip } from './StatusStrip'
+import { PrepNotice } from './PrepNotice'
 import { Stage } from './Stage'
 import type { Workspace } from '../../state/useWorkspace'
 import { useEffect, useRef } from 'react'
@@ -51,11 +52,12 @@ export function WorkSurface(w: Workspace) {
               </button>
             </div>
           )}
+          <PrepNotice prep={prep} takeSharper={w.takeSharper} />
           <PanelHandle down={panelDown} onDown={setPanelDown} column={canvasColumn} aside={aside} keepBar={workMode === 'clean'} />
           <StatusStrip {...w} />
         </>
       ) : source && firstTrace ? (
-        <FirstTrace imageUrl={source.url} width={source.originalWidth} height={source.originalHeight} busy={firstTrace} line={traceLine} error={prep.error} step={traceStep(w.pipeline.stage, firstTrace)} onCancel={w.closeImage} />
+        <FirstTrace imageUrl={source.url} width={source.originalWidth} height={source.originalHeight} busy={firstTrace} line={traceLine} error={prep.errorBlocks ? prep.error : null} step={traceStep(w.pipeline.stage, firstTrace)} onCancel={w.closeImage} />
       ) : (
         <Empty editFirst={editEntry} error={session.error ?? (status.kind === 'error' ? status.message : null)} onChoose={() => fileInput.current?.click()} onSample={openSample} />
       )}

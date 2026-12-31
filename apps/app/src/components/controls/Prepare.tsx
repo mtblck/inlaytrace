@@ -137,7 +137,7 @@ export function Prepare({ settings, set, onChange, prep }: { settings: Settings;
         )}
         {prep.sharper && (
           <p className="text-[12.5px]" data-sharper="">
-            The upscaled image is ready. You’ve edited shapes, so the trace without upscaling stays.{' '}
+            The upscaled image is ready. You’ve edited this trace, so it stays until you choose.{' '}
             <button type="button" className="underline hover:text-ink" onClick={prep.sharper}>
               Trace the upscaled image
             </button>

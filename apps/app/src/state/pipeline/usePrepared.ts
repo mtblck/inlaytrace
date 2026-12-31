@@ -25,24 +25,25 @@ export function prepMessage(message: string, stage: PrepStage) {
     return `Couldn’t download ${DOWNLOAD[stage]}. Check your connection, then try again.`
   return message
 }
-/** Upscaling failed, so the trace on screen, of the image without it, stays: the message says so. */
-export function upscaleFailed(message: string) {
+/** The pass with upscaling failed, so the trace on screen, of the image without it, stays: the message says so. */
+export function upscaleFailed(message: string, stage: PrepStage) {
   const download = 'Couldn’t download the upscaling model.'
   if (message.startsWith(download)) return `Couldn’t download the upscaling model, so this is traced without upscaling.${message.slice(download.length)}`
-  return `Upscaling failed (${message.replace(/\.$/, '')}), so this is traced without it.`
+  return stage === 'upscale' ? `Upscaling failed, so this is traced without it. ${message}` : `${message} This is traced without upscaling.`
 }
+
+type PrepRaw = { key: string; source: Source; rgba: Uint8ClampedArray; width: number; height: number; text: TextRun[] }
+type PrepStatus = { key: string; stage: PrepStage; done: number; total: number }
 
 /**
  * A small image's 4× upscale is slow (half a minute or more), so it runs
  * behind a trace of the image as it is: that trace shows at once, and the
  * upscaled image's takes its place when it's ready. If upscaling fails, the
- * first trace stays. When the shapes have been edited (`hold`), the first
- * trace stays too, and `sharper` swaps it in when asked.
+ * first trace stays. When anything has been edited (`hold`), the first trace
+ * stays too, and `sharper` swaps it in when asked.
+ *
+ * `showsTraced`: the image on screen is the one that was prepared, not one Clean up has changed since.
  */
-type PrepRaw = { key: string; source: Source; rgba: Uint8ClampedArray; width: number; height: number; text: TextRun[] }
-type PrepStatus = { key: string; stage: PrepStage; done: number; total: number }
-
-/** `showsTraced`: the image on screen is the one that was prepared, not one Clean up has changed since. */
 export function usePrepared(prepClient: PrepClient, source: Source | null, base: Source | null, ops: CleanupOp[], settings: Settings, showsTraced: boolean, hold = false) {
   // `text`: lines found in the image, drawn as type (recognise text), in the prepared image's pixels.
   // The worker's results as they came back (`raws`, by the steps they ran), then the one traced with the mask strokes laid over it (`prepared`, keyed by both).
@@ -50,9 +51,9 @@ export function usePrepared(prepClient: PrepClient, source: Source | null, base:
   const [, setRawCount] = useState(0)
   const [prepared, setPrepared] = useState<{ key: string; mask: string; source: Source; text: TextRun[] } | null>(null)
   const [prepStatus, setPrepStatus] = useState<PrepStatus | null>(null)
-  const [prepError, setPrepError] = useState<{ key: string; message: string } | null>(null)
-  /** Upscaled images whose trace has been taken in place of the first one. */
-  const [taken, setTaken] = useState<string[]>([])
+  const [prepError, setPrepError] = useState<{ key: string; message: string; stage: PrepStage } | null>(null)
+  /** Upscaled copies whose trace has been taken in place of the first one: the copies, so one made again is asked about again. */
+  const [taken, setTaken] = useState<PrepRaw[]>([])
   /** Bumped by Try again: the same steps run once more. */
   const [attempt, setAttempt] = useState(0)
   const stageRef = useRef<PrepStage>('background')
@@ -93,11 +94,14 @@ export function usePrepared(prepClient: PrepClient, source: Source | null, base:
         if (!live || !r) return
         if (r instanceof Error) {
           setPrepStatus(null)
-          setPrepError({ key, message: prepMessage(r.message, stageRef.current) })
+          setPrepError({ key, message: prepMessage(r.message, stageRef.current), stage: stageRef.current })
           return
         }
-        // Keeps the last few, so switching a step back and forth doesn't run it again.
-        if (raws.current.size >= 4) raws.current.delete(raws.current.keys().next().value!)
+        // Keeps the last few of this image's, so switching a step back and forth doesn't run it again,
+        // and never the other copy this image's trace needs.
+        for (const k of raws.current.keys()) if (!k.startsWith(`${source.url}|`)) raws.current.delete(k)
+        const spare = [...raws.current.keys()].find((k) => k !== quickKey && k !== prepKey)
+        if (raws.current.size >= 4 && spare) raws.current.delete(spare)
         raws.current.set(key, { key, source, rgba: r.rgba, width: r.width, height: r.height, text: r.text })
         // Background removal, upscaling or text recognition finished: once per image.
         if (key === prepKey) track('ai_cleanup', source.name)
@@ -113,10 +117,13 @@ export function usePrepared(prepClient: PrepClient, source: Source | null, base:
   }, [base, prepKey, quickKey, prepClient, attempt])
   const fullRaw = prepKey ? raws.current.get(prepKey) : undefined
   // The upscaled image's trace takes the first one's place as it arrives, unless the shapes are edited by then.
-  const held = wantUpscale && !!fullRaw && !taken.includes(prepKey!)
+  const held = wantUpscale && !!fullRaw && !taken.includes(fullRaw)
+  const take = () => fullRaw && setTaken((t) => [...t.slice(-3), fullRaw])
   useEffect(() => {
-    if (held && !hold) setTaken((t) => [...t.slice(-3), prepKey!])
-  }, [held, hold, prepKey])
+    if (held && !hold) take()
+    // `take` only reads fullRaw, which `held` follows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [held, hold])
   /** The trace is of the image without upscaling: it runs behind, failed, or is held. */
   const interim = wantUpscale && (!fullRaw || held)
   /** What's traced from the AI steps: their result, or while a small image is upscaled (or if that fails), the same steps without it. */
@@ -160,6 +167,10 @@ export function usePrepared(prepClient: PrepClient, source: Source | null, base:
     const own = ownKey ? ownKey.split(',') : null
     return own && foundText.length ? foundText.map((r) => ({ ...r, fill: nearestColor(r.fill, own) })) : foundText
   }, [foundText, ownKey])
+  const status = prepStatus && (prepStatus.key === prepKey || prepStatus.key === quickKey) ? prepStatus : null
+  const error = prepError && (prepError.key === prepKey || prepError.key === quickKey) ? prepError : null
+  /** The pass with upscaling failed, and the trace without it stays. */
+  const upscaleError = !!error && interim && error.key === prepKey
   return {
     traceSource,
     traceText,
@@ -167,10 +178,12 @@ export function usePrepared(prepClient: PrepClient, source: Source | null, base:
     text: wantText && preparedNow ? preparedNow.text : null,
     mask: cleanMask,
     /** The step running, and whether it runs behind a trace already on screen (upscaling). */
-    status: prepStatus && (prepStatus.key === prepKey || prepStatus.key === quickKey) ? { stage: prepStatus.stage, done: prepStatus.done, total: prepStatus.total, behind: wantUpscale && prepStatus.key === prepKey && (!quickKey || !!raws.current.get(quickKey)) } : null,
-    error: !prepError || (prepError.key !== prepKey && prepError.key !== quickKey) ? null : interim && prepError.key === prepKey ? upscaleFailed(prepError.message) : prepError.message,
-    /** The upscaled image is ready but its trace is held, as the shapes were edited: this takes it. */
-    sharper: held && hold ? () => setTaken((t) => [...t.slice(-3), prepKey!]) : null,
+    status: status && { stage: status.stage, done: status.done, total: status.total, behind: wantUpscale && status.key === prepKey && (!quickKey || raws.current.has(quickKey)) },
+    error: error && (upscaleError ? upscaleFailed(error.message, error.stage) : error.message),
+    /** Whether no trace comes until the error is dealt with: not when upscaling failed, since the trace without it stays. */
+    errorBlocks: !!error && !upscaleError,
+    /** The upscaled image is ready but its trace is held, as there are edits: this takes it. */
+    sharper: held && hold ? take : null,
     /** Run the steps again after an error. */
     retry: () => setAttempt((n) => n + 1),
   }
