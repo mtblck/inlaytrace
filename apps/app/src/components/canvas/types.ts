@@ -76,6 +76,8 @@ export type Props = {
   snapping?: SnapSettings
   /** The Pen and Shape tools (#210), the Eraser and the Knife (#211): their settings and what they hand back. */
   draw?: Omit<DrawLayerProps, 'tool' | 'width' | 'height' | 'unit' | 'toSvg'>
+  /** A right-click at `at` (client pixels) on the shape `id`, or on no shape: opens the selection's menu, saying whether it did. */
+  onMenu?: (at: { x: number; y: number }, id: string | null) => boolean
   /** Rulers along the top and left, and the guides dragged out of them; null or absent hides both. */
   rulers?: { guides: Guide[]; onGuides: (next: Guide[]) => void; per?: number; hideGuides?: boolean } | null
 }

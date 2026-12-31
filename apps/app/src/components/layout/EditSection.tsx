@@ -62,6 +62,8 @@ export function EditSection(w: Workspace) {
     objectsNote,
     gradientProps,
     combineSelection,
+    previewCommand,
+    doCommand,
     shownInks,
     mirror,
     fillColour,
@@ -125,6 +127,9 @@ export function EditSection(w: Workspace) {
           objectsNote={objectsNote}
           onArrange={arrangeSelection}
           onCombine={combineSelection}
+          onPreview={previewCommand}
+          onCommand={doCommand}
+          tidyPaths={selectedPaths.filter((p) => !p.stroke)}
           grouped={!!doc && doc.paths.some((p) => p.group && selectedIds.includes(p.id))}
           onBox={setBox}
           onBoxDone={boxDone}

@@ -1,0 +1,157 @@
+/**
+ * The right-click menu on the selection: Combine, Break apart, Tidy, Group,
+ * paint order, Edit nodes and Delete, where the panel has them too. Hovering or
+ * focusing a command draws its result on the canvas first (state/editing/useCommands).
+ *
+ * A menu in the ARIA sense: arrow keys, Home and End move between the items,
+ * Enter or Space picks one, Esc or Tab closes it, and focus goes back to where it was.
+ */
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import type { Command } from '../lib/commands'
+import type { DocPath } from '../lib/doc'
+import { tidyFits, TIDY_LABEL } from '../lib/tidy'
+import type { MenuAt } from '../state/editing/useCommands'
+
+type Item = { label: string; hint?: string; command?: Command; run?: () => void; danger?: boolean }
+
+export type SelectionMenuProps = {
+  at: MenuAt
+  /** The selected shapes. */
+  paths: DocPath[]
+  breakable: boolean
+  grouped: boolean
+  onClose: () => void
+  onPreview: (c: Command | null) => void
+  onCommand: (c: Command) => Promise<string | null>
+  onGroup: () => void
+  onUngroup: () => void
+  onEditNodes: (id: string) => void
+}
+
+/** The menu's items for this selection, in groups. */
+export function menuItems(p: Pick<SelectionMenuProps, 'paths' | 'breakable' | 'grouped' | 'onGroup' | 'onUngroup' | 'onEditNodes'>): Item[][] {
+  const filled = p.paths.filter((x) => !x.stroke)
+  const combine: Item[] =
+    filled.length >= 2 && filled.length === p.paths.length
+      ? [
+          { label: 'Unite', hint: 'Join the shapes into one', command: { kind: 'combine', op: 'unite' } },
+          { label: 'Subtract', hint: 'Cut the front shapes out of the back one', command: { kind: 'combine', op: 'subtract' } },
+          { label: 'Intersect', hint: 'Keep only where every shape overlaps', command: { kind: 'combine', op: 'intersect' } },
+          { label: 'Divide', hint: 'Split into pieces at every edge', command: { kind: 'combine', op: 'divide' } },
+        ]
+      : []
+  // One shape: name what it would become. Several: each becomes its own closest shape.
+  const best = filled.length === 1 ? tidyFits(filled[0].d)?.[0] : null
+  const shape: Item[] = [
+    ...(p.breakable ? [{ label: 'Break apart', hint: 'Make each separate area a shape of its own', command: { kind: 'apart' } } as Item] : []),
+    ...(filled.length > 1 || best ? [{ label: best ? `Tidy into a ${TIDY_LABEL[best.kind].toLowerCase()}` : 'Tidy shapes', hint: 'Redraw as the clean shape it’s closest to', command: { kind: 'tidy', shape: 'best' } } as Item] : []),
+  ]
+  const order: Item[] = [
+    ...(p.paths.length > 1 ? [{ label: 'Group', run: p.onGroup }] : []),
+    ...(p.grouped ? [{ label: 'Ungroup', run: p.onUngroup }] : []),
+    { label: 'Bring to front', command: { kind: 'arrange', how: 'front' } },
+    { label: 'Send to back', command: { kind: 'arrange', how: 'back' } },
+    ...(p.paths.length === 1 ? [{ label: 'Edit nodes', run: () => p.onEditNodes(p.paths[0].id) }] : []),
+  ]
+  const remove: Item[] = [{ label: p.paths.length > 1 ? `Delete ${p.paths.length} shapes` : 'Delete', command: { kind: 'delete' }, danger: true }]
+  return [combine, shape, order, remove].filter((g) => g.length)
+}
+
+export function SelectionMenu(p: SelectionMenuProps) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [place, setPlace] = useState(p.at)
+  const groups = useMemo(() => menuItems(p), [p.paths, p.breakable, p.grouped]) // eslint-disable-line react-hooks/exhaustive-deps -- the handlers are fresh each render
+  const flat = groups.flat()
+  const { onClose, onPreview } = p
+
+  // Kept inside the window, opened at the pointer; focus to the first item, and back when it closes.
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    setPlace({ x: Math.max(4, Math.min(p.at.x, window.innerWidth - r.width - 4)), y: Math.max(4, Math.min(p.at.y, window.innerHeight - r.height - 4)) })
+    const back = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    el.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true })
+    // A press anywhere else closes it (the press goes on to do what it does there).
+    const outside = (e: PointerEvent) => {
+      if (!el.contains(e.target as Node)) onClose()
+    }
+    window.addEventListener('pointerdown', outside, true)
+    return () => {
+      window.removeEventListener('pointerdown', outside, true)
+      if (back?.isConnected) back.focus({ preventScroll: true })
+    }
+  }, [p.at, onClose])
+
+  const pick = async (item: Item) => {
+    if (busy) return
+    if (item.run) {
+      item.run()
+      return onClose()
+    }
+    if (!item.command) return
+    setBusy(true)
+    const why = await p.onCommand(item.command)
+    setBusy(false)
+    if (why) setError(why)
+    else onClose()
+  }
+
+  const onKey = (e: KeyboardEvent) => {
+    const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
+    const at = items.indexOf(document.activeElement as HTMLElement)
+    const go = (i: number) => items[(i + items.length) % items.length]?.focus()
+    if (e.key === 'ArrowDown') go(at + 1)
+    else if (e.key === 'ArrowUp') go(at < 0 ? -1 : at - 1)
+    else if (e.key === 'Home') go(0)
+    else if (e.key === 'End') go(-1)
+    else if (e.key === 'Escape' || e.key === 'Tab') onClose()
+    // Every other key stays in the menu: Delete or an arrow here isn't meant for the drawing.
+    if (e.key !== 'Enter' && e.key !== ' ') e.preventDefault()
+    e.stopPropagation()
+  }
+
+  return (
+    <div
+      ref={ref}
+      role="menu"
+      aria-label="Selection"
+      className="fixed z-50 min-w-48 rounded-md border border-rule bg-paper py-1 text-[13px] shadow-lg"
+      style={{ left: place.x, top: place.y }}
+      onKeyDown={onKey}
+      onContextMenu={(e) => e.preventDefault()}
+      onPointerLeave={() => onPreview(null)}
+      data-selection-menu=""
+    >
+      {groups.map((g, gi) => (
+        <div key={gi} role="group" className={gi ? 'mt-1 border-t border-rule pt-1' : ''}>
+          {g.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              disabled={busy}
+              title={item.hint}
+              className={`block w-full px-3 py-1 text-left hover:bg-ink/5 focus:bg-ink/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--c-accent)] focus-visible:ring-inset ${item.danger ? 'text-accent' : ''}`}
+              onPointerEnter={() => onPreview(item.command ?? null)}
+              onFocus={() => onPreview(item.command ?? null)}
+              onClick={() => void pick(item)}
+              data-menu-item={item.label}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      ))}
+      {error && (
+        <p role="alert" className="max-w-64 border-t border-rule px-3 pt-1.5 pb-1 text-[12.5px] text-accent">
+          {error}
+        </p>
+      )}
+      {flat.length === 0 && <p className="px-3 py-1 text-ink-muted">Nothing to do here.</p>}
+    </div>
+  )
+}

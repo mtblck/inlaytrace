@@ -1,0 +1,182 @@
+/**
+ * Edit's commands that change the selection's outlines: Combine, Tidy and
+ * Simplify. Hovering or focusing a button draws its result on the canvas
+ * before it's pressed (state/editing/useCommands).
+ */
+import { useEffect, useMemo, useState } from 'react'
+import type { BooleanOp } from '../lib/boolean'
+import type { Command } from '../lib/commands'
+import type { DocPath } from '../lib/doc'
+import { TIDY_KINDS, TIDY_LABEL, tidyFits, type TidyKind } from '../lib/tidy'
+
+type Preview = (c: Command | null) => void
+
+/** The handlers that preview `c` while a control is hovered or focused. */
+export const previewOn = (onPreview: Preview | undefined, c: Command) =>
+  onPreview
+    ? {
+        onPointerEnter: () => onPreview(c),
+        onPointerLeave: () => onPreview(null),
+        onFocus: () => onPreview(c),
+        onBlur: () => onPreview(null),
+      }
+    : {}
+
+/**
+ * Pathfinder-style booleans on two or more filled shapes. The back shape (lowest
+ * in paint order) keeps its colour; Subtract cuts the front shapes out of it;
+ * Divide keeps every overlap as its own piece. Keyed to the selection, so an
+ * error clears when it changes.
+ */
+export function CombineFields(p: { shapes: number; onCombine: (op: BooleanOp) => Promise<string | null>; onPreview?: Preview }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const run = async (op: BooleanOp) => {
+    p.onPreview?.(null)
+    setBusy(true)
+    setError(await p.onCombine(op))
+    setBusy(false)
+  }
+  return (
+    <div className="space-y-1.5" data-combine="">
+      <span className="field-label">Combine</span>
+      <div className="grid grid-cols-4 gap-1" role="group" aria-label="Combine">
+        {(
+          [
+            ['unite', 'Unite', 'Join the shapes into one, in the back shape’s color'],
+            ['subtract', 'Subtract', 'Cut the front shapes out of the back one'],
+            ['intersect', 'Intersect', 'Keep only where every shape overlaps'],
+            ['divide', 'Divide', 'Split into pieces at every edge, each in the color on top'],
+          ] as const
+        ).map(([op, label, hint]) => (
+          <button key={op} className="btn h-7 px-1 text-[12px]" disabled={p.shapes < 2 || busy} onClick={() => void run(op)} title={hint} {...previewOn(p.onPreview, { kind: 'combine', op })}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {p.shapes < 2 ? <p className="field-hint">Select two or more shapes to combine them.</p> : p.onPreview && <p className="field-hint">Point at a button to see what it does first.</p>}
+      {error && (
+        <p role="alert" className="text-[12.5px] text-accent">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Tidy (after Vezeria's tidy shapes): redraw each selected shape as the clean
+ * circle, ellipse, rectangle, polygon or star it's closest to. With one shape
+ * selected, the closest is marked and each button says how near it comes.
+ */
+export function TidyFields(p: { paths: DocPath[]; onCommand: (c: Command) => Promise<string | null>; onPreview?: Preview }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const one = p.paths.length === 1 ? p.paths[0] : null
+  const fits = useMemo(() => (one ? tidyFits(one.d) : null), [one])
+  if (!p.paths.length || (one && !fits)) return null
+  const best = fits?.[0]?.kind
+  const offered: TidyKind[] = fits ? TIDY_KINDS.filter((k) => fits.some((f) => f.kind === k)) : TIDY_KINDS
+  const run = async (shape: TidyKind | 'best') => {
+    p.onPreview?.(null)
+    setBusy(true)
+    setError(await p.onCommand({ kind: 'tidy', shape }))
+    setBusy(false)
+  }
+  const label = (k: TidyKind) => {
+    const fit = fits?.find((f) => f.kind === k)
+    return fit?.points ? `${TIDY_LABEL[k]} (${fit.points})` : TIDY_LABEL[k]
+  }
+  return (
+    <div className="space-y-1.5" data-tidy="">
+      <span className="field-label">Tidy</span>
+      <div className="grid grid-cols-3 gap-1" role="group" aria-label="Tidy into">
+        {offered.map((k) => (
+          <button
+            key={k}
+            className={`btn h-7 px-1 text-[12px] ${k === best ? 'border-[var(--c-accent)]' : ''}`}
+            disabled={busy}
+            onClick={() => void run(k)}
+            title={`Redraw as a clean ${TIDY_LABEL[k].toLowerCase()}${k === best ? ' (the closest fit)' : ''}`}
+            aria-describedby={k === best ? 'tidy-best' : undefined}
+            data-tidy-kind={k}
+            {...previewOn(p.onPreview, { kind: 'tidy', shape: k })}
+          >
+            {label(k)}
+          </button>
+        ))}
+      </div>
+      <p className="field-hint" id="tidy-best">
+        {best
+          ? `Closest: ${TIDY_LABEL[best].toLowerCase()}. Holes and separate pieces stay as they are.`
+          : `Each shape is redrawn as the shape you pick. Holes and separate pieces stay as they are.`}
+      </p>
+      {!one && (
+        <button className="btn w-full" disabled={busy} onClick={() => void run('best')} {...previewOn(p.onPreview, { kind: 'tidy', shape: 'best' })}>
+          Tidy each into its closest shape
+        </button>
+      )}
+      {error && (
+        <p role="alert" className="text-[12.5px] text-accent">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** Re-fit the selection with fewer nodes. Shows the count before and after, when that's quick to work out. */
+export function SimplifyFields({ now, preview, onSimplify, shared, onPreview }: { now: number | null; preview: (t: number) => number | null; onSimplify: (t: number) => void; shared: boolean; onPreview?: Preview }) {
+  const [tolerance, setTolerance] = useState(1)
+  // Worked out once things settle, not on every render: during a drag the
+  // selection changes on every pointer move.
+  const [after, setAfter] = useState<number | null>(null)
+  useEffect(() => {
+    setAfter(null)
+    const t = setTimeout(() => setAfter(preview(tolerance)), 250)
+    return () => clearTimeout(t)
+  }, [preview, tolerance])
+  const command: Command = { kind: 'simplify', tolerance }
+  return (
+    <div className="space-y-1">
+      <div className="flex items-baseline justify-between">
+        <label htmlFor="simplify-tol" className="field-label">
+          Simplify
+        </label>
+        <span className="num">±{tolerance.toFixed(2)} px</span>
+      </div>
+      <input
+        id="simplify-tol"
+        type="range"
+        min={0.25}
+        max={4}
+        step={0.25}
+        value={tolerance}
+        onChange={(e) => {
+          setTolerance(Number(e.target.value))
+          // Dragging the slider shows the result at each step, as hovering the button does.
+          onPreview?.({ kind: 'simplify', tolerance: Number(e.target.value) })
+        }}
+        onPointerUp={() => onPreview?.(null)}
+        onBlur={() => onPreview?.(null)}
+        className="w-full accent-[var(--c-accent)]"
+      />
+      <button
+        className="btn w-full"
+        onClick={() => {
+          onPreview?.(null)
+          onSimplify(tolerance)
+        }}
+        disabled={now !== null && after !== null && after >= now}
+        {...previewOn(onPreview, command)}
+      >
+        {now !== null && after !== null ? (after < now ? `Simplify: ${now} → ${after} nodes` : `Already as simple (${now} nodes)`) : 'Simplify'}
+      </button>
+      <p className="field-hint">
+        {shared
+          ? 'An edge shared with a neighboring shape is re-fitted once, in both, so they still meet exactly.'
+          : 'Neighboring shapes no longer share the simplified edges exactly (Move shared edges is off).'}
+      </p>
+    </div>
+  )
+}

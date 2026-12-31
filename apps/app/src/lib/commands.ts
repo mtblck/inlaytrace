@@ -1,0 +1,70 @@
+/**
+ * The selection's commands as one pure function, so the canvas can draw what a
+ * command would do before it's done (hovering it in the panel or the
+ * right-click menu), and doing it gives exactly what was shown.
+ *
+ * Each takes the drawing and the selected ids and returns the drawing after,
+ * with the ids to select; or why it can't be done, the drawing unchanged.
+ */
+import type PaperNS from 'paper/dist/paper-core'
+import { booleanOp, type BooleanOp, type BooleanResult } from './boolean'
+import { breakApart } from './apart'
+import { arrange, type Arrange, type Doc } from './doc'
+import { parsePath, serializePath } from './pathdata'
+import { simplifySubpaths } from './nodeops'
+import { simplifyShared } from './shared'
+import { tidyPath, type TidyKind } from './tidy'
+
+export type Command =
+  | { kind: 'combine'; op: BooleanOp }
+  | { kind: 'apart' }
+  | { kind: 'tidy'; shape: TidyKind | 'best' }
+  | { kind: 'simplify'; tolerance: number }
+  | { kind: 'arrange'; how: Arrange }
+  | { kind: 'delete' }
+
+export type CommandResult = BooleanResult
+
+/** What a command needs besides the drawing: paper.js for the booleans, and how Simplify treats shared edges. */
+export type CommandContext = { paper?: typeof PaperNS | null; shareEdges?: boolean; locked?: ReadonlySet<string> }
+
+/** Whether the command needs paper.js (loaded on first use). */
+export const needsPaper = (c: Command) => c.kind === 'combine'
+
+/** A stable name for a command, to tell one hover from the next. */
+export const commandKey = (c: Command) => JSON.stringify(c)
+
+export function runCommand(doc: Doc, ids: string[], c: Command, ctx: CommandContext = {}): CommandResult {
+  const chosen = new Set(ids)
+  if (!doc.paths.some((p) => chosen.has(p.id))) return { error: 'Select a shape first.' }
+  switch (c.kind) {
+    case 'combine':
+      if (!ctx.paper) return { error: 'Still loading: try again in a moment.' }
+      return booleanOp(ctx.paper, doc, ids, c.op)
+    case 'apart': {
+      const r = breakApart(doc, ids)
+      return r.doc === doc ? { error: 'Each selected shape is already one piece.' } : r
+    }
+    case 'tidy': {
+      let changed = 0
+      const paths = doc.paths.map((p) => {
+        if (!chosen.has(p.id) || p.stroke) return p
+        const d = tidyPath(p.d, c.shape)
+        if (!d || d === p.d) return p
+        changed++
+        return { ...p, d }
+      })
+      if (!changed) return { error: c.shape === 'best' ? 'There’s no closed outline to tidy here.' : 'That shape doesn’t fit here: try another.' }
+      return { doc: { ...doc, paths }, selected: ids }
+    }
+    case 'simplify': {
+      // Edge by edge (#212), so a neighbour's side of a re-fitted edge changes with it and no gap opens.
+      if (ctx.shareEdges !== false) return { doc: simplifyShared(doc, ids, c.tolerance, ctx.locked ?? new Set()), selected: ids }
+      return { doc: { ...doc, paths: doc.paths.map((p) => (chosen.has(p.id) ? { ...p, d: serializePath(simplifySubpaths(parsePath(p.d), c.tolerance)) } : p)) }, selected: ids }
+    }
+    case 'arrange':
+      return { doc: arrange(doc, ids, c.how), selected: ids }
+    case 'delete':
+      return { doc: { ...doc, paths: doc.paths.filter((p) => !chosen.has(p.id)) }, selected: [] }
+  }
+}

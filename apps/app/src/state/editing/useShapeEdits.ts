@@ -5,6 +5,7 @@ import { breakApart, breaksApart } from '../../lib/apart'
 import type { ShapeFlag, StylePatch } from '../../components/Shapes'
 import { dissolveShared, followShared, simplifyShared } from '../../lib/shared'
 import { groupByObject } from '../../lib/objects'
+import { runCommand } from '../../lib/commands'
 import { alignMoves, distributeMoves, type AlignHow, type DistributeHow } from '../../lib/align'
 import { moveHandle, moveNode, moveNodes, nodeCount, parsePath, serializePath, type NodePart, type NodeRef, type Pt } from '../../lib/pathdata'
 import { addNode, dissolveNodes, nearestOnPath, roundNode, sharpenNode, simplifySubpaths, smoothNode } from '../../lib/nodeops'
@@ -167,10 +168,12 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
   }
   const simplifySelection = (tolerance: number) => {
     if (!selectedPaths.length) return
-    const ids = new Set(selectedPaths.map((p) => p.id))
-    // Edge by edge (#212), so a neighbour's side of a re-fitted edge changes with it and no gap opens.
-    if (shareEdges) editDoc((d) => simplifyShared(d, [...ids], tolerance, lockedSet))
-    else editDoc((d) => ({ ...d, paths: d.paths.map((p) => (ids.has(p.id) ? { ...p, d: serializePath(simplifySubpaths(parsePath(p.d), tolerance)) } : p)) }))
+    const ids = selectedPaths.map((p) => p.id)
+    // The same as its preview (lib/commands): edge by edge with shared edges on (#212).
+    editDoc((d) => {
+      const r = runCommand(d, ids, { kind: 'simplify', tolerance }, { shareEdges, locked: lockedSet })
+      return 'error' in r ? d : r.doc
+    })
   }
   const rotateSelection = (degrees: number) => {
     if (selectionBox && degrees) transformSelection(rotateAbout({ x: selectionBox.x + selectionBox.w / 2, y: selectionBox.y + selectionBox.h / 2 }, degrees))
