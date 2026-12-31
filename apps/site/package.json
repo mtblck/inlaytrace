@@ -12,7 +12,7 @@
   "dependencies": {
     "@astrojs/starlight": "0.43.2",
     "astro": "7.4.14",
-    "peepless": "1.0.0-rc.1",
+    "peepless": "1.0.0-rc.2",
     "tipjar": "2.3.0"
   }
 }
