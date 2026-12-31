@@ -306,7 +306,7 @@ import { url } from './args.mjs'
   await setMode(cp, 'Clean up')
   await cp.locator('[data-clean-canvas]').waitFor()
   const rail = cp.locator('[data-rail]')
-  check((await rail.getByRole('radio').allInnerTexts()).join() === 'Crop,Straighten,Brush,Eraser,Despeckle,Heal,Fill,Magic wand,Keep,Remove', 'Clean up has Crop, Straighten, Brush, Eraser, Despeckle, Heal, Fill, Magic wand, Keep and Remove in its rail')
+  check((await rail.getByRole('radio').allInnerTexts()).join() === 'Crop,Straighten,Brush,Eraser,Despeckle,Heal,Fill,Magic wand,Keep,Remove,Detail,Less detail', 'Clean up has Crop, Straighten, Brush, Eraser, Despeckle, Heal, Fill, Magic wand, Keep, Remove, Detail and Less detail in its rail')
   check((await rail.getByRole('radio', { name: 'Keep' }).isDisabled()) && (await rail.getByRole('radio', { name: 'Remove' }).isDisabled()), 'Keep and Remove wait for Remove the background')
   check((await size()) === '640x640', `Clean up shows the image at its own size (${await size()})`)
   // The crop fields are there from the start, showing the whole image, so a crop can be typed.

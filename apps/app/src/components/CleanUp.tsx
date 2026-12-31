@@ -15,7 +15,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { RAIL_ROOM, useWide } from './Workspace'
 import { useCleanAim } from './clean/useCleanAim'
-import { BRUSH_MAX,
+import { BRUSH_MAX, isDetailTool,
   BRUSH_MIN,
   clamp,
   MAX_SEEDS,
@@ -33,16 +33,16 @@ import { BRUSH_MAX,
   type PaintTool,
 } from '../lib/cleanup'
 import { composite, dabAt, maskOver, regionOf, stampSegment, strokeColour, type Dab, type Mask } from '../lib/cleanupPixels'
-import { cleanedPixels, originalPixels, withMaskStrokes } from '../lib/cleanupRun'
+import { cleanedPixels, originalPixels, plainMask, withMaskStrokes } from '../lib/cleanupRun'
 import type { ShownPath } from '../lib/doc'
 import type { Source } from '../lib/image'
 import { STEP as ZOOM_STEP, wheelFactor } from '../lib/zoom'
 
-/** The tools that paint strokes: on the pixels, or (Keep and Remove, #204) on background removal's mask. */
-export type BrushTool = PaintTool | 'keep' | 'remove'
+/** The tools that paint strokes: on the pixels, or on a mask (Keep and Remove on background removal's, #204; Detail and Less detail on the area traced at 2×). */
+export type BrushTool = PaintTool | 'keep' | 'remove' | 'detail' | 'plain'
 export type CleanTool = 'crop' | 'straighten' | BrushTool | 'fill' | 'wand'
-export const isPaintTool = (t: CleanTool): t is BrushTool => t === 'brush' || t === 'eraser' || t === 'despeckle' || t === 'heal' || t === 'keep' || t === 'remove'
-export const isMaskTool = (t: CleanTool): t is 'keep' | 'remove' => t === 'keep' || t === 'remove'
+export const isPaintTool = (t: CleanTool): t is BrushTool => t === 'brush' || t === 'eraser' || t === 'despeckle' || t === 'heal' || isMaskTool(t)
+export const isMaskTool = (t: CleanTool): t is 'keep' | 'remove' | 'detail' | 'plain' => t === 'keep' || t === 'remove' || isDetailTool(t)
 /** While Despeckle, Heal or Remove is drawn, the stroke shows as a tint (Keep's green); the result is worked out when you let go. */
 const MARK: [number, number, number, number] = [194, 65, 12, 110]
 const KEEP_MARK: [number, number, number, number] = [22, 163, 74, 110]
@@ -153,10 +153,10 @@ export function CleanCanvas(p: {
   const imgRef = useRef(img)
   imgRef.current = img
 
-  // Background removal's mask, with the list's Keep and Remove strokes over it: what it removes, tinted.
+  // Background removal's mask, with the list's Keep and Remove strokes over it: what it removes, tinted. For Detail, the area traced at 2×.
   const maskRef = useRef<HTMLCanvasElement>(null)
-  const maskShown = p.mask && isMaskTool(p.tool) && !p.showOriginal ? p.mask : null
-  const maskAlpha = useMemo(() => (maskShown ? withMaskStrokes(maskShown.rgba, maskShown.width, maskShown.height, p.source, p.ops) : null), [maskShown, p.source, p.ops])
+  const maskShown = !isMaskTool(p.tool) || p.showOriginal ? null : isDetailTool(p.tool) ? plainMask(img) : p.mask
+  const maskAlpha = useMemo(() => (maskShown ? withMaskStrokes(maskShown.rgba, maskShown.width, maskShown.height, p.source, p.ops, isDetailTool(p.tool)) : null), [maskShown, p.source, p.ops, p.tool])
   const removed = useMemo(() => {
     if (!maskAlpha) return 0
     let n = 0
@@ -373,7 +373,7 @@ export function CleanCanvas(p: {
     const op: Paint | MaskStroke = isMaskTool(t)
       ? { kind: 'mask', tool: t, size, hardness, points: [] }
       : { kind: 'paint', tool: t, ...(t === 'brush' ? { color: p.brush.color.toLowerCase() } : {}), size, hardness, points: [] }
-    const colour = op.kind === 'mask' ? (op.tool === 'keep' ? KEEP_MARK : MARK) : t === 'despeckle' || t === 'heal' ? MARK : strokeColour(img, op)
+    const colour = op.kind === 'mask' ? (op.tool === 'keep' || op.tool === 'plain' ? KEEP_MARK : MARK) : t === 'despeckle' || t === 'heal' ? MARK : strokeColour(img, op)
     const out = img.rgba.slice()
     const s: Stroke = { op, base: img, mask: maskOver({ x0: 0, y0: 0, x1: img.width, y1: img.height }), touched: false, pressure, out, data: new ImageData(out as Uint8ClampedArray<ArrayBuffer>, img.width, img.height), colour, last: null }
     stroke.current = s

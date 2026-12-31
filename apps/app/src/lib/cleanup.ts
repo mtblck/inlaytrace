@@ -32,7 +32,8 @@
  *    It leaves the pixels alone: the replay skips it, and it is laid over the
  *    mask each time background removal runs, carried through any crop, turn
  *    or flip made after it (maskStrokes in cleanupPixels.ts). So painting the
- *    mask never runs the model again.
+ *    mask never runs the model again. A Detail or Less detail stroke is
+ *    carried the same way, marking the area traced again at 2× (lib/detail.ts).
  *
  * Levels and threshold are adjustments: there is at most one of each, edited
  * in place as their sliders move. Crop, rotate, flip and strokes are appended.
@@ -62,8 +63,15 @@ export type Paint = { kind: 'paint'; tool: PaintTool; color?: string; size: numb
  * the eraser does.
  */
 export type Fill = { kind: 'fill'; seeds: number[]; tolerance: number; contiguous: boolean; color?: string }
-/** A stroke over Remove background's mask: shaped like a Paint stroke, with `tool` saying which way. */
-export type MaskStroke = { kind: 'mask'; tool: 'keep' | 'remove'; size: number; hardness: number; points: number[] }
+/**
+ * A stroke over a mask, shaped like a Paint stroke, with `tool` saying which way: Keep and Remove over Remove
+ * background's, or Detail and Less detail over the area traced at 2× (lib/detail.ts). Neither changes pixels.
+ */
+export type MaskStroke = { kind: 'mask'; tool: 'keep' | 'remove' | 'detail' | 'plain'; size: number; hardness: number; points: number[] }
+/** Detail marks an area to trace at 2×, Less detail takes it back. */
+export const isDetailTool = (t: string): t is 'detail' | 'plain' => t === 'detail' || t === 'plain'
+/** Whether the list marks an area to trace at 2×. */
+export const hasDetail = (ops: CleanupOp[]) => ops.some((o) => o.kind === 'mask' && o.tool === 'detail')
 export type CleanupOp = Crop | Rotate | Flip | Levels | Threshold | Paint | Fill | MaskStroke
 
 /** The ops that change pixels: all but mask strokes, which only background removal reads. */
@@ -150,7 +158,7 @@ const HEX = /^#[0-9a-f]{6}$/i
 function checkPaint(o: Record<string, unknown>): Paint | MaskStroke | null {
   const { tool, color, size, hardness, points } = o
   const mask = o.kind === 'mask'
-  if (mask ? tool !== 'keep' && tool !== 'remove' : tool !== 'brush' && tool !== 'eraser' && tool !== 'despeckle' && tool !== 'heal') return null
+  if (mask ? tool !== 'keep' && tool !== 'remove' && tool !== 'detail' && tool !== 'plain' : tool !== 'brush' && tool !== 'eraser' && tool !== 'despeckle' && tool !== 'heal') return null
   if (tool === 'brush' ? typeof color !== 'string' || !HEX.test(color) : color !== undefined) return null
   if (!num(size, 1e-6, 1) || !num(hardness, 0, 1)) return null
   if (!Array.isArray(points) || !points.length || points.length % 3 || points.length > MAX_STROKE_POINTS * 3) return null

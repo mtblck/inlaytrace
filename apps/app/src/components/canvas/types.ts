@@ -10,7 +10,7 @@ import type { SnapSettings } from '../../lib/snap'
 import type { Guide } from '../../lib/rulers'
 
 export type ViewMode = 'split' | 'difference' | 'vector'
-export type Tool = 'select' | 'nodes' | 'mirror' | 'fill' | 'gradient' | 'pen' | 'shape' | 'erase' | 'knife'
+export type Tool = 'select' | 'nodes' | 'builder' | 'mirror' | 'fill' | 'gradient' | 'pen' | 'shape' | 'erase' | 'knife'
 /** How a click or marquee combines with the current selection: Shift adds (or toggles), Alt removes. */
 export type SelectMode = 'set' | 'add' | 'toggle' | 'subtract'
 export type Overlays = { paths: boolean; pathColor: string; nodes: boolean; nodeColor: string }
@@ -78,6 +78,12 @@ export type Props = {
   snapping?: SnapSettings
   /** The Pen and Shape tools (#210), the Eraser and the Knife (#211): their settings and what they hand back. */
   draw?: Omit<DrawLayerProps, 'tool' | 'width' | 'height' | 'unit' | 'toSvg'>
+  /** The Shape builder's finished drag: the shapes it crossed, first touched first, to merge or (`remove`) delete. */
+  onBuild?: (ids: string[], remove: boolean) => void
+  /** Whether a Shape builder drag deletes without Alt held. */
+  buildRemoves?: boolean
+  /** A right-click at `at` (client pixels) on the shape `id`, or on no shape: opens the selection's menu, saying whether it did. */
+  onMenu?: (at: { x: number; y: number }, id: string | null) => boolean
   /** Rulers along the top and left, and the guides dragged out of them; null or absent hides both. */
   rulers?: { guides: Guide[]; onGuides: (next: Guide[]) => void; per?: number; hideGuides?: boolean } | null
 }

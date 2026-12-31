@@ -65,7 +65,7 @@ An image dropped on the home page waits in the same storage, in a database of
 its own, only until the app opens it. The app takes it out when it opens it,
 drops any left over (a tab closed on the way) whenever it starts, and *Start
 over* drops it too.
-Your light/dark theme, overlay colors, which panel rows are open and whether the tool box shows names are kept in localStorage. The app's
+Your light/dark theme, overlay colors, which panel rows are open, whether the tool box shows names and whether symmetrical images are made exact are kept in localStorage. The app's
 own files (not your images) are cached by its service worker, so it works
 offline; see [Install and offline](install-and-offline.md).
 

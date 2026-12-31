@@ -3,7 +3,7 @@
  * replayed onto them, and the result as a Source for the tracer or a PNG to
  * download. Loaded with Clean up (dynamic import), like the replay itself.
  */
-import { CLEANUP_MAX_EDGE, type CleanupOp, type Img } from './cleanup'
+import { CLEANUP_MAX_EDGE, isDetailTool, type CleanupOp, type Img, type MaskStroke } from './cleanup'
 import { applyMaskStrokes, maskStrokes, replay } from './cleanupPixels'
 import type { Source } from './image'
 
@@ -82,12 +82,29 @@ export async function cleanedSource(source: Source, ops: CleanupOp[]): Promise<S
  * Keep and Remove strokes laid over its alpha (#204), carried through the
  * list's later crops and turns. `source` is the original, whose proportions
  * the list started from. A copy; the result as it came stays as it was.
+ * With `detail`, the Detail strokes take alpha away and Less detail brings it
+ * back instead: over `plainMask`, what's left shows the area traced at 2×. Hard-edged, as the area is.
  */
-export function withMaskStrokes(rgba: Uint8ClampedArray, width: number, height: number, source: Source, ops: CleanupOp[]): Uint8ClampedArray {
-  const size = cleanupSize(source.bitmap)
-  const strokes = maskStrokes(ops, size.width, size.height)
+export function withMaskStrokes(rgba: Uint8ClampedArray, width: number, height: number, source: Source, ops: CleanupOp[], detail = false): Uint8ClampedArray {
+  const strokes = detail ? detailStrokes(source, ops).map((o) => ({ ...o, tool: o.tool === 'detail' ? ('remove' as const) : ('keep' as const), hardness: 1 })) : backgroundStrokes(source, ops)
   if (!strokes.length) return rgba
   const out = rgba.slice()
   applyMaskStrokes(out, width, height, strokes)
   return out
+}
+
+const strokesOf = (source: Source, ops: CleanupOp[]) => {
+  const size = cleanupSize(source.bitmap)
+  return maskStrokes(ops, size.width, size.height)
+}
+const backgroundStrokes = (source: Source, ops: CleanupOp[]) => strokesOf(source, ops).filter((o) => !isDetailTool(o.tool))
+/** The list's Detail and Less detail strokes, carried into fractions of the image it ends with. */
+export const detailStrokes = (source: Source, ops: CleanupOp[]): MaskStroke[] => strokesOf(source, ops).filter((o) => isDetailTool(o.tool))
+
+/** An opaque mask the size of `img`, for Detail's tint (`withMaskStrokes` with `detail`). One per image. */
+const plain = new WeakMap<Img, Img>()
+export function plainMask(img: Img): Img {
+  let m = plain.get(img)
+  if (!m) plain.set(img, (m = { rgba: new Uint8ClampedArray(img.width * img.height * 4).fill(255), width: img.width, height: img.height }))
+  return m
 }

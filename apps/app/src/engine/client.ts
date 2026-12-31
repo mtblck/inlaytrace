@@ -17,7 +17,7 @@ import type { StickerOptions, TraceStage } from 'inlaytrace'
 import type { Settings, TraceOptions } from './presets'
 import type { WorkerRequest, WorkerResponse } from './worker'
 
-type Channel = 'trace' | 'optimize' | 'export' | 'symmetry' | 'blur' | 'candidate' | 'sticker'
+type Channel = 'trace' | 'detail' | 'optimize' | 'export' | 'symmetry' | 'blur' | 'candidate' | 'sticker'
 /**
  * A request not yet sent. Its message is made when it starts (`make`), so pixels
  * are copied only for the requests the worker actually runs, not for each one
@@ -33,8 +33,8 @@ type Pending = { channel: Channel; id: number; make: () => WorkerRequest; resolv
  */
 export const STOP_GRACE = 1500
 
-/** Which running requests a newer one on `channel` stops: its own kind, and symmetry (only needed once Mirror opens) for a trace. */
-const stops = (running: Channel, channel: Channel) => (running === 'trace' || running === 'symmetry') && (running === channel || (running === 'symmetry' && channel === 'trace'))
+/** Which running requests a newer one on `channel` stops: its own kind, and for a trace, symmetry (only needed once Mirror opens) and an area's trace at 2× (made for the last trace). */
+const stops = (running: Channel, channel: Channel) => (running === 'trace' || running === 'symmetry' || running === 'detail') && (running === channel || (running !== 'trace' && channel === 'trace'))
 
 export class TraceClient {
   private worker?: Worker
@@ -85,6 +85,11 @@ export class TraceClient {
   /** Copied when the trace starts: the caller keeps its pixels for the next trace, and mustn't change them meanwhile. */
   trace(rgba: Uint8ClampedArray, width: number, height: number, options: TraceOptions) {
     return this.send('trace', (id) => ({ type: 'trace', id, rgba: rgba.slice().buffer, width, height, options }))
+  }
+
+  /** Trace the painted area again at 2× (state/pipeline/useDetail), on a channel of its own so it never replaces a trace waiting to start. */
+  detail(rgba: Uint8ClampedArray, width: number, height: number, options: TraceOptions) {
+    return this.send('detail', (id) => ({ type: 'trace', id, rgba: rgba.slice().buffer, width, height, options }))
   }
 
   /** Look for mirror and rotational symmetry in the pixels the trace uses. */
@@ -196,7 +201,7 @@ export class TraceClient {
     // An export first (someone is waiting on a file), then traces: an optimize of a stale trace is wasted work; a sticker's
     // backing goes into the SVG, so before the optimize too. Symmetry and
     // blur last: one is only needed once the Mirror tool opens, the other is a hint.
-    const channel = (['export', 'trace', 'sticker', 'optimize', 'symmetry', 'blur', 'candidate'] as const).find((c) => this.waiting.has(c))
+    const channel = (['export', 'trace', 'detail', 'sticker', 'optimize', 'symmetry', 'blur', 'candidate'] as const).find((c) => this.waiting.has(c))
     if (!channel) return
     const next = this.waiting.get(channel)!
     this.waiting.delete(channel)

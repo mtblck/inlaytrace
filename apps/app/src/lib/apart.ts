@@ -44,6 +44,9 @@ export function areasOf(subs: Subpath[]): Subpath[][] {
   const depth = live.map((_, i) => live.reduce((n, _s, j) => n + (inside(i, j) ? 1 : 0), 0))
   const outlines = live.map((_, i) => i).filter((i) => depth[i] % 2 === 0)
   if (outlines.length < 2) return [live]
+  // Contours that cross (an SVG's circle drawn half over a band, wound so the overlap is a hole) only
+  // look right drawn together: apart, each would fill on its own. Such a path stays one piece.
+  for (let i = 0; i < outlines.length; i++) for (let j = i + 1; j < outlines.length; j++) if (cross(polys[outlines[i]], polys[outlines[j]]) || cross(polys[outlines[j]], polys[outlines[i]])) return [live]
   const areas = new Map<number, number[]>(outlines.map((o) => [o, [o]]))
   live.forEach((_, i) => {
     if (depth[i] % 2 === 0) return
@@ -125,6 +128,39 @@ function poly(s: Subpath): Poly {
     y1 = Math.max(y1, p.y)
   })
   return { pts, box: { x0, y0, x1, y1 }, area: Math.abs(area / 2) }
+}
+
+/**
+ * Whether two contours cross: some of a's outline lies inside b and some outside it (points on
+ * b's own edge left out, so contours that only touch, or share an edge, don't count).
+ */
+function cross(a: Poly, b: Poly) {
+  if (a.box.x1 <= b.box.x0 || b.box.x1 <= a.box.x0 || a.box.y1 <= b.box.y0 || b.box.y1 <= a.box.y0) return false
+  const tol = 1e-6 * Math.max(1, b.box.x1 - b.box.x0, b.box.y1 - b.box.y0)
+  // No edge of b near a's box (an island well inside a frame): a lies all on one side of b.
+  const { x0, y0, x1, y1 } = a.box
+  let near = false
+  for (let i = 0, j = b.pts.length - 1; i < b.pts.length && !near; j = i++) {
+    const p = b.pts[i]
+    const q = b.pts[j]
+    near = Math.max(p.x, q.x) >= x0 - tol && Math.min(p.x, q.x) <= x1 + tol && Math.max(p.y, q.y) >= y0 - tol && Math.min(p.y, q.y) <= y1 + tol
+  }
+  if (!near) return false
+  let inside = false
+  let outside = false
+  // About 64 points along a, like inside()'s probes: every point would cost |a|·|b| for each pair
+  // of nested outlines (a frame round many islands), seconds on a big compound path.
+  const step = Math.max(1, Math.floor(a.pts.length / 64))
+  for (let k = 0; k < a.pts.length; k += step) {
+    const p = a.pts[k]
+    const bb = b.box
+    if (p.x < bb.x0 - tol || p.x > bb.x1 + tol || p.y < bb.y0 - tol || p.y > bb.y1 + tol) outside = true
+    else if (nearEdge(b.pts, p, tol)) continue
+    else if (contains(b.pts, p)) inside = true
+    else outside = true
+    if (inside && outside) return true
+  }
+  return false
 }
 
 function contains(poly: Pt[], p: Pt) {

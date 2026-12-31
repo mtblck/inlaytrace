@@ -16,7 +16,7 @@ import { useSingleKeys } from '../lib/singleKeys'
 export type WorkMode = 'clean' | 'trace' | 'edit' | 'sticker'
 
 /** `groupEnd` draws a divider after the tool, closing a group (Select and Node select). */
-export type RailTool<T extends string> = { id: T; label: string; key: string; icon: ReactNode; disabled?: string; groupEnd?: boolean }
+export type RailTool<T extends string> = { id: T; label: string; key: string; /** The key as aria-keyshortcuts names it, where `key` is a symbol. */ ariaKey?: string; icon: ReactNode; disabled?: string; groupEnd?: boolean }
 
 const icon = (d: string) => (
   <svg aria-hidden="true" className="shrink-0" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
@@ -33,7 +33,7 @@ const arrow = (solid: boolean) => (
 )
 
 /** Edit mode's tools by name: the rail's buttons and the panel's heading. */
-export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Node select', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', shape: 'Shape', erase: 'Eraser', knife: 'Knife' }
+export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Node select', builder: 'Shape builder', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', shape: 'Shape', erase: 'Eraser', knife: 'Knife' }
 
 /** Edit mode's tools, as the rail shows them. */
 /** `lines`: how many of the drawing's paths are lines (strokes); `lineTrace`: the trace is mostly lines. */
@@ -41,6 +41,17 @@ export const EDIT_TOOLS = (lines: number, lineTrace = lines > 0): RailTool<Tool>
   // Select and Node select are a pair, as in Illustrator: the solid arrow moves whole shapes, the hollow one their nodes.
   { id: 'select', label: TOOL_LABEL.select, key: 'V', icon: arrow(true) },
   { id: 'nodes', label: TOOL_LABEL.nodes, key: 'A', icon: arrow(false), groupEnd: true },
+  {
+    id: 'builder',
+    // Short in the rail, where “Shape builder” is cut to “Shape…” beside the Shape tool's name.
+    label: 'Builder',
+    // The symbol on every system: the rail's key column is too narrow for “Shift”.
+    key: '⇧M',
+    ariaKey: 'Shift+M',
+    // Two overlapping circles with a plus where they meet.
+    icon: icon('M7 12.5a4.5 4.5 0 110-9 4.5 4.5 0 010 9zM11 14.5a4.5 4.5 0 110-9 4.5 4.5 0 010 9zM9 8v2M8 9h2'),
+    ...(lineTrace ? { disabled: 'The Shape builder merges filled shapes, and this trace has lines' } : {}),
+  },
   {
     id: 'mirror',
     label: TOOL_LABEL.mirror,
@@ -82,7 +93,7 @@ export const EDIT_TOOLS = (lines: number, lineTrace = lines > 0): RailTool<Tool>
 ]
 
 /** Clean up's tools by name (#199, #200, #202, #205, #206, #204). */
-export const CLEAN_TOOL_LABEL = { crop: 'Crop', straighten: 'Straighten', brush: 'Brush', eraser: 'Eraser', despeckle: 'Despeckle', heal: 'Heal', fill: 'Fill', wand: 'Magic wand', keep: 'Keep', remove: 'Remove' } as const
+export const CLEAN_TOOL_LABEL = { crop: 'Crop', straighten: 'Straighten', brush: 'Brush', eraser: 'Eraser', despeckle: 'Despeckle', heal: 'Heal', fill: 'Fill', wand: 'Magic wand', keep: 'Keep', remove: 'Remove', detail: 'Detail', plain: 'Less detail' } as const
 /** Keep and Remove paint over Remove background's mask, so they wait for it to be on. */
 export const CLEAN_TOOLS = (removeBackground: boolean): RailTool<keyof typeof CLEAN_TOOL_LABEL>[] => [
   { id: 'crop', label: CLEAN_TOOL_LABEL.crop, key: 'C', icon: icon('M5 1.5V13h11.5M1.5 5H13v11.5') },
@@ -107,6 +118,8 @@ export const CLEAN_TOOLS = (removeBackground: boolean): RailTool<keyof typeof CL
     icon: icon('M9 2.5l1.9 4 4.4.5-3.3 3 .9 4.3L9 12.2l-3.9 2.1.9-4.3-3.3-3 4.4-.5zM2 16L16 2'),
     ...(removeBackground ? {} : { disabled: 'Remove paints over Remove the background’s mask: turn that on in Trace first' }),
   },
+  { id: 'detail', label: CLEAN_TOOL_LABEL.detail, key: 'T', icon: icon('M7.5 2.5a5 5 0 100 10 5 5 0 000-10zM11 11l4.5 4.5M7.5 5.5v4M5.5 7.5h4') },
+  { id: 'plain', label: CLEAN_TOOL_LABEL.plain, key: 'Y', icon: icon('M7.5 2.5a5 5 0 100 10 5 5 0 000-10zM11 11l4.5 4.5M5.5 7.5h4') },
 ]
 
 /** Look and Make (Trace, Sticker & Cut) have no tools of their own: these are picked from the keyboard (H, Z, I) there. */
@@ -132,7 +145,7 @@ export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; o
             <button
               role="radio"
               aria-checked={p.tool === t.id}
-              aria-keyshortcuts={keys ? t.key : undefined}
+              aria-keyshortcuts={keys ? (t.ariaKey ?? t.key) : undefined}
               title={t.disabled ?? (keys ? `${t.label} (${t.key})` : t.label)}
               disabled={!!t.disabled}
               onClick={() => p.onTool(t.id)}

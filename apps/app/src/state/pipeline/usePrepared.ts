@@ -4,7 +4,7 @@ import type { PrepStage } from '../../engine/prep'
 import type { PrepClient } from '../../engine/prepClient'
 import { canSetText, ownPaletteOf, type Settings } from '../../engine/presets'
 import type { TextRun } from '../../engine/text/match'
-import type { CleanupOp } from '../../lib/cleanup'
+import { isDetailTool, type CleanupOp } from '../../lib/cleanup'
 import { nearestColor } from '../../lib/colors'
 import { pixelsOf, UPSCALE_BELOW, type Source } from '../../lib/image'
 import { track } from '../../lib/track'
@@ -130,7 +130,8 @@ export function usePrepared(prepClient: PrepClient, source: Source | null, base:
   const raw = interim ? (quickKey ? raws.current.get(quickKey) : undefined) : fullRaw
   // The Keep and Remove strokes over the mask (#204): the traced list's, so they apply on leaving Clean up, like its other changes.
   // Written out once per list, not per render: strokes make it long.
-  const maskKey = useMemo(() => (settings.removeBackground && ops.some((o) => o.kind === 'mask') ? JSON.stringify(ops) : ''), [settings.removeBackground, ops])
+  // Detail strokes aren't background removal's: painting one doesn't make a new image to trace.
+  const maskKey = useMemo(() => (settings.removeBackground && ops.some((o) => o.kind === 'mask' && !isDetailTool(o.tool)) ? JSON.stringify(ops.filter((o) => o.kind !== 'mask' || !isDetailTool(o.tool))) : ''), [settings.removeBackground, ops])
   useEffect(() => {
     if (!raw || !source) return
     let live = true

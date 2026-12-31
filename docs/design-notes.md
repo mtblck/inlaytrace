@@ -1837,7 +1837,7 @@ touching one node never nudges the rest of the drawing.
 half-plane, reflect that across the axis, and unite the two. A shape that
 crossed the axis comes out as one seamless shape rather than two halves that
 meet; shapes entirely on the discarded side are dropped; paint order and fills
-are kept. The geometry is paper.js (MIT), loaded only when you mirror: 72 KB
+are kept. The geometry is paper.js (MIT), loaded only when you mirror (or, later, for automatic symmetry and a Detail area): 72 KB
 gzipped against an 89 KB app. The unit tests run the same core build under
 jsdom, and `verify` renders the exported SVG and compares each half against
 the other (0.0% of pixels differ on a real logo).
@@ -3152,3 +3152,45 @@ own trace. From opening the image to the best guess in full, on 4 cores:
 The first quick card is as fast as it was (about 1 s and 3 s). What is left is
 that one trace at 2×. The other looks stay 512 px previews, which undersell a
 poster's faces and fine lines until you pick them.
+
+**Automatic symmetry mirrors the shapes, not the pixels (Dec 2026).** The trace
+of an image found 98% symmetrical or more is put through the Mirror tool's own
+booleans (`useSymmetric`, `mirrorTrace`); between 95% and 98% it is only
+offered, since a drawing that far off may be off on purpose. Mirroring the image
+before tracing was tried first and doesn't work. On `npm run score`'s fixtures
+(Logo, 640 px JPEG q72), share of the drawing that differs from its reflection:
+
+| | Emblem | Pinwheel (turn of 5) |
+| --- | --- | --- |
+| Traced | 0.30% | 1.18% |
+| Image made symmetrical, then traced | 0.41% | 1.31% |
+| Traced, then shapes mirrored or turned | 0.00% | 0.00% |
+
+The tracer isn't the same under a reflection (where each edge's nodes land
+depends on which way it is walked), so symmetric pixels still give lopsided
+edges.
+
+**Tracing one area at 2× needs its own trace (Dec 2026).** A trace at 2× whose
+image is sharp only where you want detail, and a 1× copy enlarged everywhere
+else, costs as much as 2× everywhere. Pumpkin patch, Outline art, on 4 cores:
+
+| | Nodes | Size | Time |
+| --- | --- | --- | --- |
+| 1× (1073 × 1600) | 17,499 | 550 KB | 17.1 s |
+| 2× | 23,681 | 867 KB | 62.7 s |
+| 2×, with a 1× image enlarged | 23,292 | 849 KB | 62.0 s |
+
+The fitter's tolerance is in traced pixels, so an enlarged soft image still
+gets twice the nodes per edge. So the painted area is traced on its own, at 2×,
+and its shapes are set into the 1× trace (Clean up's Detail brush, `lib/detail.ts`).
+
+Two things the first build got wrong on the poster's hayride riders, kept here
+because they're easy to get wrong again. Tracing the area in exactly the trace's
+colors (`palette`) turns off the tracer's own clean-up of shades, and a face came
+out patched with a shade of its skin; picking as many colors as the shapes round
+the area have, then taking each to the nearest of the trace's, doesn't. And
+pieces that only touch along the area's edge show a hairline of what's under
+them, so the area's shapes are cut to the area grown by 0.75 px (not with
+Tiled). The grown area must put its dabs where the area's are: grown dabs spaced
+by their own, larger radius dipped 1.2 px inside the area between dabs, and the
+paper showed through in dashes.
