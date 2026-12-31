@@ -19,7 +19,8 @@ export const clipId = (pathId: string) => `cl-${pathId}`
 export function alongMarkup(id: string, d: string, g: AlongGradient) {
   const box = roughBox(d)
   if (!box) return null
-  const { bands } = alongParts(g, box)
+  // Until the band code has come (alongParts), the shape is its average color, its line kept in the data.
+  const bands = alongParts(g, box)?.bands ?? []
   // A dot, which a name never becomes as an id (svgIdOf), so no named shape can take a band's id.
   const band = (k: number) => `gr-${id}.${k}`
   const defs = [

@@ -4,8 +4,9 @@
  * that ties them together (the mode, the view, the panel, what is waiting for
  * an answer). components/layout/ draws it.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { settingsFor, type PresetId, type Settings } from '../engine/presets'
+import { bandsReady, onBandsReady } from '../lib/alongGradient'
 import { buildSvg, docFromTrace, docOf, inksOf, isLineTrace, strokeCount, visiblePaths } from '../lib/doc'
 import { centreAxis, type Axis } from '../lib/mirror'
 import type { CleanupOp } from '../lib/cleanup'
@@ -222,7 +223,10 @@ export function useWorkspace() {
   const stickerSettings = edits.sticker ?? null
   const { sticker, art, side, busy: stickerBusy, error: stickerError } = useSticker(client, doc, traced, shown, stickerSettings, size)
   const artIds = useMemo(() => new Set(art.map((p) => p.id)), [art])
-  const svg = useMemo(() => (doc ? buildSvg(doc, edits.inks, undefined, edits.background, sticker) : ''), [doc, edits.inks, edits.background, sticker])
+  // A gradient along a line is written in full once its band code has come (alongGradient.ts loadBands).
+  const bands = useSyncExternalStore(onBandsReady, bandsReady)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `bands` writes the SVG again once the band code has come
+  const svg = useMemo(() => (doc ? buildSvg(doc, edits.inks, undefined, edits.background, sticker) : ''), [doc, edits.inks, edits.background, sticker, bands])
   /** The drawing's colours, commonest first, offered for the backing. */
   const stickerInks = useMemo(() => [...new Set(shown.filter((p) => !p.stroke).map((p) => p.fill))], [shown])
   const inks = useMemo(() => (doc ? inksOf(doc) : []), [doc])

@@ -44,7 +44,8 @@ export function alongOps(
   const flat = `${ops.color(fill)}\n${geometry}\n${ops.fill}`
   const box = roughBox(d)
   if (!box) return flat
-  const { bands } = alongParts(g, box)
+  const bands = alongParts(g, box)?.bands
+  if (!bands) return flat
   const inner = [
     flat,
     ...bands.map((b) => ops.shade(geom(b.d), toPt, shadingOf({ type: 'linear', x1: b.x1, y1: b.y1, x2: b.x2, y2: b.y2, stops: [{ offset: 0, color: b.from }, { offset: 1, color: b.to }] }))),

@@ -1,6 +1,6 @@
 /** The canvas's drawn parts and the small geometry its drags share (components/Canvas.tsx). */
-import { memo, useMemo, type PointerEvent as RPointerEvent } from 'react'
-import { alongParts, roughBox, type AlongGradient } from '../../lib/alongGradient'
+import { memo, useMemo, useSyncExternalStore, type PointerEvent as RPointerEvent } from 'react'
+import { alongParts, bandsReady, onBandsReady, roughBox, type AlongGradient } from '../../lib/alongGradient'
 import { turnRadius, turnSlice, type Axis } from '../../lib/mirror'
 import type { Pt } from '../../lib/pathdata'
 import { angleAt, rotateAbout, translate } from '../../lib/transform'
@@ -46,10 +46,13 @@ export const VectorPath = memo(function VectorPath({ id, d, fill, stroke, gradie
 })
 /** A shape filled along a line: the same parts as the export draws (alongMarkup.ts), so the two look alike. */
 function AlongPath({ id, d, fill, gradient, opacity }: { id: string; d: string; fill: string; gradient: AlongGradient; opacity?: number }) {
+  // Drawn in its average color until the band code has come, then again.
+  const ready = useSyncExternalStore(onBandsReady, bandsReady)
   const parts = useMemo(() => {
     const box = roughBox(d)
     return box ? alongParts(gradient, box) : null
-  }, [d, gradient])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `ready` draws it again once the band code has come
+  }, [d, gradient, ready])
   if (!parts) return <path d={d} fill={fill} opacity={opacity} />
   const clip = `canvas-cl-${id}`
   const band = (k: number) => `canvas-gr-${id}-${k}`

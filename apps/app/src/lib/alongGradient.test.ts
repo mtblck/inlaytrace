@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { alongParts, checkPoints, moveAlong, stopColorAt, tidyLine, type AlongGradient } from './alongGradient'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { alongParts, checkPoints, loadBands, moveAlong, stopColorAt, tidyLine, type AlongGradient } from './alongGradient'
 import { buildSvg, docFromTrace, NO_INKS, type Doc } from './doc'
 import { importSvg } from './svgImport'
 import { checkGradient, moveGradient } from './svg'
@@ -29,7 +29,9 @@ const inside = (pt: [number, number], d: string) => {
 const red = (hex: string) => parseInt(hex.slice(1, 3), 16)
 
 /** The color the parts paint at a point: the last one painted that holds it. */
-function paintedAt(parts: ReturnType<typeof alongParts>, pt: [number, number]): number | null {
+beforeAll(() => loadBands())
+
+function paintedAt(parts: NonNullable<ReturnType<typeof alongParts>>, pt: [number, number]): number | null {
   let out: number | null = null
   for (const b of parts.bands) {
     if (!inside(pt, b.d)) continue
@@ -85,7 +87,7 @@ describe('a gradient along a line', () => {
   })
 
   it('paints each point about the color of where the line is nearest', () => {
-    const parts = alongParts(g, box)
+    const parts = alongParts(g, box)!
     let worst = 0
     let sum = 0
     let n = 0
@@ -104,7 +106,7 @@ describe('a gradient along a line', () => {
   })
 
   it('carries the end colors on past both ends of the line', () => {
-    const parts = alongParts({ type: 'along', points: [[50, 50], [150, 50]], stops }, box)
+    const parts = alongParts({ type: 'along', points: [[50, 50], [150, 50]], stops }, box)!
     expect(paintedAt(parts, [5, 10])).toBe(255)
     expect(paintedAt(parts, [195, 90])).toBe(0)
   })
