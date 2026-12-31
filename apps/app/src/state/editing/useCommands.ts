@@ -5,10 +5,15 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { visiblePaths, type Doc, type InkEdits } from '../../lib/doc'
-import { commandKey, needsPaper, runCommand, type Command } from '../../lib/commands'
+import type { Command } from '../../lib/commands'
 import { loadPaper } from '../../lib/paper'
 import type { Selection } from './useSelection'
 import type { ShapeEdits } from './useShapeEdits'
+
+// The commands (and Tidy's fitting) load with the first preview or command: none is needed to open the app.
+const loadCommands = () => import('../../lib/commands')
+/** A stable name for a command, to tell one hover from the next. */
+const commandKey = (c: Command) => JSON.stringify(c)
 
 /** How long a pointer rests on a command before its result is drawn: passing over the menu shouldn't flicker the drawing. */
 export const PREVIEW_DELAY_MS = 120
@@ -56,6 +61,7 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks }: Input
       timer.current = setTimeout(async () => {
         timer.current = null
         try {
+          const { needsPaper, runCommand } = await loadCommands()
           const paper = needsPaper(c) ? await loadPaper() : null
           const base = docRef.current
           if (wanted.current !== key || !base) return
@@ -71,17 +77,18 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks }: Input
     [docRef, stopPreview],
   )
 
-  /** Do `c` on the selection, as one undo step; resolves to why it couldn't, or null. */
+  /** Do `c` on the selection (or on `on`, the Shape builder's shapes), as one undo step; resolves to why it couldn't, or null. */
   const doCommand = useCallback(
-    async (c: Command): Promise<string | null> => {
+    async (c: Command, on?: string[]): Promise<string | null> => {
       stopPreview()
       try {
+        const { needsPaper, runCommand } = await loadCommands()
         const paper = needsPaper(c) ? await loadPaper() : null
         // The drawing as it is now, after any wait for paper.js: edits made meanwhile are kept.
         const current = docRef.current
         if (!current) return null
         const { selectedIds, shareEdges, lockedSet } = live.current
-        const r = runCommand(current, selectedIds, c, { paper, shareEdges, locked: lockedSet })
+        const r = runCommand(current, on ?? selectedIds, c, { paper, shareEdges, locked: lockedSet })
         if ('error' in r) return r.error
         editDoc(() => r.doc)
         setSelectedIds(r.selected)
@@ -92,6 +99,17 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks }: Input
       }
     },
     [docRef, editDoc, setSelectedIds, setSelectedNodes, stopPreview],
+  )
+
+  /** The Shape builder's drag: merge the shapes it crossed, in the color of the first, or (Alt) delete them. */
+  const [buildError, setBuildError] = useState<string | null>(null)
+  /** Whether a Shape builder drag deletes (Alt swaps it for one drag): the panel's switch, for touch and for clarity. */
+  const [buildRemoves, setBuildRemoves] = useState(false)
+  const buildShapes = useCallback(
+    async (ids: string[], remove: boolean) => {
+      setBuildError(await doCommand(remove ? { kind: 'delete' } : { kind: 'merge', keep: ids[0] }, ids))
+    },
+    [doCommand],
   )
 
   const [menuAt, setMenuAt] = useState<MenuAt | null>(null)
@@ -115,6 +133,10 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks }: Input
     previewPaths,
     previewCommand,
     doCommand,
+    buildShapes,
+    buildError,
+    buildRemoves,
+    setBuildRemoves,
     menuAt,
     openMenu: setMenuAt,
     closeMenu,

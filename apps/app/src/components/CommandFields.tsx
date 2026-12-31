@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { BooleanOp } from '../lib/boolean'
 import type { Command } from '../lib/commands'
 import type { DocPath } from '../lib/doc'
+import { ALT, TOUCH } from '../lib/keys'
 import { TIDY_KINDS, TIDY_LABEL, tidyFits, type TidyKind } from '../lib/tidy'
 
 type Preview = (c: Command | null) => void
@@ -177,6 +178,42 @@ export function SimplifyFields({ now, preview, onSimplify, shared, onPreview }: 
           ? 'An edge shared with a neighboring shape is re-fitted once, in both, so they still meet exactly.'
           : 'Neighboring shapes no longer share the simplified edges exactly (Move shared edges is off).'}
       </p>
+    </div>
+  )
+}
+
+/** The Shape builder's settings: whether a drag merges or deletes (Alt swaps it for one drag), and why the last one did nothing. */
+export function BuilderFields(p: { remove: boolean; onRemove: (on: boolean) => void; error: string | null }) {
+  return (
+    <div className="space-y-2" data-builder-fields="">
+      <div role="radiogroup" aria-label="A drag across shapes" className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-rule bg-rule">
+        {(
+          [
+            [false, 'Merge'],
+            [true, 'Delete'],
+          ] as const
+        ).map(([on, label]) => (
+          <button
+            key={label}
+            role="radio"
+            aria-checked={p.remove === on}
+            onClick={() => p.onRemove(on)}
+            className={`py-1.5 text-[13px] ${p.remove === on ? 'bg-paper font-medium text-accent' : 'bg-paper-sunk text-ink hover:bg-paper'}`}
+            data-builder-mode={on ? 'remove' : 'merge'}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="field-hint">
+        {p.remove ? 'Drag across shapes, or click one, to delete them.' : 'Drag across shapes to merge them into one, in the color of the shape you started on.'}
+        {TOUCH ? '' : ` Hold ${ALT} to ${p.remove ? 'merge' : 'delete'} instead.`} To do this from the keyboard, select the shapes and use Unite or Delete.
+      </p>
+      {p.error && (
+        <p role="alert" className="text-[12.5px] text-accent">
+          {p.error}
+        </p>
+      )}
     </div>
   )
 }

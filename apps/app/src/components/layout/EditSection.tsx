@@ -4,6 +4,7 @@ import { GradientFields } from '../Gradient'
 import { BucketFields, ShapesList, StyleFields } from '../Shapes'
 import { nodeCount } from '../../lib/pathdata'
 import { EditPanel } from '../EditPanel'
+import { BuilderFields } from '../CommandFields'
 import { ColorsSection } from './ColorsSection'
 import type { Workspace } from '../../state/useWorkspace'
 import { DRAW_COLOUR } from '../../lib/colors'
@@ -64,6 +65,9 @@ export function EditSection(w: Workspace) {
     combineSelection,
     previewCommand,
     doCommand,
+    buildRemoves,
+    setBuildRemoves,
+    buildError,
     shownInks,
     mirror,
     fillColour,
@@ -92,6 +96,7 @@ export function EditSection(w: Workspace) {
           tool={tool}
           fillFields={<BucketFields colour={fillColour} onColour={setFillColour} inks={shownInks} busy={filling} error={fillError} />}
           gradientFields={<GradientFields {...gradientProps} />}
+          builderFields={<BuilderFields remove={buildRemoves} onRemove={setBuildRemoves} error={buildError} />}
           draw={{
             shape,
             onShape: setShape,

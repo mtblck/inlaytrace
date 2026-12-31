@@ -159,6 +159,11 @@ export function useKeyboard(w: Workspace) {
       nudge(e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0, e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0, e.repeat)
     } else if (hasDoc && viewMode && wide && !e.shiftKey && (key === 'h' || key === 'z' || key === 'i')) {
       chooseViewTool(({ h: 'move', z: 'zoom', i: 'pick' } as const)[key])
+    } else if (hasDoc && e.shiftKey && key === 'm' && !mod) {
+      // Shift+M, as in Illustrator: the Shape builder.
+      if (!editTools.find((t) => t.id === 'builder')?.disabled) chooseTool('builder')
+      setWorkMode('edit')
+      startEditing()
     } else if (hasDoc && e.shiftKey && key === 'r') {
       e.preventDefault()
       setRulerPref((r) => ({ ...r, on: !r.on }))

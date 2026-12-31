@@ -136,6 +136,44 @@ per separate area. The result is selected. If nothing would change (shapes
 that don't overlap), it says so and leaves the drawing alone. Lines (Centerline and Outline art strokes) have no inside, so they can't
 be combined. One undo step each, and they detach the drawing from the trace.
 
+Point at a Combine button before pressing it and the canvas shows what it
+would do; move away and the drawing is back as it was. Break apart, Tidy and
+Simplify show theirs the same way, and so does each command in the right-click menu.
+
+## Tidy: a clean circle, rectangle or star
+
+A traced shape that was meant to be a circle often comes out a little lumpy.
+*Tidy* in the Edit panel redraws the selected shape as the clean shape it's
+closest to: a **circle**, an **ellipse**, a **rectangle**, a regular
+**polygon** or a **star**, with the polygon's and star's number of points
+counted from the outline. With one shape selected the closest is marked, and
+pointing at each shows it first. With several, *Tidy each into its closest
+shape* does every one. The size and angle come from the shape's area and how
+it spreads (so a bump pulls the fit only as much as it adds), and a rectangle
+or ellipse within 3° of level is drawn level. Only the outer outline changes:
+holes and separate pieces stay as they were. A tidied shape no longer shares
+its edge with a neighbor exactly, so in a *Tiled* trace a sliver can open
+beside it. One undo step.
+
+## The right-click menu
+
+Right-click a shape (or press the Menu key or ⇧F10 with shapes selected) for
+the selection's commands: Combine, Break apart, Tidy, Group, Bring to front,
+Send to back, Edit nodes and Delete. A shape that isn't selected is selected
+first. Pointing at a command, or moving to it with the arrow keys, shows its
+result on the canvas; Enter or a click does it, and Esc closes the menu.
+
+## Shape builder (⇧M): drag to merge or delete
+
+The Shape builder joins or removes traced pieces by dragging over them, the
+quickest way to fold a face that was traced in three tones into one. Drag
+across the shapes to merge and the ones you cross light up; let go and they
+become one shape, in the color of the shape the drag began on, painted where
+the lowest of them was. Hold ⌥ (Alt), or set the panel to *Delete*, and the
+shapes you cross are deleted instead; a click deletes the one under it.
+Locked shapes are passed over. From the keyboard, select the shapes and use
+Unite or Delete, which do the same.
+
 ## Fill and stroke
 
 With shapes selected (Select tool), *Fill and stroke* sets their own style:

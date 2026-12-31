@@ -5,7 +5,7 @@ import { breakApart, breaksApart } from '../../lib/apart'
 import type { ShapeFlag, StylePatch } from '../../components/Shapes'
 import { dissolveShared, followShared, simplifyShared } from '../../lib/shared'
 import { groupByObject } from '../../lib/objects'
-import { runCommand } from '../../lib/commands'
+import { simplifyDoc } from '../../lib/simplify'
 import { alignMoves, distributeMoves, type AlignHow, type DistributeHow } from '../../lib/align'
 import { moveHandle, moveNode, moveNodes, nodeCount, parsePath, serializePath, type NodePart, type NodeRef, type Pt } from '../../lib/pathdata'
 import { addNode, dissolveNodes, nearestOnPath, roundNode, sharpenNode, simplifySubpaths, smoothNode } from '../../lib/nodeops'
@@ -170,10 +170,7 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
     if (!selectedPaths.length) return
     const ids = selectedPaths.map((p) => p.id)
     // The same as its preview (lib/commands): edge by edge with shared edges on (#212).
-    editDoc((d) => {
-      const r = runCommand(d, ids, { kind: 'simplify', tolerance }, { shareEdges, locked: lockedSet })
-      return 'error' in r ? d : r.doc
-    })
+    editDoc((d) => simplifyDoc(d, ids, tolerance, shareEdges, lockedSet))
   }
   const rotateSelection = (degrees: number) => {
     if (selectionBox && degrees) transformSelection(rotateAbout({ x: selectionBox.x + selectionBox.w / 2, y: selectionBox.y + selectionBox.h / 2 }, degrees))

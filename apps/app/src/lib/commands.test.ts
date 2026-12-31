@@ -61,3 +61,37 @@ describe('runCommand', () => {
     expect(runCommand(doc, ['a', 'b'], { kind: 'combine', op: 'unite' })).toHaveProperty('error')
   })
 })
+
+describe('the Shape builder’s merge', () => {
+  it('unites in the first shape’s color, painted where the backmost one was', async () => {
+    const inert: unknown = new Proxy(function () {}, {
+      get: (_t, k) => (k === Symbol.toPrimitive ? () => 1 : k === 'canvas' ? undefined : inert),
+      apply: () => inert,
+    })
+    HTMLCanvasElement.prototype.getContext = (() => inert) as unknown as HTMLCanvasElement['getContext']
+    const m = await import('paper/dist/paper-core')
+    const paper = ((m as unknown as { default?: unknown }).default ?? m) as NonNullable<Parameters<typeof runCommand>[3]>['paper']
+    // face, nose, eye: the eye sits on the face, the nose between them in paint order.
+    const face: Doc = {
+      width: 100,
+      height: 100,
+      paths: [
+        { id: 'face', d: square(0, 0, 60), fill: '#eecc99' },
+        { id: 'nose', d: square(25, 25, 10), fill: '#cc6644' },
+        { id: 'eye', d: square(5, 5, 10), fill: '#111111' },
+      ],
+    }
+    const r = runCommand(face, ['eye', 'face'], { kind: 'merge', keep: 'face' }, { paper })
+    if (!('doc' in r)) throw new Error(r.error)
+    expect(r.doc.paths.map((p) => [p.id, p.fill])).toEqual([
+      ['face', '#eecc99'],
+      ['nose', '#cc6644'],
+    ])
+    expect(r.selected).toEqual(['face'])
+    const eye = runCommand(face, ['eye', 'face'], { kind: 'merge', keep: 'eye' }, { paper })
+    expect('doc' in eye && eye.doc.paths.map((p) => [p.id, p.fill])).toEqual([
+      ['eye', '#111111'],
+      ['nose', '#cc6644'],
+    ])
+  })
+})

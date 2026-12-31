@@ -10,7 +10,6 @@ import { ToolBar } from '../ToolBar'
 import { convert } from '../../lib/exportSize'
 import { BusyLabel, BusyPill } from '../Tracing'
 import { CanvasFloats } from './CanvasFloats'
-import { SelectionMenu } from '../SelectionMenu'
 import { showsCut, showsEngraving, showsMaterial } from '../../make/cards'
 import type { Workspace } from '../../state/useWorkspace'
 
@@ -19,6 +18,8 @@ const CleanCanvas = onDemand(() => import('../CleanUp').then((m) => m.CleanCanva
 // The Engrave card's view of the photo on its material, loaded with the card.
 const EngraveStage = onDemand(() => import('../make/EngraveStage').then((m) => m.EngraveStage))
 const CutStage = onDemand(() => import('../make/CutStage').then((m) => m.CutStage))
+// The right-click menu, loaded the first time it opens.
+const SelectionMenu = onDemand(() => import('../SelectionMenu').then((m) => m.SelectionMenu))
 
 export function Stage(w: Workspace & { source: Source }) {
   const {
@@ -124,6 +125,8 @@ export function Stage(w: Workspace & { source: Source }) {
     breakable,
     groupSelection,
     ungroupSelection,
+    buildShapes,
+    buildRemoves,
   } = w
   /** A right-click on the canvas in Edit, with Select or Node select: the menu, on the shape there (selected first) or the selection. */
   const onMenu = (at: { x: number; y: number }, id: string | null) => {
@@ -196,6 +199,8 @@ export function Stage(w: Workspace & { source: Source }) {
         selectedIds={commandPreview?.selected ?? selectedIds}
         selectedNodes={selectedNodes}
         onMenu={onMenu}
+        onBuild={(ids, remove) => void buildShapes(ids, remove)}
+        buildRemoves={buildRemoves}
         axis={axis}
         onSelect={select}
         onSelectNodes={selectNodes}

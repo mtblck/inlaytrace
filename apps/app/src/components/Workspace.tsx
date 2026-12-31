@@ -33,7 +33,7 @@ const arrow = (solid: boolean) => (
 )
 
 /** Edit mode's tools by name: the rail's buttons and the panel's heading. */
-export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Node select', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', shape: 'Shape', erase: 'Eraser', knife: 'Knife' }
+export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Node select', builder: 'Shape builder', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', shape: 'Shape', erase: 'Eraser', knife: 'Knife' }
 
 /** Edit mode's tools, as the rail shows them. */
 /** `lines`: how many of the drawing's paths are lines (strokes); `lineTrace`: the trace is mostly lines. */
@@ -41,6 +41,15 @@ export const EDIT_TOOLS = (lines: number, lineTrace = lines > 0): RailTool<Tool>
   // Select and Node select are a pair, as in Illustrator: the solid arrow moves whole shapes, the hollow one their nodes.
   { id: 'select', label: TOOL_LABEL.select, key: 'V', icon: arrow(true) },
   { id: 'nodes', label: TOOL_LABEL.nodes, key: 'A', icon: arrow(false), groupEnd: true },
+  {
+    id: 'builder',
+    label: TOOL_LABEL.builder,
+    // The symbol on every system: the rail's key column is too narrow for “Shift”.
+    key: '⇧M',
+    // Two overlapping circles with a plus where they meet.
+    icon: icon('M7 12.5a4.5 4.5 0 110-9 4.5 4.5 0 010 9zM11 14.5a4.5 4.5 0 110-9 4.5 4.5 0 010 9zM9 8v2M8 9h2'),
+    ...(lineTrace ? { disabled: 'The Shape builder merges filled shapes, and this trace has lines' } : {}),
+  },
   {
     id: 'mirror',
     label: TOOL_LABEL.mirror,

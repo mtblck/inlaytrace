@@ -15,7 +15,10 @@ import { GradientLayer } from './canvas/GradientLayer'
 import { NodeLayer, NODE_PX } from './canvas/NodeLayer'
 import { useCanvasDrag } from './canvas/useCanvasDrag'
 import { BoxLayer } from './canvas/BoxLayer'
+import { onDemand } from './onDemand'
 export type { Overlays, SelectMode, ShownPath, Tool, ViewMode } from './canvas/types'
+// The Shape builder's layer, loaded when the tool is first picked.
+const BuilderLayer = onDemand(() => import('./canvas/BuilderLayer').then((m) => m.BuilderLayer))
 
 /** A fingertip's reach around a node or handle: about 40 px across, near the 44 px touch-target guideline. */
 const TOUCH_HIT_PX = 20
@@ -103,7 +106,7 @@ export function Canvas(props: Props) {
   const touchDrags = useRef<(at: EventTarget | null) => boolean>(() => false)
   touchDrags.current = (at) => {
     if (!(at instanceof Element)) return false
-    if ((tool === 'pen' || tool === 'shape' || tool === 'erase' || tool === 'knife') && props.draw && !props.picking) return true
+    if ((tool === 'pen' || tool === 'shape' || tool === 'erase' || tool === 'knife' || tool === 'builder') && props.draw && !props.picking) return true
     if (props.picking || tool === 'fill') return false
     if (tool === 'gradient') return true
     if (at.closest('[role="slider"], [data-overlay="axis"]')) return true
@@ -293,6 +296,7 @@ export function Canvas(props: Props) {
               {tool === 'mirror' && props.axis && <AxisOverlay axis={props.axis} width={width} height={height} unit={unit} onGrab={(e) => startDrag(e, { kind: 'axis' })} />}
 
               {aiming && <AimLayer picking={!!props.picking} width={width} height={height} unit={unit} toSvg={toSvg} onPick={props.onPick} onFill={props.onFill} />}
+              {tool === 'builder' && !props.picking && props.onBuild && <BuilderLayer width={width} height={height} paths={paths} toSvg={toSvg} onBuild={props.onBuild} removes={props.buildRemoves} />}
               {(tool === 'pen' || tool === 'shape' || tool === 'erase' || tool === 'knife') && !props.picking && props.draw && (
                 <DrawLayer tool={tool} width={width} height={height} unit={unit} toSvg={toSvg} {...props.draw} />
               )}

@@ -10,9 +10,7 @@ import type PaperNS from 'paper/dist/paper-core'
 import { booleanOp, type BooleanOp, type BooleanResult } from './boolean'
 import { breakApart } from './apart'
 import { arrange, type Arrange, type Doc } from './doc'
-import { parsePath, serializePath } from './pathdata'
-import { simplifySubpaths } from './nodeops'
-import { simplifyShared } from './shared'
+import { simplifyDoc } from './simplify'
 import { tidyPath, type TidyKind } from './tidy'
 
 export type Command =
@@ -22,6 +20,8 @@ export type Command =
   | { kind: 'simplify'; tolerance: number }
   | { kind: 'arrange'; how: Arrange }
   | { kind: 'delete' }
+  /** The Shape builder's merge: Unite, in `keep`'s color and style, painted where the back one was. */
+  | { kind: 'merge'; keep: string }
 
 export type CommandResult = BooleanResult
 
@@ -29,10 +29,7 @@ export type CommandResult = BooleanResult
 export type CommandContext = { paper?: typeof PaperNS | null; shareEdges?: boolean; locked?: ReadonlySet<string> }
 
 /** Whether the command needs paper.js (loaded on first use). */
-export const needsPaper = (c: Command) => c.kind === 'combine'
-
-/** A stable name for a command, to tell one hover from the next. */
-export const commandKey = (c: Command) => JSON.stringify(c)
+export const needsPaper = (c: Command) => c.kind === 'combine' || c.kind === 'merge'
 
 export function runCommand(doc: Doc, ids: string[], c: Command, ctx: CommandContext = {}): CommandResult {
   const chosen = new Set(ids)
@@ -58,12 +55,25 @@ export function runCommand(doc: Doc, ids: string[], c: Command, ctx: CommandCont
       return { doc: { ...doc, paths }, selected: ids }
     }
     case 'simplify': {
-      // Edge by edge (#212), so a neighbour's side of a re-fitted edge changes with it and no gap opens.
-      if (ctx.shareEdges !== false) return { doc: simplifyShared(doc, ids, c.tolerance, ctx.locked ?? new Set()), selected: ids }
-      return { doc: { ...doc, paths: doc.paths.map((p) => (chosen.has(p.id) ? { ...p, d: serializePath(simplifySubpaths(parsePath(p.d), c.tolerance)) } : p)) }, selected: ids }
+      return { doc: simplifyDoc(doc, ids, c.tolerance, ctx.shareEdges !== false, ctx.locked), selected: ids }
     }
     case 'arrange':
       return { doc: arrange(doc, ids, c.how), selected: ids }
+    case 'merge': {
+      if (!ctx.paper) return { error: 'Still loading: try again in a moment.' }
+      const r = booleanOp(ctx.paper, doc, ids, 'unite')
+      if ('error' in r) return r
+      const keep = doc.paths.find((p) => p.id === c.keep && chosen.has(p.id))
+      const merged = r.doc.paths.find((p) => p.id === r.selected[0])
+      if (!keep || !merged) return r
+      // Painted where the backmost merged shape was, so nothing unmerged that sat above one of them ends up under the merge.
+      const back = doc.paths.findIndex((p) => chosen.has(p.id))
+      const rest = r.doc.paths.filter((p) => p !== merged)
+      const at = rest.findIndex((p) => doc.paths.indexOf(p) > back)
+      const out = { ...keep, d: merged.d }
+      rest.splice(at < 0 ? rest.length : at, 0, out)
+      return { doc: { ...r.doc, paths: rest }, selected: [out.id] }
+    }
     case 'delete':
       return { doc: { ...doc, paths: doc.paths.filter((p) => !chosen.has(p.id)) }, selected: [] }
   }
