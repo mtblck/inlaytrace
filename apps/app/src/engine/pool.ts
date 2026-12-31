@@ -11,7 +11,7 @@
  */
 import { TraceClient } from './client'
 import type { Settings } from './presets'
-import { walkSize, type Candidate, type Measured, type SizeSearch } from './targetSize'
+import type { Candidate, Measured, SizeSearch } from './targetSize'
 
 /**
  * At most this many workers, and the page needs a core too. Each holds an image (16 MB at 2048 × 2048, up to 41 MB at
@@ -68,6 +68,8 @@ export class TracePool {
     const generation = this.generation
     const stopped = () => generation !== this.generation
     let failed = null as string | null
+    // The search loads when a size is asked for, not with the page.
+    const { walkSize } = await import('./targetSize')
     const result = await walkSize(
       settings,
       target,

@@ -13,9 +13,10 @@ import { EngraveSection } from './EngraveSection'
 import { ShadeSection } from './ShadeSection'
 import { TumblerSection } from './TumblerSection'
 import { LaserSection } from './LaserSection'
+import { PrintSection } from './PrintSection'
 import type { Workspace } from '../../state/useWorkspace'
 
-const PANELS = new Set(['sticker', 'laser', 'engrave', 'shading', 'tumbler'])
+const PANELS = new Set(['sticker', 'laser', 'engrave', 'shading', 'tumbler', 'print3d'])
 /** The card whose row was last opened, for the page's life. */
 let lastCard: string | null = null
 
@@ -75,6 +76,7 @@ export function MakeStep(w: Workspace) {
       {card.id === 'engrave' && <EngraveSection {...w} />}
       {card.id === 'shading' && <ShadeSection {...w} />}
       {card.id === 'tumbler' && doc && <TumblerSection {...w} doc={doc} />}
+      {card.id === 'print3d' && doc && <PrintSection {...w} doc={doc} />}
     </>
   )
 }

@@ -3,7 +3,7 @@
  * settings over the look, labels the header's Download and picks its file, and
  * can draw a preview on the canvas. The settings come from the site's use-case
  * pages (lib/uses.ts), so `?guide=laser` and the Laser cut card tidy and tile
- * the same way (the link also picks a flat look; a card keeps the look picked). A card that adds a feature of its own (Engrave, a tumbler wrap) adds an
+ * the same way (the link also picks a flat look; a card keeps the look picked). A card that adds a feature of its own (Engrave, a tumbler wrap, a 3D print) adds an
  * entry here, with its own options panel in components/make/.
  */
 import type { PresetId, Settings } from '../engine/presets'
@@ -14,7 +14,7 @@ import type { MakeFiles } from '../state/useMakeJobs'
 
 type Exports = ReturnType<typeof useExports> & MakeFiles
 
-export type MakeCardId = 'print' | 'sticker' | 'cricut' | 'laser' | 'plotter' | 'screen-print' | 'engrave' | 'shading' | 'tumbler'
+export type MakeCardId = 'print' | 'sticker' | 'cricut' | 'laser' | 'plotter' | 'screen-print' | 'engrave' | 'shading' | 'tumbler' | 'print3d'
 
 export type MakeCard = {
   id: MakeCardId
@@ -72,6 +72,14 @@ export const MAKE_CARDS: MakeCard[] = [
     label: 'Tumbler wrap',
     blurb: 'The drawing laid flat for a cup, bent to the cup’s taper so it stands straight once wrapped, with the wrap’s outline to cut along.',
     download: { label: 'Download wrap SVG', run: (x) => x.wrap() },
+  },
+  {
+    id: 'print3d',
+    label: '3D print',
+    blurb: 'The drawing as a solid to print: each color raised to its own height on a plate, a cookie cutter around its outline, or a keychain, as a 3MF or STL.',
+    // Flat colors with specks tidied away, as for Cricut: a speck would print as a pin, and a gradient has no height.
+    settings: job('cricut').settings,
+    download: { label: 'Download 3D file', run: (x) => x.model() },
   },
 ]
 

@@ -20,7 +20,7 @@ its dock ([On a phone](on-a-phone.md)).
   opened SVG it lists what was kept, and can trace it as an image instead.
 - **Make** is what the drawing is for, as a card: **Print or web**,
   **Sticker**, **Cricut and Silhouette**, **Laser cut**, **Pen plotter**,
-  **Screen print**, **Engrave a photo**, **Plotter shading** and **Tumbler wrap**. The card sets up
+  **Screen print**, **Engrave a photo**, **Plotter shading**, **Tumbler wrap** and **3D print**. The card sets up
   the drawing for the job (Laser cut tidies specks and cuts every shape out;
   Pen plotter traces it as Centerline), names what the header's Download
   saves, and for a laser or plotter shows the lines on the canvas. Sticker
@@ -55,7 +55,25 @@ its dock ([On a phone](on-a-phone.md)).
     circumference wide; a tapered one gives an arc-shaped band, with the art
     bent so it stands straight once wrapped. The SVG has the art and the
     band's outline as a red hairline to cut along, and leaves out the
-    background unless asked. Gradients come out flat. **Other file types and sizes** opens Export. Before a trace opens,
+    background unless asked. Gradients come out flat.
+  - **3D print** stands the drawing up as a solid, in mm, as a 3MF (each
+    color its own part, for a multicolor printer or a color change by height)
+    or an STL. A **Layered relief** is a plate with each color on it at its own
+    height, ranked by how dark it is (or how light), so the picture shows in one
+    filament too; steps are at least 0.2 mm, a layer, so with more colors than
+    that allows, colors close in tone share a height. **Leave out the
+    background** makes the plate follow the art. A **Cookie cutter** is a
+    1.2 mm wall around the art's outline and around any holes in it, with a 4 mm
+    flange at the bottom, to print flange down; it is mirrored, so the cookie
+    comes out the right way around when the cutter is turned over to cut. A
+    **Keychain** is the art raised on a plate that reaches 2 mm past its
+    outline, with a ring at the top; art in separate pieces gets one plate that
+    joins them, or a note when they are too far apart. The card tidies specks
+    and turns gradients off, as Cricut does. Pieces under about half a
+    millimeter across are left out, since a nozzle can't print them; a cutter's
+    and a keychain's outline also leave out pieces and fill holes under about
+    2 mm across. The panel shows the model from the front and above.
+  **Other file types and sizes** opens Export. Before a trace opens,
   the panel has the sticker row and the Export row instead.
 
 Each step's panel says which step it is, and ends with the way back and

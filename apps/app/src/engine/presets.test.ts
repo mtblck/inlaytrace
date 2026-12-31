@@ -8,7 +8,7 @@ import { runTrace } from './run'
 import { PRESETS, canOwnColors, gradientsOn, ownPaletteOf, settingsFor, smoothingOn, toTraceOptions, type TraceOptions, finerFor } from './presets'
 import { parseTrace } from '../lib/svg'
 import { inksOf } from '../lib/doc'
-import { checkSettings } from '../lib/session'
+import { checkSettings } from '../lib/sessionCheck'
 import { peakPalette, type ImageLike, type TraceOptions as PackageOptions } from 'inlaytrace'
 
 /** A 96×64 test card: background, a red disc, a blue bar, a dark outline, and noise. */

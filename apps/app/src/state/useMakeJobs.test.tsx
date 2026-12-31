@@ -53,6 +53,20 @@ describe('Make jobs', () => {
     expect(jobs.errorFor('tumbler')).toBeNull()
   })
 
+  it('saves the 3D print, says what is wrong only for that card, and drops it when the options change', async () => {
+    await act(() => root.render(<Harness source={null} />))
+    await act(() => jobs.files.model())
+    expect(save).toHaveBeenCalledWith(expect.any(Blob), 'logo-relief.3mf')
+    await act(() => jobs.setPrint((o) => ({ ...o, width: 5 })))
+    await act(() => jobs.files.model())
+    expect(jobs.errorFor('print3d')).toMatch(/width from 10/)
+    expect(jobs.errorFor('tumbler')).toBeNull()
+    expect(jobs.making).toBeNull()
+    await act(() => jobs.setPrint((o) => ({ ...o, width: 50 })))
+    expect(jobs.errorFor('print3d')).toBeNull()
+    expect(save).toHaveBeenCalledTimes(1)
+  })
+
   it('makes one file at a time: a second click while one is made does nothing', async () => {
     await act(() => root.render(<Harness source={photo} />))
     let first: Promise<void> = Promise.resolve()
