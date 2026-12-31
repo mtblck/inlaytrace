@@ -7,7 +7,8 @@ import { alongParts, roughBox, type AlongGradient } from './alongGradient'
 import { fmt } from './exportSize'
 import type { PlainGradient } from './svg'
 
-const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+/** A hex color as 0–1 RGB, as PDF and PostScript take it. */
+export const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
 
 /**
  * A gradient as a shading dictionary, in the syntax PDF and PostScript share:

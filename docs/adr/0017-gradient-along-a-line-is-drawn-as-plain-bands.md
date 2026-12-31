@@ -24,7 +24,7 @@ everywhere but runs to hundreds of kilobytes per shape.
 We keep the drawn line in the document (`{ type: 'along', points, stops }`,
 app-only, never in the `inlaytrace` package) and draw it everywhere from the
 same parts (`apps/app/src/lib/alongGradient.ts`): the line sampled every few
-pixels (8 to 120 samples), each sample's Voronoi cell within the shape's box
+pixels (9 to 121 samples), each sample's Voronoi cell within the shape's box
 as one band, filled with an ordinary linear gradient along the line there, all
 clipped to the shape over its average color. SVG writes them as a `<g>` with a
 `clip-path` and `data-inlay-along` / `data-inlay-stops`, which Inlay reads back

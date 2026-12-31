@@ -238,7 +238,7 @@ step.
 Select a filled shape with the **Gradient** tool, then drag across it: the
 gradient runs from where you press to where you let go. Its line stays on the
 drawing with a handle at each end (hollow at the start, solid at the end) to
-adjust. The tool's row in the panel has:
+adjust (Along has no handles: draw the line again). The tool's row in the panel has:
 
 - **Linear**, **Radial** or **Along**, and **Reverse**. Along makes the
   colors follow a line you draw (see below).
@@ -262,11 +262,15 @@ With **Along** picked, a drag across the shape draws a line, curving as you
 draw it, and the stops run along that line from where you started to where you
 let go. Each point of the shape takes the color of the line where the line is
 nearest, and past the line's ends its end colors carry on. Draw again to
-replace the line; switching to Linear or Radial keeps its two ends.
+replace the line; switching to Linear or Radial keeps its two ends (and
+switching back gives a straight line between them). An opened SVG keeps this
+gradient on up to 200 shapes; past that, a shape is drawn in its average
+color, and the Look step says so.
 
 SVG has no gradient like this, so the export draws it with parts every program
-reads: the shape as a clipping path, and under it a few dozen short bands
-along the line, each filled with an ordinary linear gradient. Illustrator,
+reads: the shape as a clipping path, and under it short bands along the line
+(one every few pixels, up to about 120), each filled with an ordinary linear
+gradient. Illustrator,
 Inkscape, browsers and PDF viewers show it as Inlay does, and opening the SVG
 in Inlay again gives back the one shape with its line. PDF and EPS draw the
 same bands as shadings. Where the line doubles back on itself (an S drawn

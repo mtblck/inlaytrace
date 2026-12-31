@@ -26,12 +26,13 @@
  * is left out, so a click still picks one shape.
  */
 import { mapPoints, parsePath, serializePath } from './pathdata'
-import { cleanName, multiply, nameOfSvgId, parseTransform, type Matrix } from './doc'
+import { cleanName, multiply, parseTransform, type Matrix } from './doc'
+import { nameOfSvgId } from './svgIds'
 import { areasOf } from './apart'
-import { applyMatrix, arcsToCubics, boxOf, num, shapePath, toNonzero, toSubpaths } from './svgShapes'
+import { applyMatrix, arcsToCubics, boxOf, normalizeHexSafe, num, shapePath, toNonzero, toSubpaths } from './svgShapes'
 
 export { arcsToCubics }
-import { checkGradient, meanOf, moveGradient, normalizeHex, type Gradient, type Trace, type TracedPath } from './svg'
+import { checkGradient, meanOf, moveGradient, type Gradient, type Trace, type TracedPath } from './svg'
 import { ownAlong } from './alongMarkup'
 
 /**
@@ -92,7 +93,8 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
   const inherit: Paint = { fill: '#000000', stroke: 'none', strokeWidth: '1', fillRule: 'nonzero', display: 'inline', visibility: 'visible' }
 
   /** `along`: a gradient along a line, from the Inlay group this shape is the first of, with that group's name. */
-  const walk = (el: Element, m: Matrix, parent: Paint, group?: string, along?: { gradient: Gradient; name?: string }) => {
+  let alongs = 0
+  const walk = (el: Element, m: Matrix, parent: Paint, group?: string, along?: { gradient?: Gradient; name?: string }) => {
     const name = el.localName
     if (SILENT.has(name)) return
     const paint = paintOf(el, parent)
@@ -107,8 +109,7 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
     }
     // Inlay's own gradient along a line (alongMarkup.ts): the shape is the group's first path, the rest only draw the gradient.
     const own = name === 'g' ? ownAlong(el) : null
-    if (own) return walk(own.shape, mat, paint, group, { gradient: moveGradient(own.gradient, mat), name: nameOf(el) })
-    if (el.getAttribute('clip-path') || el.getAttribute('mask')) note('clip path or mask (drawn unclipped)')
+    if (!own && (el.getAttribute('clip-path') || el.getAttribute('mask'))) note('clip path or mask (drawn unclipped)')
     if (el.getAttribute('filter')) note('filter (left out)')
     const st = styleOf(el)
     for (const prop of ['opacity', 'fill-opacity', 'stroke-opacity'])
@@ -116,6 +117,14 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
         note('transparency (drawn opaque)')
         break
       }
+    if (own) {
+      // Each one is a hundred-odd bands to draw: past MAX_ALONG, a shape keeps only its average color.
+      const kept = ++alongs <= MAX_ALONG
+      if (!kept) note('gradient along a line (drawn in its average color)')
+      // The line is in the path's own space, as its outline is.
+      const at = multiply(mat, parseTransform(own.shape.getAttribute('transform') ?? '') ?? IDENTITY)
+      return walk(own.shape, mat, paint, group, { ...(kept ? { gradient: moveGradient(own.gradient, at) } : {}), name: nameOf(el) })
+    }
     if (CONTAINERS.has(name)) {
       let inside = group
       if (name === 'g') {
@@ -136,7 +145,7 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
     let subs = toSubpaths(d)
     if (!subs.length) return
     // A gradient fill, placed by the shape's own box (before its transforms) or the drawing.
-    const shade = along ? { fill: colourOf(paint.fill, ids, note) ?? meanOf(along.gradient), gradient: along.gradient } : name === 'line' ? null : gradientOf(paint.fill, ids, { box: () => boxOf(subs), mat, width, height }, note)
+    const shade = along?.gradient ? { fill: colourOf(paint.fill, ids, note) ?? meanOf(along.gradient), gradient: along.gradient } : name === 'line' ? null : gradientOf(paint.fill, ids, { box: () => boxOf(subs), mat, width, height }, note)
     subs = mapPoints(subs, (p) => applyMatrix(mat, p))
     const fill = shade ? shade.fill : colourOf(paint.fill, ids, note)
     const gradient = shade?.gradient
@@ -347,6 +356,8 @@ function firstStop(el: Element, ids: Map<string, Element>, depth = 0): string | 
 const GRADIENTS = new Set(['linearGradient', 'radialGradient'])
 const XLINK = 'http://www.w3.org/1999/xlink'
 const MAX_STOPS = 16
+/** The most shapes with a gradient along a line an opened file keeps it on. */
+const MAX_ALONG = 200
 
 type Placement = { box: () => Box | null; mat: Matrix; width: number; height: number }
 
@@ -467,38 +478,3 @@ function bakeMatrix(g: Gradient): Gradient {
 }
 
 type Box = { x: number; y: number; w: number; h: number }
-
-
-// ---- Geometry ----------------------------------------------------------------------
-
-function normalizeHexSafe(value: string): string | null {
-  const v = value.trim().toLowerCase()
-  const hex = normalizeHex(v)
-  if (hex) return hex
-  if (NAMES[v]) return NAMES[v]
-  const rgb = /^rgba?\(\s*([\d.]+%?)[\s,]+([\d.]+%?)[\s,]+([\d.]+%?)/.exec(v)
-  if (rgb) {
-    const ch = (c: string) => Math.max(0, Math.min(255, Math.round(c.endsWith('%') ? (parseFloat(c) * 255) / 100 : parseFloat(c))))
-    return '#' + [rgb[1], rgb[2], rgb[3]].map((c) => ch(c).toString(16).padStart(2, '0')).join('')
-  }
-  // Other names and functions (hsl(), rebeccapurple): a canvas knows them all.
-  try {
-    const ctx = new OffscreenCanvas(1, 1).getContext('2d')
-    if (ctx) {
-      ctx.fillStyle = '#010203'
-      ctx.fillStyle = v
-      if (ctx.fillStyle !== '#010203' || v === '#010203') return normalizeHex(String(ctx.fillStyle))
-    }
-  } catch {
-    // No canvas here (tests): unknown colours are left out below.
-  }
-  return null
-}
-
-/** The CSS colour names an SVG is likely to use; anything else is resolved by a canvas if there is one. */
-const NAMES: Record<string, string> = {
-  black: '#000000', white: '#ffffff', red: '#ff0000', green: '#008000', blue: '#0000ff', yellow: '#ffff00', orange: '#ffa500',
-  purple: '#800080', gray: '#808080', grey: '#808080', silver: '#c0c0c0', maroon: '#800000', navy: '#000080', teal: '#008080',
-  olive: '#808000', lime: '#00ff00', aqua: '#00ffff', cyan: '#00ffff', fuchsia: '#ff00ff', magenta: '#ff00ff', brown: '#a52a2a',
-  pink: '#ffc0cb', gold: '#ffd700', currentcolor: '#000000',
-}

@@ -11,7 +11,7 @@ import { zlibSync, strToU8 } from 'fflate'
 import { fmt, toPt, type ExportSize } from './exportSize'
 import { parsePath } from './pathdata'
 import type { Gradient } from './svg'
-import { alongOps, shadingOf } from './shading'
+import { alongOps, rgb, shadingOf } from './shading'
 
 export { shadingOf } from './shading'
 
@@ -42,8 +42,6 @@ const cmykOf = (c: number[]) => {
 }
 /** The DXF layer of a sticker's backing, apart from the art's colours so a cutter can pick its outline alone. */
 const BACKING_LAYER = 'BACKING'
-
-const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
 
 /**
  * Path operators shared by PDF and PostScript (they name them differently).

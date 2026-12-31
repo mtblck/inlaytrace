@@ -347,6 +347,9 @@ import { url } from './args.mjs'
   const fields = ap.locator('[data-gradient-fields]')
   await openRow(ap, 'tool')
   await fields.locator('[data-gradient-add]').click()
+  // Linear, with its angle box: the style row keeps Reverse in the panel.
+  const fits = await fields.locator('[data-gradient-style-row]').evaluate((el) => el.scrollWidth <= el.clientWidth)
+  check(fits, 'the style row, with three styles, the angle and Reverse, fits the panel')
   await fields.getByRole('radio', { name: 'Along', exact: true }).click()
   check((await ap.locator('[data-gradient-line="along"]').count()) === 1 && (await ap.locator('[data-gradient-handle]').count()) === 0, 'Along shows the line it follows, with no end handles')
   // An arc from the card's lower left, over the top, to its lower right.

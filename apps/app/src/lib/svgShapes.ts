@@ -5,6 +5,7 @@
  */
 import { parsePath, type Pt, type Subpath } from './pathdata'
 import type { Matrix } from './doc'
+import { normalizeHex } from './svg'
 
 export const num = (el: Element, name: string) => {
   const v = Number.parseFloat(el.getAttribute(name) ?? '0')
@@ -272,8 +273,40 @@ export const reverseSub = (s: Subpath): Subpath => ({ closed: s.closed, nodes: [
 
 // ---- Colours -----------------------------------------------------------------------
 
-
 /** Any CSS colour as #rrggbb, or null. */
+export function normalizeHexSafe(value: string): string | null {
+  const v = value.trim().toLowerCase()
+  const hex = normalizeHex(v)
+  if (hex) return hex
+  if (NAMES[v]) return NAMES[v]
+  const rgb = /^rgba?\(\s*([\d.]+%?)[\s,]+([\d.]+%?)[\s,]+([\d.]+%?)/.exec(v)
+  if (rgb) {
+    const ch = (c: string) => Math.max(0, Math.min(255, Math.round(c.endsWith('%') ? (parseFloat(c) * 255) / 100 : parseFloat(c))))
+    return '#' + [rgb[1], rgb[2], rgb[3]].map((c) => ch(c).toString(16).padStart(2, '0')).join('')
+  }
+  // Other names and functions (hsl(), rebeccapurple): a canvas knows them all.
+  try {
+    const ctx = new OffscreenCanvas(1, 1).getContext('2d')
+    if (ctx) {
+      ctx.fillStyle = '#010203'
+      ctx.fillStyle = v
+      if (ctx.fillStyle !== '#010203' || v === '#010203') return normalizeHex(String(ctx.fillStyle))
+    }
+  } catch {
+    // No canvas here (tests): unknown colours are left out below.
+  }
+  return null
+}
+
+/** The CSS colour names an SVG is likely to use; anything else is resolved by a canvas if there is one. */
+const NAMES: Record<string, string> = {
+  black: '#000000', white: '#ffffff', red: '#ff0000', green: '#008000', blue: '#0000ff', yellow: '#ffff00', orange: '#ffa500',
+  purple: '#800080', gray: '#808080', grey: '#808080', silver: '#c0c0c0', maroon: '#800000', navy: '#000080', teal: '#008080',
+  olive: '#808000', lime: '#00ff00', aqua: '#00ffff', cyan: '#00ffff', fuchsia: '#ff00ff', magenta: '#ff00ff', brown: '#a52a2a',
+  pink: '#ffc0cb', gold: '#ffd700', currentcolor: '#000000',
+}
+
+// ---- Bounds ------------------------------------------------------------------------
 
 /** The exact box around subpaths' outlines (curves at their extremes, not their handles). */
 export function boxOf(subs: Subpath[]): { x: number; y: number; w: number; h: number } | null {

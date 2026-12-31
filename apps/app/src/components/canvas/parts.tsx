@@ -44,7 +44,7 @@ export const VectorPath = memo(function VectorPath({ id, d, fill, stroke, gradie
     </>
   )
 })
-/** A shape filled along a line: the same parts as the export draws (doc.ts alongMarkup), so the two look alike. */
+/** A shape filled along a line: the same parts as the export draws (alongMarkup.ts), so the two look alike. */
 function AlongPath({ id, d, fill, gradient, opacity }: { id: string; d: string; fill: string; gradient: AlongGradient; opacity?: number }) {
   const parts = useMemo(() => {
     const box = roughBox(d)

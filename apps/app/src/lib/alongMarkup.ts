@@ -4,7 +4,7 @@
  * gradient, so every program that reads SVG draws it as
  * Inlay does.
  */
-import { alongParts, pointsAttr, readAlong, roughBox, stopsAttr, type AlongGradient } from './alongGradient'
+import { alongParts, roughBox, type AlongGradient } from './alongGradient'
 import { checkGradient, gradientMarkup, type Gradient } from './svg'
 
 /** The id of a shape's clip. */
@@ -20,7 +20,8 @@ export function alongMarkup(id: string, d: string, g: AlongGradient) {
   const box = roughBox(d)
   if (!box) return null
   const { bands } = alongParts(g, box)
-  const band = (k: number) => `gr-${id}-${k}`
+  // A dot, which a name never becomes as an id (svgIdOf), so no named shape can take a band's id.
+  const band = (k: number) => `gr-${id}.${k}`
   const defs = [
     `<clipPath id="${clipId(id)}"><path d="${d}"/></clipPath>`,
     ...bands.map((b, k) => gradientMarkup({ type: 'linear', x1: b.x1, y1: b.y1, x2: b.x2, y2: b.y2, stops: [{ offset: 0, color: b.from }, { offset: 1, color: b.to }] }, band(k))),
@@ -41,4 +42,18 @@ export function ownAlong(el: Element): { shape: Element; gradient: Gradient } | 
   const shape = el.firstElementChild
   const gradient = read && shape?.localName === 'path' ? checkGradient({ type: 'along', ...read }) : null
   return shape && gradient ? { shape, gradient } : null
+}
+
+const round = (v: number) => Math.round(v * 100) / 100
+/** The line's points as one attribute value ("x,y x,y …"), and back: how an exported SVG keeps the line for Inlay to open again. */
+const pointsAttr = (g: AlongGradient) => g.points.map(([x, y]) => `${round(x)},${round(y)}`).join(' ')
+const stopsAttr = (g: AlongGradient) => g.stops.map((s) => `${Math.round(s.offset * 1000) / 1000} ${s.color}`).join(',')
+function readAlong(points: string | null, stops: string | null): { points: [number, number][]; stops: { offset: number; color: string }[] } | null {
+  if (!points || !stops || points.length > 20000 || stops.length > 2000) return null
+  const pts = points.trim().split(/\s+/).map((p) => p.split(',').map(Number))
+  const st = stops.split(',').map((s) => {
+    const [o, c] = s.trim().split(/\s+/)
+    return { offset: Number(o), color: c ?? '' }
+  })
+  return { points: pts as [number, number][], stops: st }
 }

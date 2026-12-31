@@ -9,7 +9,7 @@
  * skew or an uneven scale that is the nearest plain gradient, not the same one.)
  */
 import { checkGradient, normalizeHex, type Gradient } from './svg'
-import { endsOf, tidyLine } from './alongGradient'
+import { channels, endsOf, mix, stopColorAt, tidyLine } from './alongGradient'
 import type { Pt } from './pathdata'
 
 export const MAX_STOPS = 16
@@ -69,24 +69,8 @@ export const withType = (g: Gradient, type: Gradient['type']): Gradient => {
   return withLine(g, a, b, type)
 }
 
-const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
-const hexOf = (c: number[]) => `#${c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')}`
-const mix = (a: string, b: string, t: number) => {
-  const [x, y] = [channels(a), channels(b)]
-  return hexOf(x.map((v, i) => v + (y[i] - v) * t))
-}
-
-/** The color the gradient shows at an offset (0 to 1). */
-export function colorAt(g: Gradient, offset: number): string {
-  const s = g.stops
-  if (offset <= s[0].offset) return s[0].color
-  for (let i = 1; i < s.length; i++) {
-    if (offset > s[i].offset) continue
-    const span = s[i].offset - s[i - 1].offset
-    return span > 0 ? mix(s[i - 1].color, s[i].color, (offset - s[i - 1].offset) / span) : s[i].color
-  }
-  return s[s.length - 1].color
-}
+/** The color the gradient shows at an offset (0 to 1): the same as its bands and shadings paint. */
+export const colorAt = (g: Gradient, offset: number): string => stopColorAt(g.stops, offset)
 
 const withStops = (g: Gradient, stops: Gradient['stops']): Gradient => checkGradient({ ...g, stops }) ?? g
 

@@ -67,10 +67,10 @@ export function GradientFields(p: Props) {
   const paint = paintOf(g)
   return (
     <div className="space-y-3" data-gradient-fields="" onPointerUp={done} onKeyUp={done} onBlur={done}>
-      <div className="flex items-center gap-2 text-[12.5px]">
+      <div className="flex flex-wrap items-center gap-2 text-[12.5px]" data-gradient-style-row="">
         <span className="text-ink-muted">Style</span>
         <StyleSwitch g={g} onChange={p.onChange} keyOf={key} />
-        {g.type === 'linear' && (
+        {(g.type === 'linear' || (g.type === 'along' && g.points.length === 2)) && (
           <label className="flex shrink-0 items-center gap-1">
             <input
               type="number"

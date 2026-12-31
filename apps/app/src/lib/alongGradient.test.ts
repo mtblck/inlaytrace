@@ -65,6 +65,7 @@ describe('a gradient along a line', () => {
     expect(checkPoints([[0, 0], [10, 0]])).toEqual([[0, 0], [10, 0]])
     expect(checkPoints([[0, 0]])).toBeNull()
     expect(checkPoints([[0, 0], [0, 0]])).toBeNull()
+    expect(checkPoints([[0, 0], [0.1, 0]])).toBeNull()
     expect(checkPoints([[0, 0], [NaN, 1]])).toBeNull()
     expect(checkPoints('0,0 1,1')).toBeNull()
     expect(checkGradient({ type: 'along', points: [[0, 0], [5, 5]], stops, transform: [1, 0, 0, 1, 0, 0] })).toBeNull()
@@ -77,6 +78,8 @@ describe('a gradient along a line', () => {
     expect(tidy).toHaveLength(3)
     expect(tidy[1][0]).toBeGreaterThanOrEqual(99)
     expect(tidy[1][0]).toBeLessThanOrEqual(100)
+    // Drawn out and back over itself: the turn stays.
+    expect(tidyLine([{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 100, y: 0 }, { x: 75, y: 0.05 }, { x: 50, y: 0.1 }], 0.3)).toEqual([[0, 0], [100, 0], [50, 0.1]])
     const wiggle = Array.from({ length: 2000 }, (_, i) => ({ x: i, y: Math.sin(i) * 20 }))
     expect(tidyLine(wiggle, 0.01).length).toBeLessThanOrEqual(256)
   })
@@ -138,6 +141,30 @@ describe('exporting a gradient along a line', () => {
     expect(trace.paths).toHaveLength(1)
     expect(trace.paths[0]).toMatchObject({ d: 'M0 0L200 0L200 100L0 100Z', name: 'Sky', gradient: { type: 'along', stops } })
     expect(trace.paths[0].gradient).toMatchObject({ points: arc.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]) })
+  })
+
+  it('keeps the line under a moved group, and says when transparency is lost', () => {
+    const svg = buildSvg({ ...doc, paths: doc.paths.map((p) => ({ ...p, opacity: 0.5 })) }, NO_INKS).replace(/<g id="Sky"/, '<g transform="translate(10 0)"><g id="Sky"').replace('</svg>', '</g></svg>')
+    const { trace, notes } = importSvg(svg)
+    expect(notes).toEqual(['transparency (drawn opaque)'])
+    expect(trace.paths[0].gradient).toMatchObject({ type: 'along', points: expect.arrayContaining([[20, 50]]) })
+  })
+
+  it('keeps the gradient on at most 200 opened shapes, the rest in their average color', () => {
+    const group = buildSvg(doc, NO_INKS)
+    const one = /<g id="Sky"[^]*?<\/g>/.exec(group)![0]
+    const defs = /<defs>[^]*<\/defs>/.exec(group)![0]
+    const { trace, notes } = importSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">${defs}${one.repeat(201)}</svg>`)
+    expect(trace.paths.filter((p) => p.gradient).length).toBe(200)
+    expect(trace.paths).toHaveLength(201)
+    expect(notes).toEqual(['gradient along a line (drawn in its average color)'])
+  })
+
+  it('gives its bands ids no named shape can take', () => {
+    const svg = buildSvg(doc, NO_INKS)
+    const ids = [...svg.matchAll(/ id="([^"]+)"/g)].map((m) => m[1])
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids.some((id) => /^gr-.+\.\d+$/.test(id))).toBe(true)
   })
 
   it('draws it in PDF and EPS as shadings clipped to the shape', () => {
