@@ -9,7 +9,7 @@ import { runTrace } from '../engine/run'
 import { settingsFor, toTraceOptions, type Settings } from '../engine/presets'
 import { buildSvg, docFromTrace, inksOf, NO_INKS, recolorInk, ungroupPaths, groupPaths, visiblePaths } from './doc'
 import { checkEdits } from './sessionCheck'
-import { parseTrace } from './svg'
+import { parseTrace, type PlainGradient } from './svg'
 import { transformShape, translate } from './transform'
 import { buildEps, buildPdf, buildDxf, shadingOf } from './vectorExport'
 
@@ -170,7 +170,7 @@ describe('exports', () => {
 
   it('a shape squashed flat is drawn flat, not with a matrix PostScript cannot invert', () => {
     const sky = drawing.paths.find((p) => p.gradient)!
-    const flat = { ...drawing, paths: [{ ...sky, gradient: { ...sky.gradient!, transform: [0, 0, 0, 1, 0, 0] as [number, number, number, number, number, number] } }] }
+    const flat = { ...drawing, paths: [{ ...sky, gradient: { ...(sky.gradient as PlainGradient), transform: [0, 0, 0, 1, 0, 0] as [number, number, number, number, number, number] } }] }
     expect(buildEps(flat, size)).not.toContain('shfill')
   })
 

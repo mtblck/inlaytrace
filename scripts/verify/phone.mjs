@@ -19,9 +19,11 @@ import { url } from './args.mjs'
   await sg.goto(url)
   await sg.getByRole('button', { name: 'Try a sample' }).click()
   await sg.locator('[data-sample="sample-night-window"]').click()
-  // Only the look is checked here, so this waits for it, not for the 2× trace (slow on CI runners).
+  // Look shows once the first trace is in, and this sample's takes about 19 s on one sandbox core (the same before and
+  // after the Dec 31 merges). With all five parts at once a CI runner took over a minute, and so did the sandbox on two
+  // cores at 10684e8, so this waits up to three.
   const own = sg.locator('[data-section="look"] [data-look="illustration"][aria-checked="true"]')
-  await own.waitFor({ timeout: 60_000 })
+  await own.waitFor({ timeout: 180_000 })
   check(/best guess/.test((await own.getAttribute('aria-label')) ?? ''), 'the night window sample starts on Smooth colors, its best guess')
   await sg.close()
 }

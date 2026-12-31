@@ -18,12 +18,13 @@
  * never traces anything, and only a real browser with the real headers sees it.
  */
 import { spawn } from 'node:child_process'
+import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { only, url } from './verify/args.mjs'
 
 // ---- Side by side ---------------------------------------------------------
 // The checks come in parts that share nothing (each opens its own pages), and each part runs in a copy of this
-// script with its own browser, all at once: about a minute in all, where one after another took four. Each copy's
+// script with its own browser, several at once (one per core less one): a few minutes in all. Each copy's
 // output is printed whole, in this order. `--only editor,site` runs some of them; VERIFY_PART=<part> runs one
 // in this process.
 // `site` is the landing page and docs, plus three short app checks to even out the parts.
@@ -34,16 +35,24 @@ const PART = process.env.VERIFY_PART
 if (!PART) {
   console.log(`\n  verify ${url}\n`)
   const started = Date.now()
-  const results = await Promise.all(
-    (only ?? PARTS).map(async (part) => {
-      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), url], { env: { ...process.env, VERIFY_PART: part }, stdio: ['ignore', 'pipe', 'pipe'] })
-      let out = ''
-      child.stdout.on('data', (d) => (out += d))
-      child.stderr.on('data', (d) => (out += d))
-      const code = await new Promise((resolve) => child.on('exit', (c) => resolve(c ?? 1)).on('error', () => resolve(1)))
-      return { part, out, code }
+  // Each part's browser traces at full speed, so five at once on a 4-core CI runner starved every page and checks timed
+  // out at random (Dec 31: the same on 10684e8 with two cores). At most one part per core less one runs at a time.
+  const queue = [...(only ?? PARTS)]
+  const lanes = Math.max(1, Math.min(queue.length, availableParallelism() - 1))
+  const results = []
+  await Promise.all(
+    Array.from({ length: lanes }, async () => {
+      for (let part; (part = queue.shift()); ) {
+        const child = spawn(process.execPath, [fileURLToPath(import.meta.url), url], { env: { ...process.env, VERIFY_PART: part }, stdio: ['ignore', 'pipe', 'pipe'] })
+        let out = ''
+        child.stdout.on('data', (d) => (out += d))
+        child.stderr.on('data', (d) => (out += d))
+        const code = await new Promise((resolve) => child.on('exit', (c) => resolve(c ?? 1)).on('error', () => resolve(1)))
+        results.push({ part, out, code })
+      }
     }),
   )
+  results.sort((a, b) => PARTS.indexOf(a.part) - PARTS.indexOf(b.part))
   for (const { part, out } of results) console.log(`  ---- ${part}\n${out.trimEnd()}\n`)
   const failed = results.filter((r) => r.code !== 0).map((r) => r.part)
   console.log(failed.length ? `\n  Failed: ${failed.join(', ')}.\n` : `\n  All checks passed (${Math.round((Date.now() - started) / 1000)} s).\n`)

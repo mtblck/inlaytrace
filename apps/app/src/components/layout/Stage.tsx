@@ -2,7 +2,7 @@
 import type { CSSProperties } from 'react'
 import { onDemand } from '../onDemand'
 import type { Source } from '../../lib/image'
-import { withLine } from '../../lib/gradientEdit'
+import { withLine, withPoints } from '../../lib/gradientEdit'
 import { addOp } from '../../lib/cleanup'
 import { RULER_PX } from '../../lib/rulers'
 import { Canvas } from '../Canvas'
@@ -220,7 +220,11 @@ export function Stage(w: Workspace & { source: Source }) {
         gradient={{
           line: gradientLine,
           radial: selectionGradient?.type === 'radial',
+          along: selectionGradient?.type === 'along',
+          path: selectionGradient?.type === 'along' ? selectionGradient.points.map(([x, y]) => ({ x, y })) : null,
           onLine: (a, b) => changeGradient((g) => withLine(g, a, b), `gradient-line-${gradientSeq.current}`),
+          // Tidied to within a third of a screen pixel: smooth at any zoom, and never more points than it needs.
+          onPath: (points, unit) => changeGradient((g) => withPoints(g, points, unit / 3), `gradient-line-${gradientSeq.current}`),
           onDone: () => gradientSeq.current++,
         }}
         onFill={(at) => void fillAt(at)}

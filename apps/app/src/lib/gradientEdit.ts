@@ -9,14 +9,16 @@
  * skew or an uneven scale that is the nearest plain gradient, not the same one.)
  */
 import { checkGradient, normalizeHex, type Gradient } from './svg'
+import { channels, endsOf, mix, stopColorAt, tidyLine } from './alongGradient'
 import type { Pt } from './pathdata'
 
 export const MAX_STOPS = 16
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 const round = (v: number) => Math.round(v * 1000) / 1000
 
-/** The gradient's line: start and end (linear), or the center and a point on the circle (radial), where it is drawn. */
+/** The gradient's line: start and end (linear, or a drawn line's ends), or the center and a point on the circle (radial), where it is drawn. */
 export function lineOf(g: Gradient): { a: Pt; b: Pt } {
+  if (g.type === 'along') return endsOf(g)
   const t = g.transform ?? [1, 0, 0, 1, 0, 0]
   const at = (x: number, y: number) => ({ x: t[0] * x + t[2] * y + t[4], y: t[1] * x + t[3] * y + t[5] })
   return g.type === 'linear' ? { a: at(g.x1, g.y1), b: at(g.x2, g.y2) } : { a: at(g.cx, g.cy), b: at(g.cx + g.r, g.cy) }
@@ -26,14 +28,22 @@ export function lineOf(g: Gradient): { a: Pt; b: Pt } {
 export function withLine(g: Gradient, a: Pt, b: Pt, type: Gradient['type'] = g.type): Gradient {
   const length = Math.hypot(b.x - a.x, b.y - a.y)
   if (!(length > 0.01)) return g
+  // Along a line: a straight one, until one is drawn.
+  if (type === 'along') return checkGradient({ type, points: [[round(a.x), round(a.y)], [round(b.x), round(b.y)]], stops: g.stops }) ?? g
   const next = type === 'linear' ? { type, x1: round(a.x), y1: round(a.y), x2: round(b.x), y2: round(b.y), stops: g.stops } : { type, cx: round(a.x), cy: round(a.y), r: round(length), stops: g.stops }
   return checkGradient(next) ?? g
 }
 
-/** With its matrix folded into its points. */
+/** With its matrix folded into its points. (A line drawn along has none: its points are moved.) */
 export const baked = (g: Gradient): Gradient => {
+  if (g.type === 'along') return g
   const { a, b } = lineOf(g)
   return withLine({ ...g, transform: undefined }, a, b)
+}
+
+/** The gradient along a line drawn with the pointer (tidied to within `tolerance`), whatever its style was. Too short a line is no change. */
+export function withPoints(g: Gradient, drawn: Pt[], tolerance: number): Gradient {
+  return checkGradient({ type: 'along', points: tidyLine(drawn, tolerance), stops: g.stops }) ?? g
 }
 
 /** The way the line runs, in whole degrees: 0 is left to right, 90 top to bottom. */
@@ -52,30 +62,15 @@ export function withAngle(g: Gradient, degrees: number): Gradient {
   return withLine(g, { x: mid.x - d.x, y: mid.y - d.y }, { x: mid.x + d.x, y: mid.y + d.y })
 }
 
-/** Linear or radial, along the same line. */
+/** Linear, radial or along a line, from the same start to the same end. */
 export const withType = (g: Gradient, type: Gradient['type']): Gradient => {
+  if (g.type === type) return g
   const { a, b } = lineOf(g)
   return withLine(g, a, b, type)
 }
 
-const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
-const hexOf = (c: number[]) => `#${c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')}`
-const mix = (a: string, b: string, t: number) => {
-  const [x, y] = [channels(a), channels(b)]
-  return hexOf(x.map((v, i) => v + (y[i] - v) * t))
-}
-
-/** The color the gradient shows at an offset (0 to 1). */
-export function colorAt(g: Gradient, offset: number): string {
-  const s = g.stops
-  if (offset <= s[0].offset) return s[0].color
-  for (let i = 1; i < s.length; i++) {
-    if (offset > s[i].offset) continue
-    const span = s[i].offset - s[i - 1].offset
-    return span > 0 ? mix(s[i - 1].color, s[i].color, (offset - s[i - 1].offset) / span) : s[i].color
-  }
-  return s[s.length - 1].color
-}
+/** The color the gradient shows at an offset (0 to 1): the same as its bands and shadings paint. */
+export const colorAt = (g: Gradient, offset: number): string => stopColorAt(g.stops, offset)
 
 const withStops = (g: Gradient, stops: Gradient['stops']): Gradient => checkGradient({ ...g, stops }) ?? g
 

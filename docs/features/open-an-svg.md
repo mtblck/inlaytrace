@@ -43,7 +43,8 @@ scale, reshape nodes, group, mirror, then export it like any trace.
 - Linear and radial gradient fills, kept as gradients: stops borrowed from
   another gradient, bounding-box or user-space units, and every transform
   they sit under. They move with their shapes when you edit, and export to
-  SVG, PDF and EPS as gradients, the same as a traced one.
+  SVG, PDF and EPS as gradients, the same as a traced one. A gradient along a
+  line that Inlay exported opens as its one shape and line again.
 
 ## What doesn't, and is said so
 

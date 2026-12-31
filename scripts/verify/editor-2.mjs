@@ -363,6 +363,42 @@ import { url } from './args.mjs'
   await gp.close()
 }
 
+// ---- Gradient along a line: draw a curve across the shape, the colors follow it ----
+{
+  const ap = await newPage({ width: 1440, height: 900 })
+  await ap.goto(url)
+  const file = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#eeeeee"/><rect id="Card" x="40" y="40" width="120" height="120" fill="#203b4e"/></svg>`
+  await ap.locator('input[type=file]').setInputFiles({ name: 'card.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
+  await ap.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await ap.keyboard.press('g')
+  const sheet = await ap.locator('svg[aria-label="Traced SVG"]').boundingBox()
+  const at = (x, y) => [sheet.x + (sheet.width * x) / 200, sheet.y + (sheet.height * y) / 200]
+  await ap.mouse.click(...at(70, 100))
+  const fields = ap.locator('[data-gradient-fields]')
+  await openRow(ap, 'tool')
+  await fields.locator('[data-gradient-add]').click()
+  // Linear, with its angle box: the style row keeps Reverse in the panel.
+  const fits = await fields.locator('[data-gradient-style-row]').evaluate((el) => el.scrollWidth <= el.clientWidth)
+  check(fits, 'the style row, with three styles, the angle and Reverse, fits the panel')
+  await fields.getByRole('radio', { name: 'Along', exact: true }).click()
+  check((await ap.locator('[data-gradient-line="along"]').count()) === 1 && (await ap.locator('[data-gradient-handle]').count()) === 0, 'Along shows the line it follows, with no end handles')
+  // An arc from the card's lower left, over the top, to its lower right.
+  await ap.mouse.move(...at(50, 150))
+  await ap.mouse.down()
+  for (let k = 1; k <= 24; k++) await ap.mouse.move(...at(100 - 50 * Math.cos((k / 24) * Math.PI), 150 - 100 * Math.sin((k / 24) * Math.PI)))
+  await ap.mouse.up()
+  check((await ap.locator('[data-along-gradient]').count()) === 1, 'the drawing paints the shape along the drawn line')
+  const out = await exportSvg(ap)
+  const pts = (/data-inlay-along="([^"]*)"/.exec(out)?.[1] ?? '').split(' ')
+  check(/<clipPath id="cl-/.test(out) && (out.match(/<linearGradient /g) ?? []).length > 8 && pts.length > 4, `it exports as plain linear gradients clipped to the shape, with the line kept (${pts.length} points)`)
+  const top = pts.map((p) => Number(p.split(',')[1])).reduce((a, b) => Math.min(a, b), Infinity)
+  check(Math.abs(top - 50) < 4, `the line kept is the one drawn, over the top of the card (${top})`)
+  await ap.keyboard.press(`${MOD}+z`)
+  const undone = /data-inlay-along="([^"]*)"/.exec(await exportSvg(ap))?.[1] ?? ''
+  check(undone.split(' ').length === 2, `the drawn line undoes as one step, back to the straight one (${undone})`)
+  await ap.close()
+}
+
 // ---- Shapes list, hide and lock, fill and stroke (#209), on a 2,500-shape drawing ----
 {
   const sp = await newPage({ width: 1440, height: 900 })

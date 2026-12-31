@@ -1,6 +1,6 @@
 /**
  * The Gradient tool's panel: add a gradient to the selected shapes, choose
- * linear or radial, and edit its stops on a bar (click the bar to add one,
+ * linear, radial or along a line drawn on the shape, and edit its stops on a bar (click the bar to add one,
  * drag or arrow a stop to move it, pick its color). Where the gradient runs
  * is set on the drawing: drag across the shape, or drag the line's ends.
  */
@@ -23,11 +23,12 @@ type Props = {
 }
 
 const paintOf = (g: Gradient) => `linear-gradient(to right, ${g.stops.map((s) => `${s.color} ${Math.round(s.offset * 1000) / 10}%`).join(', ')})`
+const LABEL = { linear: 'Linear', radial: 'Radial', along: 'Along' } as const
 const StyleSwitch = ({ g, onChange, keyOf }: { g: Gradient; onChange: Props['onChange']; keyOf: (k: string) => string }) => (
   <div role="radiogroup" aria-label="Gradient style" className="flex shrink-0 gap-px overflow-hidden rounded-md border border-rule bg-rule">
-    {(['linear', 'radial'] as const).map((t) => (
-      <button key={t} role="radio" aria-checked={g.type === t} className={`px-2.5 py-1 ${g.type === t ? 'bg-ink text-paper' : 'bg-paper hover:bg-paper-sunk'}`} onClick={() => onChange((x) => withType(x, t), keyOf(`type-${t}`))}>
-        {t === 'linear' ? 'Linear' : 'Radial'}
+    {(['linear', 'radial', 'along'] as const).map((t) => (
+      <button key={t} role="radio" aria-checked={g.type === t} title={t === 'along' ? 'Colors follow a line you draw across the shape' : undefined} data-gradient-style={t} className={`px-2.5 py-1 ${g.type === t ? 'bg-ink text-paper' : 'bg-paper hover:bg-paper-sunk'}`} onClick={() => onChange((x) => withType(x, t), keyOf(`type-${t}`))}>
+        {LABEL[t]}
       </button>
     ))}
   </div>
@@ -66,10 +67,10 @@ export function GradientFields(p: Props) {
   const paint = paintOf(g)
   return (
     <div className="space-y-3" data-gradient-fields="" onPointerUp={done} onKeyUp={done} onBlur={done}>
-      <div className="flex items-center gap-2 text-[12.5px]">
+      <div className="flex flex-wrap items-center gap-2 text-[12.5px]" data-gradient-style-row="">
         <span className="text-ink-muted">Style</span>
         <StyleSwitch g={g} onChange={p.onChange} keyOf={key} />
-        {g.type === 'linear' && (
+        {(g.type === 'linear' || (g.type === 'along' && g.points.length === 2)) && (
           <label className="flex shrink-0 items-center gap-1">
             <input
               type="number"
@@ -189,8 +190,11 @@ export function GradientFields(p: Props) {
         </button>
       </div>
       <p className="field-hint">
-        Click the bar to add a stop (up to {MAX_STOPS}); drag a stop, or use the arrow keys, to move it. On the drawing, drag across the shape to set where the gradient runs, or drag the ends of its
-        line.{p.shapes > 1 ? ` Changes apply to all ${p.shapes} selected shapes.` : ''} SVG, PDF and EPS keep gradients; DXF and cutting machines don’t.
+        Click the bar to add a stop (up to {MAX_STOPS}); drag a stop, or use the arrow keys, to move it.{' '}
+        {g.type === 'along'
+          ? 'On the drawing, draw a line across the shape, curving it as you like: the colors follow it from where you start to where you stop.'
+          : 'On the drawing, drag across the shape to set where the gradient runs, or drag the ends of its line.'}
+        {p.shapes > 1 ? ` Changes apply to all ${p.shapes} selected shapes.` : ''} SVG, PDF and EPS keep gradients; DXF and cutting machines don’t.
       </p>
     </div>
   )

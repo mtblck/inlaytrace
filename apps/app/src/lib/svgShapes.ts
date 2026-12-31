@@ -5,6 +5,7 @@
  */
 import { parsePath, type Pt, type Subpath } from './pathdata'
 import type { Matrix } from './doc'
+import { normalizeHex } from './svg'
 
 export const num = (el: Element, name: string) => {
   const v = Number.parseFloat(el.getAttribute(name) ?? '0')
@@ -272,5 +273,82 @@ export const reverseSub = (s: Subpath): Subpath => ({ closed: s.closed, nodes: [
 
 // ---- Colours -----------------------------------------------------------------------
 
-
 /** Any CSS colour as #rrggbb, or null. */
+export function normalizeHexSafe(value: string): string | null {
+  const v = value.trim().toLowerCase()
+  const hex = normalizeHex(v)
+  if (hex) return hex
+  if (NAMES[v]) return NAMES[v]
+  const rgb = /^rgba?\(\s*([\d.]+%?)[\s,]+([\d.]+%?)[\s,]+([\d.]+%?)/.exec(v)
+  if (rgb) {
+    const ch = (c: string) => Math.max(0, Math.min(255, Math.round(c.endsWith('%') ? (parseFloat(c) * 255) / 100 : parseFloat(c))))
+    return '#' + [rgb[1], rgb[2], rgb[3]].map((c) => ch(c).toString(16).padStart(2, '0')).join('')
+  }
+  // Other names and functions (hsl(), rebeccapurple): a canvas knows them all.
+  try {
+    const ctx = new OffscreenCanvas(1, 1).getContext('2d')
+    if (ctx) {
+      ctx.fillStyle = '#010203'
+      ctx.fillStyle = v
+      if (ctx.fillStyle !== '#010203' || v === '#010203') return normalizeHex(String(ctx.fillStyle))
+    }
+  } catch {
+    // No canvas here (tests): unknown colours are left out below.
+  }
+  return null
+}
+
+/** The CSS colour names an SVG is likely to use; anything else is resolved by a canvas if there is one. */
+const NAMES: Record<string, string> = {
+  black: '#000000', white: '#ffffff', red: '#ff0000', green: '#008000', blue: '#0000ff', yellow: '#ffff00', orange: '#ffa500',
+  purple: '#800080', gray: '#808080', grey: '#808080', silver: '#c0c0c0', maroon: '#800000', navy: '#000080', teal: '#008080',
+  olive: '#808000', lime: '#00ff00', aqua: '#00ffff', cyan: '#00ffff', fuchsia: '#ff00ff', magenta: '#ff00ff', brown: '#a52a2a',
+  pink: '#ffc0cb', gold: '#ffd700', currentcolor: '#000000',
+}
+
+// ---- Bounds ------------------------------------------------------------------------
+
+/** The exact box around subpaths' outlines (curves at their extremes, not their handles). */
+export function boxOf(subs: Subpath[]): { x: number; y: number; w: number; h: number } | null {
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
+  const add = (x: number, y: number) => {
+    x0 = Math.min(x0, x)
+    y0 = Math.min(y0, y)
+    x1 = Math.max(x1, x)
+    y1 = Math.max(y1, y)
+  }
+  for (const s of subs) {
+    const n = s.nodes
+    for (let i = 0; i < n.length; i++) {
+      add(n[i].x, n[i].y)
+      if (i === n.length - 1 && !s.closed) break
+      const a = n[i]
+      const b = n[(i + 1) % n.length]
+      const c1 = a.out ?? a
+      const c2 = b.in ?? b
+      for (const t of [...extrema(a.x, c1.x, c2.x, b.x), ...extrema(a.y, c1.y, c2.y, b.y)]) {
+        const u = 1 - t
+        add(u * u * u * a.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * b.x, u * u * u * a.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * b.y)
+      }
+    }
+  }
+  return Number.isFinite(x0) ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null
+}
+
+/** Where a cubic's derivative is zero, within 0–1. */
+function extrema(p0: number, p1: number, p2: number, p3: number): number[] {
+  const a = -p0 + 3 * p1 - 3 * p2 + p3
+  const b = 2 * (p0 - 2 * p1 + p2)
+  const c = p1 - p0
+  const roots: number[] = []
+  if (Math.abs(a) < 1e-12) {
+    if (Math.abs(b) > 1e-12) roots.push(-c / b)
+  } else {
+    const disc = b * b - 4 * a * c
+    if (disc >= 0) roots.push((-b + Math.sqrt(disc)) / (2 * a), (-b - Math.sqrt(disc)) / (2 * a))
+  }
+  return roots.filter((t) => t > 0 && t < 1)
+}

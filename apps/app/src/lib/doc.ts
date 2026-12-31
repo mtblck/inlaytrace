@@ -15,6 +15,8 @@
  * the snapshot was taken.
  */
 import { checkGradient, gradientMarkup, moveGradient, normalizeHex, type Gradient, type Trace } from './svg'
+import { alongGroup, alongMarkup, clipId } from './alongMarkup'
+import { svgIdOf } from './svgIds'
 import { mapPoints, parsePath, serializePath, type Pt } from './pathdata'
 import { NO_INKS, type Edits, type InkEdits } from './edits'
 import { withoutBackground, type StickerShapes } from './sticker'
@@ -197,7 +199,7 @@ export const CUT_COLOR = '#ec008c'
 function svgOf(paths: ShownPath[], view: { x: number; y: number; w: number; h: number }, background: string | null, drawing: { w: number; h: number }, sticker: StickerShapes | null, groups?: Record<string, GroupInfo>): string {
   const { w, h } = view
   const bg = background ? normalizeHex(background) : null
-  const defs = paths.flatMap((p) => (p.gradient ? [gradientMarkup(p.gradient, gradientId(p.id))] : []))
+  const defs = paths.flatMap((p) => (!p.gradient || p.stroke ? [] : p.gradient.type === 'along' ? alongMarkup(p.id, p.d, p.gradient)?.defs ?? [] : [gradientMarkup(p.gradient, gradientId(p.id))]))
   const body = [
     ...(defs.length ? ['<defs>', ...defs, '</defs>'] : []),
     // First, so they sit behind every shape: the sticker's backing, then the background.
@@ -242,7 +244,7 @@ function grouped(paths: ShownPath[], groups?: Record<string, GroupInfo>) {
     open[open.length - 1].kids.push(p)
   }
   // Ids already spoken for: ours for gradients and the sticker, and every unnamed group's own.
-  const used = new Set(['sticker-backing', 'cut-line', 'CutContour', ...paths.map((p) => gradientId(p.id))])
+  const used = new Set(['sticker-backing', 'cut-line', 'CutContour', ...paths.flatMap((p) => [gradientId(p.id), clipId(p.id)])])
   const unnamed = (n: Node | ShownPath) => ('kids' in n ? !cleanName(groups?.[n.g]?.name) : true)
   const reserve = (n: Node) => n.kids.forEach((k) => 'kids' in k && (unnamed(k) && used.add(k.g), reserve(k)))
   reserve(root)
@@ -254,7 +256,7 @@ function grouped(paths: ShownPath[], groups?: Record<string, GroupInfo>) {
     return ` id="${id}"${id === name ? '' : ` data-name="${escapeAttr(name)}"`}`
   }
   const emit = (n: Node | ShownPath, pad: string): string[] => {
-    if (!('kids' in n)) return [pad + pathMarkup(n).replace(/^<path/, `<path${named(cleanName(n.name))}`)]
+    if (!('kids' in n)) return [pad + withAttrs(pathMarkup(n), named(cleanName(n.name)))]
     const name = cleanName(groups?.[n.g]?.name)
     // A group left with one member (the rest deleted) is just that member, unless it has a name to keep.
     if (!name && n.kids.length < 2) return n.kids.flatMap((k) => emit(k, pad))
@@ -266,37 +268,29 @@ function grouped(paths: ShownPath[], groups?: Record<string, GroupInfo>) {
       let k = 1
       while (used.has(`shape${k}`)) k++
       used.add(`shape${k}`)
-      return [open, `${pad}  ${pathMarkup(only).replace(/^<path/, `<path id="shape${k}"`)}`, `${pad}</g>`]
+      return [open, `${pad}  ${withAttrs(pathMarkup(only), ` id="shape${k}"`)}`, `${pad}</g>`]
     }
     return [open, ...n.kids.flatMap((k) => emit(k, `${pad}  `)), `${pad}</g>`]
   }
   return root.kids.flatMap((k) => emit(k, ''))
 }
 
+export { nameOfSvgId, svgIdOf } from './svgIds'
+
 const escapeAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-
-/** A name as an SVG id, the way Illustrator writes one: anything but letters, digits, - and _ (and a leading digit) as _xHEX_. */
-export function svgIdOf(name: string): string {
-  const hex = (c: string) => `_x${c.codePointAt(0)!.toString(16).toUpperCase()}_`
-  return [...name].map((c, i) => (/[A-Za-z_-]/.test(c) || (i > 0 && /\d/.test(c)) ? c : hex(c))).join('')
-}
-
-/** The name an id spells (`Layer_x20_1` is "Layer 1"; Illustrator also writes a plain _ for a space). */
-export function nameOfSvgId(id: string): string {
-  return id.replace(/_x([0-9A-Fa-f]{1,6})_/g, (m, h: string) => {
-    const n = Number.parseInt(h, 16)
-    return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m
-  })
-}
 
 const GROUP = /^g\d+$/
 const validStroke = (s: unknown): s is number => typeof s === 'number' && Number.isFinite(s) && s > 0
 /** An opacity worth writing: 0 up to (not including) 1. */
 export const validOpacity = (o: unknown): o is number => typeof o === 'number' && Number.isFinite(o) && o >= 0 && o < 1
 
+/** Attributes (an id, a name) added to a shape's own element: its <path>, or the <g> a gradient along a line is drawn in. */
+const withAttrs = (markup: string, attrs: string) => markup.replace(/^<(path|g)\b/, (m) => m + attrs)
+
 /** One path as markup: filled (with its gradient, its colour the fallback), or a round-capped stroke in its colour. */
 export function pathMarkup(p: { id?: string; d: string; fill: string; stroke?: number; gradient?: Gradient; opacity?: number }) {
   const op = validOpacity(p.opacity) ? ` opacity="${Math.round(p.opacity * 1000) / 1000}"` : ''
+  if (!p.stroke && p.gradient?.type === 'along' && p.id) return alongGroup(p.id, p.d, p.fill, p.gradient, op) ?? `<path d="${p.d}" fill="${p.fill}"${op}/>`
   if (p.stroke) return `<path d="${p.d}" fill="none" stroke="${p.fill}" stroke-width="${Math.round(p.stroke * 100) / 100}" stroke-linecap="round" stroke-linejoin="round"${op}/>`
   return p.gradient && p.id ? `<path d="${p.d}" fill="url(#${gradientId(p.id)}) ${p.fill}"${op}/>` : `<path d="${p.d}" fill="${p.fill}"${op}/>`
 }

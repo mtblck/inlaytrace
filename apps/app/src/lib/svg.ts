@@ -15,13 +15,17 @@
  */
 import type { Gradient as TracedGradient } from 'inlaytrace'
 import { mapPoints, parsePath, serializePath } from './pathdata'
+import { checkPoints, moveAlong, type AlongGradient } from './alongGradient'
 
 /**
  * A gradient fill, in the drawing's pixels. `transform` (SVG's matrix(a b c d e
  * f)) is how the shape has been moved, scaled or turned since it was traced, so
  * the gradient goes with it.
  */
-export type Gradient = TracedGradient & { transform?: [number, number, number, number, number, number] }
+export type Gradient = PlainGradient | AlongGradient
+/** A linear or radial gradient: what the tracer finds, and what SVG itself can draw. */
+export type PlainGradient = TracedGradient & { transform?: [number, number, number, number, number, number] }
+export type { AlongGradient }
 
 /**
  * A traced path: filled with `fill`, or, when `stroke` (a width in px) is set,
@@ -102,6 +106,11 @@ export function checkGradient(x: unknown): Gradient | null {
     // As SVG reads them: within 0–1, and never before the stop ahead.
     stops.push({ offset: Math.max(stops.length ? stops[stops.length - 1].offset : 0, Math.min(1, Math.max(0, st.offset))), color })
   }
+  // Along a line the person draws (alongGradient.ts): no matrix, its points are moved instead.
+  if (g.type === 'along') {
+    const points = g.transform === undefined ? checkPoints(g.points) : null
+    return points ? { type: 'along', points, stops } : null
+  }
   const t = g.transform
   const transform = t === undefined ? undefined : Array.isArray(t) && t.length === 6 && t.every(finite) ? (t as Gradient['transform']) : null
   if (transform === null) return null
@@ -117,6 +126,7 @@ type Matrix = [number, number, number, number, number, number]
 /** A gradient carried along with its shape by an affine move (SVG's matrix(a b c d e f)). */
 export function moveGradient(g: Gradient, m: Matrix | null): Gradient {
   if (!m) return g
+  if (g.type === 'along') return moveAlong(g, m)
   const t = g.transform
   if (!t) return { ...g, transform: m }
   const [a, b, c, d, e, f] = m
@@ -134,7 +144,7 @@ export function meanOf(g: Gradient): string {
 const num = (v: number) => String(Math.round(v * 1000) / 1000)
 
 /** A gradient as an element with this id: built from checked numbers and colours only. */
-export function gradientMarkup(g: Gradient, id: string): string {
+export function gradientMarkup(g: PlainGradient, id: string): string {
   const stops = g.stops.map((s) => `<stop offset="${num(s.offset)}" stop-color="${s.color}"/>`).join('')
   const transform = g.transform ? ` gradientTransform="matrix(${g.transform.map(num).join(' ')})"` : ''
   return g.type === 'linear'

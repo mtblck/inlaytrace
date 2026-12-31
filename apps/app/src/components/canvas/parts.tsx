@@ -1,9 +1,10 @@
 /** The canvas's drawn parts and the small geometry its drags share (components/Canvas.tsx). */
-import { memo, type PointerEvent as RPointerEvent } from 'react'
+import { memo, useMemo, useSyncExternalStore, type PointerEvent as RPointerEvent } from 'react'
+import { alongParts, bandsReady, onBandsReady, roughBox, type AlongGradient } from '../../lib/alongGradient'
 import { turnRadius, turnSlice, type Axis } from '../../lib/mirror'
 import type { Pt } from '../../lib/pathdata'
 import { angleAt, rotateAbout, translate } from '../../lib/transform'
-import type { Gradient } from '../../lib/svg'
+import type { Gradient, PlainGradient } from '../../lib/svg'
 
 /** Screen pixels around a line or node that still count as on it. */
 export const HIT_PX = 10
@@ -31,6 +32,7 @@ export const VectorPath = memo(function VectorPath({ id, d, fill, stroke, gradie
   // A centerline stroke: drawn in its colour, not filled, as it will be exported.
   if (stroke) return <path d={d} fill="none" stroke={fill} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" opacity={opacity} />
   if (!gradient) return <path d={d} fill={fill} opacity={opacity} />
+  if (gradient.type === 'along') return <AlongPath id={id} d={d} fill={fill} gradient={gradient} opacity={opacity} />
   // Not the export's ids: the exported SVG may be shown on the same page.
   const gid = `canvas-gr-${id}`
   return (
@@ -42,7 +44,38 @@ export const VectorPath = memo(function VectorPath({ id, d, fill, stroke, gradie
     </>
   )
 })
-export function GradientDef({ g, id }: { g: Gradient; id: string }) {
+/** A shape filled along a line: the same parts as the export draws (alongMarkup.ts), so the two look alike. */
+function AlongPath({ id, d, fill, gradient, opacity }: { id: string; d: string; fill: string; gradient: AlongGradient; opacity?: number }) {
+  // Drawn in its average color until the band code has come, then again.
+  const ready = useSyncExternalStore(onBandsReady, bandsReady)
+  const parts = useMemo(() => {
+    const box = roughBox(d)
+    return box ? alongParts(gradient, box) : null
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `ready` draws it again once the band code has come
+  }, [d, gradient, ready])
+  if (!parts) return <path d={d} fill={fill} opacity={opacity} />
+  const clip = `canvas-cl-${id}`
+  const band = (k: number) => `canvas-gr-${id}-${k}`
+  return (
+    <g opacity={opacity} data-along-gradient="">
+      <defs>
+        <clipPath id={clip}>
+          <path d={d} />
+        </clipPath>
+        {parts.bands.map((b, k) => (
+          <GradientDef key={k} id={band(k)} g={{ type: 'linear', x1: b.x1, y1: b.y1, x2: b.x2, y2: b.y2, stops: [{ offset: 0, color: b.from }, { offset: 1, color: b.to }] }} />
+        ))}
+      </defs>
+      <g clipPath={`url(#${clip})`}>
+        <path d={d} fill={fill} />
+        {parts.bands.map((b, k) => (
+          <path key={k} d={b.d} fill={`url(#${band(k)}) ${b.from}`} />
+        ))}
+      </g>
+    </g>
+  )
+}
+export function GradientDef({ g, id }: { g: PlainGradient; id: string }) {
   const stops = g.stops.map((s, i) => <stop key={i} offset={s.offset} stopColor={s.color} />)
   const transform = g.transform ? `matrix(${g.transform.join(' ')})` : undefined
   return g.type === 'linear' ? (
