@@ -1,20 +1,21 @@
 /**
- * What the Engrave, Plotter shading, Tumbler wrap and 3D print cards (make/cards.ts) keep: their options
- * (and Laser cut's material preview), their downloads, the one being made, and a download that failed, said at
+ * What the Engrave, Plotter shading, Tumbler wrap, Stencil and 3D print cards (make/cards.ts) keep: their options
+ * (and Laser cut's material preview, kerf and thin-part check), their downloads, the one being made, and a download that failed, said at
  * the top of the panel (SidePanel) whichever step is showing. Engrave and Plotter shading work
  * from the opened photo, the wrap and the 3D print from the drawing as it is now. Each card
  * has its own error, dropped when another image opens or its options change.
  */
 import { useRef, useState } from 'react'
-import { ENGRAVE_DEFAULTS, PRINT_DEFAULTS, SHADE_DEFAULTS, WRAP_DEFAULTS, type CutPreview, type EngraveOptions, type PrintOptions, type ShadeOptions, type WrapOptions } from '../make/options'
+import { CUT_DEFAULTS, ENGRAVE_DEFAULTS, PRINT_DEFAULTS, SHADE_DEFAULTS, STENCIL_DEFAULTS, WRAP_DEFAULTS, type CutPreview, type CutSettings, type EngraveOptions, type PrintOptions, type ShadeOptions, type StencilOptions, type WrapOptions } from '../make/options'
+import type { ExportSize } from '../lib/exportSize'
 import type { Doc, InkEdits } from '../lib/doc'
 import type { Source } from '../lib/image'
 import { save } from '../lib/save'
 import type { MakeCardId } from '../make/cards'
 
-export type MakeFiles = { engraving: () => Promise<void>; shading: () => Promise<void>; wrap: () => Promise<void>; model: () => Promise<void> }
-type Job = 'engrave' | 'shading' | 'tumbler' | 'print3d'
-const JOBS: readonly Job[] = ['engrave', 'shading', 'tumbler', 'print3d']
+export type MakeFiles = { engraving: () => Promise<void>; shading: () => Promise<void>; wrap: () => Promise<void>; stencil: () => Promise<void>; model: () => Promise<void> }
+type Job = 'engrave' | 'shading' | 'tumbler' | 'stencil' | 'print3d'
+const JOBS: readonly Job[] = ['engrave', 'shading', 'tumbler', 'stencil', 'print3d']
 const isJob = (card: MakeCardId): card is Job => (JOBS as readonly string[]).includes(card)
 
 /** A failed download in words: a part of the app that didn't load says so, not "Failed to fetch dynamically imported module". */
@@ -24,13 +25,15 @@ export function jobMessage(error: unknown): string {
   return message
 }
 
-export function useMakeJobs(source: Source | null, drawing: { doc: Doc; inks: InkEdits; name: string } | null) {
+export function useMakeJobs(source: Source | null, drawing: { doc: Doc; inks: InkEdits; name: string; size: ExportSize; tiled?: boolean } | null) {
   const [engrave, setEngraveNow] = useState<EngraveOptions>(ENGRAVE_DEFAULTS)
   const [shade, setShadeNow] = useState<ShadeOptions>(SHADE_DEFAULTS)
   const [wrap, setWrapNow] = useState<WrapOptions>(WRAP_DEFAULTS)
   const [print, setPrintNow] = useState<PrintOptions>(PRINT_DEFAULTS)
   /** The Laser cut card's material preview. */
   const [cutOn, setCutOn] = useState<CutPreview>('off')
+  const [cut, setCut] = useState<CutSettings>(CUT_DEFAULTS)
+  const [stencil, setStencilNow] = useState<StencilOptions>(STENCIL_DEFAULTS)
   const [errors, setErrors] = useState<Partial<Record<Job, string>>>({})
   const [making, setMaking] = useState<Job | null>(null)
   // The guard itself, read at the click: state would let two clicks in one frame both through.
@@ -79,6 +82,14 @@ export function useMakeJobs(source: Source | null, drawing: { doc: Doc; inks: In
         const { wrapSvg } = await import('../make/tumbler')
         return { blob: new Blob([wrapSvg(drawing.doc, drawing.inks, wrap)], { type: 'image/svg+xml' }), name: `${name}-wrap.svg` }
       }),
+    stencil: () =>
+      attempt('stencil', async () => {
+        if (!drawing) throw new Error('There’s no drawing to cut a stencil from yet.')
+        const { nothingToCut, stencilFor, stencilSvg } = await import('../make/stencilRun')
+        const st = await stencilFor(drawing.doc, drawing.inks, drawing.size, stencil, !!drawing.tiled)
+        if (!st.cut.length) throw new Error(nothingToCut(st, stencil.cut))
+        return { blob: new Blob([stencilSvg(st, drawing.doc.width, drawing.size)], { type: 'image/svg+xml' }), name: `${name}-stencil.svg` }
+      }),
     model: () =>
       attempt('print3d', async () => {
         if (!drawing) throw new Error('There’s no drawing to print yet.')
@@ -99,11 +110,20 @@ export function useMakeJobs(source: Source | null, drawing: { doc: Doc; inks: In
     setWrapNow(next)
     setErrors((e) => ({ ...e, tumbler: undefined }))
   }
+  const setStencil = (next: (was: StencilOptions) => StencilOptions) => {
+    setStencilNow(next)
+    setErrors((e) => ({ ...e, stencil: undefined }))
+  }
 
   const setPrint = (next: (was: PrintOptions) => PrintOptions) => {
     setPrintNow(next)
     setErrors((e) => ({ ...e, print3d: undefined }))
   }
 
-  return { engrave, setEngrave, shade, setShade, wrap, setWrap, print, setPrint, cutOn, setCutOn, files, making, errorFor: (card: MakeCardId) => (isJob(card) ? (errors[card] ?? null) : null) }
+  return {
+    /** The drawing's shapes don't overlap (make/options tracesTiled): the stencil is quicker to work out. */
+    tiled: !!drawing?.tiled,
+    engrave, setEngrave, shade, setShade, wrap, setWrap, print, setPrint, cutOn, setCutOn, cut, setCut, stencil, setStencil, files, making,
+    errorFor: (card: MakeCardId) => (isJob(card) ? (errors[card] ?? null) : null),
+  }
 }

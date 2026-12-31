@@ -29,7 +29,7 @@ type ExportProps = {
   onEps: () => void
   /** Curves as true arcs, or as short straight pieces for software that reads no arcs. */
   onDxf: (curves: 'arcs' | 'lines') => void
-  /** The laser cut file: outlines only, each shared edge once, as an SVG or a DXF (its curves as the DXF's). */
+  /** The laser cut file: outlines only, each shared edge once (or with the Laser cut card's kerf, each piece whole and grown by half of it), as an SVG or a DXF (its curves as the DXF's). */
   onCut: (format: 'svg' | 'dxf', curves: 'arcs' | 'lines') => void
   onLayers: () => void
   onObjects: () => void
@@ -178,7 +178,7 @@ export function ExportDialog(p: ExportProps) {
         {card(
           'Laser cut',
           'For laser cutters and engravers',
-          'Outlines only, no fills, as hairlines. Cut lines are red and score lines blue, and an edge two shapes share is written once, so the laser never cuts a line twice.',
+          'Outlines only, no fills, as hairlines. Cut lines are red and score lines blue, and an edge two shapes share is written once, so the laser never cuts a line twice. With a kerf set on the Laser cut card, each piece is cut whole, grown by half of it.',
           <>
             {(['svg', 'dxf'] as const).map((format) => (
               <button key={format} className="btn" disabled={p.disabled} onClick={() => p.onCut(format, curves)} aria-label={`Download ${format.toUpperCase()} for laser cutting`}>

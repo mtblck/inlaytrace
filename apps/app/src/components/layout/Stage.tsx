@@ -10,7 +10,7 @@ import { ToolBar } from '../ToolBar'
 import { convert } from '../../lib/exportSize'
 import { BusyLabel, BusyPill } from '../Tracing'
 import { CanvasFloats } from './CanvasFloats'
-import { showsCut, showsEngraving, showsMaterial, showsShading } from '../../make/cards'
+import { showsCut, showsEngraving, showsMaterial, showsShading, showsStencil } from '../../make/cards'
 import type { Workspace } from '../../state/useWorkspace'
 
 // Clean up is loaded the first time it opens, with the replay it runs.
@@ -19,6 +19,7 @@ const CleanCanvas = onDemand(() => import('../CleanUp').then((m) => m.CleanCanva
 const EngraveStage = onDemand(() => import('../make/EngraveStage').then((m) => m.EngraveStage))
 const ShadeStage = onDemand(() => import('../make/ShadeStage').then((m) => m.ShadeStage))
 const CutStage = onDemand(() => import('../make/CutStage').then((m) => m.CutStage))
+const StencilStage = onDemand(() => import('../make/StencilStage').then((m) => m.StencilStage))
 // The right-click menu, loaded the first time it opens.
 const SelectionMenu = onDemand(() => import('../SelectionMenu').then((m) => m.SelectionMenu))
 
@@ -195,8 +196,8 @@ export function Stage(w: Workspace & { source: Source }) {
         onZoom={setZoom}
         onFitScale={setFitScale}
         tool={tool}
-        // A Make card that cuts or draws outlines shows them while it's picked (make/cards.ts), as the Paths overlay.
-        overlays={docked && workMode === 'sticker' && card.preview === 'outlines' ? { ...overlays, paths: true } : overlays}
+        // A Make card that cuts or draws outlines shows them while it's picked (make/cards.ts), as the Paths overlay, and its thin parts circled.
+        overlays={{ ...overlays, paths: overlays.paths || (docked && workMode === 'sticker' && card.preview === 'outlines'), marks: w.thin && w.thin !== 'failed' ? w.thin.spots : null }}
         background={edits.background}
         sticker={sticker}
         selectedIds={commandPreview?.selected ?? selectedIds}
@@ -231,6 +232,7 @@ export function Stage(w: Workspace & { source: Source }) {
       {showsEngraving(w) && <EngraveStage {...w} />}
       {showsShading(w) && <ShadeStage {...w} />}
       {showsCut(w) && <CutStage {...w} />}
+      {showsStencil(w) && <StencilStage {...w} />}
       {studio && <CanvasFloats {...w} />}
       {menuAt && workMode === 'edit' && selectedPaths.length > 0 && (
         <SelectionMenu

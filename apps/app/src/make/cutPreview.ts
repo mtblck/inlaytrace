@@ -11,7 +11,7 @@ import { convert, type ExportSize } from '../lib/exportSize'
 import { pageOf as pageOfDrawing, type Drawable } from '../lib/vectorExport'
 import { serializePath, type Subpath } from '../lib/pathdata'
 
-/** About what a laser's cut burns away, in mm: drawn this wide, and never under 1.5 preview pixels so it shows. */
+/** About what a laser's cut burns away, in mm, when no kerf is set: drawn this wide, and never under 1.5 preview pixels so it shows. */
 export const KERF_MM = 0.2
 
 type Page = { x: number; y: number; width: number; height: number }
@@ -51,19 +51,20 @@ export const sheetMm = (sheet: ExportSize) => convert(sheet.width, sheet.unit, '
 const pathOf = (subs: Subpath[]) => (subs.length ? new Path2D(serializePath(subs)) : null)
 
 /** Draws the sheet and its cuts on `ctx`, `w` × `h` pixels: `sheet` is the page at the export size (lib/exportSvg's pageOf). */
-export function drawCut(ctx: CanvasRenderingContext2D, drawing: Drawable, sheet: ExportSize, material: MaterialName, w: number, h: number) {
+export function drawCut(ctx: CanvasRenderingContext2D, drawing: Drawable, sheet: ExportSize, material: MaterialName, w: number, h: number, kerfMm = 0) {
   const m = MATERIALS[material]
   const page = pageOfDrawing(drawing)
   const mmW = sheetMm(sheet)
   const pxPerMm = mmW > 0 ? w / mmW : 1
   ctx.putImageData(sheetOf(material, w, h, pxPerMm), 0, 0)
-  const { cut, score } = cutLines(drawing)
+  // The file's own lines: with a kerf, each piece whole and grown by half of it.
+  const { cut, score } = cutLines(drawing, { kerf: kerfMm > 0 && mmW > 0 ? (kerfMm * page.width) / mmW : 0 })
   const k = w / page.width
   ctx.save()
   ctx.setTransform(k, 0, 0, k, -page.x * k, -page.y * k)
   ctx.lineJoin = 'round'
   ctx.lineCap = 'round'
-  const kerf = Math.max(1.5, KERF_MM * pxPerMm) / k
+  const kerf = Math.max(1.5, (kerfMm > 0 ? kerfMm : KERF_MM) * pxPerMm) / k
   ctx.strokeStyle = m.burn
   // Score lines are a lighter mark than a cut.
   const scored = pathOf(score)

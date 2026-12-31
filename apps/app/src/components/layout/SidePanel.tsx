@@ -10,13 +10,14 @@ import { Prompts } from './Prompts'
 import { StepFoot, StepHead } from './StepHead'
 import { CleanSection } from './CleanSection'
 import { TraceSection } from './TraceSection'
-import { StickerSection } from './StickerSection'
 import { ExportSection } from './ExportSection'
 import type { Workspace } from '../../state/useWorkspace'
 import { onDemand } from '../onDemand'
 import { showsMaterial } from '../../make/cards'
 
 const EditSection = onDemand(() => import('./EditSection').then((m) => m.EditSection))
+// The sticker controls show only once there is a trace.
+const StickerSection = onDemand(() => import('./StickerSection').then((m) => m.StickerSection))
 const MakeStep = onDemand(() => import('../make/MakeStep').then((m) => m.MakeStep))
 
 export function SidePanel(w: Workspace) {
