@@ -47,6 +47,13 @@ export function SidePanel(w: Workspace) {
             {w.status.message}
           </p>
         )}
+        {/* In the studio the header's Download saves the Make card's file at every step: a failed one says so here. */}
+        {studio &&
+          [w.exports.copyError, w.exports.fileError, w.exports.layersError].filter(Boolean).map((e) => (
+            <p key={e} role="alert" className="border-b border-rule px-5 py-2 text-[13px] text-accent" data-download-error="">
+              {e}
+            </p>
+          ))}
         {/* On a phone the whole aside scrolls (docked), so this must not shrink inside it. */}
         <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           <RowsProvider open={openRows[workMode]} onOpen={(id) => openRow(workMode, id)}>

@@ -98,6 +98,13 @@ import { url } from './args.mjs'
   await rp.locator('[data-make-card="laser"]').click()
   await rp.locator('[data-outlines]').first().waitFor({ timeout: 15_000 }).catch(() => {})
   check((await download().innerText()) === 'Download cut file' && (await rp.locator('[data-outlines]').count()) > 0, 'Laser cut makes Download save the cut file, and shows the outlines it cuts on the canvas')
+  // Pen plotter draws single strokes, and leaving it goes back to the look before.
+  await rp.locator('[data-make-card="plotter"]').click()
+  await rp.locator('[data-step="trace"] [data-step-note]', { hasText: 'Centerline' }).waitFor({ timeout: 30_000 })
+  check((await download().innerText()) === 'Download DXF', 'Pen plotter traces it as Centerline and Download saves a DXF')
+  await rp.locator('[data-make-card="cricut"]').click()
+  await rp.locator('header [data-download="cricut"]').waitFor()
+  check(!/Centerline/.test(await rp.locator('[data-step="trace"] [data-step-note]').innerText()) && (await download().innerText()) === 'Download layers (.zip)', 'leaving Pen plotter goes back to the look before; Cricut saves the layers zip')
   await rp.locator('[data-make-card="sticker"]').click()
   await rp.locator('[data-row="sticker"]').waitFor()
   check((await download().innerText()) === 'Download sticker SVG' && (await rp.locator('[data-row="sticker"] [role=switch]').first().isChecked()), 'the Sticker card turns the sticker on, with its options under the cards')
@@ -546,6 +553,9 @@ import { url } from './args.mjs'
   await ex.getByRole('button', { name: 'Download PDF' }).click()
   await ex.locator('[data-export-error]').waitFor({ timeout: 10_000 }).catch(() => {})
   check(/didn’t load/.test((await ex.locator('[data-export-error]').textContent().catch(() => '')) ?? ''), 'a PDF whose code didn’t load says so, rather than doing nothing')
+  // The header's Download says so too, at the top of the panel, at every step.
+  await ex.keyboard.press('Escape')
+  check(/didn’t load/.test((await ex.locator('[data-download-error]').first().textContent({ timeout: 5_000 }).catch(() => '')) ?? ''), 'and with the Export dialog closed, the panel says so')
   const expected = /^console: Failed to load resource: net::ERR_INTERNET_DISCONNECTED/
   const rest = failures.splice(logged).filter((f) => !expected.test(f))
   failures.push(...rest)

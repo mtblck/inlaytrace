@@ -24,7 +24,7 @@ its dock ([On a phone](on-a-phone.md)).
   specks and cuts every shape out; Pen plotter traces it as Centerline), names
   what the header's Download saves, and for a laser or plotter shows the
   lines on the canvas. Sticker opens the sticker's backing and cut line under
-  the cards. **Every file type and size** opens Export. On a phone, and before
+  the cards. **Other file types and sizes** opens Export. On a phone, and before
   a trace opens, Make is the sticker row and the Export row instead.
 
 Each step's panel says which step it is, and ends with the way back and

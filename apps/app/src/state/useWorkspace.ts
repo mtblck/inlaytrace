@@ -365,7 +365,7 @@ export function useWorkspace() {
   /** The studio shell: a wide screen with a trace open (components/Studio.tsx). */
   const studio = docked && wide
   const stepState = useSteps(workMode, cleanable, source?.url ?? null)
-  const make = useMake({ settings, stickerSettings, useCase: entry.useCase, changeSettings, pickLook: traceSettings.pickLook, setSticker: (next) => commit((e) => ({ ...e, sticker: next }), null) })
+  const make = useMake({ settings, stickerSettings, useCase: entry.useCase, image: source?.url ?? null, traced: !source?.svg, changeSettings, pickLook: traceSettings.pickLook, setSticker: (next) => commit((e) => ({ ...e, sticker: next }), null) })
   const doneEditing = () => chooseMode(stepState.doneStep)
 
   return {

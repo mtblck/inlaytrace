@@ -90,7 +90,9 @@ settings fold away under *Size and other formats* in the Export row.
 
 ## Sticker
 
-The **Sticker backing** switch, in the panel's **Sticker & cut lines** row, puts a solid backing
+The **Sticker backing** switch, in the panel's **Sticker & cut lines** row (on a
+wide screen, under the cards in Make once **Sticker** is picked, which turns it
+on), puts a solid backing
 behind the whole drawing, and every download (SVG, PNG, PDF, EPS, DXF) becomes
 the sticker: its page is the backing's bounds at the export size's scale.
 The drawing's own background shape is left out, so the backing shows round

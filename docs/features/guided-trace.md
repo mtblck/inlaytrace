@@ -24,7 +24,8 @@ printing, blurry logos, stickers) opens the guide set up for that job, with a
 link like `/app/?guide=cricut` (`apps/app/src/lib/uses.ts`). A line at the top
 of the guide says what was set up. Those links open it even after **Don't
 guide me next time**, and start on a new image rather than bringing back the
-last session.
+last session. On a wide screen, Make then starts on that job's card (a blurry
+logo starts on **Print or web**).
 
 | Link | Starts on | Settings | Finish |
 | --- | --- | --- | --- |

@@ -1,9 +1,9 @@
 /**
  * The Make step's cards (ADR 0016): what the drawing is for. A card lays its
  * settings over the look, labels the header's Download and picks its file, and
- * can draw a preview on the canvas. The jobs come from the site's use-case
- * pages (lib/uses.ts), so `?guide=laser` and the Laser cut card set up the same
- * way. A card that adds a feature of its own (Engrave, a tumbler wrap) adds an
+ * can draw a preview on the canvas. The settings come from the site's use-case
+ * pages (lib/uses.ts), so `?guide=laser` and the Laser cut card tidy and tile
+ * the same way (the guide also picks a flat look; a card keeps the look picked). A card that adds a feature of its own (Engrave, a tumbler wrap) adds an
  * entry here, with its own options panel in components/make/.
  */
 import type { PresetId, Settings } from '../engine/presets'
@@ -47,7 +47,7 @@ export const MAKE_CARDS: MakeCard[] = [
   {
     id: 'laser',
     label: 'Laser cut',
-    blurb: 'Tiled outlines with tiny specks tidied away, saved as a cut file: red cut lines, each shared edge cut once.',
+    blurb: 'Outlines for pieces that fit together side by side, with tiny specks tidied away, saved as a cut file: red cut lines, each shared edge cut once.',
     settings: job('laser').settings,
     download: { label: 'Download cut file', run: (x) => x.cut('svg') },
     preview: 'outlines',
