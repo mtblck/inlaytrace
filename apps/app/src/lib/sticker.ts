@@ -8,7 +8,7 @@
 import type { StickerOptions, StickerShape } from 'inlaytrace'
 import { backgroundsOf, parsePath } from 'inlaytrace/experimental'
 import { normalizeHex } from './svg'
-import { convert, type ExportSize } from './exportSize'
+import { pxPerMm, type ExportSize } from './exportSize'
 
 export type { StickerShape }
 
@@ -110,7 +110,7 @@ export function sideOf(art: { d: string; stroke?: number }[]): number {
 }
 
 /** Drawing px per mm at the export size (a px size counts 96 to the inch, as CSS does). */
-export const pxPerMm = (drawingWidth: number, size: ExportSize) => drawingWidth / convert(size.width, size.unit, 'mm')
+export { pxPerMm }
 
 /** The options for inlaytrace's `sticker`, in the drawing's px. */
 export function stickerOptions(s: StickerSettings, side: number, drawingWidth: number, size: ExportSize): StickerOptions {

@@ -10,13 +10,14 @@ import { Prompts } from './Prompts'
 import { StepFoot, StepHead } from './StepHead'
 import { CleanSection } from './CleanSection'
 import { TraceSection } from './TraceSection'
-import { StickerSection } from './StickerSection'
 import { ExportSection } from './ExportSection'
 import type { Workspace } from '../../state/useWorkspace'
 import { onDemand } from '../onDemand'
 import { showsMaterial } from '../../make/cards'
 
 const EditSection = onDemand(() => import('./EditSection').then((m) => m.EditSection))
+// The sticker controls show only once there is a trace.
+const StickerSection = onDemand(() => import('./StickerSection').then((m) => m.StickerSection))
 const MakeStep = onDemand(() => import('../make/MakeStep').then((m) => m.MakeStep))
 
 export function SidePanel(w: Workspace) {
@@ -58,7 +59,7 @@ export function SidePanel(w: Workspace) {
         {/* Always there, so a screen reader hears it start: a large engraving holds the page for a few seconds. */}
         {docked && (
           <p role="status" className="border-b border-rule px-5 py-2 text-[13px] text-ink empty:hidden" data-making="">
-            {w.jobs.making === 'engrave' ? 'Making the engraving… a large one can take a few seconds.' : w.jobs.making === 'tumbler' ? 'Making the wrap…' : ''}
+            {w.jobs.making === 'engrave' ? 'Making the engraving… a large one can take a few seconds.' : w.jobs.making === 'shading' ? 'Drawing the strokes… a large one can take a few seconds.' : w.jobs.making === 'tumbler' ? 'Making the wrap…' : w.jobs.making === 'print3d' ? 'Making the 3D file… a detailed drawing can take a few seconds.' : ''}
           </p>
         )}
         {/* On a phone the whole aside scrolls (docked), so this must not shrink inside it. */}

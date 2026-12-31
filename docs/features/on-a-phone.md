@@ -11,8 +11,8 @@ along the foot of the screen. Once an image is open, the top of the panel has
 card, like the header's on a wide screen: *Download SVG*, *Download DXF* and
 so on; in Image, *Download PNG* saves the cleaned image), then the path count and size with the *Paths* and *Nodes* overlays;
 both rows stay put however far you scroll. (Image has no views, so
-*Download PNG* sits beside its stats. The Engrave a photo card's view is the photo,
-so it has no views or overlays either.)
+*Download PNG* sits beside its stats. The Engrave a photo and Plotter shading cards' views are the photo,
+so they have no views or overlays either.)
 
 Under those rows is the step's own panel, as on a wide screen
 ([The workspace](workspace.md)): which step it is, a first-run tip, the Look

@@ -77,7 +77,12 @@ other formats* in the Export row.
   left out. With a sticker, its edge (the cut line, or the backing's outline)
   is the cut and the art is scored on the piece. It's at the export size in
   its unit, the DXF's curves follow **DXF curves**, and the file is named
-  `<name>-cut`. Built by `apps/app/src/lib/cutFile.ts`.
+  `<name>-cut`. With a **Kerf** set on the Laser cut card, every piece is
+  cut whole instead, its outline grown by half the kerf (curves kept, holes
+  shrunk as much), so pieces of a Tiled trace cut from different sheets fit
+  together; a shared edge is then cut once for each piece, and the page's
+  own rectangle still stays out. Built by
+  `apps/app/src/lib/cutFile.ts` and `apps/app/src/lib/offset.ts`.
 
 - **Swatches**: the colors as drawn, so you can take a palette into other
   tools: `.ase` (Adobe Swatch Exchange, for Illustrator, Photoshop and

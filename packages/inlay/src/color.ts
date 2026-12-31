@@ -91,3 +91,23 @@ export const hexToRgb = (hex: string): Rgb => {
   const h = HEX6.test(hex) ? hex : normalizeHex(hex)
   return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
 }
+
+/** sRGB (0–255) of the grey whose OKLab lightness is `l`: for a grey, L is the cube root of its linear light. */
+const greyOf = (l: number) => {
+  const y = Math.min(1, Math.max(0, l)) ** 3
+  return Math.round(255 * (y <= 0.0031308 ? 12.92 * y : 1.055 * y ** (1 / 2.4) - 0.055))
+}
+
+/** A copy of the image in greys of each pixel's own OKLab lightness; alpha kept. */
+export function toGray(px: ArrayLike<number>): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(px.length)
+  const seen = new Map<number, number>()
+  for (let i = 0; i < px.length; i += 4) {
+    const key = (px[i]! << 16) | (px[i + 1]! << 8) | px[i + 2]!
+    let v = seen.get(key)
+    if (v === undefined) seen.set(key, (v = greyOf(oklab([px[i]!, px[i + 1]!, px[i + 2]!])[0])))
+    out[i] = out[i + 1] = out[i + 2] = v
+    out[i + 3] = px[i + 3]!
+  }
+  return out
+}

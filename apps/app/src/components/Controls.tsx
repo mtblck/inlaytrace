@@ -1,7 +1,8 @@
 import { useId } from 'react'
-import { PRESETS, canGrayscale, canOwnColors, closesGaps, ownPaletteOf, gradientsOn, hasExactShapes, hasGradients, isInk, presetById, shadesItself, toleranceFor, type PresetId, type Settings } from '../engine/presets'
+import { PRESETS, isFaceted, canGrayscale, canOwnColors, closesGaps, ownPaletteOf, gradientsOn, hasExactShapes, hasGradients, isInk, presetById, shadesItself, toleranceFor, type PresetId, type Settings } from '../engine/presets'
 import { GUESSED } from '../lib/guide'
 import { Section, Slider } from './controls/fields'
+import { TrianglesSlider } from './controls/TrianglesSlider'
 import { OwnColors } from './controls/OwnColors'
 import { Prepare, type PrepInfo } from './controls/Prepare'
 import { TargetSize, type SizeProps } from './controls/TargetSize'
@@ -15,6 +16,7 @@ const PRESET_ICONS: Record<PresetId, string> = {
   centerline: 'M5 19L19 5M5 12h4M15 12h4',
   photo: 'M4 5h16v14H4zM4 11h16M4 15h16',
   pixel: 'M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z',
+  lowpoly: 'M4 19L12 4l8 15zM12 4l-2 15M4 19l6-6 10 6',
 }
 
 /** Line art's threshold modes: the image's own split, a fixed level, or adaptive per neighbourhood (null). */
@@ -229,9 +231,11 @@ export function Controls({ settings, onChange, onPreset, suggest, guessed, shade
             </label>
           )}
 
-          {types && <Slider label="Ignore specks" value={settings.speckle} min={0} max={32} step={1} onChange={(v) => set('speckle', v)} format={(v) => (v === 0 ? 'Off' : `${v} px`)} hint="Drops shapes smaller than this. Raise it for noisy scans." />}
+          {types && isFaceted(p) && <TrianglesSlider value={settings.triangles} onChange={(v) => set('triangles', v)} />}
 
-          {p !== 'pixel' && (
+          {types && !isFaceted(p) && <Slider label="Ignore specks" value={settings.speckle} min={0} max={32} step={1} onChange={(v) => set('speckle', v)} format={(v) => (v === 0 ? 'Off' : `${v} px`)} hint="Drops shapes smaller than this. Raise it for noisy scans." />}
+
+          {p !== 'pixel' && !isFaceted(p) && (
             <>
               {types && <Slider label="Smoothing" value={settings.smoothing} min={0} max={3} step={0.25} onChange={(v) => set('smoothing', v)} format={smoothingLabel} hint="How far the outline may stray from the pixels. Higher means fewer nodes and a smaller file." />}
               <Slider label="Corners" value={settings.corners} min={0} max={180} step={5} onChange={(v) => set('corners', v)} format={(v) => `${v}°`} hint="Bends sharper than this stay corners; gentler ones become curves." />
@@ -323,7 +327,7 @@ export function Controls({ settings, onChange, onPreset, suggest, guessed, shade
         </div>
       </Section>
 
-      {size.onFindSize && <TargetSize {...size} onFindSize={size.onFindSize} />}
+      {size.onFindSize && <TargetSize {...size} faceted={isFaceted(p)} onFindSize={size.onFindSize} />}
     </>
   )
 }
@@ -332,6 +336,7 @@ export function Controls({ settings, onChange, onPreset, suggest, guessed, shade
 export function adjustSummary(s: Settings): string {
   const own = ownPaletteOf(s)
   const colors = isInk(s.preset) ? null : own ? `${own.length} own colors` : `${s.colors} ${s.grayscale && canGrayscale(s.preset) ? 'grays' : 'colors'}`
+  if (isFaceted(s.preset)) return [colors, `about ${s.triangles.toLocaleString('en-US')} triangles`].join(' · ')
   return [colors, s.speckle ? `specks ${s.speckle} px` : 'no speck filter', s.preset !== 'pixel' && smoothingLabel(s.smoothing)].filter(Boolean).join(' · ')
 }
 

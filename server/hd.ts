@@ -93,6 +93,7 @@ export function cleanSettings(raw: unknown): Settings | null {
     // Missing (an older client): the preset's own default.
     closeGaps: typeof s.closeGaps === 'boolean' ? s.closeGaps : !!PRESETS.find((p) => p.id === s.preset)?.defaults.closeGaps,
     speckle: num(s.speckle, 0, 256, 4),
+    triangles: Math.round(num(s.triangles, 200, 10_000, 2000)),
     smoothing: num(s.smoothing, 0, 3, 1),
     corners: num(s.corners, 0, 180, 45),
     shapes: s.shapes === 'stacked' ? 'stacked' : 'cutout',

@@ -16,7 +16,7 @@
  */
 import { parsePath } from 'inlaytrace/experimental'
 import { runTrace } from './run'
-import { ownPaletteOf, toTraceOptions, type Settings } from './presets'
+import { ownPaletteOf, toTraceOptions, TRIANGLES, type Settings } from './presets'
 
 export type Candidate = { settings: Settings; bytes: number; error: number; /** How many fill colours the trace drew. */ fills: number }
 export type SizeSearch = { start: Candidate; best: Candidate; fits: boolean; tried: number }
@@ -35,7 +35,10 @@ export const MAX_TRIES = 30
  */
 export function moves(s: Settings, big: boolean, found = s.colors): Settings[] {
   const out: Settings[] = []
-  if (s.preset !== 'pixel') {
+  // Low-poly's file is its triangles.
+  if (s.preset === 'lowpoly') {
+    if (s.triangles > TRIANGLES.min) out.push({ ...s, triangles: Math.max(TRIANGLES.min, Math.round((s.triangles * (big ? 0.5 : 0.75)) / 100) * 100) })
+  } else if (s.preset !== 'pixel') {
     // Pixel art keeps every pixel; only fewer colours make it smaller.
     if (s.smoothing < MAX_SMOOTHING) out.push({ ...s, smoothing: Math.min(MAX_SMOOTHING, s.smoothing + (big ? 1 : 0.5)) })
     if (s.speckle < MAX_SPECKLE) out.push({ ...s, speckle: Math.min(MAX_SPECKLE, Math.max(s.speckle + 2, Math.round(s.speckle * (big ? 2 : 1.5)))) })

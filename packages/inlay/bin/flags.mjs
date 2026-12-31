@@ -74,6 +74,7 @@ export const FLAGS = [
   { flag: 'invert', option: 'invert', help: ['lineart and centerline: light ink on a dark background'] },
   { flag: 'lines-only', option: 'linesOnly', help: ['lineart and centerline: only the lines, not dark areas'] },
   { flag: 'stroke-width', value: '<px>', option: 'strokeWidth', read: number, help: ['centerline: the stroke width'] },
+  { flag: 'triangles', value: '<n>', option: 'triangles', read: number, help: ['lowpoly: about how many triangles (default 2000)'] },
 ]
 
 /** The flags for Node's `parseArgs`. */

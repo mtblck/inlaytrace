@@ -91,7 +91,7 @@ import { url } from './args.mjs'
   const cards = await rp.locator('[data-make-card]').evaluateAll((els) => els.map((e) => e.dataset.makeCard).join())
   const download = () => rp.locator('header [data-download]').first()
   check(
-    (await modeOf(rp)) === 'sticker' && cards === 'print,sticker,cricut,laser,plotter,screen-print,engrave,tumbler' && (await rp.locator('[data-rail]').count()) === 0 && (await rp.locator('[data-row="export"]').count()) === 0,
+    (await modeOf(rp)) === 'sticker' && cards === 'print,sticker,cricut,laser,stencil,plotter,screen-print,engrave,shading,tumbler,print3d' && (await rp.locator('[data-rail]').count()) === 0 && (await rp.locator('[data-row="export"]').count()) === 0,
     `Next leads to Make, with its cards and no rows of file types (${cards})`,
   )
   check((await rp.locator('[data-make-card="print"]').getAttribute('aria-checked')) === 'true' && (await download().innerText()) === 'Download SVG' && (await rp.locator('[data-step="sticker"] [data-step-note]').innerText()) === 'Print or web', 'it starts on Print or web: Download SVG, and the step bar says so')
@@ -106,6 +106,23 @@ import { url } from './args.mjs'
   await rp.getByLabel('Show on').selectOption('off')
   await rp.locator('[data-cut-stage]').waitFor({ state: 'detached' })
   check((await rp.locator('[data-outlines]').count()) > 0, 'and back to the outlines over the trace')
+  // Its Cutting row: a kerf, and parts too thin to cut circled on the canvas.
+  await openRow(rp, 'cut-checks')
+  await rp.locator('[data-mm="thin"]').fill('3')
+  await rp.locator('[data-thin-note]', { hasText: 'circled on the canvas' }).waitFor({ state: 'attached', timeout: 15_000 })
+  check((await rp.locator('[data-thin-marks]').count()) === 1 && (await rp.locator('[data-thin-marks] circle').count()) > 0, 'Too thin to cut circles the badge’s thin ring at 3 mm')
+  await rp.locator('[data-mm="thin"]').fill('0.5')
+  await rp.locator('[data-mm="kerf"]').fill('0.2')
+  const [kerfed] = await Promise.all([rp.waitForEvent('download'), download().click()])
+  const kerfText = readFileSync(await kerfed.path(), 'utf8')
+  check(kerfed.suggestedFilename().endsWith('-cut.svg') && kerfText.includes('id="Cut"') && kerfText.split('<path').length - 1 >= 12, `with a kerf, the cut file has every piece whole (${kerfText.split('<path').length - 1} outlines)`)
+  await rp.locator('[data-mm="kerf"]').fill('0')
+  // Stencil: two colors, the dark parts cut from a sheet, the middles held by bridges, shown in place of the trace.
+  await rp.locator('[data-make-card="stencil"]').click()
+  await rp.locator('[data-stencil-stage] p', { hasText: 'Stencil,' }).waitFor({ timeout: 60_000 })
+  check(/\d+ middles? held by \d+ bridges?/.test(await rp.locator('[data-stencil-stage]').innerText()) && (await download().innerText()) === 'Download stencil SVG', `Stencil shows the sheet and its bridges (${await rp.locator('[data-stencil-stage] p').first().innerText()})`)
+  const [stencilFile] = await Promise.all([rp.waitForEvent('download'), download().click()])
+  check(stencilFile.suggestedFilename().endsWith('-stencil.svg') && readFileSync(await stencilFile.path(), 'utf8').includes('id="Cut"'), 'and Download saves it as a cut file')
   // Pen plotter draws single strokes, and leaving it goes back to the look before.
   await rp.locator('[data-make-card="plotter"]').click()
   await rp.locator('[data-step="trace"] [data-step-note]', { hasText: 'Centerline' }).waitFor({ timeout: 30_000 })
@@ -124,6 +141,19 @@ import { url } from './args.mjs'
   await rp.locator('[data-wrap-note]', { hasText: 'taller than the band' }).waitFor()
   check((await rp.getByLabel('Art height').getAttribute('aria-invalid')) === 'true', 'art taller than the band says so, beside the field it is about')
   await rp.getByLabel('Art height').fill('80')
+  // 3D print stands the drawing up as a relief, a cookie cutter or a keychain, saved as 3MF or STL.
+  await rp.locator('[data-make-card="print3d"]').click()
+  await rp.locator('[data-print3d-preview]').waitFor({ timeout: 30_000 })
+  check((await download().innerText()) === 'Download 3D file' && (await rp.locator('[data-row="print3d"][data-open]').count()) === 1, '3D print opens its options and a preview, and Download saves the model')
+  const [reliefFile] = await Promise.all([rp.waitForEvent('download', { timeout: 60_000 }), download().click()])
+  const relief = readFileSync(await reliefFile.path())
+  check(reliefFile.suggestedFilename().endsWith('-relief.3mf') && relief[0] === 0x50 && relief[1] === 0x4b, `the relief is a 3MF, a zip (${reliefFile.suggestedFilename()}, ${relief.length} bytes)`)
+  await rp.getByLabel('Make', { exact: true }).selectOption('cutter')
+  await rp.getByLabel('File', { exact: true }).selectOption('stl')
+  await rp.getByLabel('Height', { exact: true }).waitFor()
+  const [cutterFile] = await Promise.all([rp.waitForEvent('download', { timeout: 60_000 }), download().click()])
+  const cutter = readFileSync(await cutterFile.path())
+  check(cutterFile.suggestedFilename().endsWith('-cutter.stl') && cutter.length === 84 + 50 * cutter.readUInt32LE(80), `the cookie cutter is a binary STL (${cutterFile.suggestedFilename()})`)
   // Engrave works from the image itself: the canvas shows it engraved on the material, and the trace's views step aside.
   await rp.locator('[data-make-card="engrave"]').click()
   await rp.locator('[data-engrave-stage] [data-engrave-preview]').waitFor()

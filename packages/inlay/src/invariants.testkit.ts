@@ -273,7 +273,7 @@ export const expectNested = (c: Coverage) => {
   expect(c.worstPartial).toBeLessThanOrEqual(OVERLAP.pair)
 }
 
-/** The presets that fill the image with shapes (Line art and Centerline trace ink only). */
-export const FILLED: PresetName[] = ['logo', 'illustration', 'outline', 'poster', 'pixel']
+/** The presets that fill the image with shapes (Line art and Centerline trace ink only). Low-poly's triangles overlap a hair by design (ADR 0017): checked for gaps only. */
+export const FILLED: PresetName[] = ['logo', 'illustration', 'outline', 'poster', 'pixel', 'lowpoly']
 /** The presets that cut shapes out, where `shapes` decides between nested (`'cutout'`) and `'tiled'`. Poster stacks, Pixel art always tiles. */
 export const CUT: PresetName[] = ['logo', 'illustration', 'outline']
