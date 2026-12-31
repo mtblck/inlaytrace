@@ -1,4 +1,4 @@
-/** The export row: a phone's Export view, and a wide screen's before a trace opens. */
+/** The export row, before a trace opens; with one open, the export dialog has these (ExportWindow). */
 import { Row } from '../Rows'
 import { MAX_PNG_PIXELS } from '../../lib/save'
 import type { Workspace } from '../../state/useWorkspace'

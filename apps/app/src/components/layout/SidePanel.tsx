@@ -78,8 +78,8 @@ export function SidePanel(w: Workspace) {
           </RowsProvider>
         </div>
 
-        {/* Pinned to the foot of the column on desktop, never folded: what was made, and the way out. On a phone the
-              stats show in the Export view, and Download is in the bar above the panel. */}
+        {/* Before a trace opens, pinned to the foot of the column, never folded: what was made, and the way out.
+              Once one is open, a wide screen has these under the canvas and a phone above the panel. */}
         {source && !docked && (
           <div className="border-t border-rule bg-paper px-5 py-3" data-rail-foot="">
             <div className="num flex min-h-[1.25em] items-baseline justify-between gap-3" aria-live="polite">
@@ -92,8 +92,8 @@ export function SidePanel(w: Workspace) {
             </p>
           </div>
         )}
-        {/* A phone's status line (the trace's time, or what went wrong), which a wide screen has under the canvas. */}
-        {docked && !wide && (
+        {/* A phone's status line (the trace's time), which a wide screen has under the canvas; an error is at the panel's top. */}
+        {docked && !wide && w.status.kind !== 'error' && (
           <p className="num border-t border-rule px-5 py-2 text-[12px] text-ink-faint empty:hidden" aria-live="polite" data-phone-status="">
             <StatusLine {...w} />
           </p>

@@ -62,7 +62,7 @@ export function Controls({ settings, onChange, onPreset, suggest, guessed, shade
           row="type"
           summary={presetById(p).label}
         >
-          {/* A two-column grid: on a desktop so Adjust stays in view (#123), on a phone as the dock's Type view.
+          {/* A two-column grid, so Adjust stays in view (#123), before a trace opens (then the Look step's tiles take its place).
               The chosen preset's description sits under it. */}
           <div role="radiogroup" aria-label="Image type" className="grid grid-cols-2 gap-2">
             {PRESETS.map((preset) => {

@@ -12,7 +12,7 @@ import type { Workspace } from '../../state/useWorkspace'
 const LABELS: Record<WorkMode, string> = { ...STEP_LABEL, edit: 'Edit shapes' }
 
 export function PhoneDock(w: Workspace) {
-  const { detached, cleanable, chooseCleanTool, doc, moveAxis, chooseMode, chooseTool, reveal, editTools, cleanTools, tool, workMode, setDockNote, axis, cleanTool, selectedIds, shape, setShape, setExportOpen, exportOpen, panelTop } = w
+  const { detached, cleanable, chooseCleanTool, doc, moveAxis, chooseMode, chooseTool, reveal, editTools, cleanTools, tool, workMode, setDockNote, axis, cleanTool, selectedIds, shape, setShape, setExportOpen, panelTop } = w
   /** A slot that holds a few of the rail's tools. */
   const toolSlot = <T extends string>(id: string, label: string, icon: ReactNode, rail: { id: T; label: string; icon: ReactNode; disabled?: string }[], ids: T[], current: T, pick: (t: T) => void): DockSlot => {
     const items = ids.map((i) => rail.find((t) => t.id === i)!).filter(Boolean)
@@ -46,15 +46,13 @@ export function PhoneDock(w: Workspace) {
   }
   /** A step as a slot of its own, in Look and Make. */
   const step = (m: WorkMode, icon = STEP_ICON[m], disabled?: string): DockSlot => ({
+    step: true,
     id: m,
     label: m === 'edit' ? 'Edit' : LABELS[m],
     icon,
     active: workMode === m,
     disabled,
-    onSelect: () => {
-      chooseMode(m)
-      panelTop()
-    },
+    onSelect: () => (m === workMode ? panelTop() : chooseMode(m)),
   })
   const dockSlots: [DockSlot, DockSlot, DockSlot, DockSlot] =
     workMode === 'edit'
@@ -83,11 +81,11 @@ export function PhoneDock(w: Workspace) {
             { id: 'levels', label: 'Levels', icon: DOCK_ICON.levels, active: false, onSelect: () => reveal('[data-section="levels"]') },
           ]
         : [
-            step('clean', STEP_ICON.clean, cleanable ? undefined : 'An SVG has no image to clean up'),
+            step('clean', undefined, cleanable ? undefined : 'An SVG has no image to clean up'),
             step('trace'),
             step('edit'),
             // Every file type and the size: the export dialog (components/layout/ExportWindow.tsx).
-            { id: 'export', label: 'Files', icon: DOCK_ICON.export, active: exportOpen, onSelect: () => setExportOpen(true) },
+            { id: 'export', label: 'Export', icon: DOCK_ICON.export, active: false, dialog: true, onSelect: () => setExportOpen(true) },
           ]
   const stepped = workMode === 'trace' || workMode === 'sticker'
   return (

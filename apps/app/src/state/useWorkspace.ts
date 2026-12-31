@@ -281,6 +281,8 @@ export function useWorkspace() {
   const chooseMode = (m: WorkMode) => {
     if (m === workMode) return
     setWorkMode(m)
+    // A phone shows the new step's panel from its top, from the dock, its Steps or Back and Next.
+    if (!wide) panels.panelTop()
     setCleanFocus(null)
     // Clean up holds the trace's list while you work; leaving lets it follow the edited one, which re-traces.
     setHeldCleanup(m === 'clean' ? cleanup : null)

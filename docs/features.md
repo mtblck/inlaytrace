@@ -20,7 +20,7 @@ Everything the tool does, how to use it, and how it works underneath.
 | Mirror one half onto the other, or repeat a slice around a center (detected for you) | Edit shapes → Mirror | [Mirror](features/mirror.md) |
 | Undo, redo, and what happens to edits when you re-trace | Edit shapes, keyboard | [Undo and the edit model](features/undo-and-edits.md) |
 | Trace many images with one preset, download a zip | Drop or choose several | [Batch](features/batch.md) |
-| Download, copy, layers zip; size, PNG, PDF, EPS, DXF | Download in the header (named for the Make card); the rest in its arrow's Export dialog (on a phone, Download is above the panel and the dock's Files opens Export) | [Export](features/export.md) |
+| Download, copy, layers zip; size, PNG, PDF, EPS, DXF | Download in the header (named for the Make card); the rest in its arrow's Export dialog (on a phone, Download is above the panel and the dock's Export opens it) | [Export](features/export.md) |
 | A sticker: a solid backing around the art (its outline, a circle, oval, square or rectangle), with a cut line and bleed for cutters | Make → Sticker | [Export → Sticker](features/export.md#sticker) |
 | Keyboard shortcuts | Anywhere | [Keyboard shortcuts](features/keyboard-shortcuts.md) |
 | Install as an app; works offline after one visit | Browser's install option | [Install and offline](features/install-and-offline.md) |

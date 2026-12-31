@@ -12,7 +12,7 @@ and Silhouette or screen print, **Download cut file** for a laser, and
 with every other way out as a card (SVG, PDF, EPS, DXF, PNG, the two zips and
 swatches), each saying what it is for, with the size settings beside them.
 On a phone, Download is in the panel's top row, named for the Make card, and
-*Files* in the dock opens the same dialog ([On a phone](on-a-phone.md)).
+*Export* in the dock opens the same dialog ([On a phone](on-a-phone.md)).
 
 | Button | Gives you |
 | --- | --- |
@@ -23,7 +23,7 @@ On a phone, Download is in the panel's top row, named for the Make card, and
 
 Every download is named after the image: `<name>` is the file's own name
 without its extension. To change it, open the file's menu (its name in the header; at
-the top of the panel on a phone), click the name there (or its pencil), type a new one and press Enter; Escape keeps the old one, and
+the foot of the panel on a phone), click the name there (or its pencil), type a new one and press Enter; Escape keeps the old one, and
 clearing it goes back to the file's own. Spaces and characters a file name
 can't hold become `-`. The new name is kept with the session, so a reload
 keeps it, and *Start over* forgets it.

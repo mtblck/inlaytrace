@@ -434,7 +434,7 @@
 }
 
 /* ---- The phone's dock (components/Dock.tsx) --------------------------------
-   Flush with the foot of the screen, full width; the Modes button is a slot like the others. */
+   Flush with the foot of the screen, full width; the Steps button is a slot like the others. */
 .dock {
   height: var(--dock-h);
   padding: 0 6px env(safe-area-inset-bottom);

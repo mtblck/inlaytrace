@@ -9,9 +9,9 @@ the image sits under it, the panel scrolls beneath the image, and a dock runs
 along the foot of the screen. Once an image is open, the top of the panel has
 *Split*, *Diff* and *Vector* with *Download* beside them (named for the Make
 card, like the header's on a wide screen: *Download SVG*, *Download DXF* and
-so on), then the path count and size with the *Paths* and *Nodes* overlays;
-both rows stay put however far you scroll. (Clean up has no views, so
-*Download* sits beside its stats. The Engrave a photo card's view is the photo,
+so on; in Image, *Download PNG* saves the cleaned image), then the path count and size with the *Paths* and *Nodes* overlays;
+both rows stay put however far you scroll. (Image has no views, so
+*Download PNG* sits beside its stats. The Engrave a photo card's view is the photo,
 so it has no views or overlays either.)
 
 Under those rows is the step's own panel, as on a wide screen
@@ -20,18 +20,19 @@ step's tiles or the Make step's cards, and *Back* and *Next* at its foot.
 
 The grip at the top of the panel, just under the image, tucks the panel away:
 drag it down and the image takes the screen, with only the grip and the top row
-(*Split*, *Diff*, *Vector* and *Download*; in Clean up, the stats and
-*Download*) left above the dock. Switching tools leaves it tucked, with the
+(*Split*, *Diff*, *Vector* and *Download*; in Image, the stats and
+*Download PNG*) left above the dock. Switching tools leaves it tucked, with the
 tool's settings in the bar on the image (below). Drag the grip up or tap it to
 bring the panel back; so do the dock's steps, *Combine*, *Levels*, the tool
 bar's *More*, and opening another image.
 
 ## The dock
 
-In Look and Make the dock holds the steps: *Image* (Clean up; an opened SVG
-has none), *Look*, *Make* in the middle, *Edit* (Edit shapes) and *Files*,
-which opens the Export dialog with every file type and the size. Each step
-opens its panel from the top.
+In Look and Make the dock holds the steps: *Image* (Clean up; dimmed for an
+opened SVG, which has none), *Look*, *Make* in the middle, *Edit* (Edit shapes)
+and *Export*, which opens the Export dialog with every file type and the size.
+A new step opens its panel from the top, whether from the dock, *Steps*, or
+*Back* and *Next* at the panel's foot.
 
 In Image and Edit shapes the dock holds that step's tools, two on each side,
 with *Steps* in the middle. It shows the step you're in: tap it to choose

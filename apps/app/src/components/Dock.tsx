@@ -44,6 +44,10 @@ export type DockSlot = {
   active: boolean
   /** Why it can't be used now, as its title (an opened SVG has no Image step). */
   disabled?: string
+  /** A step of its own (Look and Make's dock): it marks the step in use, as the header's step bar does. */
+  step?: boolean
+  /** It opens a dialog (Export). */
+  dialog?: boolean
   /** Picks the slot's tool or view. */
   onSelect: () => void
   /** More tools under this slot, listed when it is tapped while active. */
@@ -63,26 +67,6 @@ const svg = (children: ReactNode, size = 24) => (
 
 /** The dock's icons, drawn on a 24 px grid. */
 export const DOCK_ICON = {
-  image: svg(
-    <>
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="M3 16l5-5 4 4 3-3 6 6" />
-    </>,
-  ),
-  type: svg(
-    <>
-      <path className="f" d="M12 3l9 5-9 5-9-5z" />
-      <path d="M3 13l9 5 9-5" />
-    </>,
-  ),
-  tune: svg(
-    <>
-      <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
-      <circle className="f" cx="16" cy="6" r="2" />
-      <circle className="f" cx="10" cy="12" r="2" />
-      <circle className="f" cx="18" cy="18" r="2" />
-    </>,
-  ),
   export: svg(<path d="M12 4v11M7 10l5 5 5-5M5 20h14" />),
   select: svg(<path className="f" d="M5 3l14 8-6 2-3 6z" />),
   nodes: svg(
@@ -163,7 +147,7 @@ const modeIcon = (size: number): Record<WorkMode, ReactNode> => ({
     size,
   ),
 })
-const MODE_ICON = modeIcon(28)
+const STEP_ICON_LARGE = modeIcon(28)
 /** The steps' icons for a slot (24 px), as the step picker draws them. */
 export const STEP_ICON = modeIcon(24)
 
@@ -196,7 +180,23 @@ export function Dock(p: { modes: WorkMode[]; labels: Record<WorkMode, string>; m
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [picking, list])
-  useEffect(() => setList(null), [p.mode])
+  /** Whether focus was last in the dock or its lists, so a new step only takes focus from them. */
+  const inDock = useRef(false)
+  useEffect(() => {
+    const on = (e: FocusEvent) => (inDock.current = !!(e.target as Element | null)?.closest?.('[data-dock], [data-mode-picker], [data-dock-list]'))
+    document.addEventListener('focusin', on)
+    return () => document.removeEventListener('focusin', on)
+  }, [])
+  // A new step closes the step picker too, and when the dock changes its layout under the finger (Look's Edit, or
+  // a step picked in the Steps list), focus goes to the new step's slot or Steps button, not to the page (WCAG 2.4.3).
+  useEffect(() => {
+    setList(null)
+    setPicking(false)
+    const n = nav.current
+    if (!n || document.activeElement !== document.body || !inDock.current) return
+    ;(n.querySelector<HTMLElement>('[aria-current="step"]') ?? modesButton.current)?.focus({ preventScroll: true })
+  }, [p.mode])
+
   // Opening a menu moves focus into it, onto the item in use, so a keyboard or screen reader lands there.
   const menu = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -215,10 +215,11 @@ export function Dock(p: { modes: WorkMode[]; labels: Record<WorkMode, string>; m
     <button
       key={s.id}
       type="button"
-      aria-pressed={s.active}
+      aria-pressed={s.step || s.dialog ? undefined : s.active}
+      aria-current={s.step && s.active ? 'step' : undefined}
       disabled={!!s.disabled}
       title={s.disabled}
-      aria-haspopup={s.items && s.items.length > 1 ? 'true' : undefined}
+      aria-haspopup={s.dialog ? 'dialog' : s.items && s.items.length > 1 ? 'true' : undefined}
       aria-expanded={s.items && s.items.length > 1 ? list === s.id : undefined}
       onClick={() => {
         setPicking(false)
@@ -311,7 +312,7 @@ export function Dock(p: { modes: WorkMode[]; labels: Record<WorkMode, string>; m
               className={`pointer-events-auto flex flex-col items-center gap-2 text-center ${p.modes.length >= 4 ? 'w-[min(80px,22vw)]' : 'w-[88px]'}`}
               data-step={m}
             >
-              <span className={`grid size-16 place-items-center rounded-full text-[#16201c] shadow-lg ${m === p.mode ? 'bg-mark ring-4 ring-white' : 'bg-[#f5f6f2]'}`}>{MODE_ICON[m]}</span>
+              <span className={`grid size-16 place-items-center rounded-full text-[#16201c] shadow-lg ${m === p.mode ? 'bg-mark ring-4 ring-white' : 'bg-[#f5f6f2]'}`}>{STEP_ICON_LARGE[m]}</span>
               <span className="text-[14px] font-semibold text-white">
                 {p.labels[m]}
                 {m === 'edit' && p.edited && <span className="sr-only"> (edited)</span>}
@@ -321,7 +322,7 @@ export function Dock(p: { modes: WorkMode[]; labels: Record<WorkMode, string>; m
         </div>
       )}
 
-      <nav ref={nav} aria-label="Tools" className="dock fixed inset-x-0 bottom-0 z-40 flex lg:hidden" data-dock={p.mode}>
+      <nav ref={nav} aria-label={p.center ? 'Steps' : 'Tools'} className="dock fixed inset-x-0 bottom-0 z-40 flex lg:hidden" data-dock={p.mode}>
         {slot(p.slots[0])}
         {slot(p.slots[1])}
         {p.center ? slot(p.center) : <button
