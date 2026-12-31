@@ -9,7 +9,8 @@ own code. Pure TypeScript with no DOM and no WebAssembly, so it runs in
 browsers, Web Workers and Node. MIT licensed.
 
 It's on npm as [`inlaytrace`](https://www.npmjs.com/package/inlaytrace)
-(`npm install inlaytrace`). Versions are 0.x while the API settles; the
+(`npm install inlaytrace`). Versions follow the rules under
+[Versions](#versions); the
 [changelog](https://github.com/mtblck/inlaytrace/blob/main/packages/inlay/CHANGELOG.md)
 says what changed.
 
@@ -23,8 +24,8 @@ says what changed.
 
 ## Versions
 
-Until 1.0, a minor version (0.3 → 0.4) may change the API, and the changelog
-says how. From 1.0 on, versions follow these rules.
+Since 1.0, versions follow these rules. (Before 1.0, a minor version such as
+0.3 → 0.4 could change the API, and the changelog says how.)
 
 A tracer gets better by changing what it draws, so "the same image gives the
 same SVG" is not the promise. What a version number promises is the API, and

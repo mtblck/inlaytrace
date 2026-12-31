@@ -8,6 +8,20 @@ the next release are in [`.changeset/`](.changeset/); the
 
 <!-- Written by scripts/changelog.mjs from packages/inlay/CHANGELOG.md: edit that (or the changesets), not this. -->
 
+## 1.0.0
+
+### Major Changes
+
+- Inlaytrace 1.0. The API of the main entry, `inlaytrace`, is now stable: from here on, renaming or removing an export, option or preset, or changing a result type or what an option means, waits for 2.0. Minor versions can still change the traced output, but never make the measured quality worse ([the versioning policy](https://github.com/mtblck/inlaytrace/blob/main/docs/package.md#versions) says how that is measured). `inlaytrace/experimental` may still change in a minor version. No API changes from 0.22.1 beyond the additions below.
+
+### Minor Changes
+
+- A `lowpoly` preset draws an image as flat triangles: about `triangles` of them (default 2000), more where the image has detail, in `colors` clustered colors or your own `palette`, and in grays with `grayscale`; the command line takes `--triangles`. `PresetName` and a preset's `kind` gain `'lowpoly'`. The triangles overlap by a fraction of a pixel so no seams show. `inlaytrace/experimental` adds `plot`, which draws a photo as pen strokes for a plotter (crosshatching, a spiral, or one continuous line), and `plotSpacing`, the line spacing `plot` will actually use.
+
+### Patch Changes
+
+- `inlaytrace/experimental` adds building blocks for making things. `dither` turns a photo into a 1-bit image for laser engraving with Floyd–Steinberg, Atkinson or ordered dithering, and `bitmapToRgba` paints that image as pixels. `halftone` turns a photo into dots, squares or lines as SVG shapes. `engraveGray` holds the shared brightness, contrast, gamma and invert step. `tumblerWrap` lays art flat for a straight or tapered tumbler, and `MATERIALS` with `materialTexture` draws wood, slate, leather, acrylic, anodized aluminum and cork surfaces for previews.
+
 ## 0.22.1
 
 ### Patch Changes
