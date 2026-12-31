@@ -1,4 +1,4 @@
-/** The export row: a phone's Export view, and a wide screen's before a trace opens. */
+/** The export row, before a trace opens; with one open, the export dialog has these (ExportWindow). */
 import { Row } from '../Rows'
 import { MAX_PNG_PIXELS } from '../../lib/save'
 import type { Workspace } from '../../state/useWorkspace'
@@ -9,7 +9,7 @@ const ExportOptions = onDemand(() => import('../ExportOptions').then((m) => m.Ex
 export function ExportSection(w: Workspace) {
   const { doc, shown, size, exports, cutOverlaps, exportSize, setExportSize, edits, exportable } = w
   return (
-    <Row id="export" title="Export" phone="export" summary={doc ? `SVG · ${size.width.toLocaleString()} × ${size.height.toLocaleString()} ${size.unit}` : 'SVG'}>
+    <Row id="export" title="Export" summary={doc ? `SVG · ${size.width.toLocaleString()} × ${size.height.toLocaleString()} ${size.unit}` : 'SVG'}>
       <div className="grid grid-cols-2 gap-2">
         <button className="btn" disabled={!exportable} onClick={exports.copy}>
           {exports.copied ? 'Copied' : 'Copy SVG'}

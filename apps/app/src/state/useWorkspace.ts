@@ -41,7 +41,6 @@ import { useTraceSettings } from './useTraceSettings'
 import { useStatus } from './useStatus'
 import { useGuidesFollow, useView } from './useView'
 
-export type { PhoneView } from './usePanels'
 
 const NO_CLEANUP: CleanupOp[] = []
 
@@ -282,6 +281,8 @@ export function useWorkspace() {
   const chooseMode = (m: WorkMode) => {
     if (m === workMode) return
     setWorkMode(m)
+    // A phone shows the new step's panel from its top, from the dock, its Steps or Back and Next.
+    if (!wide) panels.panelTop()
     setCleanFocus(null)
     // Clean up holds the trace's list while you work; leaving lets it follow the edited one, which re-traces.
     setHeldCleanup(m === 'clean' ? cleanup : null)
@@ -310,10 +311,6 @@ export function useWorkspace() {
 
   /** Edit mode's tool rail: floating over the canvas on a wide screen, in the mode bar on a phone (one or the other, never both). */
   const wide = useWide()
-  // Sticker & Cut is a mode on a wide screen only: a window made narrow goes back to Trace, whose Export view holds the sticker.
-  useEffect(() => {
-    if (!wide && workMode === 'sticker') setWorkMode('trace')
-  }, [wide, workMode])
   /** The swatch under the tools: the selection's color, or with nothing selected the color new shapes are drawn in. */
   const viewMode = workMode === 'trace' || workMode === 'sticker'
   const viewPicking = viewMode && viewTool === 'pick'

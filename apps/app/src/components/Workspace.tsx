@@ -12,10 +12,8 @@ import type { Tool } from './Canvas'
 import { usePersisted } from '../lib/persisted'
 import { useSingleKeys } from '../lib/singleKeys'
 
-/** Sticker & Cut is a mode of its own on a wide screen; a phone keeps the sticker in Trace's Export view. */
+/** The modes under the steps (lib/steps.ts): Image is clean, Look trace, Make sticker; Edit shapes is edit. */
 export type WorkMode = 'clean' | 'trace' | 'edit' | 'sticker'
-
-export const MODE_LABEL: Record<WorkMode, string> = { clean: 'Clean up', trace: 'Trace', edit: 'Edit', sticker: 'Sticker & Cut' }
 
 /** `groupEnd` draws a divider after the tool, closing a group (Select and Node select). */
 export type RailTool<T extends string> = { id: T; label: string; key: string; icon: ReactNode; disabled?: string; groupEnd?: boolean }

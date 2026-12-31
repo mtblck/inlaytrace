@@ -2,21 +2,20 @@ import { useId, type ReactNode } from 'react'
 import { Row, useRowOpen } from '../Rows'
 
 /**
- * `phone` names the dock views (Trace on a phone) that show this section: see index.css's [data-phone-show].
  * With `row`, it is one of the rail's rows (components/Rows.tsx): folded to its title and `summary` unless open.
  * With `sub`, it belongs to that row, shown only while the row is open.
  */
-export function Section({ title, action, phone, row, summary, tool, sub, children }: { title: string; action?: ReactNode; phone?: string; row?: string; summary?: ReactNode; tool?: boolean; sub?: string; children: ReactNode }) {
+export function Section({ title, action, row, summary, tool, sub, children }: { title: string; action?: ReactNode; row?: string; summary?: ReactNode; tool?: boolean; sub?: string; children: ReactNode }) {
   const slug = title.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '')
   const subOpen = useRowOpen(sub)
   if (row)
     return (
-      <Row id={row} title={title} summary={summary} action={action} tool={tool} phone={phone} section={slug}>
+      <Row id={row} title={title} summary={summary} action={action} tool={tool} section={slug}>
         {children}
       </Row>
     )
   return (
-    <section className="border-b border-rule px-5 py-5" hidden={!subOpen} data-phone={phone} data-section={slug}>
+    <section className="border-b border-rule px-5 py-5" hidden={!subOpen} data-section={slug}>
       <div className="mb-3 flex items-baseline justify-between">
         <h2 className="text-[13px] font-semibold text-ink">{title}</h2>
         {action}

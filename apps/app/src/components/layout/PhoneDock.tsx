@@ -1,13 +1,18 @@
-/** A phone's dock along the foot of the screen: the modes, and four slots for the mode's tools or views. */
+/** A phone's dock along the foot of the screen: in Look and Make the steps, in Image and Edit shapes the step's tools and the step picker. */
 import type { ReactNode } from 'react'
 import type { Axis } from '../../lib/mirror'
 import type { ShapeKind } from '../../lib/draw'
-import { Dock, DOCK_ICON, type DockChoice, type DockSlot } from '../Dock'
+import { Dock, DOCK_ICON, STEP_ICON, type DockChoice, type DockSlot } from '../Dock'
 import { AXIS_CHOICES, axisFor, SHAPE_KINDS } from '../toolChoices'
-import type { PhoneView, Workspace } from '../../state/useWorkspace'
+import { STEP_LABEL } from '../../lib/steps'
+import type { WorkMode } from '../Workspace'
+import type { Workspace } from '../../state/useWorkspace'
+
+/** What the step picker calls each mode. */
+const LABELS: Record<WorkMode, string> = { ...STEP_LABEL, edit: 'Edit shapes' }
 
 export function PhoneDock(w: Workspace) {
-  const { detached, cleanable, chooseCleanTool, doc, moveAxis, chooseMode, chooseTool, showPhone, reveal, editTools, cleanTools, tool, workMode, phoneView, setDockNote, axis, cleanTool, selectedIds, shape, setShape } = w
+  const { detached, cleanable, chooseCleanTool, doc, moveAxis, chooseMode, chooseTool, reveal, editTools, cleanTools, tool, workMode, setDockNote, axis, cleanTool, selectedIds, shape, setShape, setExportOpen, panelTop } = w
   /** A slot that holds a few of the rail's tools. */
   const toolSlot = <T extends string>(id: string, label: string, icon: ReactNode, rail: { id: T; label: string; icon: ReactNode; disabled?: string }[], ids: T[], current: T, pick: (t: T) => void): DockSlot => {
     const items = ids.map((i) => rail.find((t) => t.id === i)!).filter(Boolean)
@@ -39,7 +44,16 @@ export function PhoneDock(w: Workspace) {
       if (axis && doc) moveAxis(axisFor(o as Axis['orientation'], axis, doc.width, doc.height))
     },
   }
-  const view = (v: PhoneView, label: string): DockSlot => ({ id: v, label, icon: DOCK_ICON[v], active: phoneView === v, onSelect: () => showPhone(v) })
+  /** A step as a slot of its own, in Look and Make. */
+  const step = (m: WorkMode, icon = STEP_ICON[m], disabled?: string): DockSlot => ({
+    step: true,
+    id: m,
+    label: m === 'edit' ? 'Edit' : LABELS[m],
+    icon,
+    active: workMode === m,
+    disabled,
+    onSelect: () => (m === workMode ? panelTop() : chooseMode(m)),
+  })
   const dockSlots: [DockSlot, DockSlot, DockSlot, DockSlot] =
     workMode === 'edit'
       ? [
@@ -66,6 +80,23 @@ export function PhoneDock(w: Workspace) {
             toolSlot('erase', 'Erase', DOCK_ICON.erase, cleanTools, ['eraser', 'wand', 'keep', 'remove'], cleanTool, chooseCleanTool),
             { id: 'levels', label: 'Levels', icon: DOCK_ICON.levels, active: false, onSelect: () => reveal('[data-section="levels"]') },
           ]
-        : [view('image', 'Image'), view('type', 'Type'), view('tune', 'Tune'), view('export', 'Export')]
-  return <Dock modes={cleanable ? ['clean', 'trace', 'edit'] : ['trace', 'edit']} mode={workMode === 'sticker' ? 'trace' : workMode} onMode={chooseMode} edited={detached} slots={dockSlots} />
+        : [
+            step('clean', undefined, cleanable ? undefined : 'An SVG has no image to clean up'),
+            step('trace'),
+            step('edit'),
+            // Every file type and the size: the export dialog (components/layout/ExportWindow.tsx).
+            { id: 'export', label: 'Export', icon: DOCK_ICON.export, active: false, dialog: true, onSelect: () => setExportOpen(true) },
+          ]
+  const stepped = workMode === 'trace' || workMode === 'sticker'
+  return (
+    <Dock
+      modes={cleanable ? ['clean', 'trace', 'sticker', 'edit'] : ['trace', 'sticker', 'edit']}
+      labels={LABELS}
+      mode={workMode}
+      onMode={chooseMode}
+      edited={detached}
+      slots={dockSlots}
+      center={stepped ? step('sticker') : undefined}
+    />
+  )
 }

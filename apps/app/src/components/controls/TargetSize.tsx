@@ -36,7 +36,7 @@ export function TargetSize(p: SizeProps & { onFindSize: (kb: number) => void }) 
   const valid = Number.isFinite(n) && n > 0
   const r = run?.result
   return (
-    <Section title="Target size" phone="tune" sub="adjust">
+    <Section title="Target size" sub="adjust">
       <div className="space-y-3">
         <form
           className="flex items-end gap-2"

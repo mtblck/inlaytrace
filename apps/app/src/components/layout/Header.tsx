@@ -6,6 +6,7 @@ import { Support, SUPPORT_URL } from '../Support'
 import { FileBlock } from './FileBlock'
 import { StepBar } from './StepBar'
 import type { Workspace } from '../../state/useWorkspace'
+import { downloadOff } from '../../make/cards'
 
 export function Header(w: Workspace) {
   const {
@@ -21,7 +22,6 @@ export function Header(w: Workspace) {
     setShortcutsOpen,
     source,
     fileBase,
-    exportable,
     theme,
     toggle,
   } = w
@@ -77,7 +77,7 @@ export function Header(w: Workspace) {
               <DownloadSplit label="Download PNG" disabled={false} onDownload={downloadCleanPng} onOptions={() => setExportOpen(true)} data={{ 'data-download-png': '' }} />
             ) : (
               // The Make step's card says what Download saves (make/cards.ts).
-              <DownloadSplit label={card.download.label} disabled={card.id === 'engrave' ? !w.engravable : !exportable} onDownload={() => void card.download.run(exports)} onOptions={() => setExportOpen(true)} data={{ 'data-download': card.id }} />
+              <DownloadSplit label={card.download.label} disabled={downloadOff(w)} onDownload={() => void card.download.run(exports)} onOptions={() => setExportOpen(true)} data={{ 'data-download': card.id }} />
             ))}
         </div>
       </div>

@@ -44,7 +44,7 @@ export function Prepare({ settings, set, onChange, prep }: { settings: Settings;
   const s = prep.status
   const busy = s && (s.total ? `${STAGE[s.stage]}… ${s.stage === 'upscale' && s.done < s.total && s.total < 1000 ? `${Math.round((s.done / s.total) * 100)}%` : `${(s.done / 1048576).toFixed(1)} of ${(s.total / 1048576).toFixed(1)} MB`}` : `${STAGE[s.stage]}…`)
   return (
-    <Section title="Prepare" phone="image" row="prepare" summary={prepareSummary(settings)}>
+    <Section title="Prepare" row="prepare" summary={prepareSummary(settings)}>
       <div className="space-y-3">
         <label className="flex items-start gap-2 text-[13px]">
           <input type="checkbox" className="mt-0.5 accent-[var(--c-accent)]" checked={settings.removeBackground} onChange={(e) => set('removeBackground', e.target.checked)} />

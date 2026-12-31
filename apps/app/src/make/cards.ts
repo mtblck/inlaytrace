@@ -75,4 +75,6 @@ export const cardById = (id: MakeCardId): MakeCard => MAKE_CARDS.find((c) => c.i
 export const cardForUse = (id: UseId | undefined): MakeCardId => MAKE_CARDS.find((c) => c.id === id)?.id ?? 'print'
 
 /** The Engrave card's view is up: the canvas shows the photo engraved (components/make/EngraveStage), and the trace's views, overlays and zoom step aside. */
-export const showsEngraving = (w: { studio: boolean; workMode: string; card: MakeCard }) => w.studio && w.workMode === 'sticker' && w.card.id === 'engrave'
+/** Download is off until there is something to save: the drawing, or for Engrave the photo itself (the header's and a phone's). */
+export const downloadOff = (w: { card: MakeCard; engravable: boolean; exportable: boolean }) => (w.card.id === 'engrave' ? !w.engravable : !w.exportable)
+export const showsEngraving = (w: { docked: boolean; workMode: string; card: MakeCard }) => w.docked && w.workMode === 'sticker' && w.card.id === 'engrave'

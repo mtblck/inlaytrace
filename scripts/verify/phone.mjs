@@ -83,25 +83,33 @@ import { url } from './args.mjs'
   const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   check(overflow <= 0, `no horizontal scroll on a phone (${overflow}px)`)
   await shot(mobile, '09-mobile')
-  // The phone's dock: Trace's panel one part at a time, and the Modes button for the others.
-  const dock = mobile.locator('[data-dock]')
+  // The phone's dock: in Look and Make, the steps themselves (ADR 0016); the step's panel under the canvas.
+  const dock = mobile.locator('nav[data-dock]')
+  const slots = async () => (await dock.locator('[data-dock-slot]').allInnerTexts()).map((t) => t.trim()).join()
   check(await dock.isVisible(), 'a phone has the dock at the foot of the screen')
-  check((await mobile.locator('[data-step-bar]').count()) === 0 && (await mobile.locator('[data-rail]').count()) === 0, 'and no mode tabs or tool rail above the canvas')
-  check(await mobile.getByRole('radiogroup', { name: 'Image type' }).isVisible(), 'Trace opens on Type')
-  check(await mobile.locator('[data-section="adjust"]').isHidden(), 'with Adjust put away')
-  await dock.locator('[data-dock-slot=tune]').click()
-  check((await mobile.locator('[data-section="adjust"]').isVisible()) && (await mobile.getByRole('radiogroup', { name: 'Image type' }).isHidden()), 'Tune shows Adjust instead')
+  check((await mobile.locator('[data-step-bar]').count()) === 0 && (await mobile.locator('[data-rail]').count()) === 0, 'and no step bar or tool rail above the canvas')
+  check((await slots()) === 'Image,Look,Make,Edit,Export', `Look's dock has Image, Look, Make, Edit and Export (${await slots()})`)
+  check((await mobile.locator('[data-step-head="trace"] h2').innerText()) === 'Pick a look' && (await mobile.locator('[data-section="look"] [data-look]').count()) >= 5, 'Look opens on its step: Pick a look, with the looks as tiles')
+  check(/Download is just above/.test(await mobile.locator('[data-tip="trace"]').innerText()), 'its first-run tip says where a phone’s Download is')
+  check((await mobile.getByRole('radiogroup', { name: 'Image type' }).count()) === 0, 'with no type grid beside the tiles')
   const canvasTop = (await mobile.locator('main > div').first().boundingBox()).y
   await mobile.locator('aside').evaluate((a) => a.scrollTo({ top: 400 }))
   check((await mobile.locator('main > div').first().boundingBox()).y === canvasTop, 'the canvas stays put while the panel scrolls')
-  check(await mobile.getByRole('button', { name: 'Download SVG' }).isVisible(), 'Download stays in reach')
-  check((await mobile.locator('[data-mode-button]').innerText()).trim() === 'Modes', 'the dock’s middle slot is labeled Modes')
-  await mobile.locator('[data-mode-button]').click()
-  {
-    const tops = await mobile.locator('[data-mode-picker] [role=menuitemradio]').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
-    check(tops.length >= 2 && new Set(tops).size === 1, `the modes sit in one row (${tops.join()})`)
-  }
-  await mobile.getByRole('menuitemradio', { name: /Trace/ }).click()
+  check(await mobile.locator('[data-status-strip] [data-download]').isVisible(), 'Download stays in reach')
+  // Make: its cards, and Download follows the card picked.
+  await dock.locator('[data-dock-slot=sticker]').click()
+  check((await dock.getAttribute('data-dock')) === 'sticker' && (await mobile.locator('[data-make-cards]').isVisible()), 'Make, in the dock, opens the Make cards')
+  check((await mobile.locator('aside').evaluate((a) => a.scrollTop)) === 0, 'from the top of the panel')
+  await mobile.locator('[data-make-card="plotter"]').click()
+  await mobile.locator('[data-status-strip] [data-download="plotter"]').waitFor()
+  check((await mobile.locator('[data-status-strip] [data-download]').innerText()).trim() === 'Download DXF', 'picking Pen plotter makes Download save a DXF')
+  check(/above the panel/.test(await mobile.locator('[data-make-blurb]').innerText()), 'and the card’s line says where Download is')
+  await mobile.locator('[data-make-card="print"]').click()
+  await dock.locator('[data-dock-slot=export]').click()
+  await mobile.locator('[data-export-dialog][open]').waitFor()
+  check(await mobile.locator('[data-export-dialog] [data-export-card="SVG"]').isVisible(), 'Export opens the export dialog, with every file type')
+  await mobile.locator('[data-export-dialog]').getByRole('button', { name: 'Close' }).click()
+  await dock.locator('[data-dock-slot=trace]').click()
   // The panel's grip: dragged down, the panel tucks away under the canvas, leaving the view row and Download.
   {
     const grip = await mobile.locator('[data-panel-handle]').boundingBox()
@@ -113,19 +121,67 @@ import { url } from './args.mjs'
     check((await mobile.locator('aside').getAttribute('data-panel')) === 'gone', 'dragging the panel’s grip down tucks the panel away')
     check(
       (await mobile.locator('main > div').first().boundingBox()).height > tall + 150 &&
-        (await mobile.getByRole('button', { name: 'Download SVG' }).isVisible()) &&
+        (await mobile.locator('[data-status-strip] [data-download]').isVisible()) &&
         (await mobile.getByRole('radio', { name: 'Vector' }).isVisible()) &&
-        (await mobile.getByRole('radiogroup', { name: 'Image type' }).isHidden()),
+        (await mobile.locator('[data-section="look"]').isHidden()),
       'the canvas takes the room, with the view row and Download still showing',
     )
     await shot(mobile, '09-mobile-tucked')
-    await dock.locator('[data-dock-slot=type]').click()
-    check((await mobile.locator('aside').getAttribute('data-panel')) === null && (await mobile.getByRole('radiogroup', { name: 'Image type' }).isVisible()), 'a dock button brings the panel back')
+    await dock.locator('[data-dock-slot=trace]').click()
+    check((await mobile.locator('aside').getAttribute('data-panel')) === null && (await mobile.locator('[data-section="look"]').isVisible()), 'a dock button brings the panel back')
   }
-  await mobile.locator('[data-mode-button]').click()
-  await mobile.getByRole('menuitemradio', { name: /Edit/ }).click()
-  check((await dock.getAttribute('data-dock')) === 'edit', 'the Modes button switches to Edit')
+  // A use-case page's link on a phone: the same job as on a wide screen, and the panel says so.
+  {
+    const gp = await newPage({ width: 390, height: 844 })
+    const plotterUrl = new URL(url)
+    plotterUrl.searchParams.set('guide', 'plotter')
+    await gp.goto(plotterUrl.href)
+    await gp.locator('input[type=file]').first().setInputFiles('apps/app/public/samples/blue-jay.webp')
+    await traced(gp)
+    check((await gp.locator('[data-use="plotter"]').isVisible()) && (await gp.locator('[data-status-strip] [data-download]').innerText()).trim() === 'Download DXF', '?guide=plotter on a phone says what it set up for, and Download saves a DXF')
+    await gp.close()
+  }
+  // Engrave, the Steps list, Image's Download and an opened SVG, on a phone.
+  {
+    const ep = await newPage({ width: 390, height: 844 })
+    await ep.goto(url)
+    await trySample(ep)
+    await traced(ep)
+    const epDock = ep.locator('nav[data-dock]')
+    await epDock.locator('[data-dock-slot=sticker]').click()
+    await ep.locator('[data-make-card="engrave"]').click()
+    await ep.locator('[data-status-strip] [data-download="engrave"]').waitFor()
+    check(
+      (await ep.getByRole('radiogroup', { name: 'Compare' }).count()) === 0 && (await ep.locator('[data-export-bar] input[type=checkbox]').count()) === 0 && (await ep.locator('[data-status-strip] [data-download]').innerText()).trim() === 'Download engraving',
+      'the Engrave card on a phone shows the photo with no views or overlays, and Download saves the engraving',
+    )
+    await ep.locator('[data-make-card="print"]').click()
+    await epDock.locator('[data-dock-slot=edit]').click()
+    await ep.locator('[data-mode-button]').click()
+    await ep.locator('[data-mode-picker] [data-step="sticker"]').click()
+    check((await epDock.getAttribute('data-dock')) === 'sticker' && (await ep.evaluate(() => document.activeElement?.getAttribute('data-dock-slot'))) === 'sticker', 'picking Make in the Steps list goes to Make, with focus on its slot')
+    await epDock.locator('[data-dock-slot=clean]').click()
+    check((await ep.locator('[data-export-bar] [data-download-png]').innerText()).trim() === 'Download PNG', 'Image’s Download saves the cleaned image as a PNG, as on a wide screen')
+    await ep.close()
+    const sp = await newPage({ width: 390, height: 844 })
+    await sp.goto(url)
+    await sp.locator('input[type=file]').first().setInputFiles({ name: 'dot.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="30" fill="#c33"/></svg>') })
+    await sp.locator('nav[data-dock]').waitFor()
+    await setMode(sp, 'Trace')
+    check(await sp.locator('nav[data-dock] [data-dock-slot="clean"]').isDisabled(), 'an opened SVG’s dock has Image dimmed: it has nothing to clean up')
+    await sp.close()
+  }
+  await dock.locator('[data-dock-slot=edit]').click()
+  check((await dock.getAttribute('data-dock')) === 'edit', 'Edit, in the dock, switches to Edit shapes')
   check((await dock.locator('[data-dock-slot]').allInnerTexts()).map((t) => t.trim()).join() === 'Select,Nodes,Combine,Draw', `Edit's dock has Select, Nodes, Combine and Draw (${(await dock.locator('[data-dock-slot]').allInnerTexts()).join()})`)
+  check((await mobile.locator('[data-mode-button]').innerText()).trim() === 'Steps', 'with the Steps button at its middle')
+  await mobile.locator('[data-mode-button]').click()
+  {
+    const tops = await mobile.locator('[data-mode-picker] [role=menuitemradio]').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+    const names = (await mobile.locator('[data-mode-picker] [role=menuitemradio]').allInnerTexts()).map((t) => t.trim()).join()
+    check(names === 'Image,Look,Make,Edit shapes' && new Set(tops).size === 1, `which lists the steps in one row (${names}; ${tops.join()})`)
+  }
+  await mobile.keyboard.press('Escape')
   await dock.locator('[data-dock-slot=draw]').click()
   check((await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio').allInnerTexts()).join() === 'Pen,Shape,Fill,Gradient,Eraser,Knife', 'tapping Draw lists its tools')
   await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio', { name: 'Shape' }).click()
@@ -152,8 +208,7 @@ import { url } from './args.mjs'
     await tp.goto(url)
     await trySample(tp)
     await traced(tp)
-    await tp.locator('[data-mode-button]').click()
-    await tp.getByRole('menuitemradio', { name: /Edit/ }).click()
+    await setMode(tp, 'Edit')
     const cdp = await tp.context().newCDPSession(tp)
     const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) })
     const selected = () => tp.evaluate(() => Number(document.querySelector('[data-selection-box]')?.getAttribute('data-selection-box') ?? 0))
@@ -415,8 +470,7 @@ import { url } from './args.mjs'
   await pp.goto(url)
   await trySample(pp)
   await traced(pp)
-  await pp.locator('[data-mode-button]').click()
-  await pp.getByRole('menuitemradio', { name: /Clean up/ }).click()
+  await setMode(pp, 'Clean up')
   await pp.locator('[data-clean-canvas]').waitFor()
   await pp.locator('[data-dock-slot=brush]').click()
   check(await pp.locator('[data-brush-bar]').isVisible(), 'on a phone the brush’s size, hardness and color sit under the image')
@@ -455,10 +509,10 @@ import { url } from './args.mjs'
     return { panel: Math.round(aside.getBoundingClientRect().height), dock: Math.round(innerHeight - (dockEl?.getBoundingClientRect().top ?? innerHeight)), top: Math.round(last?.getBoundingClientRect().bottom ?? Infinity) }
   })
   check(panel > 200 && top <= 390 - dock, `on a short screen the settings scroll into view above the dock (panel ${panel} px, last control ends at ${top} px)`)
-  // Another view from the dock opens at its top, under the header, though the page was scrolled down.
-  await sw.locator('nav[data-dock] [data-dock-slot="tune"]').click()
+  // Another step from the dock opens at its top, under the header, though the page was scrolled down.
+  await sw.locator('nav[data-dock] [data-dock-slot="sticker"]').click()
   await sw.waitForTimeout(300)
   const panelTop = await sw.evaluate(() => Math.round(document.querySelector('aside').getBoundingClientRect().top))
-  check(panelTop >= 56 && panelTop < 390, `a dock view opens at its top on a short screen (panel top at ${panelTop} px)`)
+  check(panelTop >= 56 && panelTop < 390, `a dock step opens at its top on a short screen (panel top at ${panelTop} px)`)
   await sw.close()
 }

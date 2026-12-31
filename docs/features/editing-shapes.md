@@ -5,7 +5,7 @@ order: 4
 # Editing shapes
 
 **Edit shapes**, at the top left of the canvas in Look and Make (on a phone,
-*Modes* in the dock). Its tools are in the tool rail on the left, with their names (*Icons only* at its foot narrows it;
+*Edit* in the dock). Its tools are in the tool rail on the left, with their names (*Icons only* at its foot narrows it;
 in the dock, on a phone: see [On a phone](on-a-phone.md)): *Select* (V) for whole
 shapes, *Node select* (A, grouped with Select) for one shape's nodes and curves, *Mirror* (M), *Fill* (K), *Pen* (P), *Shape* (U), *Eraser* (E) and *Knife* (C). *Undo* and *Redo* are at the canvas's top left, *Done editing* at its top right. The panel (beside the canvas; below it on a phone)
 shows the chosen tool's settings, then the layers and colors. Selecting a shape from the canvas starts Edit shapes; *Done editing*

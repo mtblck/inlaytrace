@@ -1,4 +1,4 @@
-/** The export dialog, on a wide screen with a trace open. */
+/** The export dialog, with a trace open: Make's other file types and sizes, and a phone's Files. */
 import { MAX_PNG_PIXELS } from '../../lib/save'
 import type { Workspace } from '../../state/useWorkspace'
 import { onDemand } from '../onDemand'
@@ -6,8 +6,8 @@ import { onDemand } from '../onDemand'
 const ExportDialog = onDemand(() => import('../ExportDialog').then((m) => m.ExportDialog))
 
 export function ExportWindow(w: Workspace) {
-  const { doc, shown, size, stickerSettings, exports, cutOverlaps, studio, exportOpen, setExportOpen, exportSize, setExportSize, edits, fileBase, exportable } = w
-  if (!studio || !doc) return null
+  const { doc, shown, size, stickerSettings, exports, cutOverlaps, docked, exportOpen, setExportOpen, exportSize, setExportSize, edits, fileBase, exportable } = w
+  if (!docked || !doc) return null
   return (
     <ExportDialog
       open={exportOpen}

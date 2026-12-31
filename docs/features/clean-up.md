@@ -4,7 +4,7 @@ order: 0.5
 
 # Clean up
 
-**Image**, the first of the steps in the header (Clean up on a phone), fixes the image before it is traced. A border, a crooked scan or gray
+**Image**, the first of the steps (in the header, or the dock on a phone), fixes the image before it is traced. A border, a crooked scan or gray
 paper each trace badly; fixing them in the image is quicker than fixing the
 shapes they become. It's there for images (PNG, JPG, WebP, AVIF, HEIC, TIFF, GIF, BMP), not for
 an SVG opened to edit.

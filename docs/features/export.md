@@ -11,8 +11,8 @@ and Silhouette or screen print, **Download cut file** for a laser, and
 **Download DXF** for a pen plotter ([The workspace](workspace.md)). The arrow beside it opens **Export**: a dialog
 with every other way out as a card (SVG, PDF, EPS, DXF, PNG, the two zips and
 swatches), each saying what it is for, with the size settings beside them.
-On a phone, Download SVG is in the panel's top row and the rest are in its
-**Export** row ([The workspace](workspace.md)).
+On a phone, Download is in the panel's top row, named for the Make card, and
+*Export* in the dock opens the same dialog ([On a phone](on-a-phone.md)).
 
 | Button | Gives you |
 | --- | --- |
@@ -23,7 +23,7 @@ On a phone, Download SVG is in the panel's top row and the rest are in its
 
 Every download is named after the image: `<name>` is the file's own name
 without its extension. To change it, open the file's menu (its name in the header; at
-the top of the panel on a phone), click the name there (or its pencil), type a new one and press Enter; Escape keeps the old one, and
+the foot of the panel on a phone), click the name there (or its pencil), type a new one and press Enter; Escape keeps the old one, and
 clearing it goes back to the file's own. Spaces and characters a file name
 can't hold become `-`. The new name is kept with the session, so a reload
 keeps it, and *Start over* forgets it.
@@ -32,8 +32,8 @@ keeps it, and *Start over* forgets it.
 
 The **Export** dialog (the arrow beside Download SVG) sets the size every
 download uses, beside cards for PDF, EPS, DXF, the laser cut file, PNG and
-swatches. On a phone, and on a wide screen before a trace opens, the same
-settings fold away under *Size and other formats* in the Export row.
+swatches. Before a trace opens, the same settings fold away under *Size and
+other formats* in the Export row.
 
 - **Size**: width and height in px, mm, in or pt (96 px to the inch). Height
   follows the drawing's proportions. The SVG gets that width and height, so it

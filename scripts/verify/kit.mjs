@@ -39,7 +39,7 @@ export const trySample = async (scope) => {
 }
 
 export async function traced(page) {
-  // Attached, not visible: a phone's dock shows the export panel, where this line is, only in its Export view.
+  // Attached, not visible: on a phone this line is at the panel's foot, which may be scrolled away or tucked.
   // A minute: the cardinal photo takes 7 to 8 s alone, and with the five parts at once a CI runner has passed 30 s.
   await page.getByText(/Traced in [\d,]+ ms$/).waitFor({ state: 'attached', timeout: 60_000 })
 }
@@ -47,10 +47,11 @@ export async function traced(page) {
 /** Run an action that should cause a new trace, and wait for that trace. */
 /** The rail folds each section to a row, one open at a time (components/Rows.tsx): open the one a check reaches into. */
 export async function openRow(page, id) {
-  // A wide screen's studio: Export is a dialog behind Download's arrow, and the sticker is in the Make step.
+  // With a trace open: Export is a dialog (behind Download's arrow, or a phone's dock's Export), and the sticker is in the Make step.
   if ((await page.locator('[data-studio-panel]').count()) > 0) {
     if (id === 'export') {
-      if ((await page.locator('[data-export-dialog][open]').count()) === 0) await page.locator('[data-export-open]').click()
+      const open = (await page.locator('[data-step-bar]').count()) ? page.locator('[data-export-open]') : page.locator('nav[data-dock] [data-dock-slot="export"]')
+      if ((await page.locator('[data-export-dialog][open]').count()) === 0) await open.click()
       return
     }
     if (id === 'sticker') {
@@ -74,12 +75,21 @@ export const closeExport = async (page) => {
 }
 /** Each mode by the name these checks use, as the step it is in the header (ADR 0016); Edit is the Edit shapes toggle over the canvas. */
 const STEP = { 'Clean up': 'clean', Trace: 'trace', 'Sticker & Cut': 'sticker' }
-/** The mode a wide screen's studio is in: the step bar's `data-step-bar`. */
-export const modeOf = (page) => page.locator('[data-step-bar]').getAttribute('data-step-bar')
+/** The mode the page is in: a wide screen's step bar's `data-step-bar`, or a phone's dock's `data-dock`. */
+export const modeOf = async (page) => ((await page.locator('[data-step-bar]').count()) ? page.locator('[data-step-bar]').getAttribute('data-step-bar') : page.locator('nav[data-dock]').getAttribute('data-dock'))
+/** Go to a mode on a phone: its slot in Look and Make's dock, or else the Steps button's picker. */
+async function phoneMode(page, mode) {
+  if ((await modeOf(page)) === mode) return
+  const slot = page.locator(`nav[data-dock] [data-dock-slot="${mode}"]`)
+  if (await slot.count()) return slot.click()
+  await page.locator('[data-mode-button]').click()
+  await page.locator(`[data-mode-picker] [data-step="${mode}"]`).click()
+}
 /** The view in force, lowercase (split, difference, vector). */
 export const viewOf = async (page) => (await page.getByRole('radiogroup', { name: 'Compare' }).getByRole('radio', { checked: true }).getAttribute('aria-label'))?.toLowerCase()
-/** Go to a mode on a wide screen: its step in the header, or Edit shapes. */
+/** Go to a mode: on a wide screen its step in the header, or Edit shapes; on a phone the dock (phoneMode). */
 export async function setMode(page, name) {
+  if (!(await page.locator('[data-step-bar]').count())) return phoneMode(page, name === 'Edit' ? 'edit' : STEP[name])
   if (name === 'Edit') {
     // Image has no Edit shapes: it is over Look and Make.
     if ((await modeOf(page)) === 'clean') await page.locator('[data-step="trace"]').click()
