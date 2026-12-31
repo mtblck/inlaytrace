@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardE
 import { RAIL_ROOM, useWide } from './Workspace'
 import { CUT_COLOR } from '../lib/doc'
 import { parsePath, type Pt, type Subpath } from '../lib/pathdata'
-import { angleAt, HANDLE_SET, handlePoint, pathBounds, transformShape, union, type Affine } from '../lib/transform'
+import { pathBounds, transformShape, union, type Affine } from '../lib/transform'
 import { DrawLayer } from './DrawLayer'
 import { effective } from '../lib/zoom'
 import { useZoomGestures } from './canvas/useZoomGestures'
@@ -14,17 +14,16 @@ import { AimLayer } from './canvas/AimLayer'
 import { GradientLayer } from './canvas/GradientLayer'
 import { NodeLayer, NODE_PX } from './canvas/NodeLayer'
 import { useCanvasDrag } from './canvas/useCanvasDrag'
+import { BoxLayer } from './canvas/BoxLayer'
+import { onDemand } from './onDemand'
 export type { Overlays, SelectMode, ShownPath, Tool, ViewMode } from './canvas/types'
+// The Shape builder's layer, loaded when the tool is first picked.
+const BuilderLayer = onDemand(() => import('./canvas/BuilderLayer').then((m) => m.BuilderLayer))
 
 /** A fingertip's reach around a node or handle: about 40 px across, near the 44 px touch-target guideline. */
 const TOUCH_HIT_PX = 20
 /** Whether the main pointer is a finger, so nodes and handles take a bigger reach. */
 const coarsePointer = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
-/** Bounding-box handles: a square this size on screen. */
-const BOX_PX = 8
-/** How far above the box the rotate handle sits, on screen. */
-const ROTATE_PX = 22
-const CURSORS: Record<string, string> = { '-1-1': 'nwse-resize', '11': 'nwse-resize', '1-1': 'nesw-resize', '-11': 'nesw-resize', '0-1': 'ns-resize', '01': 'ns-resize', '-10': 'ew-resize', '10': 'ew-resize' }
 /** Beyond this many nodes the overlay is skipped: drawing them costs seconds and shows nothing legible. */
 export const MAX_OVERLAY_NODES = 20_000
 
@@ -107,7 +106,7 @@ export function Canvas(props: Props) {
   const touchDrags = useRef<(at: EventTarget | null) => boolean>(() => false)
   touchDrags.current = (at) => {
     if (!(at instanceof Element)) return false
-    if ((tool === 'pen' || tool === 'shape' || tool === 'erase' || tool === 'knife') && props.draw && !props.picking) return true
+    if ((tool === 'pen' || tool === 'shape' || tool === 'erase' || tool === 'knife' || tool === 'builder') && props.draw && !props.picking) return true
     if (props.picking || tool === 'fill') return false
     if (tool === 'gradient') return true
     if (at.closest('[role="slider"], [data-overlay="axis"]')) return true
@@ -253,6 +252,12 @@ export function Canvas(props: Props) {
                 // Empty canvas: a drag draws a marquee, a click clears the selection.
                 if ((tool === 'select' || tool === 'nodes') && e.target === e.currentTarget) startMarquee(e, null)
               }}
+              // A right-click on a shape opens the selection's menu (not on a phone, where a long press is the canvas's own).
+              onContextMenu={(e) => {
+                if (!props.onMenu || coarsePointer()) return
+                const id = e.target instanceof Element ? (e.target.closest('[data-path-id]')?.getAttribute('data-path-id') ?? null) : null
+                if (props.onMenu({ x: e.clientX, y: e.clientY }, id)) e.preventDefault()
+              }}
             >
               {tool !== 'mirror' &&
                 paths.map((p) => !props.locked?.has(p.id) && <HitPath key={p.id} id={p.id} d={p.d} stroke={p.stroke} unit={p.stroke ? unit : 1} movable={tool === 'select' && selectedSet.has(p.id)} onDown={onShapeDown} onDouble={onShapeDouble} />)}
@@ -283,62 +288,7 @@ export function Canvas(props: Props) {
 
               {tool === 'gradient' && props.gradient && !props.picking && <GradientLayer gradient={props.gradient} unit={unit} toSvg={toSvg} onSelect={props.onSelect} />}
 
-              {box && (
-                <g data-selection-box={props.selectedIds.length}>
-                  {selectedPaths.length > 1 &&
-                    selectedPaths.map((p) => <SelectedOutline key={p.id} d={p.d} />)}
-                  {selectedPaths.length === 1 && <SelectedOutline d={selectedPaths[0].d} />}
-                  <rect x={box.x} y={box.y} width={box.w} height={box.h} fill="none" stroke="var(--c-accent)" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" pointerEvents="none" />
-                  {(() => {
-                    const top = handlePoint(box, { h: 0, v: -1 })
-                    const knob = { x: top.x, y: top.y - ROTATE_PX * unit }
-                    const centre = { x: box.x + box.w / 2, y: box.y + box.h / 2 }
-                    return (
-                      <g>
-                        <line x1={top.x} y1={top.y} x2={knob.x} y2={knob.y} stroke="var(--c-accent)" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />
-                        <circle
-                          cx={knob.x}
-                          cy={knob.y}
-                          r={(BOX_PX / 2 + 1) * unit}
-                          fill="var(--c-paper)"
-                          stroke="var(--c-accent)"
-                          strokeWidth={1}
-                          vectorEffect="non-scaling-stroke"
-                          data-rotate-handle=""
-                          style={{ cursor: 'grab' }}
-                          onPointerDown={(e) => {
-                            const p = toSvg(e)
-                            if (p) startDrag(e, { kind: 'rotate', centre, start: angleAt(centre, p), from: { x: e.clientX, y: e.clientY }, moved: false, last: null })
-                          }}
-                        />
-                      </g>
-                    )
-                  })()}
-                  {HANDLE_SET.map((k) => {
-                    const at = handlePoint(box, k)
-                    const s = BOX_PX * unit
-                    return (
-                      <rect
-                        key={`${k.h}${k.v}`}
-                        x={at.x - s / 2}
-                        y={at.y - s / 2}
-                        width={s}
-                        height={s}
-                        fill="var(--c-paper)"
-                        stroke="var(--c-accent)"
-                        strokeWidth={1}
-                        vectorEffect="non-scaling-stroke"
-                        data-box-handle={`${k.h},${k.v}`}
-                        style={{ cursor: CURSORS[`${k.h}${k.v}`] }}
-                        onPointerDown={(e) => {
-                          const p = toSvg(e)
-                          if (p) startDrag(e, { kind: 'scale', handle: k, box, grab: { x: at.x - p.x, y: at.y - p.y }, from: { x: e.clientX, y: e.clientY }, moved: false, last: null })
-                        }}
-                      />
-                    )
-                  })}
-                </g>
-              )}
+              {box && <BoxLayer box={box} count={props.selectedIds.length} selectedPaths={selectedPaths} unit={unit} toSvg={toSvg} startDrag={startDrag} />}
 
               {snapAt && <circle cx={snapAt.x} cy={snapAt.y} r={6 * unit} fill="none" stroke="var(--c-accent)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" pointerEvents="none" data-snap-at="" />}
               {marquee && (
@@ -348,6 +298,7 @@ export function Canvas(props: Props) {
               {tool === 'mirror' && props.axis && <AxisOverlay axis={props.axis} width={width} height={height} unit={unit} onGrab={(e) => startDrag(e, { kind: 'axis' })} />}
 
               {aiming && <AimLayer picking={!!props.picking} width={width} height={height} unit={unit} toSvg={toSvg} onPick={props.onPick} onFill={props.onFill} />}
+              {tool === 'builder' && !props.picking && props.onBuild && <BuilderLayer width={width} height={height} paths={paths} toSvg={toSvg} onBuild={props.onBuild} removes={props.buildRemoves} />}
               {(tool === 'pen' || tool === 'shape' || tool === 'erase' || tool === 'knife') && !props.picking && props.draw && (
                 <DrawLayer tool={tool} width={width} height={height} unit={unit} toSvg={toSvg} {...props.draw} />
               )}

@@ -19,6 +19,8 @@ const CleanCanvas = onDemand(() => import('../CleanUp').then((m) => m.CleanCanva
 const EngraveStage = onDemand(() => import('../make/EngraveStage').then((m) => m.EngraveStage))
 const CutStage = onDemand(() => import('../make/CutStage').then((m) => m.CutStage))
 const StencilStage = onDemand(() => import('../make/StencilStage').then((m) => m.StencilStage))
+// The right-click menu, loaded the first time it opens.
+const SelectionMenu = onDemand(() => import('../SelectionMenu').then((m) => m.SelectionMenu))
 
 export function Stage(w: Workspace & { source: Source }) {
   const {
@@ -112,7 +114,31 @@ export function Stage(w: Workspace & { source: Source }) {
     eraserWidth,
     setEraserWidth,
     mirroring,
+    previewPaths,
+    commandPreview,
+    previewCommand,
+    doCommand,
+    menuAt,
+    openMenu,
+    closeMenu,
+    selectedPaths,
+    selectedSet,
+    breakable,
+    groupSelection,
+    ungroupSelection,
+    buildShapes,
+    buildRemoves,
   } = w
+  /** A right-click on the canvas in Edit, with Select or Node select: the menu, on the shape there (selected first) or the selection. */
+  const onMenu = (at: { x: number; y: number }, id: string | null) => {
+    if (workMode !== 'edit' || (tool !== 'select' && tool !== 'nodes')) return false
+    if (id && !selectedSet.has(id)) select(id)
+    else if (!id && !selectedIds.length) return false
+    openMenu(at)
+    return true
+  }
+  // With a sticker the drawing's background is left out, of a command's preview too.
+  const background = sticker ? new Set(drawn.filter((p) => !artIds.has(p.id)).map((p) => p.id)) : null
   return (
     <div className="relative min-h-0 flex-1" data-stage="" data-rulers={rulersOn ? '' : undefined} style={{ '--ruler': rulersOn ? `${RULER_PX}px` : '0px' } as CSSProperties}>
       {picking && (
@@ -159,7 +185,7 @@ export function Stage(w: Workspace & { source: Source }) {
       <div className="contents" inert={showsMaterial(w)}>
       <Canvas
         imageUrl={(traceSource ?? source).url}
-        paths={sticker ? drawn.filter((p) => artIds.has(p.id)) : drawn}
+        paths={background ? (previewPaths ?? drawn).filter((p) => !background.has(p.id)) : (previewPaths ?? drawn)}
         locked={lockedSet}
         width={doc!.width}
         height={doc!.height}
@@ -173,8 +199,11 @@ export function Stage(w: Workspace & { source: Source }) {
         overlays={{ ...overlays, paths: overlays.paths || (docked && workMode === 'sticker' && card.preview === 'outlines'), marks: w.thin && w.thin !== 'failed' ? w.thin.spots : null }}
         background={edits.background}
         sticker={sticker}
-        selectedIds={selectedIds}
+        selectedIds={commandPreview?.selected ?? selectedIds}
         selectedNodes={selectedNodes}
+        onMenu={onMenu}
+        onBuild={(ids, remove) => void buildShapes(ids, remove)}
+        buildRemoves={buildRemoves}
         axis={axis}
         onSelect={select}
         onSelectNodes={selectNodes}
@@ -203,6 +232,21 @@ export function Stage(w: Workspace & { source: Source }) {
       {showsCut(w) && <CutStage {...w} />}
       {showsStencil(w) && <StencilStage {...w} />}
       {studio && <CanvasFloats {...w} />}
+      {menuAt && workMode === 'edit' && selectedPaths.length > 0 && (
+        <SelectionMenu
+          at={menuAt}
+          paths={selectedPaths}
+          breakable={breakable}
+          grouped={!!doc && doc.paths.some((p) => p.group && selectedSet.has(p.id))}
+          onClose={closeMenu}
+          onPreview={previewCommand}
+          onCommand={doCommand}
+          onGroup={groupSelection}
+          onUngroup={ungroupSelection}
+          onEditNodes={enterNodes}
+          onDeleteNodes={tool === 'nodes' && editing && selectedNodes.length ? deleteSelection : undefined}
+        />
+      )}
       {busy && (
         <BusyPill busy={busy}>
           <BusyLabel busy={busy} line={traceLine} />
