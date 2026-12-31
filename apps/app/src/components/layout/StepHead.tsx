@@ -1,6 +1,7 @@
 /** The top and foot of the studio's panel: which step this is and what it is for, then the way back and on (ADR 0016). */
 import { STEP_LABEL, stepOf, type Step } from '../../lib/steps'
 import type { Workspace } from '../../state/useWorkspace'
+import { useTips } from '../../state/useTips'
 
 const TITLE: Record<Step | 'edit', [string, string]> = {
   clean: ['Fix the image', 'Crop, straighten or paint out marks before it is traced. Skip this if the image is fine.'],
@@ -12,18 +13,45 @@ const TITLE: Record<Step | 'edit', [string, string]> = {
 /** An opened SVG's Look: there is nothing to trace unless you ask. */
 const SVG_LOOK: [string, string] = ['Your SVG', 'What was kept from the file. Trace it as an image instead to pick a look.']
 
+/** First-run tips (state/useTips), one per step, in place of the guided trace. */
+const TIP: Record<Step | 'edit', string> = {
+  clean: 'This step is optional: most images can go straight to Look. Use it to crop, straighten or paint out a mark first.',
+  trace: 'Each tile is your image traced in that look, and Best guess marks the one picked for you. Download is in the header whenever you’re ready.',
+  sticker: 'Each card sets the drawing up for a job and changes what Download saves. Edit shapes, at the top left of the canvas, changes the drawing itself.',
+  edit: 'Pick a tool from the tool box beside the canvas, or press its key. Undo takes back any edit.',
+}
+
 /** What the next step is for, on its button. */
 const NEXT: Record<Step, string> = { clean: 'pick a look', trace: 'what it’s for', sticker: '' }
 
 export function StepHead(w: Workspace) {
-  const { workMode, steps, homeStep, source } = w
+  const { workMode, steps, homeStep, source, useCase, stats } = w
   const step = stepOf(workMode, homeStep, steps)
-  const [title, line] = workMode === 'trace' && source?.svg ? SVG_LOOK : TITLE[workMode === 'edit' ? 'edit' : step]
+  const at = workMode === 'edit' ? 'edit' : step
+  const svgLook = workMode === 'trace' && !!source?.svg
+  const [title, line] = svgLook ? SVG_LOOK : TITLE[at]
+  // Once the first trace is on screen, so a tip about the tiles has tiles to point at.
+  const tip = useTips(at, !!stats && !svgLook)
   return (
     <div className="border-b border-rule px-5 pt-4 pb-3" data-step-head={workMode}>
       <p className="num text-[12px] text-ink-faint">{workMode === 'edit' ? 'Edit shapes' : `Step ${steps.indexOf(step) + 1} of ${steps.length}`}</p>
       <h2 className="mt-0.5 text-[17px] font-semibold text-ink">{title}</h2>
       <p className="mt-1 text-[13px] text-ink-muted">{line}</p>
+      {/* Arrived from a use-case page: what it set up, in every step. */}
+      {useCase && (
+        <p className="mt-2 text-[12.5px] text-ink" data-use={useCase.id}>
+          <span aria-hidden="true">✓ </span>
+          {useCase.title}.
+        </p>
+      )}
+      {tip.shown && (
+        <div className="mt-3 flex items-start gap-3 rounded-md bg-paper-sunk px-3 py-2 text-[12.5px] text-ink" role="note" aria-label="Tip" data-tip={at}>
+          <p className="flex-1">{TIP[at]}</p>
+          <button type="button" className="shrink-0 font-medium text-accent hover:underline" onClick={tip.close} data-tip-close="">
+            Got it
+          </button>
+        </div>
+      )}
     </div>
   )
 }

@@ -1,12 +1,12 @@
 /**
- * The guided trace (components/Guide.tsx): looks named by what they make
- * rather than by preset, a best guess between them, and the few plain choices
- * each look offers, every one of them an existing setting so nothing is lost
- * moving to the full app.
+ * The looks as the Look step shows them (components/look/LookStep.tsx): named
+ * by what they make rather than by preset, a best guess between them, and the
+ * settings an image opened from the site starts with.
  */
 import { isInk, maxTraceEdge, presetById, settingsFor, smoothingFor, type PresetId, type Settings } from '../engine/presets'
 import { looksInky } from 'inlaytrace/experimental'
 import { fineCap, hasColor, hasDarkBackground, manyColored, pixelsOf, UPSCALE_BELOW, type Source } from './image'
+import type { Use } from './uses'
 
 export type Look = { id: PresetId; title: string; hint: string }
 
@@ -180,30 +180,22 @@ export function bestSettings(longEdge: number, id: PresetId, own?: Partial<Setti
   }
 }
 
+/**
+ * An image opened after arriving from the site (/app/?guide) or a use-case
+ * page: the best settings for look `id` (bestSettings), with its job's on top.
+ * Set text in a font stays off: its 11 MB model is for lettering, and the
+ * setting is one click away in All settings.
+ */
+export const arrivalSettings = (from: Settings, id: PresetId, source: Source, use: Use | null): Settings => ({
+  ...from,
+  ...bestSettings(Math.max(source.bitmap.width, source.bitmap.height), id),
+  recogniseText: false,
+  ...use?.settings(id),
+})
+
 /** The settings each look's quick preview traces with: the look's own, bare, but for what follows the image (ImageKind). */
 export const previewSettings = (id: PresetId, image: ImageKind): Settings => withLook(settingsFor(id), id, image)
 
 /** Colours the stepper allows. */
 export const COLOUR_RANGE = { min: 2, max: 64 }
 
-// ---- Remembered skip ----------------------------------------------------------
-
-const SKIP_KEY = 'inlay:guide-skip'
-
-/** Whether the guide should stay shut when a landing page link asks for it. */
-export function guideSkipped(): boolean {
-  try {
-    return localStorage.getItem(SKIP_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
-export function setGuideSkipped(skip: boolean) {
-  try {
-    if (skip) localStorage.setItem(SKIP_KEY, '1')
-    else localStorage.removeItem(SKIP_KEY)
-  } catch {
-    /* storage blocked: it asks again next time */
-  }
-}

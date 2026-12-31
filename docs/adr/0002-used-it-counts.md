@@ -38,3 +38,6 @@ name only.
 - 2026-12-02: Two more events, `guided` (a download from the guided trace, once per
   image per page load) and `sticker` (an export with a sticker on), with a line on the
   privacy page. Like any new event, they count once Boards' projects.json lists them.
+- 2026-12-31: The guided trace's window is gone ([0016](0016-three-steps-with-edit-shapes-as-a-toggle.md)), so
+  `guided` now counts the first download of each image after arriving from the site (`?guide`), from the
+  header's Download. The event's name and the privacy page's line stay.

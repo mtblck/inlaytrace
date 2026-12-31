@@ -66,12 +66,13 @@ Optional steps run before tracing, in your browser:
   image is enlarged up to twice its size (3200 px at most), with no blur, before tracing, so 1 px
   lines and small features survive, like the eyes and mouths on a painted
   poster. Not AI. Slower (about 2.5× on an 820 × 1162 poster, 3–4× on most
-  images), and the file is bigger (2–3×; 3–8× in Poster). Off by default in
-  the full app; the guided trace turns it on for Logo, Line art and Illustration, where it
-  pays most, and leaves it off for Outline art and Poster until
-  you turn it on (picking another look in the guide follows that look's
+  images), and the file is bigger (2–3×; 3–8× in Poster). Off by default;
+  an image opened after arriving from the site ([Starting from the site](guided-trace.md))
+  has it on for Logo, Line art and Illustration, where it
+  pays most, and off for Outline art and Poster until
+  you turn it on (picking another look follows that look's
   default, until you touch the switch). The pumpkin-patch sample opens with
-  it on, in the guide and the full app: in Outline art at 1× the smallest
+  it on: in Outline art at 1× the smallest
   faces' eyes, about 1.2 px, are lost.
 - **Remove blur** (Logo, Illustration, Outline art): for a soft photo,
   screenshot or enlarged copy of a logo. Blurred, each edge is a ramp, and the
@@ -300,7 +301,7 @@ choice you make on the switch holds until you open another image. On a test draw
 error from 32.5% of pixels wrong to 0.19%, with 6 shapes instead of 20.
 A shaded shape's color in the palette is its average: replacing that color
 fills the shape flat in the new one. Gradients work cut out or stacked;
-turn them off for a cutter, which can only cut flat color (the guide's
+turn them off for a cutter, which can only cut flat color (the
 Cricut, laser and screen printing setups do). Your own colors turn them off.
 
 ## Target size

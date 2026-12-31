@@ -25,7 +25,7 @@ function Harness({ useCase = null, traced = true }: { useCase?: Use | null; trac
     after?.()
   }
   const pickLook = (id: PresetId, extra?: Partial<Settings>, after?: () => void) => changeSettings({ ...settings, preset: id, ...extra }, after)
-  make = { ...useMake({ settings, stickerSettings: sticker, useCase, image, traced, changeSettings, pickLook, setSticker }), settings, sticker, setImage, setOwnSticker: setSticker }
+  make = { ...useMake({ settings, stickerSettings: sticker, useCase, guided: !!useCase, name: 'bird.png', image, traced, changeSettings, pickLook, setSticker }), settings, sticker, setImage, setOwnSticker: setSticker }
   return null
 }
 
@@ -99,6 +99,11 @@ describe('useMake', () => {
     expect(make.settings).toEqual(START)
     choose('laser')
     expect([make.card.id, make.settings]).toEqual(['laser', START])
+  })
+
+  it('a sticker job opens with the sticker on', () => {
+    mount({ useCase: USES.find((u) => u.id === 'sticker')! })
+    expect([make.card.id, make.sticker?.cutLine]).toEqual(['sticker', true])
   })
 
   it('a new image starts on its job’s card', () => {

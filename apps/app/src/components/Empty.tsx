@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Sample } from '../lib/sample'
 import { SamplePicker } from './SamplePicker'
 
-export function Empty(props: { editFirst: boolean; error: string | null; onChoose: () => void; onSample: (sample: Sample) => Promise<void>; onGuide: () => void }) {
+export function Empty(props: { editFirst: boolean; error: string | null; onChoose: () => void; onSample: (sample: Sample) => Promise<void> }) {
   const [samples, setSamples] = useState(false)
   // Back from the samples puts focus back on the button that opened them.
   const tryButton = useRef<HTMLButtonElement>(null)
@@ -48,12 +48,8 @@ export function Empty(props: { editFirst: boolean; error: string | null; onChoos
               </button>
             </div>
             {!props.editFirst && (
-              <p className="mt-6 border-t border-on-mat/25 pt-5 text-[14px] text-on-mat">
-                New to tracing?{' '}
-                <button className="font-semibold text-on-mat-strong underline underline-offset-2 hover:no-underline" onClick={props.onGuide} data-guide-me="">
-                  Guide me through it
-                </button>
-                : pick a look by eye, tidy it up, and download.
+              <p className="mt-6 border-t border-on-mat/25 pt-5 text-[14px] text-on-mat" data-steps-hint="">
+                New to tracing? Three steps: clean up the image if it needs it, pick a look by eye, then pick what you’re making.
               </p>
             )}
             {props.error && (

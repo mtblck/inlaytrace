@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { settingsFor } from '../engine/presets'
-import { bestSettings, chosenEdge, FINE_BY_DEFAULT, fineFor, chosenInk, chosenSpeck, edgeChoices, guessLook, lookOf, openingSettings, presetNameOf, previewSettings, speckChoices, withLook } from './guide'
+import { arrivalSettings, bestSettings, chosenEdge, FINE_BY_DEFAULT, fineFor, chosenInk, chosenSpeck, edgeChoices, guessLook, lookOf, openingSettings, presetNameOf, previewSettings, speckChoices, withLook } from './guide'
 import { sampleNamed, SAMPLES } from './sample'
+import { USES } from './uses'
+import type { Source } from './image'
 
 /** `n` pixels of one colour, as RGBA. */
 const px = (n: number, r: number, g: number, b: number, a = 255) => Array.from({ length: n }, () => [r, g, b, a]).flat()
@@ -130,5 +132,14 @@ describe('guide', () => {
     const merged = { ...settingsFor('logo'), colors: 3, merge: { '#111111': '#222222' } }
     expect(withLook(merged, 'logo', null)).toEqual({ ...settingsFor('logo'), merge: merged.merge })
     expect(withLook(merged, 'illustration', null).merge).toEqual({})
+  })
+})
+
+describe('arrivalSettings', () => {
+  const source = { bitmap: { width: 300, height: 200 } } as unknown as Source
+  it('gives an image from the site the best settings, text off, and the job’s on top', () => {
+    const s = arrivalSettings(settingsFor('logo'), 'logo', source, USES.find((u) => u.id === 'laser')!)
+    expect([s.deblur, s.keepOutlines, s.recogniseText, s.aiUpscale]).toEqual([true, true, false, true])
+    expect(s.shapes).toBe('tiled')
   })
 })

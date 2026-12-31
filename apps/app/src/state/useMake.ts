@@ -1,13 +1,19 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cardById, cardForUse, type MakeCard, type MakeCardId } from '../make/cards'
 import type { PresetId, Settings } from '../engine/presets'
 import type { StickerSettings } from '../lib/sticker'
 import type { Use } from '../lib/uses'
+import { track } from '../lib/track'
+import type { useExports } from './useExports'
 
 type Args = {
   settings: Settings
   stickerSettings: StickerSettings | null
   useCase: Use | null
+  /** Arrived from the site (?guide, state/useEntry): a first download of each image counts as a guided trace. */
+  guided: boolean
+  /** The open image's name, for that count. */
+  name: string | null
   /** The open image's object URL, new with each open: a new image starts on its job's card. */
   image: string | null
   /** False for an opened SVG, which isn't traced: a card only picks its download. */
@@ -33,7 +39,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * Sticker card is picked again. A look picked while a card is on gets the
  * card's settings too (`pickLook`).
  */
-export function useMake({ settings, stickerSettings, useCase, image, traced, changeSettings, pickLook, setSticker }: Args) {
+export function useMake({ settings, stickerSettings, useCase, guided, name, image, traced, changeSettings, pickLook, setSticker }: Args) {
   const [picked, setPicked] = useState<MakeCardId>(() => cardForUse(useCase?.id))
   const before = useRef<Before>({ set: {}, was: {} })
   const lastSticker = useRef<StickerSettings | null>(null)
@@ -88,5 +94,21 @@ export function useMake({ settings, stickerSettings, useCase, image, traced, cha
     })
   }
 
-  return { card, chooseCard, pickLook: pickLookFor }
+  // A sticker job's image opens with its sticker on, as its card says.
+  useEffect(() => {
+    if (image && traced && useCase?.sticker) setSticker(useCase.sticker)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per image opened
+  }, [image])
+
+  /** The header's Download: the card's file, counted once per image as a guided trace when you came from the site. */
+  const counted = useRef<string | null>(null)
+  const downloadCard = (x: ReturnType<typeof useExports>) => {
+    if (guided && name && image && counted.current !== image) {
+      counted.current = image
+      track('guided', name)
+    }
+    return card.download.run(x)
+  }
+
+  return { card, chooseCard, pickLook: pickLookFor, downloadCard }
 }

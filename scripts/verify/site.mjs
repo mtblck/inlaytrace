@@ -123,14 +123,14 @@ if (siteOrigin) {
   check((await landing.request.get(new URL('og.png', siteOrigin).href)).ok(), 'the share image loads')
   await shot(landing, '11-landing')
 
-  // The use-case pages: each in the sitemap, its button opening the guide set up for its job.
+  // The use-case pages: each in the sitemap, its button opening the app set up for its job.
   const useSitemap = await (await landing.request.get(new URL('sitemap-0.xml', siteOrigin).href)).text()
   for (const [path, use] of [['cricut/', 'cricut'], ['laser-cutting/', 'laser'], ['single-line-svg/', 'plotter'], ['screen-printing/', 'screen-print'], ['blurry-logo-to-vector/', 'blurry-logo']]) {
     const page = await newPage({ width: 1280, height: 900 })
     const r = await page.goto(new URL(path, siteOrigin).href)
     const cta = await page.locator('.m-hero .button').getAttribute('href')
     const faq = await page.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent)['@type']))
-    check(r?.ok() && useSitemap.includes(`/${path}`) && cta === `/app/?guide=${use}` && faq.includes('FAQPage'), `/${path} loads, is in the sitemap, has FAQ data, and its button opens the guide for ${use} (${cta})`)
+    check(r?.ok() && useSitemap.includes(`/${path}`) && cta === `/app/?guide=${use}` && faq.includes('FAQPage'), `/${path} loads, is in the sitemap, has FAQ data, and its button opens the app set up for ${use} (${cta})`)
     await page.close()
   }
 
