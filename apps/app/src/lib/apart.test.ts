@@ -42,3 +42,11 @@ describe('break apart', () => {
     expect(breaksApart({ d: 'M0 0L10 0M0 20L10 20', stroke: 2 })).toBe(true)
   })
 })
+
+describe('contours that cross', () => {
+  it('stay one piece: the overlap is a hole only while they are drawn together', () => {
+    // Greenland's flag: a band, and a circle half over it wound the other way.
+    const d = 'M0 240L640 240L640 480L0 480ZM80 240C80 328 152 400 240 400C328 400 400 328 400 240C400 152 328 80 240 80C152 80 80 152 80 240Z'
+    expect(breaksApart({ d })).toBe(false)
+  })
+})

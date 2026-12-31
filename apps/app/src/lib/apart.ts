@@ -44,6 +44,9 @@ export function areasOf(subs: Subpath[]): Subpath[][] {
   const depth = live.map((_, i) => live.reduce((n, _s, j) => n + (inside(i, j) ? 1 : 0), 0))
   const outlines = live.map((_, i) => i).filter((i) => depth[i] % 2 === 0)
   if (outlines.length < 2) return [live]
+  // Contours that cross (an SVG's circle drawn half over a band, wound so the overlap is a hole) only
+  // look right drawn together: apart, each would fill on its own. Such a path stays one piece.
+  for (let i = 0; i < outlines.length; i++) for (let j = i + 1; j < outlines.length; j++) if (cross(polys[outlines[i]], polys[outlines[j]]) || cross(polys[outlines[j]], polys[outlines[i]])) return [live]
   const areas = new Map<number, number[]>(outlines.map((o) => [o, [o]]))
   live.forEach((_, i) => {
     if (depth[i] % 2 === 0) return
@@ -125,6 +128,24 @@ function poly(s: Subpath): Poly {
     y1 = Math.max(y1, p.y)
   })
   return { pts, box: { x0, y0, x1, y1 }, area: Math.abs(area / 2) }
+}
+
+/**
+ * Whether two contours cross: some of a's outline lies inside b and some outside it (points on
+ * b's own edge left out, so contours that only touch, or share an edge, don't count).
+ */
+function cross(a: Poly, b: Poly) {
+  if (a.box.x1 <= b.box.x0 || b.box.x1 <= a.box.x0 || a.box.y1 <= b.box.y0 || b.box.y1 <= a.box.y0) return false
+  const tol = 1e-6 * Math.max(1, b.box.x1 - b.box.x0, b.box.y1 - b.box.y0)
+  let inside = false
+  let outside = false
+  for (const p of a.pts) {
+    if (nearEdge(b.pts, p, tol)) continue
+    if (contains(b.pts, p)) inside = true
+    else outside = true
+    if (inside && outside) return true
+  }
+  return false
 }
 
 function contains(poly: Pt[], p: Pt) {
