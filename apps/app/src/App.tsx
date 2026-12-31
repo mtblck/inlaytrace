@@ -4,7 +4,6 @@ import { ACCEPTED } from './lib/image'
 import { PhoneDock } from './components/layout/PhoneDock'
 import { Header } from './components/layout/Header'
 import { ExportWindow } from './components/layout/ExportWindow'
-import { BatchWindow } from './components/layout/BatchWindow'
 import { WorkSurface } from './components/layout/WorkSurface'
 import { SidePanel } from './components/layout/SidePanel'
 import { useKeyboard } from './state/useKeyboard'
@@ -18,7 +17,9 @@ export default function App() {
   const w = useWorkspace()
   useKeyboard(w)
   useFocusRescue()
-  const { fileInput, pipeline, open, firstTrace, docked, batch, setBatch, shortcutsOpen, shortcutsSeen, setShortcutsOpen, setDragOver, fileBase } = w
+  const { fileInput, pipeline, open, firstTrace, docked, imageSet, shortcutsOpen, shortcutsSeen, setShortcutsOpen, setDragOver, fileBase } = w
+
+  const take = (files: File[]) => imageSet.take(files, open)
 
   // The empty page scrolls; on a short screen, where the page still scrolls once a trace opens, start it at the top.
   useEffect(() => {
@@ -42,11 +43,7 @@ export default function App() {
       onDrop={(e) => {
         e.preventDefault()
         setDragOver(false)
-        // A batch is open (and modal): drops onto it are ignored, not traced behind it.
-        if (batch) return
-        const files = [...e.dataTransfer.files]
-        if (files.length > 1) setBatch(files)
-        else if (files[0]) open(files[0])
+        take([...e.dataTransfer.files])
       }}
     >
       {/* On a phone the page scrolls under it until a trace opens; then the layout fits the screen (on a short screen the page still scrolls: index.css `short`). */}
@@ -54,7 +51,6 @@ export default function App() {
 
       {shortcutsSeen && <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />}
       <ExportWindow {...w} />
-      <BatchWindow {...w} />
 
       <input
         ref={fileInput}
@@ -65,9 +61,7 @@ export default function App() {
         aria-hidden="true"
         tabIndex={-1}
         onChange={(e) => {
-          const files = [...(e.target.files ?? [])]
-          if (files.length > 1) setBatch(files)
-          else if (files[0]) open(files[0])
+          take([...(e.target.files ?? [])])
           e.target.value = ''
         }}
       />

@@ -15,7 +15,10 @@ import { DetailNotice } from './DetailNotice'
 import { Stage } from './Stage'
 import type { Workspace } from '../../state/useWorkspace'
 import { useEffect, useRef } from 'react'
+import { onDemand } from '../onDemand'
 import { rescueFocus } from '../../lib/focus'
+
+const SetStrip = onDemand(() => import('./SetStrip').then((m) => m.SetStrip))
 
 export function WorkSurface(w: Workspace) {
   const { aside, canvasColumn, fileInput, session, openSample, wide, traceLine, firstTrace, docked, editEntry, workMode, panelDown, setPanelDown, dragOver, source, trace, status, prep } = w
@@ -34,6 +37,7 @@ export function WorkSurface(w: Workspace) {
             {wide && <ModeRail {...w} />}
             <Stage {...w} source={source} />
           </div>
+          {w.imageSet.active && <SetStrip {...w} />}
           {/* One row, the same height as the sidebar's footer beside it (lg): the overlays and zoom on the left (a wide screen has
                   Split, Difference and Vector above, beside the modes). The hint shows where there's room for it, at the right
                   (each view's button carries it as a tooltip too), and shortens rather than wrapping. */}

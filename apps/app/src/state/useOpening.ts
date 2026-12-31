@@ -1,5 +1,5 @@
 /** Opening another image, and starting over: what asks first, because it would throw edits away. */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { settingsFor, type Settings } from '../engine/presets'
 import { hasEdits } from '../lib/edits'
 import { cannotOpen } from '../lib/image'
@@ -14,12 +14,14 @@ export type Pending = { message: string; confirm: string; run: () => void }
 /** `reset`: what Start over puts away besides the session. */
 export function useOpening(session: Session, reset: () => void) {
   const [pending, setPending] = useState<Pending | null>(null)
+  /** The set of images, once there is one (state/useImageSet): opening an image from outside it ends it, so that asks first, and a paste joins it instead. */
+  const outside = useRef<{ size: number; add: (files: File[]) => void } | null>(null)
   const { edits, open: openNow, fetchFile, setError } = session
 
   /** Forget everything: the saved session and what's on screen. Always asks. */
   const startOver = () =>
     setPending({
-      message: 'Start over? This clears the image and all your edits, here and from this browser’s storage. It can’t be undone.',
+      message: `Start over? This clears ${(outside.current?.size ?? 0) > 1 ? `the ${outside.current!.size} images of this set` : 'the image'} and all your edits, here and from this browser’s storage. It can’t be undone.`,
       confirm: 'Start over',
       run: () => void session.clear(reset),
     })
@@ -40,7 +42,9 @@ export function useOpening(session: Session, reset: () => void) {
   /** Run `action` now, or ask first when it would discard any edit (opening another image does). */
   const guardAll = useCallback(
     (message: string, confirm: string, action: () => void) => {
-      if (edited) setPending({ message, confirm, run: action })
+      const set = outside.current?.size ?? 0
+      if (set > 1) setPending({ message: `Opening another image closes this set of ${set} images, with their edits. This can’t be undone.`, confirm: 'Close the set and open', run: action })
+      else if (edited) setPending({ message, confirm, run: action })
       else action()
     },
     [edited],
@@ -72,7 +76,7 @@ export function useOpening(session: Session, reset: () => void) {
   }
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
-      // Not behind an open dialog (the batch, Export or Shortcuts).
+      // Not behind an open dialog (Export or Shortcuts).
       if (document.querySelector('dialog[open]')) return
       let file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'))
       // SVG code copied as text (from a code editor, or Copy SVG): opened as an SVG file, unless it's going into a field.
@@ -80,14 +84,15 @@ export function useOpening(session: Session, reset: () => void) {
       const typing = !!el && ((el instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'button', 'color'].includes(el.type)) || el.tagName === 'TEXTAREA' || el.isContentEditable)
       const text = !file && !typing ? (e.clipboardData?.getData('text/plain') ?? '').trim() : ''
       if (isSvgText(text)) file = new File([text], 'pasted.svg', { type: 'image/svg+xml' })
-      if (file) {
-        e.preventDefault()
-        open(file, file.name || 'pasted-image')
-      }
+      if (!file) return
+      e.preventDefault()
+      // With a set open, a pasted image joins it, as a dropped one does.
+      if ((outside.current?.size ?? 0) > 1 && !isSvgText(text)) outside.current!.add([new File([file], file.name || 'pasted-image', { type: file.type })])
+      else open(file, file.name || 'pasted-image')
     }
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
   }, [open])
 
-  return { pending, setPending, startOver, closeImage, guard, chooseOutside, open, openSample }
+  return { pending, setPending, startOver, closeImage, guard, chooseOutside, open, openSample, outside }
 }

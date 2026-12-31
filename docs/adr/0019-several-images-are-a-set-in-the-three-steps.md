@@ -1,0 +1,43 @@
+---
+public: false
+---
+
+# 0019: Several images are a set that goes through the three steps
+
+- **Status:** Accepted
+- **Date:** 2026-12-31
+- **PR:** [#532](https://github.com/mtblck/inlaytrace/pull/532)
+
+## Context
+
+Batch tracing was a dialog (*Trace N images*, PR #218) that opened only when
+several files were dropped at once, traced them all with the settings on
+screen, and offered a zip with no previews and no way to change one image
+(#284). It was written before the app was rebuilt around Image, Look and Make
+([0016](0016-three-steps-with-edit-shapes-as-a-toggle.md)), which came from
+Matt finding a second flow beside the main one hard to use. On Dec 31 Matt was
+shown three mockups and chose to build batch tracing inside the three steps
+rather than keep a separate window.
+
+## Decision
+
+Several images open as a **set** (`apps/app/src/state/useImageSet.ts`). The
+image on screen is an ordinary image, with the usual session; the rest wait in
+a strip under the canvas (`components/layout/SetStrip.tsx`), each traced in the
+background in its own guessed look on a `TracePool` of the set's own, one
+worker fewer than a batch would take (`state/useSetTraces.ts`,
+`engine/batch.ts`). Clicking one keeps the image on screen's settings, edits
+and SVG in its item and opens the other with its own (`inSet`, so the step
+and the view stay). Opening an image from outside the set asks first, and a
+pasted image joins it. Look has **Use this look for all**; the strip has **Add
+images**, **×** per image and **Download N SVGs (.zip)**. The dialog is gone.
+
+## Consequences
+
+- One flow: a set uses the same panels, tools and downloads as one image.
+- Each image starts with its own guess, so a mixed set no longer gets one
+  preset for everything; one click makes them the same.
+- Only the image on screen is kept on this device across a reload; keeping the
+  whole set is later work.
+- Next, in their own PRs: each Make card's file for the whole set, "Check this"
+  marks with ticks and an All images view, then the strip on a phone.
