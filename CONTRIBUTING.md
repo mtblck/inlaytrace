@@ -27,6 +27,7 @@ npm run score        # trace the sample, score each preset against the clean art
 npm run score:photos # score Poster on three photos, against VTracer
 npm run score:bench  # score Inlay on PerfectVector's public benchmark, counted their way
 npm run score:detail # fine detail: thin-structure match on that benchmark, and a card of 224 small features kept or lost
+npm run check:svg-import # open real icon, emoji and flag SVGs as the app does; compare before and after
 npm run site:assets  # re-measure the landing page's evidence
 ```
 

@@ -1,6 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Tool } from './Canvas'
-import type { Arrange } from '../lib/doc'
+import type { Arrange, DocPath } from '../lib/doc'
+import type { Command } from '../lib/commands'
+import { CombineFields, previewOn, SimplifyFields, TidyFields } from './CommandFields'
+import { AlignFields, SnapFields } from './AlignFields'
 import type { BooleanOp } from '../lib/boolean'
 import { MAX_ORDER, MIN_ORDER, sameAxis, type Axis, type MirrorAxis, type TurnAxis } from '../lib/mirror'
 import { MAX_SIDES, MIN_SIDES, type ShapeSettings } from '../lib/draw'
@@ -38,8 +41,9 @@ export type CutProps = { eraserWidth: number; onEraserWidth: (w: number) => void
 type Props = {
   /** The Fill tool's colour and messages (components/Shapes.tsx), shown while it's the tool. */
   fillFields?: ReactNode
-  /** The Gradient tool's fields (components/Gradient.tsx). */
+  /** The Gradient tool's fields (components/Gradient.tsx), and the Shape builder's (components/CommandFields.tsx). */
   gradientFields?: ReactNode
+  builderFields?: ReactNode
   draw?: DrawProps
   cut?: CutProps
   /** The rail's tool (components/Workspace.tsx); the panel shows its properties. */
@@ -64,6 +68,11 @@ type Props = {
   onArrange: (how: Arrange) => void
   /** Unite, Subtract, Intersect or Divide the selection; resolves to why it couldn't, or null. */
   onCombine: (op: BooleanOp) => Promise<string | null>
+  /** Draw a command's result on the canvas while it's hovered or focused (null: stop); do one (Tidy), resolving to why it couldn't. */
+  onPreview: (c: Command | null) => void
+  onCommand: (c: Command) => Promise<string | null>
+  /** The selected filled shapes, for Tidy. */
+  tidyPaths: DocPath[]
   grouped: boolean
   /** One typed field of the bounds; `lock` keeps W and H in proportion. Changes in one field undo together. */
   onBox: (field: keyof Box, value: number, lock: boolean) => void
@@ -120,11 +129,12 @@ export function EditPanel(p: Props) {
               {/* Keyed to the selection, so a half-typed value never carries over to other shapes. */}
               {p.selection.box && <BoxFields key={p.selection.key} box={p.selection.box} onBox={p.onBox} onDone={p.onBoxDone} />}
               <RotateFields onRotate={p.onRotate} />
-              <ArrangeFields shapes={p.selection.shapes} grouped={p.grouped} onGroup={p.onGroup} onUngroup={p.onUngroup} onBreakApart={p.onBreakApart} onArrange={p.onArrange} />
+              <ArrangeFields shapes={p.selection.shapes} grouped={p.grouped} onGroup={p.onGroup} onUngroup={p.onUngroup} onBreakApart={p.onBreakApart} onArrange={p.onArrange} onPreview={p.onPreview} />
               {p.onAlign && p.onDistribute && <AlignFields onAlign={p.onAlign} onDistribute={p.onDistribute} />}
               {p.snapping && p.onSnapping && <SnapFields value={p.snapping} onChange={p.onSnapping} />}
-              <CombineFields key={`combine-${p.selection.key}`} shapes={p.selection.shapes} onCombine={p.onCombine} />
-              <SimplifyFields key={`simplify-${p.selection.key}`} now={p.selectionNodes} preview={p.simplifyPreview} onSimplify={p.onSimplify} shared={p.shareEdges !== false} />
+              <CombineFields key={`combine-${p.selection.key}`} shapes={p.selection.shapes} onCombine={p.onCombine} onPreview={p.onPreview} />
+              <TidyFields key={`tidy-${p.selection.key}`} paths={p.tidyPaths} onCommand={p.onCommand} onPreview={p.onPreview} />
+              <SimplifyFields key={`simplify-${p.selection.key}`} now={p.selectionNodes} preview={p.simplifyPreview} onSimplify={p.onSimplify} shared={p.shareEdges !== false} onPreview={p.onPreview} />
               {p.onFixInImage && (
                 <div className="space-y-1">
                   <button className="btn w-full" onClick={p.onFixInImage} title="Open Clean up zoomed on this, to fix the pixels it was traced from (F)">
@@ -188,6 +198,7 @@ export function EditPanel(p: Props) {
       {p.tool === 'gradient' && p.gradientFields}
       {(p.tool === 'pen' || p.tool === 'shape') && p.draw && <DrawFields tool={p.tool} {...p.draw} />}
       {(p.tool === 'erase' || p.tool === 'knife') && p.cut && <CutFields tool={p.tool} {...p.cut} />}
+      {p.tool === 'builder' && p.builderFields}
 
       {p.tool === 'mirror' && (
         <div className="space-y-3">
@@ -475,38 +486,6 @@ function RotateFields({ onRotate }: { onRotate: (deg: number) => void }) {
   )
 }
 
-/** Re-fit the selection with fewer nodes. Shows the count before and after, when that's quick to work out. */
-function SimplifyFields({ now, preview, onSimplify, shared }: { now: number | null; preview: (t: number) => number | null; onSimplify: (t: number) => void; shared: boolean }) {
-  const [tolerance, setTolerance] = useState(1)
-  // Worked out once things settle, not on every render: during a drag the
-  // selection changes on every pointer move.
-  const [after, setAfter] = useState<number | null>(null)
-  useEffect(() => {
-    setAfter(null)
-    const t = setTimeout(() => setAfter(preview(tolerance)), 250)
-    return () => clearTimeout(t)
-  }, [preview, tolerance])
-  return (
-    <div className="space-y-1">
-      <div className="flex items-baseline justify-between">
-        <label htmlFor="simplify-tol" className="field-label">
-          Simplify
-        </label>
-        <span className="num">±{tolerance.toFixed(2)} px</span>
-      </div>
-      <input id="simplify-tol" type="range" min={0.25} max={4} step={0.25} value={tolerance} onChange={(e) => setTolerance(Number(e.target.value))} className="w-full accent-[var(--c-accent)]" />
-      <button className="btn w-full" onClick={() => onSimplify(tolerance)} disabled={now !== null && after !== null && after >= now}>
-        {now !== null && after !== null ? (after < now ? `Simplify: ${now} → ${after} nodes` : `Already as simple (${now} nodes)`) : 'Simplify'}
-      </button>
-      <p className="field-hint">
-        {shared
-          ? 'An edge shared with a neighboring shape is re-fitted once, in both, so they still meet exactly.'
-          : 'Neighboring shapes no longer share the simplified edges exactly (Move shared edges is off).'}
-      </p>
-    </div>
-  )
-}
-
 const withoutScore = ({ score: _, ...axis }: Axis & { score: number }): Axis => axis as Axis
 
 function describe(axis: Axis) {
@@ -608,101 +587,11 @@ function TurnFields({ axis, width, height, onAxis }: { axis: TurnAxis; width: nu
 }
 
 /**
- * Pathfinder-style booleans on two or more filled shapes. The back shape (lowest
- * in paint order) keeps its colour; Subtract cuts the front shapes out of it;
- * Divide keeps every overlap as its own piece. Keyed to the selection, so an
- * error clears when it changes.
- */
-function CombineFields(p: { shapes: number; onCombine: (op: BooleanOp) => Promise<string | null> }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const run = async (op: BooleanOp) => {
-    setBusy(true)
-    setError(await p.onCombine(op))
-    setBusy(false)
-  }
-  return (
-    <div className="space-y-1.5" data-combine="">
-      <span className="field-label">Combine</span>
-      <div className="grid grid-cols-4 gap-1" role="group" aria-label="Combine">
-        {(
-          [
-            ['unite', 'Unite', 'Join the shapes into one, in the back shape’s color'],
-            ['subtract', 'Subtract', 'Cut the front shapes out of the back one'],
-            ['intersect', 'Intersect', 'Keep only where every shape overlaps'],
-            ['divide', 'Divide', 'Split into pieces at every edge, each in the color on top'],
-          ] as const
-        ).map(([op, label, hint]) => (
-          <button key={op} className="btn h-7 px-1 text-[12px]" disabled={p.shapes < 2 || busy} onClick={() => void run(op)} title={hint}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {p.shapes < 2 && <p className="field-hint">Select two or more shapes to combine them.</p>}
-      {error && (
-        <p role="alert" className="text-[12.5px] text-accent">
-          {error}
-        </p>
-      )}
-    </div>
-  )
-}
-
-/** Align and distribute (#213): on the selection's bounds, or the drawing's for one shape or group. */
-function AlignFields(p: { onAlign: (how: AlignHow) => void; onDistribute: (how: DistributeHow) => void }) {
-  const align: [AlignHow, string, string][] = [
-    ['left', 'Left', 'Align left edges'],
-    ['centre', 'Center', 'Align centers, side to side'],
-    ['right', 'Right', 'Align right edges'],
-    ['top', 'Top', 'Align top edges'],
-    ['middle', 'Middle', 'Align middles, top to bottom'],
-    ['bottom', 'Bottom', 'Align bottom edges'],
-  ]
-  return (
-    <div className="space-y-1.5">
-      <span className="field-label">Align</span>
-      <div className="grid grid-cols-3 gap-1" role="group" aria-label="Align">
-        {align.map(([how, label, title]) => (
-          <button key={how} className="btn h-7 px-1 text-[12px]" onClick={() => p.onAlign(how)} title={`${title} (one shape or group: to the drawing)`} data-align={how}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="grid grid-cols-2 gap-1" role="group" aria-label="Distribute">
-        <button className="btn h-7 px-1 text-[12px]" onClick={() => p.onDistribute('horizontal')} title="Even gaps side to side (three or more)" data-distribute="horizontal">
-          Space across
-        </button>
-        <button className="btn h-7 px-1 text-[12px]" onClick={() => p.onDistribute('vertical')} title="Even gaps top to bottom (three or more)" data-distribute="vertical">
-          Space down
-        </button>
-      </div>
-    </div>
-  )
-}
-
-/** Snapping for drags (#213), remembered on this device. */
-function SnapFields(p: { value: SnapSettings; onChange: (s: SnapSettings) => void }) {
-  return (
-    <div className="space-y-1" title={`Hold ${mod === '⌘' ? '⌘' : 'Ctrl'} while dragging to turn snapping off`}>
-      <span className="field-label">Snap</span>
-      <label className="flex items-center gap-1.5 text-[12.5px] text-ink-muted">
-        <input type="checkbox" className="accent-[var(--c-accent)]" checked={p.value.nodes} onChange={(e) => p.onChange({ ...p.value, nodes: e.target.checked })} data-snap-nodes="" />
-        To nodes
-      </label>
-      <label className="flex items-center gap-1.5 text-[12.5px] text-ink-muted">
-        <input type="checkbox" className="accent-[var(--c-accent)]" checked={p.value.grid} onChange={(e) => p.onChange({ ...p.value, grid: e.target.checked })} data-snap-grid="" />
-        To whole pixels
-      </label>
-    </div>
-  )
-}
-
-/**
  * Group and paint order. A group selects as one and exports as a <g>. Break
  * apart splits a shape that draws separate areas (a compound path) into a
  * shape per area; it's off unless the selection has one.
  */
-function ArrangeFields(p: { shapes: number; grouped: boolean; onGroup: () => void; onUngroup: () => void; onBreakApart?: () => void; onArrange: (how: Arrange) => void }) {
+function ArrangeFields(p: { shapes: number; grouped: boolean; onGroup: () => void; onUngroup: () => void; onBreakApart?: () => void; onArrange: (how: Arrange) => void; onPreview?: (c: Command | null) => void }) {
   const k = mod === '⌘' ? '⌘' : 'Ctrl+'
   const sk = mod === '⌘' ? '⇧⌘' : 'Ctrl+Shift+'
   return (
@@ -721,6 +610,7 @@ function ArrangeFields(p: { shapes: number; grouped: boolean; onGroup: () => voi
           onClick={p.onBreakApart}
           title="Break apart: make each separate area of the selected shapes a shape of its own"
           data-break-apart=""
+          {...(p.onBreakApart ? previewOn(p.onPreview, { kind: 'apart' }) : {})}
         >
           Break apart
         </button>

@@ -54,6 +54,7 @@ export function useKeyboard(w: Workspace) {
     arrangeSelection,
     deleteSelection,
     nudge,
+    openMenu,
   } = w
   // The handler reads the latest render through a ref, so it is attached once.
   const onKeyRef = useRef<(e: KeyboardEvent) => void>(() => {})
@@ -143,6 +144,11 @@ export function useKeyboard(w: Workspace) {
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedIds.length && tool !== 'mirror') {
       e.preventDefault()
       deleteSelection()
+    } else if ((e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) && workMode === 'edit' && selectedIds.length) {
+      // The selection's menu from the keyboard, opened over the selection.
+      e.preventDefault()
+      const r = document.querySelector('[data-selection-box], [data-selection-outline]')?.getBoundingClientRect()
+      openMenu({ ...(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: window.innerWidth / 2, y: window.innerHeight / 2 }), keys: true })
     } else if (e.key === 'Escape') {
       if (selectedNodes.length) setSelectedNodes([])
       else if (selectedIds.length) setSelectedIds([])
@@ -153,6 +159,12 @@ export function useKeyboard(w: Workspace) {
       nudge(e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0, e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0, e.repeat)
     } else if (hasDoc && viewMode && wide && !e.shiftKey && (key === 'h' || key === 'z' || key === 'i')) {
       chooseViewTool(({ h: 'move', z: 'zoom', i: 'pick' } as const)[key])
+    } else if (hasDoc && e.shiftKey && key === 'm' && !mod) {
+      // Shift+M, as in Illustrator: the Shape builder (nothing, where a trace of lines turns it off).
+      if (editTools.find((t) => t.id === 'builder')?.disabled) return
+      chooseTool('builder')
+      setWorkMode('edit')
+      startEditing()
     } else if (hasDoc && e.shiftKey && key === 'r') {
       e.preventDefault()
       setRulerPref((r) => ({ ...r, on: !r.on }))
