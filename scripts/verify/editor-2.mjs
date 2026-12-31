@@ -98,6 +98,14 @@ import { url } from './args.mjs'
   await rp.locator('[data-make-card="laser"]').click()
   await rp.locator('[data-outlines]').first().waitFor({ timeout: 15_000 }).catch(() => {})
   check((await download().innerText()) === 'Download cut file' && (await rp.locator('[data-outlines]').count()) > 0, 'Laser cut makes Download save the cut file, and shows the outlines it cuts on the canvas')
+  // Laser cut can show the cut on a material, in place of the trace, and go back.
+  await rp.locator('[data-row="laser"][data-open]').waitFor()
+  await rp.getByLabel('Show on').selectOption('birch')
+  await rp.locator('[data-cut-stage] [data-cut-preview]').waitFor()
+  check((await rp.locator('[data-views]').count()) === 0 && /Birch plywood, \d+ × \d+ mm/.test(await rp.locator('[data-cut-stage]').innerText()), 'Laser cut shows the cut on birch plywood at the export size, without the trace’s views')
+  await rp.getByLabel('Show on').selectOption('off')
+  await rp.locator('[data-cut-stage]').waitFor({ state: 'detached' })
+  check((await rp.locator('[data-outlines]').count()) > 0, 'and back to the outlines over the trace')
   // Pen plotter draws single strokes, and leaving it goes back to the look before.
   await rp.locator('[data-make-card="plotter"]').click()
   await rp.locator('[data-step="trace"] [data-step-note]', { hasText: 'Centerline' }).waitFor({ timeout: 30_000 })

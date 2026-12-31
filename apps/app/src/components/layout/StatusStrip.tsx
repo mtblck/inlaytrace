@@ -4,7 +4,7 @@ import { SHIFT, TOUCH } from '../../lib/keys'
 import { IconButton, RulerIcon } from '../IconButton'
 import { OverlayToggles } from '../OverlayToggles'
 import { ZoomControl } from '../ZoomControl'
-import { showsEngraving } from '../../make/cards'
+import { showsMaterial } from '../../make/cards'
 import { PhoneDownload } from './PhoneDownload'
 import { CompareViews } from './CompareViews'
 import { StatusLine, statusText } from './StatusLine'
@@ -18,7 +18,7 @@ export function StatusStrip(w: Workspace) {
       className={`${workMode === 'clean' ? 'hidden lg:flex' : 'flex'} flex-wrap items-center justify-between gap-x-3 gap-y-2 border-rule px-4 py-2 lg:border-t lg:h-13 lg:flex-nowrap lg:justify-start lg:gap-x-5 lg:py-0`}
       data-status-strip=""
     >
-      {!wide && !showsEngraving(w) && (
+      {!wide && !showsMaterial(w) && (
         <div className="flex items-center gap-1.5">
           <CompareViews {...w} />
           <IconButton label="Rulers" hint={TOUCH ? 'Rulers' : `Rulers (${SHIFT} R)`} aria-keyshortcuts="Shift+R" pressed={rulerPref.on} onClick={() => setRulerPref({ ...rulerPref, on: !rulerPref.on })}>
@@ -41,8 +41,8 @@ export function StatusStrip(w: Workspace) {
       )}
       {/* A phone keeps Download up here, beside the views, and the overlays in the bar below with the stats. */}
       {/* The Engrave card's view is the photo, not the trace: no overlays or zoom (make/cards.ts). */}
-      {wide ? workMode !== 'clean' && !showsEngraving(w) && <OverlayToggles overlays={overlays} onChange={setOverlays} /> : <PhoneDownload {...w} />}
-      {workMode !== 'clean' && !showsEngraving(w) && (
+      {wide ? workMode !== 'clean' && !showsMaterial(w) && <OverlayToggles overlays={overlays} onChange={setOverlays} /> : <PhoneDownload {...w} />}
+      {workMode !== 'clean' && !showsMaterial(w) && (
         <span className="hidden sm:contents">
           <ZoomControl zoom={zoom} fit={fitScale} onZoom={setZoom} />
         </span>

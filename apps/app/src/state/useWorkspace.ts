@@ -138,8 +138,8 @@ export function useWorkspace() {
     setZoom(null)
   }
   // The SVG editor link starts empty, waiting for a file, rather than bringing back the last image;
-  // so does a use-case page's link, which came to set up a new image for its job.
-  const session = useSession({ restoreFirst: !editEntry && !useCase, onOpened })
+  // so does a use-case page's link, which came to set up a new image for its job; an image dropped on the site opens instead.
+  const session = useSession({ restoreFirst: !editEntry && !useCase, dropped: entry.dropped, onOpened })
   const { source, edits, commit, name: fileBase, setError: setLoadError } = session
   // With an image open, the parts it will need are fetched while it traces.
   useEffect(() => {

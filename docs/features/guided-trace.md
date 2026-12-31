@@ -9,6 +9,11 @@ app itself (its `?guide` link), on its own three steps: **Image**, **Look**
 and **Make** ([The workspace](workspace.md)). There is no separate
 walk-through. Instead, each step shows a short tip the first time you reach
 it, on a phone too, and the empty drop box says what the three steps are.
+An image dropped on the home page's hero, or picked with its **Choose a file**,
+opens straight in the app (`?guide&dropped`): the page keeps it in this
+browser's storage for the moment the app takes to open, and the app takes it
+out. Nothing is uploaded. If the browser won't keep it, or it is over 50 MB,
+the hero says so and links to the app to choose it there.
 **Got it**, or moving on to another step, puts a tip away for good on this
 browser.
 

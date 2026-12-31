@@ -14,15 +14,18 @@ export function useEntry() {
    */
   const [guided] = useState(() => typeof location !== 'undefined' && !editEntry && new URLSearchParams(location.search).has('guide'))
   const [useCase] = useState(() => (guided ? findUse(new URLSearchParams(location.search).get('guide')) : null))
+  /** An image dropped on the site's home page waits to open (/app/?guide&dropped, lib/handoff.ts). */
+  const [dropped] = useState(() => guided && new URLSearchParams(location.search).has('dropped'))
   /** Whether the image on screen was set up for that job (set as it opens): not one restored, opened as an SVG, or opened on a look you picked yourself. */
   const [jobOn, setJobOn] = useState(false)
-  // ?guide has done its job once read: a reload brings back the work as it was.
+  // ?guide (and ?dropped) has done its job once read: a reload brings back the work as it was.
   useEffect(() => {
     // Arrived from a use-case page (or its link): counted once per page load, by name only, not the job.
     if (useCase) track('use_guide', 'arrival')
     const url = new URL(location.href)
     if (!url.searchParams.has('guide')) return
     url.searchParams.delete('guide')
+    url.searchParams.delete('dropped')
     window.history.replaceState(window.history.state, '', url)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per page load: ?guide is only read on the first render
   }, [])
@@ -37,5 +40,5 @@ export function useEntry() {
     window.history.replaceState(window.history.state, '', url)
   }
 
-  return { editEntry, editFirst, consumeEditEntry, guided, useCase, jobOn, setJobOn }
+  return { editEntry, editFirst, consumeEditEntry, guided, useCase, dropped, jobOn, setJobOn }
 }

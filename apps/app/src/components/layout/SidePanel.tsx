@@ -14,7 +14,7 @@ import { StickerSection } from './StickerSection'
 import { ExportSection } from './ExportSection'
 import type { Workspace } from '../../state/useWorkspace'
 import { onDemand } from '../onDemand'
-import { showsEngraving } from '../../make/cards'
+import { showsMaterial } from '../../make/cards'
 
 const EditSection = onDemand(() => import('./EditSection').then((m) => m.EditSection))
 const MakeStep = onDemand(() => import('../make/MakeStep').then((m) => m.MakeStep))
@@ -37,7 +37,7 @@ export function SidePanel(w: Workspace) {
             <span className="num min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap" aria-live="polite">
               {dockNote ?? (stats ? `${stats.paths.toLocaleString()} paths · ${formatBytes(stats.bytes)}` : 'Tracing…')}
             </span>
-            {workMode === 'clean' ? <PhoneDownload {...w} /> : !showsEngraving(w) && <OverlayToggles overlays={overlays} onChange={setOverlays} />}
+            {workMode === 'clean' ? <PhoneDownload {...w} /> : !showsMaterial(w) && <OverlayToggles overlays={overlays} onChange={setOverlays} />}
           </div>
         )}
         {/* A failed re-trace says so here, at the top of the panel: a phone has no status strip, and beside the open

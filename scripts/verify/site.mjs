@@ -134,6 +134,27 @@ if (siteOrigin) {
     await page.close()
   }
 
+  // The home page's drop zone: an image chosen there opens in the app, handed over in this browser, with nothing sent.
+  {
+    const page = await newPage({ width: 1280, height: 900 })
+    await page.goto(siteOrigin)
+    await page.locator('#drop').waitFor()
+    // Large enough that arriving from the site doesn't upscale it first: CI has no upscaling model to fetch.
+    const png = Buffer.from(await fixturePng(page, 'emblem.svg', 1400), 'base64')
+    const posts = []
+    page.on('request', (r) => r.method() === 'POST' && !r.url().includes('/_mb/') && !r.url().includes('/_vercel/') && posts.push(r.url()))
+    await page.locator('#drop-input').setInputFiles({ name: 'emblem.png', mimeType: 'image/png', buffer: png })
+    await page.waitForURL(/\/app\//, { timeout: 15_000 })
+    // Traced, or the app says why not (a handoff that didn't arrive): the check then names it rather than timing out.
+    const said = page.locator('[role=alert]').filter({ hasText: /\S/ }).first()
+    await Promise.race([traced(page), said.waitFor({ timeout: 60_000 })]).catch(() => {})
+    const why = (await said.count()) ? await said.innerText() : ''
+    const ok = (await page.getByText(/Traced in [\d,]+ ms$/).count()) > 0
+    if (!ok) await shot(page, 'site-drop-zone')
+    check(ok && !new URL(page.url()).searchParams.has('dropped') && posts.length === 0, `an image chosen in the home page's drop zone opens and traces in the app, with no upload (${posts.length} posts${!ok && why ? `; the app said: ${why}` : ''}; at ${page.url()})`)
+    await page.close()
+  }
+
   // The comparison page keeps the old hero: the badge as pixels and as shapes, split by a line the range input and a drag both move.
   const cmp = await newPage({ width: 1440, height: 900 })
   check((await cmp.goto(new URL('compare/', siteOrigin).href))?.ok(), 'the comparison page loads')
