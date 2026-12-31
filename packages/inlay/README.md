@@ -29,9 +29,12 @@ shows which commit built it.
 
 The [changelog](https://github.com/mtblck/inlaytrace/blob/main/packages/inlay/CHANGELOG.md)
 lists every release.
-Since 1.0, a minor version can change the traced output (different paths or
-colors) but not the main entry's API (`inlaytrace/experimental` may change), and never makes the measured quality worse; a major
-version is any change to an export, option, preset or result type. Pin an exact
+Since 1.0, a minor version can add options, presets or exports and change the
+traced output (different paths or colors), but never renames or removes
+anything in the main entry's API or makes the measured quality worse
+(`inlaytrace/experimental` may change). Renaming or removing an export, option
+or preset, or changing a result type or what an option means, is a major
+version. Pin an exact
 version if you need byte-identical SVGs. The [full policy](https://github.com/mtblck/inlaytrace/blob/main/docs/package.md#versions)
 says what counts as what.
 

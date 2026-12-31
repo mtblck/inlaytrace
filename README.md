@@ -120,7 +120,7 @@ Vector Magic, Illustrator, Inkscape and SVGcode.
 ## Status
 
 The app is free and live at [inlaytrace.com/app](https://inlaytrace.com/app/).
-The package is at 1.0: its API holds until 2.0, and the
+The package is stable since 1.0: its API holds until 2.0, and the
 [versioning policy](docs/package.md#versions) says what a minor or patch
 version may change. The [changelog](CHANGELOG.md) lists every release. Releases are
 published from this repo's release workflow with npm provenance.
