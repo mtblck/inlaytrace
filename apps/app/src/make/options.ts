@@ -1,5 +1,5 @@
 /**
- * The Engrave, Tumbler wrap and Laser cut cards' options and their defaults, apart from
+ * The Engrave, Tumbler wrap, Laser cut and 3D print cards' options and their defaults, apart from
  * the code that makes their files (engrave.ts, tumbler.ts), which loads with
  * the Make step or at a download: the workspace holds these from the start.
  */
@@ -64,3 +64,33 @@ export const STENCIL_DEFAULTS: StencilOptions = { cut: 'dark', bridge: 1.5, marg
 /** No traced shape overlaps another: Tiled, a photo cut out (its shapes tile), or one ink. `traced` is false for an opened SVG or a drawing with a geometric edit, whose shapes may stack. */
 export const tracesTiled = (traced: boolean, s: { preset: string; shapes: string }) =>
   traced && (s.shapes === 'tiled' || (s.preset === 'photo' && s.shapes === 'cutout') || s.preset === 'lineart' || s.preset === 'centerline')
+
+/** What the 3D print card makes: a layered relief, a cookie cutter, or a keychain with a ring to hang it by. */
+export type PrintKind = 'relief' | 'cutter' | 'keychain'
+export type PrintFormat = '3mf' | 'stl'
+
+export type PrintOptions = {
+  kind: PrintKind
+  format: PrintFormat
+  /** The art's width in mm; its depth follows the drawing. */
+  width: number
+  /** The plate under a relief or a keychain's art, in mm. */
+  base: number
+  /** How far the tallest color stands above the plate, in mm. */
+  raise: number
+  /** A cookie cutter's height, in mm. */
+  height: number
+  /** Which colors stand tallest. */
+  tallest: 'dark' | 'light'
+  /** A relief leaves out the drawing's background (a cutter and a keychain always do). */
+  noBackground: boolean
+}
+
+/** Each kind's own sizes, laid in when it is picked. */
+export const PRINT_KINDS: Record<PrintKind, Pick<PrintOptions, 'width' | 'base' | 'raise'>> = {
+  relief: { width: 100, base: 2, raise: 3 },
+  cutter: { width: 80, base: 2, raise: 3 },
+  keychain: { width: 50, base: 3, raise: 1.2 },
+}
+
+export const PRINT_DEFAULTS: PrintOptions = { kind: 'relief', format: '3mf', ...PRINT_KINDS.relief, height: 12, tallest: 'dark', noBackground: false }

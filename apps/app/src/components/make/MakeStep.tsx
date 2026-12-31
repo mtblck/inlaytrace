@@ -14,10 +14,11 @@ import { TumblerSection } from './TumblerSection'
 import { LaserSection } from './LaserSection'
 import { CutChecks } from './CutChecks'
 import { StencilSection } from './StencilSection'
+import { PrintSection } from './PrintSection'
 import type { Workspace } from '../../state/useWorkspace'
 
 /** The row a card opens on: its own options, or Cricut's cutting check. */
-const PANELS: Record<string, string> = { sticker: 'sticker', laser: 'laser', stencil: 'stencil', engrave: 'engrave', tumbler: 'tumbler', cricut: 'cut-checks' }
+const PANELS: Record<string, string> = { sticker: 'sticker', laser: 'laser', stencil: 'stencil', engrave: 'engrave', tumbler: 'tumbler', print3d: 'print3d', cricut: 'cut-checks' }
 /** The card whose row was last opened, for the page's life. */
 let lastCard: string | null = null
 
@@ -73,6 +74,7 @@ export function MakeStep(w: Workspace) {
       {card.id === 'stencil' && <StencilSection {...w} />}
       {card.id === 'engrave' && <EngraveSection {...w} />}
       {card.id === 'tumbler' && doc && <TumblerSection {...w} doc={doc} />}
+      {card.id === 'print3d' && doc && <PrintSection {...w} doc={doc} />}
     </>
   )
 }
