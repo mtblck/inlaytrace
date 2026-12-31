@@ -225,10 +225,8 @@ export function useWorkspace() {
   const stickerSettings = edits.sticker ?? null
   const { sticker, art, side, busy: stickerBusy, error: stickerError } = useSticker(client, doc, traced, shown, stickerSettings, size)
   const artIds = useMemo(() => new Set(art.map((p) => p.id)), [art])
-  // A gradient along a line is written in full once its band code has come (alongGradient.ts loadBands).
-  const bands = useSyncExternalStore(onBandsReady, bandsReady)
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- `bands` writes the SVG again once the band code has come
-  const svg = useMemo(() => (doc ? buildSvg(doc, edits.inks, undefined, edits.background, sticker) : ''), [doc, edits.inks, edits.background, sticker, bands])
+  const bands = useSyncExternalStore(onBandsReady, bandsReady) // a gradient along a line is written again once its band code has come
+  const svg = useMemo(() => (doc ? buildSvg(doc, edits.inks, undefined, edits.background, sticker) : ''), [doc, edits.inks, edits.background, sticker, bands]) // eslint-disable-line react-hooks/exhaustive-deps
   /** The drawing's colours, commonest first, offered for the backing. */
   const stickerInks = useMemo(() => [...new Set(shown.filter((p) => !p.stroke).map((p) => p.fill))], [shown])
   const inks = useMemo(() => (doc ? inksOf(doc) : []), [doc])
