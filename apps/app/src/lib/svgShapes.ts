@@ -274,3 +274,48 @@ export const reverseSub = (s: Subpath): Subpath => ({ closed: s.closed, nodes: [
 
 
 /** Any CSS colour as #rrggbb, or null. */
+
+/** The exact box around subpaths' outlines (curves at their extremes, not their handles). */
+export function boxOf(subs: Subpath[]): { x: number; y: number; w: number; h: number } | null {
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
+  const add = (x: number, y: number) => {
+    x0 = Math.min(x0, x)
+    y0 = Math.min(y0, y)
+    x1 = Math.max(x1, x)
+    y1 = Math.max(y1, y)
+  }
+  for (const s of subs) {
+    const n = s.nodes
+    for (let i = 0; i < n.length; i++) {
+      add(n[i].x, n[i].y)
+      if (i === n.length - 1 && !s.closed) break
+      const a = n[i]
+      const b = n[(i + 1) % n.length]
+      const c1 = a.out ?? a
+      const c2 = b.in ?? b
+      for (const t of [...extrema(a.x, c1.x, c2.x, b.x), ...extrema(a.y, c1.y, c2.y, b.y)]) {
+        const u = 1 - t
+        add(u * u * u * a.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * b.x, u * u * u * a.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * b.y)
+      }
+    }
+  }
+  return Number.isFinite(x0) ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null
+}
+
+/** Where a cubic's derivative is zero, within 0–1. */
+function extrema(p0: number, p1: number, p2: number, p3: number): number[] {
+  const a = -p0 + 3 * p1 - 3 * p2 + p3
+  const b = 2 * (p0 - 2 * p1 + p2)
+  const c = p1 - p0
+  const roots: number[] = []
+  if (Math.abs(a) < 1e-12) {
+    if (Math.abs(b) > 1e-12) roots.push(-c / b)
+  } else {
+    const disc = b * b - 4 * a * c
+    if (disc >= 0) roots.push((-b + Math.sqrt(disc)) / (2 * a), (-b - Math.sqrt(disc)) / (2 * a))
+  }
+  return roots.filter((t) => t > 0 && t < 1)
+}

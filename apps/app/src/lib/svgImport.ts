@@ -25,13 +25,14 @@
  * A nameless group with one thing in it, or wrapped round the whole drawing,
  * is left out, so a click still picks one shape.
  */
-import { mapPoints, parsePath, serializePath, type Subpath } from './pathdata'
+import { mapPoints, parsePath, serializePath } from './pathdata'
 import { cleanName, multiply, nameOfSvgId, parseTransform, type Matrix } from './doc'
 import { areasOf } from './apart'
-import { applyMatrix, arcsToCubics, num, shapePath, toNonzero, toSubpaths } from './svgShapes'
+import { applyMatrix, arcsToCubics, boxOf, num, shapePath, toNonzero, toSubpaths } from './svgShapes'
 
 export { arcsToCubics }
 import { checkGradient, meanOf, moveGradient, normalizeHex, type Gradient, type Trace, type TracedPath } from './svg'
+import { ownAlong } from './alongMarkup'
 
 /**
  * `outside`: how many shapes lie wholly outside the artboard (the viewBox),
@@ -90,7 +91,8 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
   let groupCount = 0
   const inherit: Paint = { fill: '#000000', stroke: 'none', strokeWidth: '1', fillRule: 'nonzero', display: 'inline', visibility: 'visible' }
 
-  const walk = (el: Element, m: Matrix, parent: Paint, group?: string) => {
+  /** `along`: a gradient along a line, from the Inlay group this shape is the first of, with that group's name. */
+  const walk = (el: Element, m: Matrix, parent: Paint, group?: string, along?: { gradient: Gradient; name?: string }) => {
     const name = el.localName
     if (SILENT.has(name)) return
     const paint = paintOf(el, parent)
@@ -103,6 +105,9 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
       mat = multiply(m, [1, 0, 0, 1, num(el, 'x'), num(el, 'y')])
       if (el.hasAttribute('viewBox')) note('nested <svg> viewBox (not applied)')
     }
+    // Inlay's own gradient along a line (alongMarkup.ts): the shape is the group's first path, the rest only draw the gradient.
+    const own = name === 'g' ? ownAlong(el) : null
+    if (own) return walk(own.shape, mat, paint, group, { gradient: moveGradient(own.gradient, mat), name: nameOf(el) })
     if (el.getAttribute('clip-path') || el.getAttribute('mask')) note('clip path or mask (drawn unclipped)')
     if (el.getAttribute('filter')) note('filter (left out)')
     const st = styleOf(el)
@@ -131,12 +136,12 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
     let subs = toSubpaths(d)
     if (!subs.length) return
     // A gradient fill, placed by the shape's own box (before its transforms) or the drawing.
-    const shade = name === 'line' ? null : gradientOf(paint.fill, ids, { box: () => boxOf(subs), mat, width, height }, note)
+    const shade = along ? { fill: colourOf(paint.fill, ids, note) ?? meanOf(along.gradient), gradient: along.gradient } : name === 'line' ? null : gradientOf(paint.fill, ids, { box: () => boxOf(subs), mat, width, height }, note)
     subs = mapPoints(subs, (p) => applyMatrix(mat, p))
     const fill = shade ? shade.fill : colourOf(paint.fill, ids, note)
     const gradient = shade?.gradient
     const stroke = colourOf(paint.stroke, ids, note, true)
-    const label = nameOf(el)
+    const label = along ? along.name : nameOf(el)
     const kept = { ...(group ? { group } : {}), ...(label ? { name: label } : {}) }
     // A line has no inside to fill.
     if (fill && name !== 'line') {
@@ -463,50 +468,6 @@ function bakeMatrix(g: Gradient): Gradient {
 
 type Box = { x: number; y: number; w: number; h: number }
 
-/** The exact box around subpaths' outlines (curves at their extremes, not their handles). */
-function boxOf(subs: Subpath[]): Box | null {
-  let x0 = Infinity
-  let y0 = Infinity
-  let x1 = -Infinity
-  let y1 = -Infinity
-  const add = (x: number, y: number) => {
-    x0 = Math.min(x0, x)
-    y0 = Math.min(y0, y)
-    x1 = Math.max(x1, x)
-    y1 = Math.max(y1, y)
-  }
-  for (const s of subs) {
-    const n = s.nodes
-    for (let i = 0; i < n.length; i++) {
-      add(n[i].x, n[i].y)
-      if (i === n.length - 1 && !s.closed) break
-      const a = n[i]
-      const b = n[(i + 1) % n.length]
-      const c1 = a.out ?? a
-      const c2 = b.in ?? b
-      for (const t of [...extrema(a.x, c1.x, c2.x, b.x), ...extrema(a.y, c1.y, c2.y, b.y)]) {
-        const u = 1 - t
-        add(u * u * u * a.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * b.x, u * u * u * a.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * b.y)
-      }
-    }
-  }
-  return Number.isFinite(x0) ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null
-}
-
-/** Where a cubic's derivative is zero, within 0–1. */
-function extrema(p0: number, p1: number, p2: number, p3: number): number[] {
-  const a = -p0 + 3 * p1 - 3 * p2 + p3
-  const b = 2 * (p0 - 2 * p1 + p2)
-  const c = p1 - p0
-  const roots: number[] = []
-  if (Math.abs(a) < 1e-12) {
-    if (Math.abs(b) > 1e-12) roots.push(-c / b)
-  } else {
-    const disc = b * b - 4 * a * c
-    if (disc >= 0) roots.push((-b + Math.sqrt(disc)) / (2 * a), (-b - Math.sqrt(disc)) / (2 * a))
-  }
-  return roots.filter((t) => t > 0 && t < 1)
-}
 
 // ---- Geometry ----------------------------------------------------------------------
 

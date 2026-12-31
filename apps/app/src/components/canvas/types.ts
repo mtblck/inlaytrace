@@ -47,8 +47,10 @@ export type Props = {
   /**
    * The Gradient tool: the selection's gradient line (`a` to `b`, SVG units; null
    * when it has none yet), and a drag that sets it. `onDone` ends a drag (one undo step).
+   * Along a line (`along`, its points `path`), a drag draws the line instead: `onPath`
+   * gets the points so far, and how far apart (SVG units) one screen pixel is.
    */
-  gradient?: { line: { a: Pt; b: Pt } | null; radial: boolean; onLine: (a: Pt, b: Pt) => void; onDone: () => void }
+  gradient?: { line: { a: Pt; b: Pt } | null; radial: boolean; along?: boolean; path?: Pt[] | null; onLine: (a: Pt, b: Pt) => void; onPath?: (points: Pt[], unit: number) => void; onDone: () => void }
   onSelectNodes: (refs: NodeRef[], mode: SelectMode) => void
   /** A finished marquee, in SVG units: picking shapes it touches, or with ⌘/Ctrl held only those wholly inside. */
   onMarquee: (rect: Box, mode: SelectMode, how: MarqueeHow) => void
