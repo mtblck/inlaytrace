@@ -1,6 +1,6 @@
 /**
- * The studio's Make step (ADR 0016): what the drawing is for, as cards
- * (make/cards.ts). The card picked sets its settings, the header's Download
+ * The Make step (ADR 0016): what the drawing is for, as cards
+ * (make/cards.ts). The card picked sets its settings, Download (the header's, a phone's above the panel)
  * and the canvas's preview; the Sticker card has the sticker's own options.
  * Every other file type and the size are in the export dialog; a failed
  * download says so at the top of the panel (SidePanel). Loads on demand.
@@ -18,7 +18,7 @@ const PANELS = new Set(['sticker', 'engrave', 'tumbler'])
 let lastCard: string | null = null
 
 export function MakeStep(w: Workspace) {
-  const { card, chooseCard, doc, setExportOpen, cutOverlaps, openRow } = w
+  const { card, chooseCard, doc, setExportOpen, cutOverlaps, openRow, wide } = w
   // A card with options of its own opens them once it is the card (a cancelled re-trace leaves it unpicked):
   // only on a change of card, kept across visits to Make, so a row folded by hand stays folded.
   const open = useRef(openRow)
@@ -52,7 +52,7 @@ export function MakeStep(w: Workspace) {
           })}
         </div>
         <p id="make-blurb" className="field-hint mt-2" aria-live="polite" data-make-blurb="">
-          {card.blurb} <span className="text-ink">{card.download.label} is in the header.</span>
+          {card.blurb} <span className="text-ink">{card.download.label} is {wide ? 'in the header' : 'above the panel'}.</span>
         </p>
         {card.id === 'laser' && cutOverlaps && (
           <p className="field-hint mt-2 text-accent" data-cut-overlaps="">

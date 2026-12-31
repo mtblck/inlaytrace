@@ -1,4 +1,4 @@
-/** The panel in Trace: what the image is, preparing it and adjusting the trace. In the studio, the Look step's looks and Fine-tune come first, in place of the type grid. */
+/** The panel in Trace: what the image is, preparing it and adjusting the trace. With a trace open, the Look step's looks and Fine-tune come first, in place of the type grid. */
 import { canSetText, canSmooth, maxTraceEdge } from '../../engine/presets'
 import { OWN_COLORS } from '../../lib/colors'
 import { canTraceFiner, UPSCALE_BELOW } from '../../lib/image'
@@ -10,8 +10,8 @@ import { onDemand } from '../onDemand'
 const LookStep = onDemand(() => import('../look/LookStep').then((m) => m.LookStep))
 
 export function TraceSection(w: Workspace) {
-  const { sizeSearch, cancelSize, pipeline, doc, stats, changeSettings, findSize, applySize, traceInstead, suggest, pickLook, settings, guessed, workMode, picking, setPicking, source, base, trace, prep, studio } = w
-  const looks = studio && !!source && !source.svg
+  const { sizeSearch, cancelSize, pipeline, doc, stats, changeSettings, findSize, applySize, traceInstead, suggest, pickLook, settings, guessed, workMode, picking, setPicking, source, base, trace, prep, docked } = w
+  const looks = docked && !!source && !source.svg
   return (
     <div role="group" id="panel-trace" aria-label="Trace options" hidden={!!doc && workMode !== 'trace'}>
       {source?.svg ? (

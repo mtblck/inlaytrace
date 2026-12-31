@@ -1,15 +1,16 @@
 /**
- * The phone's dock (below lg): a bar along the foot of the screen with the
- * Modes button at its centre (it opens the mode picker) and two tools either side,
- * which follow the mode (Trace: Image, Type, Tune, Export; Edit: Select,
- * Nodes, Combine, Draw; Clean up: Crop, Brush, Erase, Levels). On a wide
- * screen the mode tabs, the tool rail and the sidebar do this instead.
+ * The phone's dock (below lg): a bar along the foot of the screen. In Look and
+ * Make it holds the steps themselves (Image, Look, Make, Edit and the export
+ * dialog); in Image (Clean up) and Edit shapes, two tools either side and the
+ * Steps button at its centre, which opens the step picker (Edit: Select, Nodes,
+ * Combine, Draw; Clean up: Crop, Brush, Erase, Levels). On a wide screen the
+ * header's step bar and the studio's panel do this instead (ADR 0016).
  *
  * A slot may hold a few tools: tapping it picks its tool, and tapping it again
  * while it is picked lists the others just above it.
  */
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { MODE_LABEL, type WorkMode } from './Workspace'
+import type { WorkMode } from './Workspace'
 
 /** Arrow keys, Home and End move focus between a menu's enabled items (the menu pattern's roving focus). */
 export function menuKeys(e: ReactKeyboardEvent<HTMLElement>) {
@@ -35,12 +36,14 @@ export type DockItem = {
 /** The follow-up choice of a tool in a slot's list. */
 export type DockChoice = { label: string; items: DockItem[]; current?: string; onItem: (id: string) => void }
 
-/** A slot either side of the Modes button. */
+/** A slot either side of the Steps button, or in its place. */
 export type DockSlot = {
   id: string
   label: string
   icon: ReactNode
   active: boolean
+  /** Why it can't be used now, as its title (an opened SVG has no Image step). */
+  disabled?: string
   /** Picks the slot's tool or view. */
   onSelect: () => void
   /** More tools under this slot, listed when it is tapped while active. */
@@ -129,9 +132,9 @@ export const DOCK_ICON = {
   ),
 }
 
-/** Each mode's icon: in the mode picker, and on the Modes button for the mode in use. */
+/** Each mode's icon: in the step picker, and on the Steps button for the step in use. */
 const modeIcon = (size: number): Record<WorkMode, ReactNode> => ({
-  // A wide screen's mode only (components/Studio.tsx): the dock never offers it.
+  // Make.
   sticker: svg(<path d="M4 4h16v10l-6 6H4zM20 14h-6v6" />, size),
   trace: svg(
     <>
@@ -161,9 +164,14 @@ const modeIcon = (size: number): Record<WorkMode, ReactNode> => ({
   ),
 })
 const MODE_ICON = modeIcon(28)
-const MODE_ICON_SMALL = modeIcon(24)
+/** The steps' icons for a slot (24 px), as the step picker draws them. */
+export const STEP_ICON = modeIcon(24)
 
-export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMode) => void; edited: boolean; slots: [DockSlot, DockSlot, DockSlot, DockSlot] }) {
+/**
+ * `modes` are what the step picker offers, named by `labels`. `center`, given, takes the Steps button's place
+ * (Look and Make, where the steps are the slots themselves).
+ */
+export function Dock(p: { modes: WorkMode[]; labels: Record<WorkMode, string>; mode: WorkMode; onMode: (m: WorkMode) => void; edited: boolean; slots: [DockSlot, DockSlot, DockSlot, DockSlot]; center?: DockSlot }) {
   const [picking, setPicking] = useState(false)
   /** The slot whose list is open, by id. */
   const [list, setList] = useState<string | null>(null)
@@ -208,6 +216,8 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
       key={s.id}
       type="button"
       aria-pressed={s.active}
+      disabled={!!s.disabled}
+      title={s.disabled}
       aria-haspopup={s.items && s.items.length > 1 ? 'true' : undefined}
       aria-expanded={s.items && s.items.length > 1 ? list === s.id : undefined}
       onClick={() => {
@@ -218,7 +228,7 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
           s.onSelect()
         }
       }}
-      className={`relative flex min-w-0 flex-1 flex-col items-center gap-1 pt-2.5 text-[11.5px] ${s.active ? 'dock-on font-semibold text-ink' : 'font-medium text-ink-faint'}`}
+      className={`relative flex min-w-0 flex-1 flex-col items-center gap-1 pt-2.5 text-[11.5px] disabled:opacity-40 ${s.active ? 'dock-on font-semibold text-ink' : 'font-medium text-ink-faint'}`}
       data-dock-slot={s.id}
     >
       {s.icon}
@@ -286,7 +296,7 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
       )}
 
       {picking && (
-        <div ref={menu} role="menu" aria-label="Mode" onKeyDown={menuKeys} className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--dock-h)+18px)] z-50 flex items-start justify-center gap-5 lg:hidden" data-mode-picker="">
+        <div ref={menu} role="menu" aria-label="Steps" onKeyDown={menuKeys} className={`pointer-events-none fixed inset-x-0 bottom-[calc(var(--dock-h)+18px)] z-50 flex items-start justify-center lg:hidden ${p.modes.length >= 4 ? 'gap-2' : 'gap-5'}`} data-mode-picker="">
           {p.modes.map((m) => (
             <button
               key={m}
@@ -298,11 +308,12 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
                 setPicking(false)
                 if (m !== p.mode) p.onMode(m)
               }}
-              className="pointer-events-auto flex w-[88px] flex-col items-center gap-2 text-center"
+              className={`pointer-events-auto flex flex-col items-center gap-2 text-center ${p.modes.length >= 4 ? 'w-[min(80px,22vw)]' : 'w-[88px]'}`}
+              data-step={m}
             >
               <span className={`grid size-16 place-items-center rounded-full text-[#16201c] shadow-lg ${m === p.mode ? 'bg-mark ring-4 ring-white' : 'bg-[#f5f6f2]'}`}>{MODE_ICON[m]}</span>
               <span className="text-[14px] font-semibold text-white">
-                {MODE_LABEL[m]}
+                {p.labels[m]}
                 {m === 'edit' && p.edited && <span className="sr-only"> (edited)</span>}
               </span>
             </button>
@@ -313,13 +324,13 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
       <nav ref={nav} aria-label="Tools" className="dock fixed inset-x-0 bottom-0 z-40 flex lg:hidden" data-dock={p.mode}>
         {slot(p.slots[0])}
         {slot(p.slots[1])}
-        <button
+        {p.center ? slot(p.center) : <button
           ref={modesButton}
           type="button"
           aria-haspopup="menu"
           aria-expanded={picking}
-          aria-label={`Modes (now ${MODE_LABEL[p.mode]})`}
-          title={others.length ? `Switch to ${others.map((m) => MODE_LABEL[m]).join(' or ')}` : undefined}
+          aria-label={`Steps (now ${p.labels[p.mode]})`}
+          title={others.length ? `Switch to ${others.map((m) => p.labels[m]).join(', ')}` : undefined}
           onClick={() => {
             setList(null)
             setPicking((v) => !v)
@@ -327,15 +338,15 @@ export function Dock(p: { modes: WorkMode[]; mode: WorkMode; onMode: (m: WorkMod
           className={`relative flex min-w-0 flex-1 flex-col items-center gap-1 pt-2.5 text-[11.5px] text-ink ${picking ? 'font-semibold' : 'font-medium'}`}
           data-mode-button=""
         >
-          {/* The mode in use, and a chevron: the modes open above the dock. It turns over while they are open. */}
-          {MODE_ICON_SMALL[p.mode]}
+          {/* The step in use, and a chevron: the steps open above the dock. It turns over while they are open. */}
+          {STEP_ICON[p.mode]}
           <span className="flex items-center gap-0.5 truncate">
-            Modes
+            Steps
             <svg aria-hidden="true" width="8" height="8" viewBox="0 0 8 8" className={`opacity-60 transition-transform duration-150 ${picking ? 'rotate-180' : ''}`}>
               <path d="M1.5 5.5L4 3l2.5 2.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
             </svg>
           </span>
-        </button>
+        </button>}
         {slot(p.slots[2])}
         {slot(p.slots[3])}
       </nav>

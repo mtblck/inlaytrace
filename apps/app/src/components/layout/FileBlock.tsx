@@ -7,7 +7,7 @@ export function FileBlock(w: Workspace) {
   return (
     <>
       {source && (
-        <div className="border-b border-rule px-5 py-3" data-phone="image">
+        <div className="border-b border-rule px-5 py-3">
           <FileName name={fileBase} original={source.name} onRename={session.rename} />
           <div className="truncate text-[13px] text-ink-muted tabular-nums" data-image-info="">
             {source.originalWidth} × {source.originalHeight}
@@ -25,7 +25,7 @@ export function FileBlock(w: Workspace) {
         </div>
       )}
       {source && session.note && (
-        <p className="border-b border-rule px-5 py-2 text-[12px] text-ink-faint" data-session={session.note} data-phone="image">
+        <p className="border-b border-rule px-5 py-2 text-[12px] text-ink-faint" data-session={session.note}>
           {session.note === 'unsaved'
             ? 'This browser didn’t keep your image, so a reload starts empty. Download your work before you leave.'
             : `${session.note === 'restored' ? 'Restored from your last visit. ' : ''}Your image and edits are kept in this browser only, so a reload doesn’t lose them.`}

@@ -43,8 +43,8 @@ its dock ([On a phone](on-a-phone.md)).
     circumference wide; a tapered one gives an arc-shaped band, with the art
     bent so it stands straight once wrapped. The SVG has the art and the
     band's outline as a red hairline to cut along, and leaves out the
-    background unless asked. Gradients come out flat. **Other file types and sizes** opens Export. On a phone, and before
-  a trace opens, Make is the sticker row and the Export row instead.
+    background unless asked. Gradients come out flat. **Other file types and sizes** opens Export. Before a trace opens,
+  the panel has the sticker row and the Export row instead.
 
 Each step's panel says which step it is, and ends with the way back and
 **Next**. A step's name in the header goes straight to it; under each name, on

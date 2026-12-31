@@ -74,12 +74,21 @@ export const closeExport = async (page) => {
 }
 /** Each mode by the name these checks use, as the step it is in the header (ADR 0016); Edit is the Edit shapes toggle over the canvas. */
 const STEP = { 'Clean up': 'clean', Trace: 'trace', 'Sticker & Cut': 'sticker' }
-/** The mode a wide screen's studio is in: the step bar's `data-step-bar`. */
-export const modeOf = (page) => page.locator('[data-step-bar]').getAttribute('data-step-bar')
+/** The mode the page is in: a wide screen's step bar's `data-step-bar`, or a phone's dock's `data-dock`. */
+export const modeOf = async (page) => ((await page.locator('[data-step-bar]').count()) ? page.locator('[data-step-bar]').getAttribute('data-step-bar') : page.locator('nav[data-dock]').getAttribute('data-dock'))
+/** Go to a mode on a phone: its slot in Look and Make's dock, or else the Steps button's picker. */
+async function phoneMode(page, mode) {
+  if ((await modeOf(page)) === mode) return
+  const slot = page.locator(`nav[data-dock] [data-dock-slot="${mode}"]`)
+  if (await slot.count()) return slot.click()
+  await page.locator('[data-mode-button]').click()
+  await page.locator(`[data-mode-picker] [data-step="${mode}"]`).click()
+}
 /** The view in force, lowercase (split, difference, vector). */
 export const viewOf = async (page) => (await page.getByRole('radiogroup', { name: 'Compare' }).getByRole('radio', { checked: true }).getAttribute('aria-label'))?.toLowerCase()
 /** Go to a mode on a wide screen: its step in the header, or Edit shapes. */
 export async function setMode(page, name) {
+  if (!(await page.locator('[data-step-bar]').count())) return phoneMode(page, name === 'Edit' ? 'edit' : STEP[name])
   if (name === 'Edit') {
     // Image has no Edit shapes: it is over Look and Make.
     if ((await modeOf(page)) === 'clean') await page.locator('[data-step="trace"]').click()

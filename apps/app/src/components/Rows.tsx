@@ -40,7 +40,6 @@ type RowProps = {
   action?: ReactNode
   /** The row that follows the canvas's tool: marked with a dot. */
   tool?: boolean
-  phone?: string
   section?: string
   children: ReactNode
 }
@@ -50,12 +49,12 @@ type RowProps = {
  * arrow never move when it opens. Closed, its body stays mounted but hidden, so a picker or a half-typed
  * field keeps its state. Outside a RowsProvider it is a plain section, always open.
  */
-export function Row({ id, title, summary, action, tool, phone, section, children }: RowProps) {
+export function Row({ id, title, summary, action, tool, section, children }: RowProps) {
   const rows = useContext(RowsContext)
   const bodyId = useId()
   const open = !rows || rows.open === id
   return (
-    <section className="border-b border-rule" data-phone={phone} data-section={section} data-row={id} data-open={open ? '' : undefined}>
+    <section className="border-b border-rule" data-section={section} data-row={id} data-open={open ? '' : undefined}>
       {rows ? (
         <div className="flex items-center gap-2 px-5">
           <h2 className="min-w-0 flex-1 text-[13px] font-semibold text-ink">

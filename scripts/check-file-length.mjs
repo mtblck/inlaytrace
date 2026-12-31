@@ -21,7 +21,7 @@ const LONGER = {
   'apps/app/src/components/EditPanel.tsx': 744,
   'apps/app/src/components/Shapes.tsx': 607,
   'apps/app/src/engine/text/match.ts': 763,
-  'apps/app/src/index.css': 507,
+  'apps/app/src/index.css': 497,
   'apps/app/src/lib/cleanupPixels.ts': 718,
   'apps/app/src/lib/doc.ts': 663,
   'apps/app/src/lib/nodeops.ts': 416,

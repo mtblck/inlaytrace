@@ -11,8 +11,8 @@ and Silhouette or screen print, **Download cut file** for a laser, and
 **Download DXF** for a pen plotter ([The workspace](workspace.md)). The arrow beside it opens **Export**: a dialog
 with every other way out as a card (SVG, PDF, EPS, DXF, PNG, the two zips and
 swatches), each saying what it is for, with the size settings beside them.
-On a phone, Download SVG is in the panel's top row and the rest are in its
-**Export** row ([The workspace](workspace.md)).
+On a phone, Download is in the panel's top row, named for the Make card, and
+*Files* in the dock opens the same dialog ([On a phone](on-a-phone.md)).
 
 | Button | Gives you |
 | --- | --- |
@@ -32,8 +32,8 @@ keeps it, and *Start over* forgets it.
 
 The **Export** dialog (the arrow beside Download SVG) sets the size every
 download uses, beside cards for PDF, EPS, DXF, the laser cut file, PNG and
-swatches. On a phone, and on a wide screen before a trace opens, the same
-settings fold away under *Size and other formats* in the Export row.
+swatches. Before a trace opens, the same settings fold away under *Size and
+other formats* in the Export row.
 
 - **Size**: width and height in px, mm, in or pt (96 px to the inch). Height
   follows the drawing's proportions. The SVG gets that width and height, so it

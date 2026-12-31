@@ -18,7 +18,7 @@ export function StatusStrip(w: Workspace) {
       className={`${workMode === 'clean' ? 'hidden lg:flex' : 'flex'} flex-wrap items-center justify-between gap-x-3 gap-y-2 border-rule px-4 py-2 lg:border-t lg:h-13 lg:flex-nowrap lg:justify-start lg:gap-x-5 lg:py-0`}
       data-status-strip=""
     >
-      {!wide && (
+      {!wide && !showsEngraving(w) && (
         <div className="flex items-center gap-1.5">
           <CompareViews {...w} />
           <IconButton label="Rulers" hint={TOUCH ? 'Rulers' : `Rulers (${SHIFT} R)`} aria-keyshortcuts="Shift+R" pressed={rulerPref.on} onClick={() => setRulerPref({ ...rulerPref, on: !rulerPref.on })}>

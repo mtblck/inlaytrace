@@ -59,7 +59,6 @@ export function Controls({ settings, onChange, onPreset, suggest, guessed, shade
       {types && (
         <Section
           title="What is it?"
-          phone="type"
           row="type"
           summary={presetById(p).label}
         >
@@ -110,7 +109,6 @@ export function Controls({ settings, onChange, onPreset, suggest, guessed, shade
 
       <Section
         title="Adjust"
-        phone="tune"
         row="adjust"
         summary={adjustSummary(settings)}
         action={

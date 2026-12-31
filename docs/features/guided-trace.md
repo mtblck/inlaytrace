@@ -7,11 +7,10 @@ order: 0.3
 The landing page's **Trace an image** and **Open the app** buttons open the
 app itself (its `?guide` link), on its own three steps: **Image**, **Look**
 and **Make** ([The workspace](workspace.md)). There is no separate
-walk-through. Instead, on a wide screen, each step shows a short tip the
-first time you reach it, and the empty drop box says what the three steps
-are. **Got it**, or moving on to another step, puts a tip away for good on
-this browser. A phone has no tips yet, nor the Make cards: it gets the
-settings below and its own panel ([On a phone](on-a-phone.md)).
+walk-through. Instead, each step shows a short tip the first time you reach
+it, on a phone too, and the empty drop box says what the three steps are.
+**Got it**, or moving on to another step, puts a tip away for good on this
+browser.
 
 An image opened after arriving this way starts on whatever makes the best
 artwork, since a beginner won't know to look for it: **Upscale 4× with AI**
@@ -32,9 +31,9 @@ screen printing, blurry logos, stickers) opens the app set up for that job,
 with a link like `/app/?guide=cricut` (`apps/app/src/lib/uses.ts`). The
 panel says what was set up (*Set up for a pen plotter*) while that job's card
 is picked. Picking another card puts back what the job changed. Those links start
-on a new image rather than bringing back the last session. On a wide
-screen, Make starts on that job's card, so the header's Download saves the
-job's file from the start (a blurry logo starts on **Print or web**).
+on a new image rather than bringing back the last session. Make starts on
+that job's card, so Download (the header's, or on a phone the one above the
+panel) saves the job's file from the start (a blurry logo starts on **Print or web**).
 
 | Link | Starts on | Settings | Make card |
 | --- | --- | --- | --- |

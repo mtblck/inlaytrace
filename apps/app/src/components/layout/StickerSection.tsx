@@ -11,7 +11,6 @@ export function StickerSection(w: Workspace & { doc: Doc }) {
     <Row
       id="sticker"
       title="Sticker & cut lines"
-      phone="export"
       summary={stickerSettings ? `${STICKER_SHAPES.find((t) => t.id === stickerSettings.shape)?.label ?? ''}, ${marginLabel(stickerSettings, side, doc.width, size)}${stickerSettings.cutLine ? ' · cut line' : ''}` : 'Off'}
     >
       <StickerPanel

@@ -75,4 +75,4 @@ export const cardById = (id: MakeCardId): MakeCard => MAKE_CARDS.find((c) => c.i
 export const cardForUse = (id: UseId | undefined): MakeCardId => MAKE_CARDS.find((c) => c.id === id)?.id ?? 'print'
 
 /** The Engrave card's view is up: the canvas shows the photo engraved (components/make/EngraveStage), and the trace's views, overlays and zoom step aside. */
-export const showsEngraving = (w: { studio: boolean; workMode: string; card: MakeCard }) => w.studio && w.workMode === 'sticker' && w.card.id === 'engrave'
+export const showsEngraving = (w: { docked: boolean; workMode: string; card: MakeCard }) => w.docked && w.workMode === 'sticker' && w.card.id === 'engrave'

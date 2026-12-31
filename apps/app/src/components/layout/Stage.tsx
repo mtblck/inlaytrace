@@ -168,7 +168,7 @@ export function Stage(w: Workspace & { source: Source }) {
         onFitScale={setFitScale}
         tool={tool}
         // A Make card that cuts or draws outlines shows them while it's picked (make/cards.ts), as the Paths overlay.
-        overlays={studio && workMode === 'sticker' && card.preview === 'outlines' ? { ...overlays, paths: true } : overlays}
+        overlays={docked && workMode === 'sticker' && card.preview === 'outlines' ? { ...overlays, paths: true } : overlays}
         background={edits.background}
         sticker={sticker}
         selectedIds={selectedIds}

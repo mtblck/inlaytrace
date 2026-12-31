@@ -32,6 +32,10 @@ the canvas, with the step's title at its top and the way back and on at its
 foot. The context bar, the icon strip, the Mode and View dropdowns and the
 tool rail in Look and Make are gone. Underneath, the four modes stay as they
 were, so sessions, shortcuts and links keep working. Phones keep their dock.
+(2026-12-31: a phone has the same steps now. Its dock holds them in Look and
+Make, Image, Look, Make, Edit and Files; in Image and Edit shapes it keeps the
+step's tools with a Steps button in the middle. Its panel is the step's panel:
+the same title, tips, Look tiles, Make cards and Back and Next.)
 
 ## Consequences
 

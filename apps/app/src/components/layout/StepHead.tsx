@@ -1,4 +1,4 @@
-/** The top and foot of the studio's panel: which step this is and what it is for, then the way back and on (ADR 0016). */
+/** The top and foot of the step's panel, on a wide screen and a phone: which step this is and what it is for, then the way back and on (ADR 0016). */
 import { STEP_LABEL, stepOf, type Step } from '../../lib/steps'
 import type { Workspace } from '../../state/useWorkspace'
 import { useTips } from '../../state/useTips'
@@ -14,23 +14,25 @@ const TITLE: Record<Step | 'edit', [string, string]> = {
 /** An opened SVG's Look: there is nothing to trace unless you ask. */
 const SVG_LOOK: [string, string] = ['Your SVG', 'What was kept from the file. Trace it as an image instead to pick a look.']
 
-/** First-run tips (state/useTips), one per step, in place of the guided trace. */
-const TIP: Record<Step | 'edit', string> = {
-  clean: 'This step is optional: most images can go straight to Look. Use it to crop, straighten or paint out a mark first.',
-  trace: 'Each tile is your image traced in that look, and Best guess marks the one picked for you. Download is in the header whenever you’re ready.',
-  sticker: 'Each card sets the drawing up for a job and changes what Download saves. Edit shapes, at the top left of the canvas, changes the drawing itself.',
-  edit: 'Pick a tool from the tool box beside the canvas, or press its key. Undo takes back any edit.',
+/** First-run tips (state/useTips), one per step, in place of the guided trace: a wide screen's, then a phone's. */
+const TIP: Record<Step | 'edit', [string, string]> = {
+  clean: ['This step is optional: most images can go straight to Look. Use it to crop, straighten or paint out a mark first.', 'This step is optional: most images can go straight to Look. Use it to crop, straighten or paint out a mark first.'],
+  trace: ['Each tile is your image traced in that look, and Best guess marks the one picked for you. Download is in the header whenever you’re ready.', 'Each tile is your image traced in that look, and Best guess marks the one picked for you. Download is just above whenever you’re ready.'],
+  sticker: ['Each card sets the drawing up for a job and changes what Download saves. Edit shapes, at the top left of the canvas, changes the drawing itself.', 'Each card sets the drawing up for a job and changes what Download saves. Edit, at the foot of the screen, changes the drawing itself.'],
+  edit: ['Pick a tool from the tool box beside the canvas, or press its key. Undo takes back any edit.', 'Pick a tool at the foot of the screen; tap one again for the others it holds. Undo takes back any edit.'],
 }
 
 /** What the next step is for, on its button. */
 const NEXT: Record<Step, string> = { clean: 'pick a look', trace: 'what it’s for', sticker: '' }
 
 export function StepHead(w: Workspace) {
-  const { workMode, steps, homeStep, source, useCase, jobOn, card } = w
+  const { workMode, steps, homeStep, source, useCase, jobOn, card, wide } = w
   const step = stepOf(workMode, homeStep, steps)
   const at = workMode === 'edit' ? 'edit' : step
   const svgLook = workMode === 'trace' && !!source?.svg
-  const [title, line] = svgLook ? SVG_LOOK : TITLE[at]
+  const [title, wideLine] = svgLook ? SVG_LOOK : TITLE[at]
+  // A phone has no Done editing: its dock's Steps goes back.
+  const line = at === 'edit' && !wide ? 'Move, reshape and recolor the shapes. Steps, at the foot of the screen, goes back to the others.' : wideLine
   // From the open, so the tip doesn't push the tiles down as they arrive.
   const tip = useTips(at, !!source && !svgLook)
   // What a use-case page set up, while the image on screen has it and its card is still the job's.
@@ -49,7 +51,7 @@ export function StepHead(w: Workspace) {
       )}
       {tip.shown && (
         <div className="mt-3 flex items-start gap-3 rounded-md bg-paper-sunk px-3 py-2 text-[12.5px] text-ink" role="note" aria-label="Tip" data-tip={at}>
-          <p className="flex-1">{TIP[at]}</p>
+          <p className="flex-1">{TIP[at][wide ? 0 : 1]}</p>
           <button type="button" className="-my-1 min-h-6 shrink-0 px-1 font-medium text-accent hover:underline" onClick={tip.close} data-tip-close="">
             Got it
           </button>

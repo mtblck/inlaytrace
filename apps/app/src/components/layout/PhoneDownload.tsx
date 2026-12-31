@@ -3,10 +3,11 @@
 import type { Workspace } from '../../state/useWorkspace'
 
 export function PhoneDownload(w: Workspace) {
-  const { exports, exportable } = w
+  const { exports, exportable, card, engravable } = w
+  // The Make step's card says what Download saves (make/cards.ts), as the header's does on a wide screen.
   return (
-    <button className="btn btn-primary h-10 shrink-0 px-4" disabled={!exportable} onClick={exports.svg}>
-      Download SVG
+    <button className="btn btn-primary h-10 shrink-0 px-4" disabled={card.id === 'engrave' ? !engravable : !exportable} onClick={() => void card.download.run(exports)} data-download={card.id}>
+      {card.download.label}
     </button>
   )
 }

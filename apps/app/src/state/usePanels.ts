@@ -2,21 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { usePersisted } from '../lib/persisted'
 import type { WorkMode } from '../components/Workspace'
 
-/** The parts of Trace's panel a phone shows one at a time (the dock's buttons). */
-export type PhoneView = 'image' | 'type' | 'tune' | 'export'
-
 const ROWS_KEY = 'inlay:rail-rows'
-/** The row each of Trace's dock views opens on a phone. */
-const PHONE_ROW: Record<PhoneView, string> = { image: 'prepare', type: 'type', tune: 'adjust', export: 'export' }
 
-/** The panels round the canvas: the panel's rows, a phone's dock view and tucked panel, and the dialogs. */
+/** The panels round the canvas: the panel's rows, a phone's tucked panel, and the dialogs. */
 export function usePanels(workMode: WorkMode) {
   /** The panel's open row in each mode (components/Rows.tsx), kept in this browser. */
   const [openRows, setOpenRows] = usePersisted<Record<WorkMode, string | null>>(ROWS_KEY, { trace: 'type', clean: 'tool', edit: 'tool', sticker: 'sticker' })
   const [exportOpen, setExportOpen] = useState(false)
   const openRow = (mode: WorkMode, id: string | null) => setOpenRows((r) => (r[mode] === id ? r : { ...r, [mode]: id }))
-  /** Which part of Trace's panel a phone shows, picked in the dock. */
-  const [phoneView, setPhoneView] = useState<PhoneView>('type')
   /** A line under the canvas on a phone, after a dock button that needs something first. */
   const [dockNote, setDockNote] = useState<string | null>(null)
   const aside = useRef<HTMLElement>(null)
@@ -34,9 +27,8 @@ export function usePanels(workMode: WorkMode) {
   /** Opened once, the shortcuts stay on the page: closing the dialog itself is what gives focus back. */
   const [shortcutsSeen, setShortcutsSeen] = useState(false)
   if (shortcutsOpen && !shortcutsSeen) setShortcutsSeen(true)
-  const showPhone = (v: PhoneView) => {
-    setPhoneView(v)
-    openRow('trace', PHONE_ROW[v])
+  /** A phone's dock opened a step: bring its panel back and show it from the top. */
+  const panelTop = () => {
     setPanelDown(false)
     aside.current?.scrollTo({ top: 0 })
     // On a short screen the page scrolls, not the panel: bring the panel's top back under the header.
@@ -51,5 +43,5 @@ export function usePanels(workMode: WorkMode) {
     requestAnimationFrame(() => aside.current?.querySelector(selector)?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
   }
 
-  return { openRows, setOpenRows, openRow, exportOpen, setExportOpen, phoneView, showPhone, reveal, dockNote, setDockNote, aside, canvasColumn, panelDown, setPanelDown, shortcutsOpen, setShortcutsOpen, shortcutsSeen }
+  return { openRows, setOpenRows, openRow, exportOpen, setExportOpen, panelTop, reveal, dockNote, setDockNote, aside, canvasColumn, panelDown, setPanelDown, shortcutsOpen, setShortcutsOpen, shortcutsSeen }
 }
