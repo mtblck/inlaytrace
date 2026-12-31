@@ -4,27 +4,39 @@
  * background. Click one to put it on screen; × takes it out of the set.
  * Add images and Download all sit at its end. Loads with the first set.
  */
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
+import { rescueFocus, stageRegion, useRowFocusRescue } from '../../lib/focus'
 import type { Workspace } from '../../state/useWorkspace'
 
 export function SetStrip(w: Workspace) {
   const { imageSet, svg } = w
-  const { items, current, show, remove, waiting, failed, downloadAll, pickImages, note, setNote } = imageSet
+  const { items, current, show, remove, waiting, failed, zipped, downloadAll, pickImages, note, setNote } = imageSet
   // The image on screen shows its trace as it is now, edits and all.
   const live = useMemo(() => (svg ? URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })) : null), [svg])
   useEffect(() => () => void (live && URL.revokeObjectURL(live)), [live])
+  // An image taken out with its own × hands focus to the one now in its place; the set ending hands it to the drawing.
+  const list = useRef<HTMLUListElement>(null)
+  const rescue = useRowFocusRescue(list, 'li > button:first-child', items.length)
+  useEffect(() => () => rescueFocus(stageRegion()), [])
   const at = items.findIndex((i) => i.key === current)
+  /** Said once, not on each image traced: what was left out, or that every image is ready. */
+  const said = note ?? (waiting === 0 ? `All ${items.length} images traced${failed ? `, ${failed} couldn’t be` : ''}.` : '')
   return (
     <div className="shrink-0 border-t border-rule bg-paper" data-set-strip="">
       <div className="flex items-center gap-3 px-3 pt-2 text-[12.5px] text-ink-muted">
-        <span role="status" data-set-status="">
+        <span data-set-status="">
           {at >= 0 ? `${at + 1} of ${items.length}` : `${items.length} images`}
           {waiting > 0 && `, tracing ${waiting} more`}
           {failed > 0 && `, ${failed} couldn’t be traced`}
         </span>
+        <span role="status" className="sr-only">
+          {said}
+        </span>
         {note && (
           <span className="flex min-w-0 items-center gap-2 text-ink" data-set-note="">
-            <span className="truncate">{note}</span>
+            <span className="truncate" title={note}>
+              {note}
+            </span>
             <button className="shrink-0 underline hover:text-ink" onClick={() => setNote(null)}>
               Dismiss
             </button>
@@ -32,11 +44,11 @@ export function SetStrip(w: Workspace) {
         )}
       </div>
       <div className="flex items-center gap-2 overflow-x-auto px-3 pt-1.5 pb-2.5">
-        <ul aria-label="Images in this set" className="flex gap-2">
+        <ul ref={list} aria-label="Images in this set" className="flex gap-2" {...rescue}>
           {items.map((it) => {
             const on = it.key === current
             const thumb = on ? live : it.thumb
-            const state = on ? 'on screen' : it.state === 'done' ? null : it.state === 'failed' ? 'couldn’t be traced' : 'tracing'
+            const state = on ? 'on screen' : it.state === 'done' ? null : it.state === 'failed' ? `couldn’t be traced${it.message ? `: ${it.message}` : ''}` : 'tracing'
             const name = it.title ?? it.file.name
             return (
               <li key={it.key} className="group relative shrink-0" data-set-item={on ? 'current' : it.state}>
@@ -49,7 +61,12 @@ export function SetStrip(w: Workspace) {
                   className={`flex w-[76px] flex-col items-center gap-1 rounded-md p-1 ${on ? 'border-2 border-ink' : 'border-2 border-transparent hover:border-rule'}`}
                 >
                   <span className="grid size-[60px] place-items-center overflow-hidden rounded-sm border border-rule-soft bg-white">
-                    {thumb ? <img src={thumb} alt="" className="max-h-full max-w-full object-contain" draggable={false} /> : <span className="text-[11px] text-ink-faint">{it.state === 'failed' ? 'Failed' : 'Tracing…'}</span>}
+                    {thumb ? (
+                      <img src={thumb} alt="" loading="lazy" decoding="async" className="max-h-full max-w-full object-contain" draggable={false} />
+                    ) : (
+                      // On white in both themes, so a fixed dark gray.
+                      <span className="text-[11px] text-[#5b6a63]">{it.state === 'failed' ? 'Failed' : 'Tracing…'}</span>
+                    )}
                   </span>
                   <span className="w-full truncate text-center text-[12px] text-ink-muted">{name}</span>
                 </button>
@@ -58,7 +75,7 @@ export function SetStrip(w: Workspace) {
                   aria-label={`Take ${name} out of the set`}
                   title="Take it out of the set"
                   onClick={() => remove(it.key)}
-                  className="absolute -top-1 -right-1 grid size-6 place-items-center rounded-full border border-rule bg-paper text-[13px] leading-none text-ink-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-ink focus-visible:opacity-100"
+                  className="absolute -top-1 -right-1 grid size-6 place-items-center rounded-full border border-rule bg-paper text-[13px] leading-none text-ink-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-ink focus-visible:opacity-100 pointer-coarse:opacity-100"
                 >
                   ×
                 </button>
@@ -66,11 +83,11 @@ export function SetStrip(w: Workspace) {
             )
           })}
         </ul>
-        <button type="button" className="grid h-[76px] w-[76px] shrink-0 place-items-center rounded-md border border-dashed border-ink-faint text-center text-[12px] text-ink-muted hover:text-ink" onClick={() => pickImages()}>
+        <button type="button" className="grid h-[76px] w-[76px] shrink-0 place-items-center rounded-md border border-dashed border-ink-faint text-center text-[12px] text-ink-muted hover:text-ink" onClick={pickImages}>
           Add images
         </button>
-        <button type="button" className="btn btn-primary ml-auto shrink-0" disabled={waiting > 0} onClick={() => void downloadAll()} data-set-download="">
-          Download {items.length - failed} SVGs (.zip)
+        <button type="button" className="btn btn-primary ml-auto shrink-0" disabled={waiting > 0 || zipped === 0} onClick={() => void downloadAll()} data-set-download="">
+          {waiting > 0 ? `Tracing ${waiting} more…` : `Download ${zipped} SVGs (.zip)`}
         </button>
       </div>
     </div>

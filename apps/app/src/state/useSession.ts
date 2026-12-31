@@ -24,8 +24,8 @@ export type OpenOptions = {
   start?: SampleStart
   /** An SVG opened again with its shapes outside the artboard deleted or kept. */
   outside?: OutsideChoice
-  /** Another image of the set put on screen (state/useImageSet): it keeps the step you're on, and says nothing of a restore. */
-  fromSet?: boolean
+  /** An image of the set (state/useImageSet): its key, kept once it lands; `keep` when it takes over from another of the set, keeping the step you're on. */
+  inSet?: { key: string; keep: boolean }
 }
 
 /** `previous` is the name of the image that was open before. */
@@ -53,6 +53,8 @@ export function useSession({ restoreFirst, dropped = false, onOpened }: { restor
   const openSeq = useRef(0)
   /** The saved session's id for the image on screen: a new one per image, the saved one when restoring. */
   const id = useRef<string | null>(null)
+  /** The set image on screen, by its key; null for one opened on its own. */
+  const setKey = useRef<string | null>(null)
   // The image is stored once, after it has traced: one that can't be traced is never brought back.
   const imageSaved = useRef(false)
 
@@ -82,7 +84,8 @@ export function useSession({ restoreFirst, dropped = false, onOpened }: { restor
       id.current = restore?.id ?? newSessionId()
       setTitle(restore?.title ?? null)
       imageSaved.current = !!restore && !restore.copy
-      setNote(restore && !how.fromSet ? 'restored' : null)
+      setNote(restore && !how.inSet ? 'restored' : null)
+      setKey.current = how.inSet?.key ?? null
       swap(next)
       if (restore) {
         reserveIds(restore.edits.doc)
@@ -207,6 +210,7 @@ export function useSession({ restoreFirst, dropped = false, onOpened }: { restor
     clear,
     dropShapes,
     counted,
+    setKey,
     /** For useSavedSession. */
     saving: { title, id, fileRef, imageSaved, setNote },
   }

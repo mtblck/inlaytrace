@@ -19,11 +19,7 @@ export default function App() {
   useFocusRescue()
   const { fileInput, pipeline, open, firstTrace, docked, imageSet, shortcutsOpen, shortcutsSeen, setShortcutsOpen, setDragOver, fileBase } = w
 
-  /** Several images, or any with a set open, go into the set (state/useImageSet); one on its own opens as usual. */
-  const take = (files: File[]) => {
-    if (files.length > 1 || (imageSet.active && files.length)) imageSet.add(files)
-    else if (files[0]) open(files[0])
-  }
+  const take = (files: File[]) => imageSet.take(files, open)
 
   // The empty page scrolls; on a short screen, where the page still scrolls once a trace opens, start it at the top.
   useEffect(() => {

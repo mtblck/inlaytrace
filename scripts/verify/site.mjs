@@ -71,6 +71,18 @@ import { url } from './args.mjs'
   await strip.locator('[data-set-item="current"]').filter({ hasText: 'pinwheel.png' }).waitFor({ timeout: 30_000 })
   await traced(bt)
   check((await strip.locator('[data-set-item="done"]').filter({ hasText: 'emblem.png' }).count()) === 2, 'clicking one puts it on screen, the one before kept with its trace')
+  // Its own look, kept when it leaves the screen and comes back.
+  await chooseLook(bt, /^Poster/)
+  await traced(bt)
+  await items.nth(0).getByRole('button').first().click()
+  await strip.locator('[data-set-item="current"]').filter({ hasText: 'emblem.png' }).waitFor({ timeout: 30_000 })
+  await traced(bt)
+  const posterOn = async () => (await bt.getByRole('radio', { name: /^Poster/ }).getAttribute('aria-checked')) === 'true'
+  const firstPoster = await posterOn()
+  await items.nth(1).getByRole('button').first().click()
+  await strip.locator('[data-set-item="current"]').filter({ hasText: 'pinwheel.png' }).waitFor({ timeout: 30_000 })
+  await traced(bt)
+  check(!firstPoster && (await posterOn()), 'each image keeps its own look when you move between them')
   // Its look for all: the others are traced again with it.
   await bt.locator('[data-look-for-all]').click()
   await strip.locator('[data-set-item="waiting"], [data-set-item="tracing"]').first().waitFor({ timeout: 5_000 })

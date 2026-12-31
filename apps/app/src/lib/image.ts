@@ -67,7 +67,7 @@ export const canTraceFiner = (source: Source, maxEdge: number) => {
 
 import { cannotOpen, typed } from './fileKind'
 
-export { ACCEPTED, cannotOpen, typed } from './fileKind'
+export { ACCEPTED, cannotOpen, isSvgFile, typed } from './fileKind'
 
 /** `outside`: for an SVG, what to do with shapes outside its artboard (asked once it has opened). */
 export async function loadSource(given: Blob, name = 'image', outside?: OutsideChoice): Promise<Source> {

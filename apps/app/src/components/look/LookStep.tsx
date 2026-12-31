@@ -85,7 +85,7 @@ export function LookStep(w: Workspace) {
           <button className="btn w-full justify-center" onClick={w.imageSet.lookForAll} data-look-for-all="">
             Use this look for all {w.imageSet.items.length}
           </button>
-          <p className="field-hint mt-2">Each image in the set has its own look, and changes here are for this one. This copies {presetNameOf(chosen)} and these settings to the others.</p>
+          <p className="field-hint mt-2">Each image in the set has its own look, and changes here are for this one. This copies {presetNameOf(chosen)} and these settings to the others; upscaling and removing the background run as each one opens.</p>
         </section>
       )}
       {/* The three settings most images need, here in place of Adjust's own. */}

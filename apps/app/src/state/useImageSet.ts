@@ -2,52 +2,38 @@
  * A set of images (ADR 0019): several opened at once go through the same
  * three steps as one. The image on screen is an ordinary image, with its own
  * settings and edits; the others wait in the strip under the canvas, each
- * traced in the background in its own look (engine/batch.ts, on workers of
- * the set's own), and keep their settings and edits when you move between
- * them. Download all zips an SVG of each.
+ * traced in the background in its own look (state/useSetTraces.ts), and keep
+ * their settings and edits when you move between them. Download all zips an
+ * SVG of each. What an image holds, and what adding takes, is in lib/imageSet.ts.
  */
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { settingsFor, type Settings } from '../engine/presets'
-import { TracePool } from '../engine/pool'
-import { NO_INKS, type Edits } from '../lib/doc'
-import { hasEdits } from '../lib/edits'
-import { kindOf, lookFor, openingSettings } from '../lib/guide'
-import { ACCEPTED, cannotOpen, typed } from '../lib/image'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import type { Settings } from '../engine/presets'
+import { NO_INKS } from '../lib/doc'
+import { hasEdits, hasShapeEdits } from '../lib/edits'
+import { ACCEPTED, typed, type Source } from '../lib/image'
+import { neighbor, planAdd, setItem, type SetItem } from '../lib/imageSet'
 import { optimizeSvg, save } from '../lib/save'
-import { newSessionId } from '../lib/session'
 import { track } from '../lib/track'
 import type { Pending } from './useOpening'
 import type { Session } from './useSession'
+import { useSetTraces } from './useSetTraces'
 
-/** The most images a set holds: each is its file and an SVG, and a zip of a hundred is already a lot to check. */
-export const SET_LIMIT = 100
+const thumbOf = (svg: string) => URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
 
-export type SetItem = {
-  key: string
-  file: File
-  /** What it was or will be traced with; null until its look is guessed. */
-  settings: Settings | null
-  /** Its edits, once it has been on screen. */
-  edits: Edits | null
-  title: string | null
-  /** Its SVG: from a background trace (optimized), or as it was when it left the screen (`raw`, optimized when zipped). */
-  svg: string | null
-  raw?: boolean
-  /** An object URL of `svg`, for the strip. */
-  thumb: string | null
-  state: 'waiting' | 'tracing' | 'done' | 'failed'
-  message?: string
-  /** Bumped when its settings change, so a trace started with the old ones is dropped. */
-  gen: number
+type Args = {
+  session: Session
+  settings: Settings
+  svg: string
+  /** Whether `svg` is the trace of `settings` (not one still re-tracing after a change). */
+  ready: boolean
+  setPending: (p: Pending | null) => void
+  /** useOpening's hook into the set: an outside open asks first, a paste joins. */
+  outside: RefObject<{ size: number; add: (files: File[]) => void } | null>
+  /** The settings an image is traced with before it's on screen (lib/guide setImageSettings). */
+  pick: (source: Source) => Settings
 }
 
-const isSvg = (f: { name: string; type: string }) => f.type === 'image/svg+xml' || /\.svg$/i.test(f.name)
-const thumbOf = (svg: string) => URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
-const item = (file: File): SetItem => ({ key: newSessionId(), file, settings: null, edits: null, title: null, svg: null, thumb: null, state: 'waiting', gen: 0 })
-
-type Args = { session: Session; settings: Settings; svg: string; setPending: (p: Pending | null) => void }
-
-export function useImageSet({ session, settings, svg, setPending }: Args) {
+export function useImageSet({ session, settings, svg, ready, setPending, outside, pick }: Args) {
   const [items, setItems] = useState<SetItem[]>([])
   const [current, setCurrent] = useState<string | null>(null)
   /** What the last add left out (SVGs, files that can't open, past the limit), said under the strip. */
@@ -56,75 +42,108 @@ export function useImageSet({ session, settings, svg, setPending }: Args) {
   itemsRef.current = items
   const currentRef = useRef(current)
   currentRef.current = current
-  const settingsRef = useRef(settings)
-  settingsRef.current = settings
-  /** The item the set is opening: the next image on screen is it, not one opened from outside the set. */
-  const switching = useRef<string | null>(null)
+  /** The image the set is opening, not to be traced in the background meanwhile. */
+  const opening = useRef<string | null>(null)
   const { source } = session
   const active = items.length > 1
+  outside.current = { size: items.length, add: (files) => add(files) }
 
-  const update = (key: string, gen: number, change: Partial<SetItem>) =>
-    setItems((list) =>
-      list.map((i) => {
-        if (i.key !== key || i.gen !== gen) return i
-        if (change.thumb !== undefined && i.thumb) URL.revokeObjectURL(i.thumb)
-        return { ...i, ...change }
-      }),
-    )
+  // Thumbnails go when their image does, or gets a new one: revoked here, never inside an update (which may run twice).
+  const shown = useRef(new Set<string>())
+  useEffect(() => {
+    const now = new Set(items.flatMap((i) => (i.thumb ? [i.thumb] : [])))
+    for (const url of shown.current) if (!now.has(url)) URL.revokeObjectURL(url)
+    shown.current = now
+  }, [items])
+  useEffect(() => () => shown.current.forEach((url) => URL.revokeObjectURL(url)), [])
+
+  /** Lay a change into an image if it still wants it (same `gen`); an SVG brings its thumbnail. */
+  const land = (key: string, gen: number, change: Partial<SetItem>) => {
+    if (itemsRef.current.find((i) => i.key === key)?.gen !== gen) return false
+    const thumb = change.svg ? thumbOf(change.svg) : undefined
+    setItems((list) => list.map((i) => (i.key === key && i.gen === gen ? { ...i, ...change, ...(thumb ? { thumb } : {}) } : i)))
+    return true
+  }
+  useSetTraces({ items, itemsRef, skip: () => [currentRef.current, opening.current], land, pick })
 
   const clear = useCallback(() => {
-    for (const i of itemsRef.current) if (i.thumb) URL.revokeObjectURL(i.thumb)
     setItems([])
     setCurrent(null)
     setNote(null)
   }, [])
 
-  // The image on screen changed: one the set opened becomes its current one; one opened from outside (a paste, a sample, Start over) ends the set.
+  // The image on screen changed: one of the set's becomes its current one; one opened from outside (a sample, Start over) ends the set.
   useEffect(() => {
-    if (switching.current) {
-      setCurrent(switching.current)
-      switching.current = null
-    } else if (itemsRef.current.length) clear()
+    const key = session.setKey.current
+    opening.current = null
+    if (key && itemsRef.current.some((i) => i.key === key)) setCurrent(key)
+    else if (itemsRef.current.length) clear()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on a new image, not on each new source object (an SVG traced instead keeps its url)
   }, [source?.url])
 
-  /** The image on screen as its item: its settings, edits and SVG as they are now. */
-  const keepCurrent = (list: SetItem[]) =>
-    list.map((i) => (i.key === currentRef.current && svg ? { ...i, settings: settingsRef.current, edits: session.edits, title: session.saving.title, svg, raw: true, thumb: (i.thumb && URL.revokeObjectURL(i.thumb), thumbOf(svg)), state: 'done' as const } : i))
-
-  const openItem = (it: SetItem) => {
-    switching.current = it.key
-    if (it.edits && it.settings) void session.open(it.file, it.file.name, { restore: { id: it.key, settings: it.settings, edits: it.edits, title: it.title, copy: true }, fromSet: true })
-    else if (it.settings) {
-      const own = it.settings
-      void session.open(it.file, it.file.name, { start: { settings: () => own, picked: false }, fromSet: true })
-    } else void session.open(it.file, it.file.name, { fromSet: true })
+  /** The image on screen as its item, as it is now: a trace still on its way after a change is traced again in the background. */
+  const keepCurrent = () => {
+    const key = currentRef.current
+    const thumb = ready && svg ? thumbOf(svg) : null
+    setItems((list) =>
+      list.map((i) => {
+        if (i.key !== key) return i
+        const kept = { ...i, settings, edits: session.edits, title: session.saving.title, gen: i.gen + 1 }
+        return thumb ? { ...kept, svg, raw: true, thumb, state: 'done' as const } : { ...kept, svg: null, state: 'waiting' as const }
+      }),
+    )
   }
 
-  /** Add images to the set, starting one (with the image on screen first, if it can be in one) when there is none. */
+  /** Put `it` on screen; `keep` when it takes over from another of the set, on the same step. */
+  const openItem = (it: SetItem, keep: boolean) => {
+    opening.current = it.key
+    // On screen now, so a background trace of it that's under way is dropped.
+    setItems((list) => list.map((i) => (i.key === it.key ? { ...i, gen: i.gen + 1, state: i.state === 'tracing' ? 'waiting' : i.state } : i)))
+    const inSet = { key: it.key, keep }
+    const opened =
+      it.edits && it.settings
+        ? session.open(it.file, it.file.name, { restore: { id: it.key, settings: it.settings, edits: it.edits, title: it.title, copy: true }, inSet })
+        : session.open(it.file, it.file.name, it.settings ? { start: { settings: () => it.settings!, picked: false }, inSet } : { inSet })
+    // It didn't open (a file that won't decode, which says why on screen): it's no longer on its way.
+    void opened.then(() => {
+      if (opening.current === it.key && session.setKey.current !== it.key) opening.current = null
+    })
+  }
+
+  /** Nothing on screen can join (an SVG, or nothing at all): the first image opens as any would, after asking if edits would go. */
+  const startWith = (fresh: SetItem[]) => {
+    const start = () => {
+      setItems(fresh.length > 1 ? fresh : [])
+      if (fresh.length > 1) openItem(fresh[0], false)
+      else void session.open(fresh[0].file, fresh[0].file.name)
+    }
+    if (source && hasEdits(session.edits)) setPending({ message: 'Opening this discards your edits. This can’t be undone.', confirm: 'Discard and open', run: start })
+    else start()
+  }
+
+  /** Add images, starting a set (with the image on screen first, if it can be in one) when there is none. */
   const add = (files: File[]) => {
-    const images = files.filter((f) => !isSvg(f) && !cannotOpen(f, f.name))
     const list = itemsRef.current
-    const withScreen = !list.length && source && !source.svg && session.saving.fileRef.current
-    const room = SET_LIMIT - (list.length || (withScreen ? 1 : 0))
-    const taken = images.slice(0, Math.max(0, room)).map(item)
-    const left = files.length - taken.length
-    setNote(left ? `${left} ${left === 1 ? 'file was' : 'files were'} left out: ${images.length > room ? `a set holds up to ${SET_LIMIT} images` : 'SVGs open on their own, and only images can be traced'}.` : null)
-    if (!taken.length) return
-    if (list.length) return setItems([...list, ...taken])
+    const withScreen = !list.length && !!source && !source.svg && !!session.saving.fileRef.current
+    const { taken, note: left } = planAdd(files, list.length || (withScreen ? 1 : 0))
+    const fresh = taken.map((f) => setItem(f))
+    // No set to show it in, and none will form: said where a file that didn't open is.
+    if (!list.length && !withScreen && fresh.length < 2) {
+      if (left) session.setError(left)
+      if (fresh[0]) startWith(fresh)
+      return
+    }
+    setNote(left)
+    if (!fresh.length) return
+    if (list.length) return setItems((now) => [...now, ...fresh])
     if (withScreen) {
       const blob = typed(session.saving.fileRef.current!, source.name)
-      const mine: SetItem = { ...item(new File([blob], source.name, { type: blob.type })), state: 'done', settings }
+      const mine: SetItem = { ...setItem(new File([blob], source.name, { type: blob.type })), state: 'done', settings }
+      session.setKey.current = mine.key
       setCurrent(mine.key)
-      return setItems([mine, ...taken])
+      return setItems([mine, ...fresh])
     }
-    // Nothing on screen that can join (an SVG, or nothing at all): the first image opens, after asking if an SVG's edits would go.
-    const start = () => {
-      setItems(taken)
-      openItem(taken[0])
-    }
-    if (source && hasEdits(session.edits)) setPending({ message: 'Opening these images discards your edits to the SVG. This can’t be undone.', confirm: 'Discard and open', run: start })
-    else start()
+    startWith(fresh)
   }
 
   /** Add images: a file chooser of its own (not the page's, which replaces the image), whose choice always goes into the set. */
@@ -139,105 +158,58 @@ export function useImageSet({ session, settings, svg, setPending }: Args) {
     if (key === currentRef.current) return
     const it = itemsRef.current.find((i) => i.key === key)
     if (!it) return
-    setItems(keepCurrent)
-    openItem(it)
+    keepCurrent()
+    openItem(it, true)
   }
 
-  /** Take an image out of the set; the one on screen hands over to its neighbor. One left ends the set. */
+  /** Take an image out of the set, after asking if it has edits; the one on screen hands over to its neighbor. One left ends the set. */
   const remove = (key: string) => {
-    const list = itemsRef.current
-    const at = list.findIndex((i) => i.key === key)
-    if (at < 0) return
-    if (key === currentRef.current) {
-      const next = list[at + 1] ?? list[at - 1]
-      if (next) openItem(next)
+    const it = itemsRef.current.find((i) => i.key === key)
+    if (!it) return
+    const run = () => {
+      const next = key === currentRef.current ? neighbor(itemsRef.current, key) : undefined
+      const rest = itemsRef.current.filter((i) => i.key !== key)
+      if (rest.length > 1) setItems(rest)
+      else clear()
+      if (next) openItem(next, rest.length > 1)
     }
-    if (list[at].thumb) URL.revokeObjectURL(list[at].thumb!)
-    const rest = list.filter((i) => i.key !== key)
-    if (rest.length > 1) setItems(rest)
-    else clear()
+    const edits = key === currentRef.current ? session.edits : it.edits
+    if (edits && hasEdits(edits)) setPending({ message: `Take ${it.title ?? it.file.name} out of the set? Its edits go with it. This can’t be undone.`, confirm: 'Take it out', run })
+    else run()
   }
 
   /** The look and settings on screen, for every image of the set: each is traced again, after asking if any have edits to lose. */
   const lookForAll = () => {
     const others = itemsRef.current.filter((i) => i.key !== currentRef.current)
-    const edited = others.filter((i) => i.edits && (i.edits.doc || i.edits.inks.removed.length || Object.keys(i.edits.inks.recolor).length)).length
-    const look = { ...settingsRef.current, merge: {} }
-    const run = () => setItems((list) => list.map((i) => (i.key === currentRef.current ? i : { ...i, settings: look, edits: i.edits && { ...i.edits, doc: null, inks: NO_INKS }, svg: null, raw: false, state: 'waiting', message: undefined, gen: i.gen + 1 })))
+    const edited = others.filter((i) => i.edits && hasShapeEdits(i.edits)).length
+    const look = { ...settings, merge: {} }
+    const run = () =>
+      setItems((list) => list.map((i) => (i.key === currentRef.current ? i : { ...i, settings: look, edits: i.edits && { ...i.edits, doc: null, inks: NO_INKS }, svg: null, raw: false, state: 'waiting', message: undefined, gen: i.gen + 1 })))
     if (edited) setPending({ message: `${edited === 1 ? 'One image has' : `${edited} images have`} shape or color edits, which a new look discards. This can’t be undone.`, confirm: 'Use it for all', run })
     else run()
   }
 
-  // ---- Background traces: every image but the one on screen, a few at once -----
-  const pool = useRef<TracePool | null>(null)
-  const running = useRef(false)
-  const [rerun, setRerun] = useState(0)
-  useEffect(() => {
-    if (running.current || !items.some((i) => i.state === 'waiting' && i.key !== current)) return
-    running.current = true
-    const claimed = new Set<string>()
-    /** A guessed look, from Logo's defaults with your own colors kept, as an image opened alone gets. */
-    const pick = (s: Parameters<typeof lookFor>[0]) => openingSettings({ ...settingsFor('logo'), ownColors: settingsRef.current.ownColors, useOwnColors: settingsRef.current.useOwnColors }, lookFor(s), kindOf(s))
-    void (async () => {
-      const { traceFile } = await import('../engine/batch')
-      const workers = (pool.current ??= new TracePool())
-      await Promise.all(
-        workers.clients.map(async (client) => {
-          for (;;) {
-            const next = itemsRef.current.find((i) => i.state === 'waiting' && i.key !== currentRef.current && !claimed.has(i.key))
-            if (!next || pool.current !== workers) return
-            claimed.add(next.key)
-            update(next.key, next.gen, { state: 'tracing' })
-            try {
-              const got = await traceFile(next.file, { settings: next.settings, cleanup: next.edits?.cleanup }, client, pick)
-              if (!got) return
-              update(next.key, next.gen, { state: 'done', svg: got.svg, raw: false, settings: got.settings, thumb: thumbOf(got.svg) })
-            } catch (e) {
-              update(next.key, next.gen, { state: 'failed', message: e instanceof Error ? e.message : String(e) })
-            } finally {
-              claimed.delete(next.key)
-            }
-          }
-        }),
-      )
-      running.current = false
-      // Workers hold memory: put them away until there's more to trace.
-      if (pool.current === workers) {
-        workers.dispose()
-        pool.current = null
-      }
-      setRerun((n) => n + 1)
-    })()
-  }, [items, current, rerun])
-  useEffect(
-    () => () => {
-      pool.current?.dispose()
-      pool.current = null
-    },
-    [],
-  )
-  // The set ended: stop tracing for it.
-  useEffect(() => {
-    if (items.length || !pool.current) return
-    pool.current.dispose()
-    pool.current = null
-  }, [items.length])
+  const others = items.filter((i) => i.key !== current)
+  const waiting = others.filter((i) => i.state === 'waiting' || i.state === 'tracing').length + (ready ? 0 : 1)
+  const failed = others.filter((i) => i.state === 'failed').length
+  /** How many Download all zips: every traced image, the one on screen as it is now. */
+  const zipped = others.filter((i) => i.svg).length + (ready ? 1 : 0)
 
-  const waiting = items.filter((i) => i.key !== current && (i.state === 'waiting' || i.state === 'tracing')).length
-  const failed = items.filter((i) => i.key !== current && i.state === 'failed').length
-
-  /** One zip, an SVG per image in the strip's order; the one on screen as it is now. Ones that failed are left out. */
   const downloadAll = async () => {
     const { zipSvgs } = await import('../engine/batch')
-    const list = itemsRef.current
-      .map((i) => (i.key === currentRef.current ? { ...i, title: session.saving.title, svg, raw: true } : i))
-      .filter((i) => i.svg)
+    const list = itemsRef.current.map((i) => (i.key === currentRef.current ? { ...i, title: session.saving.title, svg: ready ? svg : null, raw: true } : i)).filter((i) => i.svg)
     const entries = await Promise.all(list.map(async (i) => ({ name: i.title ?? i.file.name, svg: i.raw ? await optimizeSvg(i.svg!).catch(() => i.svg!) : i.svg! })))
     track('batch')
     save(new Blob([zipSvgs(entries) as BlobPart], { type: 'application/zip' }), `inlay-${entries.length}-images.zip`)
   }
 
-  return { items, current, active, note, setNote, add, show, remove, lookForAll, downloadAll, waiting, failed, pickImages, clear }
+  /** Files dropped or chosen on the page: several, or any with a set open, go into the set; one on its own opens as usual. */
+  const take = (files: File[], open: (file: File) => void) => {
+    if (files.length > 1 || (active && files.length)) add(files)
+    else if (files[0]) open(files[0])
+  }
+
+  return { items, current, active, note, setNote, add, take, show, remove, lookForAll, downloadAll, waiting, failed, zipped, pickImages, clear }
 }
 
 export type ImageSet = ReturnType<typeof useImageSet>

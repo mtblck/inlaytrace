@@ -13,6 +13,9 @@ export function typed(file: Blob, name: string): Blob {
   return !type || type === file.type ? file : file.slice(0, file.size, type)
 }
 
+/** An SVG, by its type or its name's ending: already a vector, so a set of images leaves it out. */
+export const isSvgFile = (file: Blob, name: string) => typed(file, name).type === 'image/svg+xml'
+
 /** A file's kind in plain words, for an error: "a text file", not "text/plain"; else its name's ending. */
 function kindOf(type: string, name: string) {
   if (type === 'application/pdf') return 'a PDF'

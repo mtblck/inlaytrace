@@ -6,7 +6,7 @@ public: false
 
 - **Status:** Accepted
 - **Date:** 2026-12-31
-- **PR:** to follow
+- **PR:** [#532](https://github.com/mtblck/inlaytrace/pull/532)
 
 ## Context
 
@@ -24,10 +24,12 @@ rather than keep a separate window.
 Several images open as a **set** (`apps/app/src/state/useImageSet.ts`). The
 image on screen is an ordinary image, with the usual session; the rest wait in
 a strip under the canvas (`components/layout/SetStrip.tsx`), each traced in the
-background in its own guessed look on a `TracePool` of the set's own
-(`engine/batch.ts`). Clicking one keeps the image on screen's settings, edits
-and SVG in its item and opens the other with its own (`fromSet`, so the step
-and the view stay). Look has **Use this look for all**; the strip has **Add
+background in its own guessed look on a `TracePool` of the set's own, one
+worker fewer than a batch would take (`state/useSetTraces.ts`,
+`engine/batch.ts`). Clicking one keeps the image on screen's settings, edits
+and SVG in its item and opens the other with its own (`inSet`, so the step
+and the view stay). Opening an image from outside the set asks first, and a
+pasted image joins it. Look has **Use this look for all**; the strip has **Add
 images**, **×** per image and **Download N SVGs (.zip)**. The dialog is gone.
 
 ## Consequences

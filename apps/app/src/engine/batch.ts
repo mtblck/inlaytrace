@@ -20,9 +20,6 @@ export function zipName(file: string, index: number, used: Set<string>) {
   return name
 }
 
-/** SVGs are already vectors: a set leaves them out. */
-export const isSvgFile = (file: { name: string; type: string }) => file.type === 'image/svg+xml' || /\.svg$/i.test(file.name)
-
 /** What an image of a set is traced with: its own settings, or (null) the ones `pick` gives it from its pixels. */
 export type TraceJob = { settings: Settings | null; cleanup?: CleanupOp[] }
 
@@ -33,11 +30,12 @@ export type TraceJob = { settings: Settings | null; cleanup?: CleanupOp[] }
  */
 export async function traceFile(file: File, job: TraceJob, client: TraceClient, pick: (source: Source) => Settings): Promise<{ svg: string; settings: Settings } | null> {
   const opened = await loadSource(file, file.name)
-  // Clean up's changes are part of the image: a set image you cleaned up is traced cleaned.
-  const source = job.cleanup?.length ? await import('../lib/cleanupRun').then((m) => m.cleanedSource(opened, job.cleanup!)) : opened
+  let source = opened
   let settings: Settings
   let pixels
   try {
+    // Clean up's changes are part of the image: a set image you cleaned up is traced cleaned.
+    if (job.cleanup?.length) source = await import('../lib/cleanupRun').then((m) => m.cleanedSource(opened, job.cleanup!))
     settings = job.settings ?? pick(opened)
     pixels = pixelsOf(source, maxTraceEdge(settings.preset), settings.preset !== 'pixel', finerFor(settings))
   } finally {

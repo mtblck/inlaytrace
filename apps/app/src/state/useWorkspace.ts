@@ -18,7 +18,7 @@ import { CLEAN_TOOLS, EDIT_TOOLS, useWide, type ViewTool, type WorkMode } from '
 import { useSteps } from './useSteps'
 import { useMake } from './useMake'
 import type { ExportSize } from '../lib/exportSize'
-import { arrivalSettings, forJob, kindOf, lookFor, openingSettings } from '../lib/guide'
+import { arrivalSettings, forJob, kindOf, lookFor, openingSettings, setImageSettings } from '../lib/guide'
 import { save } from '../lib/save'
 import { useTheme } from '../lib/theme'
 import { usePipeline, useSticker } from './pipeline'
@@ -95,7 +95,8 @@ export function useWorkspace() {
   const fileInput = useRef<HTMLInputElement>(null)
 
   /** A new image on screen: its look, its settings and a fresh workspace. */
-  const onOpened: OnOpened = (next, { restore, start, fromSet }, previous) => {
+  const onOpened: OnOpened = (next, { restore, start, inSet }, previous) => {
+    const keep = !!inSet?.keep
     // A sample's own settings (the pumpkin poster's Recognize text and Trace at 2×) don't follow it to the next image.
     const after = sampleNamed(previous)?.settings
     resetTrace()
@@ -132,10 +133,11 @@ export function useWorkspace() {
     // Opened from the SVG editor page (/app/?mode=edit): the first file opens in Edit, traced first if it's an image.
     const toEdit = !restore && editFirst.current
     if (editFirst.current) consumeEditEntry()
-    if (!fromSet) setWorkMode(restore?.edits.doc || next.svg || toEdit ? 'edit' : 'trace')
+    // Another image of the set keeps the step, but Clean up, whose list was the last image's, goes back to Look.
+    if (!keep || workMode === 'clean') setWorkMode(restore?.edits.doc || next.svg || toEdit ? 'edit' : 'trace')
     // An SVG is its own drawing: there's no original to compare it with, so it opens in Vector.
-    if (!fromSet) setMode(restore || toEdit || next.svg ? 'vector' : 'split')
-    viewChosen.current = !!restore || toEdit || !!next.svg || !!fromSet
+    if (!keep) setMode(restore || toEdit || next.svg ? 'vector' : 'split')
+    viewChosen.current = !!restore || toEdit || !!next.svg || keep
     setZoom(null)
   }
   // The SVG editor link starts empty, waiting for a file, rather than bringing back the last image;
@@ -184,7 +186,7 @@ export function useWorkspace() {
 
   // ---- Opening, and starting over ---------------------------------------------
   const detached = edits.doc !== null
-  const { pending, setPending, startOver, closeImage, guard, chooseOutside, open, openSample } = useOpening(session, () => {
+  const { pending, setPending, startOver, closeImage, guard, chooseOutside, open, openSample, outside } = useOpening(session, () => {
     resetTrace()
     selection.clear()
     setSettings(keepOwnColors)
@@ -327,7 +329,7 @@ export function useWorkspace() {
   // ---- Export -------------------------------------------------------------
   /** What every export is made from (lib/exports.ts). */
   const jobs = useMakeJobs(source, doc ? { doc, inks: edits.inks, name: fileBase, size, tiled: tracesTiled(!source?.svg && !detached, pipeline.tracedWith ?? settings) } : null)
-  const imageSet = useImageSet({ session, settings, svg, setPending })
+  const imageSet = useImageSet({ session, settings, svg, setPending, outside, ready: !!svg && status.kind !== 'tracing' && (detached || JSON.stringify(pipeline.tracedWith) === JSON.stringify(settings)), pick: (s) => setImageSettings(keepOwnColors(settingsRef.current), s, useCase, guided) })
   const exports = { ...useExports(doc ? { name: fileBase, doc, edits, sticker, size, svg, optimized: fresh } : null, jobs.cut.kerf), ...jobs.files }
   /** Clean up's own download: the cleaned image as a PNG (cleanupRun loads with Clean up). */
   const downloadCleanPng = async () => {

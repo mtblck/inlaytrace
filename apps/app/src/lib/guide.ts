@@ -167,6 +167,16 @@ export const arrivalSettings = (from: Settings, id: PresetId, source: Source, us
   ...use?.settings(id),
 })
 
+/**
+ * The settings an image of a set is traced with before it's ever on screen: the look guessed for it (the job's, from
+ * a use-case page), coming from `from` as a new image would, with the best settings when it came by the site.
+ */
+export function setImageSettings(from: Settings, source: Source, use: Use | null, guided: boolean): Settings {
+  const guess = use ? use.look(lookFor(source)) : lookFor(source)
+  const opening = openingSettings(from, guess, kindOf(source))
+  return guided ? arrivalSettings(opening, guess, source, use) : opening
+}
+
 /** A sample opened from a use-case page: the job's look over its own (lib/uses), with the job's settings. */
 export function forJob(from: Settings, use: Use, image: ImageKind): Settings {
   const look = use.look(from.preset)

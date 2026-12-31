@@ -23,6 +23,9 @@ export const NO_EDITS: Edits = { inks: NO_INKS, doc: null, background: null }
  * ink and background edits, Clean up's changes, hidden or locked shapes and
  * the sticker. Re-tracing keeps all but the shapes, so it asks on `doc` alone.
  */
+/** Edits a new look throws away: the shapes, and the colors changed or removed. Clean up, hidden shapes and the sticker carry over. */
+export const hasShapeEdits = (e: Edits) => e.doc !== null || e.inks.removed.length > 0 || Object.keys(e.inks.recolor).length > 0
+
 export const hasEdits = (e: Edits) =>
   e.doc !== null ||
   e.background !== null ||
