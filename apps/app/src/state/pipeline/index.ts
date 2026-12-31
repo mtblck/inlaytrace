@@ -3,7 +3,8 @@
  *
  * 1. useCleaned: the Clean up changes made to the image;
  * 2. usePrepared: background removal, upscaling and finding text (the AI worker);
- * 3. useTrace: the trace, and what's measured for the hints;
+ * 3. useTrace: the trace, and what's measured for the hints, then
+ *    useSymmetric: the trace made exactly symmetrical when the image nearly is;
  * 4. useSticker: a backing behind the drawing;
  * 5. useOptimized: the drawing as it's exported.
  *
@@ -21,6 +22,7 @@ import { setOptimizer } from '../../lib/save'
 import type { Source } from '../../lib/image'
 import { useCleaned } from './useCleaned'
 import { usePrepared } from './usePrepared'
+import { useSymmetric } from './useSymmetric'
 import { useTrace, type TraceEvents } from './useTrace'
 
 export { useOptimized } from './useOptimized'
@@ -30,8 +32,8 @@ export { useSticker } from './useSticker'
  * `tracedOps` is the Clean up list to trace and `ops` the list as edited: they
  * differ while Clean up is open, which holds the trace still.
  */
-/** `hold`: the trace is edited, so an upscaled image's trace waits to be asked for (usePrepared). */
-export function usePipeline(source: Source | null, tracedOps: CleanupOp[], ops: CleanupOp[], settings: Settings, { onError, hold = false, ...events }: TraceEvents & { onError: (message: string) => void; hold?: boolean }) {
+/** `hold`: the trace is edited, so an upscaled image's trace waits to be asked for (usePrepared). `detached`: its shapes are, so a symmetry found isn't applied (useSymmetric). */
+export function usePipeline(source: Source | null, tracedOps: CleanupOp[], ops: CleanupOp[], settings: Settings, { onError, hold = false, detached = false, ...events }: TraceEvents & { onError: (message: string) => void; hold?: boolean; detached?: boolean }) {
   const client = useMemo(() => new TraceClient(), [])
   useEffect(() => () => client.dispose(), [client])
   // Exports optimize in this worker too (lib/save.ts), on a channel the preview doesn't supersede.
@@ -53,6 +55,7 @@ export function usePipeline(source: Source | null, tracedOps: CleanupOp[], ops: 
   const pixelsStale = opsPixelJson !== pixelJson
   const { traceSource, traceText, ...prep } = usePrepared(prepClient, source, base, tracedOps, settings, !pixelsStale, hold)
   const traced = useTrace(client, base, traceSource, traceText, settings, events)
+  const symmetric = useSymmetric(traced.trace, traced.symmetry, { text: traceText.length > 0, detached })
 
   return {
     client,
@@ -67,5 +70,8 @@ export function usePipeline(source: Source | null, tracedOps: CleanupOp[], ops: 
     pixelsStale,
     prep,
     ...traced,
+    /** The trace on screen: made symmetrical if the image nearly is (useSymmetric). */
+    trace: symmetric.trace,
+    symmetric,
   }
 }

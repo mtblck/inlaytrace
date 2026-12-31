@@ -40,6 +40,7 @@ export function TraceSection(w: Workspace) {
               error: prep.error,
               retry: prep.retry,
               sharper: takeSharper,
+              symmetry: { auto: pipeline.symmetric.auto, onAuto: pipeline.symmetric.setAuto },
             }}
             currentBytes={stats?.bytes ?? null}
             sizeRun={sizeSearch.run}

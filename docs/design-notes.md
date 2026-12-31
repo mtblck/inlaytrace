@@ -3152,3 +3152,20 @@ own trace. From opening the image to the best guess in full, on 4 cores:
 The first quick card is as fast as it was (about 1 s and 3 s). What is left is
 that one trace at 2×. The other looks stay 512 px previews, which undersell a
 poster's faces and fine lines until you pick them.
+
+**Automatic symmetry mirrors the shapes, not the pixels (Dec 2026).** The trace
+of an image found 98% symmetrical or more is put through the Mirror tool's own
+booleans (`useSymmetric`, `mirrorTrace`); between 95% and 98% it is only
+offered, since a drawing that far off may be off on purpose. Mirroring the image
+before tracing was tried first and doesn't work. On `npm run score`'s fixtures
+(Logo, 640 px JPEG q72), share of the drawing that differs from its reflection:
+
+| | Emblem | Pinwheel (turn of 5) |
+| --- | --- | --- |
+| Traced | 0.30% | 1.18% |
+| Image made symmetrical, then traced | 0.41% | 1.31% |
+| Traced, then shapes mirrored or turned | 0.00% | 0.00% |
+
+The tracer isn't the same under a reflection (where each edge's nodes land
+depends on which way it is walked), so symmetric pixels still give lopsided
+edges.
