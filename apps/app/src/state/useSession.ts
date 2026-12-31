@@ -130,6 +130,7 @@ export function useSession({ restoreFirst, dropped = false, onOpened }: { restor
     if (seq !== openSeq.current) return
     fileRef.current = null
     id.current = null
+    setKey.current = null
     swap(null)
     setHistory(startHistory(NO_EDITS))
     setNote(null)

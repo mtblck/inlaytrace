@@ -5,7 +5,8 @@
  * Add images and Download all sit at its end. Loads with the first set.
  */
 import { useEffect, useMemo, useRef } from 'react'
-import { rescueFocus, stageRegion, useRowFocusRescue } from '../../lib/focus'
+import { rescueFocus, stageRegion } from '../../lib/focus'
+import { neighbor } from '../../lib/imageSet'
 import type { Workspace } from '../../state/useWorkspace'
 
 export function SetStrip(w: Workspace) {
@@ -14,9 +15,16 @@ export function SetStrip(w: Workspace) {
   // The image on screen shows its trace as it is now, edits and all.
   const live = useMemo(() => (svg ? URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })) : null), [svg])
   useEffect(() => () => void (live && URL.revokeObjectURL(live)), [live])
-  // An image taken out with its own × hands focus to the one now in its place; the set ending hands it to the drawing.
+  // An image taken out with its own × hands focus to its neighbor's thumbnail once it's gone; the set ending hands it to the drawing.
   const list = useRef<HTMLUListElement>(null)
-  const rescue = useRowFocusRescue(list, 'li > button:first-child', items.length)
+  const handOn = useRef<{ from: string; to: string } | null>(null)
+  useEffect(() => {
+    const hand = handOn.current
+    // Not before it's out: taking out an image with edits asks first.
+    if (!hand || items.some((i) => i.key === hand.from)) return
+    handOn.current = null
+    rescueFocus(list.current?.querySelector<HTMLElement>(`[data-set-key="${hand.to}"] > button`))
+  }, [items])
   useEffect(() => () => rescueFocus(stageRegion()), [])
   const at = items.findIndex((i) => i.key === current)
   /** Said once, not on each image traced: what was left out, or that every image is ready. */
@@ -44,14 +52,14 @@ export function SetStrip(w: Workspace) {
         )}
       </div>
       <div className="flex items-center gap-2 overflow-x-auto px-3 pt-1.5 pb-2.5">
-        <ul ref={list} aria-label="Images in this set" className="flex gap-2" {...rescue}>
+        <ul ref={list} aria-label="Images in this set" className="flex gap-2">
           {items.map((it) => {
             const on = it.key === current
             const thumb = on ? live : it.thumb
             const state = on ? 'on screen' : it.state === 'done' ? null : it.state === 'failed' ? `couldn’t be traced${it.message ? `: ${it.message}` : ''}` : 'tracing'
             const name = it.title ?? it.file.name
             return (
-              <li key={it.key} className="group relative shrink-0" data-set-item={on ? 'current' : it.state}>
+              <li key={it.key} className="group relative shrink-0" data-set-item={on ? 'current' : it.state} data-set-key={it.key}>
                 <button
                   type="button"
                   aria-current={on ? 'true' : undefined}
@@ -74,7 +82,11 @@ export function SetStrip(w: Workspace) {
                   type="button"
                   aria-label={`Take ${name} out of the set`}
                   title="Take it out of the set"
-                  onClick={() => remove(it.key)}
+                  onClick={() => {
+                    const to = neighbor(items, it.key)?.key
+                    handOn.current = to ? { from: it.key, to } : null
+                    remove(it.key)
+                  }}
                   className="absolute -top-1 -right-1 grid size-6 place-items-center rounded-full border border-rule bg-paper text-[13px] leading-none text-ink-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-ink focus-visible:opacity-100 pointer-coarse:opacity-100"
                 >
                   ×

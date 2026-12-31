@@ -24,8 +24,10 @@ type Args = {
   session: Session
   settings: Settings
   svg: string
-  /** Whether `svg` is the trace of `settings` (not one still re-tracing after a change). */
+  /** Whether `svg` is the trace of `settings` and the Clean up list (not one still re-tracing after a change). */
   ready: boolean
+  /** The image on screen couldn't be traced. */
+  broken: boolean
   setPending: (p: Pending | null) => void
   /** useOpening's hook into the set: an outside open asks first, a paste joins. */
   outside: RefObject<{ size: number; add: (files: File[]) => void } | null>
@@ -33,7 +35,7 @@ type Args = {
   pick: (source: Source) => Settings
 }
 
-export function useImageSet({ session, settings, svg, ready, setPending, outside, pick }: Args) {
+export function useImageSet({ session, settings, svg, ready, broken, setPending, outside, pick }: Args) {
   const [items, setItems] = useState<SetItem[]>([])
   const [current, setCurrent] = useState<string | null>(null)
   /** What the last add left out (SVGs, files that can't open, past the limit), said under the strip. */
@@ -76,7 +78,7 @@ export function useImageSet({ session, settings, svg, ready, setPending, outside
   useEffect(() => {
     const key = session.setKey.current
     opening.current = null
-    if (key && itemsRef.current.some((i) => i.key === key)) setCurrent(key)
+    if (source && key && itemsRef.current.some((i) => i.key === key)) setCurrent(key)
     else if (itemsRef.current.length) clear()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on a new image, not on each new source object (an SVG traced instead keeps its url)
   }, [source?.url])
@@ -111,11 +113,12 @@ export function useImageSet({ session, settings, svg, ready, setPending, outside
   }
 
   /** Nothing on screen can join (an SVG, or nothing at all): the first image opens as any would, after asking if edits would go. */
-  const startWith = (fresh: SetItem[]) => {
+  const startWith = (fresh: SetItem[], left: string | null = null) => {
     const start = () => {
       setItems(fresh.length > 1 ? fresh : [])
       if (fresh.length > 1) openItem(fresh[0], false)
-      else void session.open(fresh[0].file, fresh[0].file.name)
+      // Said once it has opened: opening clears what was said before.
+      else void session.open(fresh[0].file, fresh[0].file.name).then(() => left && session.setError(left))
     }
     if (source && hasEdits(session.edits)) setPending({ message: 'Opening this discards your edits. This can’t be undone.', confirm: 'Discard and open', run: start })
     else start()
@@ -128,9 +131,9 @@ export function useImageSet({ session, settings, svg, ready, setPending, outside
     const { taken, note: left } = planAdd(files, list.length || (withScreen ? 1 : 0))
     const fresh = taken.map((f) => setItem(f))
     // No set to show it in, and none will form: said where a file that didn't open is.
-    if (!list.length && !withScreen && fresh.length < 2) {
-      if (left) session.setError(left)
-      if (fresh[0]) startWith(fresh)
+    if (!list.length && ((!withScreen && fresh.length < 2) || !fresh.length)) {
+      if (fresh[0]) startWith(fresh, left)
+      else if (left) session.setError(left)
       return
     }
     setNote(left)
@@ -190,8 +193,8 @@ export function useImageSet({ session, settings, svg, ready, setPending, outside
   }
 
   const others = items.filter((i) => i.key !== current)
-  const waiting = others.filter((i) => i.state === 'waiting' || i.state === 'tracing').length + (ready ? 0 : 1)
-  const failed = others.filter((i) => i.state === 'failed').length
+  const waiting = others.filter((i) => i.state === 'waiting' || i.state === 'tracing').length + (ready || broken ? 0 : 1)
+  const failed = others.filter((i) => i.state === 'failed').length + (broken ? 1 : 0)
   /** How many Download all zips: every traced image, the one on screen as it is now. */
   const zipped = others.filter((i) => i.svg).length + (ready ? 1 : 0)
 
