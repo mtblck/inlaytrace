@@ -14,14 +14,18 @@ import { TumblerSection } from './TumblerSection'
 import type { Workspace } from '../../state/useWorkspace'
 
 const PANELS = new Set(['sticker', 'engrave', 'tumbler'])
+/** The card whose row was last opened, for the page's life. */
+let lastCard: string | null = null
 
 export function MakeStep(w: Workspace) {
   const { card, chooseCard, doc, setExportOpen, cutOverlaps, openRow } = w
-  // A card with options of its own opens them once it is the card (a cancelled re-trace leaves it unpicked).
-  // Only on a change of card, so the row can still be folded by hand (openRow is new each render).
+  // A card with options of its own opens them once it is the card (a cancelled re-trace leaves it unpicked):
+  // only on a change of card, kept across visits to Make, so a row folded by hand stays folded.
   const open = useRef(openRow)
   open.current = openRow
   useEffect(() => {
+    if (card.id === lastCard) return
+    lastCard = card.id
     if (PANELS.has(card.id)) open.current('sticker', card.id)
   }, [card.id])
   return (

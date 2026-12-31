@@ -50,7 +50,7 @@ describe('tumbler wraps', () => {
     expect(inUnit(inches, 'mm').top).toBeCloseTo(89.9, 1)
   })
 
-  it('keeps a hairline a hairline in inches, and warns when the art overlaps itself', () => {
+  it('keeps a hairline a hairline in inches; art wider than the cup goes round overlaps', () => {
     const lines: Doc = { width: 1000, height: 1000, paths: [{ id: 'l', d: 'M100 500L900 500', fill: '#000000', stroke: 1 }] }
     const svg = wrapSvg(lines, NO_INKS, { ...inUnit(WRAP_DEFAULTS, 'in'), art: 3 })
     // 1 px on a 1,000 px drawing 3 in tall is 0.003 in, not rounded to 0.

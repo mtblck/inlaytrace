@@ -389,8 +389,9 @@ export function useWorkspace() {
     exportSize, setExportSize, source, edits, commit, fileBase, base, trace,
     traceSource, status, prep, sticker, side, stickerBusy, stickerError, fresh, theme, toggle,
     // What downloads is the drawing on screen: not during a re-trace, nor while the sticker is worked out.
-    // An engraving is made from the photo, so it doesn't wait for a trace.
-    exportable: make.card.id === 'engrave' ? !!source && !source.svg && !jobs.making : !!trace && !stickerBusy && status.kind !== 'tracing' && !jobs.making,
+    exportable: !!trace && !stickerBusy && status.kind !== 'tracing',
+    /** The Engrave card's Download: made from the photo, so it doesn't wait for a trace. */
+    engravable: !!source && !source.svg,
   }
 }
 

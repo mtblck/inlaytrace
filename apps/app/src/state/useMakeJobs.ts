@@ -5,11 +5,12 @@
  * from the opened photo, the wrap from the drawing as it is now. Each card
  * has its own error, dropped when another image opens or its options change.
  */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ENGRAVE_DEFAULTS, WRAP_DEFAULTS, type EngraveOptions, type WrapOptions } from '../make/options'
 import type { Doc, InkEdits } from '../lib/doc'
 import type { Source } from '../lib/image'
 import { save } from '../lib/save'
+import type { MakeCardId } from '../make/cards'
 
 export type MakeFiles = { engraving: () => Promise<void>; wrap: () => Promise<void> }
 type Job = 'engrave' | 'tumbler'
@@ -17,7 +18,7 @@ type Job = 'engrave' | 'tumbler'
 /** A failed download in words: a part of the app that didn't load says so, not "Failed to fetch dynamically imported module". */
 export function jobMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error)
-  if (/dynamically imported module|importing a module script|fetch/i.test(message)) return 'Couldn’t make that file: its part of the app didn’t load. Check the connection and try again.'
+  if (/dynamically imported module|importing a module script|Failed to fetch/i.test(message)) return 'Couldn’t make that file: its part of the app didn’t load. Check the connection and try again.'
   return message
 }
 
@@ -26,6 +27,8 @@ export function useMakeJobs(source: Source | null, drawing: { doc: Doc; inks: In
   const [wrap, setWrapNow] = useState<WrapOptions>(WRAP_DEFAULTS)
   const [errors, setErrors] = useState<Partial<Record<Job, string>>>({})
   const [making, setMaking] = useState<Job | null>(null)
+  // The guard itself, read at the click: state would let two clicks in one frame both through.
+  const busy = useRef(false)
   // A new image starts with no errors.
   const [forSource, setForSource] = useState(source)
   if (source !== forSource) {
@@ -36,7 +39,8 @@ export function useMakeJobs(source: Source | null, drawing: { doc: Doc; inks: In
 
   const attempt = async (job: Job, make: () => Promise<{ blob: Blob; name: string }>) => {
     // One file at a time: a second click while a big engraving is made does nothing.
-    if (making) return
+    if (busy.current) return
+    busy.current = true
     setErrors((e) => ({ ...e, [job]: undefined }))
     setMaking(job)
     try {
@@ -47,6 +51,7 @@ export function useMakeJobs(source: Source | null, drawing: { doc: Doc; inks: In
     } catch (error) {
       setErrors((e) => ({ ...e, [job]: jobMessage(error) }))
     } finally {
+      busy.current = false
       setMaking(null)
     }
   }
@@ -75,5 +80,5 @@ export function useMakeJobs(source: Source | null, drawing: { doc: Doc; inks: In
     setErrors((e) => ({ ...e, tumbler: undefined }))
   }
 
-  return { engrave, setEngrave, wrap, setWrap, files, making, errorFor: (card: string) => errors[card as Job] ?? null }
+  return { engrave, setEngrave, wrap, setWrap, files, making, errorFor: (card: MakeCardId) => (card === 'engrave' || card === 'tumbler' ? (errors[card] ?? null) : null) }
 }

@@ -7,7 +7,7 @@
  * Sizes are in the unit picked, mm or inches, and the SVG says so.
  */
 import { tumblerWrap } from 'inlaytrace/experimental'
-import { pathMarkup, visiblePaths, type Doc, type InkEdits } from '../lib/doc'
+import { pathMarkup, validOpacity, visiblePaths, type Doc, type InkEdits } from '../lib/doc'
 import { mapPoints, parsePath, serializePath } from '../lib/pathdata'
 import { withoutBackground } from '../lib/sticker'
 import type { WrapOptions, WrapUnit } from './options'
@@ -55,8 +55,8 @@ export function wrapSvg(doc: Doc, inks: InkEdits, o: WrapOptions): string {
     const d = wrap.warp(serializePath(mapPoints(parsePath(p.d), onCup)))
     // Gradients are laid out in the drawing's px and don't bend with it: each shape keeps its flat color.
     if (!p.stroke) return pathMarkup({ d, fill: p.fill, ...(p.opacity !== undefined ? { opacity: p.opacity } : {}) })
-    // A line's width in the cup's unit, written finer than pathMarkup's 0.01: a hairline in inches is 0.003.
-    const op = p.opacity !== undefined ? ` opacity="${n(p.opacity)}"` : ''
+    // As pathMarkup writes a line, its width in the cup's unit kept finer than pathMarkup's 0.01: a hairline in inches is 0.003.
+    const op = validOpacity(p.opacity) ? ` opacity="${n(p.opacity)}"` : ''
     return `<path d="${d}" fill="none" stroke="${p.fill}" stroke-width="${Number((p.stroke * s).toPrecision(4))}" stroke-linecap="round" stroke-linejoin="round"${op}/>`
   })
   const hair = o.unit === 'mm' ? 0.1 : 0.004

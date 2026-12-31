@@ -68,9 +68,10 @@ export function CanvasFloats(w: Workspace) {
             {detached && <EditedDot />}
           </button>
         )}
-        {workMode !== 'trace' && history}
+        {/* Under the Engrave view, Undo and the rulers would act on a trace that isn't showing. */}
+        {workMode !== 'trace' && !showsEngraving(w) && history}
       </div>
-      {!clean && (
+      {!clean && !showsEngraving(w) && (
         <div className="absolute top-[calc(var(--ruler)+0.75rem)] right-3 z-10 flex items-center gap-2">
           <RulerMenu
             on={rulerPref.on}

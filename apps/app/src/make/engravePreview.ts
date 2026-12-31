@@ -12,7 +12,8 @@ import type { EngraveOptions } from './options'
  * within `most` × `most` · 3/4 pixels in all, however tall the photo.
  */
 export function previewSize(o: EngraveOptions, w: number, h: number, most: number) {
-  const wide = isHalftone(o.style) ? w : engravePixels(o, w, h).width
+  // A halftone at the pixels its file is traced at, so the cells are as big as the file's.
+  const wide = isHalftone(o.style) ? halftoneGrid(o, w, h).pw : engravePixels(o, w, h).width
   const fit = Math.min(1, Math.sqrt((most * most * 0.75) / (wide * ((wide * h) / w))))
   const pw = Math.max(1, Math.round(wide * fit))
   return { width: pw, height: Math.max(1, Math.round((pw * h) / w)) }
@@ -21,6 +22,12 @@ export function previewSize(o: EngraveOptions, w: number, h: number, most: numbe
 // The surface and the resized photo, kept while only the tone or style changes (a slider drag redraws a few times a second).
 let surfaceKept: { key: string; data: Uint8ClampedArray } | null = null
 let photoKept: { bitmap: ImageBitmap; key: string; data: ImageData } | null = null
+
+/** Lets go of the kept pixels, when the preview goes. */
+export function forgetEngravePreview() {
+  surfaceKept = null
+  photoKept = null
+}
 
 function surface(material: MaterialName, w: number, h: number, scale: number) {
   const key = `${material} ${w} ${h} ${scale.toFixed(4)}`

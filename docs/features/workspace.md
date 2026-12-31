@@ -32,7 +32,11 @@ its dock ([On a phone](on-a-phone.md)).
     SVG in mm. The canvas shows the burn on the material picked (birch, walnut,
     slate, leather, acrylic, anodized aluminum or cork). Materials where the
     laser leaves a light mark turn on **Burn the light parts**. The preview is
-    an approximation; real burns depend on the material and the laser.
+    an approximation; real burns depend on the material and the laser. A
+    PNG past 16.7 million pixels (the most a browser can draw) is made at a
+    lower dpi that keeps its width, and a halftone past 400,000 dots gets the
+    finest spacing that allows; the panel says when either happens. A failed
+    download says so at the top of the panel, at any step.
   - **Tumbler wrap** lays the drawing flat for a cup: give the outside
     diameter at the top and bottom of the band and its height (mm or inches),
     and how tall the art should be. A straight cup gives a rectangle its
