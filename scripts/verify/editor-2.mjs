@@ -91,7 +91,7 @@ import { url } from './args.mjs'
   const cards = await rp.locator('[data-make-card]').evaluateAll((els) => els.map((e) => e.dataset.makeCard).join())
   const download = () => rp.locator('header [data-download]').first()
   check(
-    (await modeOf(rp)) === 'sticker' && cards === 'print,sticker,cricut,laser,plotter,screen-print' && (await rp.locator('[data-rail]').count()) === 0 && (await rp.locator('[data-row="export"]').count()) === 0,
+    (await modeOf(rp)) === 'sticker' && cards === 'print,sticker,cricut,laser,plotter,screen-print,engrave,tumbler' && (await rp.locator('[data-rail]').count()) === 0 && (await rp.locator('[data-row="export"]').count()) === 0,
     `Next leads to Make, with its cards and no rows of file types (${cards})`,
   )
   check((await rp.locator('[data-make-card="print"]').getAttribute('aria-checked')) === 'true' && (await download().innerText()) === 'Download SVG' && (await rp.locator('[data-step="sticker"] [data-step-note]').innerText()) === 'Print or web', 'it starts on Print or web: Download SVG, and the step bar says so')
@@ -105,6 +105,24 @@ import { url } from './args.mjs'
   await rp.locator('[data-make-card="cricut"]').click()
   await rp.locator('header [data-download="cricut"]').waitFor()
   check(!/Centerline/.test(await rp.locator('[data-step="trace"] [data-step-note]').innerText()) && (await download().innerText()) === 'Download layers (.zip)', 'leaving Pen plotter goes back to the look before; Cricut saves the layers zip')
+  // Tumbler wrap bends the drawing to the cup and saves it with the outline to cut along; Engrave needs a photo, which an opened SVG isn't.
+  await rp.locator('[data-make-card="tumbler"]').click()
+  await rp.locator('[data-tumbler-preview]').waitFor()
+  check((await download().innerText()) === 'Download wrap SVG' && (await rp.locator('[data-row="tumbler"][data-open]').count()) === 1, 'Tumbler wrap opens its sizes and a preview, and Download saves the wrap')
+  const [wrapFile] = await Promise.all([rp.waitForEvent('download'), download().click()])
+  const wrapText = readFileSync(await wrapFile.path(), 'utf8')
+  check(wrapFile.suggestedFilename().endsWith('-wrap.svg') && /width="[\d.]+mm"/.test(wrapText) && wrapText.includes('id="wrap-outline"'), `the wrap is an SVG in mm with its outline (${wrapFile.suggestedFilename()})`)
+  await rp.getByLabel('Art height').fill('500')
+  await rp.locator('[data-wrap-note]', { hasText: 'taller than the band' }).waitFor()
+  check((await rp.getByLabel('Art height').getAttribute('aria-invalid')) === 'true', 'art taller than the band says so, beside the field it is about')
+  await rp.getByLabel('Art height').fill('80')
+  // Engrave works from the image itself: the canvas shows it engraved on the material, and the trace's views step aside.
+  await rp.locator('[data-make-card="engrave"]').click()
+  await rp.locator('[data-engrave-stage] [data-engrave-preview]').waitFor()
+  check((await download().innerText()) === 'Download engraving' && (await download().isEnabled()) && (await rp.locator('[data-views]').count()) === 0, 'Engrave shows the image engraved on the canvas, without the trace’s views, and Download saves it')
+  const [engraving] = await Promise.all([rp.waitForEvent('download'), download().click()])
+  const png = readFileSync(await engraving.path())
+  check(engraving.suggestedFilename().endsWith('-engrave.png') && png.includes(Buffer.from('pHYs')), `the engraving is a PNG with its resolution in it (${engraving.suggestedFilename()})`)
   await rp.locator('[data-make-card="sticker"]').click()
   await rp.locator('[data-row="sticker"]').waitFor()
   check((await download().innerText()) === 'Download sticker SVG' && (await rp.locator('[data-row="sticker"] [role=switch]').first().isChecked()), 'the Sticker card turns the sticker on, with its options under the cards')
