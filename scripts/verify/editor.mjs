@@ -27,6 +27,12 @@ import { url } from './args.mjs'
   check(/<g id="g\d+"[\s>]/.test(await exportSvg(gp)), 'the group exports as a <g>')
   const before = await gp.locator(`${VECTOR}`).evaluateAll((els) => els.map((e) => e.getAttribute('d')))
   await gp.getByRole('button', { name: 'To front' }).click()
+  // The click returns before React repaints, so wait for the order to change before reading it.
+  await gp.waitForFunction(
+    ({ sel, was }) => [...document.querySelectorAll(sel)].map((e) => e.getAttribute('d')).join('|') !== was,
+    { sel: VECTOR, was: before.join('|') },
+    { timeout: 5_000 },
+  ).catch(() => {})
   const after = await gp.locator(`${VECTOR}`).evaluateAll((els) => els.map((e) => e.getAttribute('d')))
   check(after.slice(-2).join() === [before[1], before[2]].join() || after.slice(-2).sort().join() === [before[1], before[2]].sort().join(), 'To front paints the group last')
   await gp.keyboard.press(`${MOD}+z`)
