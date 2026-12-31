@@ -2113,6 +2113,15 @@ time (download included); upscaling a 120 × 80 mark about 2 s. The steps give a
 prepared copy of the image that is traced and compared against instead of the
 original; the original is still what's saved.
 
+**A small image is traced before it's upscaled (Dec 2026).** Images arriving
+from the site open with Upscale 4× on, and a 480 px one took 29 s to upscale in
+the sandbox and over 60 s on a CI runner, with nothing on screen meanwhile and
+no trace at all if the model didn't download. Now the image is traced as it is
+at once (background removal and text, when on, run first without upscaling),
+the upscale runs behind, and its trace replaces the first. A failed upscale
+keeps the first trace. Shape edits made meanwhile hold the first trace until
+the person asks for the upscaled one, since re-tracing replaces edited shapes.
+
 **Gap closing joins only small breaks, measured in widths and pixels (#145).**
 A broken outline lets a fill leak and costs a plotter a pen lift, but some gaps
 are drawn. On a new fixture (`broken.svg`, 3.2 px lines broken 1.6–3.8 px
