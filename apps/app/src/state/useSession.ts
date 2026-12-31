@@ -11,7 +11,6 @@ import { push, redo, startHistory, undo, type History } from '../lib/history'
 import { loadSource, typed, type Source } from '../lib/image'
 import { isSample } from '../lib/sample'
 import { clearSession, forgetImage, loadSession, newSessionId, saveImage, saveState } from '../lib/session'
-import { takeHandoff } from '../lib/handoff'
 import type { OutsideChoice } from '../lib/svgImport'
 import { track } from '../lib/track'
 
@@ -121,7 +120,7 @@ export function useSession({ restoreFirst, dropped = false, onOpened }: { restor
     id.current = null
     // Cleared before the screen is: once the empty page shows, a reload (or
     // closing the tab) can't bring the old session back.
-    const deleted = await clearSession()
+    const [deleted] = await Promise.all([clearSession(), import('../lib/handoff').then((h) => h.dropHandoff()).catch(() => true)])
     // A file opened while that ran (dropped straight after) stays on screen.
     if (seq !== openSeq.current) return
     fileRef.current = null
@@ -141,14 +140,20 @@ export function useSession({ restoreFirst, dropped = false, onOpened }: { restor
     if (restoredOnce.current) return
     restoredOnce.current = true
     const seqAtStart = openSeq.current
+    // lib/handoff.ts loads only here: an image dropped on the site opens, and one left from a tab closed on the way is dropped.
+    const handoff = import('../lib/handoff')
     if (dropped) {
-      void takeHandoff().then((handed) => {
-        if (openSeq.current !== seqAtStart) return
-        if (handed) void open(handed.file, handed.name)
-        else setError('The image you dropped didn’t reach the app (this browser may not keep files for a moment). Open it here instead.')
-      })
+      void handoff
+        .then((h) => h.takeHandoff())
+        .catch(() => null)
+        .then((handed) => {
+          if (openSeq.current !== seqAtStart) return
+          if (handed) void open(handed.file, handed.name)
+          else setError('The image you dropped didn’t come through. Choose it again here.')
+        })
       return
     }
+    void handoff.then((h) => h.dropHandoff()).catch(() => {})
     if (!restoreFirst) return
     void loadSession().then((saved) => {
       // Anything opened meanwhile (a drop, a paste, the sample) wins.

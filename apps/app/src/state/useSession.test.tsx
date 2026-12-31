@@ -13,6 +13,8 @@ vi.mock('../lib/session', () => ({ ...store, newSessionId: () => 'new-id' }))
 const load = vi.hoisted(() => vi.fn())
 vi.mock('../lib/image', async (original) => ({ typed: (await original<typeof import('../lib/image')>()).typed, loadSource: load }))
 vi.mock('../lib/track', () => ({ track: vi.fn() }))
+const handoff = vi.hoisted(() => ({ takeHandoff: vi.fn(), dropHandoff: vi.fn(async () => true) }))
+vi.mock('../lib/handoff', () => handoff)
 
 const { useSavedSession, useSession } = await import('./useSession')
 
@@ -25,8 +27,8 @@ const saved = (edits = withoutRed) => ({ image: { id: 'old-id', file: file('old.
 let root: Root
 let session: ReturnType<typeof useSession>
 const onOpened = vi.fn()
-function Probe({ restoreFirst, settings, traced }: { restoreFirst: boolean; settings: Settings; traced: boolean }) {
-  session = useSession({ restoreFirst, onOpened })
+function Probe({ restoreFirst, dropped = false, settings, traced }: { restoreFirst: boolean; dropped?: boolean; settings: Settings; traced: boolean }) {
+  session = useSession({ restoreFirst, dropped, onOpened })
   useSavedSession(session, settings, traced)
   return null
 }
@@ -37,6 +39,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.clearAllMocks()
   store.loadSession.mockResolvedValue(null)
+  handoff.takeHandoff.mockResolvedValue(null)
   load.mockImplementation(async (_file: Blob, name: string) => imageOf(name))
   URL.revokeObjectURL = vi.fn()
   root = createRoot(document.createElement('div'))
@@ -236,5 +239,32 @@ describe('starting over', () => {
     await act(async () => session.clear(vi.fn()))
     expect(session.source).toBeNull()
     expect(session.error).toMatch(/didn’t delete the saved copy/)
+  })
+})
+
+describe('an image dropped on the site', () => {
+  it('opens in place of the saved session, and is not a restore', async () => {
+    store.loadSession.mockResolvedValue(saved())
+    handoff.takeHandoff.mockResolvedValue({ file: file('dropped.png'), name: 'dropped.png' })
+    await show({ restoreFirst: true, dropped: true })
+    expect(session.source?.name).toBe('dropped.png')
+    expect(session.note).toBeNull()
+    expect(store.loadSession).not.toHaveBeenCalled()
+    expect(handoff.dropHandoff).not.toHaveBeenCalled()
+  })
+
+  it('says so when nothing came through, and restores nothing', async () => {
+    store.loadSession.mockResolvedValue(saved())
+    await show({ restoreFirst: true, dropped: true })
+    expect(session.source).toBeNull()
+    expect(session.error).toMatch(/didn’t come through/)
+    expect(store.loadSession).not.toHaveBeenCalled()
+  })
+
+  it('is dropped when the app starts any other way, and at Start over', async () => {
+    await show({ restoreFirst: true })
+    expect(handoff.dropHandoff).toHaveBeenCalledOnce()
+    await act(async () => session.clear(() => {}))
+    expect(handoff.dropHandoff).toHaveBeenCalledTimes(2)
   })
 })

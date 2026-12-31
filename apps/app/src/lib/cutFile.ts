@@ -13,7 +13,7 @@
  */
 import { parsePath, serializePath, type PathNode, type Pt, type Subpath } from './pathdata'
 import { toPt, type ExportSize } from './exportSize'
-import { dxfOf, type Drawable } from './vectorExport'
+import { dxfOf, pageOf, type Drawable } from './vectorExport'
 
 export const CUT_RED = '#ff0000'
 export const SCORE_BLUE = '#0000ff'
@@ -193,7 +193,6 @@ export function cutLines(drawing: Drawable, o: { frame?: boolean } = {}): { cut:
 /** Shown by the Laser cut buttons when the trace is stacked. */
 export const CUT_OVERLAPS = 'These shapes are stacked, so the file also holds the outlines hidden under them. For a cut file, set Shapes to Cut out or Tiled.'
 
-const pageOf = (d: Drawable) => d.sticker?.box ?? { x: 0, y: 0, width: d.width, height: d.height }
 const fmt = (n: number) => String(Math.round(n * 1000) / 1000)
 
 /** The cut file as an SVG at the export size: a red `Cut` group and, with strokes, a blue `Score` group, hairlines with no fill. */

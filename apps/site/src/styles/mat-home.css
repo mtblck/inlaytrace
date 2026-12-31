@@ -199,12 +199,13 @@
   height: 1px;
   opacity: 0;
 }
-.m-hero .drop-note:empty {
-  display: none;
-}
 .m-hero .drop-note {
   margin-top: 6px;
   font-size: 0.92rem;
+}
+/* Empty, it stays in the page (a live region that appears with its text is often not read out), with no room taken. */
+.m-hero .drop-note:empty {
+  margin-top: 0;
 }
 .m-hero.dragging .drop {
   border-color: var(--mark);

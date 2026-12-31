@@ -20,7 +20,7 @@ export function LaserSection({ jobs }: Workspace) {
             Show on
           </label>
           <select id={id} className="min-w-0 flex-1 rounded-md border border-rule bg-paper px-1.5 py-1 text-[13px]" value={cutOn} aria-describedby={`${id}-hint`} onChange={(e) => setCutOn(e.target.value as CutPreview)}>
-            <option value="off">The trace (outlines over it)</option>
+            <option value="off">Outlines over the trace</option>
             {Object.values(MATERIALS).map((m) => (
               <option key={m.name} value={m.name}>
                 {m.label}

@@ -78,7 +78,7 @@ export const cardForUse = (id: UseId | undefined): MakeCardId => MAKE_CARDS.find
 export const downloadOff = (w: { card: MakeCard; engravable: boolean; exportable: boolean }) => (w.card.id === 'engrave' ? !w.engravable : !w.exportable)
 type MakeView = { docked: boolean; workMode: string; card: MakeCard; jobs: { cutOn: string } }
 /** The Engrave card's view is up: the canvas shows the photo engraved (components/make/EngraveStage). */
-export const showsEngraving = (w: MakeView) => w.docked && w.workMode === 'sticker' && w.card.id === 'engrave'
+export const showsEngraving = (w: Omit<MakeView, 'jobs'>) => w.docked && w.workMode === 'sticker' && w.card.id === 'engrave'
 /** Laser cut's material preview is up (components/make/CutStage). */
 export const showsCut = (w: MakeView) => w.docked && w.workMode === 'sticker' && w.card.id === 'laser' && w.jobs.cutOn !== 'off'
 /** A material view stands in for the trace: its views, overlays, history and zoom step aside, and the trace is out of reach. */

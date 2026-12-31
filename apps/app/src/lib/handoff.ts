@@ -9,6 +9,8 @@
  * version can block the other. Bytes, not the Blob: Safari's private windows
  * refuse a Blob in IndexedDB (WebKit bug 286561). A handoff is taken once, and
  * one older than HANDOFF_FRESH_MS is dropped unopened (a tab closed on the way).
+ * The app drops any handoff left over whenever it starts without one to take,
+ * and at Start over, so an image never waits on the device for a later visit.
  */
 
 const DB = 'inlay-handoff'
@@ -53,6 +55,16 @@ export async function giveHandoff(file: File): Promise<boolean> {
   try {
     const stored: Stored = { bytes: await file.arrayBuffer(), type: file.type, name: file.name, at: Date.now() }
     await run('readwrite', (s) => s.put(stored, KEY))
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Forget a handoff the app didn't take (its tab closed on the way): true once there is none. */
+export async function dropHandoff(): Promise<boolean> {
+  try {
+    await run('readwrite', (s) => s.delete(KEY))
     return true
   } catch {
     return false

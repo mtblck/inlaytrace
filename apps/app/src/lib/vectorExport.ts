@@ -23,7 +23,7 @@ export type Drawable = {
 }
 
 /** The page a drawing is placed on: the sticker's box, or the drawing itself. */
-const pageOf = (d: Drawable) => d.sticker?.box ?? { x: 0, y: 0, width: d.width, height: d.height }
+export const pageOf = (d: Drawable) => d.sticker?.box ?? { x: 0, y: 0, width: d.width, height: d.height }
 
 /** The cut line in PDF and EPS: magenta unless set, a hairline. */
 const CUT_HEX = '#ec008c'

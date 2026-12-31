@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cutPreviewSize, drawCut, KERF_MM, pageOfDrawing, sheetMm } from './cutPreview'
+import { cutPreviewSize, drawCut, forgetCutPreview, KERF_MM, pageOfDrawing, sheetMm } from './cutPreview'
 import type { Drawable } from '../lib/vectorExport'
 
 // Two squares side by side on a 200 × 100 drawing, sharing the edge at x = 100, and a stroke.
@@ -44,6 +44,23 @@ describe('the Laser cut material preview', () => {
     expect(cutPreviewSize({ x: 0, y: 0, width: 200, height: 100 }, 1600)).toEqual({ width: 1600, height: 800 })
     expect(cutPreviewSize({ x: 0, y: 0, width: 50, height: 400 }, 1000)).toEqual({ width: 125, height: 1000 })
     expect(pageOfDrawing(drawing)).toEqual({ x: 0, y: 0, width: 200, height: 100 })
+    // Fitted to the stage it shows in: no more pixels than it has.
+    expect(cutPreviewSize({ x: 0, y: 0, width: 200, height: 100 }, 1600, { width: 600, height: 600 })).toEqual({ width: 600, height: 300 })
+    expect(cutPreviewSize({ x: 0, y: 0, width: 200, height: 100 }, 1600, { width: 4000, height: 100 })).toEqual({ width: 200, height: 100 })
+  })
+
+  it('draws the sheet once for a material and size: an edit to the drawing redraws only the lines', () => {
+    vi.stubGlobal('Path2D', class {})
+    vi.stubGlobal('ImageData', class {})
+    forgetCutPreview()
+    const { ctx } = fakeContext()
+    const sheet = { width: 200, height: 100, unit: 'mm' as const }
+    drawCut(ctx as unknown as CanvasRenderingContext2D, drawing, sheet, 'birch', 400, 200)
+    drawCut(ctx as unknown as CanvasRenderingContext2D, { ...drawing, paths: drawing.paths.slice(0, 1) }, sheet, 'birch', 400, 200)
+    drawCut(ctx as unknown as CanvasRenderingContext2D, drawing, sheet, 'walnut', 400, 200)
+    const [a, b, c] = ctx.putImageData.mock.calls.map((call) => call[0])
+    expect(a).toBe(b)
+    expect(c).not.toBe(a)
   })
 
   it('measures the sheet in mm at the export size', () => {
