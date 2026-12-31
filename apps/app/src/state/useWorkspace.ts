@@ -36,6 +36,8 @@ import { useDragOver } from './useDragOver'
 import { useEntry } from './useEntry'
 import { useEyedropper, usePicking } from './useEyedropper'
 import { useOpening } from './useOpening'
+import { THIN_CARDS, useThinParts } from './useThinParts'
+import { tracesTiled } from '../make/options'
 import { usePanels } from './usePanels'
 import { useTraceSettings } from './useTraceSettings'
 import { useStatus } from './useStatus'
@@ -327,8 +329,8 @@ export function useWorkspace() {
 
   // ---- Export -------------------------------------------------------------
   /** What every export is made from (lib/exports.ts). */
-  const jobs = useMakeJobs(source, doc ? { doc, inks: edits.inks, name: fileBase } : null)
-  const exports = { ...useExports(doc ? { name: fileBase, doc, edits, sticker, size, svg, optimized: fresh } : null), ...jobs.files }
+  const jobs = useMakeJobs(source, doc ? { doc, inks: edits.inks, name: fileBase, size, tiled: tracesTiled(!source?.svg, pipeline.tracedWith ?? settings) } : null)
+  const exports = { ...useExports(doc ? { name: fileBase, doc, edits, sticker, size, svg, optimized: fresh } : null, jobs.cut.kerf), ...jobs.files }
   /** Clean up's own download: the cleaned image as a PNG (cleanupRun loads with Clean up). */
   const downloadCleanPng = async () => {
     if (!source) return
@@ -363,6 +365,7 @@ export function useWorkspace() {
   const stepState = useSteps(workMode, cleanable, source?.url ?? null)
   const make = useMake({ settings, stickerSettings, useCase: entry.jobOn ? useCase : null, guided, name: source?.name ?? null, image: source?.url ?? null, traced: !source?.svg, changeSettings, pickLook: traceSettings.pickLook, setSticker: (next) => commit((e) => ({ ...e, sticker: next }), null), settleSticker: (next) => session.settle((e) => ({ ...e, sticker: next })) })
   const doneEditing = () => chooseMode(stepState.doneStep)
+  const thin = useThinParts({ doc, inks: edits.inks, size, mm: jobs.cut.thin, on: docked && workMode === 'sticker' && THIN_CARDS.has(make.card.id) })
 
   return {
     ...entry,
@@ -379,7 +382,7 @@ export function useWorkspace() {
     tracedCleanup, pipeline, startOver, closeImage, detached, chooseOutside, open, openSample, sampleOpen, cleanable, cleanupPending, traced, doc, shown, size,
     stickerSettings, artIds, svg, stickerInks, inks, strokes, lineCount, lineTrace, selection, shapes, enterNodes, moveAxis, fixInImage, chooseMode, chooseTool,
     wide, viewMode, viewPicking, chooseViewTool, traceLine, busy, firstTrace, stats, exports, downloadCleanPng, cutOverlaps, traceInstead, docked, editTools, cleanTools,
-    rulersOn, studio, jobs, ...stepState, doneEditing, ...make, batch, setBatch, settings, presetPicked, guessed, tool, setTool, workMode, setWorkMode, viewTool, picking, setPicking, axis, pending, setPending, dragOver, setDragOver,
+    rulersOn, studio, jobs, thin, ...stepState, doneEditing, ...make, batch, setBatch, settings, presetPicked, guessed, tool, setTool, workMode, setWorkMode, viewTool, picking, setPicking, axis, pending, setPending, dragOver, setDragOver,
     exportSize, setExportSize, source, edits, commit, fileBase, base, trace,
     traceSource, status, prep, sticker, side, stickerBusy, stickerError, fresh, theme, toggle,
     // What downloads is the drawing on screen: not during a re-trace, nor while the sticker is worked out.

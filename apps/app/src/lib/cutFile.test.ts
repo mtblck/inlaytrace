@@ -114,3 +114,23 @@ describe('the laser cut file', () => {
     expect(dxf.match(/\nPOLYLINE\n/g)!.length).toBe(cutLines(tiles).cut.length + 1)
   })
 })
+
+describe('the laser cut file with a kerf', () => {
+  it('cuts each piece whole, grown by half the kerf, so a shared edge is cut once per piece', () => {
+    const { cut } = cutLines(tiles, { kerf: 0.4 })
+    expect(cut).toHaveLength(3)
+    expect(cut.every((s) => s.closed)).toBe(true)
+    const orange = cut[1].nodes.map((n) => n.x)
+    expect(Math.min(...orange)).toBeCloseTo(19.8)
+    expect(Math.max(...orange)).toBeCloseTo(50.2)
+    const blue = cut[2].nodes.map((n) => n.x)
+    expect(Math.min(...blue)).toBeCloseTo(49.8)
+  })
+
+  it('grows a sticker’s cut and still scores the art', () => {
+    const sticker = { backing: rect(-5, -5, 105, 65), fill: '#ffffff', cut: rect(-5, -5, 105, 65), box: { x: -5, y: -5, width: 110, height: 70 } }
+    const { cut, score } = cutLines({ ...tiles, sticker }, { kerf: 1 })
+    expect(Math.min(...cut[0].nodes.map((n) => n.x))).toBeCloseTo(-5.5)
+    expect(score.length).toBeGreaterThan(0)
+  })
+})

@@ -10,10 +10,17 @@
  * Shape outlines are cuts; a stroke (a Centerline trace, a hairline drawn on
  * top of the shapes) is a score line. With a sticker, its edge is the cut and
  * the art's outlines are scored on the piece.
+ *
+ * With a kerf (the width the beam burns away), the file is cut piece by
+ * piece instead: every shape gets its own closed outline, grown by half the
+ * kerf (its holes shrunk as much), so a piece comes out its drawn size and
+ * pieces cut from different sheets fit snugly into each other, as an inlay
+ * needs. A shared edge is then cut once for each piece either side of it.
  */
 import { parsePath, serializePath, type PathNode, type Pt, type Subpath } from './pathdata'
 import { toPt, type ExportSize } from './exportSize'
 import { dxfOf, pageOf, type Drawable } from './vectorExport'
+import { growShape } from './offset'
 
 export const CUT_RED = '#ff0000'
 export const SCORE_BLUE = '#0000ff'
@@ -161,12 +168,17 @@ function apartFromCuts(strokes: Subpath[], cuts: Edge[]): Subpath[] {
   return chain(left)
 }
 
+/** The cut file's own options: `kerf` is the beam's cut width in drawing px (0, the default, cuts each shared edge once). */
+export type CutOptions = { frame?: boolean; kerf?: number }
+
 /**
  * A drawing's lines for a laser: `cut` (shape outlines, each shared edge
  * once) and `score` (strokes). The page's own frame is left out unless
- * `frame` is set: the picture's rectangle is rarely the piece to cut.
+ * `frame` is set: the picture's rectangle is rarely the piece to cut. With a
+ * `kerf`, each shape's whole outline is cut, grown by half of it.
  */
-export function cutLines(drawing: Drawable, o: { frame?: boolean } = {}): { cut: Subpath[]; score: Subpath[] } {
+export function cutLines(drawing: Drawable, o: CutOptions = {}): { cut: Subpath[]; score: Subpath[] } {
+  const half = Math.max(0, o.kerf ?? 0) / 2
   const { width: w, height: h } = drawing
   const side = (p: Pt) => (Math.abs(p.x) <= ON_FRAME ? 1 : Math.abs(p.x - w) <= ON_FRAME ? 2 : 0) | (Math.abs(p.y) <= ON_FRAME ? 4 : Math.abs(p.y - h) <= ON_FRAME ? 8 : 0)
   const outlines = new Map<string, Edge>()
@@ -186,8 +198,10 @@ export function cutLines(drawing: Drawable, o: { frame?: boolean } = {}): { cut:
   const art = chain(edges)
   const lines = apartFromCuts(strokes, edges)
   const sticker = drawing.sticker
-  if (!sticker) return { cut: art, score: lines }
-  return { cut: parsePath(sticker.cut ?? sticker.backing), score: [...art, ...lines] }
+  if (sticker) return { cut: half ? growShape(parsePath(sticker.cut ?? sticker.backing), half) : parsePath(sticker.cut ?? sticker.backing), score: [...art, ...lines] }
+  if (!half) return { cut: art, score: lines }
+  const pieces = drawing.paths.filter((p) => p.stroke == null).flatMap((p) => growShape(parsePath(p.d), half))
+  return { cut: pieces, score: lines }
 }
 
 /** Shown by the Laser cut buttons when the trace is stacked. */
@@ -195,10 +209,8 @@ export const CUT_OVERLAPS = 'These shapes are stacked, so the file also holds th
 
 const fmt = (n: number) => String(Math.round(n * 1000) / 1000)
 
-/** The cut file as an SVG at the export size: a red `Cut` group and, with strokes, a blue `Score` group, hairlines with no fill. */
-export function buildCutSvg(drawing: Drawable, size: ExportSize, o: { frame?: boolean } = {}): string {
-  const page = pageOf(drawing)
-  const lines = cutLines(drawing, o)
+/** Cut and score lines as an SVG of `page` (drawing px) at `size`: a red `Cut` group and, with strokes, a blue `Score` group, hairlines with no fill. */
+export function cutSvgOf(lines: { cut: Subpath[]; score: Subpath[] }, page: { x: number; y: number; width: number; height: number }, size: ExportSize): string {
   const unit = size.unit === 'px' ? '' : size.unit
   // The hairline in the viewBox's units, so it is 0.001 in at the export size.
   const hair = (HAIRLINE_IN * 72) / (toPt(size.width, size.unit) / page.width)
@@ -207,8 +219,11 @@ export function buildCutSvg(drawing: Drawable, size: ExportSize, o: { frame?: bo
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${fmt(size.width)}${unit}" height="${fmt(size.height)}${unit}" viewBox="${fmt(page.x)} ${fmt(page.y)} ${fmt(page.width)} ${fmt(page.height)}">${group('Score', SCORE_BLUE, lines.score)}${group('Cut', CUT_RED, lines.cut)}</svg>\n`
 }
 
+/** The cut file as an SVG at the export size. */
+export const buildCutSvg = (drawing: Drawable, size: ExportSize, o: CutOptions = {}): string => cutSvgOf(cutLines(drawing, o), pageOf(drawing), size)
+
 /** The cut file as a DXF: a red `CUT` layer and a blue `SCORE` layer, curves as in the DXF export. */
-export function buildCutDxf(drawing: Drawable, size: ExportSize, o: { frame?: boolean; curves?: 'arcs' | 'lines' } = {}): string {
+export function buildCutDxf(drawing: Drawable, size: ExportSize, o: CutOptions & { curves?: 'arcs' | 'lines' } = {}): string {
   const lines = cutLines(drawing, o)
   const items = [...lines.score.map((s) => ({ d: serializePath([s]), layer: 'SCORE', aci: 5 })), ...lines.cut.map((s) => ({ d: serializePath([s]), layer: 'CUT', aci: 1 }))]
   return dxfOf(items, pageOf(drawing), size, o)

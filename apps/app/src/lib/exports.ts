@@ -10,17 +10,18 @@ import { objectFiles } from './objects'
 import { MAX_PNG_PIXELS, optimizeSvg } from './save'
 import { withoutCutLine } from './sticker'
 import { swatchColors, swatchFile, type SwatchFormat } from './swatches'
-import { pngPixels, withSize } from './exportSize'
+import { pngPixels, pxPerMm, withSize } from './exportSize'
 import { drawableOf as drawable, ExportError, optimizedSvg, pageOf, svgText, type Drawing, type DxfCurves, type ExportedFile } from './exportSvg'
-import { buildDxf, buildEps, buildPdf } from './vectorExport'
+import { buildDxf, buildEps, buildPdf, pageOf as pageOfDrawable } from './vectorExport'
 
 export const pdfFile = (d: Drawing): ExportedFile => ({ blob: new Blob([buildPdf(drawable(d), pageOf(d), d.name) as BlobPart], { type: 'application/pdf' }), name: `${d.name}.pdf` })
 export const epsFile = (d: Drawing): ExportedFile => ({ blob: new Blob([buildEps(drawable(d), pageOf(d), d.name)], { type: 'application/postscript' }), name: `${d.name}.eps` })
 export const dxfFile = (d: Drawing, curves: DxfCurves = 'arcs'): ExportedFile => ({ blob: new Blob([buildDxf(drawable(d), pageOf(d), { curves })], { type: 'application/dxf' }), name: `${d.name}.dxf` })
 
-/** The laser cut file: outlines only, each shared edge once, red cuts and blue score lines. */
-export function cutFile(d: Drawing, format: 'svg' | 'dxf', curves: DxfCurves = 'arcs'): ExportedFile {
-  const blob = format === 'svg' ? new Blob([buildCutSvg(drawable(d), pageOf(d))], { type: 'image/svg+xml' }) : new Blob([buildCutDxf(drawable(d), pageOf(d), { curves })], { type: 'application/dxf' })
+/** The laser cut file: outlines only, red cuts and blue score lines; each shared edge once, or with a kerf (mm) each piece whole, grown by half of it. */
+export function cutFile(d: Drawing, format: 'svg' | 'dxf', curves: DxfCurves = 'arcs', kerfMm = 0): ExportedFile {
+  const o = { kerf: kerfMm > 0 ? kerfMm * pxPerMm(pageOf(d), pageOfDrawable(drawable(d)).width) : 0 }
+  const blob = format === 'svg' ? new Blob([buildCutSvg(drawable(d), pageOf(d), o)], { type: 'image/svg+xml' }) : new Blob([buildCutDxf(drawable(d), pageOf(d), { ...o, curves })], { type: 'application/dxf' })
   return { blob, name: `${d.name}-cut.${format}` }
 }
 

@@ -9,7 +9,7 @@ import { cutFile, dxfFile, epsFile, layersZip, objectsZip, pdfFile, swatchesFile
 
 /** The file a message asks for, each format called by name, so a message can only ever pick one of these. */
 function make(kind: Kind, args: unknown[]): ExportedFile | Promise<ExportedFile> {
-  const [d, a, b] = args as [Drawing, never, never]
+  const [d, a, b, c] = args as [Drawing, never, never, never]
   switch (kind) {
     case 'pdfFile':
       return pdfFile(d)
@@ -18,7 +18,7 @@ function make(kind: Kind, args: unknown[]): ExportedFile | Promise<ExportedFile>
     case 'dxfFile':
       return dxfFile(d, a)
     case 'cutFile':
-      return cutFile(d, a, b)
+      return cutFile(d, a, b, c)
     case 'swatchesFile':
       return swatchesFile(d, a)
     case 'objectsZip':

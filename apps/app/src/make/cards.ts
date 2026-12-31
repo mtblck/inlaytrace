@@ -14,7 +14,7 @@ import type { MakeFiles } from '../state/useMakeJobs'
 
 type Exports = ReturnType<typeof useExports> & MakeFiles
 
-export type MakeCardId = 'print' | 'sticker' | 'cricut' | 'laser' | 'plotter' | 'screen-print' | 'engrave' | 'tumbler'
+export type MakeCardId = 'print' | 'sticker' | 'cricut' | 'laser' | 'stencil' | 'plotter' | 'screen-print' | 'engrave' | 'tumbler'
 
 export type MakeCard = {
   id: MakeCardId
@@ -53,6 +53,14 @@ export const MAKE_CARDS: MakeCard[] = [
     download: { label: 'Download cut file', run: (x) => x.cut('svg') },
     preview: 'outlines',
   },
+  {
+    id: 'stencil',
+    label: 'Stencil',
+    blurb: 'The dark parts cut out of a sheet to paint or spray through, in two colors, with bridges that keep the middles of letters like O and A from falling out.',
+    // Laser cut's tidy, tiled pieces, in two colors: what is cut and what is left. A photo's shapes cut out, not stacked.
+    settings: (preset) => ({ ...job('laser').settings(preset), colors: 2, ...(preset === 'photo' ? { shapes: 'cutout' as const } : {}) }),
+    download: { label: 'Download stencil SVG', run: (x) => x.stencil() },
+  },
   { id: 'plotter', label: 'Pen plotter', blurb: job('plotter').note, look: 'centerline', settings: job('plotter').settings, download: { label: 'Download DXF', run: (x) => x.dxf() }, preview: 'outlines' },
   { id: 'screen-print', label: 'Screen print', blurb: job('screen-print').note, settings: job('screen-print').settings, download: { label: 'Download layers (.zip)', run: (x) => x.layers() } },
   {
@@ -79,7 +87,9 @@ export const downloadOff = (w: { card: MakeCard; engravable: boolean; exportable
 type MakeView = { docked: boolean; workMode: string; card: MakeCard; jobs: { cutOn: string } }
 /** The Engrave card's view is up: the canvas shows the photo engraved (components/make/EngraveStage). */
 export const showsEngraving = (w: Omit<MakeView, 'jobs'>) => w.docked && w.workMode === 'sticker' && w.card.id === 'engrave'
+/** The Stencil card's view is up: the canvas shows the stencil sheet (components/make/StencilStage). */
+export const showsStencil = (w: Omit<MakeView, 'jobs'>) => w.docked && w.workMode === 'sticker' && w.card.id === 'stencil'
 /** Laser cut's material preview is up (components/make/CutStage). */
 export const showsCut = (w: MakeView) => w.docked && w.workMode === 'sticker' && w.card.id === 'laser' && w.jobs.cutOn !== 'off'
 /** A material view stands in for the trace: its views, overlays, history and zoom step aside, and the trace is out of reach. */
-export const showsMaterial = (w: MakeView) => showsEngraving(w) || showsCut(w)
+export const showsMaterial = (w: MakeView) => showsEngraving(w) || showsCut(w) || showsStencil(w)

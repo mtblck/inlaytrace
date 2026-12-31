@@ -10,7 +10,7 @@ import { ToolBar } from '../ToolBar'
 import { convert } from '../../lib/exportSize'
 import { BusyLabel, BusyPill } from '../Tracing'
 import { CanvasFloats } from './CanvasFloats'
-import { showsCut, showsEngraving, showsMaterial } from '../../make/cards'
+import { showsCut, showsEngraving, showsMaterial, showsStencil } from '../../make/cards'
 import type { Workspace } from '../../state/useWorkspace'
 
 // Clean up is loaded the first time it opens, with the replay it runs.
@@ -18,6 +18,7 @@ const CleanCanvas = onDemand(() => import('../CleanUp').then((m) => m.CleanCanva
 // The Engrave card's view of the photo on its material, loaded with the card.
 const EngraveStage = onDemand(() => import('../make/EngraveStage').then((m) => m.EngraveStage))
 const CutStage = onDemand(() => import('../make/CutStage').then((m) => m.CutStage))
+const StencilStage = onDemand(() => import('../make/StencilStage').then((m) => m.StencilStage))
 
 export function Stage(w: Workspace & { source: Source }) {
   const {
@@ -169,7 +170,7 @@ export function Stage(w: Workspace & { source: Source }) {
         onFitScale={setFitScale}
         tool={tool}
         // A Make card that cuts or draws outlines shows them while it's picked (make/cards.ts), as the Paths overlay.
-        overlays={docked && workMode === 'sticker' && card.preview === 'outlines' ? { ...overlays, paths: true } : overlays}
+        overlays={docked && workMode === 'sticker' && card.preview === 'outlines' ? { ...overlays, paths: true, marks: w.thin?.spots } : { ...overlays, marks: w.thin?.spots }}
         background={edits.background}
         sticker={sticker}
         selectedIds={selectedIds}
@@ -200,6 +201,7 @@ export function Stage(w: Workspace & { source: Source }) {
       </div>
       {showsEngraving(w) && <EngraveStage {...w} />}
       {showsCut(w) && <CutStage {...w} />}
+      {showsStencil(w) && <StencilStage {...w} />}
       {studio && <CanvasFloats {...w} />}
       {busy && (
         <BusyPill busy={busy}>

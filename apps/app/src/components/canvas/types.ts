@@ -13,7 +13,8 @@ export type ViewMode = 'split' | 'difference' | 'vector'
 export type Tool = 'select' | 'nodes' | 'mirror' | 'fill' | 'gradient' | 'pen' | 'shape' | 'erase' | 'knife'
 /** How a click or marquee combines with the current selection: Shift adds (or toggles), Alt removes. */
 export type SelectMode = 'set' | 'add' | 'toggle' | 'subtract'
-export type Overlays = { paths: boolean; pathColor: string; nodes: boolean; nodeColor: string }
+/** `marks`: spots to circle (Make's "too thin to cut", make/thinParts.ts), in SVG units. */
+export type Overlays = { paths: boolean; pathColor: string; nodes: boolean; nodeColor: string; marks?: readonly { x: number; y: number; r: number }[] | null }
 export type { ShownPath }
 
 export type Props = {

@@ -157,3 +157,18 @@ export function SelectedOutline({ d }: { d: string }) {
     </g>
   )
 }
+
+/** Make's "too thin to cut" spots (make/thinParts.ts): a yellow ring round each with a dark edge, so it shows on light and dark art, the same width at any zoom. */
+export const ThinMarks = memo(function ThinMarks({ marks }: { marks: readonly { x: number; y: number; r: number }[] }) {
+  return (
+    <g fill="none" pointerEvents="none" data-thin-marks={marks.length}>
+      {(['halo', 'ring'] as const).map((layer) => (
+        <g key={layer} stroke={layer === 'halo' ? '#16201c' : 'var(--c-mark)'} strokeWidth={layer === 'halo' ? 4 : 2} opacity={layer === 'halo' ? 0.55 : 1}>
+          {marks.map((m, i) => (
+            <circle key={i} cx={m.x} cy={m.y} r={m.r} vectorEffect="non-scaling-stroke" />
+          ))}
+        </g>
+      ))}
+    </g>
+  )
+})

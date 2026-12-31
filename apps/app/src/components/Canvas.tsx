@@ -6,7 +6,7 @@ import { angleAt, HANDLE_SET, handlePoint, pathBounds, transformShape, union, ty
 import { DrawLayer } from './DrawLayer'
 import { effective } from '../lib/zoom'
 import { useZoomGestures } from './canvas/useZoomGestures'
-import { AxisOverlay, HIT_PX, HitPath, OutlinePath, SelectedOutline, VectorPath } from './canvas/parts'
+import { AxisOverlay, HIT_PX, HitPath, OutlinePath, SelectedOutline, ThinMarks, VectorPath } from './canvas/parts'
 import { RULER_PX } from '../lib/rulers'
 import { Rulers } from './Rulers'
 import type { Props } from './canvas/types'
@@ -264,6 +264,8 @@ export function Canvas(props: Props) {
                   ))}
                 </g>
               )}
+
+              {overlays.marks && <ThinMarks marks={overlays.marks} />}
 
               {nodeOverlay !== null && (
                 <path d={nodeOverlay} fill={overlays.nodeColor} opacity={0.9} pointerEvents="none" data-overlay="nodes" data-count={allNodes!.length} />

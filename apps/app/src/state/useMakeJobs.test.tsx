@@ -20,7 +20,7 @@ const doc: Doc = { width: 100, height: 50, paths: [{ id: 'a', d: 'M10 10L90 10L9
 
 let jobs: ReturnType<typeof useMakeJobs>
 function Harness({ source }: { source: Source | null }) {
-  jobs = useMakeJobs(source, { doc, inks: NO_INKS, name: 'logo' })
+  jobs = useMakeJobs(source, { doc, inks: NO_INKS, name: 'logo', size: { width: 100, height: 50, unit: 'mm' } })
   return null
 }
 let root: Root
