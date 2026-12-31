@@ -64,6 +64,8 @@ export async function giveHandoff(file: File): Promise<boolean> {
 /** Forget a handoff the app didn't take (its tab closed on the way): true once there is none. */
 export async function dropHandoff(): Promise<boolean> {
   try {
+    // Only where one was ever made: opening it would make an empty database for every visitor.
+    if (typeof indexedDB !== 'undefined' && indexedDB.databases && !(await indexedDB.databases()).some((d) => d.name === DB)) return true
     await run('readwrite', (s) => s.delete(KEY))
     return true
   } catch {

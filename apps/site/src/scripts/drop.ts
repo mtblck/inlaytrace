@@ -32,8 +32,7 @@ async function hand(files: FileList | null | undefined) {
     return
   }
   if (file.size > HANDOFF_MAX_BYTES) return stuck(status, 'That image is too large to pass along from here.')
-  const more = files.length > 1 ? ' (the first of the images you dropped; the app opens several at once)' : ''
-  status.textContent = `Opening it in Inlay…${more}`
+  status.textContent = files.length > 1 ? 'Opening the first one in Inlay… To trace several at once, drop them in the app.' : 'Opening it in Inlay…'
   if (!(await giveHandoff(file))) return stuck(status, 'This browser wouldn’t hold the image for the app.')
   location.assign(`${APP}&dropped`)
 }

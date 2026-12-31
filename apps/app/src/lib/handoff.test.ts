@@ -1,7 +1,7 @@
 // The site's drop zone hands an image to the app through IndexedDB (fake-indexeddb here).
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { giveHandoff, HANDOFF_FRESH_MS, HANDOFF_MAX_BYTES, takeHandoff } from './handoff'
+import { dropHandoff, giveHandoff, HANDOFF_FRESH_MS, HANDOFF_MAX_BYTES, takeHandoff } from './handoff'
 
 beforeEach(async () => {
   const { IDBFactory } = await import('fake-indexeddb')
@@ -31,6 +31,14 @@ describe('the drop zone handoff', () => {
     expect(await giveHandoff(big)).toBe(false)
     vi.stubGlobal('indexedDB', undefined)
     expect(await giveHandoff(png())).toBe(false)
+    expect(await takeHandoff()).toBeNull()
+  })
+
+  it('drops a handoff left over, and makes no database where there was none', async () => {
+    expect(await dropHandoff()).toBe(true)
+    expect((await indexedDB.databases()).map((d) => d.name)).not.toContain('inlay-handoff')
+    await giveHandoff(png())
+    expect(await dropHandoff()).toBe(true)
     expect(await takeHandoff()).toBeNull()
   })
 })
