@@ -14,6 +14,8 @@ import type { Workspace } from '../../state/useWorkspace'
 
 // Clean up is loaded the first time it opens, with the replay it runs.
 const CleanCanvas = onDemand(() => import('../CleanUp').then((m) => m.CleanCanvas))
+// The Engrave card's view of the photo on its material, loaded with the card.
+const EngraveStage = onDemand(() => import('../make/EngraveStage').then((m) => m.EngraveStage))
 
 export function Stage(w: Workspace & { source: Source }) {
   const {
@@ -191,6 +193,7 @@ export function Stage(w: Workspace & { source: Source }) {
         draw={{ shape, colour: fillColour, strokeWidth: drawStroke, onDrawn, eraserWidth, onErase, onKnife, penCommand, onPenNodes: setPenNodes }}
         rulers={rulersOn ? { guides, onGuides: setGuides, hideGuides: !rulerPref.guides, per: rulerPref.unit === 'px' || !doc ? 1 : convert(size.width, size.unit, rulerPref.unit) / doc.width } : null}
       />
+      {studio && workMode === 'sticker' && card.id === 'engrave' && <EngraveStage {...w} />}
       {studio && <CanvasFloats {...w} />}
       {busy && (
         <BusyPill busy={busy}>

@@ -8,10 +8,14 @@
 import { MAKE_CARDS } from '../../make/cards'
 import { CUT_OVERLAPS } from '../../lib/cutFile'
 import { StickerSection } from '../layout/StickerSection'
+import { EngraveSection } from './EngraveSection'
+import { TumblerSection } from './TumblerSection'
 import type { Workspace } from '../../state/useWorkspace'
 
+const PANELS = new Set(['sticker', 'engrave', 'tumbler'])
+
 export function MakeStep(w: Workspace) {
-  const { card, chooseCard, doc, setExportOpen, cutOverlaps } = w
+  const { card, chooseCard, doc, setExportOpen, cutOverlaps, openRow } = w
   return (
     <>
       <section className="border-b border-rule px-5 py-4" data-section="make" aria-labelledby="make-title">
@@ -26,7 +30,11 @@ export function MakeStep(w: Workspace) {
                 key={c.id}
                 role="radio"
                 aria-checked={on}
-                onClick={() => chooseCard(c.id)}
+                onClick={() => {
+                  chooseCard(c.id)
+                  // A card with options of its own opens them.
+                  if (PANELS.has(c.id)) openRow('sticker', c.id)
+                }}
                 className={`flex min-h-12 items-center rounded-md px-3 py-2 text-left text-[13.5px] leading-snug ${on ? 'border-2 border-ink bg-paper-sunk font-semibold text-ink' : 'border border-rule bg-paper font-medium text-ink hover:border-ink-faint'}`}
                 data-make-card={c.id}
               >
@@ -48,6 +56,8 @@ export function MakeStep(w: Workspace) {
         </button>
       </section>
       {card.id === 'sticker' && doc && <StickerSection {...w} doc={doc} />}
+      {card.id === 'engrave' && <EngraveSection {...w} />}
+      {card.id === 'tumbler' && doc && <TumblerSection {...w} doc={doc} />}
     </>
   )
 }

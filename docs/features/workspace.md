@@ -19,12 +19,27 @@ its dock ([On a phone](on-a-phone.md)).
   ([Presets and settings](presets-and-settings.md)). For an
   opened SVG it lists what was kept, and can trace it as an image instead.
 - **Make** is what the drawing is for, as a card: **Print or web**,
-  **Sticker**, **Cricut and Silhouette**, **Laser cut**, **Pen plotter** and
-  **Screen print**. The card sets up the drawing for the job (Laser cut tidies
-  specks and cuts every shape out; Pen plotter traces it as Centerline), names
-  what the header's Download saves, and for a laser or plotter shows the
-  lines on the canvas. Sticker opens the sticker's backing and cut line under
-  the cards. **Other file types and sizes** opens Export. On a phone, and before
+  **Sticker**, **Cricut and Silhouette**, **Laser cut**, **Pen plotter**,
+  **Screen print**, **Engrave a photo** and **Tumbler wrap**. The card sets up
+  the drawing for the job (Laser cut tidies specks and cuts every shape out;
+  Pen plotter traces it as Centerline), names what the header's Download
+  saves, and for a laser or plotter shows the lines on the canvas. Sticker
+  opens the sticker's backing and cut line under the cards.
+  - **Engrave a photo** works from the photo itself, not the trace: fine,
+    crisp or patterned dots (dithering) saved as a black-and-white PNG at the
+    laser's dots per inch, with that resolution written into the file so laser
+    software opens it at its width in mm; or halftone dots or lines saved as an
+    SVG in mm. The canvas shows the burn on the material picked (birch, walnut,
+    slate, leather, acrylic, anodized aluminum or cork). Materials where the
+    laser leaves a light mark turn on **Burn the light parts**. The preview is
+    an approximation; real burns depend on the material and the laser.
+  - **Tumbler wrap** lays the drawing flat for a cup: give the outside
+    diameter at the top and bottom of the band and its height (mm or inches),
+    and how tall the art should be. A straight cup gives a rectangle its
+    circumference wide; a tapered one gives an arc-shaped band, with the art
+    bent so it stands straight once wrapped. The SVG has the art and the
+    band's outline as a red hairline to cut along, and leaves out the
+    background unless asked. Gradients come out flat. **Other file types and sizes** opens Export. On a phone, and before
   a trace opens, Make is the sticker row and the Export row instead.
 
 Each step's panel says which step it is, and ends with the way back and
