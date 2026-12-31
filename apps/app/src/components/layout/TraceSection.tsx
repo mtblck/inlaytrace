@@ -10,7 +10,7 @@ import { onDemand } from '../onDemand'
 const LookStep = onDemand(() => import('../look/LookStep').then((m) => m.LookStep))
 
 export function TraceSection(w: Workspace) {
-  const { sizeSearch, cancelSize, pipeline, doc, stats, changeSettings, findSize, applySize, traceInstead, suggest, pickLook, settings, guessed, workMode, picking, setPicking, source, base, trace, prep, docked } = w
+  const { sizeSearch, cancelSize, pipeline, doc, stats, changeSettings, findSize, applySize, traceInstead, takeSharper, suggest, pickLook, settings, guessed, workMode, picking, setPicking, source, base, trace, prep, docked } = w
   const looks = docked && !!source && !source.svg
   return (
     <div role="group" id="panel-trace" aria-label="Trace options" hidden={!!doc && workMode !== 'trace'}>
@@ -39,6 +39,7 @@ export function TraceSection(w: Workspace) {
               status: prep.status,
               error: prep.error,
               retry: prep.retry,
+              sharper: takeSharper,
             }}
             currentBytes={stats?.bytes ?? null}
             sizeRun={sizeSearch.run}

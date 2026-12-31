@@ -24,6 +24,8 @@ type Args = {
   setGuessed: (v: PresetId | null) => void
   /** A use-case page's look for the app's guess (lib/uses), so its look isn't taken for one you picked. */
   jobLook?: (guess: PresetId) => PresetId
+  /** Takes the upscaled image's trace, held because the shapes were edited (pipeline/usePrepared). */
+  sharper: (() => void) | null
 }
 
 /** Changing the trace settings: every change asks before it replaces edited shapes, and re-traces. Looks, merges and the size search go through it. */
@@ -83,5 +85,16 @@ export function useTraceSettings(a: Args) {
     choosePreset(id, extra, after)
   }
 
-  return { changeSettings, findSize, applySize, mergeInk, unmergeInk, suggest, choosePreset, pickLook }
+  /** The held upscaled trace: taking it re-traces, which asks first when shapes are edited, like a setting. Ink edits carry over as on any re-trace. */
+  const takeSharper = a.sharper
+    ? () =>
+        guard('Tracing the upscaled image replaces your shape edits. Undo brings them back.', 'Discard edits and re-trace', () => {
+          if (detached) {
+            commit((e) => ({ ...e, doc: null }))
+            a.clearSelection()
+          }
+          a.sharper?.()
+        })
+    : null
+  return { changeSettings, takeSharper, findSize, applySize, mergeInk, unmergeInk, suggest, choosePreset, pickLook }
 }

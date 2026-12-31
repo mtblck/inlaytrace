@@ -11,15 +11,18 @@ export function useStatus(pipeline: ReturnType<typeof usePipeline>, svg: string,
   const { fresh, once: optimizedOnce } = useOptimized(client, svg, trace)
   const traceLine = useTraceLine(status.kind === 'tracing', pipeline.stage)
   /** What the canvas is waiting on, if anything. Optimising counts once per trace, not after every edit. */
-  const busy = prep.status
-    ? STAGE[prep.status.stage]
-    : status.kind === 'tracing'
-      ? 'Tracing'
-      : (status.kind === 'done' || status.kind === 'opened') && !fresh && !optimizedOnce
-        ? 'Optimizing'
-        : null
+  const busy =
+    prep.status && !prep.status.behind
+      ? STAGE[prep.status.stage]
+      : status.kind === 'tracing'
+        ? 'Tracing'
+        : prep.status
+          ? 'Upscaling for a sharper trace'
+          : (status.kind === 'done' || status.kind === 'opened') && !fresh && !optimizedOnce
+            ? 'Optimizing'
+            : null
   /** What an image's first trace is waiting on, while there is nothing traced to show; null once there is, or it failed. */
-  const firstTrace = source && !trace && status.kind !== 'error' ? (prep.status ? STAGE[prep.status.stage] : 'Tracing') : null
+  const firstTrace = source && !trace && status.kind !== 'error' ? (prep.status && !prep.status.behind ? STAGE[prep.status.stage] : 'Tracing') : null
   // Numbers come only from the optimised file. While a drag or a sweep keeps
   // changing the SVG, the last optimised numbers stay up rather than measuring
   // every intermediate state (20 ms a move on a busy trace).

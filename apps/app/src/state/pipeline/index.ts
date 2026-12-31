@@ -30,7 +30,8 @@ export { useSticker } from './useSticker'
  * `tracedOps` is the Clean up list to trace and `ops` the list as edited: they
  * differ while Clean up is open, which holds the trace still.
  */
-export function usePipeline(source: Source | null, tracedOps: CleanupOp[], ops: CleanupOp[], settings: Settings, { onError, ...events }: TraceEvents & { onError: (message: string) => void }) {
+/** `hold`: the trace is edited, so an upscaled image's trace waits to be asked for (usePrepared). */
+export function usePipeline(source: Source | null, tracedOps: CleanupOp[], ops: CleanupOp[], settings: Settings, { onError, hold = false, ...events }: TraceEvents & { onError: (message: string) => void; hold?: boolean }) {
   const client = useMemo(() => new TraceClient(), [])
   useEffect(() => () => client.dispose(), [client])
   // Exports optimize in this worker too (lib/save.ts), on a channel the preview doesn't supersede.
@@ -50,7 +51,7 @@ export function usePipeline(source: Source | null, tracedOps: CleanupOp[], ops: 
   const opsJson = useMemo(() => JSON.stringify(ops), [ops])
   const opsPixelJson = useMemo(() => JSON.stringify(pixelOps(ops)), [ops])
   const pixelsStale = opsPixelJson !== pixelJson
-  const { traceSource, traceText, ...prep } = usePrepared(prepClient, source, base, tracedOps, settings, !pixelsStale)
+  const { traceSource, traceText, ...prep } = usePrepared(prepClient, source, base, tracedOps, settings, !pixelsStale, hold)
   const traced = useTrace(client, base, traceSource, traceText, settings, events)
 
   return {

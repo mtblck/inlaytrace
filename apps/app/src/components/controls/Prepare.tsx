@@ -4,7 +4,7 @@ import { FINE_BY_DEFAULT } from '../../lib/guide'
 import { Section } from './fields'
 
 /** The AI steps: whether the image is small enough to upscale, and what's running. */
-export type PrepInfo = { smallImage: boolean; finer: boolean; textPreset: boolean; smoothable: boolean; blurry: boolean; smoothed: boolean; text: { family: string; weight: number; size: number }[] | null; status: { stage: PrepStage; done: number; total: number } | null; error: string | null; retry?: () => void }
+export type PrepInfo = { smallImage: boolean; finer: boolean; textPreset: boolean; smoothable: boolean; blurry: boolean; smoothed: boolean; text: { family: string; weight: number; size: number }[] | null; status: { stage: PrepStage; done: number; total: number; behind?: boolean } | null; error: string | null; retry?: () => void; sharper?: (() => void) | null }
 
 /** Prepare, folded: the steps that are on, or Off. */
 export function prepareSummary(s: Settings): string {
@@ -133,6 +133,14 @@ export function Prepare({ settings, set, onChange, prep }: { settings: Settings;
         {busy && (
           <p className="text-[12.5px]" role="status" data-prep-status="">
             {busy}
+          </p>
+        )}
+        {prep.sharper && (
+          <p className="text-[12.5px]" data-sharper="">
+            The upscaled image is ready. You’ve edited this trace, so it stays until you choose.{' '}
+            <button type="button" className="underline hover:text-ink" onClick={prep.sharper}>
+              Trace the upscaled image
+            </button>
           </p>
         )}
         {prep.error && (
