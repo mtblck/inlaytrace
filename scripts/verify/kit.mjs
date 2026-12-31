@@ -179,19 +179,19 @@ export async function asymmetry(page, svg) {
   }, svg)
 }
 
-/** A fixture SVG (scripts/fixtures) rasterised to a 480 px PNG, as a user would drop it. */
-export async function fixturePng(page, file) {
-  const b64 = await page.evaluate(async (svg) => {
+/** A fixture SVG (scripts/fixtures) rasterised to a 480 px PNG (or `size`), as a user would drop it. */
+export async function fixturePng(page, file, size = 480) {
+  const b64 = await page.evaluate(async ([svg, size]) => {
     const img = new Image()
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
     await img.decode()
-    const c = new OffscreenCanvas(480, 480)
-    c.getContext('2d').drawImage(img, 0, 0, 480, 480)
+    const c = new OffscreenCanvas(size, size)
+    c.getContext('2d').drawImage(img, 0, 0, size, size)
     const bytes = new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer())
     let s = ''
     for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
     return btoa(s)
-  }, readFileSync(new URL(`./fixtures/${file}`, SCRIPTS), 'utf8'))
+  }, [readFileSync(new URL(`./fixtures/${file}`, SCRIPTS), 'utf8'), size])
   return b64
 }
 

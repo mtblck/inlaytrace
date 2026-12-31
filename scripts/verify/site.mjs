@@ -139,7 +139,8 @@ if (siteOrigin) {
     const page = await newPage({ width: 1280, height: 900 })
     await page.goto(siteOrigin)
     await page.locator('#drop').waitFor()
-    const png = Buffer.from(await fixturePng(page, 'emblem.svg'), 'base64')
+    // Large enough that arriving from the site doesn't upscale it first: CI has no upscaling model to fetch.
+    const png = Buffer.from(await fixturePng(page, 'emblem.svg', 1400), 'base64')
     const posts = []
     page.on('request', (r) => r.method() === 'POST' && !r.url().includes('/_mb/') && !r.url().includes('/_vercel/') && posts.push(r.url()))
     await page.locator('#drop-input').setInputFiles({ name: 'emblem.png', mimeType: 'image/png', buffer: png })
@@ -150,7 +151,7 @@ if (siteOrigin) {
     const why = (await said.count()) ? await said.innerText() : ''
     const ok = (await page.getByText(/Traced in [\d,]+ ms$/).count()) > 0
     if (!ok) await shot(page, 'site-drop-zone')
-    check(ok && !new URL(page.url()).searchParams.has('dropped') && posts.length === 0, `an image chosen in the home page's drop zone opens and traces in the app, with no upload (${posts.length} posts${why ? `; the app said: ${why}` : ''}; at ${page.url()})`)
+    check(ok && !new URL(page.url()).searchParams.has('dropped') && posts.length === 0, `an image chosen in the home page's drop zone opens and traces in the app, with no upload (${posts.length} posts${!ok && why ? `; the app said: ${why}` : ''}; at ${page.url()})`)
     await page.close()
   }
 
