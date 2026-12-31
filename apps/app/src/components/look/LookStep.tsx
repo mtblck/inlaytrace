@@ -19,7 +19,7 @@ import type { Workspace } from '../../state/useWorkspace'
 
 export function LookStep(w: Workspace) {
   const { source, base, settings, changeSettings, pickLook, guessed, suggest, sampleOpen, useCase } = w
-  // The best guess: a sample's own look or a use-case page's, as the guide has it, else the one the image opened in.
+  // The best guess: a sample's own look or a use-case page's, else the one the image opened in.
   const pick = guessWith(sampleOpen?.look ?? guessed, useCase?.look)
   const { previews } = useLookPreviews(base ?? source!, pick, !!base)
   const firstMore = useRef<HTMLButtonElement>(null)

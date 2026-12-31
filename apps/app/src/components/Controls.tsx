@@ -41,7 +41,6 @@ type Props = SizeProps & {
   /** The eyedropper is armed to add one of your own colours, and the button that arms it. */
   pickingOwn?: boolean
   onPickOwn?: () => void
-  /** Open the guided trace, which picks the type by its look. */
   /** The type grid ("What is it?") and Adjust's Colors, Ignore specks and Smoothing: the studio's Look step has the looks and these three (Fine-tune) instead. */
   types?: boolean
 }

@@ -55,6 +55,7 @@ import { url } from './args.mjs'
   await traced(gd)
   await gd.locator('[data-step-next="sticker"]').click()
   await gd.locator('[data-row="sticker"]').waitFor()
+  check(!(await gd.getByRole('button', { name: 'Undo' }).isEnabled()), 'the sticker comes with the image: nothing to undo yet')
   const svg = await exportSvg(gd)
   check((await gd.locator('[data-make-card="sticker"]').getAttribute('aria-checked')) === 'true' && svg.includes('sticker-backing') && svg.includes('cut-line'), '?guide=sticker opens on the Sticker card, and downloads a sticker with its backing and cut line')
   await gd.close()

@@ -7,9 +7,11 @@ order: 0.3
 The landing page's **Trace an image** and **Open the app** buttons open the
 app itself (its `?guide` link), on its own three steps: **Image**, **Look**
 and **Make** ([The workspace](workspace.md)). There is no separate
-walk-through. Instead, each step shows a short tip the first time you reach
-it, and the empty drop box says what the three steps are. **Got it**, or
-moving on to another step, puts a tip away for good on this browser.
+walk-through. Instead, on a wide screen, each step shows a short tip the
+first time you reach it, and the empty drop box says what the three steps
+are. **Got it**, or moving on to another step, puts a tip away for good on
+this browser. A phone has no tips yet, nor the Make cards: it gets the
+settings below and its own panel ([On a phone](on-a-phone.md)).
 
 An image opened after arriving this way starts on whatever makes the best
 artwork, since a beginner won't know to look for it: **Upscale 4× with AI**
@@ -19,15 +21,17 @@ the look until you touch it; elsewhere it is off to start: about 3× slower
 and a file 2–3× larger, for little change at normal size); and **Remove
 blur** and **Keep painted outlines** for Flat colors, Smooth colors and
 Colors with outlines (Remove blur leaves a sharp image as it is).
-**Recognize text** stays off; it is in All settings. A sample opens on its
-own look and settings, as anywhere else.
+**Recognize text** stays off (but for a blurry logo); it is in All settings.
+A sample opens on its own look and settings, with a job's look and settings
+on top when you came from a use-case page.
 
 ## Set up for a job
 
 Each of the site's use-case pages (Cricut, laser cutting, pen plotters,
 screen printing, blurry logos, stickers) opens the app set up for that job,
 with a link like `/app/?guide=cricut` (`apps/app/src/lib/uses.ts`). The
-panel says what was set up (*Set up for a pen plotter*). Those links start
+panel says what was set up (*Set up for a pen plotter*) while that job's card
+is picked. Picking another card puts back what the job changed. Those links start
 on a new image rather than bringing back the last session. On a wide
 screen, Make starts on that job's card, so the header's Download saves the
 job's file from the start (a blurry logo starts on **Print or web**).
@@ -39,11 +43,11 @@ job's file from the start (a blurry logo starts on **Print or web**).
 | `?guide=laser` | Flat colors (as Cricut) | Tiny bits: Tidier, Tiled | Laser cut: **Download cut file** |
 | `?guide=plotter` | Single-line strokes | | Pen plotter: **Download DXF** |
 | `?guide=screen-print` | Flat colors (as Cricut) | Tiny bits: Tidier | Screen print: **Download layers (.zip)** |
-| `?guide=blurry-logo` | Flat colors (an ink drawing keeps Black lines) | Remove blur | Print or web |
+| `?guide=blurry-logo` | Flat colors (an ink drawing keeps Black lines) | Remove blur, Recognize text | Print or web |
 
 The look it starts on is marked as the best guess in Look. Every choice is
 still yours to change, and picking another look keeps the job's settings.
 
-The first download of each image after arriving from the site counts once
-as a finished guided trace, as a number only (see
+The first download of each image after arriving from the site, from any
+button, counts once as a finished guided trace, as a number only (see
 [Privacy and security](privacy-and-security.md)).

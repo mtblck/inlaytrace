@@ -17,7 +17,7 @@ import { CLEAN_TOOLS, EDIT_TOOLS, useWide, type ViewTool, type WorkMode } from '
 import { useSteps } from './useSteps'
 import { useMake } from './useMake'
 import type { ExportSize } from '../lib/exportSize'
-import { arrivalSettings, kindOf, lookFor, openingSettings } from '../lib/guide'
+import { arrivalSettings, forJob, kindOf, lookFor, openingSettings } from '../lib/guide'
 import { save } from '../lib/save'
 import { useTheme } from '../lib/theme'
 import { usePipeline, useSticker } from './pipeline'
@@ -103,10 +103,12 @@ export function useWorkspace() {
     // Arrived from the site or a use-case page: the job's look, with the settings that make the best artwork (lib/guide arrivalSettings).
     const guess = own && useCase ? useCase.look(own) : own
     setGuessed(guess)
+    entry.setJobOn(!!useCase && !restore && !next.svg && (!!start || !!own))
     if (restore) {
       setSettings({ ...restore.settings, merge: restore.settings.merge ?? {} })
     } else if (start) {
-      setSettings(start.settings)
+      // A sample opened from a use-case page keeps its own tuning, set up for the job on top.
+      setSettings(useCase ? (s: Settings) => forJob(start.settings(s), useCase, kindOf(next)) : start.settings)
     } else {
       // Merges name this image's colours; another image starts without them.
       // Smoothing turned off by hand was about that image's noise, and gradients about its shading: this one is measured afresh.
@@ -345,7 +347,7 @@ export function useWorkspace() {
       setWorkMode('trace')
     })
 
-  const traceSettings = useTraceSettings({ settings, setSettings, source, traceSource, traceText, sizeSearch, guard, detached, commit, clearSelection: () => selection.clear(), setPicking, presetPicked, setPresetPicked, ownLook, setGuessed })
+  const traceSettings = useTraceSettings({ settings, setSettings, source, traceSource, traceText, sizeSearch, guard, detached, commit, clearSelection: () => selection.clear(), setPicking, presetPicked, setPresetPicked, ownLook, setGuessed, jobLook: useCase?.look })
   const { changeSettings } = traceSettings
 
   const eyedropper = useEyedropper({ session, doc, inks, image: traceSource ?? base ?? source, picking, setPicking, keep: viewPicking, settingsRef, changeSettings, setFillColour, editInks })
@@ -360,7 +362,7 @@ export function useWorkspace() {
   /** The studio shell: a wide screen with a trace open (components/Studio.tsx). */
   const studio = docked && wide
   const stepState = useSteps(workMode, cleanable, source?.url ?? null)
-  const make = useMake({ settings, stickerSettings, useCase, guided, name: source?.name ?? null, image: source?.url ?? null, traced: !source?.svg, changeSettings, pickLook: traceSettings.pickLook, setSticker: (next) => commit((e) => ({ ...e, sticker: next }), null) })
+  const make = useMake({ settings, stickerSettings, useCase: entry.jobOn ? useCase : null, guided, name: source?.name ?? null, image: source?.url ?? null, traced: !source?.svg, changeSettings, pickLook: traceSettings.pickLook, setSticker: (next) => commit((e) => ({ ...e, sticker: next }), null), settleSticker: (next) => session.settle((e) => ({ ...e, sticker: next })) })
   const doneEditing = () => chooseMode(stepState.doneStep)
 
   return {

@@ -10,7 +10,7 @@ import { start, track as send } from 'peepless'
 
 /**
  * The actions Inlay counts; each must be listed for "inlay" in the dashboard's projects.json.
- * `guided`: a download from the guided trace. `sticker`: an export with a sticker on.
+ * `guided`: the first download of an image after arriving from the site (?guide), once per image. `sticker`: an export with a sticker on.
  * `edited`: the first change to an image's colors or shapes. `ai_cleanup`: background removal,
  * upscaling or text recognition finished. `use_guide`: the app opened from a use-case page's link
  * (/app/?guide=cricut and so on, lib/uses.ts); which job isn't sent.

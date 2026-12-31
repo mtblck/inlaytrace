@@ -2,6 +2,7 @@
 import { STEP_LABEL, stepOf, type Step } from '../../lib/steps'
 import type { Workspace } from '../../state/useWorkspace'
 import { useTips } from '../../state/useTips'
+import { cardForUse } from '../../make/cards'
 
 const TITLE: Record<Step | 'edit', [string, string]> = {
   clean: ['Fix the image', 'Crop, straighten or paint out marks before it is traced. Skip this if the image is fine.'],
@@ -25,29 +26,31 @@ const TIP: Record<Step | 'edit', string> = {
 const NEXT: Record<Step, string> = { clean: 'pick a look', trace: 'what it’s for', sticker: '' }
 
 export function StepHead(w: Workspace) {
-  const { workMode, steps, homeStep, source, useCase, stats } = w
+  const { workMode, steps, homeStep, source, useCase, jobOn, card } = w
   const step = stepOf(workMode, homeStep, steps)
   const at = workMode === 'edit' ? 'edit' : step
   const svgLook = workMode === 'trace' && !!source?.svg
   const [title, line] = svgLook ? SVG_LOOK : TITLE[at]
-  // Once the first trace is on screen, so a tip about the tiles has tiles to point at.
-  const tip = useTips(at, !!stats && !svgLook)
+  // From the open, so the tip doesn't push the tiles down as they arrive.
+  const tip = useTips(at, !!source && !svgLook)
+  // What a use-case page set up, while the image on screen has it and its card is still the job's.
+  const setUp = useCase && jobOn && card.id === cardForUse(useCase.id) ? useCase : null
   return (
     <div className="border-b border-rule px-5 pt-4 pb-3" data-step-head={workMode}>
       <p className="num text-[12px] text-ink-faint">{workMode === 'edit' ? 'Edit shapes' : `Step ${steps.indexOf(step) + 1} of ${steps.length}`}</p>
       <h2 className="mt-0.5 text-[17px] font-semibold text-ink">{title}</h2>
       <p className="mt-1 text-[13px] text-ink-muted">{line}</p>
       {/* Arrived from a use-case page: what it set up, in every step. */}
-      {useCase && (
-        <p className="mt-2 text-[12.5px] text-ink" data-use={useCase.id}>
+      {setUp && (
+        <p className="mt-2 text-[12.5px] text-ink" data-use={setUp.id}>
           <span aria-hidden="true">✓ </span>
-          {useCase.title}.
+          {setUp.title}.
         </p>
       )}
       {tip.shown && (
         <div className="mt-3 flex items-start gap-3 rounded-md bg-paper-sunk px-3 py-2 text-[12.5px] text-ink" role="note" aria-label="Tip" data-tip={at}>
           <p className="flex-1">{TIP[at]}</p>
-          <button type="button" className="shrink-0 font-medium text-accent hover:underline" onClick={tip.close} data-tip-close="">
+          <button type="button" className="-my-1 min-h-6 shrink-0 px-1 font-medium text-accent hover:underline" onClick={tip.close} data-tip-close="">
             Got it
           </button>
         </div>

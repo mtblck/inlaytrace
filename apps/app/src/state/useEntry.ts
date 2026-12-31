@@ -14,6 +14,8 @@ export function useEntry() {
    */
   const [guided] = useState(() => typeof location !== 'undefined' && !editEntry && new URLSearchParams(location.search).has('guide'))
   const [useCase] = useState(() => (guided ? findUse(new URLSearchParams(location.search).get('guide')) : null))
+  /** Whether the image on screen was set up for that job (set as it opens): not one restored, opened as an SVG, or opened on a look you picked yourself. */
+  const [jobOn, setJobOn] = useState(false)
   // ?guide has done its job once read: a reload brings back the work as it was.
   useEffect(() => {
     // Arrived from a use-case page (or its link): counted once per page load, by name only, not the job.
@@ -35,5 +37,5 @@ export function useEntry() {
     window.history.replaceState(window.history.state, '', url)
   }
 
-  return { editEntry, editFirst, consumeEditEntry, guided, useCase }
+  return { editEntry, editFirst, consumeEditEntry, guided, useCase, jobOn, setJobOn }
 }

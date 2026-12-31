@@ -3,7 +3,7 @@
  * by what they make rather than by preset, a best guess between them, and the
  * settings an image opened from the site starts with.
  */
-import { isInk, maxTraceEdge, presetById, settingsFor, smoothingFor, type PresetId, type Settings } from '../engine/presets'
+import { isInk, maxTraceEdge, presetById, settingsFor, type PresetId, type Settings } from '../engine/presets'
 import { looksInky } from 'inlaytrace/experimental'
 import { fineCap, hasColor, hasDarkBackground, manyColored, pixelsOf, UPSCALE_BELOW, type Source } from './image'
 import type { Use } from './uses'
@@ -93,20 +93,8 @@ export function openingSettings(from: Settings, guess: PresetId, image: ImageKin
   return isInk(guess) ? { ...from, lightInk: image.dark, linesOnly: image.color } : from
 }
 
-/** A three-way choice over one setting. `value` reads which option the settings are on (the nearest). */
+/** A three-way choice over one setting. */
 export type Choice<T> = { label: string; value: T }
-
-const nearest = (options: Choice<number>[], v: number) => options.reduce((a, b) => (Math.abs(b.value - v) < Math.abs(a.value - v) ? b : a))
-
-/** Edges: the fitting tolerance, from ±0.5 px to the preset's own, to a smooth ±1.75 px. */
-export function edgeChoices(preset: PresetId): Choice<number>[] {
-  const own = presetById(preset).defaults.smoothing
-  return [
-    { label: 'Sharp', value: Math.min(own, smoothingFor(0.5)) },
-    { label: 'Balanced', value: own },
-    { label: 'Smooth', value: Math.max(own, smoothingFor(1.75)) },
-  ]
-}
 
 /** Tiny bits: keep every speck, the preset's own tidying, or tidier still. */
 export function speckChoices(preset: PresetId): Choice<number>[] {
@@ -118,23 +106,8 @@ export function speckChoices(preset: PresetId): Choice<number>[] {
   ]
 }
 
-/** Line art's ink: only the darkest lines, the image's own split, or faint pencil too. */
-export const INK_CHOICES: Choice<number | 'auto'>[] = [
-  { label: 'Darkest only', value: 90 },
-  { label: 'Auto', value: 'auto' },
-  { label: 'Faint lines too', value: 170 },
-]
-
-export const chosenEdge = (s: Settings) => nearest(edgeChoices(s.preset), s.smoothing)
-export const chosenSpeck = (s: Settings) => nearest(speckChoices(s.preset), s.speckle)
-export function chosenInk(s: Settings): Choice<number | 'auto'> | null {
-  if (s.threshold === 'auto') return INK_CHOICES[1]
-  if (typeof s.threshold !== 'number') return null
-  return s.threshold < 128 ? INK_CHOICES[0] : INK_CHOICES[2]
-}
-
 /**
- * The looks the guide traces at 2× by default, where it pays. Line art gains
+ * The looks traced at 2× by default for an image opened from the site, where it pays. Line art gains
  * most (PerfectVector's lemon: 96.75 to 97.96% within 32 levels, thin lines
  * 72 to 82%) and Logo keeps small marks. Illustration joined them in Dec 2026,
  * at 3–4× the time and 2–3× the bytes: a film poster's face (eyes, brows, the
@@ -154,7 +127,7 @@ export const FINE_BY_DEFAULT: ReadonlySet<PresetId> = new Set(['logo', 'lineart'
 export const fineFor = (s: Pick<Settings, 'fineDetail' | 'autoFine'>, id: PresetId) => (s.autoFine ? FINE_BY_DEFAULT.has(id) : s.fineDetail)
 
 /**
- * What the guide turns on for an image opened in it on look `id`: whatever
+ * What an image opened from the site gets on look `id` (arrivalSettings): whatever
  * makes the best artwork, since a beginner won't know to look for it. Each is
  * a no-op where it doesn't apply (Remove blur and Keep painted outlines outside
  * the color looks, text outside the looks that set it), so they carry across
@@ -193,9 +166,13 @@ export const arrivalSettings = (from: Settings, id: PresetId, source: Source, us
   ...use?.settings(id),
 })
 
+/** A sample opened from a use-case page: the job's look over its own (lib/uses), with the job's settings. */
+export function forJob(from: Settings, use: Use, image: ImageKind): Settings {
+  const look = use.look(from.preset)
+  return { ...(look === from.preset ? from : withLook(from, look, image)), ...use.settings(look) }
+}
+
 /** The settings each look's quick preview traces with: the look's own, bare, but for what follows the image (ImageKind). */
 export const previewSettings = (id: PresetId, image: ImageKind): Settings => withLook(settingsFor(id), id, image)
 
-/** Colours the stepper allows. */
-export const COLOUR_RANGE = { min: 2, max: 64 }
 

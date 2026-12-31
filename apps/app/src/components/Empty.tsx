@@ -1,4 +1,4 @@
-/** The canvas before there is an image: where to drop one, and the ways in (choose, a sample, the guide). */
+/** The canvas before there is an image: where to drop one, and the ways in (choose, a sample) and the three steps. */
 import { useEffect, useRef, useState } from 'react'
 import type { Sample } from '../lib/sample'
 import { SamplePicker } from './SamplePicker'
@@ -49,7 +49,7 @@ export function Empty(props: { editFirst: boolean; error: string | null; onChoos
             </div>
             {!props.editFirst && (
               <p className="mt-6 border-t border-on-mat/25 pt-5 text-[14px] text-on-mat" data-steps-hint="">
-                New to tracing? Three steps: clean up the image if it needs it, pick a look by eye, then pick what you’re making.
+                New to tracing? Inlay works in three steps: Image (clean it up if it needs it), Look (pick one by eye) and Make (what it’s for).
               </p>
             )}
             {props.error && (

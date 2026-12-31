@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { cardById, cardForUse, type MakeCard, type MakeCardId } from '../make/cards'
-import type { PresetId, Settings } from '../engine/presets'
+import { settingsFor, type PresetId, type Settings } from '../engine/presets'
 import type { StickerSettings } from '../lib/sticker'
 import type { Use } from '../lib/uses'
 import { track } from '../lib/track'
-import type { useExports } from './useExports'
+import { whenSaved } from '../lib/save'
 
 type Args = {
   settings: Settings
   stickerSettings: StickerSettings | null
   useCase: Use | null
-  /** Arrived from the site (?guide, state/useEntry): a first download of each image counts as a guided trace. */
+  /** Arrived from the site (?guide, state/useEntry): the first download of each image counts as a guided trace. */
   guided: boolean
   /** The open image's name, for that count. */
   name: string | null
@@ -21,10 +21,16 @@ type Args = {
   changeSettings: (next: Settings, after?: () => void) => void
   pickLook: (id: PresetId, extra?: Partial<Settings>, after?: () => void) => void
   setSticker: (next: StickerSettings | null) => void
+  /** The sticker an image opens with, laid in with no Undo step. */
+  settleSticker: (next: StickerSettings) => void
 }
 
-/** What the picked card changed, as it was before: put back when another card is picked, where nothing has changed it since. */
-type Before = { preset?: PresetId; set: Partial<Settings>; was: Partial<Settings> }
+/**
+ * What the picked card changed, as it was before: put back when another card is picked, where nothing has
+ * changed it since. `job`: the image opened set up for its job (lib/guide arrivalSettings), so leaving
+ * the job's card puts back the look's own values for what the job set.
+ */
+type Before = { preset?: PresetId; set: Partial<Settings>; was: Partial<Settings>; job?: boolean }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -39,18 +45,18 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * Sticker card is picked again. A look picked while a card is on gets the
  * card's settings too (`pickLook`).
  */
-export function useMake({ settings, stickerSettings, useCase, guided, name, image, traced, changeSettings, pickLook, setSticker }: Args) {
+export function useMake({ settings, stickerSettings, useCase, guided, name, image, traced, changeSettings, pickLook, setSticker, settleSticker }: Args) {
   const [picked, setPicked] = useState<MakeCardId>(() => cardForUse(useCase?.id))
-  const before = useRef<Before>({ set: {}, was: {} })
+  const before = useRef<Before>({ set: {}, was: {}, job: !!useCase && traced })
   const lastSticker = useRef<StickerSettings | null>(null)
-  // The guide can pick a job after the page opened, and a new image starts on its job's card.
+  // Each image starts on its job's card: `useCase` is the job only for an image opened set up for it (state/useEntry jobOn).
   const [forUse, setForUse] = useState(useCase?.id)
   const [forImage, setForImage] = useState(image)
   if (useCase?.id !== forUse || image !== forImage) {
     setForUse(useCase?.id)
     setForImage(image)
     setPicked(cardForUse(useCase?.id))
-    before.current = { set: {}, was: {} }
+    before.current = { set: {}, was: {}, job: !!useCase && traced }
   }
   const chosen = cardById(picked)
   const id: MakeCardId = stickerSettings ? 'sticker' : picked === 'sticker' || (chosen.look && chosen.look !== settings.preset) ? 'print' : picked
@@ -67,7 +73,7 @@ export function useMake({ settings, stickerSettings, useCase, guided, name, imag
     }
     if (!traced) return done()
     // Put back what the last card set, where it still holds what that card set.
-    const b = before.current
+    const b: Before = before.current.job && useCase ? { set: useCase.settings(settings.preset), was: settingsFor(settings.preset) } : before.current
     const back: Partial<Settings> = {}
     for (const k of Object.keys(b.set) as (keyof Settings)[]) if (same(settings[k], b.set[k])) Object.assign(back, { [k]: b.was[k] })
     const from = b.preset && settings.preset === card.look ? b.preset : settings.preset
@@ -94,21 +100,22 @@ export function useMake({ settings, stickerSettings, useCase, guided, name, imag
     })
   }
 
-  // A sticker job's image opens with its sticker on, as its card says.
+  // A sticker job's image opens with its sticker on, as its card says, as part of how it opened (no Undo step).
   useEffect(() => {
-    if (image && traced && useCase?.sticker) setSticker(useCase.sticker)
+    if (image && traced && useCase?.sticker) settleSticker(useCase.sticker)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per image opened
   }, [image])
 
-  /** The header's Download: the card's file, counted once per image as a guided trace when you came from the site. */
-  const counted = useRef<string | null>(null)
-  const downloadCard = (x: ReturnType<typeof useExports>) => {
-    if (guided && name && image && counted.current !== image) {
-      counted.current = image
+  // Arrived from the site: the first download of each image, by any button, counts once as a guided trace (ADR 0002).
+  useEffect(() => {
+    if (!guided || !image || !name) return
+    let counted = false
+    return whenSaved(() => {
+      if (counted) return
+      counted = true
       track('guided', name)
-    }
-    return card.download.run(x)
-  }
+    })
+  }, [guided, image, name])
 
-  return { card, chooseCard, pickLook: pickLookFor, downloadCard }
+  return { card, chooseCard, pickLook: pickLookFor }
 }
