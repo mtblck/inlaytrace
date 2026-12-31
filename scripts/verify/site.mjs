@@ -144,8 +144,13 @@ if (siteOrigin) {
     page.on('request', (r) => r.method() === 'POST' && !r.url().includes('/_mb/') && !r.url().includes('/_vercel/') && posts.push(r.url()))
     await page.locator('#drop-input').setInputFiles({ name: 'emblem.png', mimeType: 'image/png', buffer: png })
     await page.waitForURL(/\/app\//, { timeout: 15_000 })
-    await traced(page)
-    check(!new URL(page.url()).searchParams.has('dropped') && posts.length === 0, `an image chosen in the home page's drop zone opens and traces in the app, with no upload (${posts.length} posts)`)
+    // Traced, or the app says why not (a handoff that didn't arrive): the check then names it rather than timing out.
+    const said = page.locator('[role=alert]').filter({ hasText: /\S/ }).first()
+    await Promise.race([traced(page), said.waitFor({ timeout: 60_000 })]).catch(() => {})
+    const why = (await said.count()) ? await said.innerText() : ''
+    const ok = (await page.getByText(/Traced in [\d,]+ ms$/).count()) > 0
+    if (!ok) await shot(page, 'site-drop-zone')
+    check(ok && !new URL(page.url()).searchParams.has('dropped') && posts.length === 0, `an image chosen in the home page's drop zone opens and traces in the app, with no upload (${posts.length} posts${why ? `; the app said: ${why}` : ''}; at ${page.url()})`)
     await page.close()
   }
 
