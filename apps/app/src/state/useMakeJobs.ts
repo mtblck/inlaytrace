@@ -1,19 +1,20 @@
 /**
- * What the Engrave and Tumbler wrap cards (make/cards.ts) keep: their options
+ * What the Engrave, Tumbler wrap and 3D print cards (make/cards.ts) keep: their options
  * (and Laser cut's material preview), their downloads, the one being made, and a download that failed, said at
  * the top of the panel (SidePanel) whichever step is showing. Engrave works
- * from the opened photo, the wrap from the drawing as it is now. Each card
+ * from the opened photo, the wrap and the 3D print from the drawing as it is now. Each card
  * has its own error, dropped when another image opens or its options change.
  */
 import { useRef, useState } from 'react'
-import { ENGRAVE_DEFAULTS, WRAP_DEFAULTS, type CutPreview, type EngraveOptions, type WrapOptions } from '../make/options'
+import { ENGRAVE_DEFAULTS, PRINT_DEFAULTS, WRAP_DEFAULTS, type CutPreview, type EngraveOptions, type PrintOptions, type WrapOptions } from '../make/options'
 import type { Doc, InkEdits } from '../lib/doc'
 import type { Source } from '../lib/image'
 import { save } from '../lib/save'
 import type { MakeCardId } from '../make/cards'
 
-export type MakeFiles = { engraving: () => Promise<void>; wrap: () => Promise<void> }
-type Job = 'engrave' | 'tumbler'
+export type MakeFiles = { engraving: () => Promise<void>; wrap: () => Promise<void>; model: () => Promise<void> }
+type Job = 'engrave' | 'tumbler' | 'print3d'
+const JOBS: readonly string[] = ['engrave', 'tumbler', 'print3d'] satisfies Job[]
 
 /** A failed download in words: a part of the app that didn't load says so, not "Failed to fetch dynamically imported module". */
 export function jobMessage(error: unknown): string {
@@ -25,6 +26,7 @@ export function jobMessage(error: unknown): string {
 export function useMakeJobs(source: Source | null, drawing: { doc: Doc; inks: InkEdits; name: string } | null) {
   const [engrave, setEngraveNow] = useState<EngraveOptions>(ENGRAVE_DEFAULTS)
   const [wrap, setWrapNow] = useState<WrapOptions>(WRAP_DEFAULTS)
+  const [print, setPrintNow] = useState<PrintOptions>(PRINT_DEFAULTS)
   /** The Laser cut card's material preview. */
   const [cutOn, setCutOn] = useState<CutPreview>('off')
   const [errors, setErrors] = useState<Partial<Record<Job, string>>>({})
@@ -70,6 +72,11 @@ export function useMakeJobs(source: Source | null, drawing: { doc: Doc; inks: In
         const { wrapSvg } = await import('../make/tumbler')
         return { blob: new Blob([wrapSvg(drawing.doc, drawing.inks, wrap)], { type: 'image/svg+xml' }), name: `${name}-wrap.svg` }
       }),
+    model: () =>
+      attempt('print3d', async () => {
+        if (!drawing) throw new Error('There’s no drawing to print yet.')
+        return (await import('../make/print3d/file')).printFile(drawing.doc, drawing.inks, print, name)
+      }),
   }
 
   /** Changing a card's options drops its error: the next download is a new try. */
@@ -82,5 +89,10 @@ export function useMakeJobs(source: Source | null, drawing: { doc: Doc; inks: In
     setErrors((e) => ({ ...e, tumbler: undefined }))
   }
 
-  return { engrave, setEngrave, wrap, setWrap, cutOn, setCutOn, files, making, errorFor: (card: MakeCardId) => (card === 'engrave' || card === 'tumbler' ? (errors[card] ?? null) : null) }
+  const setPrint = (next: (was: PrintOptions) => PrintOptions) => {
+    setPrintNow(next)
+    setErrors((e) => ({ ...e, print3d: undefined }))
+  }
+
+  return { engrave, setEngrave, wrap, setWrap, print, setPrint, cutOn, setCutOn, files, making, errorFor: (card: MakeCardId) => (JOBS.includes(card) ? (errors[card as Job] ?? null) : null) }
 }
