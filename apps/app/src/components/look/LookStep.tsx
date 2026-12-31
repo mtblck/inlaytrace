@@ -80,6 +80,14 @@ export function LookStep(w: Workspace) {
           </button>
         )}
       </section>
+      {w.imageSet.active && (
+        <section className="border-b border-rule px-5 py-4" data-section="set-look">
+          <button className="btn w-full justify-center" onClick={w.imageSet.lookForAll} data-look-for-all="">
+            Use this look for all {w.imageSet.items.length}
+          </button>
+          <p className="field-hint mt-2">Each image in the set has its own look, and changes here are for this one. This copies {presetNameOf(chosen)} and these settings to the others.</p>
+        </section>
+      )}
       {/* The three settings most images need, here in place of Adjust's own. */}
       <section className="space-y-4 border-b border-rule px-5 py-4" data-section="fine-tune" aria-labelledby="fine-tune-title">
         <h3 id="fine-tune-title" className="text-[13px] font-semibold text-ink">

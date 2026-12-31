@@ -1,4 +1,4 @@
-/** The site part: the landing page and docs, plus first looks, batch and centerline in the app. Run by verify.mjs. */
+/** The site part: the landing page and docs, plus first looks, sets of images and centerline in the app. Run by verify.mjs. */
 import { unzipSync } from 'fflate'
 import { readFileSync } from 'node:fs'
 import { browser, check, exportSvg, fixturePng, modeOf, newPage, openRow, chooseLook, retrace, SCRIPTS, setMode, shot, siteOrigin, traced, trySample, VECTOR } from './kit.mjs'
@@ -46,7 +46,7 @@ import { url } from './args.mjs'
   await ph.close()
 }
 
-// ---- Batch: several images, one zip --------------------------------------------
+// ---- A set: several images through the same steps, one zip -------------------------
 {
   const bt = await newPage({ width: 1440, height: 900 })
   await bt.goto(url)
@@ -58,17 +58,44 @@ import { url } from './args.mjs'
     { name: 'emblem.png', mimeType: 'image/png', buffer: b },
     { name: 'drawing.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="5" height="5"/></svg>') },
   ])
-  const dialog = bt.locator('[data-batch]')
-  await dialog.waitFor()
-  check((await dialog.getByRole('listitem').count()) === 4, 'dropping several images opens the batch, one row each')
-  await dialog.getByRole('button', { name: 'Trace all' }).click()
-  await dialog.getByRole('button', { name: 'Download zip' }).and(bt.locator(':enabled')).waitFor({ timeout: 60_000 })
-  check((await dialog.locator('[data-batch-item="done"]').count()) === 3 && (await dialog.locator('[data-batch-item="skipped"]').count()) === 1, 'three traced, the SVG skipped')
-  const [dl] = await Promise.all([bt.waitForEvent('download'), dialog.getByRole('button', { name: 'Download zip' }).click()])
+  await traced(bt)
+  const strip = bt.locator('[data-set-strip]')
+  await strip.waitFor()
+  const items = strip.locator('[data-set-item]')
+  check((await items.count()) === 3 && (await strip.locator('[data-set-note]').innerText()).includes('1 file was left out'), 'several images open as a set under the canvas, the SVG left out and said so')
+  check((await strip.locator('[data-set-item="current"]').filter({ hasText: 'emblem.png' }).count()) === 1, 'the first is on screen, an image like any other')
+  await strip.locator('[data-set-item="done"]').nth(1).waitFor({ timeout: 60_000 })
+  check((await strip.locator('[data-set-item="done"] img').count()) === 2, 'the others are traced in the background, each with its trace in the strip')
+  // The second image on screen: the step stays, and the first keeps its place in the strip.
+  await items.nth(1).getByRole('button').first().click()
+  await strip.locator('[data-set-item="current"]').filter({ hasText: 'pinwheel.png' }).waitFor({ timeout: 30_000 })
+  await traced(bt)
+  check((await strip.locator('[data-set-item="done"]').filter({ hasText: 'emblem.png' }).count()) === 2, 'clicking one puts it on screen, the one before kept with its trace')
+  // Its look for all: the others are traced again with it.
+  await bt.locator('[data-look-for-all]').click()
+  await strip.locator('[data-set-item="waiting"], [data-set-item="tracing"]').first().waitFor({ timeout: 5_000 })
+  await strip.locator('[data-set-item="done"]').nth(1).waitFor({ timeout: 60_000 })
+  check((await strip.locator('[data-set-item="done"]').count()) === 2, 'Use this look for all traces the others again with it')
+  // Add images: a chooser of its own, whose images join the set.
+  const [chooser] = await Promise.all([bt.waitForEvent('filechooser'), strip.getByRole('button', { name: 'Add images' }).click()])
+  await chooser.setFiles([{ name: 'more.png', mimeType: 'image/png', buffer: a }])
+  await items.nth(3).waitFor()
+  check((await items.count()) === 4, 'Add images puts more in the set')
+  await items.nth(3).hover()
+  await items.nth(3).getByRole('button', { name: /^Take .* out of the set$/ }).click()
+  const download = strip.locator('[data-set-download]')
+  await download.and(bt.locator(':enabled')).waitFor({ timeout: 60_000 })
+  const [dl] = await Promise.all([bt.waitForEvent('download'), download.click()])
   const names = Object.keys(unzipSync(readFileSync(await dl.path())))
-  check(names.sort().join() === 'emblem-2.svg,emblem.svg,pinwheel.svg', `the zip has an SVG per image, same names kept apart (${names.join(', ')})`)
-  check((await bt.getByRole('button', { name: 'Try a sample' }).count()) === 1, 'and nothing opened on the page meanwhile')
-  await dialog.getByRole('button', { name: 'Close' }).click()
+  check(names.join() === 'emblem.svg,pinwheel.svg,emblem-2.svg', `the zip has an SVG per image in the strip's order, same names kept apart (${names.join(', ')})`)
+  // Out of the set: one left ends it.
+  await items.nth(2).hover()
+  await items.nth(2).getByRole('button', { name: /^Take .* out of the set$/ }).click()
+  check((await items.count()) === 2, 'an image can be taken out of the set')
+  await items.nth(0).hover()
+  await items.nth(0).getByRole('button', { name: /^Take .* out of the set$/ }).click()
+  await strip.waitFor({ state: 'detached' })
+  check((await bt.getByText(/Traced in [\d,]+ ms$/).count()) > 0, 'one image left ends the set, with that image still on screen')
   await bt.close()
 }
 

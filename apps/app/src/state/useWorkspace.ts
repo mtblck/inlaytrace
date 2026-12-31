@@ -38,6 +38,7 @@ import { useDragOver } from './useDragOver'
 import { useEntry } from './useEntry'
 import { useEyedropper, usePicking } from './useEyedropper'
 import { useOpening } from './useOpening'
+import { useImageSet } from './useImageSet'
 import { THIN_CARDS, useThinParts } from './useThinParts'
 import { tracesTiled } from '../make/options'
 import { usePanels } from './usePanels'
@@ -56,9 +57,6 @@ const keepOwnColors = (s: Settings): Settings => ({ ...settingsFor('logo'), ownC
 export function useWorkspace() {
   const sizeSearch = useSizeSearch()
   const cancelSize = sizeSearch.cancel
-  /** Several images dropped or chosen at once, waiting to be batch traced. */
-  const [batch, setBatch] = useState<File[] | null>(null)
-
   const [settings, setSettings] = useState<Settings>(() => settingsFor('logo'))
   const settingsRef = useRef(settings)
   settingsRef.current = settings
@@ -97,7 +95,7 @@ export function useWorkspace() {
   const fileInput = useRef<HTMLInputElement>(null)
 
   /** A new image on screen: its look, its settings and a fresh workspace. */
-  const onOpened: OnOpened = (next, { restore, start }, previous) => {
+  const onOpened: OnOpened = (next, { restore, start, fromSet }, previous) => {
     // A sample's own settings (the pumpkin poster's Recognize text and Trace at 2×) don't follow it to the next image.
     const after = sampleNamed(previous)?.settings
     resetTrace()
@@ -134,10 +132,10 @@ export function useWorkspace() {
     // Opened from the SVG editor page (/app/?mode=edit): the first file opens in Edit, traced first if it's an image.
     const toEdit = !restore && editFirst.current
     if (editFirst.current) consumeEditEntry()
-    setWorkMode(restore?.edits.doc || next.svg || toEdit ? 'edit' : 'trace')
+    if (!fromSet) setWorkMode(restore?.edits.doc || next.svg || toEdit ? 'edit' : 'trace')
     // An SVG is its own drawing: there's no original to compare it with, so it opens in Vector.
-    setMode(restore || toEdit || next.svg ? 'vector' : 'split')
-    viewChosen.current = !!restore || toEdit || !!next.svg
+    if (!fromSet) setMode(restore || toEdit || next.svg ? 'vector' : 'split')
+    viewChosen.current = !!restore || toEdit || !!next.svg || !!fromSet
     setZoom(null)
   }
   // The SVG editor link starts empty, waiting for a file, rather than bringing back the last image;
@@ -185,11 +183,6 @@ export function useWorkspace() {
   useSavedSession(session, settings, trace)
 
   // ---- Opening, and starting over ---------------------------------------------
-  // A batch isn't the first file: whatever opens after it opens as usual.
-  useEffect(() => {
-    if (batch && editFirst.current) consumeEditEntry()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- when a batch starts; editFirst is a ref
-  }, [batch])
   const detached = edits.doc !== null
   const { pending, setPending, startOver, closeImage, guard, chooseOutside, open, openSample } = useOpening(session, () => {
     resetTrace()
@@ -334,6 +327,7 @@ export function useWorkspace() {
   // ---- Export -------------------------------------------------------------
   /** What every export is made from (lib/exports.ts). */
   const jobs = useMakeJobs(source, doc ? { doc, inks: edits.inks, name: fileBase, size, tiled: tracesTiled(!source?.svg && !detached, pipeline.tracedWith ?? settings) } : null)
+  const imageSet = useImageSet({ session, settings, svg, setPending })
   const exports = { ...useExports(doc ? { name: fileBase, doc, edits, sticker, size, svg, optimized: fresh } : null, jobs.cut.kerf), ...jobs.files }
   /** Clean up's own download: the cleaned image as a PNG (cleanupRun loads with Clean up). */
   const downloadCleanPng = async () => {
@@ -387,7 +381,7 @@ export function useWorkspace() {
     tracedCleanup, pipeline, startOver, closeImage, detached, chooseOutside, open, openSample, sampleOpen, cleanable, cleanupPending, traced, doc, shown, size,
     stickerSettings, artIds, svg, stickerInks, inks, strokes, lineCount, lineTrace, selection, shapes, enterNodes, moveAxis, fixInImage, chooseMode, chooseTool,
     wide, viewMode, viewPicking, chooseViewTool, traceLine, busy, firstTrace, stats, exports, downloadCleanPng, cutOverlaps, traceInstead, docked, editTools, cleanTools,
-    rulersOn, studio, jobs, thin, ...stepState, doneEditing, ...make, batch, setBatch, settings, presetPicked, guessed, tool, setTool, workMode, setWorkMode, viewTool, picking, setPicking, axis, pending, setPending, dragOver, setDragOver,
+    rulersOn, studio, jobs, thin, ...stepState, doneEditing, ...make, imageSet, settings, presetPicked, guessed, tool, setTool, workMode, setWorkMode, viewTool, picking, setPicking, axis, pending, setPending, dragOver, setDragOver,
     exportSize, setExportSize, source, edits, commit, fileBase, base, trace,
     traceSource, status, prep, sticker, side, stickerBusy, stickerError, fresh, theme, toggle,
     // What downloads is the drawing on screen: not during a re-trace, nor while the sticker is worked out.

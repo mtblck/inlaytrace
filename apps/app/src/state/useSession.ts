@@ -24,6 +24,8 @@ export type OpenOptions = {
   start?: SampleStart
   /** An SVG opened again with its shapes outside the artboard deleted or kept. */
   outside?: OutsideChoice
+  /** Another image of the set put on screen (state/useImageSet): it keeps the step you're on, and says nothing of a restore. */
+  fromSet?: boolean
 }
 
 /** `previous` is the name of the image that was open before. */
@@ -80,7 +82,7 @@ export function useSession({ restoreFirst, dropped = false, onOpened }: { restor
       id.current = restore?.id ?? newSessionId()
       setTitle(restore?.title ?? null)
       imageSaved.current = !!restore && !restore.copy
-      setNote(restore ? 'restored' : null)
+      setNote(restore && !how.fromSet ? 'restored' : null)
       swap(next)
       if (restore) {
         reserveIds(restore.edits.doc)

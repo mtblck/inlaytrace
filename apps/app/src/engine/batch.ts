@@ -1,13 +1,14 @@
 /**
- * Batch tracing: many images, one preset, one zip. Each image is decoded here
- * (a canvas, as for one image), traced and optimised in workers of the
- * batch's own (a `TracePool`, several images at once), so the page and the
- * image on screen carry on as normal.
+ * Tracing the images of a set (state/useImageSet.ts) that aren't on screen:
+ * each is decoded here (a canvas, as for one image), given its settings,
+ * traced and optimised in a worker of the set's own (a `TracePool`, several
+ * images at once), so the page and the image on screen carry on as normal.
+ * Loads when a set first has an image to trace.
  */
 import { zipSync, strToU8 } from 'fflate'
-import { loadSource, pixelsOf } from '../lib/image'
+import { loadSource, pixelsOf, type Source } from '../lib/image'
+import type { CleanupOp } from '../lib/cleanup'
 import type { TraceClient } from './client'
-import { inLanes } from './pool'
 import { finerFor, maxTraceEdge, toTraceOptions, type Settings } from './presets'
 
 /** The name an image's SVG gets in the zip: its own, with -2, -3… for repeats. */
@@ -19,68 +20,47 @@ export function zipName(file: string, index: number, used: Set<string>) {
   return name
 }
 
-/** SVGs are already vectors: a batch skips them. */
+/** SVGs are already vectors: a set leaves them out. */
 export const isSvgFile = (file: { name: string; type: string }) => file.type === 'image/svg+xml' || /\.svg$/i.test(file.name)
 
-export type BatchItem = { name: string; state: 'waiting' | 'tracing' | 'done' | 'skipped' | 'failed'; bytes?: number; message?: string }
+/** What an image of a set is traced with: its own settings, or (null) the ones `pick` gives it from its pixels. */
+export type TraceJob = { settings: Settings | null; cleanup?: CleanupOp[] }
 
 /**
- * Trace every file with `settings` and return the zip (null if cancelled).
- * Several at once, one on each client (`TracePool`), each image decoded only
- * when a client is free for it, so only that many images' pixels are held at
- * a time. The zip lists the SVGs in the files' order, whatever order they
- * finish in. `update` hears each item's state as it changes; `cancelled` is
- * checked between images.
+ * Trace one file and optimize the SVG, as a download would be. `pick` gives
+ * an image that has no settings yet its own (the look guessed for it). Null
+ * when the client was stopped; a failure throws, with the reason.
  */
-export async function runBatch(files: File[], settings: Settings, clients: TraceClient[], update: (index: number, item: BatchItem) => void, cancelled: () => boolean): Promise<Uint8Array | null> {
-  let stopped = false
-  const done = await inLanes(
-    clients,
-    files.length,
-    async (client, i): Promise<Uint8Array | null> => {
-      const file = files[i]
-      if (isSvgFile(file)) {
-        update(i, { name: file.name, state: 'skipped', message: 'already an SVG' })
-        return null
-      }
-      update(i, { name: file.name, state: 'tracing' })
-      try {
-        const source = await loadSource(file, file.name)
-        let pixels
-        try {
-          pixels = pixelsOf(source, maxTraceEdge(settings.preset), settings.preset !== 'pixel', finerFor(settings))
-        } finally {
-          source.bitmap.close()
-          URL.revokeObjectURL(source.url)
-        }
-        const { rgba, width, height } = pixels
-        const traced = await client.trace(rgba, width, height, toTraceOptions(settings, pixels.upscale))
-        if (!traced) {
-          stopped = true
-          return null
-        }
-        if (traced.type !== 'traced') throw new Error(traced.type === 'error' ? traced.message : 'The trace stopped.')
-        const optimised = await client.optimize(traced.svg)
-        if (!optimised) {
-          stopped = true
-          return null
-        }
-        const svg = strToU8(optimised.type === 'optimized' ? optimised.svg : traced.svg)
-        update(i, { name: file.name, state: 'done', bytes: svg.length })
-        return svg
-      } catch (error) {
-        update(i, { name: file.name, state: 'failed', message: error instanceof Error ? error.message : String(error) })
-        return null
-      }
-    },
-    () => stopped || cancelled(),
-  )
-  if (stopped || cancelled()) return null
-  // Named in the files' order: two files with the same name keep both, "logo.svg", "logo-2.svg".
+export async function traceFile(file: File, job: TraceJob, client: TraceClient, pick: (source: Source) => Settings): Promise<{ svg: string; settings: Settings } | null> {
+  const opened = await loadSource(file, file.name)
+  // Clean up's changes are part of the image: a set image you cleaned up is traced cleaned.
+  const source = job.cleanup?.length ? await import('../lib/cleanupRun').then((m) => m.cleanedSource(opened, job.cleanup!)) : opened
+  let settings: Settings
+  let pixels
+  try {
+    settings = job.settings ?? pick(opened)
+    pixels = pixelsOf(source, maxTraceEdge(settings.preset), settings.preset !== 'pixel', finerFor(settings))
+  } finally {
+    for (const s of new Set([opened, source])) {
+      s.bitmap.close()
+      URL.revokeObjectURL(s.url)
+    }
+  }
+  const { rgba, width, height } = pixels
+  const traced = await client.trace(rgba, width, height, toTraceOptions(settings, pixels.upscale))
+  if (!traced) return null
+  if (traced.type !== 'traced') throw new Error(traced.type === 'error' ? traced.message : 'The trace stopped.')
+  const optimised = await client.optimize(traced.svg)
+  if (!optimised) return null
+  return { svg: optimised.type === 'optimized' ? optimised.svg : traced.svg, settings }
+}
+
+/** One zip of SVGs, in the order given, each named after its image (repeats kept apart). */
+export function zipSvgs(entries: { name: string; svg: string }[]): Uint8Array {
   const out: Record<string, Uint8Array> = {}
   const used = new Set<string>()
-  done.forEach((svg, i) => {
-    if (svg) out[zipName(files[i].name, i, used)] = svg
+  entries.forEach((e, i) => {
+    out[zipName(e.name, i, used)] = strToU8(e.svg)
   })
-  return Object.keys(out).length ? zipSync(out, { level: 6 }) : new Uint8Array(0)
+  return zipSync(out, { level: 6 })
 }

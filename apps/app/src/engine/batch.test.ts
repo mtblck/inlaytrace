@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { unzipSync } from 'fflate'
-import { isSvgFile, runBatch, zipName } from './batch'
+import { unzipSync, strFromU8 } from 'fflate'
+import { isSvgFile, traceFile, zipName, zipSvgs } from './batch'
 import { settingsFor, type TraceOptions } from './presets'
 import type { TraceClient } from './client'
 
@@ -10,70 +10,48 @@ vi.mock('../lib/image', () => ({
   pixelsOf: () => ({ rgba: new Uint8ClampedArray(16 * 16 * 4), width: 16, height: 16, upscale: 4 }),
 }))
 
-describe('batch naming', () => {
+const client = (seen: TraceOptions[] = []) =>
+  ({
+    trace: async (_rgba: Uint8ClampedArray, _w: number, _h: number, o: TraceOptions) => (seen.push(o), { type: 'traced', svg: '<svg/>' }),
+    optimize: async () => ({ type: 'optimized', svg: '<svg>small</svg>' }),
+  }) as unknown as TraceClient
+
+describe('set naming', () => {
   it('names each SVG after its image, keeping repeats apart', () => {
     const used = new Set<string>()
     expect(['logo.png', 'logo.jpg', 'logo.png', 'photo.webp', '.png'].map((f, i) => zipName(f, i, used))).toEqual(['logo.svg', 'logo-2.svg', 'logo-3.svg', 'photo.svg', 'image-5.svg'])
   })
-  it('skips SVGs, by type or name', () => {
+  it('knows SVGs, by type or name', () => {
     expect(isSvgFile({ name: 'a.svg', type: '' })).toBe(true)
     expect(isSvgFile({ name: 'a', type: 'image/svg+xml' })).toBe(true)
     expect(isSvgFile({ name: 'a.png', type: 'image/png' })).toBe(false)
   })
+  it('zips in the order given', () => {
+    const zip = unzipSync(zipSvgs([{ name: 'b.png', svg: '<svg>1</svg>' }, { name: 'a.png', svg: '<svg>2</svg>' }, { name: 'b.jpg', svg: '<svg>3</svg>' }]))
+    expect(Object.keys(zip)).toEqual(['b.svg', 'a.svg', 'b-2.svg'])
+    expect(strFromU8(zip['b-2.svg'])).toBe('<svg>3</svg>')
+  })
 })
 
-describe('batch tracing', () => {
-  it('traces Outline art with lines scaled by how far each image was upscaled', async () => {
+describe('tracing an image of a set', () => {
+  const file = new File(['x'], 'small.png', { type: 'image/png' })
+  it('traces Outline art with lines scaled by how far the image was upscaled', async () => {
     const seen: TraceOptions[] = []
-    const client = {
-      trace: async (_rgba: Uint8ClampedArray, _w: number, _h: number, o: TraceOptions) => (seen.push(o), { type: 'traced', svg: '<svg/>' }),
-      optimize: async (svg: string) => ({ type: 'optimized', svg }),
-    } as unknown as TraceClient
-    const zip = await runBatch([new File(['x'], 'small.png', { type: 'image/png' })], settingsFor('outline'), [client], () => {}, () => false)
-    expect(zip?.length).toBeGreaterThan(0)
-    expect(seen).toHaveLength(1)
+    const got = await traceFile(file, { settings: settingsFor('outline') }, client(seen), () => settingsFor('logo'))
+    expect(got?.svg).toBe('<svg>small</svg>')
+    expect(got?.settings.preset).toBe('outline')
     expect(seen[0].strokes).toBe(true)
     expect(seen[0].scale).toBe(4)
   })
-})
-
-describe('batch tracing on several workers', () => {
-  it('traces side by side and zips in the files’ order, whatever finishes first', async () => {
-    let running = 0
-    let most = 0
-    const lane = (delay: number) =>
-      ({
-        trace: async () => {
-          running++
-          most = Math.max(most, running)
-          await new Promise((r) => setTimeout(r, delay))
-          running--
-          return { type: 'traced', svg: '<svg/>' }
-        },
-        optimize: async (svg: string) => ({ type: 'optimized', svg }),
-      }) as unknown as TraceClient
-    const names = ['b.png', 'a.png', 'b.png', 'c.svg', 'd.png']
-    const files = names.map((n) => new File(['x'], n, { type: n.endsWith('.svg') ? 'image/svg+xml' : 'image/png' }))
-    const states: string[] = []
-    const zip = await runBatch(files, settingsFor('logo'), [lane(15), lane(1)], (i, item) => states.push(`${i}:${item.state}`), () => false)
-    expect(Object.keys(unzipSync(zip!))).toEqual(['b.svg', 'a.svg', 'b-2.svg', 'd.svg'])
-    expect(most).toBe(2)
-    expect(states).toContain('3:skipped')
+  it('asks for settings only when the image has none', async () => {
+    const pick = vi.fn(() => settingsFor('lineart'))
+    expect((await traceFile(file, { settings: null }, client(), pick))?.settings.preset).toBe('lineart')
+    expect(pick).toHaveBeenCalledTimes(1)
   })
-
-  it('stops handing out images once cancelled', async () => {
-    let traced = 0
-    let cancel = false
-    const client = {
-      trace: async () => {
-        traced++
-        cancel = true
-        return { type: 'traced', svg: '<svg/>' }
-      },
-      optimize: async (svg: string) => ({ type: 'optimized', svg }),
-    } as unknown as TraceClient
-    const files = [1, 2, 3].map((n) => new File(['x'], `${n}.png`, { type: 'image/png' }))
-    expect(await runBatch(files, settingsFor('logo'), [client], () => {}, () => cancel)).toBeNull()
-    expect(traced).toBe(1)
+  it('gives null when the worker was stopped, and throws a failure', async () => {
+    const stopped = { trace: async () => null } as unknown as TraceClient
+    expect(await traceFile(file, { settings: settingsFor('logo') }, stopped, () => settingsFor('logo'))).toBeNull()
+    const failing = { trace: async () => ({ type: 'error', message: 'too big' }) } as unknown as TraceClient
+    await expect(traceFile(file, { settings: settingsFor('logo') }, failing, () => settingsFor('logo'))).rejects.toThrow('too big')
   })
 })

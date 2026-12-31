@@ -15,9 +15,16 @@ export function FileBlock(w: Workspace) {
             {trace && trace.width < source.originalWidth && `, traced at ${trace.width} × ${trace.height}`}
           </div>
           <div className="mt-2.5 flex gap-1.5">
-            <button className="btn btn-primary" onClick={() => fileInput.current?.click()}>
-              Replace
-            </button>
+            {!w.imageSet.active && (
+              <button className="btn btn-primary" onClick={() => fileInput.current?.click()}>
+                Replace
+              </button>
+            )}
+            {!source.svg && (
+              <button className="btn" onClick={() => w.imageSet.pickImages()} title="Trace several images, each in its own look, and download them together" data-add-images="">
+                Add images
+              </button>
+            )}
             <button className="btn" onClick={startOver} title="Clear this image and your edits, here and from this browser’s storage">
               Start over
             </button>
