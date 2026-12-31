@@ -139,8 +139,8 @@ if (siteOrigin) {
     const page = await newPage({ width: 1280, height: 900 })
     await page.goto(siteOrigin)
     await page.locator('#drop').waitFor()
-    // Large enough that arriving from the site doesn't upscale it first: CI has no upscaling model to fetch.
-    const png = Buffer.from(await fixturePng(page, 'emblem.svg', 1400), 'base64')
+    // A small image, which arrives with Upscale 4× on: it's traced as it is at once, and the upscale (half a minute or more) runs behind.
+    const png = Buffer.from(await fixturePng(page, 'emblem.svg', 480), 'base64')
     const posts = []
     page.on('request', (r) => r.method() === 'POST' && !r.url().includes('/_mb/') && !r.url().includes('/_vercel/') && posts.push(r.url()))
     await page.locator('#drop-input').setInputFiles({ name: 'emblem.png', mimeType: 'image/png', buffer: png })

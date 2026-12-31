@@ -165,6 +165,7 @@ export function useWorkspace() {
   const tracedCleanup = workMode === 'clean' && heldCleanup ? heldCleanup : cleanup
   const pipeline = usePipeline(source, tracedCleanup, cleanup, settings, {
     onError: setLoadError,
+    hold: edits.doc !== null,
     // Once per image, not per retrace as the settings change; never the sample or a restored session.
     onTraced: (s) => session.counted.current && track('traced', s.name),
     onSymmetry: (found) => {
@@ -345,8 +346,7 @@ export function useWorkspace() {
       session.dropShapes()
       setWorkMode('trace')
     })
-
-  const traceSettings = useTraceSettings({ settings, setSettings, source, traceSource, traceText, sizeSearch, guard, detached, commit, clearSelection: () => selection.clear(), setPicking, presetPicked, setPresetPicked, ownLook, setGuessed, jobLook: useCase?.look })
+  const traceSettings = useTraceSettings({ settings, setSettings, source, traceSource, traceText, sizeSearch, guard, detached, commit, clearSelection: () => selection.clear(), setPicking, presetPicked, setPresetPicked, ownLook, setGuessed, jobLook: useCase?.look, sharper: prep.sharper })
   const { changeSettings } = traceSettings
 
   const eyedropper = useEyedropper({ session, doc, inks, image: traceSource ?? base ?? source, picking, setPicking, keep: viewPicking, settingsRef, changeSettings, setFillColour, editInks })
