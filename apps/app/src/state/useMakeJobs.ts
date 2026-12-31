@@ -14,7 +14,8 @@ import type { MakeCardId } from '../make/cards'
 
 export type MakeFiles = { engraving: () => Promise<void>; wrap: () => Promise<void>; model: () => Promise<void> }
 type Job = 'engrave' | 'tumbler' | 'print3d'
-const JOBS: readonly string[] = ['engrave', 'tumbler', 'print3d'] satisfies Job[]
+const JOBS: readonly Job[] = ['engrave', 'tumbler', 'print3d']
+const isJob = (card: MakeCardId): card is Job => (JOBS as readonly string[]).includes(card)
 
 /** A failed download in words: a part of the app that didn't load says so, not "Failed to fetch dynamically imported module". */
 export function jobMessage(error: unknown): string {
@@ -94,5 +95,5 @@ export function useMakeJobs(source: Source | null, drawing: { doc: Doc; inks: In
     setErrors((e) => ({ ...e, print3d: undefined }))
   }
 
-  return { engrave, setEngrave, wrap, setWrap, print, setPrint, cutOn, setCutOn, files, making, errorFor: (card: MakeCardId) => (JOBS.includes(card) ? (errors[card as Job] ?? null) : null) }
+  return { engrave, setEngrave, wrap, setWrap, print, setPrint, cutOn, setCutOn, files, making, errorFor: (card: MakeCardId) => (isJob(card) ? (errors[card] ?? null) : null) }
 }

@@ -66,7 +66,7 @@ export function extrude(part: Part, depth: number): Mesh {
       edges.add(key(a, b)).add(key(b, c)).add(key(c, a))
     }
     // Walls along the top's own edge (each edge its triangles use one way only), so they meet the top and
-    // bottom exactly: counterclockwise round the solid seen from above, so (a, b, b up) faces out.
+    // bottom exactly: counterclockwise around the solid seen from above, so (a, b, b up) faces out.
     for (const e of edges) {
       const a = Math.floor(e / flat.length)
       const b = e % flat.length

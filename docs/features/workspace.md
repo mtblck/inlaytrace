@@ -55,12 +55,16 @@ its dock ([On a phone](on-a-phone.md)).
     filament too; steps are at least 0.2 mm, a layer, so with more colors than
     that allows, colors close in tone share a height. **Leave out the
     background** makes the plate follow the art. A **Cookie cutter** is a
-    1.2 mm wall round the art's outline and round any holes in it, with a 4 mm
-    flange at the bottom, to print flange down. A **Keychain** is the art raised
-    on a plate 2 mm wider than its outline, with a ring at the top. The card
-    tidies specks and turns gradients off, as Cricut does; pieces under half a
-    millimeter across are left out, since a nozzle can't print them. The panel
-    shows the model from the front and above.
+    1.2 mm wall around the art's outline and around any holes in it, with a 4 mm
+    flange at the bottom, to print flange down; it is mirrored, so the cookie
+    comes out the right way around when the cutter is turned over to cut. A
+    **Keychain** is the art raised on a plate that reaches 2 mm past its
+    outline, with a ring at the top; art in separate pieces gets one plate that
+    joins them, or a note when they are too far apart. The card tidies specks
+    and turns gradients off, as Cricut does. Pieces under about half a
+    millimeter across are left out, since a nozzle can't print them; a cutter's
+    and a keychain's outline also leave out pieces and fill holes under about
+    2 mm across. The panel shows the model from the front and above.
   **Other file types and sizes** opens Export. Before a trace opens,
   the panel has the sticker row and the Export row instead.
 

@@ -137,7 +137,7 @@ export function strokeRings(pts: Pt[], width: number): Pt[][] {
   return out
 }
 
-/** The shapes filled into a grid of `cell` mm over their bounds, with `pad` mm of empty cells round them. */
+/** The shapes filled into a grid of `cell` mm over their bounds, with `pad` mm of empty cells around them. */
 export function rasterize(shapes: Flat[], cell: number, pad: number): Grid | null {
   const b = boundsOf(shapes)
   if (!b) return null

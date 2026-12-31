@@ -70,7 +70,7 @@ export const MAKE_CARDS: MakeCard[] = [
   {
     id: 'print3d',
     label: '3D print',
-    blurb: 'The drawing as a solid to print: each color raised to its own height on a plate, a cookie cutter round its outline, or a keychain, as a 3MF or STL.',
+    blurb: 'The drawing as a solid to print: each color raised to its own height on a plate, a cookie cutter around its outline, or a keychain, as a 3MF or STL.',
     // Flat colors with specks tidied away, as for Cricut: a speck would print as a pin, and a gradient has no height.
     settings: job('cricut').settings,
     download: { label: 'Download 3D file', run: (x) => x.model() },

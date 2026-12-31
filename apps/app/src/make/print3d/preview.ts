@@ -4,6 +4,7 @@
  * top in its color, over darker copies stepping down to its bottom for the
  * sides; lower parts first, so a taller part stands over what is behind it.
  */
+import { rgbOf } from '../../lib/colors'
 import type { PrintModel } from './model'
 import type { Polygon } from './contour'
 
@@ -16,9 +17,9 @@ const pathOf = (polys: Polygon[]) => polys.map((p) => ring(p.outer) + p.holes.ma
 
 /** A color made darker, for a side in shade. */
 export function shade(hex: string, k: number): string {
-  const v = parseInt(hex.replace('#', '').slice(0, 6).padEnd(6, '0'), 16)
-  const c = (s: number) => Math.round(((v >> s) & 255) * k)
-  return `#${((c(16) << 16) | (c(8) << 8) | c(0)).toString(16).padStart(6, '0')}`
+  return `#${rgbOf(hex)
+    .map((c) => Math.round(c * k).toString(16).padStart(2, '0'))
+    .join('')}`
 }
 
 export function previewSvg(m: PrintModel): string {

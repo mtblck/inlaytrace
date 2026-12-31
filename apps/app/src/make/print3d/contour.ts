@@ -7,6 +7,7 @@
  * keychain's border are measured on.
  */
 import type { Pt } from '../../lib/pathdata'
+import { inside, signedArea } from '../../lib/svgShapes'
 
 /**
  * One outline with the holes in it, in mm, y down as the drawing is. `exact` is the same before thinning:
@@ -17,25 +18,12 @@ export type Polygon = { outer: Pt[]; holes: Pt[][]; exact?: { outer: Pt[]; holes
 /** A field over a w × h block of cells; above zero is inside. */
 export type Field = { w: number; h: number; v: Float32Array }
 
-export const ringArea = (r: Pt[]) => {
-  let a = 0
-  for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j].x - r[i].x) * (r[j].y + r[i].y)
-  return a / 2
-}
-
-function inside(p: Pt, r: Pt[]) {
-  let on = false
-  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-    const a = r[i]
-    const b = r[j]
-    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) on = !on
-  }
-  return on
-}
+/** A ring's signed area: above zero for one winding, below for the other. */
+export const ringArea = (r: Pt[]) => signedArea(r) / 2
 
 /**
  * The edges where `f` crosses zero, as closed rings in cell coordinates (cell i's center is x = i).
- * Cells outside the block count as outside, so every ring closes. Every ring goes round its inside the
+ * Cells outside the block count as outside, so every ring closes. Every ring goes around its inside the
  * same way, so an outline and a hole wind opposite ways.
  */
 export function marchingSquares(f: Field): Pt[][] {
@@ -139,7 +127,7 @@ export function simplify(ring: Pt[], tol: number): Pt[] {
 
 /**
  * The region where `f` is above zero as polygons in mm: rings from marching squares, mapped by `toMm`,
- * thinned to `tol` mm, rings under `minArea` mm² dropped, and each hole put in the smallest outline round it.
+ * thinned to `tol` mm, rings under `minArea` mm² dropped, and each hole put in the smallest outline around it.
  */
 export function polygonsOf(f: Field, toMm: (p: Pt) => Pt, tol: number, minArea: number): Polygon[] {
   type Ring = { ring: Pt[]; exact: Pt[] }
@@ -157,7 +145,7 @@ export function polygonsOf(f: Field, toMm: (p: Pt) => Pt, tol: number, minArea: 
   outers.sort((p, q) => p.area - q.area)
   for (const hole of holes) {
     const p = hole.exact[0]
-    const home = outers.find((o) => inside(p, o.exact))
+    const home = outers.find((o) => inside(o.exact, p))
     home?.holes.push(hole)
   }
   return outers.map((o) => ({ outer: o.ring, holes: o.holes.map((h) => h.ring), exact: { outer: o.exact, holes: o.holes.map((h) => h.exact) } }))
