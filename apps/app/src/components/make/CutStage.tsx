@@ -9,6 +9,7 @@ import type { Workspace } from '../../state/useWorkspace'
 
 export function CutStage({ doc, edits, sticker, size, jobs }: Workspace) {
   const material = jobs.cutOn
+  const kerf = jobs.cut.kerf
   const ref = useRef<HTMLCanvasElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const captionId = useId()
@@ -38,14 +39,14 @@ export function CutStage({ doc, edits, sticker, size, jobs }: Workspace) {
       const ctx = ref.current?.getContext('2d')
       if (!ctx) return
       try {
-        drawCut(ctx, drawing, { width: sheetW, height: sheetH, unit }, material, w, h)
+        drawCut(ctx, drawing, { width: sheetW, height: sheetH, unit }, material, w, h, kerf)
         setFailed(false)
       } catch {
         setFailed(true)
       }
     }, 150)
     return () => clearTimeout(t)
-  }, [drawing, material, sheetW, sheetH, unit, w, h])
+  }, [drawing, material, sheetW, sheetH, unit, w, h, kerf])
   if (!drawing || !sheet || material === 'off') return null
   const label = MATERIALS[material].label
   return (

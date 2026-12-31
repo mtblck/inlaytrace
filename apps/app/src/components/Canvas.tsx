@@ -6,9 +6,8 @@ import { pathBounds, transformShape, union, type Affine } from '../lib/transform
 import { DrawLayer } from './DrawLayer'
 import { effective } from '../lib/zoom'
 import { useZoomGestures } from './canvas/useZoomGestures'
-import { AxisOverlay, HIT_PX, HitPath, OutlinePath, SelectedOutline, VectorPath } from './canvas/parts'
+import { AxisOverlay, HIT_PX, HitPath, OutlinePath, SelectedOutline, ThinMarks, VectorPath } from './canvas/parts'
 import { RULER_PX } from '../lib/rulers'
-import { Rulers } from './Rulers'
 import type { Props } from './canvas/types'
 import { AimLayer } from './canvas/AimLayer'
 import { GradientLayer } from './canvas/GradientLayer'
@@ -18,6 +17,8 @@ import { BoxLayer } from './canvas/BoxLayer'
 import { onDemand } from './onDemand'
 export type { Overlays, SelectMode, ShownPath, Tool, ViewMode } from './canvas/types'
 // The Shape builder's layer, loaded when the tool is first picked.
+// Rulers are off until asked for (Shift+R), so they load then.
+const Rulers = onDemand(() => import('./Rulers').then((m) => m.Rulers))
 const BuilderLayer = onDemand(() => import('./canvas/BuilderLayer').then((m) => m.BuilderLayer))
 
 /** A fingertip's reach around a node or handle: about 40 px across, near the 44 px touch-target guideline. */
@@ -269,6 +270,8 @@ export function Canvas(props: Props) {
                   ))}
                 </g>
               )}
+
+              {overlays.marks && <ThinMarks marks={overlays.marks} />}
 
               {nodeOverlay !== null && (
                 <path d={nodeOverlay} fill={overlays.nodeColor} opacity={0.9} pointerEvents="none" data-overlay="nodes" data-count={allNodes!.length} />

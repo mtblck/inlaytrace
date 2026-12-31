@@ -12,10 +12,13 @@ import { StickerSection } from '../layout/StickerSection'
 import { EngraveSection } from './EngraveSection'
 import { TumblerSection } from './TumblerSection'
 import { LaserSection } from './LaserSection'
+import { CutChecks } from './CutChecks'
+import { StencilSection } from './StencilSection'
 import { PrintSection } from './PrintSection'
 import type { Workspace } from '../../state/useWorkspace'
 
-const PANELS = new Set(['sticker', 'laser', 'engrave', 'tumbler', 'print3d'])
+/** The row a card opens on: its own options, or Cricut's cutting check. */
+const PANELS: Record<string, string> = { sticker: 'sticker', laser: 'laser', stencil: 'stencil', engrave: 'engrave', tumbler: 'tumbler', print3d: 'print3d', cricut: 'cut-checks' }
 /** The card whose row was last opened, for the page's life. */
 let lastCard: string | null = null
 
@@ -28,7 +31,7 @@ export function MakeStep(w: Workspace) {
   useEffect(() => {
     if (card.id === lastCard) return
     lastCard = card.id
-    if (PANELS.has(card.id)) open.current('sticker', card.id)
+    if (PANELS[card.id]) open.current('sticker', PANELS[card.id])
   }, [card.id])
   return (
     <>
@@ -67,6 +70,8 @@ export function MakeStep(w: Workspace) {
       </section>
       {card.id === 'sticker' && doc && <StickerSection {...w} doc={doc} />}
       {card.id === 'laser' && <LaserSection {...w} />}
+      {(card.id === 'laser' || card.id === 'cricut') && <CutChecks {...w} />}
+      {card.id === 'stencil' && <StencilSection {...w} />}
       {card.id === 'engrave' && <EngraveSection {...w} />}
       {card.id === 'tumbler' && doc && <TumblerSection {...w} doc={doc} />}
       {card.id === 'print3d' && doc && <PrintSection {...w} doc={doc} />}

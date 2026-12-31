@@ -9,8 +9,8 @@ import { offThread, type OffThread } from '../lib/exportsClient'
 /** PNG, which draws on a canvas, fetched once there is a drawing; the other formats are made in a worker. */
 const formats = () => import('../lib/exports')
 
-/** `drawing` is null until there is one; the buttons are disabled meanwhile, so each action has one. */
-export function useExports(drawing: Drawing | null) {
+/** `drawing` is null until there is one; the buttons are disabled meanwhile, so each action has one. `kerf` (mm) is the Laser cut card's, for every laser cut file. */
+export function useExports(drawing: Drawing | null, kerf = 0) {
   const [copied, setCopied] = useState(false)
   const [pngError, setPngError] = useState<string | null>(null)
   const [objectsError, setObjectsError] = useState<string | null>(null)
@@ -70,7 +70,7 @@ export function useExports(drawing: Drawing | null) {
     pdf: async () => drawing && fetched((f) => f.pdfFile(drawing)),
     eps: async () => drawing && fetched((f) => f.epsFile(drawing)),
     dxf: async (curves?: DxfCurves) => drawing && fetched((f) => f.dxfFile(drawing, curves)),
-    cut: async (format: 'svg' | 'dxf', curves?: DxfCurves) => drawing && fetched((f) => f.cutFile(drawing, format, curves)),
+    cut: async (format: 'svg' | 'dxf', curves?: DxfCurves) => drawing && fetched((f) => f.cutFile(drawing, format, curves, kerf)),
     swatches: async (format: SwatchFormat) => drawing && fetched((f) => f.swatchesFile(drawing, format), ({ blob, name }) => save(blob, name)),
     layers: async () => {
       if (!drawing) return

@@ -20,7 +20,7 @@ type Props = {
   onEps: () => void
   /** Curves as true arcs, or as short straight pieces for software that reads no arcs. */
   onDxf: (curves: 'arcs' | 'lines') => void
-  /** The laser cut file: outlines only, each shared edge once, as an SVG or a DXF (its curves as the DXF's). */
+  /** The laser cut file: outlines only, each shared edge once (or with the Laser cut card's kerf, each piece whole and grown by half of it), as an SVG or a DXF (its curves as the DXF's). */
   onCut: (format: 'svg' | 'dxf', curves: 'arcs' | 'lines') => void
   /** The colours as swatches; there are none to give with nothing drawn. */
   onSwatches: (format: SwatchFormat) => void
@@ -114,7 +114,7 @@ export function ExportOptions(p: Props) {
                 aria-label={`Laser cut ${format.toUpperCase()}`}
                 disabled={p.disabled}
                 onClick={() => p.onCut(format, curves)}
-                title={`A cut file as ${format.toUpperCase()}: outlines only, no fills, as hairlines. Cut lines are red and score lines blue, and an edge two shapes share is written once, so the laser never cuts a line twice`}
+                title={`A cut file as ${format.toUpperCase()}: outlines only, no fills, as hairlines. Cut lines are red and score lines blue, and an edge two shapes share is written once, so the laser never cuts a line twice (unless a kerf is set on the Laser cut card)`}
               >
                 {format.toUpperCase()}
               </button>
