@@ -598,7 +598,8 @@ export async function selectChecks(page, label, id, n) {
     await page.keyboard.down('Shift')
     await page.mouse.click(p.x, p.y)
     await page.keyboard.up('Shift')
-    added = (await page.locator('[data-selection-box]').getAttribute('data-selection-box')) === '2'
+    // The selection box re-renders after the click lands; read it once it has, not before.
+    added = await page.waitForFunction(() => document.querySelector('[data-selection-box]')?.getAttribute('data-selection-box') === '2', null, { timeout: 5000 }).then(() => true, () => false)
     break
   }
   check(added, `${label}: Shift-click adds a second shape`)
