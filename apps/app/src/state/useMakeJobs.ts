@@ -1,12 +1,12 @@
 /**
- * What the Engrave and Tumbler wrap cards (make/cards.ts) keep: their options,
- * their downloads, the one being made, and a download that failed, said at
+ * What the Engrave and Tumbler wrap cards (make/cards.ts) keep: their options
+ * (and Laser cut's material preview), their downloads, the one being made, and a download that failed, said at
  * the top of the panel (SidePanel) whichever step is showing. Engrave works
  * from the opened photo, the wrap from the drawing as it is now. Each card
  * has its own error, dropped when another image opens or its options change.
  */
 import { useRef, useState } from 'react'
-import { ENGRAVE_DEFAULTS, WRAP_DEFAULTS, type EngraveOptions, type WrapOptions } from '../make/options'
+import { ENGRAVE_DEFAULTS, WRAP_DEFAULTS, type CutPreview, type EngraveOptions, type WrapOptions } from '../make/options'
 import type { Doc, InkEdits } from '../lib/doc'
 import type { Source } from '../lib/image'
 import { save } from '../lib/save'
@@ -25,6 +25,8 @@ export function jobMessage(error: unknown): string {
 export function useMakeJobs(source: Source | null, drawing: { doc: Doc; inks: InkEdits; name: string } | null) {
   const [engrave, setEngraveNow] = useState<EngraveOptions>(ENGRAVE_DEFAULTS)
   const [wrap, setWrapNow] = useState<WrapOptions>(WRAP_DEFAULTS)
+  /** The Laser cut card's material preview. */
+  const [cutOn, setCutOn] = useState<CutPreview>('off')
   const [errors, setErrors] = useState<Partial<Record<Job, string>>>({})
   const [making, setMaking] = useState<Job | null>(null)
   // The guard itself, read at the click: state would let two clicks in one frame both through.
@@ -80,5 +82,5 @@ export function useMakeJobs(source: Source | null, drawing: { doc: Doc; inks: In
     setErrors((e) => ({ ...e, tumbler: undefined }))
   }
 
-  return { engrave, setEngrave, wrap, setWrap, files, making, errorFor: (card: MakeCardId) => (card === 'engrave' || card === 'tumbler' ? (errors[card] ?? null) : null) }
+  return { engrave, setEngrave, wrap, setWrap, cutOn, setCutOn, files, making, errorFor: (card: MakeCardId) => (card === 'engrave' || card === 'tumbler' ? (errors[card] ?? null) : null) }
 }

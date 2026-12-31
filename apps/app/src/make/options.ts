@@ -1,5 +1,5 @@
 /**
- * The Engrave and Tumbler wrap cards' options and their defaults, apart from
+ * The Engrave, Tumbler wrap and Laser cut cards' options and their defaults, apart from
  * the code that makes their files (engrave.ts, tumbler.ts), which loads with
  * the Make step or at a download: the workspace holds these from the start.
  */
@@ -42,3 +42,6 @@ export type WrapOptions = {
 }
 
 export const WRAP_DEFAULTS: WrapOptions = { unit: 'mm', top: 90, bottom: 72, height: 120, art: 80, noBackground: true }
+
+/** The Laser cut card's preview: the cut drawn on a material in place of the trace, or off (the outlines over the trace). */
+export type CutPreview = MaterialName | 'off'

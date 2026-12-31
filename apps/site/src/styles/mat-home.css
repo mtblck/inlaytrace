@@ -171,3 +171,43 @@
     padding-bottom: 64px;
   }
 }
+
+/* The hero's drop zone (scripts/drop.ts): a dashed patch of the mat, lit while an image is over the hero. */
+.m-hero .drop {
+  margin-top: 18px;
+  padding: 12px 16px;
+  border: 1.5px dashed var(--line);
+  border-radius: 6px;
+  color: var(--text-soft);
+  max-width: 31em;
+}
+.m-hero .drop p {
+  margin: 0;
+}
+.m-hero .drop label {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.m-hero .drop label:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.m-hero .drop input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.m-hero .drop-note:empty {
+  display: none;
+}
+.m-hero .drop-note {
+  margin-top: 6px;
+  font-size: 0.92rem;
+}
+.m-hero.dragging .drop {
+  border-color: var(--mark);
+  background: var(--sunk);
+  color: var(--text);
+}

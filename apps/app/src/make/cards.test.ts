@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAKE_CARDS, cardById, cardForUse } from './cards'
+import { MAKE_CARDS, cardById, cardForUse, showsCut, showsMaterial } from './cards'
 import { USES } from '../lib/uses'
 
 describe('Make cards', () => {
@@ -27,5 +27,15 @@ describe('Make cards', () => {
     expect(cardForUse(undefined)).toBe('print')
     expect(cardForUse('laser')).toBe('laser')
     expect(cardForUse('blurry-logo')).toBe('print')
+  })
+
+  it('Laser cut shows its material view only once a material is picked, and in Make', () => {
+    const at = (card: Parameters<typeof cardById>[0], cutOn: string, workMode = 'sticker') => ({ docked: true, workMode, card: cardById(card), jobs: { cutOn } })
+    expect(showsCut(at('laser', 'off'))).toBe(false)
+    expect(showsCut(at('laser', 'birch'))).toBe(true)
+    expect(showsCut(at('laser', 'birch', 'edit'))).toBe(false)
+    expect(showsCut(at('plotter', 'birch'))).toBe(false)
+    expect(showsMaterial(at('engrave', 'off'))).toBe(true)
+    expect(showsMaterial(at('laser', 'off'))).toBe(false)
   })
 })

@@ -8,19 +8,11 @@ import { buildCutDxf, buildCutSvg } from './cutFile'
 import { layerFiles, visiblePaths } from './doc'
 import { objectFiles } from './objects'
 import { MAX_PNG_PIXELS, optimizeSvg } from './save'
-import { withoutBackground, withoutCutLine } from './sticker'
-import { normalizeHex } from './svg'
+import { withoutCutLine } from './sticker'
 import { swatchColors, swatchFile, type SwatchFormat } from './swatches'
 import { pngPixels, withSize } from './exportSize'
-import { ExportError, optimizedSvg, pageOf, svgText, type Drawing, type DxfCurves, type ExportedFile } from './exportSvg'
+import { drawableOf as drawable, ExportError, optimizedSvg, pageOf, svgText, type Drawing, type DxfCurves, type ExportedFile } from './exportSvg'
 import { buildDxf, buildEps, buildPdf } from './vectorExport'
-
-/** What the formats that aren't SVG draw: the shapes as shown, with the background. */
-function drawable({ doc, edits, sticker }: Drawing) {
-  const paths = visiblePaths(doc, edits.inks)
-  // As the SVG: a sticker's backing takes the drawing's background shape's place.
-  return { width: doc.width, height: doc.height, background: edits.background ? normalizeHex(edits.background) : null, paths: sticker ? withoutBackground(paths, doc.width, doc.height) : paths, sticker }
-}
 
 export const pdfFile = (d: Drawing): ExportedFile => ({ blob: new Blob([buildPdf(drawable(d), pageOf(d), d.name) as BlobPart], { type: 'application/pdf' }), name: `${d.name}.pdf` })
 export const epsFile = (d: Drawing): ExportedFile => ({ blob: new Blob([buildEps(drawable(d), pageOf(d), d.name)], { type: 'application/postscript' }), name: `${d.name}.eps` })

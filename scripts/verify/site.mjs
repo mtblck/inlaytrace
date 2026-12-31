@@ -134,6 +134,21 @@ if (siteOrigin) {
     await page.close()
   }
 
+  // The home page's drop zone: an image chosen there opens in the app, handed over in this browser, with nothing sent.
+  {
+    const page = await newPage({ width: 1280, height: 900 })
+    await page.goto(siteOrigin)
+    await page.locator('#drop').waitFor()
+    const png = Buffer.from(await fixturePng(page, 'emblem.svg'), 'base64')
+    const posts = []
+    page.on('request', (r) => r.method() === 'POST' && !r.url().includes('/_mb/') && !r.url().includes('/_vercel/') && posts.push(r.url()))
+    await page.locator('#drop-input').setInputFiles({ name: 'emblem.png', mimeType: 'image/png', buffer: png })
+    await page.waitForURL(/\/app\//, { timeout: 15_000 })
+    await traced(page)
+    check(!new URL(page.url()).searchParams.has('dropped') && posts.length === 0, `an image chosen in the home page's drop zone opens and traces in the app, with no upload (${posts.length} posts)`)
+    await page.close()
+  }
+
   // The comparison page keeps the old hero: the badge as pixels and as shapes, split by a line the range input and a drag both move.
   const cmp = await newPage({ width: 1440, height: 900 })
   check((await cmp.goto(new URL('compare/', siteOrigin).href))?.ok(), 'the comparison page loads')

@@ -11,6 +11,7 @@ import { push, redo, startHistory, undo, type History } from '../lib/history'
 import { loadSource, typed, type Source } from '../lib/image'
 import { isSample } from '../lib/sample'
 import { clearSession, forgetImage, loadSession, newSessionId, saveImage, saveState } from '../lib/session'
+import { takeHandoff } from '../lib/handoff'
 import type { OutsideChoice } from '../lib/svgImport'
 import { track } from '../lib/track'
 
@@ -29,8 +30,8 @@ export type OpenOptions = {
 /** `previous` is the name of the image that was open before. */
 export type OnOpened = (source: Source, how: OpenOptions, previous: string | null) => void
 
-/** `restoreFirst` false starts empty, leaving a saved session where it is. */
-export function useSession({ restoreFirst, onOpened }: { restoreFirst: boolean; onOpened: OnOpened }) {
+/** `restoreFirst` false starts empty, leaving a saved session where it is; `dropped` opens the image the site handed over (lib/handoff.ts) instead. */
+export function useSession({ restoreFirst, dropped = false, onOpened }: { restoreFirst: boolean; dropped?: boolean; onOpened: OnOpened }) {
   const [source, setSource] = useState<Source | null>(null)
   const [error, setError] = useState<string | null>(null)
   /** The name you gave the image, which downloads are named after; null keeps the file's own (`source.name`, which stays its identity). */
@@ -139,14 +140,22 @@ export function useSession({ restoreFirst, onOpened }: { restoreFirst: boolean; 
     // StrictMode runs effects twice in development; restore once.
     if (restoredOnce.current) return
     restoredOnce.current = true
-    if (!restoreFirst) return
     const seqAtStart = openSeq.current
+    if (dropped) {
+      void takeHandoff().then((handed) => {
+        if (openSeq.current !== seqAtStart) return
+        if (handed) void open(handed.file, handed.name)
+        else setError('The image you dropped didn’t reach the app (this browser may not keep files for a moment). Open it here instead.')
+      })
+      return
+    }
+    if (!restoreFirst) return
     void loadSession().then((saved) => {
       // Anything opened meanwhile (a drop, a paste, the sample) wins.
       if (!saved || openSeq.current !== seqAtStart) return
       void open(saved.image.file, saved.image.name, { restore: { settings: saved.settings, edits: saved.edits, id: saved.image.id, title: saved.title, copy: saved.copy }, outside: saved.image.outside })
     })
-  }, [open, restoreFirst])
+  }, [open, restoreFirst, dropped])
 
   /**
    * Record an edit, computed from the latest state rather than the render that

@@ -2,10 +2,11 @@
  * What there is to export, and the SVG, which Copy and Download need at a
  * click. Every other format is in exports.ts, which loads when one is asked for.
  */
-import type { Doc, Edits } from './doc'
+import { visiblePaths, type Doc, type Edits } from './doc'
 import { withSize, type ExportSize } from './exportSize'
 import { ExportError, optimizeSvg } from './save'
-import { pageSize, type StickerShapes } from './sticker'
+import { pageSize, withoutBackground, type StickerShapes } from './sticker'
+import { normalizeHex } from './svg'
 
 /** What there is to export: the drawing with its edits, at a size, under a name. */
 export type Drawing = {
@@ -28,6 +29,13 @@ export { ExportError }
 
 /** The page every whole export is: the drawing at the export size, or with a sticker, its box at the same scale. */
 export const pageOf = (d: Drawing): ExportSize => pageSize(d.size, d.doc, d.sticker?.box)
+
+/** What the formats that aren't SVG draw, and the Laser cut card's preview: the shapes as shown, with the background. */
+export function drawableOf({ doc, edits, sticker }: Pick<Drawing, 'doc' | 'edits' | 'sticker'>) {
+  const paths = visiblePaths(doc, edits.inks)
+  // As the SVG: a sticker's backing takes the drawing's background shape's place.
+  return { width: doc.width, height: doc.height, background: edits.background ? normalizeHex(edits.background) : null, paths: sticker ? withoutBackground(paths, doc.width, doc.height) : paths, sticker }
+}
 
 export const optimizedSvg = async (d: Drawing) => d.optimized ?? (await optimizeSvg(d.svg))
 

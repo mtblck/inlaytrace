@@ -25,6 +25,10 @@ its dock ([On a phone](on-a-phone.md)).
   Pen plotter traces it as Centerline), names what the header's Download
   saves, and for a laser or plotter shows the lines on the canvas. Sticker
   opens the sticker's backing and cut line under the cards.
+  - **Laser cut**'s **Preview** row can show the cut on a material in place
+    of the trace: the cut lines burned into a sheet of birch, walnut, acrylic
+    and the rest, at the export size, so you see the pieces before cutting.
+    It's off by default, which keeps the outlines over the trace.
   - **Engrave a photo** works from the photo itself, not the trace: fine,
     crisp or patterned dots (dithering) saved as a black-and-white PNG at the
     laser's dots per inch, with that resolution written into the file so laser
