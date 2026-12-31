@@ -32,6 +32,8 @@ export const CLEAN_HINT: Record<CleanTool, string> = {
   wand: 'Click an area of one color to select it. Shift-click adds.',
   keep: 'Paint back in what Remove the background took.',
   remove: 'Paint away what Remove the background left.',
+  detail: 'Paint over a face or small text to trace that area at 2×.',
+  plain: 'Paint over the tint to take it out of the 2× area.',
 }
 export const VIEWS = [
   ['split', 'Split'],

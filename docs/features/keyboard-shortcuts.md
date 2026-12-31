@@ -33,6 +33,8 @@ panel. The choice is kept in this browser.
 | Delete | Clear the wand's selection to the background |
 | K | Keep: paint back in what Remove the background took |
 | R | Remove: take away what Remove the background left |
+| T | Detail: paint an area to trace at 2× |
+| Y | Less detail: take an area back out |
 | [ / ] | Brush smaller, bigger (every brush) |
 | Shift [ / Shift ] | Brush softer, harder |
 | ⌥ click | Pick the brush color from the image (Brush, Fill, Magic wand) |

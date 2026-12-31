@@ -11,6 +11,7 @@ import { ModeRail } from './ModeRail'
 import { StatusStrip } from './StatusStrip'
 import { PrepNotice } from './PrepNotice'
 import { SymmetryNotice } from './SymmetryNotice'
+import { DetailNotice } from './DetailNotice'
 import { Stage } from './Stage'
 import type { Workspace } from '../../state/useWorkspace'
 import { useEffect, useRef } from 'react'
@@ -54,6 +55,7 @@ export function WorkSurface(w: Workspace) {
             </div>
           )}
           <PrepNotice prep={prep} takeSharper={w.takeSharper} />
+          <DetailNotice detail={w.pipeline.detail} />
           <SymmetryNotice symmetric={w.pipeline.symmetric} />
           <PanelHandle down={panelDown} onDown={setPanelDown} column={canvasColumn} aside={aside} keepBar={workMode === 'clean'} />
           <StatusStrip {...w} />

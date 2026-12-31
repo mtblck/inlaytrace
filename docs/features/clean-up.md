@@ -93,6 +93,30 @@ or flip you make afterwards, so changing the image doesn't lose them. If you
 change the image's pixels, leave Clean up once to remove the background again
 before painting its mask. Painting the mask never runs the model again.
 
+## Detail (T) and Less detail (Y): more detail in one area
+
+*Trace at 2×* (in Prepare) keeps small features, but over the whole image: on
+the pumpkin patch poster in Outline art it took 63 s instead of 17 s on 4 cores, and made the file half
+again as big. When only a face or a line of small text needs it, paint over
+that part with **Detail** instead. The tint shows the area; **Less detail**
+takes part of it back.
+
+When you leave Clean up, the trace shows as usual, then the painted area is
+traced again on its own at twice the size (*Tracing the painted area at 2×…*
+under the canvas) and its shapes replace the trace's there. For the hayride
+riders on the poster that took under 3 s. The area is traced with as many
+colors as the shapes around it have, and each is taken to the nearest of the
+trace's, so colors match across the edge, and a shape that crosses it stays one
+shape.
+
+Paint a little past what needs the detail: where the edge of the area crosses
+an outline, the two traces can meet with a small step. With *Cut out* and
+*Stacked*, the area's shapes reach 0.75 px over the ones around them, so no
+hairline shows along the edge; with *Tiled* they meet exactly, so nothing
+overlaps. An area so big it can't be traced larger (past 3200 px at 2×) says so;
+turn on *Trace at 2×* then. The strokes are part of the clean-up list like
+Keep and Remove, so Undo and the session carry them.
+
 ## Fill (G) and the magic wand (W)
 
 - **Fill:** click the image to fill the area you click in the brush color: a

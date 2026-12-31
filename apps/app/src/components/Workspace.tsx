@@ -82,7 +82,7 @@ export const EDIT_TOOLS = (lines: number, lineTrace = lines > 0): RailTool<Tool>
 ]
 
 /** Clean up's tools by name (#199, #200, #202, #205, #206, #204). */
-export const CLEAN_TOOL_LABEL = { crop: 'Crop', straighten: 'Straighten', brush: 'Brush', eraser: 'Eraser', despeckle: 'Despeckle', heal: 'Heal', fill: 'Fill', wand: 'Magic wand', keep: 'Keep', remove: 'Remove' } as const
+export const CLEAN_TOOL_LABEL = { crop: 'Crop', straighten: 'Straighten', brush: 'Brush', eraser: 'Eraser', despeckle: 'Despeckle', heal: 'Heal', fill: 'Fill', wand: 'Magic wand', keep: 'Keep', remove: 'Remove', detail: 'Detail', plain: 'Less detail' } as const
 /** Keep and Remove paint over Remove background's mask, so they wait for it to be on. */
 export const CLEAN_TOOLS = (removeBackground: boolean): RailTool<keyof typeof CLEAN_TOOL_LABEL>[] => [
   { id: 'crop', label: CLEAN_TOOL_LABEL.crop, key: 'C', icon: icon('M5 1.5V13h11.5M1.5 5H13v11.5') },
@@ -107,6 +107,8 @@ export const CLEAN_TOOLS = (removeBackground: boolean): RailTool<keyof typeof CL
     icon: icon('M9 2.5l1.9 4 4.4.5-3.3 3 .9 4.3L9 12.2l-3.9 2.1.9-4.3-3.3-3 4.4-.5zM2 16L16 2'),
     ...(removeBackground ? {} : { disabled: 'Remove paints over Remove the background’s mask: turn that on in Trace first' }),
   },
+  { id: 'detail', label: CLEAN_TOOL_LABEL.detail, key: 'T', icon: icon('M7.5 2.5a5 5 0 100 10 5 5 0 000-10zM11 11l4.5 4.5M7.5 5.5v4M5.5 7.5h4') },
+  { id: 'plain', label: CLEAN_TOOL_LABEL.plain, key: 'Y', icon: icon('M7.5 2.5a5 5 0 100 10 5 5 0 000-10zM11 11l4.5 4.5M5.5 7.5h4') },
 ]
 
 /** Look and Make (Trace, Sticker & Cut) have no tools of their own: these are picked from the keyboard (H, Z, I) there. */

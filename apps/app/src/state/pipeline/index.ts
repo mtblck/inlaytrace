@@ -4,7 +4,8 @@
  * 1. useCleaned: the Clean up changes made to the image;
  * 2. usePrepared: background removal, upscaling and finding text (the AI worker);
  * 3. useTrace: the trace, and what's measured for the hints, then
- *    useSymmetric: the trace made exactly symmetrical when the image nearly is;
+ *    useDetail: the area painted with Clean up's Detail brush traced again at 2×,
+ *    and useSymmetric: the trace made exactly symmetrical when the image nearly is;
  * 4. useSticker: a backing behind the drawing;
  * 5. useOptimized: the drawing as it's exported.
  *
@@ -22,6 +23,7 @@ import { setOptimizer } from '../../lib/save'
 import type { Source } from '../../lib/image'
 import { useCleaned } from './useCleaned'
 import { usePrepared } from './usePrepared'
+import { useDetail } from './useDetail'
 import { useSymmetric } from './useSymmetric'
 import { useTrace, type TraceEvents } from './useTrace'
 
@@ -55,7 +57,8 @@ export function usePipeline(source: Source | null, tracedOps: CleanupOp[], ops: 
   const pixelsStale = opsPixelJson !== pixelJson
   const { traceSource, traceText, ...prep } = usePrepared(prepClient, source, base, tracedOps, settings, !pixelsStale, hold)
   const traced = useTrace(client, base, traceSource, traceText, settings, events)
-  const symmetric = useSymmetric(traced.trace, traced.symmetry, { text: traceText.length > 0, detached })
+  const detail = useDetail(client, traceSource, traced.trace, traced.tracedWith, tracedOps, traceText)
+  const symmetric = useSymmetric(detail.trace, traced.symmetry, { text: traceText.length > 0, detached })
 
   return {
     client,
@@ -70,8 +73,9 @@ export function usePipeline(source: Source | null, tracedOps: CleanupOp[], ops: 
     pixelsStale,
     prep,
     ...traced,
-    /** The trace on screen: made symmetrical if the image nearly is (useSymmetric). */
+    /** The trace on screen: with the painted area at 2× (useDetail), and made symmetrical if the image nearly is (useSymmetric). */
     trace: symmetric.trace,
+    detail,
     symmetric,
   }
 }

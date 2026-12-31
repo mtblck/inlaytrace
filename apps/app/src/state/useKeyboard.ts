@@ -7,7 +7,7 @@ import { isSingleKey, singleKeysOn } from '../lib/singleKeys'
 import type { Workspace } from './useWorkspace'
 
 /** Clean up's tool keys. */
-const CLEAN_KEYS = { c: 'crop', l: 'straighten', b: 'brush', e: 'eraser', d: 'despeckle', j: 'heal', g: 'fill', w: 'wand', k: 'keep', r: 'remove' } as const satisfies Record<string, CleanTool>
+const CLEAN_KEYS = { c: 'crop', l: 'straighten', b: 'brush', e: 'eraser', d: 'despeckle', j: 'heal', g: 'fill', w: 'wand', k: 'keep', r: 'remove', t: 'detail', y: 'plain' } as const satisfies Record<string, CleanTool>
 
 export function useKeyboard(w: Workspace) {
   const {
@@ -106,7 +106,7 @@ export function useKeyboard(w: Workspace) {
       // Clean up's own keys; Edit's tool keys don't reach past it, so leaving always goes through the mode switch.
       if (e.key === '?' || (e.key === '/' && e.shiftKey)) setShortcutsOpen(true)
       else if (Object.hasOwn(CLEAN_KEYS, key) && (settings.removeBackground || (key !== 'k' && key !== 'r'))) chooseCleanTool(CLEAN_KEYS[key as keyof typeof CLEAN_KEYS])
-      else if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && ['brush', 'eraser', 'despeckle', 'heal', 'keep', 'remove'].includes(cleanTool)) {
+      else if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && ['brush', 'eraser', 'despeckle', 'heal', 'keep', 'remove', 'detail', 'plain'].includes(cleanTool)) {
         // [ ] size, Shift + [ ] hardness, as in most paint programs.
         e.preventDefault()
         const up = e.code === 'BracketRight'

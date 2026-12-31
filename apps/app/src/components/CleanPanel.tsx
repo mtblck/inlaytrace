@@ -6,7 +6,7 @@
 import { useMemo, useRef, useState } from 'react'
 import {
   addOp,
-  adjustmentOf,
+  adjustmentOf, isDetailTool,
   LEVELS_DEFAULT,
   MIN_CROP_PX,
   setAdjustment,
@@ -66,7 +66,7 @@ export function CleanPanel(p: {
 
   return (
     <>
-      <Section row="tool" tool title={{ crop: 'Crop', straighten: 'Straighten', brush: 'Brush', eraser: 'Eraser', despeckle: 'Despeckle', heal: 'Heal', fill: 'Fill', wand: 'Magic wand', keep: 'Keep', remove: 'Remove' }[p.tool]}>
+      <Section row="tool" tool title={{ crop: 'Crop', straighten: 'Straighten', brush: 'Brush', eraser: 'Eraser', despeckle: 'Despeckle', heal: 'Heal', fill: 'Fill', wand: 'Magic wand', keep: 'Keep', remove: 'Remove', detail: 'Detail', plain: 'Less detail' }[p.tool]}>
         {isPaintTool(p.tool) ? (
           <BrushFields {...p} tool={p.tool} background={backgroundOf(size)} />
         ) : p.tool === 'fill' || p.tool === 'wand' ? (
@@ -295,12 +295,12 @@ function BrushFields(p: {
             : p.tool === 'heal'
               ? 'Paint over a mark (a stain, a watermark, a stray line) to fill it in from the pixels around it, keeping edges that run through it sharp.'
               : isMaskTool(p.tool)
-                ? `${p.tool === 'keep' ? 'Paint over what Remove the background took but should have kept, such as a pale edge or a thin part.' : 'Paint over what Remove the background left but should have taken, such as a shadow or a gap between shapes.'} The tint shows what’s removed. Your strokes apply each time it runs, so changing the image doesn’t lose them.`
+                ? isDetailTool(p.tool) ? `${p.tool === 'detail' ? 'Paint over a face, small text or anything else that needs more detail: when you leave Clean up, that area is traced again at 2× and set into the trace, the rest as before.' : 'Paint over the tinted area to take it out of the area traced at 2×.'} The tint shows the area. It keeps the trace’s colors, and is slower the bigger it is.` : `${p.tool === 'keep' ? 'Paint over what Remove the background took but should have kept, such as a pale edge or a thin part.' : 'Paint over what Remove the background left but should have taken, such as a shadow or a gap between shapes.'} The tint shows what’s removed. Your strokes apply each time it runs, so changing the image doesn’t lose them.`
                 : bg
             ? `Paints the background color, ${bg}, so stray marks, dust and signatures trace as nothing.`
             : 'Paints the background, which is transparent here, so stray marks trace as nothing.'}
       </p>
-      {isMaskTool(p.tool) && p.mask !== 'ready' && (
+      {isMaskTool(p.tool) && !isDetailTool(p.tool) && p.mask !== 'ready' && (
         <p className="field-hint" data-mask-state={p.mask}>
           {p.mask === 'working' ? 'Removing the background…' : p.mask === 'stale' ? 'The image has changed since the background was removed: leave Clean up to remove it again, then come back to paint its mask.' : 'Turn on Remove the background (in Trace) first.'}
         </p>
