@@ -11,7 +11,7 @@ re-traces within about 120 ms of the last change.
 On a wide screen the Look step's panel shows every preset as a small trace of
 your image as Clean up left it, made from a 512 px copy once the image's own
 first trace is in (Pixel art from 256 px), with the best guess marked. Logo, Illustration,
-Outline art, Line art and Poster show at once; Centerline and Pixel art are
+Outline art, Line art and Poster show at once; Centerline, Pixel art and Low-poly are
 under **More looks**. Under them, **Fine-tune** has Colors, Ignore specks and
 Smoothing (Adjust leaves those three out there), and **All settings** has the
 Prepare and Adjust rows with every other setting. A phone has the same tiles, under the image.
@@ -27,6 +27,7 @@ Prepare and Adjust rows with every other setting. A phone has the same tiles, un
 | **Centerline** | Single strokes for plotters and engraving | Inlay (skeleton) | Threshold Auto, specks 4 px, smoothing 1.5, corners 45°, stroke width measured |
 | **Poster** | Photos flattened into color bands | Inlay (quantized palette) | 24 colors, specks 8 px, smoothing 1, corners 90°, stacked |
 | **Pixel art** | Hard edges, nothing smoothed | Inlay (pixel staircase) | Its exact colors (up to 32); on an image that isn't pixel art (its top colors cover under 90% of it), clustered colors as Poster picks them. No speck filter, up to 4096 px |
+| **Low-poly** | Flat triangles, more of them along the edges | Triangles (Delaunay), not traced outlines | 32 colors, about 2,000 triangles. Fine-tune and Adjust show a **Triangles** slider (200 to 10,000) in place of Ignore specks and Smoothing |
 
 **Each image opens on the preset that suits it**, so its first trace is the
 right kind: Poster for a photo, Illustration for a drawing in many colors, Line

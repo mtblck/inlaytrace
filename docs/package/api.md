@@ -660,6 +660,38 @@ compound path in `ink`, as an `InlayResult`, so `toSvg` writes it. The grid
 never has more than about 400,000 cells: on a large photo, a `cell` smaller
 than that allows is raised to fit.
 
+#### `plot(image, options?)`
+
+```ts
+type PlotOptions = GrayOptions & { style?: 'hatch' | 'spiral' | 'line'; spacing?: number; angle?: number; layers?: number; pen?: number; ink?: string; floor?: number }
+function plot(image: ImageLike, options?: PlotOptions): InlayResult
+```
+
+The photo as pen strokes, for a pen plotter, as one stroked path (`stroke` is
+`pen`, default a third of `spacing`). `hatch` (the default) draws rows of
+straight lines `spacing` px apart (default 6), a new layer at another angle
+for each step darker: `angle` (default 45), then across it, then the two
+diagonals between, up to `layers` (1 to 4, default 4). `spiral` draws one
+spiral from the middle, `spacing` between turns, that wiggles wider where the
+photo is darker and lifts where it is white. `line` draws one unbroken line
+through points spread by the photo's darkness (its tones stretched and
+squared, so the shadows crowd), in nearest-neighbor order untangled by 2-opt;
+`MAX_LINE_POINTS` (12,000) caps the points. Darkness under `floor` (default
+0.04) draws nothing. A spiral has at most 120 turns and hatching 250 rows from
+the middle out: a `spacing` smaller than that allows is raised to fit.
+
+#### `lowPoly(rgba, width, height, options?)`
+
+```ts
+type LowPolyOptions = { triangles?: number; colors?: number; palette?: string[] }
+function lowPoly(rgba: ArrayLike<number>, width: number, height: number, options?: LowPolyOptions): InlayResult
+```
+
+What `trace(image, { preset: 'lowpoly' })` draws: about `triangles` flat
+triangles (default 2000), each the average of the pixels it covers, snapped to
+`colors` colors clustered as Poster picks them (default 32) or to your own
+`palette`. One path per color.
+
 #### `tumblerWrap({ top, bottom, height })`
 
 ```ts

@@ -43,7 +43,7 @@ const LONGER = {
   'packages/inlay/src/labels.ts': 447,
   'packages/inlay/src/palette.ts': 764,
   'packages/inlay/src/passes.ts': 519,
-  'packages/inlay/src/presets.ts': 523,
+  'packages/inlay/src/presets.ts': 510,
   'packages/inlay/src/ridges.ts': 804,
   'packages/inlay/src/settle.ts': 781,
   'packages/inlay/src/shapes.ts': 523,

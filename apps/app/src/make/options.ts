@@ -45,3 +45,20 @@ export const WRAP_DEFAULTS: WrapOptions = { unit: 'mm', top: 90, bottom: 72, hei
 
 /** The Laser cut card's preview: the cut drawn on a material in place of the trace, or off (the outlines over the trace). */
 export type CutPreview = MaterialName | 'off'
+
+export type ShadeStyle = 'hatch' | 'spiral' | 'line'
+
+/** The Plotter shading card's options (make/shade.ts): the photo drawn in pen strokes. */
+export type ShadeOptions = {
+  style: ShadeStyle
+  brightness: number
+  contrast: number
+  /** The drawing's width in mm; its height follows the photo. */
+  width: number
+  /** The gap between lines or turns, in mm (about between points for one line). */
+  spacing: number
+  /** The pen's width in mm, for the file's stroke and the preview. */
+  pen: number
+}
+
+export const SHADE_DEFAULTS: ShadeOptions = { style: 'hatch', brightness: 0, contrast: 0.2, width: 150, spacing: 1.2, pen: 0.35 }

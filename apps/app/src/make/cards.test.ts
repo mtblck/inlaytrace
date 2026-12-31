@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAKE_CARDS, cardById, cardForUse, showsCut, showsMaterial } from './cards'
+import { MAKE_CARDS, cardById, cardForUse, downloadOff, showsCut, showsMaterial, showsShading } from './cards'
 import { USES } from '../lib/uses'
 
 describe('Make cards', () => {
@@ -21,6 +21,15 @@ describe('Make cards', () => {
   it('a laser or plotter shows the lines it follows, and a plotter draws single strokes', () => {
     expect(MAKE_CARDS.filter((c) => c.preview === 'outlines').map((c) => c.id)).toEqual(['laser', 'plotter'])
     expect(cardById('plotter').look).toBe('centerline')
+  })
+
+  it('Plotter shading works from the photo: its view is the strokes, in Make, and its download needs a photo', () => {
+    const view = { docked: true, workMode: 'sticker', card: cardById('shading'), jobs: { cutOn: 'off' } }
+    expect(showsShading(view)).toBe(true)
+    expect(showsMaterial(view)).toBe(true)
+    expect(showsShading({ ...view, workMode: 'edit' })).toBe(false)
+    expect(downloadOff({ card: cardById('shading'), engravable: false, exportable: true })).toBe(true)
+    expect(downloadOff({ card: cardById('shading'), engravable: true, exportable: false })).toBe(false)
   })
 
   it('a job with no card of its own starts on Print or web', () => {

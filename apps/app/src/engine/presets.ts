@@ -28,7 +28,7 @@
  */
 import { presets, type PresetName, type TraceOptions } from 'inlaytrace'
 
-export type PresetId = 'logo' | 'illustration' | 'outline' | 'lineart' | 'centerline' | 'photo' | 'pixel'
+export type PresetId = 'logo' | 'illustration' | 'outline' | 'lineart' | 'centerline' | 'photo' | 'pixel' | 'lowpoly'
 
 export type Settings = {
   preset: PresetId
@@ -57,6 +57,8 @@ export type Settings = {
   exact: boolean
   /** Centerline only: the stroke width in px, or 0 to use the width measured from the ink. */
   strokeWidth: number
+  /** Low-poly only: about how many triangles. */
+  triangles: number
   /**
    * Colours folded into others before tracing (Logo and Illustration), traced
    * hex → traced hex. A new preset starts with none.
@@ -103,7 +105,7 @@ export type Preset = {
 }
 
 /** The app's preset ids; Poster is the package's `poster`. */
-const PACKAGE_NAME: Record<PresetId, PresetName> = { logo: 'logo', illustration: 'illustration', outline: 'outline', lineart: 'lineart', centerline: 'centerline', photo: 'poster', pixel: 'pixel' }
+const PACKAGE_NAME: Record<PresetId, PresetName> = { logo: 'logo', illustration: 'illustration', outline: 'outline', lineart: 'lineart', centerline: 'centerline', photo: 'poster', pixel: 'pixel', lowpoly: 'lowpoly' }
 
 /** A preset's defaults, read from the package (#162) so the two can't drift: the fitting tolerance shown as the 0–3 Smoothing slider. */
 function defaultsOf(id: PresetId): Preset['defaults'] {
@@ -121,6 +123,7 @@ function defaultsOf(id: PresetId): Preset['defaults'] {
     gradients: !!p.gradients,
     exact: !!p.exactShapes,
     strokeWidth: 0,
+    triangles: p.triangles ?? 2000,
   }
 }
 
@@ -132,6 +135,7 @@ export const PRESETS: Preset[] = [
   { id: 'centerline', label: 'Centerline', hint: 'Single strokes for plotters and engraving', defaults: defaultsOf('centerline') },
   { id: 'photo', label: 'Poster', hint: 'Photos flattened into color bands', defaults: defaultsOf('photo') },
   { id: 'pixel', label: 'Pixel art', hint: 'Hard edges, nothing smoothed', defaults: defaultsOf('pixel') },
+  { id: 'lowpoly', label: 'Low-poly', hint: 'Flat triangles, more of them along the edges', defaults: defaultsOf('lowpoly') },
 ]
 
 export const presetById = (id: PresetId) => PRESETS.find((p) => p.id === id)!
@@ -157,8 +161,11 @@ export const hasExactShapes = (id: PresetId) => id === 'logo' || id === 'illustr
 /** Evening out painted shading: the presets whose palettes are histogram peaks. */
 export const canSmooth = (id: PresetId) => id === 'logo' || id === 'illustration' || id === 'outline'
 
-/** Tracing in greys (#196): Poster and Illustration, like Illustrator's Grayscale mode. */
-export const canGrayscale = (id: PresetId) => id === 'photo' || id === 'illustration'
+/** Tracing in greys (#196): Poster and Illustration, like Illustrator's Grayscale mode, and Low-poly. */
+export const canGrayscale = (id: PresetId) => id === 'photo' || id === 'illustration' || id === 'lowpoly'
+
+/** Low-poly draws triangles, not traced outlines: a Triangles slider in place of Ignore specks, Smoothing and Corners. */
+export const isFaceted = (id: PresetId) => id === 'lowpoly'
 
 /** Merging colours: the flat-art presets, whose palettes are real colours (Poster's are cluster averages). */
 export const canMerge = (id: PresetId) => id === 'logo' || id === 'illustration' || id === 'outline' || id === 'pixel'
@@ -170,7 +177,7 @@ export const hasGradients = (id: PresetId) => id === 'illustration' || id === 'o
 export const shadesItself = (id: PresetId) => id === 'logo' || id === 'photo'
 
 /** Tracing to your own colours: the colour presets, whose palettes are picked (Pixel art keeps its exact colours). */
-export const canOwnColors = (id: PresetId) => id === 'logo' || id === 'illustration' || id === 'outline' || id === 'photo'
+export const canOwnColors = (id: PresetId) => id === 'logo' || id === 'illustration' || id === 'outline' || id === 'photo' || id === 'lowpoly'
 
 /** At most this many of your own colours, as many as the Colours slider allows. */
 export const MAX_OWN_COLORS = 64
@@ -222,6 +229,7 @@ export function toTraceOptions(s: Settings, scale = 1): TraceOptions {
   const colour = { ...fit, colors: s.colors, ...merge, ...(own ? { palette: [...own] } : {}) }
   if (s.preset === 'pixel') return colour
   const grey = s.grayscale && canGrayscale(s.preset) && !own ? { grayscale: true } : {}
+  if (s.preset === 'lowpoly') return { preset: 'lowpoly', colors: s.colors, triangles: s.triangles, ...(own ? { palette: [...own] } : {}), ...grey }
   // Logo and Poster: gradients left out lets the package draw them when the image has soft shading; turned off by hand, it is told not to.
   const itself = own ? {} : s.gradients ? { gradients: true } : s.autoGradients ? {} : { gradients: false }
   // Poster offers Cut out and Stacked; cut out, its shapes tile anyway.

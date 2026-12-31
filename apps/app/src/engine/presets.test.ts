@@ -109,7 +109,8 @@ describe('exact shapes setting', () => {
       expect(!!toTraceOptions(settingsFor(p.id)).exactShapes).toBe(on)
       // Turned on by hand, Poster and Pixel art still don't use it.
       expect(!!toTraceOptions({ ...settingsFor(p.id), exact: true }).exactShapes).toBe(on)
-      expect(toTraceOptions({ ...settingsFor(p.id), exact: false }).exactShapes).toBe(false)
+      // Low-poly fits no outlines, so it isn't told either way.
+      expect(toTraceOptions({ ...settingsFor(p.id), exact: false }).exactShapes).toBe(p.id === 'lowpoly' ? undefined : false)
     }
   })
 
@@ -128,7 +129,7 @@ describe('Outline art', () => {
   it('cuts every look but Poster out by default, so each edge is traced once and shared', () => {
     for (const p of PRESETS) {
       expect(settingsFor(p.id).shapes).toBe(p.id === 'photo' ? 'stacked' : 'cutout')
-      expect(toTraceOptions(settingsFor(p.id)).shapes).toBe(p.id === 'photo' ? 'layers' : p.id === 'pixel' || p.id === 'lineart' || p.id === 'centerline' ? undefined : 'cutout')
+      expect(toTraceOptions(settingsFor(p.id)).shapes).toBe(p.id === 'photo' ? 'layers' : p.id === 'pixel' || p.id === 'lineart' || p.id === 'centerline' || p.id === 'lowpoly' ? undefined : 'cutout')
       // Only the package's own spelling: none of its deprecated ones.
       expect(toTraceOptions(settingsFor(p.id))).not.toHaveProperty('layers')
     }
@@ -215,7 +216,7 @@ describe('your own colors', () => {
   const mine = ['#111111', '#ffffff', '#cc0000', '#ffcc00', '#0044aa', '#00aa44']
 
   it('are offered on the color presets whose palettes are picked', () => {
-    for (const p of PRESETS) expect(canOwnColors(p.id)).toBe(p.id === 'logo' || p.id === 'illustration' || p.id === 'outline' || p.id === 'photo')
+    for (const p of PRESETS) expect(canOwnColors(p.id)).toBe(p.id === 'logo' || p.id === 'illustration' || p.id === 'outline' || p.id === 'photo' || p.id === 'lowpoly')
   })
 
   it('reach the tracer only when switched on, offered and not empty', () => {
@@ -268,8 +269,8 @@ describe('close small gaps (#145)', () => {
 })
 
 describe('grays only (#196)', () => {
-  it('reaches the tracer only on Poster and Illustration, and not with your own colors', () => {
-    for (const p of PRESETS) expect(!!toTraceOptions({ ...settingsFor(p.id), grayscale: true }).grayscale).toBe(p.id === 'photo' || p.id === 'illustration')
+  it('reaches the tracer only on Poster, Illustration and Low-poly, and not with your own colors', () => {
+    for (const p of PRESETS) expect(!!toTraceOptions({ ...settingsFor(p.id), grayscale: true }).grayscale).toBe(p.id === 'photo' || p.id === 'illustration' || p.id === 'lowpoly')
     expect(toTraceOptions(settingsFor('photo')).grayscale).toBeUndefined()
     expect(toTraceOptions({ ...settingsFor('photo'), grayscale: true, ownColors: ['#ff0000', '#ffffff'], useOwnColors: true }).grayscale).toBeUndefined()
   })
@@ -336,5 +337,12 @@ describe('the package API, as the browser sees it (#163)', () => {
     // Type-level: the package has no DOM types, so ImageData fits by its shape alone.
     expectTypeOf<ImageData>().toExtend<ImageLike>()
     expectTypeOf<ReturnType<typeof toTraceOptions>>().toExtend<PackageOptions>()
+  })
+})
+
+describe('Low-poly', () => {
+  it('passes only its own options: colors, triangles, grays and your own colors', () => {
+    expect(toTraceOptions(settingsFor('lowpoly'))).toEqual({ preset: 'lowpoly', colors: 32, triangles: 2000 })
+    expect(toTraceOptions({ ...settingsFor('lowpoly'), triangles: 500, ownColors: ['#ff0000', '#ffffff'], useOwnColors: true })).toEqual({ preset: 'lowpoly', colors: 32, triangles: 500, palette: ['#ff0000', '#ffffff'] })
   })
 })

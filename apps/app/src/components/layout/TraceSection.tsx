@@ -30,7 +30,7 @@ export function TraceSection(w: Workspace) {
             measuredStroke={settings.preset === 'centerline' && settings.strokeWidth === 0 ? (trace?.paths[0]?.stroke ?? null) : null}
             prep={{
               smallImage: !!base && Math.max(base.bitmap.width, base.bitmap.height) < UPSCALE_BELOW,
-              finer: !!base && settings.preset !== 'pixel' && canTraceFiner(base, maxTraceEdge(settings.preset)),
+              finer: !!base && settings.preset !== 'pixel' && settings.preset !== 'lowpoly' && canTraceFiner(base, maxTraceEdge(settings.preset)),
               textPreset: canSetText(settings.preset),
               smoothable: canSmooth(settings.preset),
               blurry: pipeline.blurry,

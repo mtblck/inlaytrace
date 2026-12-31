@@ -31,6 +31,7 @@ export function checkNumbers(o: TraceOptions) {
   at('cornerAngle', (n) => n >= 0 && n <= 180, 'a number of degrees from 0 to 180')
   at('smoothing', (n) => n >= 0, 'a number from 0')
   at('strokeWidth', (n) => n > 0, 'a number above 0')
+  at('triangles', (n) => n >= 2 && n <= 100_000, 'a number from 2 to 100,000')
   if (o.threshold !== 'auto') at('threshold', (n) => n >= 0 && n <= 255, "a number from 0 to 255, 'auto' or null")
 }
 

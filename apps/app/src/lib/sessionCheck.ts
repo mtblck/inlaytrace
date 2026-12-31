@@ -41,6 +41,7 @@ export function checkSettings(x: unknown): Settings {
   if (typeof x.grayscale === 'boolean') out.grayscale = x.grayscale
   if (typeof x.recogniseText === 'boolean') out.recogniseText = x.recogniseText
   if (typeof x.strokeWidth === 'number' && Number.isFinite(x.strokeWidth) && x.strokeWidth >= 0) out.strokeWidth = x.strokeWidth
+  if (typeof x.triangles === 'number' && Number.isFinite(x.triangles) && x.triangles >= 2 && x.triangles <= 100_000) out.triangles = x.triangles
   if (x.shapes === 'stacked' || x.shapes === 'cutout' || (x.shapes === 'tiled' && (preset === 'logo' || preset === 'illustration' || preset === 'outline'))) out.shapes = x.shapes
   // Saved before Logo and Poster drew gradients by themselves: left on, as a new image has it.
   if (typeof x.autoGradients === 'boolean') out.autoGradients = x.autoGradients

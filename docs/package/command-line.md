@@ -192,6 +192,7 @@ install it.
 | `--invert` | Line art and centerline: light ink on a dark background. |
 | `--lines-only` | Line art and centerline: only the lines, not dark areas. |
 | `--stroke-width <px>` | Centerline: the stroke width. |
+| `--triangles <n>` | Low-poly: about how many triangles (default 2000). |
 | `--optimize` | Shrink each SVG with svgo. |
 | `-r`, `--recursive` | Look in subfolders, and keep the folders under `-o`. |
 | `--overwrite` | Trace again when the SVG is already there. |
@@ -202,7 +203,7 @@ install it.
 | `-h`, `--help` | List the flags. |
 | `-v`, `--version` | Print the version. |
 
-The trace flags, down to `--stroke-width`, are the [options](options.md), one
+The trace flags, down to `--triangles`, are the [options](options.md), one
 for each. A flag left out keeps the preset's setting, and `--no-` before one
 that takes no value turns it off: `--no-gradients`, `--no-exact-shapes`.
 

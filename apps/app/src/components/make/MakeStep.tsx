@@ -10,11 +10,12 @@ import { MAKE_CARDS } from '../../make/cards'
 import { CUT_OVERLAPS } from '../../lib/cutFile'
 import { StickerSection } from '../layout/StickerSection'
 import { EngraveSection } from './EngraveSection'
+import { ShadeSection } from './ShadeSection'
 import { TumblerSection } from './TumblerSection'
 import { LaserSection } from './LaserSection'
 import type { Workspace } from '../../state/useWorkspace'
 
-const PANELS = new Set(['sticker', 'laser', 'engrave', 'tumbler'])
+const PANELS = new Set(['sticker', 'laser', 'engrave', 'shading', 'tumbler'])
 /** The card whose row was last opened, for the page's life. */
 let lastCard: string | null = null
 
@@ -67,6 +68,7 @@ export function MakeStep(w: Workspace) {
       {card.id === 'sticker' && doc && <StickerSection {...w} doc={doc} />}
       {card.id === 'laser' && <LaserSection {...w} />}
       {card.id === 'engrave' && <EngraveSection {...w} />}
+      {card.id === 'shading' && <ShadeSection {...w} />}
       {card.id === 'tumbler' && doc && <TumblerSection {...w} doc={doc} />}
     </>
   )
