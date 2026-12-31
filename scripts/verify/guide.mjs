@@ -1,6 +1,6 @@
 /** The guide part: arriving from the site (?guide), target size and symmetry. Run by verify.mjs. */
 import { readFileSync } from 'node:fs'
-import { check, exportSvg, fixturePng, newPage, openRow, retrace, setMode, shot, traced, trySample } from './kit.mjs'
+import { asymmetry, check, exportSvg, fixturePng, newPage, openRow, retrace, setMode, shot, traced, trySample } from './kit.mjs'
 import { url } from './args.mjs'
 
 // ---- Arriving from the site: no walk-through, the app's own steps with tips --------------
@@ -97,6 +97,12 @@ import { url } from './args.mjs'
 
   await sym.locator('input[type=file]').setInputFiles({ name: 'pinwheel.png', mimeType: 'image/png', buffer: Buffer.from(await png('pinwheel.svg'), 'base64') })
   await traced(sym)
+  // It turns exactly, so the trace is made exact by itself; kept as drawn here, so the Mirror tool's own turn is what's checked.
+  const turned = sym.locator('[data-symmetry-notice="applied"]')
+  await turned.waitFor({ timeout: 15000 })
+  check(/the top slice is repeated 5 times/.test(await turned.innerText()), `a five-fold mark is made symmetrical by itself (“${(await turned.innerText()).split('Keep')[0].trim()}”)`)
+  await sym.getByRole('button', { name: 'Keep it as drawn' }).click()
+  await turned.waitFor({ state: 'detached' })
   await setMode(sym, 'Edit')
   await sym.getByRole('radio', { name: 'Mirror' }).click()
   const note = sym.locator('[data-detected]')
@@ -119,6 +125,16 @@ import { url } from './args.mjs'
   // The new image opens in Trace: wait for it, not for the last image's trace line.
   await sym.locator('[data-step-bar="trace"]').waitFor()
   await traced(sym)
+  // All of it mirrors: the trace is made exact by itself, and the canvas says so.
+  const made = sym.locator('[data-symmetry-notice="applied"]')
+  await made.waitFor({ timeout: 15000 })
+  const exact = await asymmetry(sym, await exportSvg(sym))
+  check(exact < 0.5, `a symmetrical mark is made exactly symmetrical by itself (${exact.toFixed(2)}% of pixels differ; “${(await made.innerText()).split('\n')[0]}”)`)
+  await shot(sym, '07u-made-symmetric')
+  await sym.getByRole('button', { name: 'Keep it as drawn' }).click()
+  await made.waitFor({ state: 'detached' })
+  const drawn = await asymmetry(sym, await exportSvg(sym))
+  check(drawn > exact, `Keep it as drawn puts the trace back (${drawn.toFixed(2)}% of pixels differ)`)
   await setMode(sym, 'Edit')
   await sym.getByRole('radio', { name: 'Mirror' }).click()
   const found = sym.locator('[data-detected]', { hasText: 'vertical axis' })

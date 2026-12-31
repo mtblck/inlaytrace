@@ -21,7 +21,7 @@ import type PaperNS from 'paper/dist/paper-core'
 import { newId, type Doc, type DocPath } from './doc'
 import type { Symmetry } from 'inlaytrace/experimental'
 import { parsePath, serializePath } from './pathdata'
-import { moveGradient } from './svg'
+import { moveGradient, type Trace } from './svg'
 import { rotateAbout } from './transform'
 
 type Paper = typeof PaperNS
@@ -59,6 +59,11 @@ export const centreTurn = (doc: Doc, order = 4): TurnAxis => ({ orientation: 'ro
 
 /** The share of the drawing a detected symmetry must match to be offered. */
 export const LIKELY = 0.95
+/**
+ * The share it must match to be applied to the trace by itself (pipeline/useSymmetric): what's left is JPEG noise
+ * and anti-aliasing, not a difference drawn on purpose. Between LIKELY and this, it is offered instead.
+ */
+export const AUTO_SYMMETRY = 0.98
 
 /** The likeliest symmetry in a detection, as an axis to mirror or turn about; null if none is likely. */
 export function likelyAxis(found: Symmetry[]): (Axis & { score: number }) | null {
@@ -156,6 +161,12 @@ export function mirrorDoc(paper: Paper, doc: Doc, axis: Axis): Doc {
     if (d) paths.push({ ...p, d })
   })
   return { ...doc, paths }
+}
+
+/** `mirrorDoc` on a trace as the tracer gave it: each path keeps everything but its shape, and no ids are added. */
+export function mirrorTrace(paper: Paper, trace: Trace, axis: Axis): Trace {
+  const doc = mirrorDoc(paper, { width: trace.width, height: trace.height, paths: trace.paths.map((p, i) => ({ ...p, id: `t${i}` })) }, axis)
+  return { ...trace, paths: doc.paths.map(({ id: _, ...p }) => p) }
 }
 
 function turnDoc(paper: Paper, doc: Doc, axis: TurnAxis): Doc {
