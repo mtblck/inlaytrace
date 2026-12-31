@@ -64,8 +64,9 @@ Optional steps run before tracing, in your browser:
   blurry image at four times the size, with sharper edges, and that is traced.
   Upscaling can take half a minute, so the image is traced as it is first, and
   the sharper trace takes its place when it's ready. If the model can't
-  download, the first trace stays. If you've edited shapes by then, they're
-  kept, and Prepare offers to trace the upscaled image instead.
+  download, the first trace stays. If you've edited shapes or colors by then,
+  the first trace and your edits stay, and a note under the canvas offers to
+  trace the upscaled image instead.
 - **Trace at 2× for fine detail** (images 512 px and up, below 3200 px): the
   image is enlarged up to twice its size (3200 px at most), with no blur, before tracing, so 1 px
   lines and small features survive, like the eyes and mouths on a painted

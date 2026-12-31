@@ -2119,8 +2119,10 @@ the sandbox and over 60 s on a CI runner, with nothing on screen meanwhile and
 no trace at all if the model didn't download. Now the image is traced as it is
 at once (background removal and text, when on, run first without upscaling),
 the upscale runs behind, and its trace replaces the first. A failed upscale
-keeps the first trace. Shape edits made meanwhile hold the first trace until
-the person asks for the upscaled one, since re-tracing replaces edited shapes.
+keeps the first trace. Shape or color edits made meanwhile hold the first
+trace until the person asks for the upscaled one: re-tracing replaces edited
+shapes, and color edits are keyed to traced colors the upscaled trace may not
+have.
 
 **Gap closing joins only small breaks, measured in widths and pixels (#145).**
 A broken outline lets a fill leak and costs a plotter a pen lift, but some gaps
