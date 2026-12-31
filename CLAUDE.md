@@ -10,6 +10,7 @@ One npm workspace: run every command from the repo root.
 ## Commands
 
 `npm test` · `npm run build` · `npm run preview` then `npm run verify [url] [--only desktop,editor,guide,phone,site]` · `npm run verify:browsers` (the main path in WebKit and Firefox; Claude's sandbox has neither, so CI runs it) · `npm run score` · `npm run score:bench` (PerfectVector's public benchmark, counted their way; needs the network once) · `npm run score:heldout` (45 images nothing is ever tuned on; `--against` a saved run) · `npm run score:detail` (fine detail: thin-structure match on that benchmark, and the 224-feature card; flags in its header) · `npm run score:shapes` (how far the edges of shapes 6 to 40 px across are off) ·
+`npm run check:svg-import` (real icon, emoji and flag SVGs opened as the app opens them and drawn before and after; needs the network once) ·
 `node scripts/speed-check.mjs <base dist> <head dist>` (tracing time and whether SVGs changed; CI runs it on tracer PRs, `slower-ok` label accepts a slowdown) · `node scripts/quality-check.mjs <base repo> <head repo>` (held-out match and fine detail, the same way; `quality-ok`) ·
 `npm run site:dev` · `npm run site:assets` after any tracer change (landing-page numbers)
 (real-browser E2E; `CHROME_PATH=/opt/pw-browsers/chromium`
@@ -66,7 +67,7 @@ Marking it ready also triggers the Claude review workflow.
   `--dist` pass names any new hash to add. `npm run preview` is `scripts/serve.mjs`, which mimics Vercel.
 - **Edits = `{ inks, doc }`** (`apps/app/src/lib/doc.ts`): ink edits keyed by traced hex; `doc` null
   until a geometric edit detaches it, then settings changes must confirm. paper.js is
-  lazy-loaded for Mirror and Combine (boolean ops) only; keep it out of the main chunk.
+  lazy-loaded for the boolean ops only (Mirror, Combine, automatic symmetry, a Detail area); keep it out of the main chunk.
 - **Free, with a tip button (ADR 0004).** No accounts, pricing or paid UI anywhere; the `tipjar` package (Matt's, on npm) links
   opens a menu (Ko-fi, the GitHub repo) from the app's header (`components/Support.tsx`) and floats on the site's pages (`Page.astro`).
 - **HD mode (paid, shelved Nov 2026, `docs/hd-mode.md`):** the server side is dormant: `server/api.ts` answers 410 to everything but

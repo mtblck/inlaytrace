@@ -30,6 +30,8 @@ export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row
       { keys: ['Delete'], does: 'Clear the wand’s selection to the background' },
       { keys: ['K'], does: 'Keep: paint back in what Remove the background took' },
       { keys: ['R'], does: 'Remove: take away what Remove the background left' },
+      { keys: ['T'], does: 'Detail: paint an area to trace at 2×' },
+      { keys: ['Y'], does: 'Less detail: take an area back out' },
       { keys: ['[', ']'], does: 'Brush smaller, bigger (every brush)' },
       { keys: [`${SHIFT} [`, `${SHIFT} ]`], does: 'Brush softer, harder' },
       { keys: [`${ALT} click`], does: 'Pick the brush color from the image (Brush, Fill, Magic wand)' },
@@ -44,6 +46,7 @@ export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row
     rows: [
       { keys: ['V'], does: 'Select: pick, move and scale shapes' },
       { keys: ['A'], does: 'Node select: edit one shape’s nodes and curves' },
+      { keys: [`${SHIFT} M`], does: `Shape builder: drag across shapes to merge them (${ALT} deletes what you cross)` },
       { keys: ['M'], does: 'Mirror' },
       { keys: ['F'], does: 'Fix in image: open Clean up zoomed on the selected shapes' },
       { keys: ['K'], does: 'Fill: fill a shape, or the area between shapes, with a color' },
@@ -70,6 +73,7 @@ export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row
       { keys: [`${MOD} drag`], does: 'Select only shapes wholly inside the box' },
       { keys: [`${SHIFT} drag`, `${ALT} drag`], does: 'Add to / remove from the selection' },
       { keys: ['Esc'], does: 'Put the eyedropper away; deselect nodes, then shapes; back to Select' },
+      { keys: ['Right-click', 'Menu', `${SHIFT} F10`], does: 'The selection’s menu: Combine, Tidy, paint order, Delete (pointing at one shows it first)' },
     ],
   },
   {

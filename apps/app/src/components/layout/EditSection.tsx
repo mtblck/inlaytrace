@@ -4,6 +4,7 @@ import { GradientFields } from '../Gradient'
 import { BucketFields, ShapesList, StyleFields } from '../Shapes'
 import { nodeCount } from '../../lib/pathdata'
 import { EditPanel } from '../EditPanel'
+import { BuilderFields } from '../CommandFields'
 import { ColorsSection } from './ColorsSection'
 import type { Workspace } from '../../state/useWorkspace'
 import { DRAW_COLOUR } from '../../lib/colors'
@@ -51,8 +52,6 @@ export function EditSection(w: Workspace) {
     groupSelection,
     ungroupSelection,
     breakable,
-    breakApartSelection,
-    arrangeSelection,
     alignSelection,
     distributeSelection,
     groupObjects,
@@ -61,7 +60,11 @@ export function EditSection(w: Workspace) {
     setShareEdges,
     objectsNote,
     gradientProps,
-    combineSelection,
+    previewCommand,
+    doCommand,
+    buildRemoves,
+    setBuildRemoves,
+    buildError,
     shownInks,
     mirror,
     fillColour,
@@ -90,6 +93,7 @@ export function EditSection(w: Workspace) {
           tool={tool}
           fillFields={<BucketFields colour={fillColour} onColour={setFillColour} inks={shownInks} busy={filling} error={fillError} />}
           gradientFields={<GradientFields {...gradientProps} />}
+          builderFields={<BuilderFields remove={buildRemoves} onRemove={setBuildRemoves} error={buildError} />}
           draw={{
             shape,
             onShape: setShape,
@@ -116,15 +120,18 @@ export function EditSection(w: Workspace) {
           onDeleteSelection={deleteSelection}
           onGroup={groupSelection}
           onUngroup={ungroupSelection}
-          onBreakApart={breakable ? breakApartSelection : undefined}
+          onBreakApart={breakable ? () => void doCommand({ kind: 'apart' }) : undefined}
           onGroupObjects={groupObjects}
           onAlign={alignSelection}
           onDistribute={distributeSelection}
           snapping={snapping}
           onSnapping={setSnapping}
           objectsNote={objectsNote}
-          onArrange={arrangeSelection}
-          onCombine={combineSelection}
+          onArrange={(how) => void doCommand({ kind: 'arrange', how })}
+          onCombine={(op) => doCommand({ kind: 'combine', op })}
+          onPreview={previewCommand}
+          onCommand={doCommand}
+          tidyPaths={selectedPaths.filter((p) => !p.stroke)}
           grouped={!!doc && doc.paths.some((p) => p.group && selectedIds.includes(p.id))}
           onBox={setBox}
           onBoxDone={boxDone}

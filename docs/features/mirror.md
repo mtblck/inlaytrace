@@ -19,6 +19,32 @@ matches*. Change the axis and *Use this axis* puts the detected one back.
 Detection reads the image, not the trace, so trace settings don't change it.
 It runs in the tracing worker and takes about 0.3 s, once per image.
 
+## Automatic symmetry
+
+When 98% or more of the image matches, Inlay doesn't wait for you: the trace is
+mirrored or turned exactly, the same way the Mirror tool does it, and a note
+under the canvas says what was done, for example *Made exactly symmetrical: the
+left half is mirrored onto the right (99% of the image matched)*. *Keep it as
+drawn* puts the trace back as it came for this image.
+
+Between 95% and 98%, the drawing may differ on purpose (a wink, a hand-lettered
+word), so nothing changes by itself: the note asks instead, with *Make it
+symmetrical*. To stop it doing either, untick *Make symmetrical images exact*
+in Trace → Prepare. That choice is kept in this browser.
+
+It works on the traced shapes, not the image: tracing a mirrored copy of the
+image still comes out a little lopsided (0.41% of the test emblem, against
+0.00% this way), because the tracer doesn't place both halves' edges exactly
+alike. So, like the Mirror tool, it is off for stroked lines (Centerline,
+Outline art) and for text set as type, and it doesn't start once you've edited
+shapes by hand. It stays through later settings changes, since each new trace is
+made symmetrical again. Once you've edited shapes, the edits keep it: *Keep it as
+drawn* goes, and Undo takes the edits back instead.
+
+With a Detail area painted in Clean up, it isn't made exact by itself, since the
+half that is mirrored over may hold the area: the note says so and asks. Made
+exact, it waits for the area to be traced first.
+
 ## Mirror
 
 1. Choose the **Axis**: *Vertical* (left/right) or *Horizontal* (top/bottom).
@@ -55,7 +81,7 @@ halves meeting at a hairline. Shapes entirely on the discarded side are dropped;
 fills and paint order are kept.
 
 The booleans are [paper.js](http://paperjs.org) (MIT), loaded only the first
-time you open the Mirror tool: 71 KB gzipped, against a 110 KB app. The unit
+time they're needed (the Mirror tool, automatic symmetry, a Detail area): 71 KB gzipped, against a 110 KB app. The unit
 tests run the same build, and the browser tests render the exported SVG and
 compare each half pixel by pixel: 0.0% of pixels differ on a symmetrical logo.
 
