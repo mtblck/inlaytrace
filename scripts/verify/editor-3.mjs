@@ -177,6 +177,7 @@ import { url } from './args.mjs'
   const moved = await drag([90, 65], [230 - px, 77])
   const d = await red.getAttribute('d')
   check(d.startsWith('M200 ') && moved.join() === 'x M200 52V235', `a moved shape lines up with another's edge, with a line over both (${d}; ${moved.join()})`)
+  check(!(await page.locator('[data-smart-guide], [data-snap-at]').count()), 'the line goes when the drag ends')
   await undo()
   // The same move with ⌘/Ctrl held goes where the pointer does.
   const free = await drag([90, 65], [230 - px, 77], MOD)
@@ -187,10 +188,24 @@ import { url } from './args.mjs'
   const big = await red.getAttribute('d')
   check(sized.length === 2 && /L200 235/.test(big), `a resized shape's sides line up too (${big}; ${sized.join()})`)
   await undo()
+  // ⇧ keeps the proportions, so no side stops at a guide; unticked, nothing does.
+  const even = await drag([120, 90], [200 + px, 235 - px], 'Shift')
+  check(!even.length, `⇧ resizes past the guides (${even.join()})`)
+  await undo()
+  await page.locator('[data-snap-shapes]').uncheck()
+  const off = await drag([90, 65], [230 - px, 77])
+  check(!off.length && !(await red.getAttribute('d')).startsWith('M200 '), `unticked, edges and centers don't catch (${await red.getAttribute('d')})`)
+  await undo()
+  await page.locator('[data-snap-shapes]').check()
   // A corner node, pulled out and back to nearly level with its neighbor.
   await page.keyboard.press('a')
   const node = await drag([60, 40], [30, 40 + px])
   const bent = await red.getAttribute('d')
   check(node.some((l) => l.startsWith('y ')) && / 40L120 40/.test(bent), `a dragged node comes level with its neighbor (${bent}; ${node.join()})`)
+  // An ⌥-drag's copy stays level with its original.
+  await undo()
+  await page.keyboard.press('v')
+  const copied = await drag([90, 65], [160, 65 + px], 'Alt')
+  check(copied.some((l) => l.startsWith('y M')), `a copy lines up with its original (${copied.join()})`)
   await page.close()
 }

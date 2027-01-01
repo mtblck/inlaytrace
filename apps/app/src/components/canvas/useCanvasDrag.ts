@@ -93,7 +93,6 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
     drag.current = null
     if (!d) return
     const p = toSvg(e)
-    setSnapAt(null)
     // Cleared in the same render as the move lands in the drawing, so the shapes never jump back.
     setPreview(null)
     // A press that never became a drag only selected; it changes nothing.
@@ -118,6 +117,8 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
       else if (!d.moved && d.clickRef) props.onSelectNodes([d.clickRef], d.mode === 'add' ? 'toggle' : d.mode)
       else if (!d.moved) click(d)
     }
+    // Last: working out where the drag lands says what it snapped to once more.
+    setSnapAt(null)
   }
   /**
    * A press on the canvas that never became a marquee or a lasso: a plain click on empty canvas clears the

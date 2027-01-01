@@ -1,7 +1,7 @@
 import { useState, type PointerEvent as RPointerEvent } from 'react'
-import { ancestry, type ShownPath } from '../../lib/doc'
+import type { ShownPath } from '../../lib/doc'
 import { parsePath, type Pt, type Subpath } from '../../lib/pathdata'
-import { lineUp, linesAt, partsOf, targetsNear, type Parts } from '../../lib/smartGuides'
+import { lineUp, linesAt, neighborsOf, partsOf, stillBoxes, targetsNear, type Parts } from '../../lib/smartGuides'
 import { SNAP_PX, SnapIndex, snapMove, snapPoint } from '../../lib/snap'
 import { hasRef, pathBounds, translate, union, type Affine, type Box } from '../../lib/transform'
 import { moveBy } from './parts'
@@ -9,12 +9,12 @@ import type { Snapped } from './SnapLayer'
 import type { Props } from './types'
 import type { CanvasDrag } from './useCanvasDrag'
 
-type Keys = { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }
+type Keys = { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }
 
 /**
  * Snapping a drag (#213): a node or handle onto another shape's node or the grid,
  * moved shapes so one of their nodes lands on a still shape's, and all of them,
- * and a selection being resized, level with the edges and centers round them
+ * and a selection being resized, level with the edges and centers around them
  * (lib/smartGuides.ts). ⌘/Ctrl held skips it. `snapAt` is what a drag has
  * snapped to, drawn while it holds.
  */
@@ -27,30 +27,9 @@ export function useDragSnap(props: Props, a: { width: number; height: number; un
   const snapOn = (e: Keys) => (on.nodes || on.grid || on.shapes) && !e.ctrlKey && !e.metaKey
   const nodesOf = (paths: ShownPath[]) => paths.flatMap((p) => parsePath(p.d).flatMap((s) => s.nodes.map(({ x, y }) => ({ x, y }))))
   const at3 = (q: Pt) => `${Math.round(q.x * 1000)},${Math.round(q.y * 1000)}`
-  const rest = () => props.paths.filter((q) => !selectedSet.has(q.id))
-
-  /** The boxes a drag can line up with: each shape standing still, or whole group of them, as a click selects it. */
-  const boxesOf = (paths: ShownPath[]): Box[] => {
-    const tree = ancestry({ groups: props.groups })
-    const items = new Map<string, (Box | null)[]>()
-    for (const p of paths) {
-      const key = tree.unit(p.group) ?? p.id
-      items.set(key, [...(items.get(key) ?? []), pathBounds(p.d)])
-    }
-    return [...items.values()].map(union).filter((b) => b !== null)
-  }
   const targets = (near: Box, boxes: Box[], points?: Pt[]) => targetsNear(near, boxes, a, props.rulers && !props.rulers.hideGuides ? props.rulers.guides : [], points)
-  /** The selected node's neighbors along its outline, for coming level with them; not any that move with it. */
-  const beside = (d: Extract<CanvasDrag, { kind: 'node' }>): Pt[] => {
-    const s = selectedSubs[d.ref.sub]
-    const n = s?.nodes.length ?? 0
-    return [-1, 1]
-      .map((k) => d.ref.index + k)
-      .filter((i) => s && (s.closed || (i >= 0 && i < n)))
-      .map((i) => (i + n) % n)
-      .filter((index) => index !== d.ref.index && !hasRef(props.selectedNodes, { sub: d.ref.sub, index }))
-      .map((i) => s.nodes[i])
-  }
+  /** Lining up is not to take a corner off the grid: with To whole pixels on, only what is on one counts. */
+  const keepsGrid = (from: Pt) => (on.grid ? (axis: 'x' | 'y', by: number) => Math.abs(from[axis] + by - Math.round(from[axis] + by)) < 1e-6 : undefined)
 
   /** Where a dragged node or handle goes: under the pointer, or snapped to a node (not one moving with it), level with a neighbor or the page, or on the grid. */
   const nodeTarget = (d: Extract<CanvasDrag, { kind: 'node' }>, p: Pt, e: RPointerEvent): Pt => {
@@ -72,11 +51,11 @@ export function useDragSnap(props: Props, a: { width: number; height: number; un
       return s.at
     }
     // Not with other shapes' edges, which would catch it every few pixels in a detailed drawing: To nodes meets those where it matters.
-    d.level ??= beside(d)
+    d.level ??= neighborsOf(selectedSubs[d.ref.sub], d.ref.index, (index) => hasRef(props.selectedNodes, { sub: d.ref.sub, index }))
     const dot = (q: Pt): Box => ({ ...q, w: 0, h: 0 })
     const parts = (q: Pt): Parts => ({ x: [{ at: q.x, kind: 'any' }], y: [{ at: q.y, kind: 'any' }] })
     const t = targets(dot(to), [], d.level)
-    const by = lineUp(parts(to), t, tol)
+    const by = lineUp(parts(to), t, tol, keepsGrid(to))
     const at = { x: by.dx === null ? s.at.x : to.x + by.dx, y: by.dy === null ? s.at.y : to.y + by.dy }
     setSnapAt({ at: null, lines: linesAt(dot(at), parts(at), t) })
     return at
@@ -91,8 +70,7 @@ export function useDragSnap(props: Props, a: { width: number; height: number; un
     }
     if (!d.snap) {
       const sel = props.paths.filter((q) => selectedSet.has(q.id))
-      const still = rest()
-      d.snap = { index: on.nodes ? new SnapIndex(nodesOf(still), tol) : null, moving: on.nodes ? nodesOf(sel) : [], box: union(sel.map((q) => pathBounds(q.d))), boxes: on.shapes ? boxesOf(still) : [] }
+      d.snap = { index: on.nodes ? new SnapIndex(nodesOf(props.paths.filter((q) => !selectedSet.has(q.id))), tol) : null, moving: on.nodes ? nodesOf(sel) : [], box: union(sel.map((q) => pathBounds(q.d))), boxes: on.shapes ? stillBoxes(props, selectedSet) : [] }
     }
     const { box, boxes, index, moving } = d.snap
     const dx = p.x - d.start.x
@@ -104,9 +82,10 @@ export function useDragSnap(props: Props, a: { width: number; height: number; un
       return translate(r.dx, r.dy)
     }
     const placed = (x: number, y: number): Box => ({ ...box, x: box.x + x, y: box.y + y })
-    const t = targets(placed(m.e, m.f), boxes)
+    // ⌥ drops a copy, which lines up with the original too.
+    const t = targets(placed(m.e, m.f), e.altKey ? [box, ...boxes] : boxes)
     if (!r.at) {
-      const by = lineUp(partsOf(placed(m.e, m.f)), t, tol)
+      const by = lineUp(partsOf(placed(m.e, m.f)), t, tol, keepsGrid(placed(m.e, m.f)))
       if (by.dx !== null && !held.x) r.dx = m.e + by.dx
       if (by.dy !== null && !held.y) r.dy = m.f + by.dy
     }
@@ -122,7 +101,7 @@ export function useDragSnap(props: Props, a: { width: number; height: number; un
       setSnapAt(null)
       return to
     }
-    d.boxes ??= boxesOf(rest())
+    d.boxes ??= stillBoxes(props, selectedSet)
     const parts = (q: Pt): Parts => ({ x: d.handle.h ? [{ at: q.x, kind: 'edge' }] : [], y: d.handle.v ? [{ at: q.y, kind: 'edge' }] : [] })
     // Along a side handle's own edge, the line reaches over the whole of it.
     const edge = (q: Pt): Box => ({ x: d.handle.h ? q.x : d.box.x, y: d.handle.v ? q.y : d.box.y, w: d.handle.h ? 0 : d.box.w, h: d.handle.v ? 0 : d.box.h })

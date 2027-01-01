@@ -12,7 +12,7 @@
  */
 import { buildSvgOf, groupPaths, visiblePaths, type Doc, type InkEdits } from './doc'
 import { parsePath, type PathNode, type Pt, type Subpath } from './pathdata'
-import { subsBounds, type Box } from './transform'
+import { gap, subsBounds, type Box } from './transform'
 import { backgroundsOf } from 'inlaytrace/experimental'
 
 /** Pieces closer than this share of the smaller one's size are one object. */
@@ -23,7 +23,6 @@ type Shape = { id: string; group?: string; box: Box; rings: { pts: Pt[]; closed:
 const key = (p: Pt) => `${Math.round(p.x * 1000)},${Math.round(p.y * 1000)}`
 const grow = (b: Box, by: number): Box => ({ x: b.x - by, y: b.y - by, w: b.w + 2 * by, h: b.h + 2 * by })
 const inside = (a: Box, b: Box) => b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w && b.y + b.h <= a.y + a.h
-const gap = (a: Box, b: Box) => Math.hypot(Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w)), Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h)))
 const size = (b: Box) => Math.max(b.w, b.h)
 
 /** An outline as points: each node, and along a curve a point every 2 px or so (by its control polygon). */

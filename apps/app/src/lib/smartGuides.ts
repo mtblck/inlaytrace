@@ -1,12 +1,13 @@
 /**
  * Smart guides: a dragged shape lines up with the edges and centers of the
  * shapes standing still, of the drawing, and with the ruler guides, each axis on
- * its own; a dragged node with its neighbors on the outline, the drawing and the guides. Edges meet edges and centers meet centers; a ruler guide
- * takes either. The lines that hold are drawn while the drag lasts.
+ * its own; a dragged node with its neighbors on the outline, the drawing and the
+ * guides. Edges meet edges and centers meet centers; a ruler guide takes either. The lines that hold are drawn while the drag lasts.
  */
+import { ancestry, type GroupInfo } from './doc'
+import type { Pt, Subpath } from './pathdata'
 import type { Guide } from './rulers'
-import type { Pt } from './pathdata'
-import type { Box } from './transform'
+import { gap, pathBounds, union, type Box } from './transform'
 
 /** A detailed trace has an edge every few pixels, and would catch a drag everywhere: only this many shapes, the nearest, count. */
 const NEAREST = 12
@@ -41,12 +42,45 @@ export function partsOf(b: Box): Parts {
   return { x: t.x.map(only), y: t.y.map(only) }
 }
 
-/** The gap between two boxes, 0 where they overlap. */
-const gap = (a: Box, b: Box) => Math.hypot(Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w), Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h))
+/**
+ * The boxes a drag can line up with: each shape standing still, or whole group
+ * of them, as a click selects it. Beside one picked out of a group stand the
+ * shapes, and the groups inside, that it shares the group with.
+ */
+export function stillBoxes(doc: { paths: { id: string; d: string; group?: string }[]; groups?: Record<string, GroupInfo> }, selected: Set<string>): Box[] {
+  const tree = ancestry(doc)
+  const open = new Set(doc.paths.filter((p) => selected.has(p.id)).flatMap((p) => tree.chain(p.group)))
+  const items = new Map<string, (Box | null)[]>()
+  for (const p of doc.paths) {
+    if (selected.has(p.id)) continue
+    const key = tree.chain(p.group).find((g) => !tree.isLayer(g) && !open.has(g)) ?? p.id
+    const item = items.get(key)
+    if (item) item.push(pathBounds(p.d))
+    else items.set(key, [pathBounds(p.d)])
+  }
+  return [...items.values()].map(union).filter((b) => b !== null)
+}
+
+/** A node's neighbors along its outline, for coming level with them; not any that move with it. */
+export function neighborsOf(s: Subpath | undefined, index: number, moves: (index: number) => boolean): Pt[] {
+  const n = s?.nodes.length ?? 0
+  if (!s) return []
+  return [index - 1, index + 1]
+    .filter((i) => s.closed || (i >= 0 && i < n))
+    .map((i) => (i + n) % n)
+    .filter((i) => i !== index && !moves(i))
+    .map((i) => s.nodes[i])
+}
+
+/** How far apart two boxes' nearest edges are: a background all around is as far as its edges, not touching. */
+function apart(a: Box, b: Box): number {
+  const within = (i: Box, o: Box) => Math.min(i.x - o.x, i.y - o.y, o.x + o.w - i.x - i.w, o.y + o.h - i.y - i.h)
+  return Math.max(gap(a, b), within(a, b), within(b, a))
+}
 
 /** What the drag can line up with from where `moving` is now. `points` are other nodes a dragged node can come level with. */
 export function targetsNear(moving: Box, still: Box[], page: { width: number; height: number }, rulers: Guide[] = [], points: Pt[] = []): Targets {
-  const near = still.length <= NEAREST ? still : still.map((b) => ({ b, d: gap(moving, b) })).sort((a, b) => a.d - b.d).slice(0, NEAREST).map(({ b }) => b)
+  const near = still.length <= NEAREST ? still : still.map((b) => ({ b, d: apart(moving, b) })).sort((a, b) => a.d - b.d).slice(0, NEAREST).map(({ b }) => b)
   const out: Targets = { x: [], y: [] }
   for (const b of [{ x: 0, y: 0, w: page.width, h: page.height }, ...near]) {
     const t = ofBox(b)
@@ -63,14 +97,14 @@ export function targetsNear(moving: Box, still: Box[], page: { width: number; he
 
 const fits = (a: Kind, b: Kind) => a === b || a === 'any' || b === 'any'
 
-/** How much further each axis goes to line up with the nearest target within `tol`; null where nothing is that near. */
-export function lineUp(parts: Parts, targets: Targets, tol: number): { dx: number | null; dy: number | null } {
+/** How much further each axis goes to line up with the nearest target within `tol`; null where nothing is that near, or `ok` (given the distance) allows none. */
+export function lineUp(parts: Parts, targets: Targets, tol: number, ok?: (axis: 'x' | 'y', by: number) => boolean): { dx: number | null; dy: number | null } {
   const nearest = (axis: 'x' | 'y') => {
     let best: number | null = null
     for (const p of parts[axis])
       for (const t of targets[axis]) {
         const d = t.at - p.at
-        if (fits(p.kind, t.kind) && Math.abs(d) <= (best === null ? tol : Math.abs(best) - SAME)) best = d
+        if (fits(p.kind, t.kind) && Math.abs(d) <= (best === null ? tol : Math.abs(best) - SAME) && (!ok || ok(axis, d))) best = d
       }
     return best
   }

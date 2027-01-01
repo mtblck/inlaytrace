@@ -142,16 +142,19 @@ even; the two at the ends stay where they are. Each is one undo step.
   theirs, and with the edges and center of the drawing and your ruler guides. A
   line shows each one it meets. The sides of a selection you resize line up the
   same way. A dragged node comes level with its neighbors on the outline, the
-  drawing's edges and center, and ruler guides. A group counts as one shape. In
-  a drawing of more than 12 shapes, the 12 nearest count. Landing on a node
+  drawing's edges and center, and ruler guides. A group counts as one shape,
+  unless you're moving something inside it. A copy you ⌥-drag lines up with its
+  original too. In a drawing of more than 12 shapes, the 12 nearest count. Landing on a node
   comes first.
 - **To whole pixels**: a dragged node lands on a whole pixel of the trace, and
-  moved shapes keep the top-left of their box on one.
+  moved shapes keep the top-left of their box on one. With this on, they line up
+  only with edges and centers that keep them there.
 
 Hold ⌘ (Ctrl on Windows and Linux) while dragging to turn snapping off for
 that drag. (On a Mac, ⌘ on a smooth node's handle also bends that handle alone; to keep the pair together
-unsnapped, untick *To nodes* instead.) The settings are remembered on this device. Resizing lines up only
-with edges, and not with ⇧ held; rotating and the arrow keys don't snap.
+unsnapped, untick *To nodes* instead.) The settings are remembered on this device. Resizing lines sides up
+with edges and ruler guides, not with centers, nodes or whole pixels, and not
+with ⇧ held; rotating and the arrow keys don't snap.
 
 ## Combine: unite, subtract, intersect, divide
 

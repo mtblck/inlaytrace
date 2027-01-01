@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lineUp, linesAt, partsOf, targetsNear } from './smartGuides'
+import { lineUp, linesAt, neighborsOf, partsOf, stillBoxes, targetsNear } from './smartGuides'
 
 const page = { width: 200, height: 100 }
 const box = (x: number, y: number, w: number, h: number) => ({ x, y, w, h })
@@ -45,5 +45,36 @@ describe('smart guides', () => {
     const t = targetsNear({ ...q, w: 0, h: 0 }, [], page, [], [{ x: 30, y: 5 }])
     const parts = { x: [{ at: q.x, kind: 'any' as const }], y: [{ at: q.y, kind: 'any' as const }] }
     expect(lineUp(parts, t, 3)).toEqual({ dx: -1, dy: null })
+  })
+})
+
+describe('what a drag can line up with', () => {
+  const sq = (id: string, x: number, group?: string) => ({ id, d: `M${x} 0L${x + 10} 0L${x + 10} 10L${x} 10Z`, ...(group ? { group } : {}) })
+  it('takes a group as one, and a layer as what is in it', () => {
+    const doc = { paths: [sq('a', 0), sq('b', 20, 'g1'), sq('c', 40, 'g1'), sq('d', 60, 'g2')], groups: { g2: { layer: true as const } } }
+    expect(stillBoxes(doc, new Set(['a']))).toEqual([box(20, 0, 30, 10), box(60, 0, 10, 10)])
+  })
+  it('beside a shape picked out of a group, takes the others in it one by one, and groups inside it as one', () => {
+    const doc = { paths: [sq('a', 0, 'g1'), sq('b', 20, 'g1'), sq('c', 40, 'g2'), sq('d', 60, 'g2')], groups: { g2: { parent: 'g1' } } }
+    expect(stillBoxes(doc, new Set(['a']))).toEqual([box(20, 0, 10, 10), box(40, 0, 30, 10)])
+  })
+  it('puts a shape close by ahead of backgrounds all around', () => {
+    const behind = Array.from({ length: 13 }, (_, i) => box(-50 - i, -50 - i, 500, 500))
+    const t = targetsNear(box(100, 100, 10, 10), [...behind, box(97, 120, 5, 5)], page)
+    expect(t.x.some((q) => q.at === 97)).toBe(true)
+  })
+  it('gives a node its neighbors on the outline, not those moving with it', () => {
+    const nodes = [0, 1, 2].map((x) => ({ x, y: 0, in: null, out: null }))
+    const no = () => false
+    expect(neighborsOf({ closed: true, nodes }, 0, no)).toEqual([nodes[2], nodes[1]])
+    expect(neighborsOf({ closed: false, nodes }, 0, no)).toEqual([nodes[1]])
+    expect(neighborsOf({ closed: true, nodes }, 0, (i) => i === 1)).toEqual([nodes[2]])
+    expect(neighborsOf(undefined, 0, no)).toEqual([])
+  })
+  it('passes over what the caller rules out for the next nearest', () => {
+    const b = box(48.5, 60, 11, 11)
+    const t = targetsNear(b, [box(49, 0, 30, 5), box(49.6, 0, 30, 5)], page)
+    expect(lineUp(partsOf(b), t, 3).dx).toBe(0.5)
+    expect(lineUp(partsOf(b), t, 3, (_, by) => by > 1).dx).toBeCloseTo(1.1)
   })
 })
