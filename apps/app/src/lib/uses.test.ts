@@ -14,9 +14,9 @@ describe('uses (the guide set up for a job)', () => {
 
   it('every link the site sends here names a use the app knows', () => {
     // Tests run from the repo root (one npm workspace).
-    const site = readFileSync('apps/site/src/data/uses.ts', 'utf8')
+    const site = ['uses', 'articles'].map((f) => readFileSync(`apps/site/src/data/${f}.ts`, 'utf8')).join('\n')
     const named = [...site.matchAll(/guide\('([\w-]+)'\)/g)].map((m) => m[1])
-    expect(named.length).toBeGreaterThan(4)
+    expect(named.length).toBeGreaterThan(8)
     for (const id of named) expect(findUse(id), id).not.toBeNull()
   })
 

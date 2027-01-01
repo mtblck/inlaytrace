@@ -34,7 +34,7 @@
 .article-sheet ol li + li {
   margin-top: 8px;
 }
-.article-sheet a {
+.article-sheet a:not(.button) {
   color: var(--link);
 }
 

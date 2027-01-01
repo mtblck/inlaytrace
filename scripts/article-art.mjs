@@ -161,6 +161,16 @@ const out = {
   stencil: { mm: STENCIL_MM, sheet: st.sheet, cut: serializePath(st.cut), islands: st.islands, bridges: st.bridges, bytes: Buffer.byteLength(sheetSvg) },
 }
 writeFileSync(join(root, 'apps/site/src/data/article-art.json'), JSON.stringify(out) + '\n')
+
+// The articles' words describe these numbers (pages/articles/): say so when a new trace changes what they say.
+const claims = [
+  ['every vector file is smaller than the JPEG (svg-dxf-eps-or-pdf)', ['svg', 'pdf', 'eps', 'dxf', 'cut'].every((k) => formats[k] < plain.jpegBytes)],
+  ['DXF is the biggest format (svg-dxf-eps-or-pdf)', ['svg', 'pdf', 'eps', 'cut'].every((k) => formats[k] < formats.dxf)],
+  ['the lightest blur traces within a few shapes of the sharp one (fix-blurry-logo)', out.blurs[0].trace.paths.length <= out.foxLogo.paths.length + 4],
+  ['the heaviest blur has fewer shapes than the middle one (fix-blurry-logo)', out.blurs[2].trace.paths.length < out.blurs[1].trace.paths.length],
+  ['no bridge left unplaced: two per middle at most (stencil-that-holds-together)', st.bridges >= st.islands && st.bridges <= 2 * st.islands],
+]
+for (const [what, holds] of claims) if (!holds) console.warn(`article-art: no longer true, reword the article: ${what}`)
 await vite.close()
 console.log('fox logo', out.foxLogo.paths.length, 'paths; formats', JSON.stringify({ ...formats, cutLines: formats.cutLines.length }))
 for (const b of out.blurs) console.log('blur', b.blur, b.trace.paths.length, 'paths')

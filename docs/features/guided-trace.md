@@ -32,7 +32,7 @@ on top when you came from a use-case page.
 ## Set up for a job
 
 Each of the site's use-case pages (Cricut, laser cutting, pen plotters,
-screen printing, blurry logos, stickers) and articles opens the app set up for that job,
+screen printing, blurry logos, stickers) opens the app set up for that job, and so do the articles,
 with a link like `/app/?guide=cricut` (`apps/app/src/lib/uses.ts`). The
 panel says what was set up (*Set up for a pen plotter*) while that job's card
 is picked. Picking another card puts back what the job changed. Those links start
@@ -49,7 +49,7 @@ panel) saves the job's file from the start (a blurry logo or a logo starts on **
 | `?guide=plotter` | Single-line strokes | | Pen plotter: **Download DXF** |
 | `?guide=screen-print` | Flat colors (as Cricut) | Tiny bits: Tidier | Screen print: **Download layers (.zip)** |
 | `?guide=blurry-logo` | Flat colors (an ink drawing keeps Black lines) | Remove blur, Recognize text | Print or web |
-| `?guide=logo` | Logo (an ink drawing keeps Black lines) | | Print or web |
+| `?guide=logo` | Logo (an ink drawing keeps its guess) | | Print or web |
 
 The look it starts on is marked as the best guess in Look. Every choice is
 still yours to change, and picking another look keeps the job's settings.

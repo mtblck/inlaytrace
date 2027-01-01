@@ -71,9 +71,15 @@ const jpeg = (src: string) => ({ src, width: art.size, height: art.size })
   <h2>How blurry is too blurry</h2>
   <p>Remove blur can only bring back what the blur didn’t wipe out. Here is the same logo blurred more and more, each traced with Remove blur:</p>
   <figure class="article-fig">
-    <div class="panels many" style="--n: 3">
-      {art.blurs.map((b) => <figure class="panel"><Trace jpeg={jpeg(b.jpeg)} label={`The fox logo blurred ${b.blur} px`} /><figcaption>Blurred {b.blur} px</figcaption></figure>)}
-      {art.blurs.map((b) => <figure class="panel"><Trace trace={b.trace} label={`Its trace with Remove blur`} /><figcaption>Traced · {b.trace.paths.length} shapes</figcaption></figure>)}
+    <div class="panels" style="--n: 2">
+      {
+        art.blurs.map((b) => (
+          <>
+            <figure class="panel"><Trace jpeg={jpeg(b.jpeg)} label={`The fox logo blurred ${b.blur} px`} /><figcaption>Blurred {b.blur} px</figcaption></figure>
+            <figure class="panel"><Trace trace={b.trace} label={`The ${b.blur} px blur traced with Remove blur`} /><figcaption>{b.blur} px, traced · {b.trace.paths.length} shapes</figcaption></figure>
+          </>
+        ))
+      }
     </div>
     <figcaption>
       Blurred {art.blurs[0].blur} px, the trace is as clean as the original. At {art.blurs[1].blur} px the shapes are right but a few specks creep in. At {art.blurs[2].blur} px the blur is wider than the
