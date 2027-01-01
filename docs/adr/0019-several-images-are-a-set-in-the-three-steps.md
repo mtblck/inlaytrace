@@ -6,7 +6,7 @@ public: false
 
 - **Status:** Accepted
 - **Date:** 2026-12-31
-- **PR:** [#532](https://github.com/mtblck/inlaytrace/pull/532)
+- **PR:** [#532](https://github.com/mtblck/inlaytrace/pull/532), [#533](https://github.com/mtblck/inlaytrace/pull/533)
 
 ## Context
 
@@ -30,7 +30,14 @@ worker fewer than a batch would take (`state/useSetTraces.ts`,
 and SVG in its item and opens the other with its own (`inSet`, so the step
 and the view stay). Opening an image from outside the set asks first, and a
 pasted image joins it. Look has **Use this look for all**; the strip has **Add
-images**, **×** per image and **Download N SVGs (.zip)**. The dialog is gone.
+images**, **×** per image and **Download**, which zips a file per image. The dialog is gone.
+
+The Make card is the set's (`make/setCards.ts`): it stays picked as you move
+between images, picking one lays its settings on every image (traced again
+where they change; images with shape or color edits ask first), and the
+strip's Download zips the card's file for each image (`lib/setFiles.ts`), with
+the card's options. Engrave and Plotter shading work from each image itself, so
+they don't wait for traces.
 
 ## Consequences
 
@@ -39,5 +46,5 @@ images**, **×** per image and **Download N SVGs (.zip)**. The dialog is gone.
   preset for everything; one click makes them the same.
 - Only the image on screen is kept on this device across a reload; keeping the
   whole set is later work.
-- Next, in their own PRs: each Make card's file for the whole set, "Check this"
-  marks with ticks and an All images view, then the strip on a phone.
+- Next, in their own PRs: "Check this" marks with ticks and an All images
+  view, then the strip on a phone.

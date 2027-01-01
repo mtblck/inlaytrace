@@ -6,7 +6,7 @@
  * the same way (the link also picks a flat look; a card keeps the look picked). A card that adds a feature of its own (Engrave, a tumbler wrap, a 3D print) adds an
  * entry here, with its own options panel in components/make/.
  */
-import type { PresetId, Settings } from '../engine/presets'
+import { settingsFor, type PresetId, type Settings } from '../engine/presets'
 import { USES, type UseId } from '../lib/uses'
 import type { StickerSettings } from '../lib/sticker'
 import type { useExports } from '../state/useExports'
@@ -111,3 +111,9 @@ export const showsShading = (w: Omit<MakeView, 'jobs'>) => w.docked && w.workMod
 export const showsCut = (w: MakeView) => w.docked && w.workMode === 'sticker' && w.card.id === 'laser' && w.jobs.cutOn !== 'off'
 /** A material view stands in for the trace: its views, overlays, history and zoom step aside, and the trace is out of reach. */
 export const showsMaterial = (w: MakeView) => showsEngraving(w) || showsShading(w) || showsCut(w) || showsStencil(w)
+
+/** The settings an image of a set gets on `card`: the look it needs, or its own look with the card's settings laid over. */
+export function withCard(s: Settings, card: MakeCard): Settings {
+  if (card.look) return s.preset === card.look ? { ...s, ...card.settings?.(card.look) } : { ...settingsFor(card.look), ownColors: s.ownColors, useOwnColors: s.useOwnColors, ...card.settings?.(card.look) }
+  return { ...s, ...card.settings?.(s.preset) }
+}

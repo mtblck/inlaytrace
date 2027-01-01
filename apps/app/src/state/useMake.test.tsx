@@ -20,7 +20,7 @@ type Make = ReturnType<typeof useMake> & { settings: Settings; sticker: StickerS
 /** useMake over real state: `confirm` says whether the re-trace prompt is confirmed (shapes edited) or cancelled. */
 let make: Make
 let confirm = true
-function Harness({ useCase = null, traced = true, guided = !!useCase, start = START }: { useCase?: Use | null; traced?: boolean; guided?: boolean; start?: Settings }) {
+function Harness({ useCase = null, traced = true, guided = !!useCase, start = START, inSet = false, onCard }: { useCase?: Use | null; traced?: boolean; guided?: boolean; start?: Settings; inSet?: boolean; onCard?: Parameters<typeof useMake>[0]['onCard'] }) {
   const [settings, setSettings] = useState(start)
   const [sticker, setSticker] = useState<StickerSettings | null>(null)
   const [image, setImage] = useState('blob:a')
@@ -30,7 +30,7 @@ function Harness({ useCase = null, traced = true, guided = !!useCase, start = ST
     after?.()
   }
   const pickLook = (id: PresetId, extra?: Partial<Settings>, after?: () => void) => changeSettings({ ...settings, preset: id, ...extra }, after)
-  make = { ...useMake({ settings, stickerSettings: sticker, useCase, guided, name: 'bird.png', image, traced, changeSettings, pickLook, setSticker, settleSticker: setSticker }), settings, sticker, setImage, setOwnSticker: setSticker }
+  make = { ...useMake({ settings, stickerSettings: sticker, useCase, guided, name: 'bird.png', image, traced, changeSettings, pickLook, setSticker, settleSticker: setSticker, inSet, onCard }), settings, sticker, setImage, setOwnSticker: setSticker }
   return null
 }
 
@@ -45,6 +45,29 @@ beforeEach(() => {
 afterEach(() => act(() => root.unmount()))
 
 describe('useMake', () => {
+  it('in a set, keeps the card on another image and tells the set each card picked', () => {
+    const onCard = vi.fn()
+    mount({ inSet: true, onCard })
+    choose('laser')
+    expect(onCard).toHaveBeenCalledWith(expect.objectContaining({ id: 'print' }), expect.objectContaining({ id: 'laser' }), null)
+    act(() => make.setImage('blob:b'))
+    expect(make.card.id).toBe('laser')
+    choose('sticker')
+    expect(onCard.mock.calls.at(-1)?.[2]).toEqual(make.sticker)
+    // The next image, opened on the Sticker card, gets the set's sticker.
+    act(() => make.setOwnSticker(null as unknown as StickerSettings))
+    act(() => make.setImage('blob:c'))
+    expect(make.sticker).not.toBeNull()
+    expect(make.card.id).toBe('sticker')
+  })
+
+  it('outside a set, another image starts on Print or web again', () => {
+    mount()
+    choose('laser')
+    act(() => make.setImage('blob:b'))
+    expect(make.card.id).toBe('print')
+  })
+
   it('starts on Print or web, or on the job a use-case page opened', () => {
     mount()
     expect(make.card.id).toBe('print')

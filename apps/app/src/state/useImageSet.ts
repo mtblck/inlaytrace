@@ -3,16 +3,21 @@
  * three steps as one. The image on screen is an ordinary image, with its own
  * settings and edits; the others wait in the strip under the canvas, each
  * traced in the background in its own look (state/useSetTraces.ts), and keep
- * their settings and edits when you move between them. Download all zips an
- * SVG of each. What an image holds, and what adding takes, is in lib/imageSet.ts.
+ * their settings and edits when you move between them. The Make card is the
+ * set's: picking one lays its settings on every image, and Download all zips
+ * the card's file for each (lib/setFiles.ts). What an image holds, and what
+ * adding takes, is in lib/imageSet.ts.
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { Settings } from '../engine/presets'
-import { NO_INKS } from '../lib/doc'
-import { hasEdits, hasShapeEdits } from '../lib/edits'
+import { hasEdits, type Edits } from '../lib/edits'
 import { ACCEPTED, typed, type Source } from '../lib/image'
 import { neighbor, planAdd, setItem, type SetItem } from '../lib/imageSet'
-import { optimizeSvg, save } from '../lib/save'
+import { save } from '../lib/save'
+import type { Trace } from '../lib/svg'
+import type { Drawing } from '../lib/exportSvg'
+import type { SetOptions } from '../lib/setFiles'
+import { withCard, type MakeCard } from '../make/cards'
 import { track } from '../lib/track'
 import type { Pending } from './useOpening'
 import type { Session } from './useSession'
@@ -20,10 +25,15 @@ import { useSetTraces } from './useSetTraces'
 
 const thumbOf = (svg: string) => URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
 
+/** What the set's Download makes, given by the workspace each render: the card, its options, and the drawing on screen. */
+export type SetMake = { card: MakeCard; options: Omit<SetOptions, 'card'>; drawing: Drawing | null }
+
 type Args = {
   session: Session
   settings: Settings
   svg: string
+  /** The trace on screen, kept with the image when it leaves the screen. */
+  trace: Trace | null
   /** Whether `svg` is the trace of `settings` and the Clean up list (not one still re-tracing after a change). */
   ready: boolean
   /** The image on screen couldn't be traced. */
@@ -35,11 +45,16 @@ type Args = {
   pick: (source: Source) => Settings
 }
 
-export function useImageSet({ session, settings, svg, ready, broken, setPending, outside, pick }: Args) {
+export function useImageSet({ session, settings, svg, trace, ready, broken, setPending, outside, pick }: Args) {
   const [items, setItems] = useState<SetItem[]>([])
   const [current, setCurrent] = useState<string | null>(null)
   /** What the last add left out (SVGs, files that can't open, past the limit), said under the strip. */
   const [note, setNote] = useState<string | null>(null)
+  /** The set's Download is making its zip. */
+  const [making, setMaking] = useState(false)
+  const makeWith = useRef<SetMake | null>(null)
+  /** The card the images off screen were last given: what a card picked moves them from. */
+  const applied = useRef<MakeCard | null>(null)
   const itemsRef = useRef(items)
   itemsRef.current = items
   const currentRef = useRef(current)
@@ -59,16 +74,19 @@ export function useImageSet({ session, settings, svg, ready, broken, setPending,
   }, [items])
   useEffect(() => () => shown.current.forEach((url) => URL.revokeObjectURL(url)), [])
 
-  /** Lay a change into an image if it still wants it (same `gen`); an SVG brings its thumbnail. */
-  const land = (key: string, gen: number, change: Partial<SetItem>) => {
+  /** Lay a change into an image if it still wants it (same `gen`); an SVG brings its thumbnail (the SVG itself isn't kept). */
+  const land = (key: string, gen: number, { svg: drawn, ...change }: Partial<SetItem> & { svg?: string }) => {
     if (itemsRef.current.find((i) => i.key === key)?.gen !== gen) return false
-    const thumb = change.svg ? thumbOf(change.svg) : undefined
+    const thumb = drawn ? thumbOf(drawn) : undefined
     setItems((list) => list.map((i) => (i.key === key && i.gen === gen ? { ...i, ...change, ...(thumb ? { thumb } : {}) } : i)))
     return true
   }
-  useSetTraces({ items, itemsRef, skip: () => [currentRef.current, opening.current], land, pick })
+  // A new image's guessed look gets the card's settings too.
+  const pickOnCard = (s: Source) => (makeWith.current ? withCard(pick(s), makeWith.current.card) : pick(s))
+  useSetTraces({ items, itemsRef, skip: () => [currentRef.current, opening.current], land, pick: pickOnCard })
 
   const clear = useCallback(() => {
+    applied.current = null
     setItems([])
     setCurrent(null)
     setNote(null)
@@ -91,7 +109,7 @@ export function useImageSet({ session, settings, svg, ready, broken, setPending,
       list.map((i) => {
         if (i.key !== key) return i
         const kept = { ...i, settings, edits: session.edits, title: session.saving.title, gen: i.gen + 1 }
-        return thumb ? { ...kept, svg, raw: true, thumb, state: 'done' as const } : { ...kept, svg: null, state: 'waiting' as const }
+        return thumb ? { ...kept, thumb, trace, state: 'done' as const } : { ...kept, trace: null, state: 'waiting' as const }
       }),
     )
   }
@@ -139,6 +157,8 @@ export function useImageSet({ session, settings, svg, ready, broken, setPending,
     setNote(left)
     if (!fresh.length) return
     if (list.length) return setItems((now) => [...now, ...fresh])
+    // A new set: its images are guessed on the card picked now.
+    applied.current = makeWith.current?.card ?? null
     if (withScreen) {
       const blob = typed(session.saving.fileRef.current!, source.name)
       const mine: SetItem = { ...setItem(new File([blob], source.name, { type: blob.type })), state: 'done', settings }
@@ -181,29 +201,56 @@ export function useImageSet({ session, settings, svg, ready, broken, setPending,
     else run()
   }
 
-  /** The look and settings on screen, for every image of the set: each is traced again, after asking if any have edits to lose. */
-  const lookForAll = () => {
-    const others = itemsRef.current.filter((i) => i.key !== currentRef.current)
-    const edited = others.filter((i) => i.edits && hasShapeEdits(i.edits)).length
-    const look = { ...settings, merge: {} }
-    const run = () =>
-      setItems((list) => list.map((i) => (i.key === currentRef.current ? i : { ...i, settings: look, edits: i.edits && { ...i.edits, doc: null, inks: NO_INKS }, svg: null, raw: false, state: 'waiting', message: undefined, gen: i.gen + 1 })))
-    if (edited) setPending({ message: `${edited === 1 ? 'One image has' : `${edited} images have`} shape or color edits, which a new look discards. This can’t be undone.`, confirm: 'Use it for all', run })
-    else run()
+  /** What the set's changes to many images work on (make/setCards): the images, the one on screen, and the way to change them or ask first. */
+  const many = () => ({ items: itemsRef.current, current: currentRef.current, setItems, setPending })
+  /**
+   * The card picked on screen, for every other image, moving them from the
+   * card they were last given (make/setCards cardForAll).
+   */
+  const cardForAll = async (picked: MakeCard, to: MakeCard, sticker: Edits['sticker']) => {
+    if (!itemsRef.current.length) return
+    const from = applied.current ?? picked
+    try {
+      const { cardForAll: apply } = await import('../make/setCards')
+      applied.current = to
+      apply(many(), from, to, sticker)
+    } catch {
+      setNote(`Couldn’t give the other images ${to.label}’s settings: part of the app didn’t load. Check the connection, then pick the card again.`)
+    }
   }
+
+  /** The look and settings on screen, for every image of the set (make/setCards lookForAll). */
+  const lookForAll = () =>
+    import('../make/setCards').then(
+      (m) => m.lookForAll(many(), settings),
+      () => setNote('Couldn’t copy the look: part of the app didn’t load. Check the connection and try again.'),
+    )
 
   const others = items.filter((i) => i.key !== current)
   const waiting = others.filter((i) => i.state === 'waiting' || i.state === 'tracing').length + (ready || broken ? 0 : 1)
   const failed = others.filter((i) => i.state === 'failed').length + (broken ? 1 : 0)
-  /** How many Download all zips: every traced image, the one on screen as it is now. */
-  const zipped = others.filter((i) => i.svg).length + (ready ? 1 : 0)
+  /** How many Download all zips from the trace: every traced image, the one on screen as it is now. */
+  const zipped = others.filter((i) => i.trace).length + (ready ? 1 : 0)
 
+  /** The card's file for every image (lib/setFiles.ts), in one zip; any that couldn't be made are said under the strip. */
   const downloadAll = async () => {
-    const { zipSvgs } = await import('../engine/batch')
-    const list = itemsRef.current.map((i) => (i.key === currentRef.current ? { ...i, title: session.saving.title, svg: ready ? svg : null, raw: true } : i)).filter((i) => i.svg)
-    const entries = await Promise.all(list.map(async (i) => ({ name: i.title ?? i.file.name, svg: i.raw ? await optimizeSvg(i.svg!).catch(() => i.svg!) : i.svg! })))
-    track('batch')
-    save(new Blob([zipSvgs(entries) as BlobPart], { type: 'application/zip' }), `inlay-${entries.length}-images.zip`)
+    const m = makeWith.current
+    if (!m || making) return
+    setMaking(true)
+    setNote(null)
+    try {
+      const { zipSet } = await import('../lib/setFiles')
+      const on = (i: SetItem) => ({ ...i, title: session.saving.title, settings, edits: session.edits, trace: ready ? trace : null, drawing: (ready && m.drawing) || undefined })
+      const got = await zipSet(itemsRef.current.map((i) => (i.key === currentRef.current ? on(i) : i)), { ...m.options, card: m.card.id })
+      setNote(got.note)
+      if (!got.file) return
+      track('batch')
+      save(got.file.blob, got.file.name)
+    } catch (e) {
+      setNote(`Couldn’t make the zip: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setMaking(false)
+    }
   }
 
   /** Files dropped or chosen on the page: several, or any with a set open, go into the set; one on its own opens as usual. */
@@ -212,7 +259,7 @@ export function useImageSet({ session, settings, svg, ready, broken, setPending,
     else if (files[0]) open(files[0])
   }
 
-  return { items, current, active, note, setNote, add, take, show, remove, lookForAll, downloadAll, waiting, failed, zipped, pickImages, clear }
+  return { items, current, active, note, setNote, add, take, show, remove, lookForAll, cardForAll, downloadAll, making, makeWith, waiting, failed, zipped, pickImages, clear }
 }
 
 export type ImageSet = ReturnType<typeof useImageSet>

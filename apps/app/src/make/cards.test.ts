@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { MAKE_CARDS, cardById, cardForUse, downloadOff, showsCut, showsMaterial, showsShading } from './cards'
+import { MAKE_CARDS, cardById, cardForUse, downloadOff, showsCut, showsMaterial, showsShading, withCard } from './cards'
+import { setFiles, switchCard } from './setCards'
+import { settingsFor } from '../engine/presets'
 import { USES } from '../lib/uses'
 
 describe('Make cards', () => {
@@ -46,5 +48,34 @@ describe('Make cards', () => {
     expect(showsCut(at('plotter', 'birch'))).toBe(false)
     expect(showsMaterial(at('engrave', 'off'))).toBe(true)
     expect(showsMaterial(at('laser', 'off'))).toBe(false)
+  })
+})
+
+describe('Make cards for a set', () => {
+  const laser = cardById('laser')
+  const print = cardById('print')
+  const plotter = cardById('plotter')
+  it('lays a card’s settings over each image’s own look', () => {
+    const s = withCard(settingsFor('illustration'), laser)
+    expect(s.preset).toBe('illustration')
+    expect(s).toMatchObject(laser.settings!('illustration'))
+  })
+  it('puts back what the last card set, where the image still has it', () => {
+    const own = settingsFor('logo')
+    const onLaser = withCard(own, laser)
+    expect(switchCard(onLaser, laser, print)).toEqual(own)
+    // Changed since: kept.
+    const changed = { ...onLaser, shapes: 'stacked' as const }
+    expect(switchCard(changed, laser, print)?.shapes).toBe('stacked')
+  })
+  it('gives a plotter’s look, and on leaving it has each image’s look guessed again', () => {
+    const s = switchCard({ ...settingsFor('logo'), ownColors: ['#ff0000'] }, print, plotter)!
+    expect(s.preset).toBe('centerline')
+    expect(s.ownColors).toEqual(['#ff0000'])
+    expect(switchCard(s, plotter, print)).toBeNull()
+  })
+  it('says what the set’s Download makes', () => {
+    expect(setFiles('laser', 4)).toBe('4 cut files')
+    expect(setFiles('cricut', 1)).toBe('1 set of layers')
   })
 })

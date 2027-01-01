@@ -41,6 +41,7 @@ import { useOpening } from './useOpening'
 import { useImageSet } from './useImageSet'
 import { THIN_CARDS, useThinParts } from './useThinParts'
 import { tracesTiled } from '../make/options'
+import { withCard } from '../make/cards'
 import { usePanels } from './usePanels'
 import { useTraceSettings } from './useTraceSettings'
 import { useStatus } from './useStatus'
@@ -119,7 +120,8 @@ export function useWorkspace() {
         const plain = kept.autoSmooth && kept.autoGradients ? kept : { ...kept, autoSmooth: true, autoGradients: true }
         const fresh = Object.keys(plain.merge).length ? { ...plain, merge: {} } : plain
         const opening = guess ? openingSettings(fresh, guess, kindOf(next)) : fresh
-        return guess && guided ? arrivalSettings(opening, guess, next, useCase) : opening
+        const mine = guess && guided ? arrivalSettings(opening, guess, next, useCase) : opening
+        return inSet && imageSet.makeWith.current ? withCard(mine, imageSet.makeWith.current.card) : mine // a set's image takes the set's card (ADR 0019)
       })
     }
     // An SVG sized in inches or mm exports at that size, as it was.
@@ -329,8 +331,9 @@ export function useWorkspace() {
   // ---- Export -------------------------------------------------------------
   /** What every export is made from (lib/exports.ts). */
   const jobs = useMakeJobs(source, doc ? { doc, inks: edits.inks, name: fileBase, size, tiled: tracesTiled(!source?.svg && !detached, pipeline.tracedWith ?? settings) } : null)
-  const imageSet = useImageSet({ session, settings, svg, setPending, outside, ready: !!svg && status.kind !== 'tracing' && !cleanupPending && (detached || JSON.stringify(pipeline.tracedWith) === JSON.stringify(settings)), broken: status.kind === 'error', pick: (s) => setImageSettings(keepOwnColors(settingsRef.current), s, useCase, guided) })
-  const exports = { ...useExports(doc ? { name: fileBase, doc, edits, sticker, size, svg, optimized: fresh } : null, jobs.cut.kerf), ...jobs.files }
+  const imageSet = useImageSet({ session, settings, svg, trace, setPending, outside, ready: !!svg && status.kind !== 'tracing' && !cleanupPending && (detached || JSON.stringify(pipeline.tracedWith) === JSON.stringify(settings)), broken: status.kind === 'error', pick: (s) => setImageSettings(keepOwnColors(settingsRef.current), s, useCase, guided) })
+  const drawing = doc ? { name: fileBase, doc, edits, sticker, size, svg, optimized: fresh } : null
+  const exports = { ...useExports(drawing, jobs.cut.kerf), ...jobs.files }
   /** Clean up's own download: the cleaned image as a PNG (cleanupRun loads with Clean up). */
   const downloadCleanPng = async () => {
     if (!source) return
@@ -363,7 +366,8 @@ export function useWorkspace() {
   /** The studio shell: a wide screen with a trace open (components/Studio.tsx). */
   const studio = docked && wide
   const stepState = useSteps(workMode, cleanable, source?.url ?? null)
-  const make = useMake({ settings, stickerSettings, useCase: entry.jobOn ? useCase : null, guided, name: source?.name ?? null, image: source?.url ?? null, traced: !source?.svg, changeSettings, pickLook: traceSettings.pickLook, setSticker: (next) => commit((e) => ({ ...e, sticker: next }), null), settleSticker: (next) => session.settle((e) => ({ ...e, sticker: next })) })
+  const make = useMake({ settings, stickerSettings, useCase: entry.jobOn ? useCase : null, guided, name: source?.name ?? null, image: source?.url ?? null, traced: !source?.svg, changeSettings, pickLook: traceSettings.pickLook, setSticker: (next) => commit((e) => ({ ...e, sticker: next }), null), settleSticker: (next) => session.settle((e) => ({ ...e, sticker: next })), inSet: !!session.setKey.current, onCard: imageSet.cardForAll })
+  imageSet.makeWith.current = { card: make.card, options: { exportSize, sticker: stickerSettings, engrave: jobs.engrave, shade: jobs.shade, wrap: jobs.wrap, print: jobs.print, stencil: jobs.stencil, kerf: jobs.cut.kerf }, drawing: !!trace && !stickerBusy && status.kind !== 'tracing' ? drawing : null }
   const doneEditing = () => chooseMode(stepState.doneStep)
   const thin = useThinParts({ doc, inks: edits.inks, size, mm: jobs.cut.thin, on: docked && workMode === 'sticker' && THIN_CARDS.has(make.card.id) })
 

@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { unzipSync, strFromU8 } from 'fflate'
-import { traceFile, zipName, zipSvgs } from './batch'
+import { traceFile } from './batch'
 import { settingsFor, type TraceOptions } from './presets'
 import type { TraceClient } from './client'
 
@@ -16,24 +15,13 @@ const client = (seen: TraceOptions[] = []) =>
     optimize: async () => ({ type: 'optimized', svg: '<svg>small</svg>' }),
   }) as unknown as TraceClient
 
-describe('set naming', () => {
-  it('names each SVG after its image, keeping repeats apart', () => {
-    const used = new Set<string>()
-    expect(['logo.png', 'logo.jpg', 'logo.png', 'photo.webp', '.png'].map((f, i) => zipName(f, i, used))).toEqual(['logo.svg', 'logo-2.svg', 'logo-3.svg', 'photo.svg', 'image-5.svg'])
-  })
-  it('zips in the order given', () => {
-    const zip = unzipSync(zipSvgs([{ name: 'b.png', svg: '<svg>1</svg>' }, { name: 'a.png', svg: '<svg>2</svg>' }, { name: 'b.jpg', svg: '<svg>3</svg>' }]))
-    expect(Object.keys(zip)).toEqual(['b.svg', 'a.svg', 'b-2.svg'])
-    expect(strFromU8(zip['b-2.svg'])).toBe('<svg>3</svg>')
-  })
-})
-
 describe('tracing an image of a set', () => {
   const file = new File(['x'], 'small.png', { type: 'image/png' })
   it('traces Outline art with lines scaled by how far the image was upscaled', async () => {
     const seen: TraceOptions[] = []
     const got = await traceFile(file, { settings: settingsFor('outline') }, client(seen), () => settingsFor('logo'))
     expect(got?.svg).toBe('<svg>small</svg>')
+    expect(got?.trace).toBe('<svg/>')
     expect(got?.settings.preset).toBe('outline')
     expect(seen[0].strokes).toBe(true)
     expect(seen[0].scale).toBe(4)

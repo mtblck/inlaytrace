@@ -5,20 +5,10 @@
  * images at once), so the page and the image on screen carry on as normal.
  * Loads when a set first has an image to trace.
  */
-import { zipSync, strToU8 } from 'fflate'
 import { loadSource, pixelsOf, type Source } from '../lib/image'
 import type { CleanupOp } from '../lib/cleanup'
 import type { TraceClient } from './client'
 import { finerFor, maxTraceEdge, toTraceOptions, type Settings } from './presets'
-
-/** The name an image's SVG gets in the zip: its own, with -2, -3… for repeats. */
-export function zipName(file: string, index: number, used: Set<string>) {
-  const base = file.replace(/\.[^.]+$/, '') || `image-${index + 1}`
-  let name = `${base}.svg`
-  for (let k = 2; used.has(name); k++) name = `${base}-${k}.svg`
-  used.add(name)
-  return name
-}
 
 /** What an image of a set is traced with: its own settings, or (null) the ones `pick` gives it from its pixels. */
 export type TraceJob = { settings: Settings | null; cleanup?: CleanupOp[] }
@@ -28,7 +18,7 @@ export type TraceJob = { settings: Settings | null; cleanup?: CleanupOp[] }
  * an image that has no settings yet its own (the look guessed for it). Null
  * when the client was stopped; a failure throws, with the reason.
  */
-export async function traceFile(file: File, job: TraceJob, client: TraceClient, pick: (source: Source) => Settings): Promise<{ svg: string; settings: Settings } | null> {
+export async function traceFile(file: File, job: TraceJob, client: TraceClient, pick: (source: Source) => Settings): Promise<{ svg: string; trace: string; settings: Settings } | null> {
   const opened = await loadSource(file, file.name)
   let source = opened
   let settings: Settings
@@ -50,15 +40,5 @@ export async function traceFile(file: File, job: TraceJob, client: TraceClient, 
   if (traced.type !== 'traced') throw new Error(traced.type === 'error' ? traced.message : 'The trace stopped.')
   const optimised = await client.optimize(traced.svg)
   if (!optimised) return null
-  return { svg: optimised.type === 'optimized' ? optimised.svg : traced.svg, settings }
-}
-
-/** One zip of SVGs, in the order given, each named after its image (repeats kept apart). */
-export function zipSvgs(entries: { name: string; svg: string }[]): Uint8Array {
-  const out: Record<string, Uint8Array> = {}
-  const used = new Set<string>()
-  entries.forEach((e, i) => {
-    out[zipName(e.name, i, used)] = strToU8(e.svg)
-  })
-  return zipSync(out, { level: 6 })
+  return { svg: optimised.type === 'optimized' ? optimised.svg : traced.svg, trace: traced.svg, settings }
 }

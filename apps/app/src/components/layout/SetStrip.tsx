@@ -2,16 +2,23 @@
  * The strip under the canvas when several images are open (ADR 0019): each
  * image's trace, the one on screen marked, the others traced in the
  * background. Click one to put it on screen; × takes it out of the set.
- * Add images and Download all sit at its end. Loads with the first set.
+ * Add images and Download all, which zips the Make card's file for each
+ * image, sit at its end. Loads with the first set.
  */
 import { useEffect, useMemo, useRef } from 'react'
 import { rescueFocus, stageRegion } from '../../lib/focus'
 import { neighbor } from '../../lib/imageSet'
+import { fromPhoto } from '../../make/cards'
+import { setFiles } from '../../make/setCards'
 import type { Workspace } from '../../state/useWorkspace'
 
 export function SetStrip(w: Workspace) {
-  const { imageSet, svg } = w
-  const { items, current, show, remove, waiting, failed, zipped, downloadAll, pickImages, note, setNote } = imageSet
+  const { imageSet, svg, card } = w
+  const { items, current, show, remove, failed, downloadAll, making, pickImages, note, setNote } = imageSet
+  // Engrave and Plotter shading work from each image itself: none waits for a trace.
+  const photos = fromPhoto(card.id)
+  const waiting = photos ? 0 : imageSet.waiting
+  const zipped = photos ? items.length : imageSet.zipped
   // The image on screen shows its trace as it is now, edits and all.
   const live = useMemo(() => (svg ? URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })) : null), [svg])
   useEffect(() => () => void (live && URL.revokeObjectURL(live)), [live])
@@ -28,7 +35,7 @@ export function SetStrip(w: Workspace) {
   useEffect(() => () => rescueFocus(stageRegion()), [])
   const at = items.findIndex((i) => i.key === current)
   /** Said once, not on each image traced: what was left out, or that every image is ready. */
-  const said = note ?? (waiting === 0 ? `All ${items.length} images traced${failed ? `, ${failed} couldn’t be` : ''}.` : '')
+  const said = making ? `Making ${setFiles(card.id, zipped)}…` : note ?? (!photos && waiting === 0 ? `All ${items.length} images traced${failed ? `, ${failed} couldn’t be` : ''}.` : '')
   return (
     <div className="shrink-0 border-t border-rule bg-paper" data-set-strip="">
       <div className="flex items-center gap-3 px-3 pt-2 text-[12.5px] text-ink-muted">
@@ -98,8 +105,11 @@ export function SetStrip(w: Workspace) {
         <button type="button" className="grid h-[76px] w-[76px] shrink-0 place-items-center rounded-md border border-dashed border-ink-faint text-center text-[12px] text-ink-muted hover:text-ink" onClick={pickImages}>
           Add images
         </button>
-        <button type="button" className="btn btn-primary ml-auto shrink-0" disabled={waiting > 0 || zipped === 0} onClick={() => void downloadAll()} data-set-download="">
-          {waiting > 0 ? `Tracing ${waiting} more…` : `Download ${zipped} SVGs (.zip)`}
+        <button type="button" className="btn btn-primary ml-auto shrink-0" disabled={waiting > 0 || zipped === 0}
+          // Not disabled while the zip is made, so focus stays on it: a second press does nothing.
+          aria-disabled={making || undefined}
+          onClick={() => void downloadAll()} data-set-download="">
+          {making ? `Making ${setFiles(card.id, zipped)}…` : waiting > 0 ? `Tracing ${waiting} more…` : `Download ${setFiles(card.id, zipped)} (.zip)`}
         </button>
       </div>
     </div>
