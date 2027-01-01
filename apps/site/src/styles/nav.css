@@ -1,0 +1,299 @@
+/*
+ * The header's Make and Learn menus (components/SiteNav.astro): a paper panel
+ * that drops from under the header, full width, its content in the page's
+ * 1072 px column; and on phones, the same lists as rows in the menu.
+ */
+.nav-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.nav-trigger svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nav-trigger svg {
+    transition: transform 0.2s;
+  }
+}
+/* Docs, beside the two menus, looks like them. */
+.top .site-links > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 2px solid transparent;
+  color: var(--text);
+}
+.top .site-links > a:hover,
+.top .site-links > a[aria-current='page'] {
+  border-bottom-color: currentColor;
+}
+.nav-trigger:hover {
+  border-bottom-color: currentColor;
+}
+.site-links:has(~ #nav-make:popover-open) [popovertarget='nav-make'],
+.site-links:has(~ #nav-learn:popover-open) [popovertarget='nav-learn'] {
+  border-bottom-color: currentColor;
+  font-weight: 650;
+}
+.site-links:has(~ #nav-make:popover-open) [popovertarget='nav-make'] svg,
+.site-links:has(~ #nav-learn:popover-open) [popovertarget='nav-learn'] svg {
+  transform: rotate(180deg);
+}
+
+/* The panel is paper in either theme, so it takes paper's tokens, whatever the page's header uses. */
+.mega {
+  --text: var(--ink);
+  --text-soft: #4a5a53;
+  --focus: var(--ink);
+  position: fixed;
+  inset: var(--nav-top, 84.2px) 0 auto;
+  width: auto;
+  max-height: calc(100dvh - var(--nav-top, 84.2px));
+  margin: 0;
+  padding: 28px max(24px, (100% - 1072px) / 2) 32px;
+  overflow-y: auto;
+  border: 0;
+  border-top: 1px solid #d3d9d5;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 28px 48px -12px rgb(0 0 0 / 0.45);
+}
+/* The header's height above the panel: the mat's ruler makes it taller than the plain header. */
+:root {
+  --nav-top: 73px;
+}
+:root.mat-page {
+  --nav-top: 84.2px;
+}
+.mega::backdrop {
+  background: linear-gradient(transparent var(--nav-top, 84.2px), rgb(10 20 16 / 0.4) var(--nav-top, 84.2px));
+}
+/* Outranks the header's own nav rule (.top nav, styles/landing.css: flex, centered). */
+.top .mega-inner {
+  display: grid;
+  gap: 48px;
+  align-items: start;
+}
+.mega-inner.make {
+  grid-template-columns: 2fr 1fr;
+}
+.mega-inner.learn {
+  grid-template-columns: 1.2fr 1fr 1fr;
+}
+.mega-kicker {
+  margin: 0 0 12px;
+  color: #4a5a53;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.mega ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The panel is paper in either theme: its links are ink, past the header's own link color (.top nav a). */
+.top .mega a:not(.button) {
+  color: var(--ink);
+}
+.mega a {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  margin: 0 -10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.mega a:hover,
+.mega a[aria-current='page'] {
+  background: var(--paper-sunk);
+}
+.mega b {
+  font-weight: 650;
+}
+.mega small {
+  margin-top: 2px;
+  color: #4a5a53;
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+.mega-jobs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 24px;
+}
+.mega .mega-jobs a,
+.mega a.mega-sample {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 14px;
+  align-items: center;
+}
+.mega-jobs a > span:last-child,
+.mega-sample > span:last-child {
+  display: flex;
+  flex-direction: column;
+}
+.top .mega a.mega-all {
+  display: inline-flex;
+  flex-direction: row;
+  margin-top: 8px;
+  color: #1d5a45;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mega a.mega-all::after {
+  content: ' →';
+  white-space: pre;
+}
+.mega a.mega-sample {
+  margin: 14px 0 0;
+  padding: 12px;
+  background: var(--paper-sunk);
+}
+.mega a.mega-sample:hover {
+  background: #dbe1dd;
+}
+.samples {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.samples img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ---- The pictures (components/NavThumb.astro) ----------------------------------- */
+.nav-thumb {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #d3d9d5;
+}
+.nav-thumb :is(svg, img) {
+  display: block;
+  width: 84%;
+  height: 84%;
+  object-fit: contain;
+}
+.nav-thumb.sticker {
+  background: #dfe5e0;
+}
+.nav-thumb.sticker img {
+  width: 100%;
+  height: 100%;
+}
+.nav-thumb.plotter svg {
+  width: 96%;
+  height: 96%;
+}
+/* A simpler cut of the machine cards' plywood (styles/mat.css .out.wood), the art burned in. */
+.nav-thumb.laser {
+  background:
+    repeating-linear-gradient(92deg, rgb(110 62 22 / 0.09) 0 1px, transparent 1px 5px),
+    linear-gradient(180deg, #d4ae7c, #c69a66);
+  box-shadow: inset 0 0 0 1px rgb(90 50 20 / 0.25);
+}
+.nav-thumb.laser img {
+  mix-blend-mode: multiply;
+  opacity: 0.9;
+}
+/* ---- Phones and tablets: the menu's groups open and close -------------------------- */
+.site-menu .menu-group {
+  border-bottom: 1px solid var(--rule);
+}
+.site-menu .menu-group summary,
+.site-menu a.menu-heading {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 52px;
+  font-size: 1.2rem;
+  font-weight: 750;
+  cursor: pointer;
+  list-style: none;
+}
+.site-menu .menu-group summary::-webkit-details-marker {
+  display: none;
+}
+/* Outranks the header's own link color (.top nav a, styles/landing.css). */
+.top .site-menu a.menu-heading {
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink);
+  text-decoration: none;
+}
+.menu-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.site-menu .menu-group summary::after {
+  content: '';
+  margin-left: auto;
+  width: 14px;
+  height: 14px;
+  background:
+    linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
+}
+.site-menu .menu-group[open] summary::after {
+  background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat;
+}
+/* The items sit under the heading's words, past its icon; the group's own rule closes it, so the last item has none. */
+.site-menu .menu-group ul {
+  margin-bottom: 10px;
+  padding-left: 34px;
+}
+/* Ink on the paper menu, past the header's own link color (.top nav a, styles/landing.css). */
+.top .site-menu li a {
+  color: var(--ink);
+}
+.top .site-menu li a[aria-current='page'] {
+  color: #23614c;
+}
+.site-menu .menu-group li a {
+  padding: 10px 0;
+  border-bottom: 0;
+  font-size: 1.05rem;
+  font-weight: 550;
+}
+.site-menu .menu-group summary:focus-visible,
+.site-menu a.menu-heading:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}

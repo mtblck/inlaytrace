@@ -39,20 +39,6 @@ if (compare && range) {
   }
 }
 
-for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
-  button.addEventListener('click', async () => {
-    const text = document.getElementById(button.dataset.copy!)?.textContent ?? ''
-    try {
-      await navigator.clipboard.writeText(text)
-      button.textContent = 'Copied'
-    } catch {
-      // No permission, or not a secure context: say how to copy instead.
-      button.textContent = 'Select and copy'
-    }
-    setTimeout(() => (button.textContent = 'Copy'), 1500)
-  })
-}
-
 /**
  * Phones: the three close-ups become a row you swipe through (CSS scroll snap). The buttons above
  * scroll to one, and follow the swipe to show which is in view. Wider screens show all three and hide the buttons.

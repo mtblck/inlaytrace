@@ -1,5 +1,5 @@
 /* The cutting mat, continued from mat-privacy.css (Page.astro loads them in order): hover cut lines,
-   tap targets, the closing sheet, motion, the proof and spec sheets, and phones. */
+   tap targets, the closing sheet, motion, the spec sheet, and phones. */
 
 /* ---- Hover: the cut line ----------------------------------------------------------- */
 /* Buttons lift and get a dashed magenta cut line around them, like the stickers; text links get a cut-line underline. */
@@ -36,21 +36,6 @@
   text-decoration-style: dashed;
   text-decoration-color: #ff4fb3;
   text-underline-offset: 6px;
-}
-.mat-page .copy {
-  padding: 0 10px;
-  border-radius: 4px;
-  transition:
-    background-color 0.15s,
-    color 0.15s,
-    transform 0.15s;
-}
-.mat-page .copy:hover {
-  background: var(--mark);
-  color: var(--ink);
-}
-.mat-page .copy:active {
-  transform: scale(0.96);
 }
 .mat-page .machine {
   transition:
@@ -238,69 +223,7 @@
   }
 }
 
-/* ---- The proof sheet (Checked, not eyeballed) and the contacts spec sheet ----------- */
-.proof {
-  position: relative;
-  padding: 36px 28px 24px;
-  background: var(--paper);
-  color: var(--ink);
-  border-radius: 2px;
-  box-shadow: 0 24px 40px rgb(0 0 0 / 0.3);
-  transform: rotate(1deg);
-}
-.proof .reg.tl {
-  left: 12px;
-  top: 12px;
-  width: 14px;
-  height: 14px;
-}
-.proof .reg.tr {
-  right: 12px;
-  top: 12px;
-  width: 18px;
-  height: 18px;
-}
-.proof-crops {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-}
-.proof-crops figure {
-  margin: 0;
-}
-.proof-crops svg {
-  display: block;
-  width: 100%;
-  aspect-ratio: 1;
-  box-shadow: inset 0 0 0 1px #c9d0cc;
-}
-.proof-crops figcaption {
-  margin-top: 6px;
-  font: 500 0.8rem 'JetBrains Mono Variable', ui-monospace, monospace;
-  color: #3a4842;
-}
-.proof-crops figcaption b {
-  color: var(--ink);
-}
-.proof-note {
-  margin: 10px 0 0;
-  color: #3a4842;
-  font-size: 0.82rem;
-}
-.proof .stats {
-  grid-template-columns: repeat(2, 1fr);
-  margin-top: 18px;
-}
-.proof .stats div {
-  border-top-color: var(--ink);
-}
-.proof .stats dt,
-.proof .stats dd span {
-  color: #3a4842;
-}
-.proof .stats dd {
-  font-size: 2rem;
-}
+/* ---- The contacts spec sheet ----------------------------------------------------- */
 /* The network log, a spec sheet on the privacy panel: paper, the ruler along its top, and an
    answer column for your image that only ever says no (components/Private.astro). */
 .netlog {

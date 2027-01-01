@@ -1,0 +1,25 @@
+---
+/**
+ * A menu item's small picture (data/nav.ts): a real Inlay trace, drawn the way
+ * that job uses it. Decorative: the link's words say where it goes. Each is an
+ * image file loaded when the panel opens (the sticker and the blurry logo from
+ * pages/art/thumbs/), except the fern, a few small strokes inline.
+ */
+import Art from './Art.astro'
+import Layers from './Layers.astro'
+import { potatoes, robot, seasons } from '../data/layers'
+import type { Thumb } from '../data/nav'
+
+interface Props {
+  kind: Thumb
+}
+const { kind } = Astro.props
+---
+
+<span class:list={['nav-thumb', kind]} aria-hidden="true">
+  {kind === 'cricut' && <Layers set={potatoes} />}
+  {kind === 'laser' && <Layers set={seasons} class="burn" />}
+  {kind === 'screen' && <Layers set={robot} />}
+  {kind === 'plotter' && <Art name="fernCenterline" ink="#1d4ed8" weight={1.6} />}
+  {(kind === 'sticker' || kind === 'blurry') && <img src={`/art/thumbs/${kind}.svg`} alt="" width="64" height="64" loading="lazy" decoding="async" />}
+</span>
