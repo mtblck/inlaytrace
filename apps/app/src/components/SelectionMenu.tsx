@@ -28,7 +28,7 @@ export type SelectionMenuProps = {
   onGroup: () => void
   onUngroup: () => void
   onEditNodes: (id: string) => void
-  /** Set in Node select with nodes selected: Delete removes those nodes, as the Delete key does. */
+  /** Set in Direct select with nodes selected: Delete removes those nodes, as the Delete key does. */
   onDeleteNodes?: () => void
 }
 

@@ -16,7 +16,7 @@ Everything the tool does, how to use it, and how it works underneath.
 | Split, Difference and Vector views, overlays, zoom | Bar under the image | [Comparing and zooming](features/comparing-and-zoom.md) |
 | Replace, pick, merge and remove colors, background | Edit shapes → Colors | [Colors and background](features/colours-and-background.md) |
 | Open an existing SVG to edit, rather than trace | Drop or choose an .svg | [Open an SVG](features/open-an-svg.md) |
-| Select, move and scale shapes; edit nodes and curves; delete | Edit shapes → Select, Node select | [Editing shapes](features/editing-shapes.md) |
+| Select, move and scale shapes; edit nodes and curves; delete | Edit shapes → Select, Direct select | [Editing shapes](features/editing-shapes.md) |
 | Mirror one half onto the other, or repeat a slice around a center (detected for you) | Edit shapes → Mirror | [Mirror](features/mirror.md) |
 | Undo, redo, and what happens to edits when you re-trace | Edit shapes, keyboard | [Undo and the edit model](features/undo-and-edits.md) |
 | Trace several images, each in its own look, and download the Make card's file for each in one zip | Drop or choose several, or Add images | [Several images](features/batch.md) |

@@ -309,7 +309,7 @@ export async function smoothChecks(page, label) {
   if (made) await page.keyboard.press(`${MOD}+z`)
 }
 
-/** Nodes tool: add a node on the outline, then smooth, sharpen and round corners. Leaves the shape as it was. */
+/** Direct select: add a node on the outline, then smooth, sharpen and round corners. Leaves the shape as it was. */
 export async function nodeOpChecks(page, label) {
   const nodes = () => page.locator('[data-node]').count()
   const handlesOf = (key) => page.locator(`[data-handle^="${key}:"]`).count()
@@ -645,7 +645,7 @@ export async function selectChecks(page, label, id, n) {
 
   // Double-click goes into the shape's nodes.
   await page.mouse.dblclick(at.x, at.y)
-  check((await page.getByRole('radio', { name: 'Node select' }).getAttribute('aria-checked')) === 'true' && (await page.locator('[data-node]').count()) > 0, `${label}: double-clicking a shape edits its nodes`)
+  check((await page.getByRole('radio', { name: 'Direct select' }).getAttribute('aria-checked')) === 'true' && (await page.locator('[data-node]').count()) > 0, `${label}: double-clicking a shape edits its nodes`)
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await page.keyboard.press('v')
@@ -666,9 +666,9 @@ export async function editorChecks(page, label, n) {
   check((await page.locator('[data-overlay="nodes"]').getAttribute('fill')) === '#aa00ff', `${label}: node color applied`)
   await shot(page, `${n}a-${label}-overlays`)
 
-  // Select the largest shape with the Nodes tool by clicking its hit target, then drag a node.
+  // Select the largest shape with Direct select by clicking its hit target, then drag a node.
   await page.keyboard.press('a')
-  check((await page.getByRole('radio', { name: 'Node select' }).getAttribute('aria-checked')) === 'true', `${label}: A picks Node select`)
+  check((await page.getByRole('radio', { name: 'Direct select' }).getAttribute('aria-checked')) === 'true', `${label}: A picks Direct select`)
   const hits = page.locator('path[data-path-id]')
   let best = 0
   let bestArea = -1

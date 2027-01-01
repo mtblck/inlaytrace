@@ -90,7 +90,7 @@ import { shots, url } from './args.mjs'
     const st = await page.locator('[data-stage]').boundingBox()
     check(r && st && Math.abs(st.x - (r.x + r.width)) < 1, `the canvas starts where the docked rail ends (${r && r.x + r.width} vs ${st && st.x})`)
   }
-  check((await rail.getByRole('radio').count()) === 10 && (await rail.getByRole('button', { name: 'Undo' }).count()) === 0, 'Edit shapes shows the tool rail: Select, Node select, Builder, Mirror, Fill, Gradient, Pen, Shape, Eraser and Knife')
+  check((await rail.getByRole('radio').count()) === 10 && (await rail.getByRole('button', { name: 'Undo' }).count()) === 0, 'Edit shapes shows the tool rail: Select, Direct select, Builder, Mirror, Fill, Gradient, Pen, Shape, Eraser and Knife')
   {
     // The rail shows icons with names, or icons only; the tools keep their names either way.
     const named = (await rail.boundingBox()).width
@@ -102,8 +102,8 @@ import { shots, url } from './args.mjs'
   }
   // Over the canvas while editing: Undo and Redo, the rulers, and Done editing.
   check((await page.locator('[data-stage]').getByRole('group', { name: 'History' }).getByRole('button', { name: 'Undo' }).count()) === 1 && (await page.locator('[data-edit-done]').isVisible()), 'Undo, Redo and Done editing float over the canvas')
-  await rail.getByRole('radio', { name: 'Node select' }).click()
-  check((await page.locator('#panel-edit h2').first().innerText()) === 'Node select', 'the panel follows the rail’s tool')
+  await rail.getByRole('radio', { name: 'Direct select' }).click()
+  check((await page.locator('#panel-edit h2').first().innerText()) === 'Direct select', 'the panel follows the rail’s tool')
   // Leaving Edit puts its tools away: back on Select, nothing selected, so Delete can't act unseen.
   await page.keyboard.press(`${MOD}+a`)
   const shapesBefore = await page.locator('path[data-path-id]').count()

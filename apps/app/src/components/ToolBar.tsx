@@ -28,11 +28,11 @@ export type ToolBarProps = {
   mirroring: boolean
   onMirror: () => void
   onMore: () => void
-  /** Node select: how many nodes are picked on the shape being edited (null: no shape), and what to do with them. */
+  /** Direct select: how many nodes are picked on the shape being edited (null: no shape), and what to do with them. */
   nodes?: { shape: boolean; selected: number; onDelete: () => void; onOp: (op: 'smooth' | 'sharpen') => void }
 }
 
-/** The tools that have a bar. Knife has nothing to set, and Select works on what's selected; Node select's bar acts on the picked nodes. */
+/** The tools that have a bar. Knife has nothing to set, and Select works on what's selected; Direct select's bar acts on the picked nodes. */
 export const hasToolBar = (tool: Tool) => tool === 'nodes' || tool === 'pen' || tool === 'shape' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
 
 /** A small number box that keeps what you type while it has focus and applies each valid number. */

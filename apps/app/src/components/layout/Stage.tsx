@@ -130,7 +130,7 @@ export function Stage(w: Workspace & { source: Source }) {
     buildShapes,
     buildRemoves,
   } = w
-  /** A right-click on the canvas in Edit, with Select or Node select: the menu, on the shape there (selected first) or the selection. */
+  /** A right-click on the canvas in Edit, with Select or Direct select: the menu, on the shape there (selected first) or the selection. */
   const onMenu = (at: { x: number; y: number }, id: string | null) => {
     if (workMode !== 'edit' || (tool !== 'select' && tool !== 'nodes')) return false
     if (id && !selectedSet.has(id)) select(id)

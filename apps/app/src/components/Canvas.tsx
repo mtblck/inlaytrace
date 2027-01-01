@@ -132,7 +132,7 @@ export function Canvas(props: Props) {
   const [preview, setPreview] = useState<Affine | null>(null)
   const paths = useMemo(() => (preview ? props.paths.map((p) => (selectedSet.has(p.id) ? { ...p, ...transformShape(p, preview) } : p)) : props.paths), [preview, props.paths, selectedSet])
   const selectedPaths = useMemo(() => paths.filter((p) => selectedSet.has(p.id)), [paths, selectedSet])
-  // The Nodes tool edits one shape at a time.
+  // Direct select edits one shape at a time.
   const selected = tool === 'nodes' ? (selectedPaths.find((p) => p.id === props.selectedIds[0]) ?? null) : null
   const box = useMemo(() => (tool === 'select' && selectedPaths.length ? union(selectedPaths.map((p) => pathBounds(p.d))) : null), [tool, selectedPaths])
   const selectedSubs = useMemo<Subpath[]>(() => (selected ? parsePath(selected.d) : []), [selected])
@@ -279,7 +279,7 @@ export function Canvas(props: Props) {
 
               {selected && <NodeLayer selected={selected} selectedSubs={selectedSubs} selectedNodes={props.selectedNodes} unit={unit} hit={hit} onShapeDown={onShapeDown} onAddNode={props.onAddNode} toSvg={toSvg} grabNode={grabNode} />}
 
-              {/* Any other tool (and the Nodes tool's further shapes): the selection's outlines alone, so a
+              {/* Any other tool (and Direct select's further shapes): the selection's outlines alone, so a
                   shape picked in the Shapes list always shows on the drawing. */}
               {!box && selectedPaths.length > 0 && (
                 <g data-selection-outline={selectedPaths.length} pointerEvents="none">

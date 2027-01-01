@@ -17,7 +17,7 @@ together; see [Editing shapes](features/editing-shapes.md) and
 | Item | What shipped | Ticket |
 | --- | --- | --- |
 | **Scale and move shapes** | A Select tool with a bounding box: drag to move (⇧ one axis), square handles to scale (⇧ in proportion, ⌥ from the center), typed X/Y/W/H, arrow nudges. | [#21](https://github.com/mtblck/inlaytrace/issues/21) |
-| **Drag to select** | A marquee for the shapes it touches (⌘ for only those wholly inside) and, with the Nodes tool, nodes. ⇧ adds, ⌥ removes; ⇧-click toggles; several nodes drag together. | [#22](https://github.com/mtblck/inlaytrace/issues/22) |
+| **Drag to select** | A marquee for the shapes it touches (⌘ for only those wholly inside) and, with Direct select, nodes. ⇧ adds, ⌥ removes; ⇧-click toggles; several nodes drag together. | [#22](https://github.com/mtblck/inlaytrace/issues/22) |
 | **Smooth nodes** | Dragging one handle of a smooth node swings its partner round to stay in line. ⌥ breaks the pair; corners stay independent. | [#23](https://github.com/mtblck/inlaytrace/issues/23) |
 | **Shortcuts and a shortcuts panel** | V, A, M for tools, arrows to nudge, ⌘A, and a panel on `?`. | [#24](https://github.com/mtblck/inlaytrace/issues/24) |
 | **Fix the Smoothing "Off" label** | Flat-art presets show the tolerance (±0.25 px at the bottom). Since Poster moved to Inlay (#53) it shows one too. | [#26](https://github.com/mtblck/inlaytrace/issues/26) |

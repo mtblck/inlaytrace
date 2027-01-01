@@ -46,8 +46,8 @@ panel. The choice is kept in this browser.
 
 | Keys | Does |
 | --- | --- |
-| V | Select: pick, move and scale shapes |
-| A | Node select: edit one shape's nodes and curves |
+| V | Select: pick, move and scale shapes (a click on a grouped shape picks its whole group) |
+| A | Direct select: pick one shape, even inside a group, and edit its nodes and curves |
 | ⇧M | Shape builder: drag across shapes to merge them into one, in the color of the first; hold ⌥ to delete what the drag crosses |
 | M | Mirror |
 | F | Fix in image: open Clean up zoomed on the selected shapes |
@@ -63,16 +63,16 @@ panel. The choice is kept in this browser.
 | C | Knife: drag a line through shapes to cut them in pieces (⇧ for 45°) |
 | Tab, arrows, Space | Pen, Shape, Eraser and Knife without a pointer: Tab to the image, move the crosshair (⇧ for bigger steps), Space puts a node down (on the first node, it closes the path), or starts and then ends a shape, a stroke or a cut; Esc cancels |
 | Double-click a shape | Edit its nodes (from Select) |
-| Double-click the outline | Add a node there (Node select) |
-| [ / ] | Node select: step to the previous or next node (⇧ adds it to the selection) |
+| Double-click the outline | Add a node there (Direct select) |
+| [ / ] | Direct select: step to the previous or next node (⇧ adds it to the selection) |
 
 ## Selection (Edit mode)
 
 | Keys | Does |
 | --- | --- |
-| ⌘A | Select all shapes, or all nodes of the shape with Node select |
+| ⌘A | Select all shapes, or all nodes of the shape with Direct select |
 | ⇧ click | Add to or remove from the selection |
-| Drag on empty canvas | Select the shapes it touches (nodes inside, with Node select) |
+| Drag on empty canvas | Select the shapes it touches (nodes inside, with Direct select) |
 | ⌘ drag | Select only the shapes wholly inside |
 | ⇧ drag, ⌥ drag | Add to / remove from the selection |
 | Esc | Put the eyedropper away; deselect nodes, then shapes; then go back to Select |

@@ -9,7 +9,7 @@ import { HIT_PX } from './parts'
 export const NODE_PX = 7
 const HANDLE_PX = 3
 
-/** The Nodes tool's shape: its outline, its nodes, and the handles of the selected ones, each draggable. */
+/** Direct select's shape: its outline, its nodes, and the handles of the selected ones, each draggable. */
 export function NodeLayer(p: {
   selected: ShownPath
   selectedSubs: Subpath[]

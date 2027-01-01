@@ -2,7 +2,7 @@
  * New shapes (#210): the Pen and the Shape tool's rectangle, ellipse, polygon
  * and line, as Inlay's path model (nodes with Bézier handles), written out
  * with the same serializePath the trace uses, so a drawn shape edits with the
- * Nodes tool like a traced one. Pure functions; the canvas only feeds them
+ * Direct select like a traced one. Pure functions; the canvas only feeds them
  * points.
  */
 import { ancestry, newId, type Doc, type DocPath } from './doc'

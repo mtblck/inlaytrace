@@ -7,7 +7,7 @@ order: 4
 **Edit shapes**, at the top left of the canvas in Look and Make (on a phone,
 *Edit* in the dock). Its tools are in the tool rail on the left, with their names (*Icons only* at its foot narrows it;
 in the dock, on a phone: see [On a phone](on-a-phone.md)): *Select* (V) for whole
-shapes, *Node select* (A, grouped with Select) for one shape's nodes and curves, *Mirror* (M), *Fill* (K), *Pen* (P), *Shape* (U), *Eraser* (E) and *Knife* (C). *Undo* and *Redo* are at the canvas's top left, *Done editing* at its top right. The panel (beside the canvas; below it on a phone)
+shapes and groups, *Direct select* (A, grouped with Select) for one shape, even inside a group, and its nodes and curves, *Mirror* (M), *Fill* (K), *Pen* (P), *Shape* (U), *Eraser* (E) and *Knife* (C). *Undo* and *Redo* are at the canvas's top left, *Done editing* at its top right. The panel (beside the canvas; below it on a phone)
 shows the chosen tool's settings, then the layers and colors. Selecting a shape from the canvas starts Edit shapes; *Done editing*
 goes back to the step you came from, deselects and puts the tool back to Select.
 
@@ -55,7 +55,7 @@ The box is the exact bounds of the drawn outline, not of the curve handles
 With shapes selected, *Arrange* in the Edit panel:
 
 - **Group** (⌘G) makes the selection one group: clicking any of its shapes
-  selects them all, and a marquee that catches one catches the group. The
+  with Select selects them all (Direct select picks just the one you click), and a marquee that catches one catches the group. The
   members move together to where the topmost of them was painted, so the
   picture only changes where one sat between two others. Grouping a group
   with other shapes keeps it as a group inside the new one. **Ungroup**
@@ -349,10 +349,13 @@ Hidden and locked are editing state only: both still export, as usual. They
 undo like any edit and are saved with the session. They're kept by shape, so,
 like a shape edit, the first one detaches the drawing from the trace.
 
-## Node select: move nodes and bend curves
+## Direct select: move nodes and bend curves
 
 The hollow arrow under Select, like Illustrator's Direct Selection. Click a
-shape to show its nodes, then a node to show its handles: the node's own two,
+shape to show its nodes. It picks that shape alone, even inside a group (an
+opened SVG's groups, or ones you made), where Select picks the whole group; a
+group's row in the Layers list still selects everything in it. Then click a
+node to show its handles: the node's own two,
 and the facing handle of each neighbor, which together shape the curves through
 it. Handles of nodes you haven't selected stay hidden, so a traced outline's
 hundreds of handles don't bury its nodes.
@@ -388,7 +391,7 @@ copy too, and a node where three shapes meet moves in all three. Smooth,
 Sharpen, Delete and the arrow keys follow the same rule. Locked shapes keep their edge.
 
 To reshape one side only (pulling a shape away from its neighbor on
-purpose), untick *Move shared edges with neighbors* in the Node select panel. It
+purpose), untick *Move shared edges with neighbors* in the Direct select panel. It
 also turns off edge-by-edge Simplify.
 
 A press only becomes a drag after 3 px of movement, so clicking a node selects
@@ -415,7 +418,7 @@ See [Clean up](clean-up.md).
 
 Delete or Backspace (or the button in the panel) removes what's selected:
 
-- With Node select and nodes selected, those nodes, without breaking the
+- With Direct select and nodes selected, those nodes, without breaking the
   outline (like Illustrator's Delete Anchor Point). The curve between the
   nodes either side is re-fitted to run where the old curves ran: those nodes
   keep their handles' directions, so a smooth one stays smooth and a corner

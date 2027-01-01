@@ -68,6 +68,17 @@ describe('selecting', () => {
     expect(selection.selectedIds).toEqual(['b'])
   })
 
+  it('picks one shape inside nested groups with Direct select, and edits the one clicked', () => {
+    const nested: Doc = { ...drawing(square('a', 0, { group: 'g2' }), square('b', 20, { group: 'g2' }), square('c', 40, { group: 'g1' })), groups: { g1: {}, g2: { parent: 'g1' } } }
+    show(nested)
+    act(() => selection.select('b'))
+    expect(selection.selectedIds).toEqual(['b', 'a', 'c'])
+    show(nested, 'nodes')
+    act(() => selection.select('b'))
+    expect(selection.selectedIds).toEqual(['b'])
+    expect(selection.editing?.id).toBe('b')
+  })
+
   it('forgets a selection whose shapes a retrace replaced', () => {
     show()
     act(() => selection.select('a'))

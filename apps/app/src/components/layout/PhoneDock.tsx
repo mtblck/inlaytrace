@@ -58,7 +58,7 @@ export function PhoneDock(w: Workspace) {
     workMode === 'edit'
       ? [
           withChoice(toolSlot('select', 'Select', DOCK_ICON.select, editTools, ['select', 'mirror'], tool, chooseTool), 'mirror', axisChoice),
-          toolSlot('nodes', 'Nodes', DOCK_ICON.nodes, editTools, ['nodes'], tool, chooseTool),
+          toolSlot('nodes', 'Direct', DOCK_ICON.nodes, editTools, ['nodes'], tool, chooseTool),
           {
             id: 'combine',
             label: 'Combine',

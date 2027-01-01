@@ -175,7 +175,7 @@ import { url } from './args.mjs'
   }
   await dock.locator('[data-dock-slot=edit]').click()
   check((await dock.getAttribute('data-dock')) === 'edit', 'Edit, in the dock, switches to Edit shapes')
-  check((await dock.locator('[data-dock-slot]').allInnerTexts()).map((t) => t.trim()).join() === 'Select,Nodes,Combine,Draw', `Edit's dock has Select, Nodes, Combine and Draw (${(await dock.locator('[data-dock-slot]').allInnerTexts()).join()})`)
+  check((await dock.locator('[data-dock-slot]').allInnerTexts()).map((t) => t.trim()).join() === 'Select,Direct,Combine,Draw', `Edit's dock has Select, Direct, Combine and Draw (${(await dock.locator('[data-dock-slot]').allInnerTexts()).join()})`)
   check((await mobile.locator('[data-mode-button]').innerText()).trim() === 'Steps', 'with the Steps button at its middle')
   await mobile.locator('[data-mode-button]').click()
   {

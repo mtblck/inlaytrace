@@ -1,4 +1,4 @@
-/** What's selected on the canvas: shapes, and with the Nodes tool, nodes of the first one. */
+/** What's selected on the canvas: shapes, and with Direct select, nodes of the first one. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { visiblePaths, withGroups, type Doc, type Edits } from '../../lib/doc'
 import { parsePath, type NodeRef } from '../../lib/pathdata'
@@ -19,7 +19,7 @@ type Input = {
 
 export function useSelection({ doc, shown, edits, tool, onEdit }: Input) {
   const [selectedIds, setSelectedIds] = useState<string[]>([])
-  /** Nodes selected in the shape the Nodes tool is editing (the first selected shape). */
+  /** Nodes selected in the shape Direct select is editing (the first selected shape). */
   const [selectedNodes, setSelectedNodes] = useState<NodeRef[]>([])
   /** Why Delete kept some nodes (where shapes meet); cleared when you pick nodes again. */
   const [nodeNote, setNodeNote] = useState<string | null>(null)
@@ -34,6 +34,8 @@ export function useSelection({ doc, shown, edits, tool, onEdit }: Input) {
   // The latest document, for callbacks that shouldn't re-create on every edit.
   const docRef = useRef(doc)
   docRef.current = doc
+  const toolRef = useRef(tool)
+  toolRef.current = tool
   // Shapes that no longer exist (re-trace, undo past their creation), or are
   // hidden or locked now, drop out of the selection, and so do nodes that no
   // longer exist in the edited shape.
@@ -55,8 +57,10 @@ export function useSelection({ doc, shown, edits, tool, onEdit }: Input) {
     (id: string | null, how: SelectMode = 'set') => {
       setSelectedIds((cur) => {
         if (id === null) return how === 'set' ? [] : cur
-        // A shape in a group stands for its whole group (but for any of it hidden or locked).
-        const ids = (docRef.current ? withGroups(docRef.current, [id]) : [id]).filter((x) => selectableRef.current.has(x))
+        // With Select a shape in a group stands for its whole group (but for any of it hidden or locked);
+        // Direct select picks the shape itself, as Illustrator's does.
+        const single = toolRef.current === 'nodes' || !docRef.current
+        const ids = (single ? [id] : withGroups(docRef.current!, [id])).filter((x) => selectableRef.current.has(x))
         if (!ids.length) return cur
         if (how === 'set') return ids
         if (how === 'subtract') return cur.filter((x) => !ids.includes(x))
