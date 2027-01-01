@@ -66,7 +66,8 @@ export function useKeyboard(w: Workspace) {
   onKeyRef.current = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement | null
     const typing = !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable || (el.tagName === 'INPUT' && !['color', 'range', 'checkbox', 'radio', 'button'].includes((el as HTMLInputElement).type)))
-    if (typing || shortcutsOpen) return
+    // All images hides the canvas: nothing may edit it unseen.
+    if (typing || shortcutsOpen || w.imageSet.grid) return
     if (picking && e.key === 'Escape') {
       setPicking(null)
       return

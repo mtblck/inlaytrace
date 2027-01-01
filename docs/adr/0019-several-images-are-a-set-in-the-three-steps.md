@@ -6,7 +6,7 @@ public: false
 
 - **Status:** Accepted
 - **Date:** 2026-12-31
-- **PR:** [#532](https://github.com/mtblck/inlaytrace/pull/532), [#533](https://github.com/mtblck/inlaytrace/pull/533)
+- **PR:** [#532](https://github.com/mtblck/inlaytrace/pull/532), [#533](https://github.com/mtblck/inlaytrace/pull/533), #534
 
 ## Context
 
@@ -39,6 +39,14 @@ strip's Download zips the card's file for each image (`lib/setFiles.ts`), with
 the card's options. Engrave and Plotter shading work from each image itself, so
 they don't wait for traces.
 
+A trace that may want a look gets a "Check this" mark (`lib/setCheck.ts`): a
+photo in a look made for flat art, far more shapes than its look should make,
+or (found as a cut card's files are made) parts too thin to cut. Marked images
+still go in the zip, and the line at the top of the strip names them, so nothing is
+dropped behind your back. Each image has a tick; unticked, it stays in the set
+but out of the zip. **All images** shows the whole set large in the canvas's
+place, marked ones first.
+
 ## Consequences
 
 - One flow: a set uses the same panels, tools and downloads as one image.
@@ -46,5 +54,4 @@ they don't wait for traces.
   preset for everything; one click makes them the same.
 - Only the image on screen is kept on this device across a reload; keeping the
   whole set is later work.
-- Next, in their own PRs: "Check this" marks with ticks and an All images
-  view, then the strip on a phone.
+- Next, in its own PR: the strip on a phone.

@@ -1,14 +1,18 @@
 /**
- * The Make card for a set's images (ADR 0019): what the set's Download names,
- * and the settings an image off screen moves to when another card is picked.
- * Loads with the set's strip and at a card picked in a set.
+ * The changes a set's images go through (ADR 0019), loaded with the strip and
+ * when they are first used: what the set's Download names, the settings an
+ * image off screen moves to when another card is picked, a look for all,
+ * tracing an image again, and taking one out.
  */
 import { settingsFor, type Settings } from '../engine/presets'
 import { NO_INKS } from '../lib/doc'
-import { hasShapeEdits, type Edits } from '../lib/edits'
-import { retrace, type SetItem } from '../lib/imageSet'
+import { hasEdits, hasShapeEdits, type Edits } from '../lib/edits'
+import { neighbor, type SetItem } from '../lib/imageSet'
 import { withCard, type MakeCard, type MakeCardId } from './cards'
 import type { Pending } from '../state/useOpening'
+
+/** `i` to be traced again with `next` (null: its look guessed again). */
+export const retrace = (i: SetItem, next: Settings | null): SetItem => ({ ...i, settings: next, trace: null, state: 'waiting', message: undefined, check: null, thin: undefined, gen: i.gen + 1 })
 
 /** What a set's Download zips with each card, one per image (lib/setFiles.ts), for "Download 4 cut files (.zip)". */
 const SET_FILES: Record<MakeCardId, [string, string]> = {
@@ -84,5 +88,24 @@ export function lookForAll({ items, current, setItems, setPending }: Many, setti
   const look = { ...settings, merge: {} }
   const run = () => setItems((list) => list.map((i) => (i.key === current ? i : { ...retrace(i, look), edits: i.edits && { ...i.edits, doc: null, inks: NO_INKS } })))
   if (edited) setPending({ message: `${edited === 1 ? 'One image has' : `${edited} images have`} shape or color edits, which a new look discards. This can’t be undone.`, confirm: 'Use it for all', run })
+  else run()
+}
+
+/** What taking an image out needs besides `Many`: the set and the image on screen as they are when it runs, its edits now, and the way to end the set or open another. */
+export type Out = Many & { now: () => SetItem[]; screen: () => string | null; edits: Edits; clear: () => void; open: (it: SetItem, keep: boolean) => void }
+
+/** Take an image out of the set, after asking if it has edits; the one on screen hands over to its neighbor. One left ends the set. */
+export function takeOut({ items, current, setItems, setPending, now, screen, edits, clear, open }: Out, key: string) {
+  const it = items.find((i) => i.key === key)
+  if (!it) return
+  const run = () => {
+    const next = key === screen() ? neighbor(now(), key) : undefined
+    const rest = now().filter((i) => i.key !== key)
+    if (rest.length > 1) setItems(() => rest)
+    else clear()
+    if (next) open(next, rest.length > 1)
+  }
+  const own = key === current ? edits : it.edits
+  if (own && hasEdits(own)) setPending({ message: `Take ${it.title ?? it.file.name} out of the set? Its edits go with it. This can’t be undone.`, confirm: 'Take it out', run })
   else run()
 }

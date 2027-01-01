@@ -367,9 +367,9 @@ export function useWorkspace() {
   const studio = docked && wide
   const stepState = useSteps(workMode, cleanable, source?.url ?? null)
   const make = useMake({ settings, stickerSettings, useCase: entry.jobOn ? useCase : null, guided, name: source?.name ?? null, image: source?.url ?? null, traced: !source?.svg, changeSettings, pickLook: traceSettings.pickLook, setSticker: (next) => commit((e) => ({ ...e, sticker: next }), null), settleSticker: (next) => session.settle((e) => ({ ...e, sticker: next })), inSet: !!session.setKey.current, onCard: imageSet.cardForAll })
-  imageSet.makeWith.current = { card: make.card, options: { exportSize, sticker: stickerSettings, engrave: jobs.engrave, shade: jobs.shade, wrap: jobs.wrap, print: jobs.print, stencil: jobs.stencil, kerf: jobs.cut.kerf }, drawing: !!trace && !stickerBusy && status.kind !== 'tracing' ? drawing : null }
-  const doneEditing = () => chooseMode(stepState.doneStep)
   const thin = useThinParts({ doc, inks: edits.inks, size, mm: jobs.cut.thin, on: docked && workMode === 'sticker' && THIN_CARDS.has(make.card.id) })
+  imageSet.makeWith.current = { card: make.card, options: { exportSize, sticker: stickerSettings, engrave: jobs.engrave, shade: jobs.shade, wrap: jobs.wrap, print: jobs.print, stencil: jobs.stencil, kerf: jobs.cut.kerf, thin: jobs.cut.thin }, drawing: !!trace && !stickerBusy && status.kind !== 'tracing' ? drawing : null, thin }
+  const doneEditing = () => chooseMode(stepState.doneStep)
 
   return {
     ...entry,

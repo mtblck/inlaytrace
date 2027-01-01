@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { neighbor, planAdd, SET_LIMIT, setItem } from './imageSet'
+import { countSet, neighbor, setItem, type SetItem } from './imageSet'
+import { planAdd, SET_LIMIT } from './setAdd'
 import { isSvgFile } from './fileKind'
 
 const png = (name: string) => new File(['x'], name, { type: 'image/png' })
@@ -33,5 +34,19 @@ describe('the set’s images', () => {
     expect(isSvgFile(new Blob([''], { type: '' }), 'a.SVG')).toBe(true)
     expect(isSvgFile(new Blob([''], { type: 'image/svg+xml' }), 'a')).toBe(true)
     expect(isSvgFile(new Blob([''], { type: 'image/png' }), 'a.png')).toBe(false)
+  })
+})
+
+describe('what the strip counts', () => {
+  const item = (key: string, state: SetItem['state'], more: Partial<SetItem> = {}): SetItem => ({ ...setItem(png(`${key}.png`), key), state, ...(state === 'done' ? { trace: '<svg/>' } : {}), ...more })
+  it('waits for and zips only ticked images, but says all that still trace', () => {
+    const items = [item('a', 'done'), item('b', 'tracing', { out: true }), item('c', 'done', { out: true }), item('d', 'waiting'), item('e', 'failed')]
+    expect(countSet(items, 'a', { ready: true, broken: false })).toEqual({ waiting: 1, tracing: 2, failed: 1, zipped: 1 })
+  })
+  it('counts the image on screen as it is now, unless it’s unticked', () => {
+    const items = [item('a', 'done'), item('b', 'done')]
+    expect(countSet(items, 'a', { ready: false, broken: false })).toEqual({ waiting: 1, tracing: 1, failed: 0, zipped: 1 })
+    expect(countSet([{ ...items[0], out: true }, items[1]], 'a', { ready: false, broken: false })).toEqual({ waiting: 0, tracing: 1, failed: 0, zipped: 1 })
+    expect(countSet(items, 'a', { ready: false, broken: true })).toEqual({ waiting: 0, tracing: 0, failed: 1, zipped: 1 })
   })
 })

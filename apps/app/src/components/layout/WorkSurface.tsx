@@ -19,6 +19,7 @@ import { onDemand } from '../onDemand'
 import { rescueFocus } from '../../lib/focus'
 
 const SetStrip = onDemand(() => import('./SetStrip').then((m) => m.SetStrip))
+const SetGrid = onDemand(() => import('./SetGrid').then((m) => m.SetGrid))
 
 export function WorkSurface(w: Workspace) {
   const { aside, canvasColumn, fileInput, session, openSample, wide, traceLine, firstTrace, docked, editEntry, workMode, panelDown, setPanelDown, dragOver, source, trace, status, prep } = w
@@ -32,7 +33,9 @@ export function WorkSurface(w: Workspace) {
     <div ref={canvasColumn} className={`relative flex min-w-0 flex-col lg:min-h-0 lg:flex-1 ${docked ? (panelDown ? 'min-h-0 flex-1' : 'h-[46svh] min-h-[260px] shrink-0 short:h-[calc(100svh-var(--dock-h)-56px)] short:min-h-[220px] lg:h-auto lg:min-h-0') : 'min-h-[52vh] flex-1'}`}>
       {source && trace ? (
         <>
-          <div ref={stage} tabIndex={-1} role="region" aria-label="Drawing" data-stage-region="" className="flex min-h-0 flex-1 flex-col outline-none lg:flex-row">
+          {/* All images takes the canvas's place; the canvas stays as it is underneath, hidden. */}
+          {w.imageSet.active && w.imageSet.grid && <SetGrid {...w} />}
+          <div ref={stage} tabIndex={-1} role="region" aria-label="Drawing" data-stage-region="" className={`min-h-0 flex-1 flex-col outline-none lg:flex-row ${w.imageSet.active && w.imageSet.grid ? 'hidden' : 'flex'}`}>
             {/* Docked down the left edge in every mode, so the canvas keeps its place when the mode changes. */}
             {wide && <ModeRail {...w} />}
             <Stage {...w} source={source} />

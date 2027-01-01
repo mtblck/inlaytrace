@@ -34,39 +34,16 @@ export function useSetTraces({ items, itemsRef, skip, land, pick }: Args) {
   useEffect(() => {
     if (running.current || !items.some(wanted)) return
     running.current = true
-    const claimed = new Set<string>()
-    void (async () => {
-      const { traceFile } = await import('../engine/batch')
-      const workers = (pool.current ??= setPool())
-      await Promise.all(
-        workers.clients.map(async (client) => {
-          for (;;) {
-            const next = itemsRef.current.find((i) => wanted(i) && !claimed.has(i.key))
-            if (!next || pool.current !== workers) return
-            claimed.add(next.key)
-            land(next.key, next.gen, { state: 'tracing' })
-            try {
-              const got = await traceFile(next.file, { settings: next.settings, cleanup: next.edits?.cleanup }, client, (s) => pickRef.current(s))
-              // The set ended while this traced: the client started a worker again for it, so it goes too.
-              if (pool.current !== workers) return client.dispose()
-              if (!got) return
-              land(next.key, next.gen, { state: 'done', svg: got.svg, trace: got.trace, settings: got.settings })
-            } catch (e) {
-              land(next.key, next.gen, { state: 'failed', message: e instanceof Error ? e.message : String(e) })
-            } finally {
-              claimed.delete(next.key)
-            }
-          }
-        }),
+    void import('../engine/batch')
+      .then((m) => m.traceSet({ pool, items: () => itemsRef.current, wanted, land, pick: (s) => pickRef.current(s), start: setPool }))
+      .then(
+        () => {
+          running.current = false
+          setRerun((n) => n + 1)
+        },
+        // Its code didn't load: tried again when the images next change.
+        () => (running.current = false),
       )
-      running.current = false
-      // Workers hold memory: put away until there's more to trace.
-      if (pool.current === workers) {
-        workers.dispose()
-        pool.current = null
-      }
-      setRerun((n) => n + 1)
-    })()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs again when the images change or a run ends; skip and land read refs
   }, [items, rerun])
 
