@@ -115,7 +115,7 @@ Every figure is re-measured by `npm run site:assets`.
 tracer, and the app used it until Inlay overtook it, for photos last (on three
 photos: a 38% lower mean error, 52% fewer shapes, a 10% smaller file).
 [Compared with other tools](docs/how-it-differs.md) covers Vectorizer.ai,
-Vector Magic, Illustrator, Inkscape and SVGcode.
+Vector Magic, vectorai.cc, VKTR, Illustrator, Inkscape and SVGcode.
 
 ## Status
 
