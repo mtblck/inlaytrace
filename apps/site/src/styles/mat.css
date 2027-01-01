@@ -52,23 +52,6 @@
 .mat-page :is(.steps li, .seam, .sheet, .use-figure, .chips li) {
   --focus: var(--ink);
 }
-.top-uses {
-  display: none;
-}
-.mat-page .top-uses {
-  display: flex;
-  gap: 18px;
-}
-.mat-page .top-uses a[aria-current='page'] {
-  color: var(--text);
-  font-weight: 650;
-}
-@media (max-width: 1040px) {
-  .mat-page .top-uses {
-    display: none;
-  }
-}
-
 /* ---- Type ------------------------------------------------------------------- */
 .mat-page h1,
 .mat-page h2 {
@@ -454,35 +437,6 @@
   padding-block: 0 96px;
 }
 
-/* ---- Numbers ------------------------------------------------------------------- */
-.stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-  margin: 28px 0 0;
-}
-.stats div {
-  padding-top: 14px;
-  border-top: 4px solid var(--mark);
-}
-.stats dt {
-  color: var(--text-soft);
-  font-size: 0.92rem;
-}
-.stats dd {
-  margin: 0;
-  font-size: 2.6rem;
-  font-weight: 800;
-  font-stretch: 110%;
-  line-height: 1.1;
-}
-.stats dd span {
-  display: block;
-  color: var(--text-soft);
-  font-size: 0.9rem;
-  font-weight: 400;
-  font-stretch: 100%;
-}
 .mat-page pre {
   margin: 0;
   padding: 24px 26px;
@@ -691,7 +645,6 @@
   .machine h3 {
     font-size: 1.05rem;
   }
-  .stats,
   .promise {
     grid-template-columns: 1fr;
   }

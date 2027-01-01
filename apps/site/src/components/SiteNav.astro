@@ -1,0 +1,81 @@
+---
+/**
+ * The header's links on wide screens: Make and Learn open a panel under the
+ * header (a popover, so Esc, a click outside and the button itself close it,
+ * with no script of ours), then Docs. Phones get the same lists in the menu
+ * (layouts/Page.astro). Lists in data/nav.ts.
+ */
+import NavThumb from './NavThumb.astro'
+import { ARTICLES, HELP, MAKE, TOOLS, WHY, type NavLink } from '../data/nav'
+
+interface Props {
+  /** Where the app opens from the site (the guide). */
+  app: string
+}
+const { app } = Astro.props
+const here = Astro.url.pathname
+const current = (l: NavLink) => (here === l.href ? 'page' : undefined)
+const SAMPLES = ['blue-jay', 'cardinal', 'night-window', 'pumpkin-patch']
+const chevron = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4.5l4 4 4-4" /></svg>'
+---
+
+{/* The links the docs' own replace as they open (a view transition; components/DocsHeader.astro). */}
+<span class="site-links">
+  <button class="nav-trigger" type="button" popovertarget="nav-make">Make <Fragment set:html={chevron} /></button>
+  <button class="nav-trigger" type="button" popovertarget="nav-learn">Learn <Fragment set:html={chevron} /></button>
+  <a href="/docs/overview/" data-astro-prefetch aria-current={here.startsWith('/docs/') ? 'page' : undefined}>Docs</a>
+</span>
+
+<div id="nav-make" class="mega" popover>
+  <nav class="mega-inner make" aria-label="Make">
+    <div>
+      <p class="mega-kicker">What are you making?</p>
+      <ul class="mega-jobs">
+        {
+          MAKE.map((m) => (
+            <li>
+              <a href={m.href} aria-current={current(m)}>
+                <NavThumb kind={m.thumb} />
+                <span><b>{m.label}</b><small>{m.blurb}</small></span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+    <div>
+      <p class="mega-kicker">Tools</p>
+      <ul class="mega-list">
+        {
+          TOOLS.map((t) => (
+            <li>
+              <a href={t.href} aria-current={current(t)}><b>{t.label}</b><small>{t.blurb}</small></a>
+            </li>
+          ))
+        }
+      </ul>
+      <a class="mega-sample" href={app}>
+        <span class="samples" aria-hidden="true">{SAMPLES.map((s) => <img src={`/app/samples/${s}-thumb.webp`} alt="" width="48" height="36" loading="lazy" decoding="async" />)}</span>
+        <span><b>Try a sample</b><small>Four pictures ready to trace in the app, no image of your own needed</small></span>
+      </a>
+    </div>
+  </nav>
+</div>
+
+<div id="nav-learn" class="mega" popover>
+  <nav class="mega-inner learn" aria-label="Learn">
+    <div>
+      <p class="mega-kicker">Articles</p>
+      <ul class="mega-list">{ARTICLES.map((a) => <li><a href={a.href} aria-current={current(a)}><b>{a.label}</b></a></li>)}</ul>
+      <a class="mega-all" href="/articles/">All articles</a>
+    </div>
+    <div>
+      <p class="mega-kicker">Why Inlay</p>
+      <ul class="mega-list">{WHY.map((w) => <li><a href={w.href} aria-current={current(w)}><b>{w.label}</b><small>{w.blurb}</small></a></li>)}</ul>
+    </div>
+    <div>
+      <p class="mega-kicker">Help</p>
+      <ul class="mega-list">{HELP.map((h) => <li><a href={h.href} aria-current={current(h)}><b>{h.label}</b><small>{h.blurb}</small></a></li>)}</ul>
+    </div>
+  </nav>
+</div>

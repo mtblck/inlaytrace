@@ -1,0 +1,43 @@
+---
+/**
+ * A menu item's small picture (data/nav.ts): a real Inlay trace, drawn the way
+ * that job uses it. Decorative: the link's words say where it goes.
+ */
+import Art from './Art.astro'
+import Layers from './Layers.astro'
+import art from '../data/art.json'
+import { potatoes, robot, seasons } from '../data/layers'
+import type { Thumb } from '../data/nav'
+
+interface Props {
+  kind: Thumb
+}
+const { kind } = Astro.props
+const s = art.sticker
+const pad = 10
+const view = `${s.box.x - pad} ${s.box.y - pad} ${s.box.width + pad * 2} ${s.box.height + pad * 2}`
+---
+
+<span class:list={['nav-thumb', kind]} aria-hidden="true">
+  {kind === 'cricut' && <Layers set={potatoes} />}
+  {kind === 'laser' && <Layers set={seasons} class="burn" />}
+  {kind === 'screen' && <Layers set={robot} />}
+  {kind === 'plotter' && <Art name="fernCenterline" ink="#1d4ed8" weight={1.6} />}
+  {
+    kind === 'sticker' && (
+      <svg viewBox={view}>
+        <path d={s.backing.d} fill={s.backing.fill} />
+        {s.art.map((p) => <path d={p.d} fill={p.fill} />)}
+        {s.cutLine && <path d={s.cutLine} fill="none" stroke="#ec008c" stroke-width="1" vector-effect="non-scaling-stroke" />}
+      </svg>
+    )
+  }
+  {
+    kind === 'blurry' && (
+      <>
+        <img class="half soft" src={art.softJpeg} alt="" width="96" height="96" loading="lazy" decoding="async" />
+        <Art name="softDeblurred" class="half sharp" />
+      </>
+    )
+  }
+</span>
