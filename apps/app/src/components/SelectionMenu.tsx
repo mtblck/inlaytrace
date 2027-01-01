@@ -1,5 +1,5 @@
 /**
- * The right-click menu on the selection: Combine, Break apart, Tidy, Duplicate,
+ * The right-click menu on the selection: Combine, Break apart, Tidy, Outline stroke, Duplicate,
  * Flip, Group, paint order, Edit nodes and Delete, where the panel has them too. Hovering or
  * focusing a command draws its result on the canvas first (state/editing/useCommands).
  *
@@ -51,6 +51,8 @@ export function menuItems(p: Pick<SelectionMenuProps, 'paths' | 'breakable' | 'g
     ...(p.breakable ? [{ label: 'Break apart', hint: 'Make each separate area a shape of its own', command: { kind: 'apart' } } as Item] : []),
     ...(filled.length > 1 || best ? [{ label: best ? `Tidy into ${article(TIDY_LABEL[best.kind].toLowerCase())} ${TIDY_LABEL[best.kind].toLowerCase()}` : 'Tidy shapes', hint: 'Redraw as the clean shape it’s closest to', command: { kind: 'tidy', shape: 'best' } } as Item] : []),
   ]
+  const lines = p.paths.length - filled.length
+  if (lines) shape.push({ label: lines > 1 ? 'Outline strokes' : 'Outline stroke', hint: 'Turn the line into a filled shape as wide as its stroke', command: { kind: 'outline' } })
   const copy: Item[] = [
     { label: 'Duplicate', hint: `A copy, a step down and to the right (${combo(MOD, 'D')}, or ${ALT}-drag)`, command: { kind: 'duplicate' } },
     { label: 'Flip horizontal', hint: `Left to right, across the middle of the selection (${combo(SHIFT, 'H')})`, command: { kind: 'flip', axis: 'h' } },

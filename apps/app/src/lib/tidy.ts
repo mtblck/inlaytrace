@@ -13,6 +13,7 @@
  * they were, so a ring's inside or an eye's glint isn't lost.
  */
 import { parsePath, serializePath, type PathNode, type Pt, type Subpath } from './pathdata'
+import { distToSegment } from './polyline'
 import { flatten, reverseSub, signedArea } from './svgShapes'
 
 export type TidyKind = 'circle' | 'ellipse' | 'rectangle' | 'polygon' | 'star'
@@ -166,15 +167,7 @@ function pointsOf(pts: Pt[], cx: number, cy: number) {
 /** The distance from p to the closed polyline through `poly`. */
 function distanceTo(poly: Pt[], p: Pt) {
   let best = Infinity
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i]
-    const b = poly[(i + 1) % poly.length]
-    const dx = b.x - a.x
-    const dy = b.y - a.y
-    const len = dx * dx + dy * dy
-    const t = len ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len)) : 0
-    best = Math.min(best, Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy))
-  }
+  for (let i = 0; i < poly.length; i++) best = Math.min(best, distToSegment(p, poly[i], poly[(i + 1) % poly.length]))
   return best
 }
 

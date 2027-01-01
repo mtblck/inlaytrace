@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { runCommand } from './commands'
+import { quickEnough, runCommand } from './commands'
 import type { Doc } from './doc'
 import { parsePath } from './pathdata'
 
@@ -20,6 +20,21 @@ const doc: Doc = {
     { id: 'line', d: 'M0 0L100 100', fill: '#000000', stroke: 2 },
   ],
 }
+
+describe('quickEnough', () => {
+  it('draws an offset or outline on a hover only for shapes of few nodes', () => {
+    // 400 nodes 5 px apart, zigzagging along.
+    const wavy = Array.from({ length: 400 }, (_, i) => `${i ? 'L' : 'M'}${i * 5} ${i % 2}`).join('')
+    const big = { ...doc, paths: [...doc.paths, { id: 'big', d: `${wavy}Z`, fill: '#000000' }, { id: 'pen', d: wavy, fill: '#000000', stroke: 40 }] }
+    const offset = { kind: 'offset', by: 5, join: 'round', keep: true, together: true } as const
+    expect(quickEnough(offset, big, ['a', 'b', 'line'])).toBe(true)
+    expect(quickEnough(offset, big, ['a', 'big'])).toBe(true)
+    expect(quickEnough({ ...offset, by: -20 }, big, ['a', 'big'])).toBe(false)
+    expect(quickEnough({ kind: 'outline' }, big, ['line'])).toBe(true)
+    expect(quickEnough({ kind: 'outline' }, big, ['pen'])).toBe(false)
+    expect(quickEnough({ kind: 'delete' }, big, ['big'])).toBe(true)
+  })
+})
 
 describe('runCommand', () => {
   it('says why when nothing is selected', () => {

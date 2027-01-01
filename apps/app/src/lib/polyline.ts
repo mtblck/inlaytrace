@@ -23,6 +23,15 @@ export function flatten(s: Subpath, per = 8): Pt[] {
   return out
 }
 
+/** How far `p` is from the segment between `a` and `b`. */
+export function distToSegment(p: Pt, a: Pt, b: Pt): number {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const len = dx * dx + dy * dy
+  const t = len ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len)) : 0
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy)
+}
+
 /** The nonzero winding number of rings round `p`. */
 export function winding(rings: Pt[][], p: Pt): number {
   let w = 0

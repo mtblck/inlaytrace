@@ -11,6 +11,8 @@ import { booleanOp, type BooleanOp, type BooleanResult } from './boolean'
 import { breakApart } from './apart'
 import { copyStep, duplicate, flipPaths } from './clipboard'
 import { arrange, type Arrange, type Doc } from './doc'
+import { outlineStrokes, offsetShapes, type OffsetOptions } from './outline'
+import { parsePath } from './pathdata'
 import { simplifyDoc } from './simplify'
 import { tidyPath, type TidyKind } from './tidy'
 import { translate, type Affine } from './transform'
@@ -22,6 +24,9 @@ export type Command =
   | { kind: 'simplify'; tolerance: number }
   | { kind: 'arrange'; how: Arrange }
   | { kind: 'delete' }
+  /** Lines as filled shapes of the area their strokes cover. */
+  | { kind: 'outline' }
+  | ({ kind: 'offset' } & OffsetOptions)
   /** Flip across the middle of the selection's box: left to right (`h`) or top to bottom (`v`). */
   | { kind: 'flip'; axis: 'h' | 'v' }
   /** A copy of the selection, selected: a step down and to the right, or moved by `by` (⌥-drag). */
@@ -35,7 +40,30 @@ export type CommandResult = BooleanResult
 export type CommandContext = { paper?: typeof PaperNS | null; shareEdges?: boolean; locked?: ReadonlySet<string>; /** Shapes a click can't select: locked, hidden, or in a removed color. */ unpicked?: ReadonlySet<string> }
 
 /** Whether the command needs paper.js (loaded on first use). */
-export const needsPaper = (c: Command) => c.kind === 'combine' || c.kind === 'merge'
+export const needsPaper = (c: Command) => c.kind === 'combine' || c.kind === 'merge' || c.kind === 'outline' || c.kind === 'offset'
+
+/** About a quarter of a second's work for an offset or outline: past it, the result waits for the press. */
+const PREVIEW_MAX_WORK = 1000
+/**
+ * Whether the command is quick enough on these shapes to draw while it's only
+ * pointed at. An offset's work grows with the nodes, and with how many of them
+ * lie within its distance of each other.
+ */
+export function quickEnough(c: Command, doc: Doc, ids: string[]): boolean {
+  if (c.kind !== 'outline' && c.kind !== 'offset') return true
+  const chosen = new Set(ids)
+  let work = 0
+  for (const p of doc.paths) {
+    if (!chosen.has(p.id) || (c.kind === 'outline' && !p.stroke)) continue
+    const reach = (p.stroke ?? 0) / 2 + (c.kind === 'offset' ? Math.abs(c.by) : 0)
+    for (const { nodes } of parsePath(p.d)) {
+      const length = nodes.reduce((sum, n, i) => sum + Math.hypot(n.x - nodes.at(i - 1)!.x, n.y - nodes.at(i - 1)!.y), 0)
+      work += nodes.length * (1 + (reach * nodes.length) / Math.max(length, 1))
+      if (work > PREVIEW_MAX_WORK) return false
+    }
+  }
+  return true
+}
 
 export function runCommand(doc: Doc, ids: string[], c: Command, ctx: CommandContext = {}): CommandResult {
   const chosen = new Set(ids)
@@ -80,6 +108,10 @@ export function runCommand(doc: Doc, ids: string[], c: Command, ctx: CommandCont
       rest.splice(at < 0 ? rest.length : at, 0, out)
       return { doc: { ...r.doc, paths: rest }, selected: [out.id] }
     }
+    case 'outline':
+    case 'offset':
+      if (!ctx.paper) return { error: 'Still loading: try again in a moment.' }
+      return c.kind === 'outline' ? outlineStrokes(ctx.paper, doc, ids) : offsetShapes(ctx.paper, doc, ids, c)
     case 'flip':
       return { doc: flipPaths(doc, ids, c.axis), selected: ids }
     case 'duplicate': {

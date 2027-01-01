@@ -3,7 +3,8 @@ import { editsNodes, picksShapes, type Tool } from './canvas/types'
 import type { Arrange, DocPath } from '../lib/doc'
 import type { Command } from '../lib/commands'
 import { CombineFields, previewOn, SimplifyFields, TidyFields } from './CommandFields'
-import { RotateFields } from './TransformFields'
+import { OffsetFields } from './OffsetFields'
+import { BoxFields, RotateFields } from './TransformFields'
 import { AlignFields, SnapFields } from './AlignFields'
 import type { BooleanOp } from '../lib/boolean'
 import { MAX_ORDER, MIN_ORDER, sameAxis, type Axis, type MirrorAxis, type TurnAxis } from '../lib/mirror'
@@ -136,6 +137,7 @@ export function EditPanel(p: Props) {
               {p.snapping && p.onSnapping && <SnapFields value={p.snapping} onChange={p.onSnapping} />}
               <CombineFields key={`combine-${p.selection.key}`} shapes={p.selection.shapes} onCombine={p.onCombine} onPreview={p.onPreview} />
               <TidyFields key={`tidy-${p.selection.key}`} paths={p.tidyPaths} onCommand={p.onCommand} onPreview={p.onPreview} />
+              <OffsetFields key={`offset-${p.selection.key}`} shapes={p.selection.shapes} onCommand={p.onCommand} onPreview={p.onPreview} />
               <SimplifyFields key={`simplify-${p.selection.key}`} now={p.selectionNodes} preview={p.simplifyPreview} onSimplify={p.onSimplify} shared={p.shareEdges !== false} onPreview={p.onPreview} />
               {p.onFixInImage && (
                 <div className="space-y-1">
@@ -262,7 +264,6 @@ function Choice<T extends string>(props: { label: string; value: T; options: [T,
   )
 }
 
-const round = (n: number) => Math.round(n * 100) / 100
 
 const SHIFT_HINT = `${SHIFT} makes it square, a circle or a 45° line; ${ALT} draws it from the center.`
 /** The Eraser's and the Knife's fields (#211). */
@@ -361,61 +362,6 @@ function DrawFields(p: DrawProps & { tool: 'pen' | 'shape' }) {
         </div>
       )}
     </div>
-  )
-}
-
-/**
- * X, Y, W and H of the selection's bounds, in pixels of the trace. Each field
- * keeps what you type while it has focus, so a half-typed number never
- * reshapes the drawing; it applies as you type valid numbers and undoes as one
- * step per field.
- */
-function BoxFields({ box, onBox, onDone }: { box: Box; onBox: (k: keyof Box, v: number, lock: boolean) => void; onDone: () => void }) {
-  const [lock, setLock] = useState(false)
-  const set = (k: keyof Box, v: number) => {
-    if (!Number.isFinite(v)) return
-    if ((k === 'w' || k === 'h') && v <= 0) return
-    onBox(k, v, lock)
-  }
-  return (
-    <div className="space-y-1.5">
-      <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">
-        {(['x', 'y', 'w', 'h'] as const).map((k) => (
-          <NumberField key={k} label={k.toUpperCase()} value={round(box[k])} onValue={(v) => set(k, v)} onDone={onDone} />
-        ))}
-      </div>
-      <label className="flex items-center gap-1.5 text-[12.5px] text-ink-muted">
-        <input type="checkbox" className="accent-[var(--c-accent)]" checked={lock} onChange={(e) => setLock(e.target.checked)} />
-        Keep proportions
-      </label>
-    </div>
-  )
-}
-
-function NumberField({ label, value, onValue, onDone }: { label: string; value: number; onValue: (v: number) => void; onDone: () => void }) {
-  const [draft, setDraft] = useState<string | null>(null)
-  return (
-    <label className="flex items-center gap-2">
-      <span className="field-label w-3 shrink-0">{label}</span>
-      <input
-        type="number"
-        step="any"
-        aria-label={{ X: 'X position', Y: 'Y position', W: 'Width', H: 'Height' }[label]}
-        className="w-full min-w-0 rounded-md border border-rule bg-paper px-2 py-1 font-mono text-[13px]"
-        value={draft ?? String(value)}
-        onChange={(e) => {
-          setDraft(e.target.value)
-          if (e.target.value.trim() !== '') onValue(Number(e.target.value))
-        }}
-        onBlur={() => {
-          setDraft(null)
-          onDone()
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-        }}
-      />
-    </label>
   )
 }
 

@@ -1,7 +1,8 @@
 /** The panel in Edit: the tool's options, the selection's style, the layers and the colors. */
 import { renameGroup, renamePath } from '../../lib/doc'
 import { GradientFields } from '../Gradient'
-import { BucketFields, ShapesList, StyleFields } from '../Shapes'
+import { BucketFields, ShapesList } from '../Shapes'
+import { StyleFields } from '../StyleFields'
 import { nodeCount } from '../../lib/pathdata'
 import { editsNodes, picksShapes } from '../canvas/types'
 import { EditPanel } from '../EditPanel'
@@ -156,7 +157,7 @@ export function EditSection(w: Workspace) {
           onMirror={mirror}
         />
       )}
-      {doc && picksShapes(tool) && selectedShown.length > 0 && <StyleFields key={selectedIds.join(' ')} paths={selectedShown} defaultStroke={Math.max(1, Math.round(Math.max(doc.width, doc.height) / 200))} onStyle={styleSelection} />}
+      {doc && picksShapes(tool) && selectedShown.length > 0 && <StyleFields key={selectedIds.join(' ')} paths={selectedShown} defaultStroke={Math.max(1, Math.round(Math.max(doc.width, doc.height) / 200))} onStyle={styleSelection} onCommand={doCommand} onPreview={previewCommand} />}
       {doc && workMode === 'edit' && (
         <ShapesList
           paths={shown}

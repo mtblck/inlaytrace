@@ -169,8 +169,8 @@ that don't overlap), it says so and leaves the drawing alone. Lines (Centerline 
 be combined. One undo step each, and they detach the drawing from the trace.
 
 Point at a Combine button before pressing it and the canvas shows what it
-would do; move away and the drawing is back as it was. Break apart, Tidy and
-Simplify show theirs the same way, and so does each command in the right-click menu.
+would do; move away and the drawing is back as it was. Break apart, Tidy, Simplify,
+Offset path and Outline stroke show theirs the same way, and so does each command in the right-click menu.
 
 ## Tidy: a clean circle, rectangle or star
 
@@ -187,10 +187,30 @@ holes and separate pieces stay as they were. A tidied shape no longer shares
 its edge with a neighbor exactly, so in a *Tiled* trace a sliver can open
 beside it. One undo step.
 
+## Offset path: a border, or a bigger layer under it
+
+*Offset path* in the Edit panel draws the selection's outline again, moved out
+by the distance you type (in pixels of the trace), or in with a minus:
+
+- **Round corners** rounds the corners it opens out; off, they run to a point
+  (one sharper than about 29° is cut flat). Going in, corners stay corners.
+- **Keep the original** leaves the shapes as they are and adds the offset as a
+  shape of its own, selected: behind them going out, in front of them going in.
+  It starts in the same color, so give it another in *Fill and stroke*. Off, the
+  shapes themselves grow or shrink; one too small to shrink that far stays as it is.
+- **One outline around them all** (two or more shapes) joins them first: a border
+  around a whole word or sticker. Off, each shape gets its own.
+
+Use it for a weeding border around vinyl, a backing a little bigger than the
+layer on it, or a cut line outside a print. Holes shrink as a shape grows, and
+a small one closes. A line's offset is its stroke, that much wider on
+each side, as a filled shape with round ends and corners. Very
+detailed shapes show no preview: press *Offset* to see it.
+
 ## The right-click menu
 
 Right-click a shape (or press the Menu key or ⇧F10 with shapes selected) for
-the selection's commands: Combine, Break apart, Tidy, Duplicate, Flip
+the selection's commands: Combine, Break apart, Tidy, Outline stroke (on a line), Duplicate, Flip
 horizontal, Flip vertical, Group, Bring to front, Send to back, Edit nodes and
 Delete. A shape that isn't selected is selected
 first. Pointing at a command, or moving to it with the arrow keys, shows its
@@ -220,6 +240,10 @@ With shapes selected (Select tool), *Fill and stroke* sets their own style:
   isn't, one step of blue away, so they don't vanish or turn another color.)
 - **Outline only** draws them as a stroke in their color instead of filling
   them, at the *stroke width* you set; untick it to fill them again.
+- **Outline stroke**, on a line, turns it into a filled shape as wide as its
+  stroke, with round ends and corners. A cutting machine cuts along a line but
+  around a shape, so do this to lines meant to be as thick as they look. Filled,
+  they can be combined, offset and given a gradient like any other shape.
 - **Opacity** makes them see-through, in the SVG and PNG too. PDF, EPS and
   DXF draw them solid.
 
@@ -505,7 +529,9 @@ the cuts with a cubic whose handles are (4/3)·tan(φ/4) of the arc's radius for
 a turn of φ; simplifying samples the outline about a pixel apart and runs it
 back through `fitChain`. Combine uses paper.js's booleans
 (`apps/app/src/lib/boolean.ts`), loaded only when first used, like Mirror's,
-and writes each result back through the same path writer. During a drag, each update is applied to the
+and writes each result back through the same path writer. Outline stroke and
+Offset path work out the area a stroke covers (`lib/strokeOutline.ts`) and join it
+to the shape, or take it away, with the same booleans (`lib/outline.ts`). During a drag, each update is applied to the
 shapes as they were when the drag began, not to the previous update, so a long
 drag never accumulates rounding; the whole drag is one undo step.
 
