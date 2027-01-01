@@ -48,6 +48,8 @@ panel. The choice is kept in this browser.
 | --- | --- |
 | V | Select: pick, move and scale shapes (a click on a grouped shape picks its whole group) |
 | A | Direct select: pick one shape, even inside a group, and edit its nodes and curves |
+| Q | Lasso: draw a loop, and every shape with a node inside it is selected, on its own (not its whole group) |
+| ⇧Q | Node lasso: draw a loop round nodes to pick them, without picking the whole shape |
 | ⇧M | Shape builder: drag across shapes to merge them into one, in the color of the first; hold ⌥ to delete what the drag crosses |
 | M | Mirror |
 | F | Fix in image: open Clean up zoomed on the selected shapes |
@@ -72,7 +74,7 @@ panel. The choice is kept in this browser.
 | --- | --- |
 | ⌘A | Select all shapes, or all nodes of the shape with Direct select |
 | ⇧ click | Add to or remove from the selection |
-| Drag on empty canvas | Select the shapes it touches (nodes inside, with Direct select) |
+| Drag on empty canvas | Select the shapes it touches (nodes inside, with Direct select); with the lassos, a loop |
 | ⌘ drag | Select only the shapes wholly inside |
 | ⇧ drag, ⌥ drag | Add to / remove from the selection |
 | Esc | Put the eyedropper away; deselect nodes, then shapes; then go back to Select |
@@ -85,7 +87,7 @@ panel. The choice is kept in this browser.
 | ← ↑ → ↓ | Nudge the selection 1 px (of the trace) |
 | ⇧ + arrows | Nudge 10 px |
 | ⇧ while dragging | Move along one axis; scale in proportion; rotate in 15° steps |
-| ⌥ while dragging | Scale from the center; bend one handle on its own |
+| ⌥ while dragging | Scale from the center; bend one handle on its own (⌘ does that too on a Mac) |
 | ⌘ while dragging | Don't snap this drag (Ctrl on Windows and Linux) |
 | Delete, Backspace | Delete the selected nodes or shapes |
 | ⌘G, ⇧⌘G | Group / ungroup the selected shapes |

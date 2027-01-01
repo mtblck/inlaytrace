@@ -769,3 +769,91 @@ import { url } from './args.mjs'
   await shot(md, '20b-detail-traced')
   await md.close()
 }
+
+// ---- The Lasso, the Node lasso, Shift-click and one handle alone ----
+// Lettering and an outline in one group, as in an illustrated logo: the Lasso picks just the letters.
+{
+  const lp = await newPage({ width: 1440, height: 900 })
+  await lp.goto(url)
+  const sq = (x, y) => `<path d="M${x} ${y}h20v20h-20z"/>`
+  const file =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><g id="Art">` +
+    `<path id="Outline" d="M20 20H180V120H20Z" fill="none" stroke="#000" stroke-width="2"/>` +
+    `<path id="Wave" d="M30 70C50 50 70 50 90 70C110 90 130 90 150 70" fill="none" stroke="#c00" stroke-width="2"/>` +
+    `<g id="Word"><g id="T">${sq(20, 150)}</g><g id="O">${sq(60, 150)}</g></g>` +
+    `<path id="Stroke" d="M110 150L130 170" fill="none" stroke="#000" stroke-width="2"/></g></svg>`
+  await lp.locator('input[type=file]').setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
+  await lp.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  const sheet = await lp.locator('svg[aria-label="Traced SVG"]').boundingBox()
+  const at = (x, y) => [sheet.x + (sheet.width * x) / 200, sheet.y + (sheet.height * y) / 200]
+  const loop = async (pts, mod) => {
+    await lp.mouse.move(...at(...pts[0]))
+    if (mod) await lp.keyboard.down(mod)
+    await lp.mouse.down()
+    for (const p of pts.slice(1)) await lp.mouse.move(...at(...p), { steps: 4 })
+    const drawn = await lp.locator('[data-lasso]').count()
+    await lp.mouse.up()
+    if (mod) await lp.keyboard.up(mod)
+    return drawn
+  }
+  const shiftClick = async (x, y) => {
+    await lp.keyboard.down('Shift')
+    await lp.mouse.click(...at(x, y))
+    await lp.keyboard.up('Shift')
+  }
+  const boxed = async () => Number((await lp.locator('[data-selection-box]').getAttribute('data-selection-box').catch(() => 0)) ?? 0)
+  // A loop round the lettering along the foot, starting over the outline's group.
+  await lp.keyboard.press('q')
+  const word = [[10, 140], [190, 140], [190, 185], [10, 185]]
+  const drew = await loop(word)
+  check(drew === 1 && (await boxed()) === 3, `the Lasso draws a loop and picks each shape with a node in it, not their group: two letters and a stroke (${await boxed()})`)
+  check((await lp.locator('#panel-edit input[type="number"], #panel-edit input[inputmode]').count()) > 0, 'the panel offers the Lasso’s selection the same position and size as Select’s')
+  const firstD = () => lp.locator('svg[aria-label="Traced SVG"] path').nth(2).getAttribute('d')
+  const unmoved = await firstD()
+  await lp.keyboard.press('ArrowRight')
+  check((await firstD()) !== unmoved, 'the arrows nudge it too')
+  await lp.keyboard.press(`${MOD}+z`)
+  await shiftClick(30, 160)
+  check((await boxed()) === 2, `Shift-click takes a selected shape out (${await boxed()})`)
+  await shiftClick(30, 160)
+  check((await boxed()) === 3, `and Shift-click again puts it back (${await boxed()})`)
+  await loop([[100, 140], [140, 140], [140, 180], [100, 180]], 'Alt')
+  check((await boxed()) === 2, `an Alt loop takes out what it holds (${await boxed()})`)
+  // The Node lasso: nodes of the outline without the whole of it.
+  await lp.keyboard.press('Shift+Q')
+  await loop([[10, 10], [40, 10], [40, 40], [10, 40]])
+  check((await lp.locator('[data-selected]').count()) === 1 && (await lp.locator('[data-node-selected]').count()) === 1, `the Node lasso picks just the outline's corner inside it (${await lp.locator('[data-node-selected]').count()} nodes)`)
+  // Direct select: Shift-click adds a shape, and takes it out again.
+  await lp.keyboard.press('a')
+  await lp.mouse.click(...at(30, 160))
+  await shiftClick(70, 160)
+  const outlined = async () => Number((await lp.locator('[data-selection-outline]').getAttribute('data-selection-outline').catch(() => 0)) ?? 0)
+  check((await outlined()) === 2, `Shift-click adds a shape in Direct select (${await outlined()})`)
+  await shiftClick(70, 160)
+  check((await outlined()) === 1, `and Shift-click takes it out again (${await outlined()})`)
+  // One handle alone: ⌘ (or ⌥) held while dragging a smooth node's handle leaves its partner where it was.
+  await lp.mouse.click(...at(90, 70))
+  await lp.locator('[data-node="0:1"]').click()
+  const wave = () => lp.locator('svg[aria-label="Traced SVG"] path[stroke="#c00"], svg[aria-label="Traced SVG"] path[stroke="#cc0000"]').first().getAttribute('d')
+  const handle = async (part) => lp.locator(`[data-handle="0:1:${part}"]`).boundingBox()
+  const drag = async (mod) => {
+    const h = await handle('out')
+    await lp.mouse.move(h.x + h.width / 2, h.y + h.height / 2)
+    if (mod) await lp.keyboard.down(mod)
+    await lp.mouse.down()
+    await lp.mouse.move(h.x + h.width / 2, h.y + h.height / 2 + 30, { steps: 5 })
+    await lp.mouse.up()
+    if (mod) await lp.keyboard.up(mod)
+  }
+  const inBefore = await handle('in')
+  await drag('Meta')
+  const inAfter = await handle('in')
+  check(Math.abs(inAfter.y - inBefore.y) < 1 && Math.abs(inAfter.x - inBefore.x) < 1, `with ⌘ held a handle moves alone (${inBefore.y} → ${inAfter.y}; ${await wave()})`)
+  await lp.keyboard.press(`${MOD}+z`)
+  // Undo drops the node selection, and the handles on show are the selected nodes'.
+  await lp.locator('[data-node="0:1"]').click()
+  await drag(null)
+  const inPaired = await handle('in')
+  check(Math.abs(inPaired.y - inBefore.y) > 3, `without it, the other handle turns with it (${inBefore.y} → ${inPaired.y})`)
+  await lp.close()
+}

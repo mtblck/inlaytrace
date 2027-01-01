@@ -11,6 +11,7 @@ import { moveHandle, moveNode, moveNodes, nodeCount, parsePath, serializePath, t
 import { addNode, dissolveNodes, nearestOnPath, roundNode, sharpenNode, simplifySubpaths, smoothNode } from '../../lib/nodeops'
 import { boxToBox, hasRef, pathBounds, rotateAbout, transformShape, translate, union, type Affine, type Box } from '../../lib/transform'
 import type { Tool } from '../../components/Canvas'
+import { editsNodes, picksShapes } from '../../components/canvas/types'
 import type { Selection } from './useSelection'
 import type { Session } from '../useSession'
 
@@ -251,7 +252,7 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
   }
   const deleteSelection = useCallback(() => {
     if (!selectedPaths.length) return
-    if (tool === 'nodes' && selectedNodes.length && editing) {
+    if (editsNodes(tool) && selectedNodes.length && editing) {
       // Like Illustrator's Delete Anchor Point: the curve between the neighbors is
       // re-fitted, so the outline stays closed and close to where it ran. On a shared
       // edge the neighbor loses the same node; one where shapes meet stays.
@@ -290,10 +291,10 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
   const nudge = (dx: number, dy: number, repeat: boolean) => {
     if (!repeat) nudgeSeq.current++
     const key = `nudge-${nudgeSeq.current}`
-    if (tool === 'nodes' && editing && selectedNodes.length) {
+    if (editsNodes(tool) && editing && selectedNodes.length) {
       const refs = selectedNodes
       editPath(editing.id, (subs) => moveNodes(subs, refs, dx, dy), key)
-    } else if (tool === 'select') transformSelection(translate(dx, dy), key)
+    } else if (picksShapes(tool)) transformSelection(translate(dx, dy), key)
   }
 
   return {

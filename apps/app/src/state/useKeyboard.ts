@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { addOp, BRUSH_MAX, BRUSH_MIN } from '../lib/cleanup'
 import type { CleanTool } from '../components/CleanUp'
 import { allRefs } from '../lib/transform'
+import { editsNodes, picksShapes } from '../components/canvas/types'
 import { isSingleKey, singleKeysOn } from '../lib/singleKeys'
 import type { Workspace } from './useWorkspace'
 
@@ -96,9 +97,9 @@ export function useKeyboard(w: Workspace) {
       arrangeSelection(e.shiftKey ? (up ? 'front' : 'back') : up ? 'forward' : 'backward')
     } else if (mod && key === 'a' && hasDoc && workMode !== 'clean') {
       e.preventDefault()
-      if (tool === 'nodes' && editingSubs) setSelectedNodes(allRefs(editingSubs))
+      if (editsNodes(tool) && editingSubs) setSelectedNodes(allRefs(editingSubs))
       else {
-        if (tool !== 'select') setTool('select')
+        if (!picksShapes(tool)) setTool('select')
         setSelectedIds(selectable.map((p) => p.id))
         setSelectedNodes([])
         setWorkMode('edit')
@@ -137,7 +138,7 @@ export function useKeyboard(w: Workspace) {
     } else if (key === 'f' && workMode === 'edit' && selectedIds.length && cleanable && !e.shiftKey) {
       e.preventDefault()
       fixInImage()
-    } else if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && tool === 'nodes' && editingSubs && workMode === 'edit') {
+    } else if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && editsNodes(tool) && editingSubs && workMode === 'edit') {
       // [ and ] step through the shape's nodes, so one can be picked without a pointer; Shift adds it to the selection.
       e.preventDefault()
       const refs = allRefs(editingSubs)
@@ -171,14 +172,19 @@ export function useKeyboard(w: Workspace) {
       chooseTool('builder')
       setWorkMode('edit')
       startEditing()
+    } else if (hasDoc && e.shiftKey && key === 'q' && !mod) {
+      // Shift+Q: the Node lasso (Q alone is the Lasso).
+      chooseTool('nodeLasso')
+      setWorkMode('edit')
+      startEditing()
     } else if (hasDoc && e.shiftKey && key === 'r') {
       e.preventDefault()
       setRulerPref((r) => ({ ...r, on: !r.on }))
     } else if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
       e.preventDefault()
       setShortcutsOpen(true)
-    } else if (hasDoc && !e.shiftKey && (key === 'v' || key === 'a' || key === 'm' || key === 'k' || key === 'g' || key === 'p' || key === 'u' || key === 'e' || key === 'c')) {
-      const picked = ({ v: 'select', a: 'nodes', m: 'mirror', k: 'fill', g: 'gradient', p: 'pen', u: 'shape', e: 'erase', c: 'knife' } as const)[key]
+    } else if (hasDoc && !e.shiftKey && (key === 'v' || key === 'a' || key === 'q' || key === 'm' || key === 'k' || key === 'g' || key === 'p' || key === 'u' || key === 'e' || key === 'c')) {
+      const picked = ({ v: 'select', a: 'nodes', q: 'lasso', m: 'mirror', k: 'fill', g: 'gradient', p: 'pen', u: 'shape', e: 'erase', c: 'knife' } as const)[key]
       // A tool the rail shows disabled for this drawing isn't picked from the keyboard either.
       if (!editTools.find((t) => t.id === picked)?.disabled) chooseTool(picked)
       setWorkMode('edit')

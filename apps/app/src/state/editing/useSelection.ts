@@ -1,9 +1,11 @@
 /** What's selected on the canvas: shapes, and with Direct select, nodes of the first one. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { visiblePaths, withGroups, type Doc, type Edits } from '../../lib/doc'
-import { parsePath, type NodeRef } from '../../lib/pathdata'
+import { parsePath, type NodeRef, type Pt } from '../../lib/pathdata'
 import { hasRef, nodesInRect, pathBounds, pathsInRect, union, type Box, type MarqueeHow } from '../../lib/transform'
 import type { SelectMode, Tool } from '../../components/Canvas'
+import { editsNodes } from '../../components/canvas/types'
+import { lassoNodes, pathsInLasso } from '../../lib/lasso'
 
 export type ShownPath = ReturnType<typeof visiblePaths>[number]
 
@@ -58,8 +60,8 @@ export function useSelection({ doc, shown, edits, tool, onEdit }: Input) {
       setSelectedIds((cur) => {
         if (id === null) return how === 'set' ? [] : cur
         // With Select a shape in a group stands for its whole group (but for any of it hidden or locked);
-        // Direct select picks the shape itself, as Illustrator's does.
-        const single = toolRef.current === 'nodes' || !docRef.current
+        // Direct select and the Lasso tools pick the shape itself, as Illustrator's do.
+        const single = editsNodes(toolRef.current) || toolRef.current === 'lasso' || !docRef.current
         const ids = (single ? [id] : withGroups(docRef.current!, [id])).filter((x) => selectableRef.current.has(x))
         if (!ids.length) return cur
         if (how === 'set') return ids
@@ -111,12 +113,42 @@ export function useSelection({ doc, shown, edits, tool, onEdit }: Input) {
   const selectionBox = useMemo(() => union(selectedPaths.map((p) => pathBounds(p.d))), [selectedPaths])
 
   const onMarquee = (rect: Box, how: SelectMode, pick: MarqueeHow) => {
-    if (tool === 'nodes') {
+    if (editsNodes(tool)) {
       if (editingSubs) selectNodes(nodesInRect(editingSubs, rect), how)
       return
     }
     const inRect = pathsInRect(selectable, rect, pick)
     const hits = (doc ? withGroups(doc, inRect) : inRect).filter((id) => selectableIds.has(id))
+    setSelectedIds((cur) => {
+      if (how === 'set') return hits
+      if (how === 'subtract') return cur.filter((id) => !hits.includes(id))
+      return [...cur, ...hits.filter((id) => !cur.includes(id))]
+    })
+    setSelectedNodes([])
+    if (hits.length) onEdit()
+  }
+
+  /** A finished lasso loop: the Lasso picks each shape with a node inside (not its group), the Node lasso one shape's nodes. */
+  const onLasso = (loop: Pt[], how: SelectMode) => {
+    if (tool === 'nodeLasso') {
+      // Adding or taking out keeps to the shape being edited: its nodes aren't dropped for another shape's.
+      const among = how !== 'set' && editing ? selectable.filter((p) => p.id === editing.id) : selectable
+      const hit = lassoNodes(among, loop, selectedIds[0] ?? null)
+      if (!hit) {
+        if (how === 'set') setSelectedNodes([])
+        return
+      }
+      if (hit.id !== selectedIds[0]) {
+        if (how === 'subtract') return
+        // Another shape: edit that one, with just these nodes picked.
+        setSelectedIds([hit.id])
+        setSelectedNodes(hit.refs)
+        setNodeNote(null)
+        onEdit()
+      } else selectNodes(hit.refs, how)
+      return
+    }
+    const hits = pathsInLasso(selectable, loop)
     setSelectedIds((cur) => {
       if (how === 'set') return hits
       if (how === 'subtract') return cur.filter((id) => !hits.includes(id))
@@ -148,6 +180,7 @@ export function useSelection({ doc, shown, edits, tool, onEdit }: Input) {
     selectedShown,
     selectionBox,
     onMarquee,
+    onLasso,
     selectedIds,
     setSelectedIds,
     selectedNodes,

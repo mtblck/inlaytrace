@@ -306,7 +306,7 @@ export function useWorkspace() {
     setSelectedNodes([])
     // Nodes edits one shape and Mirror shows none, so neither keeps a
     // multi-selection that Delete could act on unseen.
-    if (t === 'nodes') setSelectedIds((ids) => ids.slice(0, 1))
+    if (t === 'nodes' || t === 'nodeLasso') setSelectedIds((ids) => ids.slice(0, 1))
     else if (t === 'mirror' || t === 'fill') setSelectedIds([])
     if (t === 'mirror' || t === 'fill' || t === 'erase' || t === 'knife') void loadPaper().catch(() => {}) // warm it up while the user picks a side, a colour or a place
     setFillError(null)

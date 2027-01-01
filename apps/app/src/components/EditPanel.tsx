@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import type { Tool } from './Canvas'
+import { editsNodes, picksShapes, type Tool } from './canvas/types'
 import type { Arrange, DocPath } from '../lib/doc'
 import type { Command } from '../lib/commands'
 import { CombineFields, previewOn, SimplifyFields, TidyFields } from './CommandFields'
@@ -119,7 +119,7 @@ export function EditPanel(p: Props) {
 
   return (
     <Section title={TOOL_LABEL[p.tool]} row="tool" tool>
-      {p.tool === 'select' && (
+      {picksShapes(p.tool) && (
         <div className="space-y-2">
           {p.selection ? (
             <>
@@ -164,7 +164,7 @@ export function EditPanel(p: Props) {
         </div>
       )}
 
-      {p.tool === 'nodes' && (
+      {editsNodes(p.tool) && (
         <div className="space-y-2">
           {p.selection ? (
             <>

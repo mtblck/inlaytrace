@@ -508,9 +508,22 @@ export async function shapeOpChecks(page, label, id) {
   }
 }
 
+/**
+ * Pick a tool in the rail by name: its own button, or one in a slot that holds several (Select, Direct select
+ * and the lassos share one), from the list a right-click on the slot opens.
+ */
+export async function pickTool(page, name) {
+  const rail = page.locator('[data-rail]')
+  const own = rail.getByRole('radio', { name, exact: true })
+  if (await own.count()) return own.click()
+  const slot = rail.locator('[data-tool-group]').first()
+  await slot.click({ button: 'right' })
+  await page.locator('[data-tool-menu]').getByRole('menuitemradio', { name, exact: true }).click()
+}
+
 /** Select tool: move, scale, typed size, nudge, multi-select, marquee, select all. */
 export async function selectChecks(page, label, id, n) {
-  await page.getByRole('radio', { name: 'Select', exact: true }).click()
+  await pickTool(page, 'Select')
   const at = await pointOn(page, id)
   await page.mouse.click(at.x, at.y)
   check((await page.locator('[data-selection-box]').getAttribute('data-selection-box')) === '1', `${label}: Select tool puts a box around the clicked shape`)

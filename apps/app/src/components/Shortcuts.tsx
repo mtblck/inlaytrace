@@ -46,6 +46,8 @@ export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row
     rows: [
       { keys: ['V'], does: 'Select: pick, move and scale shapes (a click on a grouped shape picks its whole group)' },
       { keys: ['A'], does: 'Direct select: pick one shape, even inside a group, and edit its nodes and curves' },
+      { keys: ['Q'], does: 'Lasso: draw a loop, and every shape with a node inside it is selected on its own' },
+      { keys: [`${SHIFT} Q`], does: 'Node lasso: draw a loop round nodes to pick them, without the whole shape' },
       { keys: [`${SHIFT} M`], does: `Shape builder: drag across shapes to merge them (${ALT} deletes what you cross)` },
       { keys: ['M'], does: 'Mirror' },
       { keys: ['F'], does: 'Fix in image: open Clean up zoomed on the selected shapes' },
@@ -83,7 +85,7 @@ export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row
       { keys: ['← ↑ → ↓'], does: 'Nudge the selection 1 px' },
       { keys: [`${SHIFT} arrows`], does: 'Nudge 10 px' },
       { keys: [`${SHIFT} drag`], does: 'Move along one axis; scale in proportion; rotate in 15° steps' },
-      { keys: [`${ALT} drag`], does: 'Scale from the center; bend one handle on its own' },
+      { keys: [`${ALT} drag`], does: `Scale from the center; bend one handle on its own${MAC ? ' (⌘ too)' : ''}` },
       { keys: ['Delete', 'Backspace'], does: 'Delete the selected nodes or shapes' },
       { keys: [`${MOD} G`, `${SHIFT} ${MOD} G`], does: 'Group / ungroup the selected shapes' },
       { keys: [`${MOD} ]`, `${MOD} [`], does: 'Bring forward / send backward' },
