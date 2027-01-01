@@ -91,6 +91,7 @@ export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row
       { keys: [`${MOD} C`, `${MOD} X`, `${MOD} V`], does: 'Copy, cut, paste the selected shapes (as SVG, for other apps too)' },
       { keys: [`${SHIFT} ${MOD} V`], does: 'Paste in place' },
       { keys: [`${MOD} D`], does: 'Duplicate, a step down and to the right' },
+      { keys: [`${MOD} J`], does: 'Join the ends of lines: one line closes, several become one' },
       { keys: [`${SHIFT} H`, `${SHIFT} V`], does: 'Flip horizontal / vertical' },
       { keys: [`${MOD} G`, `${SHIFT} ${MOD} G`], does: 'Group / ungroup the selected shapes' },
       { keys: [`${MOD} ]`, `${MOD} [`], does: 'Bring forward / send backward' },

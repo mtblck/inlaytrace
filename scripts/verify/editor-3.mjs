@@ -209,3 +209,36 @@ import { url } from './args.mjs'
   check(copied.some((l) => l.startsWith('y M')), `a copy lines up with its original (${copied.join()})`)
   await page.close()
 }
+
+// ---- Cut a closed line at a node, and close it again ----
+{
+  const page = await newPage({ width: 1440, height: 900 })
+  await page.goto(url)
+  const file = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><rect width="200" height="120" fill="#eeeeee"/><path d="M60 20L140 20L140 100L60 100Z" fill="none" stroke="#aa1111" stroke-width="6"/></svg>'
+  await page.locator('input[type=file]').setInputFiles({ name: 'ring.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
+  await page.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  /** The line once it reads `want`, or what it reads after a few seconds. */
+  const reads = async (want) => {
+    const line = page.locator(VECTOR).last()
+    for (let n = 0; n < 30 && (await line.getAttribute('d')) !== want; n++) await page.waitForTimeout(100)
+    return line.getAttribute('d')
+  }
+  // On the line's left side; clicked again if the drawing was still moving into Edit shapes.
+  for (let n = 0; n < 3 && !(await page.locator('[data-join-lines], [data-outline-stroke]').count()); n++) {
+    const s = await page.locator('svg[aria-label="Traced SVG"]').boundingBox()
+    await page.mouse.click(s.x + s.width * 0.3, s.y + s.height * 0.5)
+    await page.locator('[data-outline-stroke]').waitFor({ timeout: 3_000 }).catch(() => {})
+  }
+  await page.keyboard.press('a')
+  await page.keyboard.press(']')
+  await page.locator('[data-cut-line]').click()
+  const cut = await reads('M60 20L140 20L140 100L60 100L60 20')
+  check(cut === 'M60 20L140 20L140 100L60 100L60 20', `Cut line opens a closed line at the node picked (${cut})`)
+  await page.keyboard.press('v')
+  const join = page.locator('[data-join-lines]')
+  check((await join.innerText()) === 'Close line', 'with Select, one open line offers Close line')
+  await page.keyboard.press(`${MOD}+j`)
+  const closed = await reads('M60 20L140 20L140 100L60 100Z')
+  check(closed === 'M60 20L140 20L140 100L60 100Z' && (await join.count()) === 0, `and ${MOD}+J closes it again (${closed})`)
+  await page.close()
+}

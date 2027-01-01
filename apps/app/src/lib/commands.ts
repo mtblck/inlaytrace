@@ -12,7 +12,8 @@ import { breakApart } from './apart'
 import { copyStep, duplicate, flipPaths } from './clipboard'
 import { arrange, type Arrange, type Doc } from './doc'
 import { outlineStrokes, offsetShapes, type OffsetOptions } from './outline'
-import { parsePath } from './pathdata'
+import { parsePath, type NodeRef } from './pathdata'
+import { cutAtNodes, joinEnds } from './pathEnds'
 import { simplifyDoc } from './simplify'
 import { tidyPath, type TidyKind } from './tidy'
 import { translate, type Affine } from './transform'
@@ -27,6 +28,9 @@ export type Command =
   /** Lines as filled shapes of the area their strokes cover. */
   | { kind: 'outline' }
   | ({ kind: 'offset' } & OffsetOptions)
+  /** Cut the selected line at these nodes; join loose ends: the two picked, or the selected lines' nearest. */
+  | { kind: 'cut'; nodes: NodeRef[] }
+  | { kind: 'join'; nodes?: NodeRef[] }
   /** Flip across the middle of the selection's box: left to right (`h`) or top to bottom (`v`). */
   | { kind: 'flip'; axis: 'h' | 'v' }
   /** A copy of the selection, selected: a step down and to the right, or moved by `by` (⌥-drag). */
@@ -112,6 +116,10 @@ export function runCommand(doc: Doc, ids: string[], c: Command, ctx: CommandCont
     case 'offset':
       if (!ctx.paper) return { error: 'Still loading: try again in a moment.' }
       return c.kind === 'outline' ? outlineStrokes(ctx.paper, doc, ids) : offsetShapes(ctx.paper, doc, ids, c)
+    case 'cut':
+      return cutAtNodes(doc, ids[0], c.nodes)
+    case 'join':
+      return joinEnds(doc, ids, c.nodes)
     case 'flip':
       return { doc: flipPaths(doc, ids, c.axis), selected: ids }
     case 'duplicate': {

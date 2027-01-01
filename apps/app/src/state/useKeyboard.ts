@@ -58,6 +58,7 @@ export function useKeyboard(w: Workspace) {
     nudge,
     openMenu,
     doCommand,
+    tryCommand,
   } = w
   // The handler reads the latest render through a ref, so it is attached once.
   const onKeyRef = useRef<(e: KeyboardEvent) => void>(() => {})
@@ -96,6 +97,10 @@ export function useKeyboard(w: Workspace) {
       // Duplicate, a step down and to the right (the browser's bookmark key otherwise).
       e.preventDefault()
       void doCommand({ kind: 'duplicate' })
+    } else if (mod && key === 'j' && hasDoc && selectedIds.length && workMode === 'edit') {
+      // Join ends, as in Illustrator (the browser's downloads key otherwise): the two picked in Direct select, or the selected lines' nearest.
+      e.preventDefault()
+      void tryCommand({ kind: 'join', nodes: editsNodes(tool) ? selectedNodes : [] })
     } else if (mod && (e.code === 'BracketRight' || e.code === 'BracketLeft') && hasDoc && selectedIds.length) {
       e.preventDefault()
       const up = e.code === 'BracketRight'

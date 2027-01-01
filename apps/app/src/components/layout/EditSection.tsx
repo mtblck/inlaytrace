@@ -6,6 +6,7 @@ import { StyleFields } from '../StyleFields'
 import { nodeCount } from '../../lib/pathdata'
 import { editsNodes, picksShapes } from '../canvas/types'
 import { EditPanel } from '../EditPanel'
+import { LineFields } from '../NodeFields'
 import { BuilderFields } from '../CommandFields'
 import { ColorsSection } from './ColorsSection'
 import type { Workspace } from '../../state/useWorkspace'
@@ -117,6 +118,7 @@ export function EditSection(w: Workspace) {
             },
           }}
           cut={{ eraserWidth, onEraserWidth: setEraserWidth, error: cutError, note: cutNote, selected: selectedIds.length, busy: cutting }}
+          lineFields={editsNodes(tool) && selectedPaths.find((q) => q.id === selectedIds[0])?.stroke ? <LineFields key={selectedIds[0]} nodes={selectedNodes} onCommand={doCommand} onPreview={previewCommand} /> : undefined}
           detached={detached}
           selection={selectedPaths.length ? { key: selectedIds.join(' '), shapes: selectedPaths.length, nodes: editingSubs ? nodeCount(editingSubs) : 0, selectedNodes: editsNodes(tool) ? selectedNodes.length : 0, box: selectionBox } : null}
           onDeleteSelection={deleteSelection}

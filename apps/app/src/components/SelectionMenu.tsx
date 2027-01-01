@@ -1,5 +1,5 @@
 /**
- * The right-click menu on the selection: Combine, Break apart, Tidy, Outline stroke, Duplicate,
+ * The right-click menu on the selection: Combine, Break apart, Tidy, Outline stroke, Join ends, Duplicate,
  * Flip, Group, paint order, Edit nodes and Delete, where the panel has them too. Hovering or
  * focusing a command draws its result on the canvas first (state/editing/useCommands).
  *
@@ -11,6 +11,7 @@ import type { Command } from '../lib/commands'
 import type { DocPath } from '../lib/doc'
 import { tidyFits, TIDY_LABEL } from '../lib/tidy'
 import { ALT, combo, MOD, SHIFT } from '../lib/keys'
+import { openLines } from '../lib/pathEnds'
 import type { MenuAt } from '../state/editing/useCommands'
 
 type Item = { label: string; hint?: string; command?: Command; run?: () => void; danger?: boolean }
@@ -53,6 +54,8 @@ export function menuItems(p: Pick<SelectionMenuProps, 'paths' | 'breakable' | 'g
   ]
   const lines = p.paths.length - filled.length
   if (lines) shape.push({ label: lines > 1 ? 'Outline strokes' : 'Outline stroke', hint: 'Turn the line into a filled shape as wide as its stroke', command: { kind: 'outline' } })
+  const open = openLines(p.paths)
+  if (open) shape.push({ label: open > 1 ? 'Join ends' : 'Close line', hint: `${open > 1 ? 'Make one line, joined where the ends are nearest' : 'Join the line’s two ends'} (${combo(MOD, 'J')})`, command: { kind: 'join' } })
   const copy: Item[] = [
     { label: 'Duplicate', hint: `A copy, a step down and to the right (${combo(MOD, 'D')}, or ${ALT}-drag)`, command: { kind: 'duplicate' } },
     { label: 'Flip horizontal', hint: `Left to right, across the middle of the selection (${combo(SHIFT, 'H')})`, command: { kind: 'flip', axis: 'h' } },

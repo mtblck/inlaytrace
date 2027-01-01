@@ -218,10 +218,27 @@ a small one closes. A line's offset is its stroke, that much wider on
 each side, as a filled shape with round ends and corners. Very
 detailed shapes show no preview: press *Offset* to see it.
 
+## Cut, join and close lines
+
+A line (a shape drawn as a stroke: *Outline only*, a Pen line left open, or a
+trace of lines) can be opened and joined at its nodes. A filled shape is filled
+as if closed either way, so cut those with the Knife.
+
+- **Cut line**: with Direct select, pick one or more nodes and press *Cut line*.
+  Each piece becomes a line of its own. A closed line cut at one node stays one
+  line, open there; drag either end away.
+- **Join ends** (⌘J): with Select, one open line closes (the button says *Close
+  line*), and several become one line, joined where their ends are nearest, in
+  the front one's color and width. With Direct select, pick the two ends of a
+  line, or of two lines in one shape, to join just those.
+
+Ends that touch become one node; others are joined with a straight line. Each
+is one undo step.
+
 ## The right-click menu
 
 Right-click a shape (or press the Menu key or ⇧F10 with shapes selected) for
-the selection's commands: Combine, Break apart, Tidy, Outline stroke (on a line), Duplicate, Flip
+the selection's commands: Combine, Break apart, Tidy, Outline stroke and Join ends (on lines), Duplicate, Flip
 horizontal, Flip vertical, Group, Bring to front, Send to back, Edit nodes and
 Delete. A shape that isn't selected is selected
 first. Pointing at a command, or moving to it with the arrow keys, shows its
