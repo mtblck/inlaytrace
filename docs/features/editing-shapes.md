@@ -388,7 +388,9 @@ hundreds of handles don't bury its nodes.
 - **Squares are nodes.** Drag one to move it; its handles move with it. ⇧-click
   adds nodes to the selection, and dragging any selected node moves them all.
 - **⇧-click another shape** to add it to the selection (its outline shows),
-  and ⇧-click a selected one to take it out. Nodes are edited on the first.
+  and ⇧-click a selected one to take it out. Nodes are edited on the first. While
+  nodes are picked, a ⇧-click on that shape's own body changes nothing (it was
+  likely meant for a node): Esc drops the nodes first.
 - **Drag on the shape or empty canvas** to draw a marquee round nodes. ⇧ adds,
   ⌥ removes, ⌘/Ctrl + A selects every node of the shape.
 - **Dots are handles.** Drag one to bend the curve on that side; the node

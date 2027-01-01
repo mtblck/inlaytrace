@@ -70,6 +70,8 @@ export function ToolGroup<T extends string>(p: { tools: RailTool<T>[]; tool: T; 
           timer.current = window.setTimeout(() => {
             timer.current = null
             swallow.current = true
+            // Let go anywhere else, no click comes to the slot: the next one counts.
+            window.addEventListener('pointerup', () => setTimeout(() => (swallow.current = false)), { once: true })
             show(true)
           }, HOLD_MS)
         }}

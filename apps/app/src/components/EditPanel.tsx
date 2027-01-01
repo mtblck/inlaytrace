@@ -170,8 +170,8 @@ export function EditPanel(p: Props) {
           {p.selection ? (
             <>
               <p className="field-hint">
-                Click a node to select it and show its handles. Drag a square to move a node, a dot to bend its curve; the other handle follows on smooth nodes (hold {ONE_HANDLE}
-                to bend one on its own). Drag around nodes to select several; double-click the outline to add one. Deleting a node re-fits the curve across it. {p.selection.nodes} nodes{p.selection.selectedNodes > 1 ? `, ${p.selection.selectedNodes} selected` : ''}.
+                Click a node to select it and show its handles. Drag a square to move a node, a dot to bend its curve; the other handle follows on smooth nodes (hold {ONE_HANDLE} to bend
+                one on its own). Drag around nodes to select several; double-click the outline to add one. Deleting a node re-fits the curve across it. {p.selection.nodes} nodes{p.selection.selectedNodes > 1 ? `, ${p.selection.selectedNodes} selected` : ''}.
               </p>
               {p.selection.selectedNodes > 0 && <NodeActions count={p.selection.selectedNodes} onOp={p.onNodeOp} />}
               {p.onShareEdges && (

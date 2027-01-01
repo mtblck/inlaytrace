@@ -66,6 +66,17 @@ describe('ToolGroup', () => {
     act(() => menu()!.querySelector<HTMLButtonElement>('[data-tool-option="lasso"]')!.click())
     expect(onTool).toHaveBeenCalledWith('lasso')
     expect(menu()).toBeNull()
+    // Held and let go off the slot, no click comes to it: the next one still picks.
+    act(() => {
+      slot().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
+      vi.advanceTimersByTime(HOLD_MS + 10)
+      document.elementFromPoint = () => null
+      document.body.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
+      vi.advanceTimersByTime(10)
+    })
+    onTool.mockClear()
+    act(() => slot().click())
+    expect(onTool).toHaveBeenCalledWith('select')
   })
 
   it('opens with Alt + ↓ past the page’s own radio keys, and a key always gives the focus back', () => {

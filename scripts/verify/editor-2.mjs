@@ -853,6 +853,10 @@ import { url } from './args.mjs'
   check((await outlined()) === 2, `Shift-click adds a shape in Direct select (${await outlined()})`)
   await shiftClick(70, 160)
   check((await outlined()) === 1, `and Shift-click takes it out again (${await outlined()})`)
+  // With a node picked, a ⇧-click that misses onto the shape's body keeps shape and node.
+  await lp.locator('[data-node="0:0"]').click()
+  await shiftClick(30, 160)
+  check((await outlined()) === 1 && (await lp.locator('[data-node-selected]').count()) === 1, 'a Shift-click that misses a node keeps the nodes picked')
   // One handle alone: ⌘ (or ⌥) held while dragging a smooth node's handle leaves its partner where it was.
   await lp.mouse.click(...at(90, 70))
   await lp.locator('[data-node="0:1"]').click()
