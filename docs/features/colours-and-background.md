@@ -5,7 +5,14 @@ order: 3
 # Colors and background
 
 Edit mode → *Colors*, in the panel. Every color the trace found is listed with how many
-shapes use it, most-used first. Selecting a shape highlights its color.
+shapes use it, most-used first. While every selected shape is one color, that
+color's row is highlighted.
+
+## Select a color's shapes
+
+Click a color's hex or shape count to select every shape in it, recolored or
+not. ⇧, ⌘ or Ctrl adds them to the selection, or takes them out if they are all
+selected already. Hidden and locked shapes are skipped.
 
 ## Replace a color
 

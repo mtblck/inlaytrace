@@ -139,7 +139,7 @@ export function Inks({ inks, edits, selectedInk, onReplace, onReplaceDone, onRem
                     type="button"
                     data-select-ink={ink.hex}
                     onClick={(e) => onSelectInk(ink.hex, e.shiftKey || e.metaKey || e.ctrlKey ? 'toggle' : 'set')}
-                    title={`Select ${ink.count === 1 ? 'the shape' : `all ${ink.count} shapes`} in this color (Shift to add)`}
+                    title={`Select ${ink.count === 1 ? 'the shape' : `all ${ink.count} shapes`} in this color (Shift to add or remove)`}
                     className="group -mx-1 block rounded px-1 text-left hover:bg-paper-sunk"
                   >
                     <span className="block font-mono text-[12.5px] text-ink">{shown}</span>
