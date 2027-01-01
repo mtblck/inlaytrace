@@ -172,14 +172,21 @@
   }
 }
 
-/* The hero's drop zone (scripts/drop.ts): a dashed patch of the mat, lit while an image is over the hero. */
+/* The hero's drop zone (scripts/drop.ts): a paper card with a dashed edge, so it reads as a place to drop, lit yellow while an image is over the hero. */
 .m-hero .drop {
+  --focus: var(--ink);
   margin-top: 18px;
-  padding: 12px 16px;
-  border: 1.5px dashed var(--line);
+  padding: 14px 18px;
+  border: 1.5px dashed var(--ink);
   border-radius: 6px;
-  color: var(--text-soft);
+  background: var(--paper);
+  color: var(--ink);
   max-width: 31em;
+}
+/* mat.css paints .m-hero .alt in the mat's near-white text, which vanishes on paper. */
+.m-hero .drop :is(a, .alt) {
+  color: var(--ink);
+  font-weight: 600;
 }
 .m-hero .drop p {
   margin: 0;
@@ -208,7 +215,7 @@
   margin-top: 0;
 }
 .m-hero.dragging .drop {
-  border-color: var(--mark);
-  background: var(--sunk);
-  color: var(--text);
+  border-color: var(--ink);
+  border-style: solid;
+  background: #fbefc4;
 }
