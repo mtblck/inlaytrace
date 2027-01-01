@@ -5,7 +5,7 @@
  * ticks, taking images out, Add images and Download all are in All images,
  * which a phone shows over the whole screen (SetGrid.tsx).
  */
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { rescueFocus, stageRegion } from '../../lib/focus'
 import type { Workspace } from '../../state/useWorkspace'
 import { rowLabel, setSaid, useSetRows } from './setRows'
@@ -18,6 +18,17 @@ export function PhoneSetStrip(w: Workspace) {
   /** What wants a look, in a line: the names are in All images. */
   const line = none ? 'Every image is left out: tick one in All to put it in the download.' : [failed > 0 && `${failed} couldn’t be traced`, checks.length > 0 && `${checks.length} to check (marked with a dot)`].filter(Boolean).join(', ')
   useEffect(() => () => rescueFocus(stageRegion()), [])
+  // The picture on screen stays in view in a long set.
+  const list = useRef<HTMLUListElement>(null)
+  const { current } = w.imageSet
+  useEffect(() => {
+    // The row alone scrolls: scrollIntoView would move the page too.
+    const ul = list.current
+    const on = ul?.querySelector<HTMLElement>('[aria-current]')?.parentElement
+    if (!ul || !on) return
+    if (on.offsetLeft < ul.scrollLeft) ul.scrollLeft = on.offsetLeft
+    else if (on.offsetLeft + on.offsetWidth > ul.scrollLeft + ul.clientWidth) ul.scrollLeft = on.offsetLeft + on.offsetWidth - ul.clientWidth
+  }, [current])
   return (
     <div className="shrink-0 border-t border-rule bg-paper" data-set-strip="" data-set-phone="">
       <span role="status" className="sr-only">
@@ -37,7 +48,7 @@ export function PhoneSetStrip(w: Workspace) {
         </p>
       )}
       <div className="flex items-center gap-2 px-3 py-1.5">
-        <ul aria-label="Images in this set" className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-1">
+        <ul ref={list} aria-label="Images in this set" className="relative flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-1">
           {rows.map((r) => (
             <li key={r.key} className="shrink-0" data-set-item={r.state} data-set-key={r.key} data-set-check-mark={r.check ? '' : undefined} data-set-out={r.ticked ? undefined : ''}>
               <button

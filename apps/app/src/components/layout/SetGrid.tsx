@@ -10,7 +10,7 @@ import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { rescueFocus, stageRegion, useRowFocusRescue } from '../../lib/focus'
 import type { Workspace } from '../../state/useWorkspace'
-import { rowLabel, useSetRows } from './setRows'
+import { rowLabel, setSaid, useSetRows } from './setRows'
 import { DownloadAll, Tick } from './SetStrip'
 import { Prompts } from './Prompts'
 
@@ -99,6 +99,12 @@ export function SetGrid(w: Workspace) {
           </li>
         ))}
       </ul>
+      {/* The strip's own status is under the inert page while this is open. */}
+      {phone && (
+        <span role="status" className="sr-only">
+          {setSaid(w, set).said}
+        </span>
+      )}
       {phone && <Prompts {...w} />}
       {phone && (
         <div className="flex gap-2 border-t border-rule bg-paper px-3 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
