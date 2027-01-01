@@ -3,7 +3,8 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { optimize } from 'svgo/browser'
 import { SVGO } from '../engine/svgo'
 import { setOptimizer } from './save'
-import { baseName, failedNote, setZip, zipSet, type SetImage, type SetOptions } from './setFiles'
+import { baseName, downloadSet, failedNote, setZip, zipSet, type SetImage, type SetOptions } from './setFiles'
+import { setItem, type SetItem } from './imageSet'
 import { CUT_DEFAULTS, ENGRAVE_DEFAULTS, PRINT_DEFAULTS, SHADE_DEFAULTS, STENCIL_DEFAULTS, WRAP_DEFAULTS } from '../make/options'
 import { NO_INKS } from './doc'
 import { USES } from './uses'
@@ -17,6 +18,8 @@ const sticker = vi.fn()
 vi.mock('../engine/client', () => ({ TraceClient: class { sticker = sticker; dispose() {} } }))
 const checkThin = vi.fn(async () => ({ parts: 0, spots: [] }))
 vi.mock('../make/thinCheck', () => ({ THIN_CARDS: new Set(['laser', 'cricut']), checkThin: (...a: unknown[]) => checkThin(...(a as [])) }))
+vi.mock('./save', async (orig) => ({ ...(await orig<typeof import('./save')>()), save: () => {} }))
+vi.mock('./track', () => ({ track: () => {} }))
 vi.mock('./exportsClient', async () => ({ offThread: async () => await import('./exports') }))
 beforeAll(() => setOptimizer(async (svg) => optimize(svg, SVGO).data))
 
@@ -115,7 +118,24 @@ describe('a set’s Download', () => {
     checkThin.mockRejectedValueOnce(new Error('no worker'))
     const got = await setZip([image('a.png', square('#ff0000'), { key: 'a' })], options('laser'))
     expect(got.count).toBe(1)
-    expect(got.thin.get('a')).toBe(0)
+    // Not counted, so an earlier count isn't wiped by a check that didn't run.
+    expect(got.thin.has('a')).toBe(false)
+  })
+
+  it('downloadSet marks thin parts only on images still as they were when the zip started', async () => {
+    checkThin.mockResolvedValue({ parts: 2, spots: [] })
+    const one = (key: string): SetItem => ({ ...setItem(new File(['x'], `${key}.png`), key), state: 'done', trace: square('#ff0000') })
+    const a = one('a')
+    const b = one('b')
+    let list: SetItem[] = [a, b]
+    const notes: (string | null)[] = []
+    // b is traced again while the zip is made: its count is of the old trace.
+    const setItems = (f: (l: SetItem[]) => SetItem[]) => (list = f(list.map((i) => (i.key === 'b' ? { ...i, gen: i.gen + 1 } : i))))
+    await downloadSet([a, b], options('laser'), (n) => notes.push(n), setItems)
+    checkThin.mockReset()
+    checkThin.mockResolvedValue({ parts: 0, spots: [] })
+    expect(list.map((i) => i.thin)).toEqual([2, undefined])
+    expect(notes).toEqual([null])
   })
 
   it('says what couldn’t be made once per reason, with a few names', () => {

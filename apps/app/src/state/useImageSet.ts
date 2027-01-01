@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { Settings } from '../engine/presets'
 import { hasEdits, type Edits } from '../lib/edits'
 import { ACCEPTED, typed, type Source } from '../lib/image'
-import { setItem, type SetItem } from '../lib/imageSet'
+import { countSet, setItem, type SetItem } from '../lib/imageSet'
 import type { Trace } from '../lib/svg'
 import type { Drawing } from '../lib/exportSvg'
 import type { ThinFound } from '../make/thinParts'
@@ -58,6 +58,8 @@ export function useImageSet({ session, settings, svg, trace, ready, broken, setP
   const applied = useRef<MakeCard | null>(null)
   const itemsRef = useRef(items)
   itemsRef.current = items
+  /** A new list at once, in the ref too: two adds that resume after the same import, before a render, each see the other's images. */
+  const put = (next: SetItem[]) => setItems((itemsRef.current = next))
   const currentRef = useRef(current)
   currentRef.current = current
   /** The image the set is opening, not to be traced in the background meanwhile. */
@@ -110,13 +112,14 @@ export function useImageSet({ session, settings, svg, trace, ready, broken, setP
   const keepCurrent = () => {
     const key = currentRef.current
     const thumb = ready && svg ? thumbOf(svg) : null
+    // Its thin parts as counted on screen just now, if they were: an older count may be of another drawing.
     const found = makeWith.current?.thin
     const thin = found && found !== 'failed' ? found.parts : undefined
     setItems((list) =>
       list.map((i) => {
         if (i.key !== key) return i
         const kept = { ...i, settings, edits: session.edits, title: session.saving.title, gen: i.gen + 1 }
-        return thumb ? { ...kept, thumb, trace, state: 'done' as const, check: screenCheck.current, thin: thin ?? i.thin } : { ...kept, trace: null, state: 'waiting' as const, check: null, thin: undefined }
+        return thumb ? { ...kept, thumb, trace, state: 'done' as const, check: screenCheck.current, thin } : { ...kept, trace: null, state: 'waiting' as const, check: null, thin: undefined }
       }),
     )
   }
@@ -140,7 +143,7 @@ export function useImageSet({ session, settings, svg, trace, ready, broken, setP
   /** Nothing on screen can join (an SVG, or nothing at all): the first image opens as any would, after asking if edits would go. */
   const startWith = (fresh: SetItem[], left: string | null = null) => {
     const start = () => {
-      setItems(fresh.length > 1 ? fresh : [])
+      put(fresh.length > 1 ? fresh : [])
       if (fresh.length > 1) openItem(fresh[0], false)
       // Said once it has opened: opening clears what was said before.
       else void session.open(fresh[0].file, fresh[0].file.name).then(() => left && session.setError(left))
@@ -169,7 +172,7 @@ export function useImageSet({ session, settings, svg, trace, ready, broken, setP
     }
     setNote(left)
     if (!fresh.length) return
-    if (list.length) return setItems((now) => [...now, ...fresh])
+    if (list.length) return put([...list, ...fresh])
     // A new set: its images are guessed on the card picked now.
     applied.current = makeWith.current?.card ?? null
     if (withScreen) {
@@ -177,7 +180,7 @@ export function useImageSet({ session, settings, svg, trace, ready, broken, setP
       const mine: SetItem = { ...setItem(new File([blob], source.name, { type: blob.type })), state: 'done', settings }
       session.setKey.current = mine.key
       setCurrent(mine.key)
-      return setItems([mine, ...fresh])
+      return put([mine, ...fresh])
     }
     startWith(fresh)
   }
@@ -234,14 +237,8 @@ export function useImageSet({ session, settings, svg, trace, ready, broken, setP
   /** Tick or untick an image: unticked, it stays in the set but out of the Download. */
   const include = (key: string, on: boolean) => setItems((list) => list.map((i) => (i.key === key ? { ...i, out: !on } : i)))
 
-  const others = items.filter((i) => i.key !== current)
-  const screenOut = !!items.find((i) => i.key === current)?.out
-  /** Only the ticked images count towards the Download, and only they hold it up while they trace. */
-  const ticked = others.filter((i) => !i.out)
-  const waiting = ticked.filter((i) => i.state === 'waiting' || i.state === 'tracing').length + (ready || broken || screenOut ? 0 : 1)
-  const failed = others.filter((i) => i.state === 'failed').length + (broken ? 1 : 0)
-  /** How many Download all zips from the trace: every ticked, traced image, the one on screen as it is now. */
-  const zipped = ticked.filter((i) => i.trace).length + (ready && !screenOut ? 1 : 0)
+  /** Only the ticked images count towards the Download, and only they hold it up while they trace (lib/imageSet countSet). */
+  const { waiting, tracing, failed, zipped } = countSet(items, current, { ready, broken })
 
   /** The card's file for every image (lib/setFiles.ts), in one zip; any that couldn't be made are said under the strip. */
   const downloadAll = async () => {
@@ -266,7 +263,7 @@ export function useImageSet({ session, settings, svg, trace, ready, broken, setP
     else if (files[0]) open(files[0])
   }
 
-  return { items, current, active, note, setNote, add, take, show, remove, include, lookForAll, cardForAll, downloadAll, making, makeWith, waiting, failed, zipped, screenCheck, grid, setGrid, pickImages, clear }
+  return { items, current, active, note, setNote, add, take, show, remove, include, lookForAll, cardForAll, downloadAll, making, makeWith, waiting, tracing, failed, zipped, screenCheck, grid, setGrid, pickImages, clear }
 }
 
 export type ImageSet = ReturnType<typeof useImageSet>

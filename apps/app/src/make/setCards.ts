@@ -1,7 +1,8 @@
 /**
- * The Make card for a set's images (ADR 0019): what the set's Download names,
- * and the settings an image off screen moves to when another card is picked.
- * Loads with the set's strip and at a card picked in a set.
+ * The changes a set's images go through (ADR 0019), loaded with the strip and
+ * when they are first used: what the set's Download names, the settings an
+ * image off screen moves to when another card is picked, a look for all,
+ * tracing an image again, and taking one out.
  */
 import { settingsFor, type Settings } from '../engine/presets'
 import { NO_INKS } from '../lib/doc'

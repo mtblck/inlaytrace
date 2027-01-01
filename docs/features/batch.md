@@ -32,16 +32,18 @@ with a strip of all of them under the canvas.
   work from each image itself, so they don't wait for the traces. An image whose
   file couldn't be made is left out, and the strip says which and why.
 - **Check this** marks an image whose trace may want a look before you use it:
-  a photo traced in a look made for flat art (Poster may suit it better), far
+  a photo traced in Logo, Outline art or Line art (Poster may suit it better), far
   more shapes than its look should make (likely noise), or, on Laser cut and
   Cricut, parts too thin to cut (counted as the files are made, at the card's
-  *Thinnest part* width). Marked images still go in the zip; the line over the
-  strip names them, and each name opens that image.
+  *Thinnest part* width). Marked images still go in the zip; the line at the
+  top of the strip names them, and each name opens that image.
 - **The tick** on each image leaves it out of the download when you untick it.
   It stays in the set, and Download counts only the ticked ones.
 - **All images**, at the strip's right, shows every image large in place of the
-  canvas, marked ones first, each with its tick and why it's marked. Click one
-  to open it; **Escape** or **Back to this image** returns to the canvas.
+  canvas, marked ones first (in the order they had when it opened), each with
+  its tick and why it's marked. Click one to open it; **Escape** or **Back to
+  this image** returns to the canvas. The drawing's keyboard shortcuts are off
+  while it's open.
 - **×** on an image (it shows on hover or focus) takes it out of the set. With
   one image left, the set ends and that image stays on screen.
 

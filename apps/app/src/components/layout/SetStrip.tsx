@@ -3,7 +3,7 @@
  * image's trace, the one on screen marked, the others traced in the
  * background. Click one to put it on screen; × takes it out of the set,
  * and its tick leaves it out of the Download. A trace that may want a look
- * has a "Check this" mark, and the line over Download names them. Add images,
+ * has a "Check this" mark, and the line at the top of the strip names them. Add images,
  * All images and Download all, which zips the Make card's file for each
  * ticked image, sit at its ends. Loads with the first set.
  */
@@ -15,7 +15,7 @@ import type { Workspace } from '../../state/useWorkspace'
 import { rowLabel, useSetRows } from './setRows'
 
 /** The names of the images to check, with why, as a line: "2 to check: fox.png (looks like a photo…), sign.jpg (…)". */
-export function CheckLine({ checks, show }: { checks: { key: string; name: string; why: string }[]; show: (key: string) => void }) {
+function CheckLine({ checks, show }: { checks: { key: string; name: string; why: string }[]; show: (key: string) => void }) {
   if (!checks.length) return null
   return (
     <span className="min-w-0 text-ink" data-set-check="">
@@ -51,13 +51,16 @@ export function SetStrip(w: Workspace) {
   useEffect(() => () => rescueFocus(stageRegion()), [])
   const at = items.findIndex((i) => i.key === current)
   /** Said once, not on each image traced: what was left out, or that every image is ready. */
-  const said = making ? `Making ${setFiles(card.id, zipped)}…` : note ?? (!photos && waiting === 0 ? `All ${items.length} images traced${failed ? `, ${failed} couldn’t be` : ''}.` : '')
+  const tracing = imageSet.tracing
+  const none = zipped === 0 && waiting === 0 && items.every((i) => i.out)
+  const toCheck = checks.length ? `, ${checks.length} to check` : ''
+  const said = making ? `Making ${setFiles(card.id, zipped)}…` : note ?? (none ? 'Every image is left out: tick one to put it in the download.' : !photos && tracing === 0 ? `All ${items.length} images traced${failed ? `, ${failed} couldn’t be` : ''}${toCheck}.` : '')
   return (
     <div className="shrink-0 border-t border-rule bg-paper" data-set-strip="">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 pt-2 text-[12.5px] text-ink-muted">
         <span data-set-status="">
           {at >= 0 ? `${at + 1} of ${items.length}` : `${items.length} images`}
-          {waiting > 0 && `, tracing ${waiting} more`}
+          {!photos && tracing > 0 && `, tracing ${tracing} more`}
           {failed > 0 && `, ${failed} couldn’t be traced`}
         </span>
         <span role="status" className="sr-only">
@@ -74,7 +77,8 @@ export function SetStrip(w: Workspace) {
           </span>
         )}
         <CheckLine checks={checks} show={show} />
-        <button type="button" className="ml-auto shrink-0 underline hover:text-ink" aria-pressed={grid} onClick={() => setGrid(!grid)} data-set-grid-toggle="">
+        {none && <span className="text-ink">Every image is left out: tick one to put it in the download.</span>}
+        <button type="button" className="ml-auto shrink-0 underline hover:text-ink" onClick={() => setGrid(!grid)} data-set-grid-toggle="">
           {grid ? 'Back to this image' : 'All images'}
         </button>
       </div>
@@ -92,9 +96,9 @@ export function SetStrip(w: Workspace) {
                   onClick={() => show(key)}
                   className={`flex w-[76px] flex-col items-center gap-1 rounded-md p-1 ${on ? 'border-2 border-ink' : 'border-2 border-transparent hover:border-rule'}`}
                 >
-                  <span className={`grid size-[60px] place-items-center overflow-hidden rounded-sm bg-white ${r.check ? 'border-2 border-mark' : 'border border-rule-soft'} ${r.ticked ? '' : 'opacity-45'}`}>
+                  <span className={`grid size-[60px] place-items-center overflow-hidden rounded-sm bg-white ${r.check ? 'border-2 border-mark' : 'border border-rule-soft'}`}>
                     {r.thumb ? (
-                      <img src={r.thumb} alt="" loading="lazy" decoding="async" className="max-h-full max-w-full object-contain" draggable={false} />
+                      <img src={r.thumb} alt="" loading="lazy" decoding="async" className={`max-h-full max-w-full object-contain ${r.ticked ? '' : 'opacity-45'}`} draggable={false} />
                     ) : (
                       // On white in both themes, so a fixed dark gray.
                       <span className="text-[11px] text-[#5b6a63]">{r.state === 'failed' ? 'Failed' : 'Tracing…'}</span>

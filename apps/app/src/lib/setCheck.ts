@@ -2,8 +2,8 @@
 import type { PresetId } from '../engine/presets'
 import type { SetItem } from './imageSet'
 
-/** Looks that draw flat color or lines: a photo traced in one of them comes out as blotches. */
-const FLAT: ReadonlySet<PresetId> = new Set(['logo', 'outline', 'lineart', 'centerline', 'pixel'])
+/** Looks that draw flat color or outlines: a photo traced in one of them comes out as blotches. Centerline (the Pen plotter's) and Pixel art are picked for what they do to any image. */
+const FLAT: ReadonlySet<PresetId> = new Set(['logo', 'outline', 'lineart'])
 /** Past this many shapes a trace in a look that should have few is likely noise: slow to cut, plot or edit. Poster and Low-poly are meant to have many. */
 export const MANY_SHAPES = 3000
 const MANY_OK: ReadonlySet<PresetId> = new Set(['photo', 'lowpoly'])
@@ -21,9 +21,10 @@ export function checkOf(shapes: number, kind: 'photo' | 'drawing' | null, preset
   return null
 }
 
-/** Each image of the set that wants a look, with why: "Check this" marks, and the line over Download. */
-export const toCheck = (items: SetItem[]) =>
+/** Each ticked image of the set that wants a look, with why (`cuts`: a card that cuts is picked): "Check this" marks, and the line at the top of the strip. */
+export const toCheck = (items: SetItem[], cuts: boolean) =>
   items.flatMap((i) => {
-    const why = [i.check, i.thin ? `${i.thin} ${i.thin === 1 ? 'part' : 'parts'} too thin to cut` : null].filter(Boolean).join('; ')
+    // Thin parts only while a card that cuts is picked: they're about its files.
+    const why = [i.check, cuts && i.thin ? `${i.thin} ${i.thin === 1 ? 'part' : 'parts'} too thin to cut` : null].filter(Boolean).join('; ')
     return why && !i.out ? [{ key: i.key, name: i.title ?? i.file.name, why }] : []
   })

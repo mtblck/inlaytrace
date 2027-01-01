@@ -22,6 +22,7 @@ const workspace = (over: Partial<Record<keyof Workspace, unknown>> = {}) => {
     selectedNodes: [],
     cleanup: [],
     shortcutsOpen: false,
+    imageSet: { grid: false },
     picking: null,
     wide: true,
     viewMode: false,
@@ -111,6 +112,16 @@ describe('keyboard shortcuts', () => {
     expect(w.chooseTool).not.toHaveBeenCalled()
   })
 
+  it('leaves the hidden drawing alone while All images is open', () => {
+    const w = workspace({ imageSet: { grid: true }, selectedIds: ['a'] })
+    mount(w)
+    press('Delete')
+    press('ArrowLeft')
+    press('z', { metaKey: true })
+    expect(w.deleteSelection).not.toHaveBeenCalled()
+    expect(w.nudge).not.toHaveBeenCalled()
+    expect(w.historyStep).not.toHaveBeenCalled()
+  })
   it('opens the shortcuts with ?', () => {
     const w = workspace()
     mount(w)

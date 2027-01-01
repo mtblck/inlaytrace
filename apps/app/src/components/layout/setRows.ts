@@ -7,6 +7,7 @@ import { useEffect, useMemo } from 'react'
 import { fromPhoto } from '../../make/cards'
 import { manyColored } from '../../lib/image'
 import { checkOf, shapesIn, toCheck } from '../../lib/setCheck'
+import { THIN_CARDS } from '../../make/thinCheck'
 import type { Workspace } from '../../state/useWorkspace'
 
 export type SetRow = {
@@ -34,9 +35,10 @@ export function useSetRows(w: Workspace) {
   // The image on screen, as it is now; kept with it when it leaves the screen.
   const screen = useMemo(() => (source && svg ? checkOf(shapesIn(svg), manyColored(source), settings.preset) : null), [source, svg, settings.preset])
   imageSet.screenCheck.current = screen
+  // On screen, only the count made just now: one from the last zip may be of a drawing since changed.
   const shownThin = thin && thin !== 'failed' ? thin.parts : undefined
   /** The ticked images to look at before downloading, in the set's order. */
-  const checks = toCheck(items.map((i) => (i.key === current ? { ...i, title: session.saving.title ?? i.title, check: screen, thin: shownThin ?? i.thin } : i)))
+  const checks = toCheck(items.map((i) => (i.key === current ? { ...i, title: session.saving.title ?? i.title, check: screen, thin: shownThin } : i)), THIN_CARDS.has(card.id))
   const why = new Map(checks.map((c) => [c.key, c.why]))
   const rows: SetRow[] = items.map((it) => {
     const on = it.key === current
