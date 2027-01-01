@@ -27,7 +27,7 @@ describe('menuItems', () => {
     const flat = labels([square('a', 0), square('b', 20)], { breakable: true, grouped: true }).flat()
     expect(flat).toEqual(expect.arrayContaining(['Break apart', 'Group', 'Ungroup', 'Delete 2 shapes']))
   })
-  it('says “an ellipse”, and deletes just the nodes in Node select', () => {
+  it('says “an ellipse”, and deletes just the nodes in Direct select', () => {
     const oval = 'M0 5C0 2.2 4.5 0 10 0C15.5 0 20 2.2 20 5C20 7.8 15.5 10 10 10C4.5 10 0 7.8 0 5Z'
     expect(labels([square('a', 0, { d: oval })]).flat()).toContain('Tidy into an ellipse')
     expect(labels([square('a', 0)], { onDeleteNodes: noop }).flat().at(-1)).toBe('Delete nodes')

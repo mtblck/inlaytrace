@@ -15,7 +15,7 @@ import { useSingleKeys } from '../lib/singleKeys'
 /** The modes under the steps (lib/steps.ts): Image is clean, Look trace, Make sticker; Edit shapes is edit. */
 export type WorkMode = 'clean' | 'trace' | 'edit' | 'sticker'
 
-/** `groupEnd` draws a divider after the tool, closing a group (Select and Node select). */
+/** `groupEnd` draws a divider after the tool, closing a group (Select and Direct select). */
 export type RailTool<T extends string> = { id: T; label: string; key: string; /** The key as aria-keyshortcuts names it, where `key` is a symbol. */ ariaKey?: string; icon: ReactNode; disabled?: string; groupEnd?: boolean }
 
 const icon = (d: string) => (
@@ -24,7 +24,7 @@ const icon = (d: string) => (
   </svg>
 )
 
-/** Select's solid arrow, or Node select's hollow one with a node at its tip. */
+/** Select's solid arrow, or Direct select's hollow one with a node at its tip. */
 const arrow = (solid: boolean) => (
   <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill={solid ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
     <path d="M5 3.5l10 6-4.5 1.2L8.2 15z" />
@@ -33,12 +33,12 @@ const arrow = (solid: boolean) => (
 )
 
 /** Edit mode's tools by name: the rail's buttons and the panel's heading. */
-export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Node select', builder: 'Shape builder', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', shape: 'Shape', erase: 'Eraser', knife: 'Knife' }
+export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Direct select', builder: 'Shape builder', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', shape: 'Shape', erase: 'Eraser', knife: 'Knife' }
 
 /** Edit mode's tools, as the rail shows them. */
 /** `lines`: how many of the drawing's paths are lines (strokes); `lineTrace`: the trace is mostly lines. */
 export const EDIT_TOOLS = (lines: number, lineTrace = lines > 0): RailTool<Tool>[] => [
-  // Select and Node select are a pair, as in Illustrator: the solid arrow moves whole shapes, the hollow one their nodes.
+  // Select and Direct select are a pair, as in Illustrator: the solid arrow moves whole shapes and groups, the hollow one a single shape inside a group, and its nodes.
   { id: 'select', label: TOOL_LABEL.select, key: 'V', icon: arrow(true) },
   { id: 'nodes', label: TOOL_LABEL.nodes, key: 'A', icon: arrow(false), groupEnd: true },
   {

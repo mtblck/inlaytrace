@@ -297,6 +297,14 @@ import { url } from './args.mjs'
   await ly.mouse.click(sheet.x + sheet.width * (35 / 200), sheet.y + sheet.height * (35 / 200))
   const picked = Number(await ly.locator('[data-selection-box]').getAttribute('data-selection-box'))
   check(picked === 2, `clicking a shape selects its group, not its layer (${picked} shapes)`)
+  // Direct select (A) picks the one shape inside the group, as in Illustrator; V goes back to whole groups.
+  await ly.keyboard.press('a')
+  await ly.mouse.click(sheet.x + sheet.width * (35 / 200), sheet.y + sheet.height * (35 / 200))
+  const single = Number(await ly.locator('[data-selection-outline]').getAttribute('data-selection-outline'))
+  check(single === 1 && (await ly.locator('[data-node]').count()) > 0, `Direct select picks one shape inside a group and shows its nodes (${single} shapes)`)
+  await ly.keyboard.press('v')
+  // Picking a tool opens its row in the panel: back to the Layers list.
+  await openRow(ly, 'shapes')
   // Shift-click takes every row between: the shape's row down to the Background layer's.
   await tree.getByText('Lone star', { exact: true }).click()
   const count = async () => Number(await ly.locator('[data-selection-box]').getAttribute('data-selection-box'))
