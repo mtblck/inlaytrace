@@ -49,7 +49,7 @@ panel) saves the job's file from the start (a blurry logo or a logo starts on **
 | `?guide=plotter` | Single-line strokes | | Pen plotter: **Download DXF** |
 | `?guide=screen-print` | Flat colors (as Cricut) | Tiny bits: Tidier | Screen print: **Download layers (.zip)** |
 | `?guide=blurry-logo` | Flat colors (an ink drawing keeps Black lines) | Remove blur, Recognize text | Print or web |
-| `?guide=logo` | Logo (an ink drawing keeps its guess) | | Print or web |
+| `?guide=logo` | Logo (an ink drawing keeps Line art; any other guess becomes Logo) | | Print or web |
 
 The look it starts on is marked as the best guess in Look. Every choice is
 still yours to change, and picking another look keeps the job's settings.
