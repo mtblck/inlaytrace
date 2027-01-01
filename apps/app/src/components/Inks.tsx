@@ -26,6 +26,8 @@ type Props = {
   merged: Record<string, string> | null
   onMerge: (from: string, into: string) => void
   onUnmerge: (from: string) => void
+  /** Select every shape traced in this color (Shift or Cmd/Ctrl adds to or takes from the selection). */
+  onSelectInk: (hex: string, how: 'set' | 'toggle') => void
 }
 
 function Dropper({ target, label, picking, onPick }: { target: string; label: string; picking: string | null; onPick: (t: string) => void }) {
@@ -51,7 +53,7 @@ function Dropper({ target, label, picking, onPick }: { target: string; label: st
  * keyed by the traced colour, so they survive re-tracing as long as the tracer
  * still produces that colour.
  */
-export function Inks({ inks, edits, selectedInk, onReplace, onReplaceDone, onRemove, onRestore, onRestoreAll, background, onBackground, onBackgroundDone, picking, onPick, merged, onMerge, onUnmerge }: Props) {
+export function Inks({ inks, edits, selectedInk, onReplace, onReplaceDone, onRemove, onRestore, onRestoreAll, background, onBackground, onBackgroundDone, picking, onPick, merged, onMerge, onUnmerge, onSelectInk }: Props) {
   const removed = new Set(edits.removed)
   /** The ink whose "merge into" chooser is open. */
   const [merging, setMerging] = useState<string | null>(null)
@@ -95,7 +97,7 @@ export function Inks({ inks, edits, selectedInk, onReplace, onReplaceDone, onRem
       }
     >
       <p className="field-hint -mt-1 mb-3">
-        Click a swatch to replace a color, or the pipette to pick one from the image. Remove deletes its shapes: a shape beneath shows there, unless Shapes is Tiled (or Poster, cut out), where the area is left transparent, or shows the background if you add one below.{merged && ' Merge folds a color into another and re-traces, so the edge between them goes.'}
+        Click a swatch to replace a color, its hex or shape count to select every shape in it, or the pipette to pick one from the image. Remove deletes its shapes: a shape beneath shows there, unless Shapes is Tiled (or Poster, cut out), where the area is left transparent, or shows the background if you add one below.{merged && ' Merge folds a color into another and re-traces, so the edge between them goes.'}
       </p>
       <ul className="max-h-80 space-y-1 overflow-y-auto pr-1">
         {inks.map((ink) => {
@@ -127,18 +129,34 @@ export function Inks({ inks, edits, selectedInk, onReplace, onReplaceDone, onRem
               </label>
               {!isRemoved && <Dropper target={ink.hex} label={`Pick a color for ${ink.hex} from the image`} picking={picking} onPick={onPick} />}
               <div className="ml-1 min-w-0 flex-1">
-                <div className={`font-mono text-[12.5px] ${isRemoved ? 'text-ink-faint line-through' : 'text-ink'}`}>{isRemoved ? ink.hex : shown}</div>
-                <div className="text-[12px] text-ink-faint">
-                  {isRemoved ? 'Removed, now transparent' : `${ink.count} ${ink.count === 1 ? 'shape' : 'shapes'}`}
-                  {changed && !isRemoved && (
-                    <>
-                      {' '}· was {ink.hex} ·{' '}
-                      <button className="text-ink-muted underline-offset-2 hover:text-ink hover:underline" onClick={() => onRestore(ink.hex)} aria-label={`Reset ${ink.hex} to its traced color`}>
-                        Reset
-                      </button>
-                    </>
-                  )}
-                </div>
+                {isRemoved ? (
+                  <>
+                    <div className="font-mono text-[12.5px] text-ink-faint line-through">{ink.hex}</div>
+                    <div className="text-[12px] text-ink-faint">Removed, now transparent</div>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    data-select-ink={ink.hex}
+                    onClick={(e) => onSelectInk(ink.hex, e.shiftKey || e.metaKey || e.ctrlKey ? 'toggle' : 'set')}
+                    title={`Select ${ink.count === 1 ? 'the shape' : `all ${ink.count} shapes`} in this color (Shift to add)`}
+                    className="group -mx-1 block rounded px-1 text-left hover:bg-paper-sunk"
+                  >
+                    <span className="block font-mono text-[12.5px] text-ink">{shown}</span>
+                    <span className="block text-[12px] text-ink-faint group-hover:text-ink-muted">
+                      {ink.count} {ink.count === 1 ? 'shape' : 'shapes'}
+                      <span className="sr-only">: select {ink.count === 1 ? 'it' : 'them all'}</span>
+                    </span>
+                  </button>
+                )}
+                {changed && !isRemoved && (
+                  <div className="text-[12px] text-ink-faint">
+                    Was {ink.hex} ·{' '}
+                    <button className="text-ink-muted underline-offset-2 hover:text-ink hover:underline" onClick={() => onRestore(ink.hex)} aria-label={`Reset ${ink.hex} to its traced color`}>
+                      Reset
+                    </button>
+                  </div>
+                )}
               </div>
               {isRemoved ? (
                 <button className="text-[12.5px] text-ink-muted hover:text-ink" onClick={() => onRestore(ink.hex)} aria-label={`Restore ${ink.hex}`}>

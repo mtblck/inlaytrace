@@ -177,6 +177,13 @@ import { shots, url } from './args.mjs'
   check((await page.locator(`${VECTOR}[fill="#123456"]`).count()) > 0, 'replacing a color updates the preview')
   await page.waitForTimeout(800)
   check(!(await page.evaluate(() => window.__retraced)) && (await geometry()) === geometryBefore, 'and only recolors: no retrace, every shape unchanged')
+  // The hex and shape count select every shape traced in that color, recolored or not, and light its row.
+  const secondInk = page.locator(INKS).nth(1)
+  const pick = secondInk.locator('[data-select-ink]')
+  const inkShapes = Number((await pick.innerText()).match(/(\d+) shapes?/)?.[1])
+  await pick.click()
+  const picked = Number(await page.locator('[data-selection-box]').getAttribute('data-selection-box').catch(() => 0))
+  check(picked === inkShapes && (await secondInk.getAttribute('aria-current')) === 'true', `clicking a color's hex selects all its shapes (${picked} of ${inkShapes})`)
   await firstInk.getByRole('button', { name: /^Remove/ }).click()
   await page.getByText('Restore all').waitFor()
   check((await page.locator(`${VECTOR}[fill="${bgHex}"]`).count()) === 0, `removing ${bgHex} drops its shapes`)
