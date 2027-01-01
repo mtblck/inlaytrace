@@ -1,4 +1,4 @@
-/** The canvas's column: the drop zone, the first trace on its way, then the canvas with its status strip. On a phone with a trace, a fixed share of the screen, the panel scrolling under it; before one, the drop zone. */
+/** The canvas's column: the drop zone, the first trace on its way, then the canvas with its status strip. On a phone with a trace, a fixed share of the screen (more with a set's strip), the panel scrolling under it; before one, the drop zone. */
 import { PanelHandle } from '../PanelHandle'
 import { FirstTrace } from '../Tracing'
 import type { TraceStage } from 'inlaytrace'
@@ -26,15 +26,16 @@ export function WorkSurface(w: Workspace) {
   // A sample card or the drop zone's button had focus and is gone: the drawing takes it, not the page.
   const stage = useRef<HTMLDivElement>(null)
   const showing = !!(source && trace)
+  const grid = w.imageSet.active && w.imageSet.grid && <SetGrid {...w} />
   useEffect(() => {
     if (showing) rescueFocus(stage.current)
   }, [showing])
   return (
-    <div ref={canvasColumn} className={`relative flex min-w-0 flex-col lg:min-h-0 lg:flex-1 ${docked ? (panelDown ? 'min-h-0 flex-1' : 'h-[46svh] min-h-[260px] shrink-0 short:h-[calc(100svh-var(--dock-h)-56px)] short:min-h-[220px] lg:h-auto lg:min-h-0') : 'min-h-[52vh] flex-1'}`}>
+    <div ref={canvasColumn} className={`relative flex min-w-0 flex-col lg:min-h-0 lg:flex-1 ${docked ? (panelDown ? 'min-h-0 flex-1' : `${w.imageSet.active ? 'h-[calc(46svh+60px)]' : 'h-[46svh]'} min-h-[260px] shrink-0 short:h-[calc(100svh-var(--dock-h)-56px)] short:min-h-[220px] lg:h-auto lg:min-h-0`) : 'min-h-[52vh] flex-1'}`}>
       {source && trace ? (
         <>
           {/* All images takes the canvas's place; the canvas stays as it is underneath, hidden. */}
-          {w.imageSet.active && w.imageSet.grid && <SetGrid {...w} />}
+          {wide && grid}
           <div ref={stage} tabIndex={-1} role="region" aria-label="Drawing" data-stage-region="" className={`min-h-0 flex-1 flex-col outline-none lg:flex-row ${w.imageSet.active && w.imageSet.grid ? 'hidden' : 'flex'}`}>
             {/* Docked down the left edge in every mode, so the canvas keeps its place when the mode changes. */}
             {wide && <ModeRail {...w} />}
@@ -72,6 +73,8 @@ export function WorkSurface(w: Workspace) {
       ) : (
         <Empty editFirst={editEntry} error={session.error ?? (status.kind === 'error' ? status.message : null)} onChoose={() => fileInput.current?.click()} onSample={openSample} />
       )}
+      {/* A phone's covers the screen, so it stays open while the next image traces after the one on screen is taken out. */}
+      {!wide && grid}
       {dragOver && <div className="pointer-events-none absolute inset-3 grid place-items-center rounded-lg border-2 border-dashed border-accent bg-paper/80 text-[15px] font-medium text-accent">Drop to trace</div>}
     </div>
   )

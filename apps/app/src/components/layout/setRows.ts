@@ -9,6 +9,7 @@ import { manyColored } from '../../lib/image'
 import { checkOf, shapesIn, toCheck } from '../../lib/setCheck'
 import { THIN_CARDS } from '../../make/thinCheck'
 import type { Workspace } from '../../state/useWorkspace'
+import { setFiles } from '../../make/setCards'
 
 export type SetRow = {
   key: string
@@ -59,5 +60,17 @@ export function useSetRows(w: Workspace) {
   return { rows, checks, photos, waiting: photos ? 0 : imageSet.waiting, zipped: photos ? items.filter((i) => !i.out).length : imageSet.zipped }
 }
 
+export type SetRows = ReturnType<typeof useSetRows>
+
 /** A row's name for a screen reader: its name, its state, whether it's left out, and why to check it. */
 export const rowLabel = (r: SetRow) => [r.name, r.said, !r.ticked && 'left out of the download', r.check && `check this: ${r.check}`].filter(Boolean).join(', ')
+
+/** What the strip says of the set: which image is on screen, and, once, what was left out or that every image is ready. */
+export function setSaid(w: Workspace, { checks, photos, waiting, zipped }: SetRows) {
+  const { items, current, making, note, failed, tracing } = w.imageSet
+  const at = items.findIndex((i) => i.key === current)
+  const none = zipped === 0 && waiting === 0 && items.every((i) => i.out)
+  const toCheck = checks.length ? `, ${checks.length} to check` : ''
+  const said = making ? `Making ${setFiles(w.card.id, zipped)}…` : note ?? (none ? 'Every image is left out: tick one to put it in the download.' : !photos && tracing === 0 ? `All ${items.length} images traced${failed ? `, ${failed} couldn’t be` : ''}${toCheck}.` : '')
+  return { at, tracing, none, said }
+}

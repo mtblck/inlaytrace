@@ -44,7 +44,13 @@ with a strip of all of them under the canvas.
   its tick and why it's marked. Click one to open it; **Escape** or **Back to
   this image** returns to the canvas. The drawing's keyboard shortcuts are off
   while it's open.
-- **×** on an image (it shows on hover or focus) takes it out of the set. With
+- **On a phone** the strip is one row of small pictures under the canvas, the
+  one on screen outlined and the ones to check marked with a dot; tap one to
+  open it. A line over it counts the images to check and any that couldn't be
+  traced; their names and reasons are in All images. Its **All** button opens
+  All images over the whole screen, two to a row, with each image's tick and
+  ×, **Add images** and Download all at the foot, and **Done** to go back.
+- **×** on an image (it shows on hover or focus, and always in a phone's All images) takes it out of the set. With
   one image left, the set ends and that image stays on screen.
 
 A set holds up to 100 images. SVG files are left out (they're already vectors:

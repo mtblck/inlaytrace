@@ -6,7 +6,7 @@ public: false
 
 - **Status:** Accepted
 - **Date:** 2026-12-31
-- **PR:** [#532](https://github.com/mtblck/inlaytrace/pull/532), [#533](https://github.com/mtblck/inlaytrace/pull/533), #534
+- **PR:** [#532](https://github.com/mtblck/inlaytrace/pull/532), [#533](https://github.com/mtblck/inlaytrace/pull/533), [#534](https://github.com/mtblck/inlaytrace/pull/534), #537
 
 ## Context
 
@@ -42,7 +42,8 @@ they don't wait for traces.
 A trace that may want a look gets a "Check this" mark (`lib/setCheck.ts`): a
 photo in a look made for flat art, far more shapes than its look should make,
 or (found as a cut card's files are made) parts too thin to cut. Marked images
-still go in the zip, and the line at the top of the strip names them, so nothing is
+still go in the zip, and the line at the top of the strip names them (on a phone it
+counts them, and All images names them), so nothing is
 dropped behind your back. Each image has a tick; unticked, it stays in the set
 but out of the zip. **All images** shows the whole set large in the canvas's
 place, marked ones first.
@@ -54,4 +55,5 @@ place, marked ones first.
   preset for everything; one click makes them the same.
 - Only the image on screen is kept on this device across a reload; keeping the
   whole set is later work.
-- Next, in its own PR: the strip on a phone.
+- On a phone the strip is a row of small pictures, and All images, over the
+  whole screen, holds the ticks, taking images out, Add images and Download all.

@@ -66,8 +66,13 @@ export function useKeyboard(w: Workspace) {
   onKeyRef.current = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement | null
     const typing = !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable || (el.tagName === 'INPUT' && !['color', 'range', 'checkbox', 'radio', 'button'].includes((el as HTMLInputElement).type)))
-    // All images hides the canvas: nothing may edit it unseen.
-    if (typing || shortcutsOpen || w.imageSet.grid) return
+    if (typing || shortcutsOpen) return
+    // All images hides the canvas: nothing may edit it unseen, and Escape closes it wherever focus is.
+    if (w.imageSet.grid) {
+      // Not an Escape that closes a dialog over it (Export).
+      if (e.key === 'Escape' && !el?.closest('dialog[open]')) w.imageSet.setGrid(false)
+      return
+    }
     if (picking && e.key === 'Escape') {
       setPicking(null)
       return

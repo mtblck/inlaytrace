@@ -122,6 +122,26 @@ describe('keyboard shortcuts', () => {
     expect(w.nudge).not.toHaveBeenCalled()
     expect(w.historyStep).not.toHaveBeenCalled()
   })
+
+  it('closes All images with Escape wherever focus is', () => {
+    const setGrid = vi.fn()
+    mount(workspace({ imageSet: { grid: true, setGrid } }))
+    press('Escape')
+    expect(setGrid).toHaveBeenCalledWith(false)
+  })
+
+  it('leaves All images open for an Escape that closes a dialog over it, or the shortcuts', () => {
+    const setGrid = vi.fn()
+    const dialog = document.body.appendChild(document.createElement('dialog'))
+    dialog.setAttribute('open', '')
+    const inside = dialog.appendChild(document.createElement('button'))
+    mount(workspace({ imageSet: { grid: true, setGrid } }))
+    press('Escape', {}, inside)
+    dialog.remove()
+    mount(workspace({ imageSet: { grid: true, setGrid }, shortcutsOpen: true }))
+    press('Escape')
+    expect(setGrid).not.toHaveBeenCalled()
+  })
   it('opens the shortcuts with ?', () => {
     const w = workspace()
     mount(w)

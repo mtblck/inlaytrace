@@ -12,7 +12,8 @@ import { rescueFocus, stageRegion } from '../../lib/focus'
 import { neighbor } from '../../lib/imageSet'
 import { setFiles } from '../../make/setCards'
 import type { Workspace } from '../../state/useWorkspace'
-import { rowLabel, useSetRows } from './setRows'
+import { rowLabel, setSaid, useSetRows, type SetRows } from './setRows'
+import { PhoneSetStrip } from './PhoneSetStrip'
 
 /** The names of the images to check, with why, as a line: "2 to check: fox.png (looks like a photo…), sign.jpg (…)". */
 function CheckLine({ checks, show }: { checks: { key: string; name: string; why: string }[]; show: (key: string) => void }) {
@@ -34,10 +35,16 @@ function CheckLine({ checks, show }: { checks: { key: string; name: string; why:
   )
 }
 
+/** The strip on a wide screen; a phone has its own, a row of small pictures (PhoneSetStrip.tsx). */
 export function SetStrip(w: Workspace) {
-  const { imageSet, card } = w
-  const { items, current, show, remove, include, failed, downloadAll, making, pickImages, note, setNote, grid, setGrid } = imageSet
-  const { rows, checks, photos, waiting, zipped } = useSetRows(w)
+  return w.wide ? <WideStrip {...w} /> : <PhoneSetStrip {...w} />
+}
+
+function WideStrip(w: Workspace) {
+  const { imageSet } = w
+  const { items, show, remove, include, failed, pickImages, note, setNote, grid, setGrid } = imageSet
+  const set = useSetRows(w)
+  const { rows, checks, photos } = set
   // An image taken out with its own × hands focus to its neighbor's thumbnail once it's gone; the set ending hands it to the drawing.
   const list = useRef<HTMLUListElement>(null)
   const handOn = useRef<{ from: string; to: string } | null>(null)
@@ -49,12 +56,7 @@ export function SetStrip(w: Workspace) {
     rescueFocus(list.current?.querySelector<HTMLElement>(`[data-set-key="${hand.to}"] > button`))
   }, [items])
   useEffect(() => () => rescueFocus(stageRegion()), [])
-  const at = items.findIndex((i) => i.key === current)
-  /** Said once, not on each image traced: what was left out, or that every image is ready. */
-  const tracing = imageSet.tracing
-  const none = zipped === 0 && waiting === 0 && items.every((i) => i.out)
-  const toCheck = checks.length ? `, ${checks.length} to check` : ''
-  const said = making ? `Making ${setFiles(card.id, zipped)}…` : note ?? (none ? 'Every image is left out: tick one to put it in the download.' : !photos && tracing === 0 ? `All ${items.length} images traced${failed ? `, ${failed} couldn’t be` : ''}${toCheck}.` : '')
+  const { at, tracing, none, said } = setSaid(w, set)
   return (
     <div className="shrink-0 border-t border-rule bg-paper" data-set-strip="">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 pt-2 text-[12.5px] text-ink-muted">
@@ -132,12 +134,7 @@ export function SetStrip(w: Workspace) {
         <button type="button" className="grid h-[76px] w-[76px] shrink-0 place-items-center rounded-md border border-dashed border-ink-faint text-center text-[12px] text-ink-muted hover:text-ink" onClick={pickImages}>
           Add images
         </button>
-        <button type="button" className="btn btn-primary ml-auto shrink-0" disabled={waiting > 0 || zipped === 0}
-          // Not disabled while the zip is made, so focus stays on it: a second press does nothing.
-          aria-disabled={making || undefined}
-          onClick={() => void downloadAll()} data-set-download="">
-          {making ? `Making ${setFiles(card.id, zipped)}…` : waiting > 0 ? `Tracing ${waiting} more…` : `Download ${setFiles(card.id, zipped)} (.zip)`}
-        </button>
+        <DownloadAll w={w} set={set} className="ml-auto" />
       </div>
     </div>
   )
@@ -149,5 +146,19 @@ export function Tick({ row, include, className = '' }: { row: { key: string; nam
     <label className={`grid size-6 cursor-pointer place-items-center rounded-full border border-rule bg-paper ${className}`} title={row.ticked ? 'In the download: untick to leave it out' : 'Left out of the download: tick to put it back'}>
       <input type="checkbox" className="size-3.5 accent-[var(--c-accent)]" checked={row.ticked} onChange={(e) => include(row.key, e.target.checked)} aria-label={`Include ${row.name} in the download`} data-set-tick="" />
     </label>
+  )
+}
+
+/** Download all: the Make card's file for each ticked image, in one zip, once every one is traced. */
+export function DownloadAll({ w, set: { waiting, zipped }, className = '' }: { w: Workspace; set: SetRows; className?: string }) {
+  const { making, downloadAll } = w.imageSet
+  const files = setFiles(w.card.id, zipped)
+  return (
+    <button type="button" className={`btn btn-primary shrink-0 ${className}`} disabled={waiting > 0 || zipped === 0}
+      // Not disabled while the zip is made, so focus stays on it: a second press does nothing.
+      aria-disabled={making || undefined}
+      onClick={() => void downloadAll()} data-set-download="">
+      {making ? `Making ${files}…` : waiting > 0 ? `Tracing ${waiting} more…` : `Download ${files} (.zip)`}
+    </button>
   )
 }

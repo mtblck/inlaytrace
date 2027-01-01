@@ -66,7 +66,8 @@ export function SidePanel(w: Workspace) {
         <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           <RowsProvider open={openRows[workMode]} onOpen={(id) => openRow(workMode, id)}>
             {!wide && !docked && <FileBlock {...w} />}
-            <Prompts {...w} />
+            {/* A phone's All images covers the panel and asks there (SetGrid.tsx). */}
+            {(wide || !w.imageSet.grid) && <Prompts {...w} />}
             {cleanable && source && <CleanSection {...w} source={source} />}
             {doc && <EditSection {...w} />}
             <TraceSection {...w} />
