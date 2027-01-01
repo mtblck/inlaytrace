@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { addOp, BRUSH_MAX, BRUSH_MIN } from '../lib/cleanup'
 import type { CleanTool } from '../components/CleanUp'
 import { allRefs } from '../lib/transform'
+import { isTextField } from '../lib/keys'
 import { isSingleKey, singleKeysOn } from '../lib/singleKeys'
 import type { Workspace } from './useWorkspace'
 
@@ -66,8 +67,7 @@ export function useKeyboard(w: Workspace) {
   }, [])
   onKeyRef.current = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement | null
-    const typing = !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable || (el.tagName === 'INPUT' && !['color', 'range', 'checkbox', 'radio', 'button'].includes((el as HTMLInputElement).type)))
-    if (typing || shortcutsOpen) return
+    if (isTextField(el) || shortcutsOpen) return
     // All images hides the canvas: nothing may edit it unseen, and Escape closes it wherever focus is.
     if (w.imageSet.grid) {
       // Not an Escape that closes a dialog over it (Export).

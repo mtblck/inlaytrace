@@ -10,7 +10,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from '
 import type { Command } from '../lib/commands'
 import type { DocPath } from '../lib/doc'
 import { tidyFits, TIDY_LABEL } from '../lib/tidy'
-import { ALT, MOD, SHIFT } from '../lib/keys'
+import { ALT, combo, MOD, SHIFT } from '../lib/keys'
 import type { MenuAt } from '../state/editing/useCommands'
 
 type Item = { label: string; hint?: string; command?: Command; run?: () => void; danger?: boolean }
@@ -52,9 +52,9 @@ export function menuItems(p: Pick<SelectionMenuProps, 'paths' | 'breakable' | 'g
     ...(filled.length > 1 || best ? [{ label: best ? `Tidy into ${article(TIDY_LABEL[best.kind].toLowerCase())} ${TIDY_LABEL[best.kind].toLowerCase()}` : 'Tidy shapes', hint: 'Redraw as the clean shape it’s closest to', command: { kind: 'tidy', shape: 'best' } } as Item] : []),
   ]
   const copy: Item[] = [
-    { label: 'Duplicate', hint: `A copy, a step down and to the right (${MOD === '⌘' ? '⌘' : 'Ctrl+'}D, or ${ALT}-drag)`, command: { kind: 'duplicate' } },
-    { label: 'Flip horizontal', hint: `Left to right, across the middle of the selection (${SHIFT}${SHIFT === '⇧' ? '' : '+'}H)`, command: { kind: 'flip', axis: 'h' } },
-    { label: 'Flip vertical', hint: `Top to bottom, across the middle of the selection (${SHIFT}${SHIFT === '⇧' ? '' : '+'}V)`, command: { kind: 'flip', axis: 'v' } },
+    { label: 'Duplicate', hint: `A copy, a step down and to the right (${combo(MOD, 'D')}, or ${ALT}-drag)`, command: { kind: 'duplicate' } },
+    { label: 'Flip horizontal', hint: `Left to right, across the middle of the selection (${combo(SHIFT, 'H')})`, command: { kind: 'flip', axis: 'h' } },
+    { label: 'Flip vertical', hint: `Top to bottom, across the middle of the selection (${combo(SHIFT, 'V')})`, command: { kind: 'flip', axis: 'v' } },
   ]
   const order: Item[] = [
     ...(p.paths.length > 1 ? [{ label: 'Group', run: p.onGroup }] : []),

@@ -9,6 +9,7 @@ import type { Command } from '../../lib/commands'
 import { loadPaper } from '../../lib/paper'
 import type { Selection } from './useSelection'
 import type { ShapeEdits } from './useShapeEdits'
+import type { Affine } from '../../lib/transform'
 import { useClipboard } from './useClipboard'
 
 // The commands (and Tidy's fitting) load with the first preview or command: none is needed to open the app.
@@ -35,11 +36,17 @@ type Input = {
   inks: InkEdits
   /** Edit mode: where ⌘C, ⌘X and ⌘V copy, cut and paste shapes. */
   editing: boolean
+  /** Says why a paste or a dropped copy came to nothing. */
+  onError: (message: string) => void
 }
 
-export function useCommands({ doc, selection, editDoc, shareEdges, inks, editing }: Input) {
-  const { docRef, selectedIds, setSelectedIds, setSelectedNodes, lockedSet, hiddenSet } = selection
-  useClipboard({ active: editing && !!doc, docRef, selectedIds, setSelectedIds, setSelectedNodes, editDoc, inks })
+export function useCommands({ doc, selection, editDoc, shareEdges, inks, editing, onError }: Input) {
+  const { docRef, selectedIds, setSelectedIds, setSelectedNodes, lockedSet, hiddenSet, unpicked } = selection
+  useClipboard({ active: editing && !!doc, selection, editDoc, inks, onError })
+  // Fetched as editing starts, so the first ⌥-drag's copy doesn't blink away while it loads. A failure shows when a command is used.
+  useEffect(() => {
+    if (editing) loadCommands().catch(() => {})
+  }, [editing])
   const [preview, setPreview] = useState<CommandPreview | null>(null)
   /** The command being hovered now, by key: a preview worked out for any other is dropped. */
   const wanted = useRef<string | null>(null)
@@ -74,7 +81,7 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks, editing
           const base = docRef.current
           if (wanted.current !== key || !base) return
           const { selectedIds, shareEdges, lockedSet } = live.current
-          const r = runCommand(base, selectedIds, c, { paper, shareEdges, locked: lockedSet })
+          const r = runCommand(base, selectedIds, c, { paper, shareEdges, locked: lockedSet, unpicked: unpicked() })
           // A command that can't be done draws nothing: its button says why when pressed.
           if (wanted.current === key) setPreview('error' in r ? null : { key, base, doc: r.doc, selected: r.selected })
         } catch {
@@ -82,7 +89,7 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks, editing
         }
       }, PREVIEW_DELAY_MS)
     },
-    [docRef, stopPreview],
+    [docRef, stopPreview, unpicked],
   )
 
   /** Do `c` on the selection (or on `on`, the Shape builder's shapes), as one undo step; resolves to why it couldn't, or null. */
@@ -107,7 +114,7 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks, editing
         const current = docRef.current
         if (!current) return null
         const { selectedIds, shareEdges, lockedSet } = live.current
-        const r = runCommand(current, on ?? selectedIds, c, { paper, shareEdges, locked: lockedSet })
+        const r = runCommand(current, on ?? selectedIds, c, { paper, shareEdges, locked: lockedSet, unpicked: unpicked() })
         if ('error' in r) return r.error
         editDoc(() => r.doc)
         setSelectedIds(r.selected)
@@ -119,7 +126,16 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks, editing
         running.current = false
       }
     },
-    [docRef, editDoc, setSelectedIds, setSelectedNodes, stopPreview],
+    [docRef, editDoc, setSelectedIds, setSelectedNodes, stopPreview, unpicked],
+  )
+
+  /** ⌥-drag: a copy where the drag ended; the shapes stay where they were. */
+  const dropCopy = useCallback(
+    async (by: Affine) => {
+      const why = await doCommand({ kind: 'duplicate', by })
+      if (why) onError(why)
+    },
+    [doCommand, onError],
   )
 
   /** The Shape builder's drag: merge the shapes it crossed, in the color of the first, or (Alt) delete them. */
@@ -157,6 +173,7 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks, editing
     previewPaths,
     previewCommand,
     doCommand,
+    dropCopy,
     buildShapes,
     buildError,
     buildRemoves,

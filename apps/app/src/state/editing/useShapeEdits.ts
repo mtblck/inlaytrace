@@ -78,23 +78,9 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
    * compounded onto the previous update; the whole drag is one undo step.
    */
   const transformBase = useRef<Map<string, { d: string; stroke?: number }> | null>(null)
-  const onTransform = (m: Affine, phase: 'move' | 'end', copy = false) => {
+  const onTransform = (m: Affine, phase: 'move' | 'end') => {
     if (!traced || !doc || !selectedIds.length) {
       transformBase.current = null
-      return
-    }
-    // ⌥-drag: a copy where the drag ended, selected; the shapes stay where they were (loaded on first use, like the commands).
-    if (copy && phase === 'end') {
-      transformBase.current = null
-      dragSeq.current++
-      const ids = selectedIds
-      void import('../../lib/clipboard').then(({ duplicate }) => {
-        const now = selection.docRef.current
-        const copied = now && duplicate(now, ids, m)
-        if (!copied) return
-        editDoc(() => copied.doc)
-        setSelectedIds(copied.selected)
-      })
       return
     }
     const ids = new Set(selectedIds)

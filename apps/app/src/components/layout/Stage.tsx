@@ -119,6 +119,7 @@ export function Stage(w: Workspace & { source: Source }) {
     commandPreview,
     previewCommand,
     doCommand,
+    dropCopy,
     menuAt,
     openMenu,
     closeMenu,
@@ -212,7 +213,7 @@ export function Stage(w: Workspace & { source: Source }) {
         onEnterNodes={enterNodes}
         onDragNode={onDragNode}
         snapping={snapping}
-        onTransform={onTransform}
+        onTransform={(m, phase, copy) => (copy ? void dropCopy(m) : onTransform(m, phase))}
         onAddNode={onAddNode}
         picking={!!picking}
         onPick={onPick}

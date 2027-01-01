@@ -11,35 +11,57 @@
  * copied group, so the copy of a group stays one run of paint order and a copy
  * that joins a group stays inside that group's run.
  */
-import { ancestry, newGroupId, newId, ownFill, type Doc, type DocPath, type GroupInfo, type InkEdits } from './doc'
+import { ancestry, newGroupId, newId, ownFill, shownFill, type Doc, type DocPath, type GroupInfo, type InkEdits } from './doc'
 import { IDENTITY, pathBounds, transformShape, union, type Affine, type Box } from './transform'
 
 /** Shapes copied, as they were, with what's known of their groups. */
 export type Clip = { paths: DocPath[]; groups: Record<string, GroupInfo>; whole: string[]; box: Box | null }
 
-/** The selected shapes as a clip, in paint order. */
-export function clipOf(doc: Doc, ids: string[]): Clip | null {
+/**
+ * The selected shapes as a clip, in paint order. `unpicked`: shapes a click
+ * can't select (locked, hidden, in a removed color), so a group counts as
+ * copied whole without them.
+ */
+export function clipOf(doc: Doc, ids: string[], unpicked?: ReadonlySet<string>): Clip | null {
   const picked = new Set(ids)
   const paths = doc.paths.filter((p) => picked.has(p.id))
   if (!paths.length) return null
   const tree = ancestry(doc)
   const chains = new Set(paths.flatMap((p) => tree.chain(p.group)))
-  // A group is copied whole when every shape in it (or in a group inside it) is picked. Layers never are.
-  const members = new Map<string, number>()
-  for (const p of doc.paths) for (const g of tree.chain(p.group)) members.set(g, (members.get(g) ?? 0) + (picked.has(p.id) ? 0 : 1))
-  const whole = [...chains].filter((g) => !members.get(g) && !tree.isLayer(g))
+  // Groups with a shape left behind aren't whole. Layers never are.
+  const partial = new Set(doc.paths.filter((p) => !picked.has(p.id) && !unpicked?.has(p.id)).flatMap((p) => tree.chain(p.group)))
+  const whole = [...chains].filter((g) => !partial.has(g) && !tree.isLayer(g))
   const groups = Object.fromEntries([...chains].map((g) => [g, doc.groups?.[g] ?? {}]))
   return { paths, groups, whole, box: union(paths.map((p) => pathBounds(p.d))) }
 }
 
 /**
+ * A clip in the colors it was copied in (`from`, the color edits then), for a
+ * drawing with its own (`to`): another image, or this one recolored since. A
+ * shape whose color reads the same in both stays in that color of the list;
+ * any other gets a color of its own, so it never lands removed or recolored.
+ */
+export function inColors(clip: Clip, from: InkEdits, to: InkEdits): Clip {
+  const paths = clip.paths.map((p) => {
+    const shown = shownFill(from, p.fill) ?? p.fill
+    if (shownFill(to, p.fill) === shown) return p
+    const { gradient, ...flat } = p
+    // A recolored color is drawn flat, so its gradient wasn't on show.
+    return { ...flat, ...(gradient && !from.recolor[p.fill] ? { gradient } : {}), fill: ownFill(shown, to) }
+  })
+  return { ...clip, paths }
+}
+
+/**
  * The clip painted into `doc`, moved by `m`; the new shapes' ids are `selected`.
- * Originals still in the drawing get their copies just above them; otherwise
- * the copies go on top, in the groups and layers that are still there.
+ * Each block goes just above its originals, or on top of the group or layer it
+ * lands in once they're gone, and never inside another group's run.
  */
 export function pasteClip(doc: Doc, clip: Clip, m: Affine = IDENTITY): { doc: Doc; selected: string[] } {
-  const live = new Set(doc.paths.map((p) => p.id))
-  const hasGroup = (g: string) => !!doc.groups?.[g] || doc.paths.some((p) => p.group === g)
+  const ids = new Set(doc.paths.map((p) => p.id))
+  const tree = ancestry(doc)
+  const taken = new Set([...Object.keys(doc.groups ?? {}), ...doc.paths.flatMap((p) => tree.chain(p.group))])
+  const live = new Set(doc.paths.flatMap((p) => tree.chain(p.group)))
   const whole = new Set(clip.whole)
   const renamed = new Map<string, string>()
   const groups: Record<string, GroupInfo> = { ...doc.groups }
@@ -47,12 +69,12 @@ export function pasteClip(doc: Doc, clip: Clip, m: Affine = IDENTITY): { doc: Do
   const place = (g: string | undefined): string | undefined => {
     if (!g) return undefined
     const info = clip.groups[g] ?? {}
-    if (!whole.has(g)) return hasGroup(g) ? g : place(info.parent)
+    if (!whole.has(g)) return live.has(g) ? g : place(info.parent)
     let to = renamed.get(g)
     if (!to) {
       // Never one the drawing already uses (ids restored from a file may run ahead of the counter).
       do to = newGroupId()
-      while (hasGroup(to))
+      while (taken.has(to))
       renamed.set(g, to)
       const parent = place(info.parent)
       const { parent: _, layer: __, ...rest } = info
@@ -60,33 +82,34 @@ export function pasteClip(doc: Doc, clip: Clip, m: Affine = IDENTITY): { doc: Do
     }
     return to
   }
-  // Each copy, keyed by the block it's painted in: its outermost group copied whole, or itself.
-  const tree = ancestry({ groups: clip.groups })
-  const blocks = new Map<string, DocPath[]>()
-  const originals = new Map<string, string[]>()
+  // A block: a group copied whole, or one shape; the group it lands in (`into`), and what it was copied from.
+  const from = ancestry({ groups: clip.groups })
+  const blocks = new Map<string, { copies: DocPath[]; originals: Set<string>; into: string | undefined }>()
   const selected: string[] = []
   for (const p of clip.paths) {
     let id = newId()
-    while (live.has(id)) id = newId()
-    const copy: DocPath = { ...p, ...transformShape(p, m), id }
+    while (ids.has(id)) id = newId()
+    const { group: _, ...rest } = p
     const group = place(p.group)
-    if (group) copy.group = group
-    else delete copy.group
-    selected.push(copy.id)
-    const key = tree.chain(p.group).find((g) => whole.has(g)) ?? p.id
-    blocks.set(key, [...(blocks.get(key) ?? []), copy])
-    originals.set(key, [...(originals.get(key) ?? []), p.id])
+    selected.push(id)
+    const outer = from.chain(p.group).find((g) => whole.has(g))
+    const key = outer ?? p.id
+    const block = blocks.get(key) ?? { copies: [], originals: new Set<string>(), into: outer ? groups[place(outer)!].parent : group }
+    block.copies.push({ ...rest, ...transformShape(p, m), id, ...(group ? { group } : {}) })
+    block.originals.add(p.id)
+    blocks.set(key, block)
   }
   const out = [...doc.paths]
-  const onTop: DocPath[] = []
-  // From the back of the paint order forward, so each insertion leaves the later indices right.
-  const after = (key: string) => Math.max(...originals.get(key)!.map((id) => (live.has(id) ? out.findIndex((p) => p.id === id) : -1)))
-  for (const [key, copies] of blocks) {
-    const at = after(key)
-    if (at < 0) onTop.push(...copies)
-    else out.splice(at + 1, 0, ...copies)
+  for (const { copies, originals, into } of blocks.values()) {
+    // Looked up again for each block: the ones before it moved what follows.
+    let at = out.findLastIndex((p) => originals.has(p.id) && (!into || tree.chain(p.group).includes(into)))
+    if (at < 0) at = into ? out.findLastIndex((p) => tree.chain(p.group).includes(into)) : out.length - 1
+    // On past the rest of any group the copies aren't part of, so its run isn't split.
+    const around = at < 0 ? [] : tree.chain(out[at].group)
+    const inner = around[into ? around.indexOf(into) + 1 : 0]
+    while (inner && at + 1 < out.length && tree.chain(out[at + 1].group).includes(inner)) at++
+    out.splice(at + 1, 0, ...copies)
   }
-  out.push(...onTop)
   return { doc: { ...doc, paths: out, ...(Object.keys(groups).length ? { groups } : {}) }, selected }
 }
 
@@ -94,8 +117,8 @@ export function pasteClip(doc: Doc, clip: Clip, m: Affine = IDENTITY): { doc: Do
 export const copyStep = (doc: { width: number; height: number }) => Math.max(2, Math.round(Math.max(doc.width, doc.height) / 64))
 
 /** The selection duplicated, moved by `m` (⌘D moves it one step; ⌥-drag by the drag). */
-export function duplicate(doc: Doc, ids: string[], m: Affine): { doc: Doc; selected: string[] } | null {
-  const clip = clipOf(doc, ids)
+export function duplicate(doc: Doc, ids: string[], m: Affine, unpicked?: ReadonlySet<string>): { doc: Doc; selected: string[] } | null {
+  const clip = clipOf(doc, ids, unpicked)
   return clip ? pasteClip(doc, clip, m) : null
 }
 

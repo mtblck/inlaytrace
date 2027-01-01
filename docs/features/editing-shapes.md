@@ -70,7 +70,8 @@ goes back to the step you came from, deselects and puts the tool back to Select.
 A copy is painted just above what it was copied from. A group you copy whole
 comes as a new group with the same name; one shape copied out of a group (with
 Direct select) joins that group. Copies sit in their originals' layer. Each
-copy, paste or duplicate is one undo step.
+cut, paste or duplicate is one undo step. Copy and paste need a keyboard (or the
+browser's Edit menu); *Duplicate* works by touch too.
 
 The box is the exact bounds of the drawn outline, not of the curve handles
 (which usually reach past the curve), so it sits tight on the shape.

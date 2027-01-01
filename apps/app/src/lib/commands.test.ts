@@ -95,3 +95,18 @@ describe('the Shape builder’s merge', () => {
     ])
   })
 })
+
+describe('flip and duplicate', () => {
+  const doc: Doc = { width: 640, height: 640, paths: [{ id: 'a', d: 'M0 0L10 0L0 10Z', fill: '#000000' }] }
+  it('flip the selection in place, and copy it a step on, selected', () => {
+    const f = runCommand(doc, ['a'], { kind: 'flip', axis: 'h' })
+    expect('doc' in f && f.doc.paths[0].d).toBe('M10 0L0 0L10 10Z')
+    const r = runCommand(doc, ['a'], { kind: 'duplicate' })
+    if (!('doc' in r)) throw new Error(r.error)
+    expect(r.doc.paths[1].d).toBe('M10 10L20 10L10 20Z')
+    expect(r.selected).toEqual([r.doc.paths[1].id])
+  })
+  it('need a shape', () => {
+    expect(runCommand(doc, [], { kind: 'duplicate' })).toEqual({ error: 'Select a shape first.' })
+  })
+})

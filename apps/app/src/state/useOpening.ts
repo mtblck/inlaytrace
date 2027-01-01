@@ -6,6 +6,7 @@ import { cannotOpen } from '../lib/image'
 import { sampleFile, type Sample } from '../lib/sample'
 import type { OutsideChoice } from '../lib/svgImport'
 import type { Session } from './useSession'
+import { isTextField } from '../lib/keys'
 import { isSvgText } from '../lib/svgText'
 
 /** An action that would throw away edits, waiting for the user to confirm. */
@@ -80,9 +81,7 @@ export function useOpening(session: Session, reset: () => void) {
       if (document.querySelector('dialog[open]')) return
       let file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'))
       // SVG code copied as text (from a code editor, or Copy SVG): opened as an SVG file, unless it's going into a field.
-      const el = e.target as HTMLElement | null
-      const typing = !!el && ((el instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'button', 'color'].includes(el.type)) || el.tagName === 'TEXTAREA' || el.isContentEditable)
-      const text = !file && !typing ? (e.clipboardData?.getData('text/plain') ?? '').trim() : ''
+      const text = !file && !isTextField(e.target) ? (e.clipboardData?.getData('text/plain') ?? '').trim() : ''
       if (isSvgText(text)) file = new File([text], 'pasted.svg', { type: 'image/svg+xml' })
       if (!file) return
       e.preventDefault()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clipOf, clipOfImported, copyStep, duplicate, flipPaths, pasteClip } from './clipboard'
+import { clipOf, clipOfImported, copyStep, duplicate, flipPaths, inColors, pasteClip } from './clipboard'
 import { groupMembers, type Doc } from './doc'
 import { pathBounds, translate } from './transform'
 import { NO_INKS } from './edits'
@@ -51,10 +51,10 @@ describe('duplicate', () => {
   })
 
   it('keeps a copied group inside the layer it was in, never copying the layer', () => {
-    const layered: Doc = { ...doc, groups: { L: { layer: true, name: 'Art' }, g1: { name: 'Face', parent: 'L' } } }
+    const layered: Doc = { ...doc, groups: { g80: { layer: true, name: 'Art' }, g1: { name: 'Face', parent: 'g80' } } }
     const r = duplicate(layered, ['a', 'b'], translate(0, 0))!
     const g = r.doc.paths.find((p) => p.id === r.selected[0])!.group!
-    expect(r.doc.groups![g]).toEqual({ name: 'Face', parent: 'L' })
+    expect(r.doc.groups![g]).toEqual({ name: 'Face', parent: 'g80' })
     expect(Object.keys(r.doc.groups!)).toHaveLength(3)
   })
 
@@ -91,6 +91,49 @@ describe('paste', () => {
   })
 })
 
+describe('where copies land', () => {
+  const layers: Doc = {
+    width: 100,
+    height: 100,
+    paths: ['a', 'b', 'c', 'd'].map((id, i) => ({ id, d: square(i * 10, 0, 5), fill: '#000000', group: i < 2 ? 'g90' : 'g91' })),
+    groups: { g90: { layer: true }, g91: { layer: true } },
+  }
+  const order = (r: { doc: Doc; selected: string[] }) => r.doc.paths.map((p) => (r.selected.includes(p.id) ? 'copy' : p.id))
+
+  it('stays in its layer’s run when the original was cut', () => {
+    const clip = clipOf(layers, ['a'])!
+    const r = pasteClip({ ...layers, paths: layers.paths.slice(1) }, clip)
+    expect(order(r)).toEqual(['b', 'copy', 'c', 'd'])
+  })
+
+  it('doesn’t split a group its original was moved into since', () => {
+    const loose: Doc = { ...layers, paths: layers.paths.map(({ group: _, ...p }) => p), groups: {} }
+    const clip = clipOf(loose, ['a'])!
+    const grouped: Doc = { ...loose, paths: loose.paths.map((p) => (p.id < 'c' ? { ...p, group: 'g92' } : p)), groups: { g92: {} } }
+    const r = pasteClip(grouped, clip)
+    expect(order(r)).toEqual(['a', 'b', 'copy', 'c', 'd'])
+    expect(r.doc.paths[2].group).toBeUndefined()
+  })
+
+  it('makes a new group of a group whose other shape is locked or hidden', () => {
+    const g: Doc = { ...layers, groups: { g90: {}, g91: {} } }
+    const r = duplicate(g, ['a'], translate(1, 1), new Set(['b']))!
+    expect(order(r)).toEqual(['a', 'b', 'copy', 'c', 'd'])
+    expect(r.doc.paths[2].group).not.toBe('g90')
+  })
+})
+
+describe('colors of a clip', () => {
+  const clip = clipOf(doc, ['top'])!
+  it('stay linked to the list where they read the same', () => expect(inColors(clip, NO_INKS, NO_INKS).paths[0]).toBe(clip.paths[0]))
+  it('are the ones on show when copied, in a drawing that removed or recolored them', () => {
+    const gone = { recolor: {}, removed: ['#00ff00'] }
+    const to = inColors(clip, NO_INKS, gone).paths[0].fill
+    expect(to).not.toBe('#00ff00')
+    expect(inColors(clip, { recolor: { '#00ff00': '#0000ff' }, removed: [] }, NO_INKS).paths[0].fill).toBe('#0000ff')
+  })
+})
+
 describe('flip', () => {
   it('mirrors the selection across the middle of its box, which stays put', () => {
     const two: Doc = { width: 100, height: 100, paths: [{ id: 'l', d: square(0, 0, 10), fill: '#000000' }, { id: 'r', d: 'M30 0L50 0L50 30Z', fill: '#000000' }] }
@@ -98,7 +141,8 @@ describe('flip', () => {
     expect(pathBounds(h.paths[0].d)).toEqual({ x: 40, y: 0, w: 10, h: 10 })
     expect(pathBounds(h.paths[1].d)).toEqual({ x: 0, y: 0, w: 20, h: 30 })
     const v = flipPaths(two, ['r'], 'v')
-    expect(v.paths[1].d).toContain('30')
-    expect(flipPaths(flipPaths(two, ['r'], 'v'), ['r'], 'v').paths[1].d).toBe(two.paths[1].d.replace(/Z$/, 'Z'))
+    expect(pathBounds(v.paths[1].d)).toEqual(pathBounds(two.paths[1].d))
+    expect(v.paths[1].d).not.toBe(two.paths[1].d)
+    expect(flipPaths(v, ['r'], 'v').paths[1].d).toBe(two.paths[1].d)
   })
 })

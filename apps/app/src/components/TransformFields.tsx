@@ -2,12 +2,11 @@
 import { useState } from 'react'
 import type { Command } from '../lib/commands'
 import { previewOn } from './CommandFields'
-import { SHIFT } from '../lib/keys'
+import { combo, SHIFT } from '../lib/keys'
 
-const key = (k: string) => `${SHIFT}${SHIFT === '⇧' ? '' : '+'}${k}`
-const FLIPS: ['h' | 'v', string, string][] = [
-  ['h', '↔ Flip horizontal', `Flip left to right, across the middle of the selection (${key('H')})`],
-  ['v', '↕ Flip vertical', `Flip top to bottom, across the middle of the selection (${key('V')})`],
+const FLIPS: ['h' | 'v', string, string, string][] = [
+  ['h', '↔', 'Flip horizontal', `Flip left to right, across the middle of the selection (${combo(SHIFT, 'H')})`],
+  ['v', '↕', 'Flip vertical', `Flip top to bottom, across the middle of the selection (${combo(SHIFT, 'V')})`],
 ]
 
 /** Rotate by a typed angle, or a quarter turn either way (Shift snaps the canvas handle to 15°); flip either way. */
@@ -44,9 +43,9 @@ export function RotateFields({ onRotate, onCommand, onPreview }: { onRotate: (de
         </button>
       </div>
       <div className="grid grid-cols-2 gap-1.5">
-        {FLIPS.map(([axis, label, hint]) => (
+        {FLIPS.map(([axis, arrow, label, hint]) => (
           <button key={axis} className={btn} onClick={() => void onCommand({ kind: 'flip', axis })} title={hint} data-flip={axis} {...previewOn(onPreview, { kind: 'flip', axis })}>
-            {label}
+            <span aria-hidden="true">{arrow}</span> {label}
           </button>
         ))}
       </div>
