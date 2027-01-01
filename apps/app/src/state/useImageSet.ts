@@ -10,10 +10,9 @@
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { Settings } from '../engine/presets'
-import { NO_INKS } from '../lib/doc'
-import { hasEdits, hasShapeEdits, type Edits } from '../lib/edits'
+import { hasEdits, type Edits } from '../lib/edits'
 import { ACCEPTED, typed, type Source } from '../lib/image'
-import { neighbor, planAdd, retrace, setItem, type SetItem } from '../lib/imageSet'
+import { neighbor, planAdd, setItem, type SetItem } from '../lib/imageSet'
 import { save } from '../lib/save'
 import type { Trace } from '../lib/svg'
 import type { Drawing } from '../lib/exportSvg'
@@ -54,6 +53,8 @@ export function useImageSet({ session, settings, svg, trace, ready, broken, setP
   /** The set's Download is making its zip. */
   const [making, setMaking] = useState(false)
   const makeWith = useRef<SetMake | null>(null)
+  /** The card the images off screen were last given: what a card picked moves them from. */
+  const applied = useRef<MakeCard | null>(null)
   const itemsRef = useRef(items)
   itemsRef.current = items
   const currentRef = useRef(current)
@@ -73,10 +74,10 @@ export function useImageSet({ session, settings, svg, trace, ready, broken, setP
   }, [items])
   useEffect(() => () => shown.current.forEach((url) => URL.revokeObjectURL(url)), [])
 
-  /** Lay a change into an image if it still wants it (same `gen`); an SVG brings its thumbnail. */
-  const land = (key: string, gen: number, change: Partial<SetItem>) => {
+  /** Lay a change into an image if it still wants it (same `gen`); an SVG brings its thumbnail (the SVG itself isn't kept). */
+  const land = (key: string, gen: number, { svg: drawn, ...change }: Partial<SetItem> & { svg?: string }) => {
     if (itemsRef.current.find((i) => i.key === key)?.gen !== gen) return false
-    const thumb = change.svg ? thumbOf(change.svg) : undefined
+    const thumb = drawn ? thumbOf(drawn) : undefined
     setItems((list) => list.map((i) => (i.key === key && i.gen === gen ? { ...i, ...change, ...(thumb ? { thumb } : {}) } : i)))
     return true
   }
@@ -85,6 +86,7 @@ export function useImageSet({ session, settings, svg, trace, ready, broken, setP
   useSetTraces({ items, itemsRef, skip: () => [currentRef.current, opening.current], land, pick: pickOnCard })
 
   const clear = useCallback(() => {
+    applied.current = null
     setItems([])
     setCurrent(null)
     setNote(null)
@@ -107,7 +109,7 @@ export function useImageSet({ session, settings, svg, trace, ready, broken, setP
       list.map((i) => {
         if (i.key !== key) return i
         const kept = { ...i, settings, edits: session.edits, title: session.saving.title, gen: i.gen + 1 }
-        return thumb ? { ...kept, svg, thumb, trace, state: 'done' as const } : { ...kept, svg: null, trace: null, state: 'waiting' as const }
+        return thumb ? { ...kept, thumb, trace, state: 'done' as const } : { ...kept, trace: null, state: 'waiting' as const }
       }),
     )
   }
@@ -155,6 +157,8 @@ export function useImageSet({ session, settings, svg, trace, ready, broken, setP
     setNote(left)
     if (!fresh.length) return
     if (list.length) return setItems((now) => [...now, ...fresh])
+    // A new set: its images are guessed on the card picked now.
+    applied.current = makeWith.current?.card ?? null
     if (withScreen) {
       const blob = typed(session.saving.fileRef.current!, source.name)
       const mine: SetItem = { ...setItem(new File([blob], source.name, { type: blob.type })), state: 'done', settings }
@@ -197,32 +201,21 @@ export function useImageSet({ session, settings, svg, trace, ready, broken, setP
     else run()
   }
 
-  /** `i` to be traced again with `next` (null: its look guessed again). */
+  /** What the set's changes to many images work on (make/setCards): the images, the one on screen, and the way to change them or ask first. */
+  const many = () => ({ items: itemsRef.current, current: currentRef.current, setItems, setPending })
   /**
-   * The card picked on screen, for every other image (make/setCards cardPlan):
-   * an image with shape or color edits, which a new trace discards, changes
-   * only once you say so; the rest change at once.
+   * The card picked on screen, for every other image, moving them from the
+   * card they were last given (make/setCards cardForAll).
    */
-  const cardForAll = async (from: MakeCard, to: MakeCard, sticker: Edits['sticker']) => {
+  const cardForAll = async (picked: MakeCard, to: MakeCard, sticker: Edits['sticker']) => {
     if (!itemsRef.current.length) return
-    const { cardPlan } = await import('../make/setCards')
-    const { change, edited } = cardPlan(itemsRef.current.filter((i) => i.key !== currentRef.current), from, to, sticker)
-    setItems((list) => list.map((i) => (i.key === currentRef.current || edited.has(i.key) ? i : change(i, false))))
-    if (!edited.size) return
-    const run = () => setItems((list) => list.map((i) => (edited.has(i.key) ? change(i, true) : i)))
-    setPending({ message: `${edited.size === 1 ? 'One other image has' : `${edited.size} other images have`} shape or color edits, which ${to.label}’s settings discard. This can’t be undone.`, confirm: 'Discard them', run })
+    const from = applied.current ?? picked
+    applied.current = to
+    ;(await import('../make/setCards')).cardForAll(many(), from, to, sticker)
   }
 
-  /** The look and settings on screen, for every image of the set: each is traced again, after asking if any have edits to lose. */
-  const lookForAll = () => {
-    const others = itemsRef.current.filter((i) => i.key !== currentRef.current)
-    const edited = others.filter((i) => i.edits && hasShapeEdits(i.edits)).length
-    const look = { ...settings, merge: {} }
-    const run = () =>
-      setItems((list) => list.map((i) => (i.key === currentRef.current ? i : { ...retrace(i, look), edits: i.edits && { ...i.edits, doc: null, inks: NO_INKS } })))
-    if (edited) setPending({ message: `${edited === 1 ? 'One image has' : `${edited} images have`} shape or color edits, which a new look discards. This can’t be undone.`, confirm: 'Use it for all', run })
-    else run()
-  }
+  /** The look and settings on screen, for every image of the set (make/setCards lookForAll). */
+  const lookForAll = async () => (await import('../make/setCards')).lookForAll(many(), settings)
 
   const others = items.filter((i) => i.key !== current)
   const waiting = others.filter((i) => i.state === 'waiting' || i.state === 'tracing').length + (ready || broken ? 0 : 1)

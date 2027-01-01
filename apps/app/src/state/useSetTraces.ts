@@ -19,7 +19,7 @@ type Args = {
   /** The images not to trace: the one on screen, and the one being opened. */
   skip: () => (string | null)[]
   /** Lay a result into its image if its `gen` still matches; false when it didn't land. */
-  land: (key: string, gen: number, change: Partial<SetItem>) => boolean
+  land: (key: string, gen: number, change: Partial<SetItem> & { svg?: string }) => boolean
   pick: (source: Source) => Settings
 }
 

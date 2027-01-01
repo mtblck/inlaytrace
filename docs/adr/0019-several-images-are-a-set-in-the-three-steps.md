@@ -6,7 +6,7 @@ public: false
 
 - **Status:** Accepted
 - **Date:** 2026-12-31
-- **PR:** [#532](https://github.com/mtblck/inlaytrace/pull/532)
+- **PR:** [#532](https://github.com/mtblck/inlaytrace/pull/532), [#533](https://github.com/mtblck/inlaytrace/pull/533)
 
 ## Context
 
@@ -30,7 +30,7 @@ worker fewer than a batch would take (`state/useSetTraces.ts`,
 and SVG in its item and opens the other with its own (`inSet`, so the step
 and the view stay). Opening an image from outside the set asks first, and a
 pasted image joins it. Look has **Use this look for all**; the strip has **Add
-images**, **×** per image and **Download N SVGs (.zip)**. The dialog is gone.
+images**, **×** per image and **Download**, which zips a file per image. The dialog is gone.
 
 The Make card is the set's (`make/setCards.ts`): it stays picked as you move
 between images, picking one lays its settings on every image (traced again

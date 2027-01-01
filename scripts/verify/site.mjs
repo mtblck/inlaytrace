@@ -124,6 +124,7 @@ import { url } from './args.mjs'
   await items.nth(0).hover()
   await items.nth(0).getByRole('button', { name: /^Take .* out of the set$/ }).click()
   await strip.waitFor({ state: 'detached' })
+  await traced(bt)
   check((await bt.getByText(/Traced in [\d,]+ ms$/).count()) > 0, 'one image left ends the set, with that image still on screen')
   await bt.close()
 }

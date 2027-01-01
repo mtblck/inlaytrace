@@ -8,6 +8,7 @@ import { NO_INKS } from '../lib/doc'
 import { hasShapeEdits, type Edits } from '../lib/edits'
 import { retrace, type SetItem } from '../lib/imageSet'
 import { withCard, type MakeCard, type MakeCardId } from './cards'
+import type { Pending } from '../state/useOpening'
 
 /** What a set's Download zips with each card, one per image (lib/setFiles.ts), for "Download 4 cut files (.zip)". */
 const SET_FILES: Record<MakeCardId, [string, string]> = {
@@ -58,4 +59,30 @@ export function cardPlan(others: SetItem[], from: MakeCard, to: MakeCard, sticke
   }
   const edited = new Set(others.filter((i) => i.edits && hasShapeEdits(i.edits) && change(i, false).gen !== i.gen).map((i) => i.key))
   return { change, edited }
+}
+
+/** A set's images, the one on screen, and the way to change them or ask first (state/useImageSet). */
+export type Many = { items: SetItem[]; current: string | null; setItems: (f: (list: SetItem[]) => SetItem[]) => void; setPending: (p: Pending | null) => void }
+
+/**
+ * `to` for every image but the one on screen: an image with shape or color
+ * edits, which a new trace discards, changes only once you say so; the rest
+ * change at once.
+ */
+export function cardForAll({ items, current, setItems, setPending }: Many, from: MakeCard, to: MakeCard, sticker: Edits['sticker']) {
+  const { change, edited } = cardPlan(items.filter((i) => i.key !== current), from, to, sticker)
+  setItems((list) => list.map((i) => (i.key === current || edited.has(i.key) ? i : change(i, false))))
+  if (!edited.size) return
+  const run = () => setItems((list) => list.map((i) => (edited.has(i.key) ? change(i, true) : i)))
+  const them = edited.size === 1 ? 'it' : 'them'
+  setPending({ message: `${edited.size === 1 ? 'One other image has' : `${edited.size} other images have`} shape or color edits. ${to.label} traces ${them} again with its settings, which discards those edits; Keep editing leaves ${them} as ${edited.size === 1 ? 'it is' : 'they are'}. This can’t be undone.`, confirm: 'Discard and trace again', run })
+}
+
+/** The look and settings on screen for every other image: each is traced again, after asking if any have edits to lose. */
+export function lookForAll({ items, current, setItems, setPending }: Many, settings: Settings) {
+  const edited = items.filter((i) => i.key !== current && i.edits && hasShapeEdits(i.edits)).length
+  const look = { ...settings, merge: {} }
+  const run = () => setItems((list) => list.map((i) => (i.key === current ? i : { ...retrace(i, look), edits: i.edits && { ...i.edits, doc: null, inks: NO_INKS } })))
+  if (edited) setPending({ message: `${edited === 1 ? 'One image has' : `${edited} images have`} shape or color edits, which a new look discards. This can’t be undone.`, confirm: 'Use it for all', run })
+  else run()
 }

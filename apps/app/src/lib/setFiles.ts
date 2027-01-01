@@ -5,7 +5,7 @@
  * the image itself. A file that makes a zip of its own (layers) is a folder
  * in the set's zip. Loads when the set's Download is clicked.
  */
-import { unzipSync, zipSync } from 'fflate'
+import { unzipSync, zipSync, type Zippable } from 'fflate'
 import { buildSvg, docFromTrace, docOf, NO_INKS, visiblePaths, type Doc, type Edits } from './doc'
 import { parseTrace, type Trace } from './svg'
 import { loadSource } from './image'
@@ -14,7 +14,7 @@ import { offThread } from './exportsClient'
 import { sideOf, stickerOptions, withoutBackground, type StickerSettings } from './sticker'
 import type { ExportSize } from './exportSize'
 import { TraceClient } from '../engine/client'
-import type { MakeCardId } from '../make/cards'
+import { fromPhoto, type MakeCardId } from '../make/cards'
 import { tracesTiled, type EngraveOptions, type PrintOptions, type ShadeOptions, type StencilOptions, type WrapOptions } from '../make/options'
 import type { Settings } from '../engine/presets'
 
@@ -34,10 +34,8 @@ export type SetOptions = {
   kerf: number
 }
 
-/** The cards that work from the image, not the trace: every image of the set has a file, traced or not. */
-export const fromImage = (card: MakeCardId) => card === 'engrave' || card === 'shading'
-
-const baseName = (name: string, i: number) => name.replace(/\.[^.]+$/, '') || `image-${i + 1}`
+/** A file's name without its extension, safe as a name in a zip: no folders (a title can have a / in it), nothing hidden. */
+export const baseName = (name: string, i: number) => name.replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/^[.\s-]+/, '') || `image-${i + 1}`
 
 /** An image's drawing as the card needs it: its trace with its edits, at the export size, with its sticker worked out when the card is Sticker. */
 async function drawingOf(im: SetImage, o: SetOptions, client: () => TraceClient): Promise<Drawing> {
@@ -49,13 +47,15 @@ async function drawingOf(im: SetImage, o: SetOptions, client: () => TraceClient)
   const background = im.edits?.background ?? null
   const size: ExportSize = o.exportSize ? { ...o.exportSize, height: (o.exportSize.width * doc.height) / doc.width } : { width: doc.width, height: doc.height, unit: 'px' }
   let sticker = null
-  if (o.card === 'sticker' && o.sticker) {
+  // Each image's own sticker, as tuned on it; the one on screen for an image never opened.
+  const own = im.edits?.sticker ?? o.sticker
+  if (o.card === 'sticker' && own) {
     const art = withoutBackground(visiblePaths(doc, inks), doc.width, doc.height)
     const side = sideOf(art)
     if (side > 0) {
-      const res = await client().sticker(doc.width, doc.height, art, { ...stickerOptions(o.sticker, side, doc.width, size), background: false })
+      const res = await client().sticker(doc.width, doc.height, art, { ...stickerOptions(own, side, doc.width, size), background: false })
       if (res?.type === 'error') throw new Error(res.message)
-      if (res?.type === 'sticker') sticker = { backing: res.backing, fill: res.fill, cut: res.cut, box: res.box, cutColor: o.sticker.cutColor, cutContour: o.sticker.cutContour }
+      if (res?.type === 'sticker') sticker = { backing: res.backing, fill: res.fill, cut: res.cut, box: res.box, cutColor: own.cutColor, cutContour: own.cutContour }
     }
   }
   return { name: im.name, doc, edits: { inks, background }, sticker, size, svg: buildSvg(doc, inks, undefined, background, sticker), optimized: null }
@@ -63,7 +63,7 @@ async function drawingOf(im: SetImage, o: SetOptions, client: () => TraceClient)
 
 /** The card's file for one image. */
 async function fileOf(im: SetImage, o: SetOptions, client: () => TraceClient): Promise<ExportedFile> {
-  if (fromImage(o.card)) {
+  if (fromPhoto(o.card)) {
     const source = await loadSource(im.file, im.file.name)
     try {
       if (o.card === 'engrave') return await (await import('../make/engrave')).engraveFile(source.bitmap, o.engrave, im.name)
@@ -129,7 +129,8 @@ export async function setZip(images: SetImage[], o: SetOptions): Promise<{ zip: 
   const held: { worker?: TraceClient } = {}
   // Only the Sticker card needs the worker, for each image's backing.
   const client = () => (held.worker ??= new TraceClient())
-  const out: Record<string, Uint8Array> = {}
+  // Files already compressed (PNG, 3MF) are stored as they are, not deflated again.
+  const out: Zippable = {}
   const used = new Set<string>()
   const failed: { name: string; message: string }[] = []
   let count = 0
@@ -143,7 +144,7 @@ export async function setZip(images: SetImage[], o: SetOptions): Promise<{ zip: 
           // A zip of its own (layers) is a folder, named after the image.
           const folder = unique(one.name, used)
           for (const [n, b] of Object.entries(unzipSync(bytes))) out[`${folder}/${n}`] = b
-        } else out[unique(f.name, used)] = bytes
+        } else out[unique(f.name, used)] = /\.(png|3mf)$/.test(f.name) ? [bytes, { level: 0 }] : bytes
         count++
       } catch (e) {
         failed.push({ name: one.name, message: e instanceof Error ? e.message : String(e) })
@@ -155,16 +156,22 @@ export async function setZip(images: SetImage[], o: SetOptions): Promise<{ zip: 
   return { zip: zipSync(out, { level: 6 }), count, failed }
 }
 
-
 /**
  * The set's Download: the card's file for each image that has one to make
  * (a trace, or for Engrave and Plotter shading the image itself), zipped, and
  * a line naming any that couldn't be made.
  */
 export async function zipSet(items: (Pick<SetImage, 'file' | 'settings' | 'edits' | 'drawing'> & { title: string | null; trace?: Trace | string | null })[], o: SetOptions) {
-  const images = items.filter((i) => fromImage(o.card) || i.drawing || i.trace).map((i) => ({ name: i.title ?? i.file.name, file: i.file, settings: i.settings, edits: i.edits, trace: i.trace ?? null, drawing: i.drawing }))
+  const images = items.filter((i) => fromPhoto(o.card) || i.drawing || i.trace).map((i) => ({ name: i.title ?? i.file.name, file: i.file, settings: i.settings, edits: i.edits, trace: i.trace ?? null, drawing: i.drawing }))
   const { zip, count, failed } = await setZip(images, o)
-  const note = failed.length ? `${failed.length === 1 ? 'One file' : `${failed.length} files`} couldn’t be made: ${failed.map((l) => `${l.name} (${l.message})`).join('; ')}` : null
-  const file = count ? { blob: new Blob([zip as BlobPart], { type: 'application/zip' }), name: `inlay-${count}-${o.card === 'print' ? 'images' : o.card}.zip` } : null
-  return { file, note }
+  return { file: count ? { blob: new Blob([zip as BlobPart], { type: 'application/zip' }), name: `inlay-${count}-${o.card === 'print' ? 'images' : o.card}.zip` } : null, note: failedNote(failed) }
+}
+
+/** What couldn't be made, once per reason, with a few of the images each: "2 files couldn’t be made: Nothing to draw… (a, b)". */
+export function failedNote(failed: { name: string; message: string }[]): string | null {
+  if (!failed.length) return null
+  const by = new Map<string, string[]>()
+  for (const f of failed) by.set(f.message, [...(by.get(f.message) ?? []), f.name])
+  const why = [...by].map(([message, names]) => `${message} (${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''})`)
+  return `${failed.length === 1 ? 'One file' : `${failed.length} files`} couldn’t be made: ${why.join('; ')}`
 }

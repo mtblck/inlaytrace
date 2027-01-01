@@ -41,6 +41,7 @@ import { useOpening } from './useOpening'
 import { useImageSet } from './useImageSet'
 import { THIN_CARDS, useThinParts } from './useThinParts'
 import { tracesTiled } from '../make/options'
+import { withCard } from '../make/cards'
 import { usePanels } from './usePanels'
 import { useTraceSettings } from './useTraceSettings'
 import { useStatus } from './useStatus'
@@ -119,7 +120,8 @@ export function useWorkspace() {
         const plain = kept.autoSmooth && kept.autoGradients ? kept : { ...kept, autoSmooth: true, autoGradients: true }
         const fresh = Object.keys(plain.merge).length ? { ...plain, merge: {} } : plain
         const opening = guess ? openingSettings(fresh, guess, kindOf(next)) : fresh
-        return guess && guided ? arrivalSettings(opening, guess, next, useCase) : opening
+        const mine = guess && guided ? arrivalSettings(opening, guess, next, useCase) : opening
+        return inSet && imageSet.makeWith.current ? withCard(mine, imageSet.makeWith.current.card) : mine // a set's image takes the set's card (ADR 0019)
       })
     }
     // An SVG sized in inches or mm exports at that size, as it was.

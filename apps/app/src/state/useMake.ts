@@ -34,7 +34,7 @@ type Args = {
  * changed it since. `job`: the image opened set up for its job (lib/guide arrivalSettings), so leaving
  * the job's card puts back the look's own values for what the job set.
  */
-type Before = { preset?: PresetId; set: Partial<Settings>; was: Partial<Settings>; job?: boolean }
+type Before = { preset?: PresetId; set: Partial<Settings>; was: Partial<Settings>; job?: boolean; image?: string | null }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -81,8 +81,9 @@ export function useMake({ settings, stickerSettings, useCase, guided, name, imag
       onCard?.(card, to, to.sticker ? (lastSticker.current ?? to.sticker) : null)
     }
     if (!traced) return done()
-    // Put back what the last card set, where it still holds what that card set.
-    const b: Before = before.current.job && useCase ? { set: useCase.settings(settings.preset), was: settingsFor(settings.preset) } : before.current
+    // Put back what the last card set, where it still holds what that card set. Another image of a set, which took the card
+    // with the set (make/setCards), has the card's settings over its look's own, as the set's other images are moved back.
+    const b: Before = before.current.job && useCase ? { set: useCase.settings(settings.preset), was: settingsFor(settings.preset) } : inSet && before.current.image !== image ? { set: card.settings?.(settings.preset) ?? {}, was: settingsFor(settings.preset) } : before.current
     const back: Partial<Settings> = {}
     for (const k of Object.keys(b.set) as (keyof Settings)[]) if (same(settings[k], b.set[k])) Object.assign(back, { [k]: b.was[k] })
     const from = b.preset && settings.preset === card.look ? b.preset : settings.preset
@@ -90,7 +91,7 @@ export function useMake({ settings, stickerSettings, useCase, guided, name, imag
     const base = { ...settings, ...back }
     const extra = to.settings?.(look) ?? {}
     const after = () => {
-      before.current = { preset: to.look && to.look !== from ? from : undefined, set: extra, was: Object.fromEntries(Object.keys(extra).map((k) => [k, base[k as keyof Settings]])) }
+      before.current = { preset: to.look && to.look !== from ? from : undefined, set: extra, was: Object.fromEntries(Object.keys(extra).map((k) => [k, base[k as keyof Settings]])), image }
       done()
     }
     if (look !== settings.preset) pickLook(look, { ...back, ...extra }, after)

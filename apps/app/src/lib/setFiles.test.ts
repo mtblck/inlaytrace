@@ -3,11 +3,18 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { optimize } from 'svgo/browser'
 import { SVGO } from '../engine/svgo'
 import { setOptimizer } from './save'
-import { fromImage, setZip, type SetImage, type SetOptions } from './setFiles'
+import { baseName, failedNote, setZip, zipSet, type SetImage, type SetOptions } from './setFiles'
 import { CUT_DEFAULTS, ENGRAVE_DEFAULTS, PRINT_DEFAULTS, SHADE_DEFAULTS, STENCIL_DEFAULTS, WRAP_DEFAULTS } from '../make/options'
 import { NO_INKS } from './doc'
+import { USES } from './uses'
 
-// The export worker's files, made here.
+const STICKER = USES.find((u) => u.id === 'sticker')!.sticker!
+
+// The export worker's files, made here; Engrave's PNG and the sticker worker stand in.
+vi.mock('../make/engrave', () => ({ engraveFile: async (_b: unknown, _o: unknown, name: string) => ({ blob: new Blob(['png']), name: `${name}-engrave.png` }) }))
+vi.mock('./image', () => ({ loadSource: async () => ({ bitmap: { close() {} }, url: 'blob:x' }) }))
+const sticker = vi.fn()
+vi.mock('../engine/client', () => ({ TraceClient: class { sticker = sticker; dispose() {} } }))
 vi.mock('./exportsClient', async () => ({ offThread: async () => await import('./exports') }))
 beforeAll(() => setOptimizer(async (svg) => optimize(svg, SVGO).data))
 
@@ -52,9 +59,39 @@ describe('a set’s Download', () => {
     expect(Object.keys(got)).toEqual(['shown.svg'])
   })
 
-  it('Engrave and Plotter shading work from the images, not their traces', () => {
-    expect(fromImage('engrave')).toBe(true)
-    expect(fromImage('shading')).toBe(true)
-    expect(fromImage('laser')).toBe(false)
+  it('names a file without folders or hidden names, and an unnamed one by its place', () => {
+    expect(baseName('.png', 4)).toBe('image-5')
+    expect(baseName('../logo/v2.png', 0)).toBe('logo-v2')
+    expect(baseName('Bird: blue?.jpg', 0)).toBe('Bird- blue-')
+  })
+
+  it('makes Engrave’s file from each image itself, untraced ones too', async () => {
+    const got = await setZip([image('photo.jpg', null), image('other.jpg', null)], options('engrave'))
+    expect(got.count).toBe(2)
+    expect(Object.keys(files(got.zip))).toEqual(['photo-engrave.png', 'other-engrave.png'])
+  })
+
+  it('gives each sticker its own image’s sticker options, the one on screen for an image never opened', async () => {
+    const seen: string[] = []
+    sticker.mockImplementation(async (_w: number, _h: number, _art: unknown, o: unknown) => (seen.push(JSON.stringify(o)), { type: 'sticker', backing: 'M0 0H40V20H0Z', fill: '#ffffff', cut: 'M0 0H40V20H0Z', box: { x: 0, y: 0, width: 40, height: 20 } }))
+    const base = STICKER
+    const mine = { ...base, margin: base.margin * 2 }
+    const edits = { inks: NO_INKS, doc: null, background: null, sticker: mine }
+    const got = await setZip([image('a.png', square('#ff0000'), { edits }), image('b.png', square('#00ff00'))], options('sticker', { sticker: base }))
+    expect(got.count).toBe(2)
+    expect(seen.length).toBe(2)
+    expect(seen[0]).not.toBe(seen[1])
+  })
+
+  it('zipSet leaves out images with nothing to make, and names the zip for the card', async () => {
+    const got = await zipSet([{ title: 'kept', file: new File(['x'], 'kept.png'), settings: null, edits: null, trace: square('#ff0000') }, { title: null, file: new File(['x'], 'later.png'), settings: null, edits: null, trace: null }], options('laser'))
+    expect(got.file?.name).toBe('inlay-1-laser.zip')
+    expect(got.note).toBeNull()
+  })
+
+  it('says what couldn’t be made once per reason, with a few names', () => {
+    const lost = ['a', 'b', 'c', 'd', 'e'].map((name) => ({ name, message: 'Nothing to draw.' }))
+    expect(failedNote([...lost, { name: 'f', message: 'Too big.' }])).toBe('6 files couldn’t be made: Nothing to draw. (a, b, c and 2 more); Too big. (f)')
+    expect(failedNote([])).toBeNull()
   })
 })
