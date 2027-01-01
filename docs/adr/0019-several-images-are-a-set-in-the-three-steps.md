@@ -42,7 +42,8 @@ they don't wait for traces.
 A trace that may want a look gets a "Check this" mark (`lib/setCheck.ts`): a
 photo in a look made for flat art, far more shapes than its look should make,
 or (found as a cut card's files are made) parts too thin to cut. Marked images
-still go in the zip, and the line at the top of the strip names them, so nothing is
+still go in the zip, and the line at the top of the strip names them (on a phone it
+counts them, and All images names them), so nothing is
 dropped behind your back. Each image has a tick; unticked, it stays in the set
 but out of the zip. **All images** shows the whole set large in the canvas's
 place, marked ones first.

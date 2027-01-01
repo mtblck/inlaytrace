@@ -26,6 +26,7 @@ export function WorkSurface(w: Workspace) {
   // A sample card or the drop zone's button had focus and is gone: the drawing takes it, not the page.
   const stage = useRef<HTMLDivElement>(null)
   const showing = !!(source && trace)
+  const grid = w.imageSet.active && w.imageSet.grid && <SetGrid {...w} />
   useEffect(() => {
     if (showing) rescueFocus(stage.current)
   }, [showing])
@@ -34,7 +35,7 @@ export function WorkSurface(w: Workspace) {
       {source && trace ? (
         <>
           {/* All images takes the canvas's place; the canvas stays as it is underneath, hidden. */}
-          {w.imageSet.active && w.imageSet.grid && <SetGrid {...w} />}
+          {wide && grid}
           <div ref={stage} tabIndex={-1} role="region" aria-label="Drawing" data-stage-region="" className={`min-h-0 flex-1 flex-col outline-none lg:flex-row ${w.imageSet.active && w.imageSet.grid ? 'hidden' : 'flex'}`}>
             {/* Docked down the left edge in every mode, so the canvas keeps its place when the mode changes. */}
             {wide && <ModeRail {...w} />}
@@ -72,6 +73,8 @@ export function WorkSurface(w: Workspace) {
       ) : (
         <Empty editFirst={editEntry} error={session.error ?? (status.kind === 'error' ? status.message : null)} onChoose={() => fileInput.current?.click()} onSample={openSample} />
       )}
+      {/* A phone's covers the screen, so it stays open while the next image traces after the one on screen is taken out. */}
+      {!wide && grid}
       {dragOver && <div className="pointer-events-none absolute inset-3 grid place-items-center rounded-lg border-2 border-dashed border-accent bg-paper/80 text-[15px] font-medium text-accent">Drop to trace</div>}
     </div>
   )

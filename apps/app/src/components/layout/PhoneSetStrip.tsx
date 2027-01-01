@@ -11,10 +11,12 @@ import type { Workspace } from '../../state/useWorkspace'
 import { rowLabel, setSaid, useSetRows } from './setRows'
 
 export function PhoneSetStrip(w: Workspace) {
-  const { items, show, note, setNote, setGrid } = w.imageSet
+  const { items, show, note, setNote, setGrid, failed } = w.imageSet
   const set = useSetRows(w)
   const { rows, checks } = set
-  const { at, said } = setSaid(w, set)
+  const { at, said, none } = setSaid(w, set)
+  /** What wants a look, in a line: the names are in All images. */
+  const line = none ? 'Every image is left out: tick one in All to put it in the download.' : [failed > 0 && `${failed} couldn’t be traced`, checks.length > 0 && `${checks.length} to check (marked with a dot)`].filter(Boolean).join(', ')
   useEffect(() => () => rescueFocus(stageRegion()), [])
   return (
     <div className="shrink-0 border-t border-rule bg-paper" data-set-strip="" data-set-phone="">
@@ -24,10 +26,15 @@ export function PhoneSetStrip(w: Workspace) {
       {note && (
         <div className="flex items-start gap-2 px-3 pt-1.5 text-[12.5px] text-ink" data-set-note="">
           <span className="min-w-0 flex-1">{note}</span>
-          <button className="shrink-0 underline" onClick={() => setNote(null)}>
+          <button type="button" className="shrink-0 underline" onClick={() => setNote(null)}>
             Dismiss
           </button>
         </div>
+      )}
+      {line && !note && (
+        <p className="px-3 pt-1.5 text-[12.5px] text-ink" data-set-line="">
+          {line}
+        </p>
       )}
       <div className="flex items-center gap-2 px-3 py-1.5">
         <ul aria-label="Images in this set" className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-1">
@@ -44,11 +51,11 @@ export function PhoneSetStrip(w: Workspace) {
                   <img src={r.thumb} alt="" decoding="async" className={`max-h-full max-w-full rounded-[5px] object-contain ${r.ticked ? '' : 'opacity-45'}`} draggable={false} />
                 ) : (
                   // On white in both themes, so a fixed dark gray.
-                  <span aria-hidden="true" className="text-[15px] text-[#5b6a63]">
+                  <span aria-hidden="true" className={`text-[15px] text-[#5b6a63] ${r.ticked ? '' : 'opacity-45'}`}>
                     {r.state === 'failed' ? '!' : '…'}
                   </span>
                 )}
-                {r.check && <span aria-hidden="true" className="absolute -top-1 -right-1 size-3 rounded-full border-2 border-paper bg-mark" />}
+                {r.check && <span aria-hidden="true" className="absolute -top-1 -right-1 size-3 rounded-full border-2 border-mark-ink bg-mark" />}
               </button>
             </li>
           ))}

@@ -157,6 +157,7 @@ import { url } from './args.mjs'
   await ps.locator('input[type=file]').first().setInputFiles([
     { name: 'emblem.png', mimeType: 'image/png', buffer: Buffer.from(await fixturePng(ps, 'emblem.svg'), 'base64') },
     { name: 'pinwheel.png', mimeType: 'image/png', buffer: Buffer.from(await fixturePng(ps, 'pinwheel.svg'), 'base64') },
+    { name: 'third.png', mimeType: 'image/png', buffer: Buffer.from(await fixturePng(ps, 'emblem.svg'), 'base64') },
   ])
   await traced(ps)
   const strip = ps.locator('[data-set-strip][data-set-phone]')
@@ -164,7 +165,7 @@ import { url } from './args.mjs'
   await strip.locator('[data-set-item="done"]').waitFor({ timeout: 60_000 })
   const stage = await ps.locator('[data-stage-region]').boundingBox()
   check(!!stage && stage.height >= 150 && (await strip.locator('[data-set-tick], [data-set-download]').count()) === 0, 'on a phone the strip is one row of pictures, and the canvas keeps its room')
-  await strip.locator('[data-set-item="done"] button').tap()
+  await strip.locator('[data-set-item="done"] button').first().tap()
   const second = strip.locator('li:nth-child(2)[data-set-item="current"]')
   await second.waitFor({ timeout: 30_000 }).catch(() => {})
   await traced(ps)
@@ -174,8 +175,19 @@ import { url } from './args.mjs'
   await grid.waitFor()
   const box = await grid.boundingBox()
   check(!!box && box.width === 390 && box.height === 844, 'All images covers the whole screen on a phone')
+  check((await grid.getAttribute('role')) === 'dialog' && (await ps.locator('#root').evaluate((r) => r.inert)), 'and it is a modal: the page under it can\'t be reached')
   await grid.locator('[data-set-tick]').first().uncheck()
-  check((await grid.locator('[data-set-download]').innerText()) === 'Download 1 SVG (.zip)', 'its ticks and Download all are there, for the one ticked')
+  check((await grid.locator('[data-set-download]').innerText()) === 'Download 2 SVGs (.zip)', 'its ticks and Download all are there, for the ones ticked')
+  // Taking out the image on screen: the next one traces onto the canvas, and All images stays open.
+  await grid.locator('[data-set-tile]').filter({ hasText: 'On screen' }).locator('[data-set-remove]').tap()
+  await ps.waitForTimeout(300)
+  check((await grid.isVisible()) && (await grid.locator('[data-set-tile]').count()) === 2, 'taking out the image on screen there keeps All images open')
+  await traced(ps)
+  await grid.locator('[data-set-grid-close]').tap()
+  await grid.waitFor({ state: 'detached' })
+  check(!(await ps.locator('#root').evaluate((r) => r.inert)) && (await ps.evaluate(() => document.activeElement?.hasAttribute('data-set-grid-toggle'))), 'Done closes it, focus back on All')
+  await strip.locator('[data-set-grid-toggle]').tap()
+  await grid.waitFor()
   await grid.locator('[data-set-remove]').first().tap()
   await grid.waitFor({ state: 'detached' })
   await strip.waitFor({ state: 'detached' })

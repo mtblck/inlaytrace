@@ -69,7 +69,8 @@ export function useKeyboard(w: Workspace) {
     if (typing || shortcutsOpen) return
     // All images hides the canvas: nothing may edit it unseen, and Escape closes it wherever focus is.
     if (w.imageSet.grid) {
-      if (e.key === 'Escape') w.imageSet.setGrid(false)
+      // Not an Escape that closes a dialog over it (Export).
+      if (e.key === 'Escape' && !el?.closest('dialog[open]')) w.imageSet.setGrid(false)
       return
     }
     if (picking && e.key === 'Escape') {

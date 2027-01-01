@@ -7,6 +7,7 @@
  * Loads with the strip.
  */
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { rescueFocus, stageRegion, useRowFocusRescue } from '../../lib/focus'
 import type { Workspace } from '../../state/useWorkspace'
 import { rowLabel, useSetRows } from './setRows'
@@ -29,16 +30,23 @@ export function SetGrid(w: Workspace) {
   const region = useRef<HTMLDivElement>(null)
   useEffect(() => {
     region.current?.focus({ preventScroll: true })
-    // Closed with focus inside it: the drawing takes it back.
-    return () => rescueFocus(stageRegion())
-  }, [])
+    // A phone's is a modal over the whole page: the rest can't be reached while it's open.
+    const app = phone ? document.getElementById('root') : null
+    if (app) app.inert = true
+    return () => {
+      if (app) app.inert = false
+      // Closed with focus inside it: a phone's All button takes it back, else the drawing.
+      rescueFocus((phone && document.querySelector<HTMLElement>('[data-set-grid-toggle]')) || stageRegion())
+    }
+  }, [phone])
   const left = rows.filter((r) => !r.ticked).length
   const traced = waiting ? `${waiting} still tracing` : `${zipped} in the download`
-  return (
+  const none = !waiting && !zipped && left === items.length
+  const view = (
     <div
       ref={region}
       tabIndex={-1}
-      role="region"
+      role={phone ? 'dialog' : 'region'}
       aria-label="All images in this set"
       aria-modal={phone || undefined}
       className={`flex min-h-0 flex-col bg-paper-sunk outline-none ${phone ? 'fixed inset-0 z-50' : 'flex-1'}`}
@@ -49,7 +57,7 @@ export function SetGrid(w: Workspace) {
         <span className={phone ? 'order-last w-full' : ''}>
           {traced}
           {left ? `, ${left} left out` : ''}
-          {checks.length ? `, ${checks.length} to check` : ''}. {phone ? 'Tap' : 'Click'} one to open it.
+          {checks.length ? `, ${checks.length} to check` : ''}. {none ? 'Every image is left out: tick one to put it in the download.' : `${phone ? 'Tap' : 'Click'} one to open it.`}
         </span>
         {phone && (
           <button type="button" className="btn ml-auto" onClick={() => setGrid(false)} data-set-grid-close="">
@@ -102,4 +110,6 @@ export function SetGrid(w: Workspace) {
       )}
     </div>
   )
+  // A phone's goes on the page itself, outside the app it makes inert.
+  return phone ? createPortal(view, document.body) : view
 }
