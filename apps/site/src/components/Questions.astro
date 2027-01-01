@@ -1,0 +1,25 @@
+---
+/**
+ * "Questions" on the home and use-case pages: a paper sheet of rows that open
+ * and close (<details>, so they work without script and find-in-page opens
+ * them). The page passes the same list it gives its FAQPage data.
+ */
+interface Props {
+  faq: { q: string; a: string }[]
+}
+const { faq } = Astro.props
+---
+
+<section class="faq paper" aria-labelledby="faq-title">
+  <h2 id="faq-title">Questions</h2>
+  <div class="rows">
+    {
+      faq.map((f) => (
+        <details>
+          <summary>{f.q}</summary>
+          <p>{f.a}</p>
+        </details>
+      ))
+    }
+  </div>
+</section>

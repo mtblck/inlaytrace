@@ -9,6 +9,7 @@
  */
 import Page from './Page.astro'
 import Machines from '../components/Machines.astro'
+import Questions from '../components/Questions.astro'
 import Private from '../components/Private.astro'
 import { USE_MENU, type UsePage as Use } from '../data/uses'
 import { ARTICLE_LIST } from '../data/articles'
@@ -62,19 +63,7 @@ const schema = [
 
   <Private />
 
-  <section class="faq" aria-labelledby="faq-title">
-    <h2 id="faq-title">Questions</h2>
-    <dl>
-      {
-        faq.map((f) => (
-          <>
-            <dt>{f.q}</dt>
-            <dd>{f.a}</dd>
-          </>
-        ))
-      }
-    </dl>
-  </section>
+  <Questions faq={faq} />
 
   <Machines skip={machine} heading="Other jobs Inlay does." />
 

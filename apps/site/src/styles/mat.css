@@ -572,20 +572,6 @@
   margin: 0;
   color: var(--text-soft);
 }
-.faq dl {
-  margin: 24px 0 0;
-  max-width: 50em;
-}
-.faq dt {
-  padding-top: 18px;
-  border-top: 1.5px solid var(--line);
-  font-weight: 700;
-  font-size: 1.1rem;
-}
-.faq dd {
-  margin: 6px 0 18px;
-  color: var(--text-soft);
-}
 .related {
   padding-block: 0 96px;
 }

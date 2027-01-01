@@ -31,7 +31,7 @@ const LONGER = {
   'apps/site/src/styles/landing.css': 719,
   'apps/site/src/styles/mat-details.css': 418,
   'apps/site/src/styles/mat-privacy.css': 438,
-  'apps/site/src/styles/mat.css': 725,
+  'apps/site/src/styles/mat.css': 711,
   'packages/inlay/bin/jpeg.mjs': 480,
   'packages/inlay/src/assembly.ts': 506,
   'packages/inlay/src/deblur.ts': 1907,

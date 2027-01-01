@@ -1,0 +1,119 @@
+/*
+ * Paper sheets on the mat: the home page's reading sections (and Questions on
+ * the use-case pages) sit on a paper card with ink text, so words never sit on
+ * the grid and no rule can land on a grid line. The mat shows around them.
+ */
+.mat-page .paper {
+  --text: var(--ink);
+  --text-soft: #3a4842;
+  --line: #d3d9d5;
+  --link: #1d5a45;
+  --focus: var(--ink);
+  margin-bottom: 72px;
+  padding: 44px 48px;
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 18px 36px rgb(0 0 0 / 0.22);
+}
+.mat-page .paper a:not(.button) {
+  color: var(--link);
+}
+/* Inside a sheet, a band's own bottom padding would only pad the card. */
+.mat-page .paper.band,
+.mat-page .paper .band:last-child {
+  padding-bottom: 44px;
+}
+.mat-page .dev.paper {
+  padding-top: 36px;
+  border-top: 0;
+}
+.mat-page .dev.paper .band {
+  padding-bottom: 56px;
+}
+.mat-page .dev.paper .band:last-child {
+  padding-bottom: 0;
+}
+/* The code stays a dark slab on the paper. */
+.mat-page .paper :is(pre, .install) {
+  border-color: var(--sunk);
+  color: #e6ece8;
+}
+.mat-page .paper .install .copy {
+  color: var(--mark);
+}
+/* File chips are paper too: on a sheet they take the sunk tone so they still read as cards. */
+.mat-page .paper .chips li {
+  background: var(--paper-sunk);
+}
+.mat-page .paper pre {
+  font-size: 0.86rem;
+}
+.mat-page .paper .stats div,
+.mat-page .promise.paper div {
+  border-top-color: var(--ink);
+}
+
+/* ---- Questions: rows that open and close ---------------------------------------- */
+.faq .rows {
+  margin-top: 20px;
+  max-width: 52em;
+  border-top: 1.5px solid var(--line);
+}
+.faq details {
+  border-bottom: 1.5px solid var(--line);
+}
+.faq summary {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  padding: 14px 0;
+  font-weight: 700;
+  font-size: 1.1rem;
+  cursor: pointer;
+  list-style: none;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+/* A plus that turns into a minus. */
+.faq summary::after {
+  content: '';
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background:
+    linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
+  transition: transform 0.2s;
+}
+.faq details[open] summary::after {
+  background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat;
+}
+.faq summary:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+.faq summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.faq details p {
+  margin: 0 0 18px;
+  max-width: 46em;
+  color: var(--text-soft);
+}
+
+@media (max-width: 720px) {
+  .mat-page .paper {
+    margin-bottom: 48px;
+    padding: 28px 20px;
+  }
+  .mat-page .paper.band,
+  .mat-page .paper .band:last-child {
+    padding-bottom: 28px;
+  }
+}

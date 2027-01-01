@@ -12,6 +12,7 @@ import Page from '../layouts/Page.astro'
 import Sticker from '../components/Sticker.astro'
 import Seam from '../components/Seam.astro'
 import Machines from '../components/Machines.astro'
+import Questions from '../components/Questions.astro'
 import Art from '../components/Art.astro'
 import Private from '../components/Private.astro'
 import Made from '../components/Made.astro'
@@ -89,7 +90,7 @@ const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
 
   <Private trace />
 
-  <section class="band" aria-labelledby="fix-title">
+  <section class="band paper" aria-labelledby="fix-title">
     <figure class="pair">
       <div><img src={art.softJpeg} alt="A blurry JPEG of a fox logo" width="480" height="480" /><span class="tag">Your photo</span></div>
       <div><Art name="softDeblurred" label="Inlay's trace of it with Remove blur: crisp flat shapes" /><span class="tag">The SVG</span></div>
@@ -109,7 +110,7 @@ const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
     </div>
   </section>
 
-  <section class="files-section" aria-labelledby="files-title">
+  <section class="files-section paper" aria-labelledby="files-title">
     <h2 id="files-title">Every file your software opens.</h2>
     <ul class="chips">
       <li><strong>SVG</strong><span>Design Space, Inkscape, Illustrator</span></li>
@@ -128,20 +129,8 @@ const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
       </table>
     </div>
   </section>
-  <section class="faq" aria-labelledby="faq-title">
-    <h2 id="faq-title">Questions</h2>
-    <dl>
-      {
-        faq.map((f) => (
-          <>
-            <dt>{f.q}</dt>
-            <dd>{f.a}</dd>
-          </>
-        ))
-      }
-    </dl>
-  </section>
-  <div class="dev">
+  <Questions faq={faq} />
+  <div class="dev paper">
     <p class="kicker">Under the hood</p>
     <section class="band" aria-labelledby="checked-title">
       <div>
@@ -198,7 +187,7 @@ toSvg(result) // '<svg …>'`}</code></pre>
 
   </div>
 
-  <section class="promise" aria-label="What you can count on">
+  <section class="promise paper" aria-label="What you can count on">
     <div><strong>Open source</strong><p>MIT licensed, on GitHub and npm. Read exactly what it does with your image.</p></div>
     <div><strong>Free, for real</strong><p>No account, no ads and no watermark. There's a tip jar if it saves you time. <a href="/compare/">See how that compares</a>.</p></div>
     <div><strong>Fixable</strong><p>Recolor, merge colors, drag nodes, mirror a logo, undo. Then download.</p></div>
