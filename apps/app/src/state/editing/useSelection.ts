@@ -132,7 +132,11 @@ export function useSelection({ doc, shown, edits, tool, onEdit }: Input) {
     setSelectedNodes([])
   }, [])
 
+  /** The drawing's shapes a click can't select now: hidden, locked, or in a removed color. */
+  const unpicked = useCallback(() => new Set((docRef.current?.paths ?? []).filter((p) => !selectableRef.current.has(p.id)).map((p) => p.id)), [])
+
   return {
+    unpicked,
     hiddenSet,
     lockedSet,
     drawn,

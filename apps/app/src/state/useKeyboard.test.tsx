@@ -27,7 +27,7 @@ const workspace = (over: Partial<Record<keyof Workspace, unknown>> = {}) => {
     wide: true,
     viewMode: false,
     ...Object.fromEntries(
-      ['startEditing', 'historyStep', 'chooseCleanTool', 'editCleanup', 'applyCrop', 'fixInImage', 'chooseTool', 'chooseViewTool', 'setTool', 'setWorkMode', 'setShortcutsOpen', 'setPicking', 'setRulerPref', 'setCropDraft', 'setBrush', 'setCleanPick', 'setWand', 'setSelectedIds', 'setSelectedNodes', 'groupSelection', 'ungroupSelection', 'arrangeSelection', 'deleteSelection', 'nudge'].map((k) => [k, fn()]),
+      ['startEditing', 'historyStep', 'chooseCleanTool', 'editCleanup', 'applyCrop', 'fixInImage', 'chooseTool', 'chooseViewTool', 'setTool', 'setWorkMode', 'setShortcutsOpen', 'setPicking', 'setRulerPref', 'setCropDraft', 'setBrush', 'setCleanPick', 'setWand', 'setSelectedIds', 'setSelectedNodes', 'groupSelection', 'ungroupSelection', 'arrangeSelection', 'deleteSelection', 'nudge', 'doCommand'].map((k) => [k, fn()]),
     ),
     ...over,
   } as unknown as Workspace
@@ -69,6 +69,24 @@ describe('keyboard shortcuts', () => {
     press('m') // Mirror: this drawing has lines
     press('k') // Fill: a line trace
     expect(vi.mocked(w.chooseTool).mock.calls).toEqual([['nodes']])
+  })
+
+  it('duplicates with ⌘/Ctrl D and flips with Shift H and V, only with shapes selected in Edit mode', () => {
+    const keys = () => {
+      press('d', { metaKey: true })
+      press('H', { shiftKey: true })
+      press('V', { shiftKey: true })
+    }
+    const w = workspace({ selectedIds: ['a'] })
+    mount(w)
+    keys()
+    expect(vi.mocked(w.doCommand).mock.calls).toEqual([[{ kind: 'duplicate' }], [{ kind: 'flip', axis: 'h' }], [{ kind: 'flip', axis: 'v' }]])
+    for (const other of [workspace(), workspace({ selectedIds: ['a'], workMode: 'trace' })]) {
+      mount(other)
+      keys()
+      expect(other.doCommand).not.toHaveBeenCalled()
+      expect(other.chooseTool).not.toHaveBeenCalled()
+    }
   })
 
   it('selects everything with ⌘/Ctrl A, and Escape clears the selection', () => {
