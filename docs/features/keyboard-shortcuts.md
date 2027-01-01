@@ -76,7 +76,7 @@ panel. The choice is kept in this browser.
 | ⌘ drag | Select only the shapes wholly inside |
 | ⇧ drag, ⌥ drag | Add to / remove from the selection |
 | Esc | Put the eyedropper away; deselect nodes, then shapes; then go back to Select |
-| Right-click, Menu key, ⇧F10 | The selection's menu: Combine, Break apart, Tidy, Duplicate, Flip, Group, paint order, Delete. Pointing at (or arrowing to) a command shows its result first |
+| Right-click, Menu key, ⇧F10 | The selection's menu: Combine, Break apart, Tidy, Outline stroke, Duplicate, Flip, Group, paint order, Delete. Pointing at (or arrowing to) a command shows its result first |
 
 ## Editing (Edit mode)
 

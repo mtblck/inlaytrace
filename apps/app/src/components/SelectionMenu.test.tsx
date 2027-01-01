@@ -24,6 +24,10 @@ describe('menuItems', () => {
     expect(flat).toEqual(expect.arrayContaining(['Duplicate', 'Flip horizontal', 'Flip vertical']))
     expect(flat.at(-1)).toBe('Delete')
   })
+  it('offers Outline stroke on a line only', () => {
+    expect(labels([square('a', 0)]).flat()).not.toContain('Outline stroke')
+    expect(labels([square('a', 0, { stroke: 2 })]).flat()).toContain('Outline stroke')
+  })
   it('counts what Delete takes, and offers Group, Ungroup and Break apart when they apply', () => {
     const flat = labels([square('a', 0), square('b', 20)], { breakable: true, grouped: true }).flat()
     expect(flat).toEqual(expect.arrayContaining(['Break apart', 'Group', 'Ungroup', 'Delete 2 shapes']))

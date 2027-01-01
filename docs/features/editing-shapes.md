@@ -181,10 +181,28 @@ holes and separate pieces stay as they were. A tidied shape no longer shares
 its edge with a neighbor exactly, so in a *Tiled* trace a sliver can open
 beside it. One undo step.
 
+## Offset path: a border, or a bigger layer under it
+
+*Offset path* in the Edit panel draws the selection's outline again, moved out
+by the distance you type (in pixels of the trace), or in with a minus:
+
+- **Round corners** rounds the corners it opens out; off, they run to a point
+  (one sharper than about 29° is cut flat). Going in, corners stay corners.
+- **Keep the original** leaves the shapes as they are and adds the offset as a
+  shape of its own, selected: behind them going out, in front of them going in.
+  It starts in the same color, so give it another in *Fill and stroke*. Off, the
+  shapes themselves grow or shrink.
+- **One outline round them all** (two or more shapes) joins them first: a border
+  round a whole word or sticker. Off, each shape gets its own.
+
+Use it for a weeding border round vinyl, a backing a little bigger than the
+layer on it, or a cut line outside a print. Holes shrink as a shape grows, and
+a small one closes. A line's offset is its stroke, that much wider on each side.
+
 ## The right-click menu
 
 Right-click a shape (or press the Menu key or ⇧F10 with shapes selected) for
-the selection's commands: Combine, Break apart, Tidy, Duplicate, Flip
+the selection's commands: Combine, Break apart, Tidy, Outline stroke (on a line), Duplicate, Flip
 horizontal, Flip vertical, Group, Bring to front, Send to back, Edit nodes and
 Delete. A shape that isn't selected is selected
 first. Pointing at a command, or moving to it with the arrow keys, shows its
@@ -214,6 +232,10 @@ With shapes selected (Select tool), *Fill and stroke* sets their own style:
   isn't, one step of blue away, so they don't vanish or turn another color.)
 - **Outline only** draws them as a stroke in their color instead of filling
   them, at the *stroke width* you set; untick it to fill them again.
+- **Outline stroke**, on a line, turns it into a filled shape as wide as its
+  stroke, with round ends and corners. A cutting machine cuts along a line but
+  round a shape, so do this to lines meant to be as thick as they look. Filled,
+  they can be combined, offset and given a gradient like any other shape.
 - **Opacity** makes them see-through, in the SVG and PNG too. PDF, EPS and
   DXF draw them solid.
 

@@ -1,0 +1,118 @@
+/** Outline stroke and Offset path on the real paper.js core, loaded as boolean.test.ts does; areas are measured with paper too. */
+import { beforeAll, describe, expect, it } from 'vitest'
+import type PaperNS from 'paper/dist/paper-core'
+import { outlineStrokes, offsetShapes, type OffsetOptions } from './outline'
+import { scopeFor } from './mirror'
+import { pathBounds } from './transform'
+import { nodeCount, parsePath, serializePath } from './pathdata'
+import { strokeRings } from './strokeOutline'
+import type { Doc, DocPath } from './doc'
+
+let paper: typeof PaperNS
+beforeAll(async () => {
+  const inert: unknown = new Proxy(function () {}, {
+    get: (_t, k) => (k === Symbol.toPrimitive ? () => 1 : k === 'canvas' ? undefined : inert),
+    apply: () => inert,
+  })
+  HTMLCanvasElement.prototype.getContext = (() => inert) as unknown as HTMLCanvasElement['getContext']
+  const m = await import('paper/dist/paper-core')
+  paper = ((m as unknown as { default?: typeof PaperNS }).default ?? m) as typeof PaperNS
+})
+
+const area = (d: string) => Math.abs((new (scopeFor(paper).CompoundPath)({ pathData: d, insert: false }) as unknown as { area: number }).area)
+const square = (x: number, y: number, s: number) => `M${x} ${y}L${x + s} ${y}L${x + s} ${y + s}L${x} ${y + s}Z`
+const K = 0.5522847498
+const circle = (x: number, y: number, r: number) =>
+  `M${x + r} ${y}C${x + r} ${y + K * r} ${x + K * r} ${y + r} ${x} ${y + r}C${x - K * r} ${y + r} ${x - r} ${y + K * r} ${x - r} ${y}C${x - r} ${y - K * r} ${x - K * r} ${y - r} ${x} ${y - r}C${x + K * r} ${y - r} ${x + r} ${y - K * r} ${x + r} ${y}Z`
+const drawing = (...paths: Partial<DocPath>[]): Doc => ({ width: 200, height: 200, paths: paths.map((p, i) => ({ id: 'abcdef'[i], d: '', fill: '#000000', ...p })) })
+const outlined = (d: string, stroke: number) => {
+  const r = outlineStrokes(paper, drawing({ d, stroke }), ['a'])
+  if ('error' in r) throw new Error(r.error)
+  return r.doc.paths[0]
+}
+const off = (doc: Doc, ids: string[], o: Partial<OffsetOptions>) => {
+  const r = offsetShapes(paper, doc, ids, { by: 5, join: 'round', keep: false, together: false, ...o })
+  if ('error' in r) throw new Error(r.error)
+  return r
+}
+
+describe('outline stroke', () => {
+  it('makes a straight line a bar with round ends', () => {
+    const p = outlined('M50 50L150 50', 10)
+    expect(p.stroke).toBeUndefined()
+    expect(area(p.d)).toBeCloseTo(1000 + Math.PI * 25, 0)
+    expect(pathBounds(p.d)).toMatchObject({ x: 45, y: 45 })
+  })
+  it('rounds the outside of a corner and keeps the inside sharp', () => {
+    const p = outlined('M50 150L50 50L150 50', 10)
+    // Two bars sharing a quarter disc, and a square inside the corner counted once.
+    expect(area(p.d)).toBeCloseTo(2000 - 25 + (Math.PI * 25) / 4 + Math.PI * 25, 0)
+    expect(parsePath(p.d)).toHaveLength(1)
+  })
+  it('makes a closed line a ring, and fills it where it closes on itself', () => {
+    const ring = outlined(circle(100, 100, 40), 10)
+    expect(parsePath(ring.d)).toHaveLength(2)
+    expect(area(ring.d) / (Math.PI * (45 ** 2 - 35 ** 2))).toBeCloseTo(1, 2)
+    expect(nodeCount(parsePath(ring.d))).toBeLessThanOrEqual(16)
+    const disc = outlined(circle(100, 100, 4), 10)
+    expect(area(disc.d) / (Math.PI * 81)).toBeCloseTo(1, 2)
+  })
+  it('follows a tight S and a line over itself within a whisker', () => {
+    for (const d of ['M20 100C60 20 80 180 120 100C140 60 160 60 180 100', 'M20 20L150 150L150 20L20 150', 'M50 50C150 50 150 52 50 52', 'M60 60C70 52 70 68 60 60L150 150C158 158 142 158 150 150', 'M100 100C106 100 106 106 100 106C94 106 94 100 100 100']) {
+      const p = outlined(d, 12)
+      const s = scopeFor(paper)
+      const line = new s.CompoundPath({ pathData: d, insert: false })
+      const shape = new s.CompoundPath({ pathData: p.d, insert: false })
+      // Against the definition of a round stroke: inside is within half a width of the line.
+      let wrong = 0
+      for (let x = 2; x < 200; x += 5)
+        for (let y = 2; y < 200; y += 5) {
+          const at = new s.Point(x, y)
+          const dist = (line.getNearestPoint(at) as unknown as { getDistance: (q: unknown) => number }).getDistance(at)
+          if (Math.abs(dist - 6) > 0.1 && dist < 6 !== shape.contains(at)) wrong++
+        }
+      expect(wrong).toBe(0)
+    }
+  })
+  it('leaves filled shapes, and says so when there is no line', () => {
+    expect(outlineStrokes(paper, drawing({ d: square(0, 0, 10) }), ['a'])).toHaveProperty('error')
+  })
+  it('caps and joins as SVG does', () => {
+    const ring = (d: string, o: Parameters<typeof strokeRings>[2]) => pathBounds(serializePath(strokeRings(parsePath(d), 10, o)))!
+    expect(ring('M50 50L150 50', { cap: 'butt' })).toEqual({ x: 50, y: 45, w: 100, h: 10 })
+    expect(ring('M50 50L150 50', { cap: 'square' })).toEqual({ x: 45, y: 45, w: 110, h: 10 })
+    expect(ring('M50 150L50 50L150 50', { cap: 'butt', join: 'miter' })).toEqual({ x: 45, y: 45, w: 105, h: 105 })
+  })
+})
+
+describe('offset path', () => {
+  const one = drawing({ d: square(50, 50, 40), name: 'Eye' })
+  it('grows with round or sharp corners, and shrinks keeping them', () => {
+    expect(area(off(one, ['a'], {}).doc.paths[0].d)).toBeCloseTo(1600 + 4 * 40 * 5 + Math.PI * 25, 0)
+    expect(area(off(one, ['a'], { join: 'miter' }).doc.paths[0].d)).toBeCloseTo(2500, 1)
+    expect(off(one, ['a'], { join: 'miter' }).doc.paths[0].d.match(/[LMC]/g)).toHaveLength(4)
+    expect(area(off(one, ['a'], { by: -5 }).doc.paths[0].d)).toBeCloseTo(900, 1)
+  })
+  it('closes a small hole, and shrinks a shape away only with a reason', () => {
+    const holed = drawing({ d: `${square(50, 50, 40)}M68 68L68 72L72 72L72 68Z` })
+    expect(parsePath(off(holed, ['a'], {}).doc.paths[0].d)).toHaveLength(1)
+    expect(offsetShapes(paper, one, ['a'], { by: -30, join: 'round', keep: false, together: false })).toHaveProperty('error')
+    expect(offsetShapes(paper, one, ['a'], { by: 150, join: 'round', keep: false, together: false })).toHaveProperty('error')
+  })
+  it('keeps the original, the offset selected behind it or, going in, in front', () => {
+    const out = off(one, ['a'], { keep: true })
+    expect(out.doc.paths[1].id).toBe('a')
+    expect(out.selected).toEqual([out.doc.paths[0].id])
+    expect(out.doc.paths[0].name).toBeUndefined()
+    expect(off(one, ['a'], { keep: true, by: -5 }).doc.paths[0].id).toBe('a')
+  })
+  it('goes once round several shapes and lines, or round each', () => {
+    const many = drawing({ d: square(10, 10, 20), fill: '#ff0000' }, { d: square(32, 10, 20) }, { d: 'M10 60L60 60', stroke: 4 })
+    const all = off(many, ['a', 'b', 'c'], { keep: true, together: true })
+    expect(all.doc.paths).toHaveLength(4)
+    expect(all.doc.paths[0].fill).toBe('#ff0000')
+    expect(parsePath(all.doc.paths[0].d)).toHaveLength(2)
+    expect(off(many, ['a', 'b', 'c'], { keep: true }).doc.paths).toHaveLength(6)
+    expect(pathBounds(off(many, ['c'], {}).doc.paths[2].d)).toMatchObject({ x: 3, y: 53, w: 64, h: 14 })
+  })
+})
