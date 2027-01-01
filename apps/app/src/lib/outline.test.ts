@@ -117,6 +117,15 @@ describe('offset path', () => {
     expect(r.doc.paths[0].fill).toBe('#00ff00')
     expect(area(r.doc.paths[0].d)).toBeCloseTo(50 * 30, 1)
   })
+  it('runs no point out of a corner inside another shape', () => {
+    const two = drawing({ d: square(50, 50, 100) }, { d: 'M100 98L149 100L100 102Z' })
+    const r = off(two, ['a', 'b'], { by: 10, together: true, join: 'miter', keep: true })
+    expect(pathBounds(r.doc.paths[0].d)).toEqual({ x: 40, y: 40, w: 120, h: 120 })
+  })
+  it('says so when there is no area to grow', () => {
+    const r = offsetShapes(paper, drawing({ d: 'M10 10L90 10' }), ['a'], { by: 5, join: 'round', keep: false, together: false })
+    expect('error' in r && r.error).toMatch(/no area/)
+  })
   it('leaves a shape too small to shrink that far', () => {
     const r = off(drawing({ d: square(0, 0, 40) }, { d: square(60, 0, 6) }), ['a', 'b'], { by: -5 })
     expect(r.doc.paths.map((p) => Math.round(area(p.d)))).toEqual([900, 36])

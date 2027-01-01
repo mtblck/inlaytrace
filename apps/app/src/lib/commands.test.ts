@@ -23,11 +23,15 @@ const doc: Doc = {
 
 describe('quickEnough', () => {
   it('draws an offset or outline on a hover only for shapes of few nodes', () => {
-    const big = { ...doc, paths: [...doc.paths, { id: 'big', d: `M0 0${'L1 1'.repeat(1001)}Z`, fill: '#000000' }] }
+    // 400 nodes 5 px apart, zigzagging along.
+    const wavy = Array.from({ length: 400 }, (_, i) => `${i ? 'L' : 'M'}${i * 5} ${i % 2}`).join('')
+    const big = { ...doc, paths: [...doc.paths, { id: 'big', d: `${wavy}Z`, fill: '#000000' }, { id: 'pen', d: wavy, fill: '#000000', stroke: 40 }] }
     const offset = { kind: 'offset', by: 5, join: 'round', keep: true, together: true } as const
-    expect(quickEnough(offset, big, ['a', 'line'])).toBe(true)
-    expect(quickEnough(offset, big, ['a', 'big'])).toBe(false)
-    expect(quickEnough({ kind: 'outline' }, big, ['big'])).toBe(false)
+    expect(quickEnough(offset, big, ['a', 'b', 'line'])).toBe(true)
+    expect(quickEnough(offset, big, ['a', 'big'])).toBe(true)
+    expect(quickEnough({ ...offset, by: -20 }, big, ['a', 'big'])).toBe(false)
+    expect(quickEnough({ kind: 'outline' }, big, ['line'])).toBe(true)
+    expect(quickEnough({ kind: 'outline' }, big, ['pen'])).toBe(false)
     expect(quickEnough({ kind: 'delete' }, big, ['big'])).toBe(true)
   })
 })

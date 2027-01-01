@@ -126,15 +126,17 @@ export function offsetShapes(paper: Paper, doc: Doc, ids: string[], o: OffsetOpt
   if (o.together && sel.length > 1) {
     const solid = (p: DocPath) => (p.stroke ? stroke(parsePath(p.d), p.stroke, 'round') : fill(p.d))
     const some = (items: (Item | null)[]) => items.filter((x) => x !== null)
-    // Going out, each grown and then joined is the same outline as joined and then grown, and much less work.
-    const parts = some(o.by > 0 ? sel.map(area) : sel.map(solid))
+    // Going out with round corners, each grown and then joined is the same outline as joined and then grown, and much
+    // less work. Not with sharp ones: a corner inside another shape would run its point out through the edge.
+    const each = o.by > 0 && o.join === 'round'
+    const parts = some(sel.map(each ? area : solid))
     const all = parts.length ? unite(parts) : null
-    const whole = all && o.by < 0 ? grown(write(all)) : all
+    const whole = all && !each ? grown(write(all)) : all
     // Going out it sits under them all, in the back one's color; going in, over them all, in the front one's.
     made = [{ from: o.by > 0 ? sel[0] : sel[sel.length - 1], d: writeAny(whole) }]
   } else made = sel.map((from) => ({ from, d: writeAny(area(from)) }))
   const kept = made.filter((m) => m.d)
-  if (!kept.length) return { error: 'Nothing is left that far in. Try a smaller distance.' }
+  if (!kept.length) return { error: o.by > 0 ? 'There’s no area here to grow.' : 'Nothing is left that far in. Try a smaller distance.' }
 
   const by = new Map(kept.map((m) => [m.from.id, m]))
   const selected: string[] = []

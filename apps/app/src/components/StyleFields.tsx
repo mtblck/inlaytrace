@@ -35,9 +35,11 @@ export function StyleFields(p: { paths: ShownPath[]; defaultStroke: number; onSt
   }
   // Done, there is no line left and the button goes: keep the keyboard's place in the panel.
   const hasLine = p.paths.some((s) => s.stroke)
+  const hadLine = useRef(hasLine)
   useEffect(() => {
-    if (!hasLine && busy) rescueFocus(outlineOnly.current)
-  }, [hasLine, busy])
+    if (hadLine.current && !hasLine) rescueFocus(outlineOnly.current)
+    hadLine.current = hasLine
+  }, [hasLine])
   return (
     <Section title="Fill and stroke" sub="tool">
       <div className="space-y-3" data-style-fields="" onPointerUp={done} onKeyUp={done} onBlur={done}>

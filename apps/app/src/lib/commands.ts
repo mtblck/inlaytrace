@@ -12,6 +12,7 @@ import { breakApart } from './apart'
 import { copyStep, duplicate, flipPaths } from './clipboard'
 import { arrange, type Arrange, type Doc } from './doc'
 import { outlineStrokes, offsetShapes, type OffsetOptions } from './outline'
+import { parsePath } from './pathdata'
 import { simplifyDoc } from './simplify'
 import { tidyPath, type TidyKind } from './tidy'
 import { translate, type Affine } from './transform'
@@ -41,13 +42,27 @@ export type CommandContext = { paper?: typeof PaperNS | null; shareEdges?: boole
 /** Whether the command needs paper.js (loaded on first use). */
 export const needsPaper = (c: Command) => c.kind === 'combine' || c.kind === 'merge' || c.kind === 'outline' || c.kind === 'offset'
 
-/** More nodes than this, and an offset or outline takes too long to work out on a hover: it waits for the press. */
-const PREVIEW_MAX_NODES = 1000
-/** Whether the command is quick enough on these shapes to draw while it's only pointed at. */
+/** About a quarter of a second's work for an offset or outline: past it, the result waits for the press. */
+const PREVIEW_MAX_WORK = 1000
+/**
+ * Whether the command is quick enough on these shapes to draw while it's only
+ * pointed at. An offset's work grows with the nodes, and with how many of them
+ * lie within its distance of each other.
+ */
 export function quickEnough(c: Command, doc: Doc, ids: string[]): boolean {
   if (c.kind !== 'outline' && c.kind !== 'offset') return true
   const chosen = new Set(ids)
-  return doc.paths.reduce((n, p) => n + (chosen.has(p.id) ? (p.d.match(/[LC]/g)?.length ?? 0) : 0), 0) <= PREVIEW_MAX_NODES
+  let work = 0
+  for (const p of doc.paths) {
+    if (!chosen.has(p.id) || (c.kind === 'outline' && !p.stroke)) continue
+    const reach = (p.stroke ?? 0) / 2 + (c.kind === 'offset' ? Math.abs(c.by) : 0)
+    for (const { nodes } of parsePath(p.d)) {
+      const length = nodes.reduce((sum, n, i) => sum + Math.hypot(n.x - nodes.at(i - 1)!.x, n.y - nodes.at(i - 1)!.y), 0)
+      work += nodes.length * (1 + (reach * nodes.length) / Math.max(length, 1))
+      if (work > PREVIEW_MAX_WORK) return false
+    }
+  }
+  return true
 }
 
 export function runCommand(doc: Doc, ids: string[], c: Command, ctx: CommandContext = {}): CommandResult {

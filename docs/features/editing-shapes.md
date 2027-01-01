@@ -198,8 +198,8 @@ by the distance you type (in pixels of the trace), or in with a minus:
 Use it for a weeding border around vinyl, a backing a little bigger than the
 layer on it, or a cut line outside a print. Holes shrink as a shape grows, and
 a small one closes. A line's offset is its stroke, that much wider on
-each side, as a filled shape with round ends and corners. A selection with more
-than 1,000 nodes shows no preview: press *Offset* to see it.
+each side, as a filled shape with round ends and corners. Very
+detailed shapes show no preview: press *Offset* to see it.
 
 ## The right-click menu
 

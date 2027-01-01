@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react'
+import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { ShownPath } from '../lib/doc'
@@ -31,12 +31,18 @@ it('says why Outline stroke couldn’t be done', async () => {
 })
 
 it('offers Outline stroke on a line only, and keeps the keyboard’s place once it is a shape', async () => {
-  show(4)
+  // As in the app: the drawing changes after a wait, in one render with the command's end.
+  function Page() {
+    const [stroke, setStroke] = useState<number | undefined>(4)
+    const outline = async () => {
+      await Promise.resolve()
+      setStroke(undefined)
+      return null
+    }
+    return <StyleFields paths={[{ id: 'a', d: 'M0 0L9 0', fill: '#000000', stroke } as ShownPath]} defaultStroke={2} onStyle={() => {}} onCommand={outline} />
+  }
+  act(() => root.render(<Page />))
   button()!.focus()
-  onCommand.mockImplementation(async () => {
-    show()
-    return null
-  })
   await act(async () => button()!.click())
   expect(button()).toBeNull()
   expect(document.activeElement).toBe(host.querySelector('input[type="checkbox"]'))
