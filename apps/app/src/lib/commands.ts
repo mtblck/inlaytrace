@@ -41,6 +41,15 @@ export type CommandContext = { paper?: typeof PaperNS | null; shareEdges?: boole
 /** Whether the command needs paper.js (loaded on first use). */
 export const needsPaper = (c: Command) => c.kind === 'combine' || c.kind === 'merge' || c.kind === 'outline' || c.kind === 'offset'
 
+/** More nodes than this, and an offset or outline takes too long to work out on a hover: it waits for the press. */
+const PREVIEW_MAX_NODES = 1000
+/** Whether the command is quick enough on these shapes to draw while it's only pointed at. */
+export function quickEnough(c: Command, doc: Doc, ids: string[]): boolean {
+  if (c.kind !== 'outline' && c.kind !== 'offset') return true
+  const chosen = new Set(ids)
+  return doc.paths.reduce((n, p) => n + (chosen.has(p.id) ? (p.d.match(/[LC]/g)?.length ?? 0) : 0), 0) <= PREVIEW_MAX_NODES
+}
+
 export function runCommand(doc: Doc, ids: string[], c: Command, ctx: CommandContext = {}): CommandResult {
   const chosen = new Set(ids)
   if (!doc.paths.some((p) => chosen.has(p.id))) return { error: 'Select a shape first.' }

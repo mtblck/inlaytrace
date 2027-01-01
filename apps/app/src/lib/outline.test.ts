@@ -74,6 +74,13 @@ describe('outline stroke', () => {
       expect(wrong).toBe(0)
     }
   })
+  it('keeps a hairline gap inside a very large line', () => {
+    const R = 3000
+    const gap = 1.5
+    const k = K * R
+    const d = `M0 ${R}C0 ${R - k} ${R - k} 0 ${R} 0L${R} ${10 + gap}C${R - k + 6} ${10 + gap} ${10 + gap} ${R - k + 6} ${10 + gap} ${R}Z`
+    expect(parsePath(outlined(d, 10).d)).toHaveLength(2)
+  })
   it('leaves filled shapes, and says so when there is no line', () => {
     expect(outlineStrokes(paper, drawing({ d: square(0, 0, 10) }), ['a'])).toHaveProperty('error')
   })
@@ -96,6 +103,29 @@ describe('offset path', () => {
   it('offsets a filled shape left open as if it were closed', () => {
     const open = drawing({ d: 'M50 50L90 50L90 90L50 90' })
     expect(area(off(open, ['a'], { join: 'miter' }).doc.paths[0].d)).toBeCloseTo(2500, 1)
+  })
+  it('shrinks the area a shape fills, where its line crosses itself', () => {
+    const plus = drawing({ d: 'M50 80L150 80L150 120L50 120ZM80 50L120 50L120 150L80 150Z' })
+    const p = off(plus, ['a'], { by: -5 }).doc.paths[0]
+    expect(parsePath(p.d)).toHaveLength(1)
+    expect(area(p.d)).toBeCloseTo(4500, 1)
+  })
+  it('shrinks overlapping shapes as one, in the front one’s color and place', () => {
+    const two = drawing({ d: square(50, 50, 40), fill: '#ff0000' }, { d: square(70, 50, 40), fill: '#00ff00' }, { d: square(0, 0, 5) })
+    const r = off(two, ['a', 'b'], { by: -5, together: true })
+    expect(r.doc.paths.map((p) => p.id)).toEqual(['b', 'c'])
+    expect(r.doc.paths[0].fill).toBe('#00ff00')
+    expect(area(r.doc.paths[0].d)).toBeCloseTo(50 * 30, 1)
+  })
+  it('leaves a shape too small to shrink that far', () => {
+    const r = off(drawing({ d: square(0, 0, 40) }, { d: square(60, 0, 6) }), ['a', 'b'], { by: -5 })
+    expect(r.doc.paths.map((p) => Math.round(area(p.d)))).toEqual([900, 36])
+    expect(r.selected).toEqual(['a', 'b'])
+  })
+  it('keeps a shape’s gradient, but not one a line only remembers', () => {
+    const gradient = { type: 'linear', x1: 0, y1: 0, x2: 10, y2: 0, stops: [] } as unknown as DocPath['gradient']
+    const r = off(drawing({ d: square(0, 0, 40), gradient }, { d: 'M10 60L60 60', stroke: 4, gradient }), ['a', 'b'], {})
+    expect(r.doc.paths.map((p) => !!p.gradient)).toEqual([true, false])
   })
   it('closes a small hole, and shrinks a shape away only with a reason', () => {
     const holed = drawing({ d: `${square(50, 50, 40)}M68 68L68 72L72 72L72 68Z` })

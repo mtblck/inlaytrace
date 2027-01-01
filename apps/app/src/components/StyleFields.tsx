@@ -2,9 +2,10 @@
  * Fill and stroke (#209): the selection's own fill, outline and opacity. A fill
  * of its own takes a shape out of its ink, into one of that colour.
  */
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Command } from '../lib/commands'
 import type { ShownPath } from '../lib/doc'
+import { rescueFocus } from '../lib/focus'
 import { previewOn } from './CommandFields'
 import { Section, Slider } from './controls/fields'
 import type { StylePatch } from './Shapes'
@@ -22,6 +23,21 @@ export function StyleFields(p: { paths: ShownPath[]; defaultStroke: number; onSt
   const stroke = same((s) => s.stroke ?? 0)
   const opacity = same((s) => s.opacity ?? 1)
   const n = p.paths.length
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const outlineOnly = useRef<HTMLInputElement | null>(null)
+  const outline = async () => {
+    if (busy) return
+    p.onPreview?.(null)
+    setBusy(true)
+    setError(await p.onCommand({ kind: 'outline' }))
+    setBusy(false)
+  }
+  // Done, there is no line left and the button goes: keep the keyboard's place in the panel.
+  const hasLine = p.paths.some((s) => s.stroke)
+  useEffect(() => {
+    if (!hasLine && busy) rescueFocus(outlineOnly.current)
+  }, [hasLine, busy])
   return (
     <Section title="Fill and stroke" sub="tool">
       <div className="space-y-3" data-style-fields="" onPointerUp={done} onKeyUp={done} onBlur={done}>
@@ -37,6 +53,7 @@ export function StyleFields(p: { paths: ShownPath[]; defaultStroke: number; onSt
             type="checkbox"
             checked={stroke !== undefined && stroke > 0}
             ref={(el) => {
+              outlineOnly.current = el
               if (el) el.indeterminate = stroke === undefined
             }}
             onChange={(e) => {
@@ -47,10 +64,15 @@ export function StyleFields(p: { paths: ShownPath[]; defaultStroke: number; onSt
           Outline only (a stroke, not filled)
         </label>
         {!!stroke && <StrokeWidth width={stroke} onWidth={(v) => p.onStyle({ stroke: v }, key('stroke'))} />}
-        {p.paths.some((s) => s.stroke) && (
-          <button className="btn w-full" onClick={() => void p.onCommand({ kind: 'outline' })} title="Turn the line into a filled shape as wide as its stroke, which a cutting machine cuts round instead of along" data-outline-stroke="" {...previewOn(p.onPreview, { kind: 'outline' })}>
+        {hasLine && (
+          <button className="btn w-full" aria-disabled={busy || undefined} onClick={() => void outline()} title="Turn the line into a filled shape as wide as its stroke, which a cutting machine cuts around instead of along" data-outline-stroke="" {...previewOn(p.onPreview, { kind: 'outline' })}>
             Outline stroke
           </button>
+        )}
+        {error && (
+          <p role="alert" className="text-[12.5px] text-accent">
+            {error}
+          </p>
         )}
         <Slider
           label="Opacity"

@@ -1,4 +1,4 @@
-/** Offset path, in the Select panel: the selection moved out or in by a distance all round, as a shape of its own or in place. */
+/** Offset path, in the Select panel: the selection moved out or in by a distance all around, as a shape of its own or in place. */
 import { useState } from 'react'
 import type { Command } from '../lib/commands'
 import { previewOn } from './CommandFields'
@@ -51,8 +51,8 @@ export function OffsetFields(p: { shapes: number; onCommand: (c: Command) => Pro
       </div>
       {check('round', 'Round corners')}
       {check('keep', 'Keep the original')}
-      {p.shapes > 1 && check('together', 'One outline round them all')}
-      <p className="field-hint">A border to cut round, or a layer a little bigger than the one on it. A minus goes in.</p>
+      {p.shapes > 1 && check('together', 'One outline around them all')}
+      <p className="field-hint">A border to cut around, or a layer a little bigger than the one on it. A minus goes in. A line becomes a shape, always rounded.</p>
       {error && (
         <p role="alert" className="text-[12.5px] text-accent">
           {error}

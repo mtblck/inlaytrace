@@ -52,7 +52,7 @@ function moved({ c, t0, t1, line }: Piece, d: number): Cubic {
 function stray(p: Piece, d: number): number {
   const m = moved(p, d)
   let worst = 0
-  for (const t of [0.25, 0.5, 0.75]) {
+  for (const t of [0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9]) {
     const v = sub(pointAt(p.c, t + 1e-3), pointAt(p.c, t - 1e-3))
     if (len(v) < 1e-9) return Infinity
     const at = along(pointAt(p.c, t), normal(unit(v)), d)

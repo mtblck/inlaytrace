@@ -10,7 +10,7 @@ import type { BooleanResult } from './boolean'
 import { newId, type Doc, type DocPath } from './doc'
 import { scopeFor } from './mirror'
 import { parsePath, serializePath, type Pt, type Subpath } from './pathdata'
-import { flatten } from './polyline'
+import { distToSegment, flatten } from './polyline'
 import { strokeRings, type Join } from './strokeOutline'
 
 type Paper = typeof PaperNS
@@ -45,13 +45,6 @@ function withoutPinholes(area: Item, line: Pt[], half: number): Item {
   return area
 }
 
-function distToSegment(p: Pt, a: Pt, b: Pt): number {
-  const v = { x: b.x - a.x, y: b.y - a.y }
-  const l = v.x * v.x + v.y * v.y
-  const t = l ? Math.max(0, Math.min(1, ((p.x - a.x) * v.x + (p.y - a.y) * v.y) / l)) : 0
-  return Math.hypot(p.x - a.x - t * v.x, p.y - a.y - t * v.y)
-}
-
 function tools(paper: Paper) {
   const s = scopeFor(paper)
   const item = (d: string) => new s.CompoundPath({ pathData: d, insert: false }) as Item
@@ -69,7 +62,10 @@ function tools(paper: Paper) {
       const rings = strokeRings([one], width, { join })
       if (!rings.length) return []
       const area = (item(serializePath(rings)) as unknown as { unite: (o?: unknown, opts?: object) => Item }).unite(undefined, { insert: false })
-      return [withoutPinholes(area, flatten(one.closed ? { closed: false, nodes: [...one.nodes, one.nodes[0]] } : one, 24), width / 2)]
+      const { width: w, height: h } = area.bounds
+      // Steps short enough that the line's own curves stay within a tenth of a pixel or so, however large.
+      const line = flatten(one.closed ? { closed: false, nodes: [...one.nodes, one.nodes[0]] } : one, Math.max(24, Math.ceil(2 * Math.sqrt(Math.max(w, h)))))
+      return [withoutPinholes(area, line, width / 2)]
     })
     return parts.length ? unite(parts) : null
   }
@@ -100,11 +96,11 @@ export type OffsetOptions = {
   join: Extract<Join, 'round' | 'miter'>
   /** Leave the shapes as they are and put the offset behind them (in front of them, going in). */
   keep: boolean
-  /** One outline round all the shapes together, not one for each. */
+  /** One outline around all the shapes together, not one for each. */
   together: boolean
 }
 
-/** The selection moved out (or in) by a distance all round. */
+/** The selection moved out (or in) by a distance all around. */
 export function offsetShapes(paper: Paper, doc: Doc, ids: string[], o: OffsetOptions): BooleanResult {
   if (!o.by || !Number.isFinite(o.by)) return { error: 'Type a distance: above 0 to grow, below 0 to shrink.' }
   if (Math.abs(o.by) > MAX_OFFSET * Math.max(doc.width, doc.height)) return { error: 'That’s further than half the drawing. Try a smaller distance.' }
@@ -113,8 +109,8 @@ export function offsetShapes(paper: Paper, doc: Doc, ids: string[], o: OffsetOpt
   const { fill, unite, stroke } = tools(paper)
   const grown = (d: string): Item | null => {
     const shape = fill(d)
-    // A filled shape left open (in an opened SVG) is filled as if closed, so its closing side moves too.
-    const edge = stroke(parsePath(d).map((s) => ({ ...s, closed: true })), 2 * Math.abs(o.by), o.by > 0 ? o.join : 'miter')
+    // The edge of the area it fills, not its own line: that may be open, or cross itself inside the fill.
+    const edge = stroke(parsePath(shape.pathData), 2 * Math.abs(o.by), o.by > 0 ? o.join : 'miter')
     if (!edge) return null
     return o.by > 0 ? unite([shape, edge]) : (shape.subtract(edge, { insert: false }) as Item)
   }
@@ -124,7 +120,7 @@ export function offsetShapes(paper: Paper, doc: Doc, ids: string[], o: OffsetOpt
     const width = p.stroke + 2 * o.by
     return width > 0 ? stroke(parsePath(p.d), width, 'round') : null
   }
-  const style = ({ stroke: _, name: __, ...p }: DocPath, d: string, id: string): DocPath => ({ ...p, id, d })
+  const style = ({ stroke, name: _, gradient, ...p }: DocPath, d: string, id: string): DocPath => ({ ...p, ...(gradient && !stroke ? { gradient } : {}), id, d })
 
   let made: { from: DocPath; d: string }[]
   if (o.together && sel.length > 1) {
@@ -144,7 +140,13 @@ export function offsetShapes(paper: Paper, doc: Doc, ids: string[], o: OffsetOpt
   const selected: string[] = []
   const paths = doc.paths.flatMap((p) => {
     const m = by.get(p.id)
-    if (!m) return !o.keep && picked.has(p.id) ? [] : [p]
+    if (!m) {
+      // Joined into one, they're gone; on its own, a shape too small to shrink that far stays as it is.
+      if (o.keep || !picked.has(p.id)) return [p]
+      if (o.together && sel.length > 1) return []
+      selected.push(p.id)
+      return [p]
+    }
     const copy = style(p, m.d, o.keep ? newId() : p.id)
     selected.push(copy.id)
     return !o.keep ? [copy] : o.by > 0 ? [copy, p] : [p, copy]

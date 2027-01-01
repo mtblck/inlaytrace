@@ -76,11 +76,12 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks, editing
       timer.current = setTimeout(async () => {
         timer.current = null
         try {
-          const { needsPaper, runCommand } = await loadCommands()
+          const { needsPaper, quickEnough, runCommand } = await loadCommands()
           const paper = needsPaper(c) ? await loadPaper() : null
           const base = docRef.current
           if (wanted.current !== key || !base) return
           const { selectedIds, shareEdges, lockedSet } = live.current
+          if (!quickEnough(c, base, selectedIds)) return
           const r = runCommand(base, selectedIds, c, { paper, shareEdges, locked: lockedSet, unpicked: unpicked() })
           // A command that can't be done draws nothing: its button says why when pressed.
           if (wanted.current === key) setPreview('error' in r ? null : { key, base, doc: r.doc, selected: r.selected })

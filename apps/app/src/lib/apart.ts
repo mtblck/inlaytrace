@@ -15,6 +15,7 @@
  */
 import { newId, type Doc, type DocPath } from './doc'
 import { parsePath, serializePath, type Pt, type Subpath } from './pathdata'
+import { distToSegment } from './polyline'
 
 type Poly = { pts: Pt[]; box: { x0: number; y0: number; x1: number; y1: number }; area: number }
 
@@ -174,14 +175,5 @@ function contains(poly: Pt[], p: Pt) {
 }
 
 function nearEdge(poly: Pt[], p: Pt, tol: number) {
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const a = poly[j]
-    const b = poly[i]
-    const dx = b.x - a.x
-    const dy = b.y - a.y
-    const len = dx * dx + dy * dy
-    const t = len ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len)) : 0
-    if (Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y) <= tol) return true
-  }
-  return false
+  return poly.some((b, i) => distToSegment(p, poly.at(i - 1)!, b) <= tol)
 }
