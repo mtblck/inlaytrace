@@ -1,0 +1,61 @@
+/**
+ * The images of a set as the strip and All images show them (SetStrip.tsx,
+ * SetGrid.tsx): each one's name, picture, state, "Check this" reason and
+ * tick, the one on screen as it is now.
+ */
+import { useEffect, useMemo } from 'react'
+import { fromPhoto } from '../../make/cards'
+import { manyColored } from '../../lib/image'
+import { checkOf, shapesIn, toCheck } from '../../lib/setCheck'
+import type { Workspace } from '../../state/useWorkspace'
+
+export type SetRow = {
+  key: string
+  name: string
+  /** Its trace as an image, or null while it traces (or couldn't be). */
+  thumb: string | null
+  on: boolean
+  state: 'current' | 'waiting' | 'tracing' | 'done' | 'failed'
+  /** What's said about it after its name: on screen, tracing, or why it couldn't be traced. */
+  said: string | null
+  /** Why it wants a look before it's used, or null. */
+  check: string | null
+  /** Ticked: in the Download. */
+  ticked: boolean
+  message?: string
+}
+
+export function useSetRows(w: Workspace) {
+  const { imageSet, svg, thin, card, source, settings, session } = w
+  const { items, current } = imageSet
+  // The image on screen shows its trace as it is now, edits and all.
+  const live = useMemo(() => (svg ? URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })) : null), [svg])
+  useEffect(() => () => void (live && URL.revokeObjectURL(live)), [live])
+  // The image on screen, as it is now; kept with it when it leaves the screen.
+  const screen = useMemo(() => (source && svg ? checkOf(shapesIn(svg), manyColored(source), settings.preset) : null), [source, svg, settings.preset])
+  imageSet.screenCheck.current = screen
+  const shownThin = thin && thin !== 'failed' ? thin.parts : undefined
+  /** The ticked images to look at before downloading, in the set's order. */
+  const checks = toCheck(items.map((i) => (i.key === current ? { ...i, title: session.saving.title ?? i.title, check: screen, thin: shownThin ?? i.thin } : i)))
+  const why = new Map(checks.map((c) => [c.key, c.why]))
+  const rows: SetRow[] = items.map((it) => {
+    const on = it.key === current
+    return {
+      key: it.key,
+      name: it.title ?? it.file.name,
+      thumb: on ? live : it.thumb,
+      on,
+      state: on ? 'current' : it.state,
+      said: on ? 'on screen' : it.state === 'done' ? null : it.state === 'failed' ? `couldn’t be traced${it.message ? `: ${it.message}` : ''}` : 'tracing',
+      check: why.get(it.key) ?? null,
+      ticked: !it.out,
+      message: it.message,
+    }
+  })
+  // Engrave and Plotter shading work from each image itself: none waits for a trace.
+  const photos = fromPhoto(card.id)
+  return { rows, checks, photos, waiting: photos ? 0 : imageSet.waiting, zipped: photos ? items.filter((i) => !i.out).length : imageSet.zipped }
+}
+
+/** A row's name for a screen reader: its name, its state, whether it's left out, and why to check it. */
+export const rowLabel = (r: SetRow) => [r.name, r.said, !r.ticked && 'left out of the download', r.check && `check this: ${r.check}`].filter(Boolean).join(', ')

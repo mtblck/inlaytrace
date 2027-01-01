@@ -2,11 +2,7 @@
 import type { Settings } from '../engine/presets'
 import type { Edits } from './edits'
 import type { Trace } from './svg'
-import { cannotOpen, isSvgFile } from './fileKind'
 import { newSessionId } from './tabSlot'
-
-/** The most images a set holds: each is its file and an SVG, and a zip of a hundred is already a lot to check. */
-export const SET_LIMIT = 100
 
 export type SetItem = {
   key: string
@@ -22,36 +18,21 @@ export type SetItem = {
   thumb: string | null
   state: 'waiting' | 'tracing' | 'done' | 'failed'
   message?: string
+  /** Why its trace may want a look before it's used ("Check this"), from its background trace; null when nothing stood out. */
+  check?: string | null
+  /** How many parts of its cut file were too thin to cut, found when the set's cut files were last made. */
+  thin?: number
+  /** Unticked: left out of the set's Download. */
+  out?: boolean
   /** Bumped when what it should be traced with changes (or it goes on screen), so a trace started before is dropped. */
   gen: number
 }
 
-/** `i` to be traced again with `next` (null: its look guessed again). */
-export const retrace = (i: SetItem, next: Settings | null): SetItem => ({ ...i, settings: next, trace: null, state: 'waiting', message: undefined, gen: i.gen + 1 })
-
 export const setItem = (file: File, key = newSessionId()): SetItem => ({ key, file, settings: null, edits: null, title: null, thumb: null, state: 'waiting', gen: 0 })
-
-/**
- * Of `files`, the images a set can take, given `held` already in it (the
- * image on screen counts, when it would join), and a line saying what was
- * left out and why, or null when nothing was.
- */
-export function planAdd(files: File[], held: number): { taken: File[]; note: string | null } {
-  const svgs = files.filter((f) => isSvgFile(f, f.name)).length
-  const images = files.filter((f) => !isSvgFile(f, f.name) && !cannotOpen(f, f.name))
-  const room = Math.max(0, SET_LIMIT - held)
-  const taken = images.slice(0, room)
-  const why = [
-    images.length > room && `a set holds up to ${SET_LIMIT} images`,
-    svgs > 0 && `SVGs are already vectors: open one on its own to edit it`,
-    files.length - svgs - images.length > 0 && `only images can be traced`,
-  ].filter(Boolean)
-  const left = files.length - taken.length
-  return { taken, note: left ? `${left} ${left === 1 ? 'file was' : 'files were'} left out: ${why.join('; ')}.` : null }
-}
 
 /** Where focus and the screen go when the image on screen leaves the set: the next one, or the one before the last. */
 export const neighbor = (items: SetItem[], key: string) => {
   const at = items.findIndex((i) => i.key === key)
   return at < 0 ? undefined : (items[at + 1] ?? items[at - 1])
 }
+

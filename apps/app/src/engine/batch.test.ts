@@ -7,7 +7,9 @@ import type { TraceClient } from './client'
 vi.mock('../lib/image', () => ({
   loadSource: async () => ({ bitmap: { close() {} }, url: 'blob:x' }),
   pixelsOf: () => ({ rgba: new Uint8ClampedArray(16 * 16 * 4), width: 16, height: 16, upscale: 4 }),
+  manyColored: () => kind.now,
 }))
+const kind: { now: 'photo' | 'drawing' | null } = { now: null }
 
 const client = (seen: TraceOptions[] = []) =>
   ({
@@ -30,6 +32,12 @@ describe('tracing an image of a set', () => {
     const pick = vi.fn(() => settingsFor('lineart'))
     expect((await traceFile(file, { settings: null }, client(), pick))?.settings.preset).toBe('lineart')
     expect(pick).toHaveBeenCalledTimes(1)
+  })
+  it('marks a photo traced in a flat look to check', async () => {
+    kind.now = 'photo'
+    expect((await traceFile(file, { settings: settingsFor('logo') }, client(), () => settingsFor('logo')))?.check).toMatch(/looks like a photo/)
+    expect((await traceFile(file, { settings: settingsFor('photo') }, client(), () => settingsFor('logo')))?.check).toBeNull()
+    kind.now = null
   })
   it('gives null when the worker was stopped, and throws a failure', async () => {
     const stopped = { trace: async () => null } as unknown as TraceClient

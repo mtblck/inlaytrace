@@ -9,7 +9,9 @@ import { unzipSync, zipSync, type Zippable } from 'fflate'
 import { buildSvg, docFromTrace, docOf, NO_INKS, visiblePaths, type Doc, type Edits } from './doc'
 import { parseTrace, type Trace } from './svg'
 import { loadSource } from './image'
-import { svgFile, type Drawing, type ExportedFile } from './exportSvg'
+import { drawableOf, svgFile, type Drawing, type ExportedFile } from './exportSvg'
+import { pxPerMm } from './exportSize'
+import { checkThin, THIN_CARDS } from '../make/thinCheck'
 import { offThread } from './exportsClient'
 import { sideOf, stickerOptions, withoutBackground, type StickerSettings } from './sticker'
 import type { ExportSize } from './exportSize'
@@ -17,9 +19,12 @@ import { TraceClient } from '../engine/client'
 import { fromPhoto, type MakeCardId } from '../make/cards'
 import { tracesTiled, type EngraveOptions, type PrintOptions, type ShadeOptions, type StencilOptions, type WrapOptions } from '../make/options'
 import type { Settings } from '../engine/presets'
+import type { SetItem } from './imageSet'
+import { save } from './save'
+import { track } from './track'
 
 /** One image of the set, as the zip needs it. `drawing` is the one on screen, as it is. */
-export type SetImage = { name: string; file: File; settings: Settings | null; edits: Edits | null; trace: Trace | string | null; drawing?: Drawing }
+export type SetImage = { key?: string; name: string; file: File; settings: Settings | null; edits: Edits | null; trace: Trace | string | null; drawing?: Drawing }
 
 export type SetOptions = {
   card: MakeCardId
@@ -32,6 +37,8 @@ export type SetOptions = {
   print: PrintOptions
   stencil: StencilOptions
   kerf: number
+  /** The thinnest part to allow in a cut file, in mm (0: no check): each image's thin parts are counted as its file is made. */
+  thin: number
 }
 
 /** A file's name without its extension, safe as a name in a zip: no folders (a title can have a / in it), nothing hidden. */
@@ -61,8 +68,18 @@ async function drawingOf(im: SetImage, o: SetOptions, client: () => TraceClient)
   return { name: im.name, doc, edits: { inks, background }, sticker, size, svg: buildSvg(doc, inks, undefined, background, sticker), optimized: null }
 }
 
-/** The card's file for one image. */
-async function fileOf(im: SetImage, o: SetOptions, client: () => TraceClient): Promise<ExportedFile> {
+/** How many parts of a cut card's drawing are too thin to cut; 0 when the card doesn't cut or the check couldn't run. */
+async function thinOf(d: Drawing, o: SetOptions) {
+  if (!THIN_CARDS.has(o.card) || o.thin <= 0) return 0
+  try {
+    return (await checkThin(drawableOf(d), o.thin * pxPerMm(d.doc.width, d.size))).parts
+  } catch {
+    return 0 // the file is made all the same, as for the image on screen
+  }
+}
+
+/** The card's file for one image, and (for a cut card) how many of its parts are too thin to cut. */
+async function fileOf(im: SetImage, o: SetOptions, client: () => TraceClient): Promise<ExportedFile & { thin?: number }> {
   if (fromPhoto(o.card)) {
     const source = await loadSource(im.file, im.file.name)
     try {
@@ -76,10 +93,11 @@ async function fileOf(im: SetImage, o: SetOptions, client: () => TraceClient): P
   const d = await drawingOf(im, o, client)
   switch (o.card) {
     case 'cricut':
+      return { ...(await (await offThread()).layersZip(d)), thin: await thinOf(d, o) }
     case 'screen-print':
       return (await offThread()).layersZip(d)
     case 'laser':
-      return (await offThread()).cutFile(d, 'svg', 'arcs', o.kerf)
+      return { ...(await (await offThread()).cutFile(d, 'svg', 'arcs', o.kerf)), thin: await thinOf(d, o) }
     case 'plotter':
       return (await offThread()).dxfFile(d)
     case 'tumbler': {
@@ -125,7 +143,7 @@ function unique(name: string, used: Set<string>) {
  * The card's file for each image, in one zip, in the set's order. Images
  * whose file couldn't be made are left out and named in `failed`, with why.
  */
-export async function setZip(images: SetImage[], o: SetOptions): Promise<{ zip: Uint8Array; count: number; failed: { name: string; message: string }[] }> {
+export async function setZip(images: SetImage[], o: SetOptions): Promise<{ zip: Uint8Array; count: number; failed: { name: string; message: string }[]; thin: Map<string, number> }> {
   const held: { worker?: TraceClient } = {}
   // Only the Sticker card needs the worker, for each image's backing.
   const client = () => (held.worker ??= new TraceClient())
@@ -133,12 +151,14 @@ export async function setZip(images: SetImage[], o: SetOptions): Promise<{ zip: 
   const out: Zippable = {}
   const used = new Set<string>()
   const failed: { name: string; message: string }[] = []
+  const thin = new Map<string, number>()
   let count = 0
   try {
     for (const [i, im] of images.entries()) {
       const one = { ...im, name: baseName(im.name, i) }
       try {
         const f = await fileOf(one, o, client)
+        if (im.key && f.thin !== undefined) thin.set(im.key, f.thin)
         const bytes = await bytesOf(f.blob)
         if (f.name.endsWith('.zip')) {
           // A zip of its own (layers) is a folder, named after the image.
@@ -153,7 +173,7 @@ export async function setZip(images: SetImage[], o: SetOptions): Promise<{ zip: 
   } finally {
     held.worker?.dispose()
   }
-  return { zip: zipSync(out, { level: 6 }), count, failed }
+  return { zip: zipSync(out, { level: 6 }), count, failed, thin }
 }
 
 /**
@@ -161,10 +181,25 @@ export async function setZip(images: SetImage[], o: SetOptions): Promise<{ zip: 
  * (a trace, or for Engrave and Plotter shading the image itself), zipped, and
  * a line naming any that couldn't be made.
  */
-export async function zipSet(items: (Pick<SetImage, 'file' | 'settings' | 'edits' | 'drawing'> & { title: string | null; trace?: Trace | string | null })[], o: SetOptions) {
-  const images = items.filter((i) => fromPhoto(o.card) || i.drawing || i.trace).map((i) => ({ name: i.title ?? i.file.name, file: i.file, settings: i.settings, edits: i.edits, trace: i.trace ?? null, drawing: i.drawing }))
-  const { zip, count, failed } = await setZip(images, o)
-  return { file: count ? { blob: new Blob([zip as BlobPart], { type: 'application/zip' }), name: `inlay-${count}-${o.card === 'print' ? 'images' : o.card}.zip` } : null, note: failedNote(failed) }
+export async function zipSet(items: (Pick<SetImage, 'file' | 'settings' | 'edits' | 'drawing'> & { key: string; title: string | null; trace?: Trace | string | null; out?: boolean })[], o: SetOptions) {
+  // Unticked images stay out of the zip.
+  const images = items.filter((i) => !i.out && (fromPhoto(o.card) || i.drawing || i.trace)).map((i) => ({ key: i.key, name: i.title ?? i.file.name, file: i.file, settings: i.settings, edits: i.edits, trace: i.trace ?? null, drawing: i.drawing }))
+  const { zip, count, failed, thin } = await setZip(images, o)
+  return { file: count ? { blob: new Blob([zip as BlobPart], { type: 'application/zip' }), name: `inlay-${count}-${o.card === 'print' ? 'images' : o.card}.zip` } : null, note: failedNote(failed), thin }
+}
+
+/**
+ * The set's Download, from the strip (state/useImageSet.ts): the zip saved,
+ * what couldn't be made said, and each image's thin parts marked.
+ */
+export async function downloadSet(items: Parameters<typeof zipSet>[0], o: SetOptions, setNote: (note: string | null) => void, setItems: (f: (list: SetItem[]) => SetItem[]) => void) {
+  const got = await zipSet(items, o)
+  setNote(got.note)
+  // Each image's thin parts, as its cut file was made: a "Check this" mark on the ones that have any.
+  if (got.thin.size) setItems((list) => list.map((i) => (got.thin.has(i.key) ? { ...i, thin: got.thin.get(i.key) } : i)))
+  if (!got.file) return
+  track('batch')
+  save(got.file.blob, got.file.name)
 }
 
 /** What couldn't be made, once per reason, with a few of the images each: "2 files couldn’t be made: Nothing to draw… (a, b)". */
