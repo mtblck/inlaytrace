@@ -63,7 +63,8 @@ export type Props = {
    */
   onDragNode: (ref: NodeRef, part: NodePart, to: Pt, phase: 'move' | 'end', smooth: boolean) => void
   /** Moving, scaling or rotating the selected shapes: `m` is relative to where the drag began. */
-  onTransform: (m: Affine, phase: 'move' | 'end') => void
+  /** `copy` (⌥ held as a move ends): drop a copy there and leave the shapes where they were. */
+  onTransform: (m: Affine, phase: 'move' | 'end', copy?: boolean) => void
   /** Double-click on the edited shape's outline with Direct select: add a node there (SVG units). */
   onAddNode: (at: Pt) => void
   /** The eyedropper is armed: the next click on the image picks a colour from the original there (SVG units). */

@@ -254,7 +254,7 @@ export function useWorkspace() {
   const { editInks, editDoc,  } = shapes
   const gradients = useGradientEdits(edits, selection, editDoc)
   const paper = usePaperTools({ doc, edits, inks, axis, setTool, onEdit: enterEdit, selection, editDoc })
-  const commands = useCommands({ doc, selection, editDoc, shareEdges: shapes.shareEdges, inks: edits.inks })
+  const commands = useCommands({ doc, selection, editDoc, shareEdges: shapes.shareEdges, inks: edits.inks, editing: workMode === 'edit' })
   const { setFillColour, setCutError, setFillError,  } = paper
   const enterNodes = useCallback(
     (id: string) => {

@@ -33,7 +33,7 @@ export type CanvasDrag =
  * scaling or rotating the selection, and the marquee, with snapping (#213).
  * A press only becomes a drag past DRAG_PX, so a click selects without editing.
  */
-export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; height: number; unit: number; toSvg: (e: { clientX: number; clientY: number }) => Pt | null; sheetRef: RefObject<HTMLDivElement | null>; setSplit: (v: number) => void; selectedSet: Set<string>; selectedSubs: Subpath[]; setPreview: (m: Affine | null) => void }) {
+export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; height: number; unit: number; toSvg: (e: { clientX: number; clientY: number }) => Pt | null; sheetRef: RefObject<HTMLDivElement | null>; setSplit: (v: number) => void; selectedSet: Set<string>; selectedSubs: Subpath[]; setPreview: (m: Affine | null, copy?: boolean) => void }) {
   const { tool, width, height, unit, toSvg, sheetRef, setSplit, selectedSet, selectedSubs, setPreview } = a
   const drag = useRef<CanvasDrag | null>(null)
   const [marquee, setMarquee] = useState<(Box & { contain: boolean }) | null>(null)
@@ -59,7 +59,8 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
       if (!d.moved && !far(d, e)) return
       d.moved = true
       d.last = moveTarget(d, p, e)
-      setPreview(d.last)
+      // ⌥ drops a copy: the originals are drawn where they were too.
+      setPreview(d.last, e.altKey)
     } else if (d.kind === 'scale') {
       // Like a node, a handle only starts scaling after DRAG_PX: a click on it changes nothing.
       if (!d.moved && !far(d, e)) return
@@ -90,7 +91,7 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
       if (d.moved && p) props.onDragNode(d.ref, d.part, nodeTarget(d, p, e), 'end', d.smooth && !e.altKey)
       else if (!d.moved && d.reselect) props.onSelectNodes([d.ref], 'set')
     } else if (d.kind === 'move') {
-      if (d.moved) props.onTransform(e.type === 'pointerup' && p ? moveTarget(d, p, e) : d.last!, 'end')
+      if (d.moved) props.onTransform(e.type === 'pointerup' && p ? moveTarget(d, p, e) : d.last!, 'end', e.type === 'pointerup' && e.altKey)
       else if (d.reselect) props.onSelect(d.id, 'set')
     } else if (d.kind === 'scale') {
       if (d.moved)

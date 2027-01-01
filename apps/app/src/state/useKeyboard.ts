@@ -55,6 +55,7 @@ export function useKeyboard(w: Workspace) {
     deleteSelection,
     nudge,
     openMenu,
+    doCommand,
   } = w
   // The handler reads the latest render through a ref, so it is attached once.
   const onKeyRef = useRef<(e: KeyboardEvent) => void>(() => {})
@@ -90,6 +91,10 @@ export function useKeyboard(w: Workspace) {
       e.preventDefault()
       if (e.shiftKey) ungroupSelection()
       else groupSelection()
+    } else if (mod && key === 'd' && hasDoc && selectedIds.length && workMode === 'edit') {
+      // Duplicate, a step down and to the right (the browser's bookmark key otherwise).
+      e.preventDefault()
+      void doCommand({ kind: 'duplicate' })
     } else if (mod && (e.code === 'BracketRight' || e.code === 'BracketLeft') && hasDoc && selectedIds.length) {
       e.preventDefault()
       const up = e.code === 'BracketRight'
@@ -171,6 +176,10 @@ export function useKeyboard(w: Workspace) {
       chooseTool('builder')
       setWorkMode('edit')
       startEditing()
+    } else if (hasDoc && e.shiftKey && (key === 'h' || key === 'v') && selectedIds.length && workMode === 'edit') {
+      // Shift+H and Shift+V flip, as in Figma.
+      e.preventDefault()
+      void doCommand({ kind: 'flip', axis: key === 'h' ? 'h' : 'v' })
     } else if (hasDoc && e.shiftKey && key === 'r') {
       e.preventDefault()
       setRulerPref((r) => ({ ...r, on: !r.on }))

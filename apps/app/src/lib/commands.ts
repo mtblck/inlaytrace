@@ -9,9 +9,11 @@
 import type PaperNS from 'paper/dist/paper-core'
 import { booleanOp, type BooleanOp, type BooleanResult } from './boolean'
 import { breakApart } from './apart'
+import { copyStep, duplicate, flipPaths } from './clipboard'
 import { arrange, type Arrange, type Doc } from './doc'
 import { simplifyDoc } from './simplify'
 import { tidyPath, type TidyKind } from './tidy'
+import { translate } from './transform'
 
 export type Command =
   | { kind: 'combine'; op: BooleanOp }
@@ -20,6 +22,10 @@ export type Command =
   | { kind: 'simplify'; tolerance: number }
   | { kind: 'arrange'; how: Arrange }
   | { kind: 'delete' }
+  /** Flip across the middle of the selection's box: left to right (`h`) or top to bottom (`v`). */
+  | { kind: 'flip'; axis: 'h' | 'v' }
+  /** A copy of the selection, a step down and to the right, selected. */
+  | { kind: 'duplicate' }
   /** The Shape builder's merge: Unite, in `keep`'s color and style, painted where the back one was. */
   | { kind: 'merge'; keep: string }
 
@@ -73,6 +79,12 @@ export function runCommand(doc: Doc, ids: string[], c: Command, ctx: CommandCont
       const out = { ...keep, d: merged.d }
       rest.splice(at < 0 ? rest.length : at, 0, out)
       return { doc: { ...r.doc, paths: rest }, selected: [out.id] }
+    }
+    case 'flip':
+      return { doc: flipPaths(doc, ids, c.axis), selected: ids }
+    case 'duplicate': {
+      const step = copyStep(doc)
+      return duplicate(doc, ids, translate(step, step)) ?? { error: 'Select a shape first.' }
     }
     case 'delete':
       return { doc: { ...doc, paths: doc.paths.filter((p) => !chosen.has(p.id)) }, selected: [] }

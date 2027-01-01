@@ -9,6 +9,7 @@ import type { Command } from '../../lib/commands'
 import { loadPaper } from '../../lib/paper'
 import type { Selection } from './useSelection'
 import type { ShapeEdits } from './useShapeEdits'
+import { useClipboard } from './useClipboard'
 
 // The commands (and Tidy's fitting) load with the first preview or command: none is needed to open the app.
 const loadCommands = () => import('../../lib/commands')
@@ -32,10 +33,13 @@ type Input = {
   editDoc: ShapeEdits['editDoc']
   shareEdges: boolean
   inks: InkEdits
+  /** Edit mode: where ⌘C, ⌘X and ⌘V copy, cut and paste shapes. */
+  editing: boolean
 }
 
-export function useCommands({ doc, selection, editDoc, shareEdges, inks }: Input) {
+export function useCommands({ doc, selection, editDoc, shareEdges, inks, editing }: Input) {
   const { docRef, selectedIds, setSelectedIds, setSelectedNodes, lockedSet, hiddenSet } = selection
+  useClipboard({ active: editing && !!doc, docRef, selectedIds, setSelectedIds, setSelectedNodes, editDoc, inks })
   const [preview, setPreview] = useState<CommandPreview | null>(null)
   /** The command being hovered now, by key: a preview worked out for any other is dropped. */
   const wanted = useRef<string | null>(null)

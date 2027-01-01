@@ -21,6 +21,7 @@ describe('menuItems', () => {
     const flat = labels([square('a', 0)]).flat()
     expect(flat).toContain('Tidy into a rectangle')
     expect(flat).toContain('Edit nodes')
+    expect(flat).toEqual(expect.arrayContaining(['Duplicate', 'Flip horizontal', 'Flip vertical']))
     expect(flat.at(-1)).toBe('Delete')
   })
   it('counts what Delete takes, and offers Group, Ungroup and Break apart when they apply', () => {
