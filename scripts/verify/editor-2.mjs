@@ -325,6 +325,8 @@ import { url } from './args.mjs'
   const fields = gp.locator('[data-gradient-fields]')
   // The panel's tool row has the gradient: add one, and its Angle turns the line about its middle.
   await openRow(gp, 'tool')
+  // A click that lands while the drawing is still settling selects nothing (seen on a loaded CI runner): click again.
+  for (let n = 0; n < 3 && !(await fields.locator('[data-gradient-add]').waitFor({ timeout: 5_000 }).then(() => true, () => false)); n++) await gp.mouse.click(...at(70, 100))
   await fields.locator('[data-gradient-add]').click()
   await fields.locator('[data-gradient-angle]').fill('90')
   const turned = /<linearGradient[^>]*>/.exec(await exportSvg(gp))?.[0] ?? ''
@@ -376,6 +378,8 @@ import { url } from './args.mjs'
   await ap.mouse.click(...at(70, 100))
   const fields = ap.locator('[data-gradient-fields]')
   await openRow(ap, 'tool')
+  // A click that lands while the drawing is still settling selects nothing (seen on a loaded CI runner): click again.
+  for (let n = 0; n < 3 && !(await fields.locator('[data-gradient-add]').waitFor({ timeout: 5_000 }).then(() => true, () => false)); n++) await ap.mouse.click(...at(70, 100))
   await fields.locator('[data-gradient-add]').click()
   // Linear, with its angle box: the style row keeps Reverse in the panel.
   const fits = await fields.locator('[data-gradient-style-row]').evaluate((el) => el.scrollWidth <= el.clientWidth)
