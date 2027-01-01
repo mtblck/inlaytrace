@@ -60,7 +60,7 @@ export function useMake({ settings, stickerSettings, useCase, guided, name, imag
     setForUse(useCase?.id)
     setForImage(image)
     // Another image of the set keeps the card, and its settings already have the card's (useImageSet).
-    if (!(inSet && image !== forImage && useCase?.id === forUse)) {
+    if (!(inSet && image !== forImage)) {
       setPicked(cardForUse(useCase?.id))
       before.current = { set: {}, was: {}, job: !!useCase && traced }
     }

@@ -210,12 +210,21 @@ export function useImageSet({ session, settings, svg, trace, ready, broken, setP
   const cardForAll = async (picked: MakeCard, to: MakeCard, sticker: Edits['sticker']) => {
     if (!itemsRef.current.length) return
     const from = applied.current ?? picked
-    applied.current = to
-    ;(await import('../make/setCards')).cardForAll(many(), from, to, sticker)
+    try {
+      const { cardForAll: apply } = await import('../make/setCards')
+      applied.current = to
+      apply(many(), from, to, sticker)
+    } catch {
+      setNote(`Couldn’t give the other images ${to.label}’s settings: part of the app didn’t load. Check the connection, then pick the card again.`)
+    }
   }
 
   /** The look and settings on screen, for every image of the set (make/setCards lookForAll). */
-  const lookForAll = async () => (await import('../make/setCards')).lookForAll(many(), settings)
+  const lookForAll = () =>
+    import('../make/setCards').then(
+      (m) => m.lookForAll(many(), settings),
+      () => setNote('Couldn’t copy the look: part of the app didn’t load. Check the connection and try again.'),
+    )
 
   const others = items.filter((i) => i.key !== current)
   const waiting = others.filter((i) => i.state === 'waiting' || i.state === 'tracing').length + (ready || broken ? 0 : 1)
