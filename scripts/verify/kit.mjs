@@ -309,7 +309,7 @@ export async function smoothChecks(page, label) {
   if (made) await page.keyboard.press(`${MOD}+z`)
 }
 
-/** Nodes tool: add a node on the outline, then smooth, sharpen and round corners. Leaves the shape as it was. */
+/** Direct select: add a node on the outline, then smooth, sharpen and round corners. Leaves the shape as it was. */
 export async function nodeOpChecks(page, label) {
   const nodes = () => page.locator('[data-node]').count()
   const handlesOf = (key) => page.locator(`[data-handle^="${key}:"]`).count()
@@ -666,7 +666,7 @@ export async function editorChecks(page, label, n) {
   check((await page.locator('[data-overlay="nodes"]').getAttribute('fill')) === '#aa00ff', `${label}: node color applied`)
   await shot(page, `${n}a-${label}-overlays`)
 
-  // Select the largest shape with the Nodes tool by clicking its hit target, then drag a node.
+  // Select the largest shape with Direct select by clicking its hit target, then drag a node.
   await page.keyboard.press('a')
   check((await page.getByRole('radio', { name: 'Direct select' }).getAttribute('aria-checked')) === 'true', `${label}: A picks Direct select`)
   const hits = page.locator('path[data-path-id]')

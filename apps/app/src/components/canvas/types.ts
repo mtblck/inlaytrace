@@ -39,9 +39,9 @@ export type Props = {
   background: string | null
   /** A sticker's backing, behind the background, and its cut line; its box can reach past the drawing, and the fit makes room for it. */
   sticker?: StickerShapes | null
-  /** Selected shapes. In the Nodes tool only the first is edited. */
+  /** Selected shapes. In Direct select only the first is edited. */
   selectedIds: string[]
-  /** Selected nodes of the shape being edited with the Nodes tool. */
+  /** Selected nodes of the shape being edited with Direct select. */
   selectedNodes: NodeRef[]
   axis: Axis | null
   onSelect: (id: string | null, mode?: SelectMode) => void
@@ -64,7 +64,7 @@ export type Props = {
   onDragNode: (ref: NodeRef, part: NodePart, to: Pt, phase: 'move' | 'end', smooth: boolean) => void
   /** Moving, scaling or rotating the selected shapes: `m` is relative to where the drag began. */
   onTransform: (m: Affine, phase: 'move' | 'end') => void
-  /** Double-click on the edited shape's outline with the Nodes tool: add a node there (SVG units). */
+  /** Double-click on the edited shape's outline with Direct select: add a node there (SVG units). */
   onAddNode: (at: Pt) => void
   /** The eyedropper is armed: the next click on the image picks a colour from the original there (SVG units). */
   picking: boolean

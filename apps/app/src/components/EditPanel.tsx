@@ -49,7 +49,7 @@ type Props = {
   /** The rail's tool (components/Workspace.tsx); the panel shows its properties. */
   tool: Tool
   detached: boolean
-  /** `nodes` counts the edited shape's nodes; `selectedNodes` those picked with the Nodes tool. */
+  /** `nodes` counts the edited shape's nodes; `selectedNodes` those picked with Direct select. */
   selection: { key: string; shapes: number; nodes: number; selectedNodes: number; box: Box | null } | null
   onDeleteSelection: () => void
   /** Group the selection, ungroup it, or change its paint order. `grouped`: the selection includes a group. */
@@ -77,7 +77,7 @@ type Props = {
   /** One typed field of the bounds; `lock` keeps W and H in proportion. Changes in one field undo together. */
   onBox: (field: keyof Box, value: number, lock: boolean) => void
   onBoxDone: () => void
-  /** Smooth, sharpen or round every selected node (Nodes tool). */
+  /** Smooth, sharpen or round every selected node (Direct select). */
   onNodeOp: (op: 'smooth' | 'sharpen' | 'round', radius?: number) => void
   /** Shared edges (#212): whether a node moved on an edge two shapes share moves in both. */
   shareEdges?: boolean

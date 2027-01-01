@@ -19,7 +19,7 @@ type Input = {
 
 export function useSelection({ doc, shown, edits, tool, onEdit }: Input) {
   const [selectedIds, setSelectedIds] = useState<string[]>([])
-  /** Nodes selected in the shape the Nodes tool is editing (the first selected shape). */
+  /** Nodes selected in the shape Direct select is editing (the first selected shape). */
   const [selectedNodes, setSelectedNodes] = useState<NodeRef[]>([])
   /** Why Delete kept some nodes (where shapes meet); cleared when you pick nodes again. */
   const [nodeNote, setNodeNote] = useState<string | null>(null)

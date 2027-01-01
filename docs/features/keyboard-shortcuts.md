@@ -46,8 +46,8 @@ panel. The choice is kept in this browser.
 
 | Keys | Does |
 | --- | --- |
-| V | Select: pick, move and scale shapes |
-| A | Direct select: edit one shape's nodes and curves |
+| V | Select: pick, move and scale shapes (a click on a grouped shape picks its whole group) |
+| A | Direct select: pick one shape, even inside a group, and edit its nodes and curves |
 | ⇧M | Shape builder: drag across shapes to merge them into one, in the color of the first; hold ⌥ to delete what the drag crosses |
 | M | Mirror |
 | F | Fix in image: open Clean up zoomed on the selected shapes |

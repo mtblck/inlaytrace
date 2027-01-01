@@ -101,7 +101,7 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
       setMarquee(null)
       if (d.moved && p) props.onMarquee(normRect(d.start, p), d.mode, containOf(e) ? 'contain' : 'touch')
       // A plain click on empty canvas clears the selection, and on a shape
-      // (Nodes tool) selects it. A ⇧/⌥-click that misses keeps the selection.
+      // (Direct select) selects it. A ⇧/⌥-click that misses keeps the selection.
       else if (!d.moved && d.mode === 'set') props.onSelect(d.clickId, 'set')
     }
   }
@@ -143,7 +143,7 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
   const shapeDown = useRef<(e: RPointerEvent, id: string) => void>(() => {})
   shapeDown.current = (e, id) => {
     if (tool === 'nodes') {
-      // In the Nodes tool a drag anywhere draws a marquee round nodes; a click picks the shape.
+      // In Direct select a drag anywhere draws a marquee round nodes; a click picks the shape.
       if (id === props.selectedIds[0]) startMarquee(e, id)
       else {
         e.stopPropagation()
