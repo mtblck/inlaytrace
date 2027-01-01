@@ -1,0 +1,111 @@
+---
+/**
+ * SVG, DXF, EPS or PDF: which file to send. What each keeps is the app's
+ * exporters' (docs/features/export.md); the sizes are the fox logo's trace
+ * saved by those exporters at 100 mm wide (scripts/article-art.mjs).
+ */
+import ArticlePage from '../../layouts/ArticlePage.astro'
+import Trace from '../../components/Trace.astro'
+import art from '../../data/article-art.json'
+import { ARTICLES } from '../../data/articles'
+import { USE_PAGES } from '../../data/uses'
+
+const a = ARTICLES.formats
+const f = art.formats
+const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
+const SENDS = [
+  { who: 'A website, an app or another designer', send: 'SVG' },
+  { who: 'A print shop', send: 'PDF (ask: some want EPS)' },
+  { who: 'Cricut Design Space, Silhouette Designer Edition', send: 'SVG' },
+  { who: 'Silhouette Studio Basic Edition', send: 'DXF' },
+  { who: 'A laser cutter (LightBurn, xTool, Glowforge)', send: 'A cut file, as SVG or DXF' },
+  { who: 'A CNC router, CAD or a pen plotter', send: 'DXF' },
+  { who: 'Older sign, print or stock-image software', send: 'EPS' },
+  { who: 'A document, an email or social media', send: 'PNG' },
+]
+---
+
+<ArticlePage article={a}>
+  <h2>The short answer</h2>
+  <div class="table-wrap">
+    <table class="article-table">
+      <thead><tr><th scope="col">Sending it to</th><th scope="col">Send</th></tr></thead>
+      <tbody>{SENDS.map((r) => <tr><td>{r.who}</td><td>{r.send}</td></tr>)}</tbody>
+    </table>
+  </div>
+  <p>When in doubt, ask which format they want, and which version of their software they use. A minute’s question saves a failed cut or a reprint.</p>
+
+  <h2>What each one is</h2>
+  <p>All four are vector files: shapes described as lines and curves, which stay sharp at any size. They differ in what else they can hold, and in who reads them.</p>
+  <h3>SVG</h3>
+  <p>
+    The web’s own vector format, and the most widely read. It keeps fills, gradients, strokes and transparency, opens in every browser, and goes straight into Cricut Design Space, Inkscape, Illustrator,
+    Figma and most laser software. Inlay saves it optimized, with its width and height in the unit you picked, so it opens at a real size.
+  </p>
+  <h3>PDF</h3>
+  <p>
+    What print shops ask for most. Inlay’s PDF is one page at exactly the size you set, every shape a vector path in its color, gradients as smooth shading. Anyone can open it to check it, which makes it
+    the safest file to send someone you don’t know.
+  </p>
+  <h3>EPS</h3>
+  <p>
+    The older print format, PostScript in a box. It holds the same paths and gradients as the PDF, with a bounding box at your size. Send it only when someone asks for it; new software reads SVG or PDF
+    instead.
+  </p>
+  <h3>DXF</h3>
+  <p>
+    The CAD format, for CNC routers, laser cutters and plotters. It has outlines and no fills, so colors become layers: Inlay puts each color on its own layer, named for it, and writes curves as true arcs
+    a machine follows in one smooth move. If a program opens the arcs wrong, switch <strong>DXF curves</strong> to straight segments. A gradient has no place in DXF, so its shape goes on the layer of its
+    average color.
+  </p>
+
+  <h2>Laser cut files are their own thing</h2>
+  <p>
+    A laser doesn’t want shapes, it wants lines to follow. An ordinary SVG of a logo gives it every shape’s whole outline, so an edge between two colors is cut twice, once for each. A cut file has outlines
+    only, as hairlines, in the colors laser software picks operations by: red to cut, blue to score. Inlay’s cuts each shared edge once.
+  </p>
+  <figure class="article-fig">
+    <div class="panels" style="--n: 2">
+      <figure class="panel"><Trace trace={art.foxLogo} label="The fox logo as an SVG: filled shapes" /><figcaption>SVG · {kb(f.svg)}</figcaption></figure>
+      <figure class="panel">
+        <svg viewBox={`0 0 ${art.foxLogo.width} ${art.foxLogo.height}`} role="img" aria-label="The same logo as a laser cut file: red hairlines, each edge once">
+          {f.cutLines.map((d) => <path class="cut-line" d={d} />)}
+        </svg>
+        <figcaption>Cut file · {kb(f.cut)}</figcaption>
+      </figure>
+    </div>
+    <figcaption>The same trace as the SVG you’d put on a website, and as the laser cut file: red cut lines, each edge between two colors written once.</figcaption>
+  </figure>
+  <p>Inlay’s Laser cut card saves one, as SVG or DXF. For more, see <a href={USE_PAGES.laser.href}>laser cutting</a>.</p>
+
+  <h2>And PNG</h2>
+  <p>
+    A PNG isn’t a vector file: it is pixels, drawn from the vector at the size you ask for. It is the right file for places that only take pictures, like a document, a slide or a social post, and the
+    wrong one for anything that cuts or prints large. A sticker’s cut line is left out of a PNG, since there is nothing for a blade to follow.
+  </p>
+
+  <h2>How big they are</h2>
+  <p>The fox logo from <a href="/articles/logo-to-svg/">how to turn a logo into a clean SVG</a>, {art.foxLogo.paths.length} shapes, saved at {f.mm} mm wide in each format:</p>
+  <div class="table-wrap">
+    <table class="article-table">
+      <thead><tr><th scope="col">Format</th><th scope="col" class="num">Size</th><th scope="col">Keeps</th></tr></thead>
+      <tbody>
+        <tr><td>SVG</td><td class="num">{kb(f.svg)}</td><td>Fills, gradients, strokes, transparency, size</td></tr>
+        <tr><td>PDF</td><td class="num">{kb(f.pdf)}</td><td>Fills, gradients, strokes, page size (compressed)</td></tr>
+        <tr><td>EPS</td><td class="num">{kb(f.eps)}</td><td>Fills, gradients, strokes, bounding box</td></tr>
+        <tr><td>DXF</td><td class="num">{kb(f.dxf)}</td><td>Outlines and arcs, one layer per color, units</td></tr>
+        <tr><td>Laser cut SVG</td><td class="num">{kb(f.cut)}</td><td>Cut and score lines, each edge once</td></tr>
+        <tr><td>The JPEG it came from</td><td class="num">{kb(art.foxJpegBytes)}</td><td>Pixels, {art.size} × {art.size}</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>All of them are smaller than the JPEG, and all of them print sharp at any size. DXF is the biggest because it spells out every number on its own line.</p>
+
+  <h2>Check it before you send it</h2>
+  <ol>
+    <li><strong>Open it yourself.</strong> A browser opens SVG and PDF. If it looks wrong to you, it will look wrong to them.</li>
+    <li><strong>Check the size.</strong> Set it in Inlay before downloading, in inches or millimeters, and check it again in the program it goes into.</li>
+    <li><strong>Check the colors or layers.</strong> One per color you meant, and no more. A stray speck is a stray layer in a DXF.</li>
+    <li><strong>No fonts to go missing.</strong> Text traced or set by Inlay is already shapes, so it looks the same on any computer.</li>
+  </ol>
+</ArticlePage>

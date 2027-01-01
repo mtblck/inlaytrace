@@ -1,0 +1,88 @@
+---
+/**
+ * How to turn a logo into a clean SVG. The pictures are the fox (an original
+ * drawing) as a JPEG and Inlay's Logo trace of it (scripts/article-art.mjs);
+ * settings and names are the app's (docs/features/presets-and-settings.md,
+ * colours-and-background.md, comparing-and-zoom.md).
+ */
+import ArticlePage from '../../layouts/ArticlePage.astro'
+import Trace from '../../components/Trace.astro'
+import art from '../../data/article-art.json'
+import { ARTICLES } from '../../data/articles'
+
+const a = ARTICLES.logo
+const jpeg = { src: art.foxJpeg, width: art.size, height: art.size }
+const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
+/** The nose and chin, close up. */
+const close = '196 316 88 88'
+---
+
+<ArticlePage article={a}>
+  <h2>What a clean SVG looks like</h2>
+  <p>
+    A good trace of a logo has one shape for each area of color, and no more. The shapes meet exactly, with no white hairlines between them and no slivers where two colors overlap. Curves are smooth
+    where the logo curves, and corners are sharp where it has corners.
+  </p>
+  <figure class="article-fig">
+    <div class="panels" style="--n: 2">
+      <figure class="panel"><Trace jpeg={jpeg} label="A fox logo saved as a JPEG" /><figcaption>JPEG · {kb(art.foxJpegBytes)}</figcaption></figure>
+      <figure class="panel"><Trace trace={art.foxLogo} label="Inlay’s trace of it: flat shapes" /><figcaption>SVG · {art.foxLogo.paths.length} shapes · {kb(art.formats.svg)}</figcaption></figure>
+      <figure class="panel"><Trace jpeg={jpeg} view={close} label="The JPEG close up: square pixels and blotchy edges" /><figcaption>JPEG, close up</figcaption></figure>
+      <figure class="panel"><Trace trace={art.foxLogo} view={close} label="The SVG close up: straight, sharp edges" /><figcaption>SVG, close up</figcaption></figure>
+    </div>
+    <figcaption>
+      A {art.size} px JPEG of a fox logo and Inlay’s trace of it with the Logo look. Close up, the JPEG is squares and compression blotches; the SVG is {art.foxLogo.paths.length} shapes with
+      straight edges and sharp points, and it stays that way at any size.
+    </figcaption>
+  </figure>
+  <p>
+    That is also why a clean SVG is small. Each shape is a few dozen numbers, so a simple logo comes to a kilobyte or two. If a trace of a flat logo runs to hundreds of kilobytes, it is full of
+    specks and wobbles that shouldn’t be there.
+  </p>
+
+  <h2>Start from the best copy you have</h2>
+  <p>The tracer can only follow the edges it is given. A few minutes finding a better file saves more time than any setting.</p>
+  <ul>
+    <li><strong>Bigger is better.</strong> Look for the largest version: the original from whoever designed it, a press kit, a PDF of a letterhead, or the image behind the logo on a website rather than a screenshot of it.</li>
+    <li><strong>PNG over JPEG.</strong> A JPEG smudges every edge with compression blotches. A PNG keeps them crisp. A JPEG that has been saved again and again is the worst of all.</li>
+    <li><strong>Straight on and flat.</strong> A photo of a sign or a shirt has perspective, shading and texture. Crop and straighten it in Clean up first, and expect to tidy more afterward.</li>
+  </ul>
+  <p>If all you have is blurry, a screenshot or a tiny JPEG, read <a href="/articles/fix-blurry-logo/">how to fix a blurry or pixelated logo</a> first.</p>
+
+  <h2>Trace it as a logo</h2>
+  <p>
+    Open the image in Inlay with <a href={a.app}>{a.cta}</a>. It starts on the <strong>Logo</strong> look: up to 8 flat colors, specks under 8 px folded into their surroundings, and sharp corners kept
+    sharp. Each edge between two colors is traced once and shared by the shapes on both sides, so they fit together exactly.
+  </p>
+  <p>If the logo is a single color, like a stamp or a black mark on white, <strong>Line art</strong> gives you that one ink on a transparent background instead.</p>
+
+  <h2>The three settings that matter</h2>
+  <p>Under <strong>Fine-tune</strong>:</p>
+  <ul>
+    <li>
+      <strong>Colors</strong> caps how many colors the trace can use. Set it a little above the number you can see: the soft pixels along every edge compete for slots, and with too low a cap two real
+      colors merge into one.
+    </li>
+    <li><strong>Ignore specks</strong> folds shapes smaller than that many pixels into what surrounds them. Raise it if dust and JPEG blotches come through as tiny shapes. Lower it if a dot or a thin line disappears.</li>
+    <li><strong>Smoothing</strong> trades wobble for faithfulness. More smoothing gives rounder, calmer curves; less follows the image more closely. Lettering usually wants a little less than big shapes.</li>
+  </ul>
+  <p>Every change traces again in a moment, so try a few and watch the canvas.</p>
+
+  <h2>Tidy what the tracer can’t know</h2>
+  <p>A tracer sees pixels, not intent. A few fixes are quicker by hand:</p>
+  <ul>
+    <li><strong>Exact brand colors.</strong> Click a color and <strong>Replace</strong> it with the hex code from the brand guide, or paste the codes into <strong>Use my colors</strong> before tracing.</li>
+    <li><strong>Two shades that should be one.</strong> <strong>Merge</strong> them, and the edge between them goes.</li>
+    <li><strong>A white box behind the logo.</strong> Remove the background in the Image step, or remove the white color, so the logo sits on transparency.</li>
+    <li><strong>Lettering in a known font.</strong> Turn on <strong>Recognize text</strong> and Inlay redraws the words in the closest of 108 Google Fonts families, as shapes. Custom lettering stays traced.</li>
+    <li><strong>A stray shape or a lumpy node.</strong> Edit shapes lets you select, delete and move nodes, then download again.</li>
+  </ul>
+
+  <h2>Check it before you use it</h2>
+  <ol>
+    <li><strong>Compare.</strong> Drag the Split handle across the logo, or switch to Difference, which is black wherever the SVG matches the image and bright wherever it doesn’t.</li>
+    <li><strong>Zoom in.</strong> Look at the smallest text and the sharpest points. That is where a trace goes wrong first.</li>
+    <li><strong>Count the colors.</strong> The palette should be the logo’s colors and nothing else.</li>
+    <li><strong>Download at a real size.</strong> Set the width in inches or millimeters, and the SVG opens at that size in other apps. For which format to send where, see <a href="/articles/svg-dxf-eps-or-pdf/">SVG, DXF, EPS or PDF</a>.</li>
+  </ol>
+</ArticlePage>

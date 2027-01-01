@@ -9,7 +9,7 @@ import { type PresetId, type Settings } from '../engine/presets'
 import { speckChoices } from './guide'
 import { MARGINS, STICKER_DEFAULTS, type StickerSettings } from './sticker'
 
-export type UseId = 'cricut' | 'sticker' | 'laser' | 'plotter' | 'screen-print' | 'blurry-logo'
+export type UseId = 'cricut' | 'sticker' | 'laser' | 'stencil' | 'plotter' | 'screen-print' | 'blurry-logo' | 'logo'
 
 export type Use = {
   id: UseId
@@ -67,6 +67,15 @@ export const USES: Use[] = [
     sticker: null,
   },
   {
+    id: 'stencil',
+    title: 'Set up for a stencil',
+    note: 'Two colors, with tiny specks tidied away, and the dark parts cut out of a sheet with bridges that keep the middles of letters like O and A from falling out.',
+    look: flat,
+    // Laser cut's tidy, tiled pieces, in two colors: what is cut and what is left. A photo's shapes cut out, not stacked.
+    settings: (preset) => ({ ...tidier(preset), ...tiled(preset), colors: 2, ...(preset === 'photo' ? { shapes: 'cutout' as const } : {}) }),
+    sticker: null,
+  },
+  {
     id: 'plotter',
     title: 'Set up for a pen plotter',
     note: 'Single-line strokes, so the pen draws each line once down its middle.',
@@ -90,6 +99,14 @@ export const USES: Use[] = [
     look: (guess) => (guess === 'lineart' ? guess : 'logo'),
     // Remove blur is on for every image from the site already; kept so this job says it outright. Its lettering is set in a font.
     settings: () => ({ deblur: true, recogniseText: true }),
+    sticker: null,
+  },
+  {
+    id: 'logo',
+    title: 'Set up for a logo',
+    note: 'Flat colors whose shapes share their edges, so the SVG is small and clean, ready for print, the web or a cutter.',
+    look: (guess) => (guess === 'lineart' ? guess : 'logo'),
+    settings: () => ({}),
     sticker: null,
   },
 ]

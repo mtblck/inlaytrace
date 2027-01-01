@@ -1,0 +1,101 @@
+---
+/**
+ * How to make a stencil that holds together. The pictures are a bakery sign
+ * (an original design, scripts/article-art.mjs) traced as the Stencil card
+ * traces it, the pieces that fall out without bridges (the light shapes of
+ * that trace other than the background: its islands), and the card's own
+ * stencil of it (make/stencil.ts). Behavior is docs/features/workspace.md's.
+ */
+import ArticlePage from '../../layouts/ArticlePage.astro'
+import Trace from '../../components/Trace.astro'
+import art from '../../data/article-art.json'
+import { ARTICLES } from '../../data/articles'
+
+const a = ARTICLES.stencil
+const s = art.stencil.sheet
+const sheetView = `${s.x} ${s.y} ${s.width} ${s.height}`
+const sheetRect = `M${s.x} ${s.y}H${s.x + s.width}V${s.y + s.height}H${s.x}Z`
+/** The trace's light shapes but the background (which reaches the picture's edge): the middles a cut goes all the way round. */
+const frame = `M0 0L0 ${art.size}L${art.size} ${art.size}L${art.size} 0Z`
+const dark = (fill: string) => fill !== '#ffffff'
+const islands = art.sign.paths.filter((p) => !dark(p.fill) && !p.d.startsWith(frame))
+const cuts = art.sign.paths.filter((p) => dark(p.fill))
+const mm = art.stencil.mm
+---
+
+<ArticlePage article={a}>
+  <h2>Why the middles fall out</h2>
+  <p>
+    A stencil is a sheet with holes cut where the paint should go. Wherever a cut goes all the way round a piece of the sheet, like the middle of an O, that piece is held by nothing, and it falls out.
+    Paint through it and the O comes out as a solid blob.
+  </p>
+  <p>
+    Lettering is full of them: A, B, D, O, P, Q and R all have at least one, and B has two. So does any ring or border around a design, which is the worst case of all: cut it, and everything inside the
+    ring falls out with it.
+  </p>
+  <figure class="article-fig">
+    <div class="panels many" style="--n: 3">
+      <figure class="panel"><Trace jpeg={{ src: art.signJpeg, width: art.size, height: art.size }} label="A round bakery sign reading GOOD BREAD" /><figcaption>The design</figcaption></figure>
+      <figure class="panel">
+        <svg viewBox={`0 0 ${art.size} ${art.size}`} role="img" aria-label={`Cut as it is: ${islands.length} pieces, shown in pink, fall out, the whole middle of the ring among them`}>
+          <rect class="sheet-cut" width={art.size} height={art.size} />
+          {cuts.map((p) => <path d={p.d} fill="#ffffff" />)}
+          {islands.map((p) => <path class="falls-out" d={p.d} />)}
+        </svg>
+        <figcaption>No bridges · {islands.length} pieces fall out</figcaption>
+      </figure>
+      <figure class="panel">
+        <svg viewBox={sheetView} role="img" aria-label={`Inlay’s stencil of it: the same cut-outs with ${art.stencil.bridges} bridges holding every middle in place`}>
+          <path class="sheet-cut" fill-rule="evenodd" d={`${sheetRect}${art.stencil.cut}`} />
+        </svg>
+        <figcaption>With bridges · {art.stencil.bridges} of them</figcaption>
+      </figure>
+    </div>
+    <figcaption>
+      A sign traced in two colors and cut out of a sheet. Without bridges, the {islands.length} pieces in pink fall out: the middles of the letters, and the whole disc inside the ring. Inlay’s Stencil card
+      gives each one a bridge, and the big ones a second, so the sheet stays in one piece. Made at {mm} mm across, with 1.5 mm bridges.
+    </figcaption>
+  </figure>
+
+  <h2>Bridges hold them in</h2>
+  <p>
+    A bridge is a thin strip of sheet left across the cut, joining the middle to the rest of the stencil. It leaves a thin gap in the painted letter, which is the look of stencil lettering on crates and
+    signs. Where the bridges go decides whether that gap looks deliberate or like a mistake:
+  </p>
+  <ul>
+    <li><strong>Across the shortest way.</strong> A bridge where the middle comes nearest the outside crosses the least paint, so the gap is small.</li>
+    <li><strong>Two for a big middle.</strong> One bridge lets a large piece twist and lift while you paint. A second on the far side holds it flat.</li>
+    <li><strong>Matched across letters.</strong> Bridges at the same height in each letter read as a style. Scattered ones read as damage.</li>
+  </ul>
+  <p>
+    Inlay’s <strong>Stencil</strong> card does the first two for you. Every middle gets a bridge where it comes nearest the rest of the sheet, and a big one a second on its far side. The canvas shows the
+    sheet with its cut-outs and how many middles it holds, so you can check it before cutting.
+  </p>
+
+  <h2>How wide to make them</h2>
+  <p>
+    Inlay starts bridges at <strong>1.5 mm</strong>, at the size you set for the stencil. Wider bridges are stronger and show more. Go wider for a large stencil, a floppy or thin material, or one you’ll
+    use many times; stay narrow for small, fine lettering. The sheet also runs past the design by a <strong>Margin</strong> (10 mm by default), so nothing along the edge is cut free.
+  </p>
+
+  <h2>Simplify the design first</h2>
+  <p>A stencil has two colors, paint and no paint, and every part of the sheet has to be strong enough to survive. So:</p>
+  <ul>
+    <li>
+      <a href={a.app}>{a.cta}</a> opens with the picture traced in two colors, specks tidied away, and each shape just what shows of it, so every cut-out is a clean single piece.
+    </li>
+    <li>Thicken thin lines, or leave them out. A hairline of paint is hard to cut and a hairline of sheet tears.</li>
+    <li>Decide which parts are cut. By default the dark parts are cut out and painted; choose <strong>Light parts</strong> under Cut out to paint the rest instead.</li>
+    <li>Shading doesn’t work in one coat. For a photo, trace it as two colors and accept a bold, posterized look, or cut one stencil per tone.</li>
+  </ul>
+
+  <h2>Cut it</h2>
+  <p>
+    <strong>Download stencil SVG</strong> saves the sheet’s edge and every cut-out as red hairlines at the size you set plus the margin, which is what laser software reads as cut lines. The same file
+    goes into Cricut Design Space or Silhouette Studio to cut from stencil film or vinyl, or print it and cut it by hand with a craft knife.
+  </p>
+  <p>
+    Painting through it, spray in light coats held square to the surface, and keep the stencil flat, with repositionable adhesive or tape, so paint doesn’t creep under the edges. Lift it while the paint is
+    still wet.
+  </p>
+</ArticlePage>

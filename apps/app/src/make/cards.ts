@@ -57,8 +57,7 @@ export const MAKE_CARDS: MakeCard[] = [
     id: 'stencil',
     label: 'Stencil',
     blurb: 'The dark parts cut out of a sheet to paint or spray through, in two colors, with bridges that keep the middles of letters like O and A from falling out.',
-    // Laser cut's tidy, tiled pieces, in two colors: what is cut and what is left. A photo's shapes cut out, not stacked.
-    settings: (preset) => ({ ...job('laser').settings(preset), colors: 2, ...(preset === 'photo' ? { shapes: 'cutout' as const } : {}) }),
+    settings: job('stencil').settings,
     download: { label: 'Download stencil SVG', run: (x) => x.stencil() },
   },
   { id: 'plotter', label: 'Pen plotter', blurb: job('plotter').note, look: 'centerline', settings: job('plotter').settings, download: { label: 'Download DXF', run: (x) => x.dxf() }, preview: 'outlines' },

@@ -42,7 +42,7 @@ export default defineConfig({
         // stylesheet loads, or a first visit skips it. Keep in step with layouts/Page.astro.
         { tag: 'style', content: '@media (min-width: 1041px) and (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }' },
         { tag: 'script', attrs: { src: '/analytics.js', defer: true } },
-        { tag: 'script', attrs: { src: '/peepless.js', defer: true, 'data-project': 'inlay', 'data-host': 'inlaytrace.com', 'data-routes': '/ /app/* /docs/* /svg-editor/* /privacy/* /terms/* /cricut/* /laser-cutting/* /single-line-svg/* /screen-printing/* /blurry-logo-to-vector/* /compare/*', 'data-endpoint': '/_mb/events', 'data-ignore-param': 'mb-ignore', 'data-respect-gpc': '' } },
+        { tag: 'script', attrs: { src: '/peepless.js', defer: true, 'data-project': 'inlay', 'data-host': 'inlaytrace.com', 'data-routes': '/ /app/* /docs/* /svg-editor/* /privacy/* /terms/* /cricut/* /laser-cutting/* /single-line-svg/* /screen-printing/* /blurry-logo-to-vector/* /compare/* /articles/*', 'data-endpoint': '/_mb/events', 'data-ignore-param': 'mb-ignore', 'data-respect-gpc': '' } },
       ],
       customCss: ['./src/styles/fonts.css', './src/styles/docs.css'],
       // The site's header (the cutting mat's paper ruler) with the docs' sections, not Starlight's own.

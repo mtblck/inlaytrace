@@ -1,0 +1,44 @@
+---
+/**
+ * The articles, listed (src/data/articles.ts): how-tos for the jobs people
+ * bring to Inlay, each with real traces and a button into the app.
+ */
+import Page from '../../layouts/Page.astro'
+import { ARTICLE_LIST } from '../../data/articles'
+import '../../styles/articles.css'
+
+const schema = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Inlay', item: new URL('/', Astro.site).href },
+      { '@type': 'ListItem', position: 2, name: 'Articles', item: new URL('/articles/', Astro.site).href },
+    ],
+  },
+]
+---
+
+<Page
+  title="Articles: logos, vector art and SVGs · Inlay"
+  description="How-tos for turning pictures into vector art: clean logo SVGs, blurry logos, layered SVGs for Cricut, stencils and which file format to send, each with real traces."
+  schema={schema}
+  mat
+>
+  <section class="legal-hero" aria-labelledby="articles-title">
+    <h1 id="articles-title">Articles</h1>
+    <p class="sub">How to turn pictures into vector art that cuts, prints and scales well, shown with real traces from Inlay.</p>
+  </section>
+  <ul class="article-list">
+    {
+      ARTICLE_LIST.map((a) => (
+        <li>
+          <a href={a.href}>
+            <h2>{a.title}</h2>
+            <p>{a.description}</p>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</Page>

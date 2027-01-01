@@ -1,0 +1,200 @@
+/* The articles (layouts/ArticlePage.astro, pages/articles/): the legal pages' sheet on the mat, with pictures and tables in it. */
+
+.article-hero .kicker {
+  margin: 0 0 14px;
+  font: 700 0.9rem 'JetBrains Mono Variable', ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.article-hero .kicker a {
+  color: var(--mark);
+  text-decoration: none;
+}
+.article-hero .kicker a:hover {
+  text-decoration: underline;
+}
+.article-hero .actions {
+  margin-top: 28px;
+}
+
+.article-sheet {
+  font-size: 1.04rem;
+  line-height: 1.6;
+}
+.mat-page .article-sheet h3 {
+  margin: 28px 0 0;
+  color: var(--ink);
+  font-size: 1.12rem;
+  font-weight: 750;
+}
+.article-sheet ol {
+  margin: 12px 0 0;
+  color: #2c3a34;
+}
+.article-sheet ol li + li {
+  margin-top: 8px;
+}
+.article-sheet a:not(.button) {
+  color: var(--link);
+}
+
+/* Pictures: a row of panels, each a trace or the image it came from, on a sunk card with a tag under it. */
+.article-fig {
+  margin: 28px 0 8px;
+}
+.article-fig .panels {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr));
+  gap: 12px;
+}
+.article-fig .panel {
+  margin: 0;
+  padding: 10px;
+  border-radius: 4px;
+  background: var(--paper-sunk);
+}
+.article-fig .panel svg,
+.article-fig .panel img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: #ffffff;
+}
+/* A white or pale layer, on a dark backing sheet so it shows (as the use pages'). */
+.article-fig .panel img.light {
+  background: #2c3a34;
+}
+.article-fig .panel figcaption {
+  margin-top: 8px;
+  color: #3a4842;
+  font: 500 0.8rem 'JetBrains Mono Variable', ui-monospace, monospace;
+}
+.article-fig > figcaption {
+  margin-top: 10px;
+  color: #4a5a53;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+/* The stencil sheet: cardboard, with the cut-outs showing the paper behind it. */
+.article-fig .sheet-cut {
+  fill: #c8a165;
+}
+.article-fig .cut-line {
+  fill: none;
+  stroke: #ff0000;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.article-fig .falls-out {
+  fill: #ec008c;
+}
+
+/* Tables (the formats): the use pages' table rules (mat.css), in ink on paper. */
+.mat-page .article-table {
+  margin-top: 20px;
+  line-height: 1.45;
+}
+.mat-page .article-table th,
+.mat-page .article-table td,
+.mat-page .article-table tbody tr:first-child td {
+  border-bottom-color: var(--rule);
+  color: #2c3a34;
+}
+.mat-page .article-table thead th {
+  border-bottom: 1.5px solid var(--ink);
+  color: var(--ink);
+}
+.mat-page .article-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.article-note {
+  margin: 20px 0 0;
+  padding: 14px 18px;
+  border-left: 4px solid var(--mark);
+  background: var(--paper-sunk);
+}
+.article-note p:first-child {
+  margin-top: 0;
+}
+
+/* The try-it box at the end of the text. */
+.article-try {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 44px;
+  padding: 20px 22px;
+  border-radius: 4px;
+  background: var(--ink);
+}
+.article-sheet .article-try p {
+  margin: 0;
+  max-width: 28em;
+  color: var(--paper);
+}
+.article-try .button {
+  --focus: var(--mark);
+}
+
+.article-more {
+  padding-top: 0;
+}
+
+/* The list of articles (pages/articles/index.astro): a sheet per article. */
+.article-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin: 0;
+  padding: 0 0 112px;
+  list-style: none;
+}
+.article-list a {
+  display: block;
+  height: 100%;
+  padding: 28px 28px 24px;
+  border-radius: 2px;
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: 0 20px 36px rgb(0 0 0 / 0.25);
+  --focus: var(--ink);
+}
+.article-list a:hover h2 {
+  text-decoration: underline;
+}
+.mat-page .article-list h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.35rem;
+  font-weight: 800;
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.article-list p {
+  margin: 10px 0 0;
+  color: #3a4842;
+  font-size: 0.98rem;
+}
+
+@media (max-width: 900px) {
+  .article-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .article-fig .panels.many {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .article-try {
+    padding: 18px;
+  }
+}

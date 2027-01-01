@@ -32,22 +32,24 @@ on top when you came from a use-case page.
 ## Set up for a job
 
 Each of the site's use-case pages (Cricut, laser cutting, pen plotters,
-screen printing, blurry logos, stickers) opens the app set up for that job,
+screen printing, blurry logos, stickers) opens the app set up for that job, and so do the articles,
 with a link like `/app/?guide=cricut` (`apps/app/src/lib/uses.ts`). The
 panel says what was set up (*Set up for a pen plotter*) while that job's card
 is picked. Picking another card puts back what the job changed. Those links start
 on a new image rather than bringing back the last session. Make starts on
 that job's card, so Download (the header's, or on a phone the one above the
-panel) saves the job's file from the start (a blurry logo starts on **Print or web**).
+panel) saves the job's file from the start (a blurry logo or a logo starts on **Print or web**).
 
 | Link | Starts on | Settings | Make card |
 | --- | --- | --- | --- |
 | `?guide=cricut` | Flat colors (a photo or ink drawing keeps its guess) | Tiny bits: Tidier | Cricut and Silhouette: **Download layers (.zip)** |
 | `?guide=sticker` | The best guess | | Sticker: Medium border, cut line on |
 | `?guide=laser` | Flat colors (as Cricut) | Tiny bits: Tidier, Tiled | Laser cut: **Download cut file** |
+| `?guide=stencil` | Flat colors (as Cricut) | Tiny bits: Tidier, Tiled, 2 colors | Stencil: **Download stencil SVG** |
 | `?guide=plotter` | Single-line strokes | | Pen plotter: **Download DXF** |
 | `?guide=screen-print` | Flat colors (as Cricut) | Tiny bits: Tidier | Screen print: **Download layers (.zip)** |
 | `?guide=blurry-logo` | Flat colors (an ink drawing keeps Black lines) | Remove blur, Recognize text | Print or web |
+| `?guide=logo` | Logo (an ink drawing keeps Line art; any other guess becomes Logo) | | Print or web |
 
 The look it starts on is marked as the best guess in Look. Every choice is
 still yours to change, and picking another look keeps the job's settings.

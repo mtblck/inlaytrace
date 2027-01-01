@@ -3,13 +3,15 @@
  * A use-case page (src/data/uses.ts): one job people search for, on the
  * cutting mat. A hero whose button opens the app set up for
  * the job, the page's own sections (the default slot), its questions (also
- * as FAQPage data), the other jobs, and a breadcrumb for search. Every
+ * as FAQPage data), the other jobs, the articles on the same job (the long
+ * version), and a breadcrumb for search. Every
  * picture comes from a real trace (components/Art.astro).
  */
 import Page from './Page.astro'
 import Machines from '../components/Machines.astro'
 import Private from '../components/Private.astro'
 import { USE_MENU, type UsePage as Use } from '../data/uses'
+import { ARTICLE_LIST } from '../data/articles'
 
 interface Props {
   /** The browser title and the search result's: the query first. */
@@ -80,6 +82,7 @@ const schema = [
     <h2>More</h2>
     <ul>
       {USE_MENU.filter((u) => u.href !== use.href && !u.href.startsWith(use.href + '#')).map((u) => <li><a href={u.href}>{u.label}</a></li>)}
+      {ARTICLE_LIST.filter((a) => a.use?.href === use.href).map((a) => <li><a href={a.href}>{a.title}</a></li>)}
       <li><a href="/svg-editor/">Edit an SVG</a></li>
       <li><a href="/compare/">Compare tracers</a></li>
     </ul>

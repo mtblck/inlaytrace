@@ -1,0 +1,110 @@
+---
+/**
+ * How to fix a blurry or pixelated logo. Adds to the use-case page
+ * (/blurry-logo-to-vector/, the short version) rather than repeating it: the
+ * causes, the limits and when to redraw. Pictures: the fox blurred 5 px,
+ * traced with and without Remove blur (art.json, scripts/site-art.mjs), and
+ * blurred more and more, each with Remove blur (article-art.json).
+ * Behavior is docs/features/presets-and-settings.md's.
+ */
+import ArticlePage from '../../layouts/ArticlePage.astro'
+import Art from '../../components/Art.astro'
+import Trace from '../../components/Trace.astro'
+import siteArt from '../../data/art.json'
+import art from '../../data/article-art.json'
+import { ARTICLES } from '../../data/articles'
+import { USE_PAGES } from '../../data/uses'
+
+const a = ARTICLES.blurry
+const jpeg = (src: string) => ({ src, width: art.size, height: art.size })
+---
+
+<ArticlePage article={a}>
+  <h2>Blurry and pixelated are different problems</h2>
+  <p>Both look bad, but they go wrong in different ways, and the fix is different:</p>
+  <ul>
+    <li>
+      <strong>Blurry</strong> means soft edges. A phone photo, a screenshot of a scaled-down image, or a logo that was enlarged with smoothing. Every edge is a ramp from one color to the next instead of a
+      step.
+    </li>
+    <li><strong>Pixelated</strong> means too few pixels. A 64 px favicon or an old web banner blown up, where each pixel shows as a square and every curve is a staircase.</li>
+    <li><strong>Blotchy</strong> means JPEG damage. Smudges and little checkerboards around the edges, worst on red and on small text. It often comes with either of the other two.</li>
+  </ul>
+
+  <h2>Why they trace badly</h2>
+  <p>
+    A tracer looks for areas of one color and follows their edges. On a blurred edge, the middle of the ramp is a color of its own, halfway between the two sides, so it traces as a thin band: a pale halo
+    around every shape. Thin lines are worse: blurred, they fade into their own ramps and drop out altogether.
+  </p>
+  <figure class="article-fig">
+    <div class="panels" style="--n: 2">
+      <figure class="panel"><Art name="softPlain" label="The blurry JPEG traced as it is, with pale halos around the shapes" /><figcaption>Traced as it is · {siteArt.softPlain.paths.length} shapes</figcaption></figure>
+      <figure class="panel"><Art name="softDeblurred" label="The same JPEG traced with Remove blur: flat shapes meeting edge to edge" /><figcaption>With Remove blur · {siteArt.softDeblurred.paths.length} shapes</figcaption></figure>
+    </div>
+    <figcaption>The same blurred JPEG, traced with Inlay’s Logo look. As it is, a halo of in-between color rings each shape. With Remove blur, the shapes meet edge to edge again.</figcaption>
+  </figure>
+  <p>On a pixelated image the tracer does the opposite: it faithfully follows every step of the staircase, so a circle comes out as a lumpy polygon.</p>
+
+  <h2>Fix a blurry logo with Remove blur</h2>
+  <p>
+    <strong>Remove blur</strong> (in Logo, Illustration and Outline art) measures how blurred the image is, place by place, finds the few flat colors it is made of, and works out the flat shapes that,
+    blurred the same way, would look like your image. Those are what get traced. It also takes out the colored fringe that phone cameras leave along edges.
+  </p>
+  <p>
+    It isn’t AI, and it runs on your device: about 4 seconds for a megapixel image. The app suggests it when an image’s edges measure soft, and <a href={a.app}>{a.cta}</a> opens with it on. An image
+    whose edges are already crisp is left as it is.
+  </p>
+
+  <h2>Fix a pixelated or tiny logo with Upscale 4×</h2>
+  <p>
+    For an image under 512 px, <strong>Upscale 4× with AI</strong> rebuilds it at four times the size with sharper edges, and that is what gets traced. The model (Real-ESRGAN) downloads from this site
+    the first time and then runs in your browser, so the image still isn’t uploaded. It can take half a minute, so Inlay traces the small image first and swaps in the sharper trace when it is ready.
+  </p>
+  <p>
+    Images from 512 px up can use <strong>Trace at 2× for fine detail</strong> instead, which enlarges the image without blur before tracing, so lines a pixel wide survive. It is on for Logo when you open
+    an image from this site.
+  </p>
+  <div class="article-note">
+    <p>If the logo really is pixel art, with squares on purpose, don’t smooth it: the <strong>Pixel art</strong> look keeps every square exact.</p>
+  </div>
+
+  <h2>How blurry is too blurry</h2>
+  <p>Remove blur can only bring back what the blur didn’t wipe out. Here is the same logo blurred more and more, each traced with Remove blur:</p>
+  <figure class="article-fig">
+    <div class="panels" style="--n: 2">
+      {
+        art.blurs.map((b) => (
+          <>
+            <figure class="panel"><Trace jpeg={jpeg(b.jpeg)} label={`The fox logo blurred ${b.blur} px`} /><figcaption>Blurred {b.blur} px</figcaption></figure>
+            <figure class="panel"><Trace trace={b.trace} label={`The ${b.blur} px blur traced with Remove blur`} /><figcaption>{b.blur} px, traced · {b.trace.paths.length} shapes</figcaption></figure>
+          </>
+        ))
+      }
+    </div>
+    <figcaption>
+      Blurred {art.blurs[0].blur} px, the trace is as clean as the original. At {art.blurs[1].blur} px the shapes are right but a few specks creep in. At {art.blurs[2].blur} px the blur is wider than the
+      ears’ inner triangles and the nose, and they come back rounded, in the wrong color or not at all.
+    </figcaption>
+  </figure>
+  <p>
+    A rough rule: when the blur is wider than the logo’s smallest details, those details are gone. Shading and gradients come out flat, too, since Remove blur is made for flat color. For specks left behind,
+    raise <strong>Ignore specks</strong> or delete them in Edit shapes.
+  </p>
+
+  <h2>The lettering</h2>
+  <p>
+    Blurred text is where a trace looks worst, and where it matters most. Turn on <strong>Recognize text</strong> and Inlay reads the words and redraws them in the closest of 108 Google Fonts families, as
+    shapes at the measured size and color. On a test of 60 images it picked the right family 57 times. It works best on clear text over a flat color, 18 px tall and up; lettering that matches no font
+    stays traced.
+  </p>
+
+  <h2>When to redraw it instead</h2>
+  <p>A trace is the fastest way to a clean logo, but not always the right one. Redraw, or have it redrawn, when:</p>
+  <ul>
+    <li>the blur has wiped out details you need, like thin rules, small text or a fine outline;</li>
+    <li>the logo is hand lettering or a script that no font matches, and it will be seen large;</li>
+    <li>it is going on something expensive, like a sign, an embroidered run or a print job of thousands.</li>
+  </ul>
+  <p>Even then, the trace is a good start: download the SVG and fix the few shapes that are off, rather than drawing every curve again.</p>
+  <p>For the short version, with a real phone photo of a logo traced, see <a href={USE_PAGES.blurry.href}>blurry logo to vector</a>.</p>
+</ArticlePage>

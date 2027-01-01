@@ -1,0 +1,84 @@
+---
+/**
+ * How to make a layered SVG for Cricut. Adds to the use-case page (/cricut/,
+ * the short version): why layers don't meet, specks, size, one SVG or the
+ * zip. The picture is the Idaho Potatoes logo's layers zip from the app
+ * (data/layers.ts); behavior is docs/features/export.md's and workspace.md's.
+ */
+import ArticlePage from '../../layouts/ArticlePage.astro'
+import Layers from '../../components/Layers.astro'
+import { isLight, potatoes } from '../../data/layers'
+import { ARTICLES } from '../../data/articles'
+import { USE_PAGES } from '../../data/uses'
+
+const a = ARTICLES.cricut
+---
+
+<ArticlePage article={a}>
+  <h2>What makes an SVG layered</h2>
+  <p>
+    A layered SVG has one group of shapes for each color. Cricut Design Space and Silhouette Studio bring each color in as its own layer, you cut each one from its own vinyl, and you stack them. Three
+    things decide whether that goes well: how many layers there are, whether any piece is too small to weed, and whether the layers meet when they are stacked.
+  </p>
+  <figure class="article-fig">
+    <div class="panels many" style="--n: 5">
+      <figure class="panel"><Layers set={potatoes} label="The Idaho Potatoes logo, all four layers stacked" /><figcaption>Stacked</figcaption></figure>
+      {
+        potatoes.layers.map((l) => (
+          <figure class="panel">
+            <Layers set={potatoes} layer={l.name} class={isLight(l.fill) ? 'light' : undefined} label={`The ${l.name} layer`} />
+            <figcaption>{l.fill}</figcaption>
+          </figure>
+        ))
+      }
+    </div>
+    <figcaption>A logo’s layers zip from Inlay: one SVG per color, each cut on its own and stacked.</figcaption>
+  </figure>
+
+  <h2>Use as few colors as look right</h2>
+  <p>Every color is another sheet of vinyl, another cut and another layer to line up, so the fewest colors that still look right is the goal.</p>
+  <ul>
+    <li>Set <strong>Colors</strong> a little above the number you can see. Below that, two real colors merge into one.</li>
+    <li>Two shades that should be one? <strong>Merge</strong> them, and the edge between them goes.</li>
+    <li>Cutting from vinyl you already have? Paste its colors into <strong>Use my colors</strong>, and the picture is traced in those colors only.</li>
+    <li>Leave out the background. Remove it in the Image step, or remove its color, so you don’t cut a rectangle of vinyl you’ll throw away.</li>
+  </ul>
+
+  <h2>Get rid of specks you can’t weed</h2>
+  <p>
+    A picture that looks clean on screen can hide hundreds of shapes a few pixels across: dust, JPEG blotches, the soft pixels along an edge. Each one is a piece of vinyl to pick out with a hook. <a
+      href={a.app}>{a.cta}</a> opens with specks tidied away for this reason: small shapes fold into whatever surrounds them. Raise <strong>Ignore specks</strong> further if some still get through.
+  </p>
+  <p>
+    The Cricut and Silhouette card also checks for parts too thin to cut, under <strong>Thinnest part</strong> (0.5 mm by default) at the size you set, and circles them on the canvas. A blade tears
+    them and they won’t weed. Thicken them, delete them, or make the design bigger.
+  </p>
+
+  <h2>Make the layers meet</h2>
+  <p>
+    The most common problem with a layered SVG is a white gap where two colors should touch, or a sliver where one sticks out past the other. It happens when each color was traced on its own, so the
+    two edges are two slightly different guesses at the same line.
+  </p>
+  <p>
+    Inlay traces each edge between two colors once and gives it to both shapes, so neighboring layers meet exactly. Where one color sits on another, like a letter on a badge, the color beneath runs on
+    whole under it by default (<strong>Cut out</strong>), so the stacked layers overlap there and a slightly-off placement never shows a gap. If you’d rather have the pieces side by side with no overlap,
+    like a puzzle, set <strong>Shapes</strong> to <strong>Tiled</strong>.
+  </p>
+
+  <h2>Set the size before you cut</h2>
+  <p>
+    Set the width in inches or millimeters before downloading. The SVG is saved at that size, so it opens at the size you meant, and the check for thin parts measures at that size too. After upload,
+    check the size in Design Space anyway before cutting: it’s the cheapest mistake to catch.
+  </p>
+
+  <h2>One SVG or the layers zip</h2>
+  <ul>
+    <li><strong>One SVG</strong> is what Design Space wants most of the time: upload it and each color comes in as its own layer.</li>
+    <li><strong>The layers zip</strong> (what the Cricut and Silhouette card downloads) has one SVG per color, plus the whole drawing. It is handy for cutting one color at a time or sharing a single layer.</li>
+    <li><strong>Silhouette Studio Basic Edition</strong> doesn’t open SVG. Use DXF, which Inlay exports with one layer per color. Designer Edition and up open SVG.</li>
+  </ul>
+  <p>
+    Making a sticker instead? Inlay can add a white backing and a cut line for print then cut: see <a href={USE_PAGES.sticker.href}>stickers with a cut line</a>. For the short version of all this, see
+    <a href={USE_PAGES.cricut.href}>image to SVG for Cricut</a>.
+  </p>
+</ArticlePage>

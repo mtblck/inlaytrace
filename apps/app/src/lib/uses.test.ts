@@ -14,9 +14,9 @@ describe('uses (the guide set up for a job)', () => {
 
   it('every link the site sends here names a use the app knows', () => {
     // Tests run from the repo root (one npm workspace).
-    const site = readFileSync('apps/site/src/data/uses.ts', 'utf8')
+    const site = ['uses', 'articles'].map((f) => readFileSync(`apps/site/src/data/${f}.ts`, 'utf8')).join('\n')
     const named = [...site.matchAll(/guide\('([\w-]+)'\)/g)].map((m) => m[1])
-    expect(named.length).toBeGreaterThan(4)
+    expect(named.length).toBeGreaterThan(8)
     for (const id of named) expect(findUse(id), id).not.toBeNull()
   })
 
@@ -61,11 +61,26 @@ describe('uses (the guide set up for a job)', () => {
       // Looks without Tiled keep their own shapes.
       for (const preset of ['photo', 'lineart', 'centerline', 'pixel'] as const) expect(use.settings(preset).shapes, `${id} ${preset}`).toBeUndefined()
     }
-    for (const id of ['cricut', 'screen-print', 'sticker', 'blurry-logo'] as const)
+    for (const id of ['cricut', 'screen-print', 'sticker', 'blurry-logo', 'logo'] as const)
       for (const preset of ['logo', 'illustration', 'outline'] as const) {
         expect(findUse(id)!.settings(preset).shapes, `${id} ${preset}`).toBeUndefined()
         expect(toTraceOptions({ ...settingsFor(preset), ...findUse(id)!.settings(preset) }).shapes).toBe('cutout')
       }
+  })
+
+  it('a stencil is two colors of tidy, tiled pieces, and a photo’s shapes cut out rather than stacked', () => {
+    const stencil = findUse('stencil')!
+    for (const preset of ['logo', 'illustration', 'outline'] as const) expect(stencil.settings(preset)).toMatchObject({ colors: 2, shapes: 'tiled', gradients: false })
+    expect(stencil.settings('photo')).toMatchObject({ colors: 2, shapes: 'cutout' })
+    expect(stencil.look('illustration')).toBe('logo')
+  })
+
+  it('a logo starts on Logo, or Line art when that is the guess, with its own settings', () => {
+    const logo = findUse('logo')!
+    expect(logo.look('photo')).toBe('logo')
+    expect(logo.look('illustration')).toBe('logo')
+    expect(logo.look('lineart')).toBe('lineart')
+    expect(logo.settings('logo')).toEqual({})
   })
 
   it('a sticker starts with a cut line; the blurry logo with Remove blur', () => {
