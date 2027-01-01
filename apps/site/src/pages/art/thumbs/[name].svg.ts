@@ -1,8 +1,8 @@
 /**
  * The header menu's two drawn thumbnails (components/NavThumb.astro) as image
  * files, so the menu's HTML, on every page, stays small and they load only when
- * the Make panel opens: /art/thumbs/sticker.svg (the skater with a thin cut
- * line) and /art/thumbs/blurry.svg (the soft photo and its trace, split).
+ * the Make panel opens: /art/thumbs/sticker.svg (a close-up of the skater's
+ * head inside her cut line) and /art/thumbs/blurry.svg (the soft photo and its trace, split).
  */
 import type { APIRoute } from 'astro'
 import art from '../../../data/art.json'
@@ -11,9 +11,9 @@ const paths = (list: { d: string; fill: string }[]) => list.map((p) => `<path d=
 
 function sticker(): string {
   const s = art.sticker
-  const pad = 10
-  const view = `${s.box.x - pad} ${s.box.y - pad} ${s.box.width + pad * 2} ${s.box.height + pad * 2}`
-  const line = s.cutLine ? `<path d="${s.cutLine}" fill="none" stroke="#ec008c" stroke-width="1.5" vector-effect="non-scaling-stroke"/>` : ''
+  // A close-up of her head, with the cut line round it: at 64 px the whole skater is too small to read.
+  const view = '328 -12 205 205'
+  const line = s.cutLine ? `<path d="${s.cutLine}" fill="none" stroke="#ec008c" stroke-width="1" vector-effect="non-scaling-stroke"/>` : ''
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view}"><path d="${s.backing.d}" fill="${s.backing.fill}"/>${paths(s.art)}${line}</svg>`
 }
 
