@@ -6,13 +6,14 @@ import { Inks } from '../Inks'
 import type { Workspace } from '../../state/useWorkspace'
 
 export function ColorsSection(w: Workspace) {
-  const { recolorSeq, backgroundSeq, doc, inks, mergeInk, unmergeInk, settings, picking, setPicking, edits, commit, selectedPaths, editInks } = w
+  const { recolorSeq, backgroundSeq, doc, inks, mergeInk, unmergeInk, settings, picking, setPicking, edits, commit, selectedPaths, editInks, selectIds } = w
   if (!doc) return null
   return (
     <Inks
       inks={inks}
       edits={edits.inks}
-      selectedInk={selectedPaths.length === 1 ? selectedPaths[0].fill : null}
+      // The row lights up while every selected shape is in one color.
+      selectedInk={selectedPaths.length && selectedPaths.every((p) => p.fill === selectedPaths[0].fill) ? selectedPaths[0].fill : null}
       onReplace={(hex, to) => {
         const v = normalizeHex(to)
         if (v) editInks((i) => recolorInk(i, hex, v), `recolor-${hex}-${recolorSeq.current}`)
@@ -35,6 +36,8 @@ export function ColorsSection(w: Workspace) {
       merged={canMerge(settings.preset) ? settings.merge : null}
       onMerge={mergeInk}
       onUnmerge={unmergeInk}
+      // Keyed by the traced color, so a recolored ink still finds its shapes; hidden and locked ones are left out.
+      onSelectInk={(hex, how) => selectIds(doc.paths.filter((p) => p.fill === hex).map((p) => p.id), how)}
     />
   )
 }
