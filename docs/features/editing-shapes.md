@@ -44,6 +44,10 @@ Their keys pick them directly.
   counterclockwise). Rotation is about the center of the selection's box, and the
   box stays square to the page: it is the bounds of the rotated shapes.
   Quarter turns are exact, so four of them put every point back.
+- **Flip** with *↔ Flip horizontal* and *↕ Flip vertical* under Rotate (⇧H and
+  ⇧V, or the right-click menu): the selection is mirrored across the middle of
+  its box, so it stays where it was. Flip a design before cutting it from
+  heat-transfer vinyl, which is cut from the back.
 - **Simplify** re-fits the selected shapes with fewer nodes, using the tracer's
   own fitter at the tolerance on the slider. The button says how many nodes
   you'll have before you press it. It works edge by edge: an edge a shape
@@ -51,6 +55,28 @@ Their keys pick them directly.
   meet exactly (see *Shared edges* below). The nodes where three shapes meet
   stay put.
 - **Double-click** a shape to edit its nodes.
+
+## Copy, paste and duplicate
+
+- **⌘C** (Ctrl+C) copies the selected shapes, **⌘X** cuts them and **⌘V**
+  pastes them, selected, a step down and to the right of the originals (each
+  paste one more step on); **⇧⌘V** pastes them in place, and a cut pastes
+  where it was. The copy is written to the clipboard as SVG too, so it pastes
+  into Figma, Illustrator, Inkscape or a code editor.
+- **SVG copied elsewhere** (from one of those, or a file's code) pastes into
+  the drawing as shapes, in the middle, scaled down to fit if it's bigger. Its
+  colors are its own, so none joins a color you removed. Outside Edit shapes,
+  pasting SVG code opens it as a new file, as before.
+- **⌘D** (or *Duplicate* in the panel or the right-click menu) makes a copy a
+  step down and to the right, selected, so pressing it again steps on.
+- **⌥-drag** (Alt-drag) a selected shape and let go with ⌥ held to drop a copy
+  there; the shapes you dragged stay where they were.
+
+A copy is painted just above what it was copied from. A group you copy whole
+comes as a new group with the same name; one shape copied out of a group (with
+Direct select) joins that group. Copies sit in their originals' layer. Each
+cut, paste or duplicate is one undo step. Copy and paste need a keyboard (or the
+browser's Edit menu); *Duplicate* works by touch too.
 
 The box is the exact bounds of the drawn outline, not of the curve handles
 (which usually reach past the curve), so it sits tight on the shape.
@@ -164,8 +190,9 @@ beside it. One undo step.
 ## The right-click menu
 
 Right-click a shape (or press the Menu key or ⇧F10 with shapes selected) for
-the selection's commands: Combine, Break apart, Tidy, Group, Bring to front,
-Send to back, Edit nodes and Delete. A shape that isn't selected is selected
+the selection's commands: Combine, Break apart, Tidy, Duplicate, Flip
+horizontal, Flip vertical, Group, Bring to front, Send to back, Edit nodes and
+Delete. A shape that isn't selected is selected
 first. Pointing at a command, or moving to it with the arrow keys, shows its
 result on the canvas; Enter or a click does it, and Esc closes the menu.
 

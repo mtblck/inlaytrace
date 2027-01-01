@@ -1,6 +1,6 @@
 /**
- * The right-click menu on the selection: Combine, Break apart, Tidy, Group,
- * paint order, Edit nodes and Delete, where the panel has them too. Hovering or
+ * The right-click menu on the selection: Combine, Break apart, Tidy, Duplicate,
+ * Flip, Group, paint order, Edit nodes and Delete, where the panel has them too. Hovering or
  * focusing a command draws its result on the canvas first (state/editing/useCommands).
  *
  * A menu in the ARIA sense: arrow keys, Home and End move between the items,
@@ -10,6 +10,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from '
 import type { Command } from '../lib/commands'
 import type { DocPath } from '../lib/doc'
 import { tidyFits, TIDY_LABEL } from '../lib/tidy'
+import { ALT, combo, MOD, SHIFT } from '../lib/keys'
 import type { MenuAt } from '../state/editing/useCommands'
 
 type Item = { label: string; hint?: string; command?: Command; run?: () => void; danger?: boolean }
@@ -50,6 +51,11 @@ export function menuItems(p: Pick<SelectionMenuProps, 'paths' | 'breakable' | 'g
     ...(p.breakable ? [{ label: 'Break apart', hint: 'Make each separate area a shape of its own', command: { kind: 'apart' } } as Item] : []),
     ...(filled.length > 1 || best ? [{ label: best ? `Tidy into ${article(TIDY_LABEL[best.kind].toLowerCase())} ${TIDY_LABEL[best.kind].toLowerCase()}` : 'Tidy shapes', hint: 'Redraw as the clean shape it’s closest to', command: { kind: 'tidy', shape: 'best' } } as Item] : []),
   ]
+  const copy: Item[] = [
+    { label: 'Duplicate', hint: `A copy, a step down and to the right (${combo(MOD, 'D')}, or ${ALT}-drag)`, command: { kind: 'duplicate' } },
+    { label: 'Flip horizontal', hint: `Left to right, across the middle of the selection (${combo(SHIFT, 'H')})`, command: { kind: 'flip', axis: 'h' } },
+    { label: 'Flip vertical', hint: `Top to bottom, across the middle of the selection (${combo(SHIFT, 'V')})`, command: { kind: 'flip', axis: 'v' } },
+  ]
   const order: Item[] = [
     ...(p.paths.length > 1 ? [{ label: 'Group', run: p.onGroup }] : []),
     ...(p.grouped ? [{ label: 'Ungroup', run: p.onUngroup }] : []),
@@ -62,7 +68,7 @@ export function menuItems(p: Pick<SelectionMenuProps, 'paths' | 'breakable' | 'g
       ? { label: 'Delete nodes', hint: 'Remove the selected nodes and refit the curve', run: p.onDeleteNodes, danger: true }
       : { label: p.paths.length > 1 ? `Delete ${p.paths.length} shapes` : 'Delete', command: { kind: 'delete' }, danger: true },
   ]
-  return [combine, shape, order, remove].filter((g) => g.length)
+  return [combine, shape, copy, order, remove].filter((g) => g.length)
 }
 
 export function SelectionMenu(p: SelectionMenuProps) {

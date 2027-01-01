@@ -79,7 +79,7 @@ panel. The choice is kept in this browser.
 | ⌘ drag | Select only the shapes wholly inside |
 | ⇧ drag, ⌥ drag | Add to / remove from the selection |
 | Esc | Put the eyedropper away; deselect nodes, then shapes; then go back to Select |
-| Right-click, Menu key, ⇧F10 | The selection's menu: Combine, Break apart, Tidy, Group, paint order, Delete. Pointing at (or arrowing to) a command shows its result first |
+| Right-click, Menu key, ⇧F10 | The selection's menu: Combine, Break apart, Tidy, Duplicate, Flip, Group, paint order, Delete. Pointing at (or arrowing to) a command shows its result first |
 
 ## Editing (Edit mode)
 
@@ -88,9 +88,13 @@ panel. The choice is kept in this browser.
 | ← ↑ → ↓ | Nudge the selection 1 px (of the trace) |
 | ⇧ + arrows | Nudge 10 px |
 | ⇧ while dragging | Move along one axis; scale in proportion; rotate in 15° steps |
-| ⌥ while dragging | Scale from the center; bend one handle on its own (⌘ does that too on a Mac) |
+| ⌥ while dragging | Move a copy (let go with ⌥ held); scale from the center; bend one handle on its own (⌘ does that too on a Mac) |
 | ⌘ while dragging | Don't snap this drag (Ctrl on Windows and Linux); on a curve's handle, bend it on its own too |
 | Delete, Backspace | Delete the selected nodes or shapes |
+| ⌘C, ⌘X, ⌘V | Copy, cut, paste the selected shapes (written as SVG, so they paste into other apps too) |
+| ⇧⌘V | Paste in place |
+| ⌘D | Duplicate, a step down and to the right |
+| ⇧H, ⇧V | Flip horizontal / vertical |
 | ⌘G, ⇧⌘G | Group / ungroup the selected shapes |
 | ⌘], ⌘[ | Bring forward / send backward |
 | ⇧⌘], ⇧⌘[ | Bring to front / send to back |

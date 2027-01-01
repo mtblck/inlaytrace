@@ -9,9 +9,11 @@
 import type PaperNS from 'paper/dist/paper-core'
 import { booleanOp, type BooleanOp, type BooleanResult } from './boolean'
 import { breakApart } from './apart'
+import { copyStep, duplicate, flipPaths } from './clipboard'
 import { arrange, type Arrange, type Doc } from './doc'
 import { simplifyDoc } from './simplify'
 import { tidyPath, type TidyKind } from './tidy'
+import { translate, type Affine } from './transform'
 
 export type Command =
   | { kind: 'combine'; op: BooleanOp }
@@ -20,13 +22,17 @@ export type Command =
   | { kind: 'simplify'; tolerance: number }
   | { kind: 'arrange'; how: Arrange }
   | { kind: 'delete' }
+  /** Flip across the middle of the selection's box: left to right (`h`) or top to bottom (`v`). */
+  | { kind: 'flip'; axis: 'h' | 'v' }
+  /** A copy of the selection, selected: a step down and to the right, or moved by `by` (⌥-drag). */
+  | { kind: 'duplicate'; by?: Affine }
   /** The Shape builder's merge: Unite, in `keep`'s color and style, painted where the back one was. */
   | { kind: 'merge'; keep: string }
 
 export type CommandResult = BooleanResult
 
 /** What a command needs besides the drawing: paper.js for the booleans, and how Simplify treats shared edges. */
-export type CommandContext = { paper?: typeof PaperNS | null; shareEdges?: boolean; locked?: ReadonlySet<string> }
+export type CommandContext = { paper?: typeof PaperNS | null; shareEdges?: boolean; locked?: ReadonlySet<string>; /** Shapes a click can't select: locked, hidden, or in a removed color. */ unpicked?: ReadonlySet<string> }
 
 /** Whether the command needs paper.js (loaded on first use). */
 export const needsPaper = (c: Command) => c.kind === 'combine' || c.kind === 'merge'
@@ -73,6 +79,12 @@ export function runCommand(doc: Doc, ids: string[], c: Command, ctx: CommandCont
       const out = { ...keep, d: merged.d }
       rest.splice(at < 0 ? rest.length : at, 0, out)
       return { doc: { ...r.doc, paths: rest }, selected: [out.id] }
+    }
+    case 'flip':
+      return { doc: flipPaths(doc, ids, c.axis), selected: ids }
+    case 'duplicate': {
+      const step = copyStep(doc)
+      return duplicate(doc, ids, c.by ?? translate(step, step), ctx.unpicked) ?? { error: 'Select a shape first.' }
     }
     case 'delete':
       return { doc: { ...doc, paths: doc.paths.filter((p) => !chosen.has(p.id)) }, selected: [] }

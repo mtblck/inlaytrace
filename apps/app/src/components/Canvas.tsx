@@ -129,8 +129,16 @@ export function Canvas(props: Props) {
   const selectedSet = useMemo(() => new Set(props.selectedIds), [props.selectedIds])
   // A move, scale or rotation in progress is drawn here, and reaches the drawing (and the rest of the app)
   // only when it ends: updating the whole workspace at every step was slow on a large drawing.
-  const [preview, setPreview] = useState<Affine | null>(null)
-  const paths = useMemo(() => (preview ? props.paths.map((p) => (selectedSet.has(p.id) ? { ...p, ...transformShape(p, preview) } : p)) : props.paths), [preview, props.paths, selectedSet])
+  // With ⌥ held, a move drops a copy: the shapes are drawn where they were as well, under the copies.
+  const [moving, setMoving] = useState<{ m: Affine; copy: boolean } | null>(null)
+  const setPreview = useCallback((m: Affine | null, copy = false) => setMoving(m ? { m, copy } : null), [])
+  const paths = useMemo(
+    () =>
+      moving
+        ? props.paths.flatMap((p) => (selectedSet.has(p.id) ? [...(moving.copy ? [{ ...p, id: `${p.id}-was` }] : []), { ...p, ...transformShape(p, moving.m) }] : [p]))
+        : props.paths,
+    [moving, props.paths, selectedSet],
+  )
   const selectedPaths = useMemo(() => paths.filter((p) => selectedSet.has(p.id)), [paths, selectedSet])
   // Direct select edits one shape at a time.
   const selected = editsNodes(tool) ? (selectedPaths.find((p) => p.id === props.selectedIds[0]) ?? null) : null

@@ -3,6 +3,7 @@ import { editsNodes, picksShapes, type Tool } from './canvas/types'
 import type { Arrange, DocPath } from '../lib/doc'
 import type { Command } from '../lib/commands'
 import { CombineFields, previewOn, SimplifyFields, TidyFields } from './CommandFields'
+import { RotateFields } from './TransformFields'
 import { AlignFields, SnapFields } from './AlignFields'
 import type { BooleanOp } from '../lib/boolean'
 import { MAX_ORDER, MIN_ORDER, sameAxis, type Axis, type MirrorAxis, type TurnAxis } from '../lib/mirror'
@@ -129,7 +130,7 @@ export function EditPanel(p: Props) {
               </p>
               {/* Keyed to the selection, so a half-typed value never carries over to other shapes. */}
               {p.selection.box && <BoxFields key={p.selection.key} box={p.selection.box} onBox={p.onBox} onDone={p.onBoxDone} />}
-              <RotateFields onRotate={p.onRotate} />
+              <RotateFields onRotate={p.onRotate} onCommand={p.onCommand} onPreview={p.onPreview} />
               <ArrangeFields shapes={p.selection.shapes} grouped={p.grouped} onGroup={p.onGroup} onUngroup={p.onUngroup} onBreakApart={p.onBreakApart} onArrange={p.onArrange} onPreview={p.onPreview} />
               {p.onAlign && p.onDistribute && <AlignFields onAlign={p.onAlign} onDistribute={p.onDistribute} />}
               {p.snapping && p.onSnapping && <SnapFields value={p.snapping} onChange={p.onSnapping} />}
@@ -144,9 +145,14 @@ export function EditPanel(p: Props) {
                   <p className="field-hint">A ragged edge or a gap is often quicker to fix in the pixels. Leaving Clean up traces again.</p>
                 </div>
               )}
-              <button className="btn w-full" onClick={p.onDeleteSelection}>
-                {p.selection.shapes === 1 ? 'Delete shape' : `Delete ${p.selection.shapes} shapes`}
-              </button>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button className="btn" onClick={() => void p.onCommand({ kind: 'duplicate' })} title={`A copy, a step down and to the right (${mod}D). ${ALT}-drag a shape to drop a copy where you let go.`} data-duplicate="">
+                  Duplicate
+                </button>
+                <button className="btn" onClick={p.onDeleteSelection}>
+                  {p.selection.shapes === 1 ? 'Delete shape' : `Delete ${p.selection.shapes} shapes`}
+                </button>
+              </div>
             </>
           ) : (
             <p className="field-hint">{p.tool === 'lasso' ? EDIT_HINT.lasso : TOUCH ? 'Tap a shape to select it, or drag round shapes from empty space.' : `Click a shape to select it, ${SHIFT}-click to add more, or drag round shapes from empty space. Double-click a shape to edit its nodes.`}</p>
@@ -444,43 +450,6 @@ function NodeActions({ count, onOp }: { count: number; onOp: (op: 'smooth' | 'sh
           />
           px
         </label>
-      </div>
-    </div>
-  )
-}
-
-/** Rotate by a typed angle, or a quarter turn either way. Shift snaps the canvas handle to 15°. */
-function RotateFields({ onRotate }: { onRotate: (deg: number) => void }) {
-  const [angle, setAngle] = useState(15)
-  const btn = 'btn h-8 px-1.5 text-[12.5px] whitespace-nowrap'
-  return (
-    <div className="space-y-1">
-      <span className="field-label">Rotate</span>
-      <div className="grid grid-cols-[auto_auto_1fr_auto] items-center gap-1.5">
-        <button className={btn} onClick={() => onRotate(-90)} aria-label="Rotate 90° counterclockwise" title="Rotate 90° counterclockwise">
-          ↺ 90°
-        </button>
-        <button className={btn} onClick={() => onRotate(90)} aria-label="Rotate 90° clockwise" title="Rotate 90° clockwise">
-          ↻ 90°
-        </button>
-        <label className="flex min-w-0 items-center gap-1 text-[12.5px] text-ink-muted">
-          <input
-            type="number"
-            step="any"
-            aria-label="Rotation angle"
-            className="w-full min-w-0 rounded-md border border-rule bg-paper px-1.5 py-1 font-mono text-[12.5px]"
-            value={angle}
-            onChange={(e) => {
-              const v = Number(e.target.value)
-              if (Number.isFinite(v)) setAngle(v)
-            }}
-            onKeyDown={(e) => e.key === 'Enter' && onRotate(angle)}
-          />
-          °
-        </label>
-        <button className={btn} onClick={() => onRotate(angle)} title="Rotate clockwise by this angle (negative turns counterclockwise). Or drag the round handle above the box; ⇧ snaps to 15°.">
-          Apply
-        </button>
       </div>
     </div>
   )
