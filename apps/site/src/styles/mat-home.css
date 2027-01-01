@@ -1,6 +1,6 @@
 /*
  * The landing page's newer parts (pages/index.astro): the strip of programs
- * under the hero, "What people make", and the developer bands near the end.
+ * under the hero, the files sheet's table and the hero's drop zone.
  * Kept apart from mat.css, which is over the file-length limit.
  */
 

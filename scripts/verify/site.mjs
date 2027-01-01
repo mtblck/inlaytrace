@@ -388,6 +388,26 @@ if (siteOrigin) {
   const bg = await landingDark.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)
   check(bg === 'rgb(35, 68, 58)', `the landing page is the cutting mat in a dark theme too (${bg})`)
 
+  // The header's Make and Learn menus (components/SiteNav.astro): popovers under the header, one open at a time, Esc closes.
+  {
+    const wide = await newPage({ width: 1440, height: 900 })
+    await wide.goto(siteOrigin)
+    const make = wide.locator('#nav-make')
+    const learn = wide.locator('#nav-learn')
+    await wide.getByRole('button', { name: 'Make' }).click()
+    check((await make.isVisible()) && (await make.getByRole('link', { name: /Laser cutting/ }).isVisible()) && (await make.locator('.mega-jobs li').count()) === 6, 'Make opens a panel listing the six jobs')
+    const top = await make.evaluate((el) => el.getBoundingClientRect().top - document.querySelector('header.top').getBoundingClientRect().bottom)
+    check(Math.abs(top) < 1, `and it sits right under the header (${top.toFixed(1)} px off)`)
+    await wide.getByRole('button', { name: 'Learn' }).click()
+    check((await learn.isVisible()) && (await make.isHidden()) && (await learn.getByRole('link', { name: 'All articles' }).isVisible()), 'Learn opens in its place, with the articles')
+    await wide.keyboard.press('Escape')
+    check(await learn.isHidden(), 'and Esc closes it')
+    // Questions: rows that open (components/Questions.astro).
+    const row = wide.locator('.faq details').first()
+    await row.locator('summary').click()
+    check(await row.locator('p').isVisible(), 'a question opens to show its answer')
+  }
+
   for (const path of ['', 'cricut/', 'compare/', 'docs/package/getting-started/']) {
     const phone = await newPage({ width: 390, height: 844 })
     await phone.goto(new URL(path, siteOrigin).href)
@@ -401,6 +421,8 @@ if (siteOrigin) {
       await phone.locator('.menu-button').click()
       const menu = phone.locator('#site-menu')
       check((await menu.getByRole('link', { name: 'Open the app' }).isVisible()) && (await menu.locator('.menu-tip').isVisible()) && (await menu.getByRole('link', { name: 'Docs' }).isVisible()), 'and the menu opens with the links, the app button and the tip')
+      await menu.locator('summary', { hasText: 'Make' }).click()
+      check(await menu.getByRole('link', { name: 'Laser cutting' }).isVisible(), 'and its Make group opens to the jobs')
       await phone.keyboard.press('Escape')
       check(await menu.isHidden(), 'and Esc closes it')
       const float = phone.locator('.float-app')

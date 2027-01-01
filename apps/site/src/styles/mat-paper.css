@@ -61,7 +61,6 @@
   background:
     linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat,
     linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
-  transition: transform 0.2s;
 }
 .faq details[open] summary::after {
   background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat;
@@ -116,7 +115,11 @@
   border-right: 2px solid currentColor;
   border-bottom: 2px solid currentColor;
   transform: rotate(-45deg);
-  transition: transform 0.2s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .programs summary::before {
+    transition: transform 0.2s;
+  }
 }
 .programs[open] summary::before {
   transform: rotate(45deg);
@@ -130,6 +133,10 @@
 }
 
 /* ---- The closing sheet's promise (the home page) ------------------------------------ */
+/* Yellow is too faint a ring on paper: the closing sheet's links get an ink one. */
+.last-sheet {
+  --focus: var(--ink);
+}
 .last-sheet .promise {
   flex-basis: 100%;
   padding-block: 8px 0;

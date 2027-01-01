@@ -22,7 +22,23 @@
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
-  transition: transform 0.2s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nav-trigger svg {
+    transition: transform 0.2s;
+  }
+}
+/* Docs, beside the two menus, looks like them. */
+.top .site-links > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 2px solid transparent;
+  color: var(--text);
+}
+.top .site-links > a:hover,
+.top .site-links > a[aria-current='page'] {
+  border-bottom-color: currentColor;
 }
 .nav-trigger:hover {
   border-bottom-color: currentColor;
@@ -37,7 +53,10 @@
   transform: rotate(180deg);
 }
 
+/* The panel is paper in either theme, so it takes paper's tokens, whatever the page's header uses. */
 .mega {
+  --text: var(--ink);
+  --text-soft: #4a5a53;
   --focus: var(--ink);
   position: fixed;
   inset: var(--nav-top, 84.2px) 0 auto;
@@ -52,10 +71,18 @@
   color: var(--ink);
   box-shadow: 0 28px 48px -12px rgb(0 0 0 / 0.45);
 }
+/* The header's height above the panel: the mat's ruler makes it taller than the plain header. */
+:root {
+  --nav-top: 73px;
+}
+:root.mat-page {
+  --nav-top: 84.2px;
+}
 .mega::backdrop {
   background: linear-gradient(transparent var(--nav-top, 84.2px), rgb(10 20 16 / 0.4) var(--nav-top, 84.2px));
 }
-.mega-inner {
+/* Outranks the header's own nav rule (.top nav, styles/landing.css: flex, centered). */
+.top .mega-inner {
   display: grid;
   gap: 48px;
   align-items: start;
@@ -114,6 +141,7 @@
 .mega .mega-jobs a,
 .mega a.mega-sample {
   flex-direction: row;
+  justify-content: flex-start;
   gap: 14px;
   align-items: center;
 }
@@ -124,6 +152,7 @@
 }
 .top .mega a.mega-all {
   display: inline-flex;
+  flex-direction: row;
   margin-top: 8px;
   color: #1d5a45;
   font-weight: 650;
@@ -188,7 +217,7 @@
   width: 96%;
   height: 96%;
 }
-/* The same plywood as the machine cards (styles/mat.css .out.wood), the art burned in. */
+/* A simpler cut of the machine cards' plywood (styles/mat.css .out.wood), the art burned in. */
 .nav-thumb.laser {
   background:
     repeating-linear-gradient(92deg, rgb(110 62 22 / 0.09) 0 1px, transparent 1px 5px),
@@ -199,28 +228,6 @@
   mix-blend-mode: multiply;
   opacity: 0.9;
 }
-/* The photo on the left, the trace on the right, split down the middle. */
-.nav-thumb.blurry .half {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.nav-thumb.blurry .soft {
-  clip-path: inset(0 50% 0 0);
-}
-.nav-thumb.blurry .sharp {
-  clip-path: inset(0 0 0 50%);
-}
-.nav-thumb.blurry::after {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 50%;
-  width: 1.5px;
-  background: var(--ink);
-}
-
 /* ---- Phones and tablets: the menu's groups open and close -------------------------- */
 .site-menu .menu-group {
   border-bottom: 1px solid var(--rule);
@@ -271,6 +278,13 @@
 .site-menu .menu-group ul {
   margin-bottom: 10px;
   padding-left: 34px;
+}
+/* Ink on the paper menu, past the header's own link color (.top nav a, styles/landing.css). */
+.top .site-menu li a {
+  color: var(--ink);
+}
+.top .site-menu li a[aria-current='page'] {
+  color: #23614c;
 }
 .site-menu .menu-group li a {
   padding: 10px 0;

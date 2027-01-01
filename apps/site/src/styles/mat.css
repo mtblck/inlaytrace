@@ -446,10 +446,6 @@
   color: #e6ece8;
   overflow-x: auto;
 }
-.mat-page .install {
-  background: var(--sunk);
-  border: 1.5px solid var(--line);
-}
 
 /* ---- Promise ------------------------------------------------------------------- */
 .promise {

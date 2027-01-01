@@ -30,7 +30,7 @@ const LONGER = {
   'apps/app/src/lib/vectorExport.ts': 461,
   'apps/site/src/styles/landing.css': 719,
   'apps/site/src/styles/mat-privacy.css': 438,
-  'apps/site/src/styles/mat.css': 664,
+  'apps/site/src/styles/mat.css': 660,
   'packages/inlay/bin/jpeg.mjs': 480,
   'packages/inlay/src/assembly.ts': 506,
   'packages/inlay/src/deblur.ts': 1907,

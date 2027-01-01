@@ -34,7 +34,6 @@ export const WHY: NavLink[] = [
 
 export const HELP: NavLink[] = [
   { label: 'Docs', href: '/docs/overview/', blurb: 'Every look, setting and file' },
-  { label: 'Use the package', href: '/docs/package/getting-started/', blurb: 'npm, Node and the command line' },
   { label: 'Report a problem', href: 'https://github.com/mtblck/inlaytrace/issues', blurb: 'On GitHub' },
 ]
 

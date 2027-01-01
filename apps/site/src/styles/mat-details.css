@@ -37,21 +37,6 @@
   text-decoration-color: #ff4fb3;
   text-underline-offset: 6px;
 }
-.mat-page .copy {
-  padding: 0 10px;
-  border-radius: 4px;
-  transition:
-    background-color 0.15s,
-    color 0.15s,
-    transform 0.15s;
-}
-.mat-page .copy:hover {
-  background: var(--mark);
-  color: var(--ink);
-}
-.mat-page .copy:active {
-  transform: scale(0.96);
-}
 .mat-page .machine {
   transition:
     transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1),

@@ -15,6 +15,7 @@ interface Props {
 const { app } = Astro.props
 const here = Astro.url.pathname
 const current = (l: NavLink) => (here === l.href ? 'page' : undefined)
+/** The app's samples (apps/app/src/lib/sample.ts), at 64 px in public/nav/; keep the two lists in step. */
 const SAMPLES = ['blue-jay', 'cardinal', 'night-window', 'pumpkin-patch']
 const chevron = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4.5l4 4 4-4" /></svg>'
 ---
@@ -55,8 +56,8 @@ const chevron = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4.5l4 4
         }
       </ul>
       <a class="mega-sample" href={app}>
-        <span class="samples" aria-hidden="true">{SAMPLES.map((s) => <img src={`/app/samples/${s}-thumb.webp`} alt="" width="48" height="36" loading="lazy" decoding="async" />)}</span>
-        <span><b>Try a sample</b><small>Four pictures ready to trace in the app, no image of your own needed</small></span>
+        <span class="samples" aria-hidden="true">{SAMPLES.map((s) => <img src={`/nav/sample-${s}.webp`} alt="" width="32" height="32" loading="lazy" decoding="async" />)}</span>
+        <span><b>Try a sample</b><small>Pick one of four sample pictures in the app, no image of your own needed</small></span>
       </a>
     </div>
   </nav>
