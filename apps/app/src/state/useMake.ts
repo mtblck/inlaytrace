@@ -23,6 +23,10 @@ type Args = {
   setSticker: (next: StickerSettings | null) => void
   /** The sticker an image opens with, laid in with no Undo step. */
   settleSticker: (next: StickerSettings) => void
+  /** The image on screen is one of a set's (ADR 0019): the card is the set's, kept as you move between its images. */
+  inSet?: boolean
+  /** A card was picked: the set's other images take it too (state/useImageSet cardForAll), with the sticker it turns on. */
+  onCard?: (from: MakeCard, to: MakeCard, sticker: StickerSettings | null) => void
 }
 
 /**
@@ -45,7 +49,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * Sticker card is picked again. A look picked while a card is on gets the
  * card's settings too (`pickLook`).
  */
-export function useMake({ settings, stickerSettings, useCase, guided, name, image, traced, changeSettings, pickLook, setSticker, settleSticker }: Args) {
+export function useMake({ settings, stickerSettings, useCase, guided, name, image, traced, changeSettings, pickLook, setSticker, settleSticker, inSet = false, onCard }: Args) {
   const [picked, setPicked] = useState<MakeCardId>(() => cardForUse(useCase?.id))
   const before = useRef<Before>({ set: {}, was: {}, job: !!useCase && traced })
   const lastSticker = useRef<StickerSettings | null>(null)
@@ -55,9 +59,14 @@ export function useMake({ settings, stickerSettings, useCase, guided, name, imag
   if (useCase?.id !== forUse || image !== forImage) {
     setForUse(useCase?.id)
     setForImage(image)
-    setPicked(cardForUse(useCase?.id))
-    before.current = { set: {}, was: {}, job: !!useCase && traced }
+    // Another image of the set keeps the card, and its settings already have the card's (useImageSet).
+    if (!(inSet && image !== forImage && useCase?.id === forUse)) {
+      setPicked(cardForUse(useCase?.id))
+      before.current = { set: {}, was: {}, job: !!useCase && traced }
+    }
   }
+  // The sticker as last set, for the Sticker card picked again and for the set's next image.
+  if (stickerSettings) lastSticker.current = stickerSettings
   const chosen = cardById(picked)
   const id: MakeCardId = stickerSettings ? 'sticker' : picked === 'sticker' || (chosen.look && chosen.look !== settings.preset) ? 'print' : picked
   const card: MakeCard = cardById(id)
@@ -67,9 +76,9 @@ export function useMake({ settings, stickerSettings, useCase, guided, name, imag
     const to = cardById(next)
     const done = () => {
       setPicked(next)
-      if (stickerSettings && !to.sticker) lastSticker.current = stickerSettings
       if (to.sticker) setSticker(lastSticker.current ?? to.sticker)
       else if (stickerSettings) setSticker(null)
+      onCard?.(card, to, to.sticker ? (lastSticker.current ?? to.sticker) : null)
     }
     if (!traced) return done()
     // Put back what the last card set, where it still holds what that card set.
@@ -103,6 +112,8 @@ export function useMake({ settings, stickerSettings, useCase, guided, name, imag
   // A sticker job's image opens with its sticker on, as its card says, as part of how it opened (no Undo step).
   useEffect(() => {
     if (image && traced && useCase?.sticker) settleSticker(useCase.sticker)
+    // An image of the set opened for the first time on the Sticker card gets the set's sticker.
+    else if (image && traced && inSet && picked === 'sticker' && !stickerSettings) settleSticker(lastSticker.current ?? cardById('sticker').sticker!)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per image opened
   }, [image])
 

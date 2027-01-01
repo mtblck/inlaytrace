@@ -18,10 +18,19 @@ with a strip of all of them under the canvas.
   every other image in the set, and traces them again. Images whose shapes or
   colors you edited ask first, since a new look throws those edits away; Clean
   up's changes are kept.
-- **Download N SVGs (.zip)**, at the end of the strip, gives one SVG per image,
-  in the strip's order, named after each (`logo.png` → `logo.svg`; two with the
-  same name become `logo.svg` and `logo-2.svg`). The image on screen goes in as
-  it is now. An image that couldn't be traced is left out, and the strip says so.
+- **The Make card is the set's.** Pick one in Make and every image gets its
+  settings (Laser cut's tidy, tiled pieces; Pen plotter's single lines), traced
+  again where they change; images whose shapes or colors you edited ask first.
+  The card stays picked as you move between images.
+- **Download, at the end of the strip**, gives the card's file for every image
+  in one zip, in the strip's order, named after each image: *Download 4 SVGs*
+  on Print or web (`logo.png` → `logo.svg`; two with the same name become
+  `logo.svg` and `logo-2.svg`), *Download 4 cut files* on Laser cut, a folder of
+  layers per image on Cricut and Screen print, and so on, with the card's
+  options (kerf, stencil bridges, wrap size, 3D print heights) and the export
+  size. The image on screen goes in as it is now. Engrave and Plotter shading
+  work from each image itself, so they don't wait for the traces. An image whose
+  file couldn't be made is left out, and the strip says which and why.
 - **×** on an image (it shows on hover or focus) takes it out of the set. With
   one image left, the set ends and that image stays on screen.
 

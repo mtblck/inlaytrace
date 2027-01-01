@@ -50,7 +50,7 @@ export function useSetTraces({ items, itemsRef, skip, land, pick }: Args) {
               // The set ended while this traced: the client started a worker again for it, so it goes too.
               if (pool.current !== workers) return client.dispose()
               if (!got) return
-              land(next.key, next.gen, { state: 'done', svg: got.svg, raw: false, settings: got.settings })
+              land(next.key, next.gen, { state: 'done', svg: got.svg, trace: got.trace, settings: got.settings })
             } catch (e) {
               land(next.key, next.gen, { state: 'failed', message: e instanceof Error ? e.message : String(e) })
             } finally {

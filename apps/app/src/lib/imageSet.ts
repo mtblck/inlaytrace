@@ -1,6 +1,7 @@
 /** A set of images (ADR 0019): what an image of it holds, and what adding files to it takes and says. state/useImageSet.ts runs it. */
 import type { Settings } from '../engine/presets'
 import type { Edits } from './edits'
+import type { Trace } from './svg'
 import { cannotOpen, isSvgFile } from './fileKind'
 import { newSessionId } from './tabSlot'
 
@@ -15,9 +16,10 @@ export type SetItem = {
   /** Its edits, once it has been on screen. */
   edits: Edits | null
   title: string | null
-  /** Its SVG: from a background trace (optimized), or as it was when it left the screen (`raw`, optimized when zipped). */
+  /** Its SVG, for its thumbnail: from a background trace (optimized), or as it was when it left the screen. */
   svg: string | null
-  raw?: boolean
+  /** The trace its drawing is made from, for the Make card's file: the background trace's SVG, or the trace it left the screen with. */
+  trace?: Trace | string | null
   /** An object URL of `svg`, for the strip. */
   thumb: string | null
   state: 'waiting' | 'tracing' | 'done' | 'failed'
@@ -25,6 +27,9 @@ export type SetItem = {
   /** Bumped when what it should be traced with changes (or it goes on screen), so a trace started before is dropped. */
   gen: number
 }
+
+/** `i` to be traced again with `next` (null: its look guessed again). */
+export const retrace = (i: SetItem, next: Settings | null): SetItem => ({ ...i, settings: next, svg: null, trace: null, state: 'waiting', message: undefined, gen: i.gen + 1 })
 
 export const setItem = (file: File, key = newSessionId()): SetItem => ({ key, file, settings: null, edits: null, title: null, svg: null, thumb: null, state: 'waiting', gen: 0 })
 
