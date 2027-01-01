@@ -4,7 +4,8 @@ import { hasRef, normRect, scaleFromHandle, type Affine, type Box, type Handle }
 import type { SnapIndex } from '../../lib/snap'
 import { moveAxis, rotateBy } from './parts'
 import { useDragSnap } from './useDragSnap'
-import type { Props, SelectMode, Tool } from './types'
+import { addLassoPoint } from '../../lib/lasso'
+import { editsNodes, lassos, picksShapes, type Props, type SelectMode, type Tool } from './types'
 
 /** Screen pixels the pointer must travel before a press on a node becomes a drag. */
 const DRAG_PX = 3
@@ -27,6 +28,8 @@ export type CanvasDrag =
     | { kind: 'scale'; handle: Handle; box: Box; grab: Pt; from: { x: number; y: number }; moved: boolean; last: Affine | null }
     | { kind: 'rotate'; centre: Pt; start: number; from: { x: number; y: number }; moved: boolean; last: Affine | null }
     | { kind: 'marquee'; start: Pt; from: { x: number; y: number }; moved: boolean; mode: SelectMode; clickId: string | null }
+    // The Lasso tools' freehand loop, its points in SVG units; a press that never moves is a click on `clickId`, or on the node `clickRef`.
+    | { kind: 'lasso'; points: Pt[]; from: { x: number; y: number }; moved: boolean; mode: SelectMode; clickId: string | null; clickRef?: NodeRef }
 
 /**
  * The canvas's drags: the split, the mirror axis, a node or handle, moving,
@@ -37,6 +40,7 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
   const { tool, width, height, unit, toSvg, sheetRef, setSplit, selectedSet, selectedSubs, setPreview } = a
   const drag = useRef<CanvasDrag | null>(null)
   const [marquee, setMarquee] = useState<(Box & { contain: boolean }) | null>(null)
+  const [lasso, setLasso] = useState<Pt[] | null>(null)
   const { snapAt, setSnapAt, nodeTarget, moveTarget } = useDragSnap(props, { unit, selectedSet, selectedSubs })
 
   // ---- Pointer handling ----------------------------------------------------
@@ -54,7 +58,7 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
     if (d.kind === 'node') {
       if (!d.moved && !far(d, e)) return
       d.moved = true
-      props.onDragNode(d.ref, d.part, nodeTarget(d, p, e), 'move', d.smooth && !e.altKey)
+      props.onDragNode(d.ref, d.part, nodeTarget(d, p, e), 'move', d.smooth && !oneHandle(e))
     } else if (d.kind === 'move') {
       if (!d.moved && !far(d, e)) return
       d.moved = true
@@ -76,6 +80,11 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
       if (!d.moved && !far(d, e)) return
       d.moved = true
       setMarquee({ ...normRect(d.start, p), contain: containOf(e) })
+    } else if (d.kind === 'lasso') {
+      if (!d.moved && !far(d, e)) return
+      d.moved = true
+      d.points = addLassoPoint(d.points, p, 2 * unit)
+      setLasso(d.points)
     } else props.onAxis(moveAxis(props.axis!, p, width, height))
   }
   const onUp = (e: RPointerEvent) => {
@@ -88,7 +97,7 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
     setPreview(null)
     // A press that never became a drag only selected; it changes nothing.
     if (d.kind === 'node') {
-      if (d.moved && p) props.onDragNode(d.ref, d.part, nodeTarget(d, p, e), 'end', d.smooth && !e.altKey)
+      if (d.moved && p) props.onDragNode(d.ref, d.part, nodeTarget(d, p, e), 'end', d.smooth && !oneHandle(e))
       else if (!d.moved && d.reselect) props.onSelectNodes([d.ref], 'set')
     } else if (d.kind === 'move') {
       if (d.moved) props.onTransform(e.type === 'pointerup' && p ? moveTarget(d, p, e) : d.last!, 'end', e.type === 'pointerup' && e.altKey)
@@ -101,14 +110,29 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
     } else if (d.kind === 'marquee') {
       setMarquee(null)
       if (d.moved && p) props.onMarquee(normRect(d.start, p), d.mode, containOf(e) ? 'contain' : 'touch')
-      // A plain click on empty canvas clears the selection, and on a shape
-      // (Direct select) selects it. A ⇧/⌥-click that misses keeps the selection.
-      else if (!d.moved && d.mode === 'set') props.onSelect(d.clickId, 'set')
+      else if (!d.moved) click(d)
+    } else if (d.kind === 'lasso') {
+      setLasso(null)
+      if (d.moved && p) props.onLasso?.(addLassoPoint(d.points, p, 2 * unit), d.mode)
+      else if (!d.moved && d.clickRef) props.onSelectNodes([d.clickRef], d.mode === 'add' ? 'toggle' : d.mode)
+      else if (!d.moved) click(d)
     }
+  }
+  /**
+   * A press on the canvas that never became a marquee or a lasso: a plain click on empty canvas clears the
+   * selection, and on a shape selects it; a ⇧-click on a shape adds it, or takes it out if it was in
+   * (Direct select's shape too), and an ⌥-click takes it out. A ⇧/⌥-click that misses keeps the selection,
+   * and so does one on the edited shape's body while its nodes are being picked: it was aimed at a node.
+   */
+  const click = (d: { mode: SelectMode; clickId: string | null }) => {
+    if (d.mode === 'set') props.onSelect(d.clickId, 'set')
+    else if (d.clickId && !(editsNodes(tool) && props.selectedNodes.length && d.clickId === props.selectedIds[0])) props.onSelect(d.clickId, d.mode === 'add' ? 'toggle' : 'subtract')
   }
   /** Start dragging the anchor or a handle at `at` (SVG units). */
   const grabNode = (e: RPointerEvent, ref: NodeRef, part: NodePart, at: Pt, node: Subpath['nodes'][number]) => {
     const already = hasRef(props.selectedNodes, ref)
+    // The Node lasso moves only nodes already picked: a press near any other starts its loop (or, not moved, picks that node).
+    if (tool === 'nodeLasso' && part === 'anchor' && (!already || e.shiftKey || e.altKey)) return startMarquee(e, null, ref)
     let reselect = false
     if (part === 'anchor') {
       if (e.shiftKey) props.onSelectNodes([ref], 'toggle')
@@ -135,24 +159,34 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
   /** ⌘/Ctrl held as a marquee ends: only shapes wholly inside it. */
   const containOf = (e: { metaKey: boolean; ctrlKey: boolean }) => e.metaKey || e.ctrlKey
   const modeOf = (e: { shiftKey: boolean; altKey: boolean }): SelectMode => (e.altKey ? 'subtract' : e.shiftKey ? 'add' : 'set')
-  const startMarquee = (e: RPointerEvent, clickId: string | null) => {
+  /** ⌥ (Option) or ⌘ held while dragging a curve's handle: that handle alone, its partner stays put. */
+  const oneHandle = (e: { altKey: boolean; metaKey: boolean }) => e.altKey || e.metaKey
+  /** A drag on the canvas: a box with Select and Direct select, a freehand loop with the Lasso tools. */
+  const startMarquee = (e: RPointerEvent, clickId: string | null, clickRef?: NodeRef) => {
     const p = toSvg(e)
     if (!p || e.button !== 0) return
-    startDrag(e, { kind: 'marquee', start: p, from: { x: e.clientX, y: e.clientY }, moved: false, mode: modeOf(e), clickId })
+    const from = { x: e.clientX, y: e.clientY }
+    if (lassos(tool)) startDrag(e, { kind: 'lasso', points: [p], from, moved: false, mode: modeOf(e), clickId, clickRef })
+    else startDrag(e, { kind: 'marquee', start: p, from, moved: false, mode: modeOf(e), clickId })
   }
   // Read through a ref so the memoised hit paths can keep one stable callback.
   const shapeDown = useRef<(e: RPointerEvent, id: string) => void>(() => {})
   shapeDown.current = (e, id) => {
+    // The Node lasso draws its loop from anywhere, over shapes too; a click picks the shape.
+    if (tool === 'nodeLasso') return startMarquee(e, id)
     if (tool === 'nodes') {
-      // In Direct select a drag anywhere draws a marquee round nodes; a click picks the shape.
+      // In Direct select a drag on the edited shape draws a marquee round its nodes; a click picks a shape.
       if (id === props.selectedIds[0]) startMarquee(e, id)
       else {
         e.stopPropagation()
-        props.onSelect(id, 'set')
+        props.onSelect(id, e.shiftKey ? 'toggle' : 'set')
       }
       return
     }
-    if (tool !== 'select') return
+    if (!picksShapes(tool)) return
+    // The Lasso draws its loop from any shape not selected, so it can start over the drawing; a selected one
+    // moves, but for a loop that adds or takes out (⇧, ⌥).
+    if (tool === 'lasso' && (!selectedSet.has(id) || e.shiftKey || e.altKey)) return startMarquee(e, id)
     if (e.shiftKey) {
       e.stopPropagation()
       props.onSelect(id, 'toggle')
@@ -166,7 +200,7 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
   const onShapeDown = useCallback((e: RPointerEvent, id: string) => shapeDown.current(e, id), [])
   const enterNodes = useRef(props.onEnterNodes)
   enterNodes.current = props.onEnterNodes
-  const onShapeDouble = useCallback((id: string) => tool === 'select' && enterNodes.current(id), [tool])
+  const onShapeDouble = useCallback((id: string) => picksShapes(tool) && enterNodes.current(id), [tool])
 
-  return { marquee, snapAt, onMove, onUp, startDrag, grabNode, startMarquee, onShapeDown, onShapeDouble }
+  return { marquee, lasso, snapAt, onMove, onUp, startDrag, grabNode, startMarquee, onShapeDown, onShapeDouble }
 }

@@ -316,7 +316,8 @@ if (siteOrigin) {
   const cmp = await newPage({ width: 1440, height: 900 })
   check((await cmp.goto(new URL('compare/', siteOrigin).href))?.ok(), 'the comparison page loads')
   const pos = () => cmp.locator('#compare').evaluate((el) => parseFloat(el.style.getPropertyValue('--pos')))
-  await cmp.waitForFunction(() => parseFloat(document.getElementById('compare')?.style.getPropertyValue('--pos')) === 50, null, { timeout: 5000 }).catch(() => {})
+  // Where the sweep ends is what's checked, not how fast: a busy CI runner can hold a page's frames back for seconds.
+  await cmp.waitForFunction(() => parseFloat(document.getElementById('compare')?.style.getPropertyValue('--pos')) === 50, null, { timeout: 30_000 }).catch(() => {})
   check((await pos()) === 50 && (await cmp.locator('#compare circle.node').count()) > 50, `the comparison hero sweeps to the middle and marks Inlay's nodes (${await cmp.locator('#compare circle.node').count()})`)
   const range = cmp.getByRole('slider', { name: 'Pixels or shapes' })
   await range.focus()

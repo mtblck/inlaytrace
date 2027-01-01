@@ -18,8 +18,9 @@ export function OffsetFields(p: { shapes: number; onCommand: (c: Command) => Pro
   const command: Command = { kind: 'offset', by: Number(o.by), join: o.round ? 'round' : 'miter', keep: o.keep, together: o.together && p.shapes > 1 }
   const run = async () => {
     if (busy) return
-    p.onPreview?.(null)
     setBusy(true)
+    // Drawn before the work starts: round a very detailed picture it takes a second or two.
+    await new Promise((done) => setTimeout(done, 30))
     setError(await p.onCommand(command))
     setBusy(false)
   }
@@ -46,7 +47,7 @@ export function OffsetFields(p: { shapes: number; onCommand: (c: Command) => Pro
           px
         </label>
         <button className="btn flex-1" aria-disabled={busy || undefined} onClick={() => void run()} title="Draw the outline this far out, or in with a minus" {...previewOn(p.onPreview, command)}>
-          Offset
+          {busy ? 'Offsetting…' : 'Offset'}
         </button>
       </div>
       {check('round', 'Round corners')}

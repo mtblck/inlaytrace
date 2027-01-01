@@ -8,15 +8,14 @@
  * (`panel-<mode>`), so the panel is announced with the mode it belongs to.
  */
 import { Fragment, useSyncExternalStore, type ReactNode } from 'react'
+import { RailButton, type RailTool } from './RailButton'
+import { ToolGroup } from './ToolGroup'
 import type { Tool } from './Canvas'
 import { usePersisted } from '../lib/persisted'
 import { useSingleKeys } from '../lib/singleKeys'
 
 /** The modes under the steps (lib/steps.ts): Image is clean, Look trace, Make sticker; Edit shapes is edit. */
 export type WorkMode = 'clean' | 'trace' | 'edit' | 'sticker'
-
-/** `groupEnd` draws a divider after the tool, closing a group (Select and Direct select). */
-export type RailTool<T extends string> = { id: T; label: string; key: string; /** The key as aria-keyshortcuts names it, where `key` is a symbol. */ ariaKey?: string; icon: ReactNode; disabled?: string; groupEnd?: boolean }
 
 const icon = (d: string) => (
   <svg aria-hidden="true" className="shrink-0" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
@@ -32,15 +31,26 @@ const arrow = (solid: boolean) => (
   </svg>
 )
 
+/** The Lasso's loop with its tail, or the Node lasso's with a node on it. */
+const lasso = (shapes: boolean) => (
+  <svg aria-hidden="true" className="shrink-0" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
+    <path d="M6 12.5C3.5 11.8 2 10.3 2 8.5 2 5.5 5.6 3 10 3s7 2.2 7 5-3 5-7 5c-1.2 0-2.3-.2-3.2-.5M6.8 12.5c-.6 1-.4 2.2.7 2.8" strokeDasharray={shapes ? undefined : '2 1.6'} />
+    {!shapes && <path d="M8.5 7h3v3h-3z" fill="currentColor" strokeWidth="1" />}
+  </svg>
+)
+
 /** Edit mode's tools by name: the rail's buttons and the panel's heading. */
-export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Direct select', builder: 'Shape builder', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', shape: 'Shape', erase: 'Eraser', knife: 'Knife' }
+export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Direct select', lasso: 'Lasso', nodeLasso: 'Node lasso', builder: 'Shape builder', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', shape: 'Shape', erase: 'Eraser', knife: 'Knife' }
 
 /** Edit mode's tools, as the rail shows them. */
 /** `lines`: how many of the drawing's paths are lines (strokes); `lineTrace`: the trace is mostly lines. */
 export const EDIT_TOOLS = (lines: number, lineTrace = lines > 0): RailTool<Tool>[] => [
-  // Select and Direct select are a pair, as in Illustrator: the solid arrow moves whole shapes and groups, the hollow one a single shape inside a group, and its nodes.
-  { id: 'select', label: TOOL_LABEL.select, key: 'V', icon: arrow(true) },
-  { id: 'nodes', label: TOOL_LABEL.nodes, key: 'A', icon: arrow(false), groupEnd: true },
+  // The selection tools share a slot: the solid arrow moves whole shapes and groups, the hollow one a single shape inside a group, and its nodes,
+  // as in Illustrator; the Lasso picks every shape a loop holds a node of, the Node lasso just those nodes.
+  { id: 'select', label: TOOL_LABEL.select, key: 'V', icon: arrow(true), group: 'select' },
+  { id: 'nodes', label: TOOL_LABEL.nodes, key: 'A', icon: arrow(false), group: 'select' },
+  { id: 'lasso', label: TOOL_LABEL.lasso, key: 'Q', icon: lasso(true), group: 'select' },
+  { id: 'nodeLasso', label: TOOL_LABEL.nodeLasso, key: '⇧Q', ariaKey: 'Shift+Q', icon: lasso(false), group: 'select', groupEnd: true },
   {
     id: 'builder',
     // Short in the rail, where “Shape builder” is cut to “Shape…” beside the Shape tool's name.
@@ -122,6 +132,17 @@ export const CLEAN_TOOLS = (removeBackground: boolean): RailTool<keyof typeof CL
   { id: 'plain', label: CLEAN_TOOL_LABEL.plain, key: 'Y', icon: icon('M7.5 2.5a5 5 0 100 10 5 5 0 000-10zM11 11l4.5 4.5M5.5 7.5h4') },
 ]
 
+/** The rail's slots: a tool on its own, or the tools side by side that share a `group`. */
+export function railSlots<T extends string>(tools: RailTool<T>[]): RailTool<T>[][] {
+  const out: RailTool<T>[][] = []
+  for (const t of tools) {
+    const prev = out[out.length - 1]
+    if (t.group && prev?.[0].group === t.group) prev.push(t)
+    else out.push([t])
+  }
+  return out
+}
+
 /** Look and Make (Trace, Sticker & Cut) have no tools of their own: these are picked from the keyboard (H, Z, I) there. */
 export type ViewTool = 'move' | 'zoom' | 'pick'
 
@@ -140,24 +161,14 @@ export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; o
   return (
     <div className={`z-10 hidden shrink-0 flex-col items-stretch gap-1 overflow-y-auto border-r border-rule bg-paper p-1.5 lg:flex ${slim ? 'w-12' : 'w-[168px]'}`} data-rail="" data-slim={slim ? '' : undefined}>
       <div role="radiogroup" aria-label="Tool" className="flex flex-col gap-1">
-        {p.tools.map((t) => (
-          <Fragment key={t.id}>
-            <button
-              role="radio"
-              aria-checked={p.tool === t.id}
-              aria-keyshortcuts={keys ? (t.ariaKey ?? t.key) : undefined}
-              title={t.disabled ?? (keys ? `${t.label} (${t.key})` : t.label)}
-              disabled={!!t.disabled}
-              onClick={() => p.onTool(t.id)}
-              className={`${btn} ${p.tool === t.id ? 'bg-accent-dim text-accent' : 'text-ink-muted hover:bg-paper-sunk hover:text-ink'}`}
-            >
-              {t.icon}
-              {/* Named by text, not aria-label, so it stays apart from the canvas's "Nodes" overlay checkbox for label lookups. */}
-              <span className={slim ? 'sr-only' : 'flex-1 translate-y-[1.5px] truncate text-left text-[13px] font-medium'}>{t.label}</span>
-              {/* The key as generated content, so it stays out of the button's name and text. */}
-              {!slim && keys && <span aria-hidden="true" data-key={t.key} className="translate-y-px font-mono text-[12px] text-ink-faint after:content-[attr(data-key)]" />}
-            </button>
-            {t.groupEnd && <span aria-hidden="true" className="my-0.5 h-px shrink-0 bg-rule" data-rail-divider="" />}
+        {railSlots(p.tools).map((slot) => (
+          <Fragment key={slot[0].id}>
+            {slot.length > 1 ? (
+              <ToolGroup tools={slot} tool={p.tool} onTool={p.onTool} slim={slim} keys={keys} btn={btn} />
+            ) : (
+              <RailButton t={slot[0]} on={p.tool === slot[0].id} slim={slim} keys={keys} btn={btn} onClick={() => p.onTool(slot[0].id)} />
+            )}
+            {slot[slot.length - 1].groupEnd && <span aria-hidden="true" className="my-0.5 h-px shrink-0 bg-rule" data-rail-divider="" />}
           </Fragment>
         ))}
       </div>

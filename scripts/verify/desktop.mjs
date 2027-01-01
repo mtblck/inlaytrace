@@ -1,7 +1,7 @@
 /** The desktop part: the sample traced on a wide screen, settings, exports, exact shapes and gradients. Run by verify.mjs. */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { alphaAt, check, closeExport, editorChecks, exportSvg, fileMenu, fixturePng, INKS, MOD, modeOf, newPage, openRow, pointOn, chooseLook, retrace, rulerMenu, SCRIPTS, setMode, setView, shot, traced, trySample, VECTOR } from './kit.mjs'
+import { alphaAt, check, closeExport, editorChecks, exportSvg, fileMenu, fixturePng, INKS, MOD, modeOf, newPage, openRow, pickTool, pointOn, chooseLook, retrace, rulerMenu, SCRIPTS, setMode, setView, shot, traced, trySample, VECTOR } from './kit.mjs'
 import { shots, url } from './args.mjs'
 
 // ---- Desktop, sample image ------------------------------------------------
@@ -90,7 +90,7 @@ import { shots, url } from './args.mjs'
     const st = await page.locator('[data-stage]').boundingBox()
     check(r && st && Math.abs(st.x - (r.x + r.width)) < 1, `the canvas starts where the docked rail ends (${r && r.x + r.width} vs ${st && st.x})`)
   }
-  check((await rail.getByRole('radio').count()) === 10 && (await rail.getByRole('button', { name: 'Undo' }).count()) === 0, 'Edit shapes shows the tool rail: Select, Direct select, Builder, Mirror, Fill, Gradient, Pen, Shape, Eraser and Knife')
+  check((await rail.getByRole('radio').count()) === 9 && (await rail.getByRole('button', { name: 'Undo' }).count()) === 0, 'Edit shapes shows the tool rail: Select (with Direct select and the lassos in its slot), Builder, Mirror, Fill, Gradient, Pen, Shape, Eraser and Knife')
   {
     // The rail shows icons with names, or icons only; the tools keep their names either way.
     const named = (await rail.boundingBox()).width
@@ -102,7 +102,27 @@ import { shots, url } from './args.mjs'
   }
   // Over the canvas while editing: Undo and Redo, the rulers, and Done editing.
   check((await page.locator('[data-stage]').getByRole('group', { name: 'History' }).getByRole('button', { name: 'Undo' }).count()) === 1 && (await page.locator('[data-edit-done]').isVisible()), 'Undo, Redo and Done editing float over the canvas')
-  await rail.getByRole('radio', { name: 'Direct select' }).click()
+  {
+    // Select's slot holds Direct select and the lassos: a held press opens them, and letting go over one picks it.
+    const slot = rail.locator('[data-tool-group]')
+    const b = await slot.boundingBox()
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+    await page.mouse.down()
+    await page.waitForTimeout(500)
+    const menu = page.locator('[data-tool-menu]')
+    const names = await menu.getByRole('menuitemradio').allInnerTexts()
+    check(names.map((t) => t.trim()).join(', ') === 'Select, Direct select, Lasso, Node lasso', `holding Select offers its tools (${names.join(', ')})`)
+    const lassoItem = await menu.getByRole('menuitemradio', { name: 'Lasso', exact: true }).boundingBox()
+    await page.mouse.move(lassoItem.x + 20, lassoItem.y + lassoItem.height / 2, { steps: 4 })
+    await page.mouse.up()
+    check((await menu.count()) === 0 && (await rail.getByRole('radio', { name: 'Lasso', exact: true }).getAttribute('aria-checked')) === 'true', 'letting go over Lasso picks it, and the slot shows it')
+    await slot.click({ button: 'right' })
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    check((await rail.getByRole('radio', { name: 'Node lasso', exact: true }).getAttribute('aria-checked')) === 'true', 'a right-click opens the list too, and the arrows and Enter pick from it')
+    await page.keyboard.press('Escape')
+  }
+  await pickTool(page, 'Direct select')
   check((await page.locator('#panel-edit h2').first().innerText()) === 'Direct select', 'the panel follows the rail’s tool')
   // Leaving Edit puts its tools away: back on Select, nothing selected, so Delete can't act unseen.
   await page.keyboard.press(`${MOD}+a`)

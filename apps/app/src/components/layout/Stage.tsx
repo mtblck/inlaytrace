@@ -6,6 +6,7 @@ import { withLine, withPoints } from '../../lib/gradientEdit'
 import { addOp } from '../../lib/cleanup'
 import { RULER_PX } from '../../lib/rulers'
 import { Canvas } from '../Canvas'
+import { editsNodes, picksShapes } from '../canvas/types'
 import { ToolBar } from '../ToolBar'
 import { convert } from '../../lib/exportSize'
 import { BusyLabel, BusyPill } from '../Tracing'
@@ -85,6 +86,7 @@ export function Stage(w: Workspace & { source: Source }) {
     editing,
     selectNodes,
     onMarquee,
+    onLasso,
     selectedIds,
     selectedNodes,
     select,
@@ -133,7 +135,7 @@ export function Stage(w: Workspace & { source: Source }) {
   } = w
   /** A right-click on the canvas in Edit, with Select or Direct select: the menu, on the shape there (selected first) or the selection. */
   const onMenu = (at: { x: number; y: number }, id: string | null) => {
-    if (workMode !== 'edit' || (tool !== 'select' && tool !== 'nodes')) return false
+    if (workMode !== 'edit' || !(picksShapes(tool) || editsNodes(tool))) return false
     if (id && !selectedSet.has(id)) select(id)
     else if (!id && !selectedIds.length) return false
     openMenu(at)
@@ -210,6 +212,7 @@ export function Stage(w: Workspace & { source: Source }) {
         onSelect={select}
         onSelectNodes={selectNodes}
         onMarquee={onMarquee}
+        onLasso={onLasso}
         onEnterNodes={enterNodes}
         onDragNode={onDragNode}
         snapping={snapping}
@@ -251,7 +254,7 @@ export function Stage(w: Workspace & { source: Source }) {
           onGroup={groupSelection}
           onUngroup={ungroupSelection}
           onEditNodes={enterNodes}
-          onDeleteNodes={tool === 'nodes' && editing && selectedNodes.length ? deleteSelection : undefined}
+          onDeleteNodes={editsNodes(tool) && editing && selectedNodes.length ? deleteSelection : undefined}
         />
       )}
       {busy && (

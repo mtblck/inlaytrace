@@ -79,6 +79,50 @@ describe('selecting', () => {
     expect(selection.editing?.id).toBe('b')
   })
 
+  const loop = (x0: number, x1: number) => [{ x: x0, y: -1 }, { x: x1, y: -1 }, { x: x1, y: 11 }, { x: x0, y: 11 }]
+
+  it('lassoes shapes on their own, adding with ⇧ and taking out with ⌥', () => {
+    show(drawing(square('a', 0, { group: 'g1' }), square('b', 20, { group: 'g1' }), square('c', 40)), 'lasso')
+    act(() => selection.onLasso(loop(-1, 5), 'set'))
+    expect(selection.selectedIds).toEqual(['a'])
+    act(() => selection.onLasso(loop(18, 55), 'add'))
+    expect(selection.selectedIds).toEqual(['a', 'b', 'c'])
+    act(() => selection.onLasso(loop(18, 35), 'subtract'))
+    expect(selection.selectedIds).toEqual(['a', 'c'])
+    act(() => selection.onLasso(loop(70, 80), 'set'))
+    expect(selection.selectedIds).toEqual([])
+  })
+
+  it('node lassoes one shape’s nodes, staying on it while adding or taking out', () => {
+    show(three, 'nodeLasso')
+    act(() => selection.onLasso(loop(-1, 5), 'set'))
+    expect([selection.selectedIds, selection.selectedNodes.map((r) => r.index)]).toEqual([['a'], [0, 3]])
+    // Over b alone: a's nodes stay picked.
+    act(() => selection.onLasso(loop(18, 35), 'add'))
+    act(() => selection.onLasso(loop(18, 35), 'subtract'))
+    expect([selection.selectedIds, selection.selectedNodes.length]).toEqual([['a'], 2])
+    act(() => selection.onLasso(loop(5, 35), 'add'))
+    expect(selection.selectedNodes).toHaveLength(4)
+    act(() => selection.onLasso(loop(-1, 5), 'subtract'))
+    expect(selection.selectedNodes.map((r) => r.index)).toEqual([1, 2])
+    // A plain loop goes to the other shape, and one round nothing clears the nodes alone.
+    act(() => selection.onLasso(loop(18, 35), 'set'))
+    expect([selection.selectedIds, selection.selectedNodes.length]).toEqual([['b'], 4])
+    act(() => selection.onLasso(loop(70, 80), 'set'))
+    expect([selection.selectedIds, selection.selectedNodes]).toEqual([['b'], []])
+  })
+
+  it('keeps the edited shape’s picked nodes as another shape is added or taken out', () => {
+    show(three, 'nodes')
+    act(() => selection.select('a'))
+    act(() => selection.selectNodes([{ sub: 0, index: 1 }], 'set'))
+    act(() => selection.select('b', 'toggle'))
+    act(() => selection.select('b', 'toggle'))
+    expect([selection.selectedIds, selection.selectedNodes.length]).toEqual([['a'], 1])
+    act(() => selection.select('a', 'toggle'))
+    expect([selection.selectedIds, selection.selectedNodes]).toEqual([[], []])
+  })
+
   it('forgets a selection whose shapes a retrace replaced', () => {
     show()
     act(() => selection.select('a'))

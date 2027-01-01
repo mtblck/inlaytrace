@@ -10,7 +10,13 @@ import type { SnapSettings } from '../../lib/snap'
 import type { Guide } from '../../lib/rulers'
 
 export type ViewMode = 'split' | 'difference' | 'vector'
-export type Tool = 'select' | 'nodes' | 'builder' | 'mirror' | 'fill' | 'gradient' | 'pen' | 'shape' | 'erase' | 'knife'
+export type Tool = 'select' | 'nodes' | 'lasso' | 'nodeLasso' | 'builder' | 'mirror' | 'fill' | 'gradient' | 'pen' | 'shape' | 'erase' | 'knife'
+/** Select and the Lasso pick whole shapes and move them in a box; the Lasso picks each shape on its own, never its whole group. */
+export const picksShapes = (t: Tool) => t === 'select' || t === 'lasso'
+/** Direct select and the Node lasso edit one shape's nodes. */
+export const editsNodes = (t: Tool) => t === 'nodes' || t === 'nodeLasso'
+/** The tools a drag on the canvas draws a freehand loop with, instead of a box. */
+export const lassos = (t: Tool) => t === 'lasso' || t === 'nodeLasso'
 /** How a click or marquee combines with the current selection: Shift adds (or toggles), Alt removes. */
 export type SelectMode = 'set' | 'add' | 'toggle' | 'subtract'
 /** `marks`: spots to circle (Make's "too thin to cut", make/thinParts.ts), in SVG units. */
@@ -55,6 +61,8 @@ export type Props = {
   onSelectNodes: (refs: NodeRef[], mode: SelectMode) => void
   /** A finished marquee, in SVG units: picking shapes it touches, or with ⌘/Ctrl held only those wholly inside. */
   onMarquee: (rect: Box, mode: SelectMode, how: MarqueeHow) => void
+  /** A finished lasso loop, in SVG units: the Lasso picks shapes with a node inside it, the Node lasso nodes. */
+  onLasso?: (loop: Pt[], mode: SelectMode) => void
   /** Double-click on a shape with the Select tool: edit its nodes. */
   onEnterNodes: (id: string) => void
   /**
