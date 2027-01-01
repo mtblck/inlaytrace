@@ -117,7 +117,7 @@ export function RulerMenu(p: {
         aria-label="Rulers and guides"
         title="Rulers and guides"
         onClick={() => setOpen((v) => !v)}
-        className={`flex h-9 items-center gap-1.5 rounded-md border border-rule px-2.5 hover:bg-paper-sunk ${p.on ? 'bg-accent-dim text-accent' : 'bg-paper text-ink-muted'}`}
+        className={`flex h-9 items-center gap-1.5 rounded-md border border-rule px-2.5 bg-paper hover:bg-paper-sunk ${p.on ? 'bg-[linear-gradient(var(--c-accent-dim),var(--c-accent-dim))] text-accent' : 'text-ink-muted'}`}
       >
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
           <path d="M2.5 2.5h13v4h-9v9h-4z" />
