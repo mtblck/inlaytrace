@@ -2,10 +2,11 @@
 /**
  * Privacy and Terms on the cutting mat, like the rest of the site: the title on
  * the mat, then the text on a paper sheet with registration marks, and a list
- * of its sections beside it on wide screens. The sections are the page's h2s;
- * each gets an id from its words, for the list and for links.
+ * of its sections beside it on wide screens. The sections are the page's h2s
+ * (sections.ts).
  */
 import Page from './Page.astro'
+import { withSections } from './sections'
 
 interface Props {
   title: string
@@ -18,19 +19,7 @@ interface Props {
 }
 const { title, description, heading, lede, points = [], updated } = Astro.props
 
-const slug = (s: string) =>
-  s
-    .replace(/<[^>]+>/g, '')
-    .replace(/'|&#39;|’/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-const sections: { id: string; label: string }[] = []
-const body = (await Astro.slots.render('default')).replace(/<h2>([\s\S]*?)<\/h2>/g, (_, inner: string) => {
-  const id = slug(inner)
-  sections.push({ id, label: inner.replace(/<[^>]+>/g, '') })
-  return `<h2 id="${id}">${inner}</h2>`
-})
+const { body, sections } = withSections(await Astro.slots.render('default'))
 ---
 
 <Page title={title} description={description} mat>

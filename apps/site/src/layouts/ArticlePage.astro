@@ -1,0 +1,113 @@
+---
+/**
+ * An article (src/data/articles.ts) on the cutting mat, set like Privacy and
+ * Terms: the heading and a button that opens the app set up for the job on
+ * the mat, then the text on a paper sheet, its sections (the h2s,
+ * sections.ts) listed beside it on wide screens. After it, the button again,
+ * the use-case page for the same job and the other articles. Article and
+ * breadcrumb data for search.
+ */
+import Page from './Page.astro'
+import { withSections } from './sections'
+import { ARTICLE_LIST, type Article } from '../data/articles'
+import '../styles/articles.css'
+
+interface Props {
+  article: Article
+}
+const { article } = Astro.props
+const { body, sections } = withSections(await Astro.slots.render('default'))
+const url = new URL(article.href, Astro.site).href
+const list = new URL('/articles/', Astro.site).href
+const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+const others = ARTICLE_LIST.filter((a) => a.href !== article.href)
+const schema = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Inlay', item: new URL('/', Astro.site).href },
+      { '@type': 'ListItem', position: 2, name: 'Articles', item: list },
+      { '@type': 'ListItem', position: 3, name: article.title, item: url },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: article.title,
+    description: article.description,
+    url,
+    datePublished: article.published,
+    dateModified: article.updated ?? article.published,
+    author: { '@type': 'Person', name: 'Matt Black', url: 'https://mattblack.space' },
+    publisher: { '@type': 'Organization', name: 'Inlay', url: new URL('/', Astro.site).href },
+  },
+]
+---
+
+<Page title={article.seoTitle} description={article.description} schema={schema} app={article.app} mat>
+  <section class="legal-hero article-hero" aria-labelledby="article-title">
+    <p class="kicker"><a href="/articles/">Articles</a></p>
+    <h1 id="article-title">{article.title}</h1>
+    <p class="sub">{article.lede}</p>
+    <div class="actions">
+      <a class="button" href={article.app}>{article.cta}</a>
+    </div>
+    <p class="fine">Free. No account, no ads, no watermark. Your image never leaves your device.</p>
+  </section>
+
+  <div class="legal-body">
+    <nav class="legal-toc" aria-label="On this page">
+      <h2>On this page</h2>
+      <ol>
+        {
+          sections.map((s) => (
+            <li>
+              <a href={`#${s.id}`} set:html={s.label} />
+            </li>
+          ))
+        }
+      </ol>
+    </nav>
+    <article class="legal-sheet article-sheet" aria-labelledby="article-title">
+      <span class="reg tl" aria-hidden="true"></span>
+      <span class="reg tr" aria-hidden="true"></span>
+      <span class="reg bl" aria-hidden="true"></span>
+      <Fragment set:html={body} />
+      <aside class="article-try" aria-label="Try it">
+        <p>Inlay is free, with no account and no ads, and your image is traced on your device.</p>
+        <a class="button" href={article.app}>{article.cta}</a>
+      </aside>
+      <p class="legal-updated">
+        Published <time datetime={article.published}>{day(article.published)}</time>{
+          article.updated && (
+            <>
+              , updated <time datetime={article.updated}>{day(article.updated)}</time>
+            </>
+          )
+        }.
+      </p>
+    </article>
+  </div>
+
+  <nav class="related article-more" aria-label="More">
+    <h2>More</h2>
+    <ul>
+      {
+        article.use && (
+          <li>
+            <a href={article.use.href}>{article.use.label}: the short version</a>
+          </li>
+        )
+      }
+      {
+        others.map((a) => (
+          <li>
+            <a href={a.href}>{a.title}</a>
+          </li>
+        ))
+      }
+      <li><a href="/articles/">All articles</a></li>
+    </ul>
+  </nav>
+</Page>

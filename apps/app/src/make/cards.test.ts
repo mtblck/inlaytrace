@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MAKE_CARDS, cardById, cardForUse, downloadOff, showsCut, showsMaterial, showsShading, withCard } from './cards'
 import { setFiles, switchCard } from './setCards'
 import { settingsFor } from '../engine/presets'
-import { USES } from '../lib/uses'
+import { USES, findUse } from '../lib/uses'
 
 describe('Make cards', () => {
   it('each job card sets up the drawing as its use-case page does', () => {
@@ -38,6 +38,12 @@ describe('Make cards', () => {
     expect(cardForUse(undefined)).toBe('print')
     expect(cardForUse('laser')).toBe('laser')
     expect(cardForUse('blurry-logo')).toBe('print')
+    expect(cardForUse('logo')).toBe('print')
+  })
+
+  it('the stencil link and the Stencil card set up the same trace', () => {
+    expect(cardForUse('stencil')).toBe('stencil')
+    for (const preset of ['logo', 'photo'] as const) expect(cardById('stencil').settings!(preset)).toEqual(findUse('stencil')!.settings(preset))
   })
 
   it('Laser cut shows its material view only once a material is picked, and in Make', () => {

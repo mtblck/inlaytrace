@@ -212,6 +212,23 @@ if (siteOrigin) {
     await page.close()
   }
 
+  // The articles: each in the sitemap and the list, with Article data, its buttons opening the app set up for its job.
+  {
+    const list = await newPage({ width: 1280, height: 900 })
+    await list.goto(new URL('articles/', siteOrigin).href)
+    const links = await list.locator('.article-list a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))
+    check(links.length >= 5, `/articles/ lists the articles (${links.length})`)
+    for (const href of links) {
+      const page = await newPage({ width: 1280, height: 900 })
+      const r = await page.goto(new URL(href, siteOrigin).href)
+      const cta = await page.locator('.article-hero .button').getAttribute('href')
+      const data = await page.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent)['@type']))
+      check(r?.ok() && useSitemap.includes(href) && cta?.startsWith('/app/?guide') && data.includes('Article'), `${href} loads, is in the sitemap, has Article data, and its button opens the app (${cta})`)
+      await page.close()
+    }
+    await list.close()
+  }
+
   // The home page's drop zone: an image chosen there opens in the app, handed over in this browser, with nothing sent.
   {
     const page = await newPage({ width: 1280, height: 900 })

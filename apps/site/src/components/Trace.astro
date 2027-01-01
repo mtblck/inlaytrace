@@ -1,0 +1,31 @@
+---
+/**
+ * A trace from src/data/article-art.json (scripts/article-art.mjs), drawn
+ * inline as the SVG Inlay downloads, or a part of it (`view`, for a close-up).
+ * Under it, if given, the JPEG it was traced from, drawn over the same box
+ * with its pixels left square (`before`), for a before-and-after.
+ */
+type Shape = { d: string; fill: string; stroke?: number }
+interface Props {
+  trace?: { width: number; height: number; paths: Shape[] }
+  /** The JPEG instead of the trace: its path and size. */
+  jpeg?: { src: string; width: number; height: number }
+  /** A part of it: "x y width height" in its pixels. */
+  view?: string
+  /** What the picture shows, for screen readers; empty when the text beside it says it. */
+  label?: string
+  class?: string
+}
+const { trace, jpeg, view, label = '', class: className } = Astro.props
+const w = trace?.width ?? jpeg!.width
+const h = trace?.height ?? jpeg!.height
+---
+
+<svg class={className} viewBox={view ?? `0 0 ${w} ${h}`} role={label ? 'img' : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : 'true'}>
+  {jpeg && <image href={jpeg.src} width={w} height={h} style="image-rendering: pixelated" />}
+  {
+    trace?.paths.map((p) =>
+      p.stroke ? <path d={p.d} fill="none" stroke={p.fill} stroke-width={p.stroke} stroke-linecap="round" stroke-linejoin="round" /> : <path d={p.d} fill={p.fill} />,
+    )
+  }
+</svg>
