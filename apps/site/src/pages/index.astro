@@ -28,7 +28,7 @@ const description =
 /** The questions makers ask before they trust a free tool (also the page's FAQPage data). */
 const faq = [
   { q: 'Can I sell what I make with it?', a: 'Yes. You keep all rights in your images and in the SVGs and other files Inlay makes from them, and Inlay puts no limit or credit line on what you do with them. You do need the right to use the picture you start from.' },
-  { q: 'Is it really free?', a: "Yes: no account, no watermark, no daily limit and no paid tier. Inlay is open source, and there's a tip jar if it saves you time." },
+  { q: 'Is it really free?', a: "Yes: no account, no ads, no watermark, no daily limit and no paid tier. Inlay is open source, and there's a tip jar if it saves you time." },
   { q: 'Is my image uploaded?', a: 'No. Tracing, background removal, upscaling and text recognition all run in your browser, and the image never leaves your device. After your first visit, tracing even works offline.' },
   { q: 'Which file does my machine want?', a: 'Cricut Design Space takes SVG. Silhouette Studio takes DXF, or SVG in Designer Edition and up. LightBurn and xTool take SVG or DXF, Glowforge SVG or PDF, and print shops PDF or EPS. The list above has more.' },
   { q: 'Does it trace in color?', a: 'Yes. Every color becomes its own set of shapes, and touching colors share one edge, so vinyl layers line up. You can download one file per color for layering or screens.' },
@@ -65,7 +65,7 @@ const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
         <p>Or drop an image here to open it in Inlay. <label class="alt">Choose a file<input type="file" accept="image/*" id="drop-input" /></label></p>
         <p class="drop-note" role="status" id="drop-status"></p>
       </div>
-      <p class="fine">Free and open source. No account, no watermark.</p>
+      <p class="fine">Free and open source. No account, no ads, no watermark. <a href="/compare/">How it compares</a></p>
       <p class="sent"><span>Your image sent</span> <b>0&nbsp;B</b></p>
     </div>
     <figure class="sheet">
@@ -200,7 +200,7 @@ toSvg(result) // '<svg …>'`}</code></pre>
 
   <section class="promise" aria-label="What you can count on">
     <div><strong>Open source</strong><p>MIT licensed, on GitHub and npm. Read exactly what it does with your image.</p></div>
-    <div><strong>Free, for real</strong><p>No account and no watermark. There's a tip jar if it saves you time.</p></div>
+    <div><strong>Free, for real</strong><p>No account, no ads and no watermark. There's a tip jar if it saves you time. <a href="/compare/">See how that compares</a>.</p></div>
     <div><strong>Fixable</strong><p>Recolor, merge colors, drag nodes, mirror a logo, undo. Then download.</p></div>
   </section>
   <script src="../scripts/landing.ts"></script>
