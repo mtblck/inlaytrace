@@ -162,7 +162,7 @@ import { url } from './args.mjs'
   await traced(ps)
   const strip = ps.locator('[data-set-strip][data-set-phone]')
   await strip.waitFor()
-  await strip.locator('[data-set-item="done"]').waitFor({ timeout: 60_000 })
+  await strip.locator('[data-set-item="done"]').first().waitFor({ timeout: 60_000 })
   const stage = await ps.locator('[data-stage-region]').boundingBox()
   check(!!stage && stage.height >= 150 && (await strip.locator('[data-set-tick], [data-set-download]').count()) === 0, 'on a phone the strip is one row of pictures, and the canvas keeps its room')
   await strip.locator('[data-set-item="done"] button').first().tap()
