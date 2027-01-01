@@ -38,7 +38,8 @@ closest of 80 settings we tried.
 → [Curve fitting](how-it-works/curve-fitting.md)
 
 **Free, private and editable together.** The hosted tools that let you refine a
-trace are paid and upload your image; the free tracers trace but don't edit;
+trace charge for downloads or ration them behind an account, and most upload
+your image; the free tracers trace but don't edit;
 the desktop editors can do anything but are a separate install and a general
 drawing program. Here the image never leaves your device, and you can fix the
 result: nodes, curves, colors, background, mirror, with undo.
