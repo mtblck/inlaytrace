@@ -137,13 +137,21 @@ even; the two at the ends stay where they are. Each is one undo step.
   of another shape's node lands on it, and a ring shows where. Moving shapes
   snaps the same way, by whichever of their nodes is nearest a node of the
   shapes standing still, so redrawn pieces meet their neighbors with no gap.
+- **To edges and centers** (on at first) are smart guides: a shape you move
+  lines up with the shapes around it, its edges with theirs and its center with
+  theirs, and with the edges and center of the drawing and your ruler guides. A
+  line shows each one it meets. The sides of a selection you resize line up the
+  same way. A dragged node comes level with its neighbors on the outline, the
+  drawing's edges and center, and ruler guides. A group counts as one shape. In
+  a drawing of more than 12 shapes, the 12 nearest count. Landing on a node
+  comes first.
 - **To whole pixels**: a dragged node lands on a whole pixel of the trace, and
   moved shapes keep the top-left of their box on one.
 
 Hold ⌘ (Ctrl on Windows and Linux) while dragging to turn snapping off for
 that drag. (On a Mac, ⌘ on a smooth node's handle also bends that handle alone; to keep the pair together
-unsnapped, untick *To nodes* instead.) Both settings are remembered on this device. Scaling, rotating and
-the arrow keys don't snap.
+unsnapped, untick *To nodes* instead.) The settings are remembered on this device. Resizing lines up only
+with edges, and not with ⇧ held; rotating and the arrow keys don't snap.
 
 ## Combine: unite, subtract, intersect, divide
 

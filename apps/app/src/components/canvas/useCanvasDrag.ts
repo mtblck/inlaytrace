@@ -19,13 +19,14 @@ export type CanvasDrag =
     // until the pointer travels DRAG_PX, so a plain click selects without editing.
     // `smooth` is decided once, at the press: a drag that bends a handle past the
     // threshold shouldn't suddenly let go of its partner.
-    // `origin` is where the node or handle was; `snap`, the nodes it can land on, gathered on the first move.
-    | { kind: 'node'; ref: NodeRef; part: NodePart; grab: Pt; origin: Pt; from: { x: number; y: number }; moved: boolean; smooth: boolean; reselect: boolean; snap?: SnapIndex | null }
+    // `origin` is where the node or handle was; `snap`, the nodes it can land on, and `level`, the
+    // neighbors it can come level with, are gathered on the first move.
+    | { kind: 'node'; ref: NodeRef; part: NodePart; grab: Pt; origin: Pt; from: { x: number; y: number }; moved: boolean; smooth: boolean; reselect: boolean; snap?: SnapIndex | null; level?: Pt[] }
     // Moving the selected shapes; `reselect` narrows a multi-selection to the
     // pressed shape if the press turns out to be a click.
     // `last` is the latest transform sent, so a drag the browser cancels still ends where it was.
-    | { kind: 'move'; id: string; start: Pt; from: { x: number; y: number }; moved: boolean; reselect: boolean; last: Affine | null; snap?: { index: SnapIndex | null; moving: Pt[]; box: Box | null } }
-    | { kind: 'scale'; handle: Handle; box: Box; grab: Pt; from: { x: number; y: number }; moved: boolean; last: Affine | null }
+    | { kind: 'move'; id: string; start: Pt; from: { x: number; y: number }; moved: boolean; reselect: boolean; last: Affine | null; snap?: { index: SnapIndex | null; moving: Pt[]; box: Box | null; boxes: Box[] } }
+    | { kind: 'scale'; handle: Handle; box: Box; grab: Pt; from: { x: number; y: number }; moved: boolean; last: Affine | null; boxes?: Box[] }
     | { kind: 'rotate'; centre: Pt; start: number; from: { x: number; y: number }; moved: boolean; last: Affine | null }
     | { kind: 'marquee'; start: Pt; from: { x: number; y: number }; moved: boolean; mode: SelectMode; clickId: string | null }
     // The Lasso tools' freehand loop, its points in SVG units; a press that never moves is a click on `clickId`, or on the node `clickRef`.
@@ -41,7 +42,7 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
   const drag = useRef<CanvasDrag | null>(null)
   const [marquee, setMarquee] = useState<(Box & { contain: boolean }) | null>(null)
   const [lasso, setLasso] = useState<Pt[] | null>(null)
-  const { snapAt, setSnapAt, nodeTarget, moveTarget } = useDragSnap(props, { unit, selectedSet, selectedSubs })
+  const { snapAt, setSnapAt, nodeTarget, moveTarget, scaleTarget } = useDragSnap(props, { width, height, unit, selectedSet, selectedSubs })
 
   // ---- Pointer handling ----------------------------------------------------
   const far = (d: { from: { x: number; y: number } }, e: { clientX: number; clientY: number }) => Math.hypot(e.clientX - d.from.x, e.clientY - d.from.y) >= DRAG_PX
@@ -69,7 +70,7 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
       // Like a node, a handle only starts scaling after DRAG_PX: a click on it changes nothing.
       if (!d.moved && !far(d, e)) return
       d.moved = true
-      d.last = scaleFromHandle(d.box, d.handle, { x: p.x + d.grab.x, y: p.y + d.grab.y }, { proportional: e.shiftKey, fromCentre: e.altKey })
+      d.last = scaleFromHandle(d.box, d.handle, scaleTarget(d, p, e), { proportional: e.shiftKey, fromCentre: e.altKey })
       setPreview(d.last)
     } else if (d.kind === 'rotate') {
       if (!d.moved && !far(d, e)) return
@@ -104,7 +105,7 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
       else if (d.reselect) props.onSelect(d.id, 'set')
     } else if (d.kind === 'scale') {
       if (d.moved)
-        props.onTransform(e.type === 'pointerup' && p ? scaleFromHandle(d.box, d.handle, { x: p.x + d.grab.x, y: p.y + d.grab.y }, { proportional: e.shiftKey, fromCentre: e.altKey }) : d.last!, 'end')
+        props.onTransform(e.type === 'pointerup' && p ? scaleFromHandle(d.box, d.handle, scaleTarget(d, p, e), { proportional: e.shiftKey, fromCentre: e.altKey }) : d.last!, 'end')
     } else if (d.kind === 'rotate') {
       if (d.moved) props.onTransform(e.type === 'pointerup' && p ? rotateBy(d, p, e.shiftKey) : d.last!, 'end')
     } else if (d.kind === 'marquee') {

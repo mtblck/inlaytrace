@@ -47,6 +47,10 @@ export function SnapFields(p: { value: SnapSettings; onChange: (s: SnapSettings)
         To nodes
       </label>
       <label className="flex items-center gap-1.5 text-[12.5px] text-ink-muted">
+        <input type="checkbox" className="accent-[var(--c-accent)]" checked={p.value.shapes !== false} onChange={(e) => p.onChange({ ...p.value, shapes: e.target.checked })} data-snap-shapes="" />
+        To edges and centers
+      </label>
+      <label className="flex items-center gap-1.5 text-[12.5px] text-ink-muted">
         <input type="checkbox" className="accent-[var(--c-accent)]" checked={p.value.grid} onChange={(e) => p.onChange({ ...p.value, grid: e.target.checked })} data-snap-grid="" />
         To whole pixels
       </label>
