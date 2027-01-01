@@ -1,4 +1,4 @@
-/** The canvas's column: the drop zone, the first trace on its way, then the canvas with its status strip. On a phone with a trace, a fixed share of the screen, the panel scrolling under it; before one, the drop zone. */
+/** The canvas's column: the drop zone, the first trace on its way, then the canvas with its status strip. On a phone with a trace, a fixed share of the screen (more with a set's strip), the panel scrolling under it; before one, the drop zone. */
 import { PanelHandle } from '../PanelHandle'
 import { FirstTrace } from '../Tracing'
 import type { TraceStage } from 'inlaytrace'
@@ -30,7 +30,7 @@ export function WorkSurface(w: Workspace) {
     if (showing) rescueFocus(stage.current)
   }, [showing])
   return (
-    <div ref={canvasColumn} className={`relative flex min-w-0 flex-col lg:min-h-0 lg:flex-1 ${docked ? (panelDown ? 'min-h-0 flex-1' : 'h-[46svh] min-h-[260px] shrink-0 short:h-[calc(100svh-var(--dock-h)-56px)] short:min-h-[220px] lg:h-auto lg:min-h-0') : 'min-h-[52vh] flex-1'}`}>
+    <div ref={canvasColumn} className={`relative flex min-w-0 flex-col lg:min-h-0 lg:flex-1 ${docked ? (panelDown ? 'min-h-0 flex-1' : `${w.imageSet.active ? 'h-[calc(46svh+60px)]' : 'h-[46svh]'} min-h-[260px] shrink-0 short:h-[calc(100svh-var(--dock-h)-56px)] short:min-h-[220px] lg:h-auto lg:min-h-0`) : 'min-h-[52vh] flex-1'}`}>
       {source && trace ? (
         <>
           {/* All images takes the canvas's place; the canvas stays as it is underneath, hidden. */}

@@ -150,6 +150,39 @@ import { url } from './args.mjs'
   await bt.close()
 }
 
+// ---- A set on a phone: a row of small pictures, and All images over the whole screen -----
+{
+  const ps = await newPage({ width: 390, height: 844 }, 'light', { isMobile: true, hasTouch: true })
+  await ps.goto(url)
+  await ps.locator('input[type=file]').first().setInputFiles([
+    { name: 'emblem.png', mimeType: 'image/png', buffer: Buffer.from(await fixturePng(ps, 'emblem.svg'), 'base64') },
+    { name: 'pinwheel.png', mimeType: 'image/png', buffer: Buffer.from(await fixturePng(ps, 'pinwheel.svg'), 'base64') },
+  ])
+  await traced(ps)
+  const strip = ps.locator('[data-set-strip][data-set-phone]')
+  await strip.waitFor()
+  await strip.locator('[data-set-item="done"]').waitFor({ timeout: 60_000 })
+  const stage = await ps.locator('[data-stage-region]').boundingBox()
+  check(!!stage && stage.height >= 150 && (await strip.locator('[data-set-tick], [data-set-download]').count()) === 0, 'on a phone the strip is one row of pictures, and the canvas keeps its room')
+  await strip.locator('[data-set-item="done"] button').tap()
+  const second = strip.locator('li:nth-child(2)[data-set-item="current"]')
+  await second.waitFor({ timeout: 30_000 }).catch(() => {})
+  await traced(ps)
+  check((await second.count()) === 1, 'tapping a picture puts that image on screen')
+  await strip.locator('[data-set-grid-toggle]').tap()
+  const grid = ps.locator('[data-set-grid]')
+  await grid.waitFor()
+  const box = await grid.boundingBox()
+  check(!!box && box.width === 390 && box.height === 844, 'All images covers the whole screen on a phone')
+  await grid.locator('[data-set-tick]').first().uncheck()
+  check((await grid.locator('[data-set-download]').innerText()) === 'Download 1 SVG (.zip)', 'its ticks and Download all are there, for the one ticked')
+  await grid.locator('[data-set-remove]').first().tap()
+  await grid.waitFor({ state: 'detached' })
+  await strip.waitFor({ state: 'detached' })
+  check(await ps.locator('[data-stage-region]').isVisible(), 'taking one of two out there ends the set, back on the canvas')
+  await ps.close()
+}
+
 // ---- Centerline: single strokes ----------------------------------------------
 {
   const cl = await newPage({ width: 1440, height: 900 })

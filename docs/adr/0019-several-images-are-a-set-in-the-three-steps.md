@@ -6,7 +6,7 @@ public: false
 
 - **Status:** Accepted
 - **Date:** 2026-12-31
-- **PR:** [#532](https://github.com/mtblck/inlaytrace/pull/532), [#533](https://github.com/mtblck/inlaytrace/pull/533), #534
+- **PR:** [#532](https://github.com/mtblck/inlaytrace/pull/532), [#533](https://github.com/mtblck/inlaytrace/pull/533), [#534](https://github.com/mtblck/inlaytrace/pull/534), PR_NUM
 
 ## Context
 
@@ -54,4 +54,5 @@ place, marked ones first.
   preset for everything; one click makes them the same.
 - Only the image on screen is kept on this device across a reload; keeping the
   whole set is later work.
-- Next, in its own PR: the strip on a phone.
+- On a phone the strip is a row of small pictures, and All images, over the
+  whole screen, holds the ticks, taking images out, Add images and Download all.
