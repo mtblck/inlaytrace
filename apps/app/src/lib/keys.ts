@@ -5,6 +5,8 @@ export const MOD = MAC ? '⌘' : 'Ctrl'
 /** A touch screen with no mouse: hints say tap and leave out keys there's no keyboard for. */
 export const TOUCH = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches
 export const ALT = MAC ? '⌥' : 'Alt'
+/** Held while dragging a curve's handle: that handle alone. */
+export const ONE_HANDLE = MAC ? '⌘ or ⌥' : 'Alt'
 export const SHIFT = MAC ? '⇧' : 'Shift'
 /** Undo and Redo's keys, for the panel and for tooltips. */
 export const UNDO_KEYS = `${MOD} Z`

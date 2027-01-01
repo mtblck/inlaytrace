@@ -8,7 +8,7 @@ import { effective } from '../lib/zoom'
 import { useZoomGestures } from './canvas/useZoomGestures'
 import { AxisOverlay, HIT_PX, HitPath, OutlinePath, SelectedOutline, ThinMarks, VectorPath } from './canvas/parts'
 import { RULER_PX } from '../lib/rulers'
-import type { Props } from './canvas/types'
+import { editsNodes, lassos, picksShapes, type Props } from './canvas/types'
 import { AimLayer } from './canvas/AimLayer'
 import { GradientLayer } from './canvas/GradientLayer'
 import { NodeLayer, NODE_PX } from './canvas/NodeLayer'
@@ -109,10 +109,10 @@ export function Canvas(props: Props) {
     if (!(at instanceof Element)) return false
     if ((tool === 'pen' || tool === 'shape' || tool === 'erase' || tool === 'knife' || tool === 'builder') && props.draw && !props.picking) return true
     if (props.picking || tool === 'fill') return false
-    if (tool === 'gradient') return true
+    if (tool === 'gradient' || lassos(tool)) return true
     if (at.closest('[role="slider"], [data-overlay="axis"]')) return true
-    if (tool === 'select') return !!at.closest('[data-rotate-handle], [data-box-handle]') || selectedSet.has((at as SVGElement).dataset?.pathId ?? '')
-    if (tool === 'nodes') return !!at.closest('[data-selected]') && !at.hasAttribute('data-outline-hit')
+    if (picksShapes(tool)) return !!at.closest('[data-rotate-handle], [data-box-handle]') || selectedSet.has((at as SVGElement).dataset?.pathId ?? '')
+    if (editsNodes(tool)) return !!at.closest('[data-selected]') && !at.hasAttribute('data-outline-hit')
     return false
   }
   const { pointer } = useZoomGestures({ matRef, sheetRef, rulersRef, rulersMeasure, live, holdPasses, touchDrags, w, h, scale })
@@ -141,8 +141,8 @@ export function Canvas(props: Props) {
   )
   const selectedPaths = useMemo(() => paths.filter((p) => selectedSet.has(p.id)), [paths, selectedSet])
   // Direct select edits one shape at a time.
-  const selected = tool === 'nodes' ? (selectedPaths.find((p) => p.id === props.selectedIds[0]) ?? null) : null
-  const box = useMemo(() => (tool === 'select' && selectedPaths.length ? union(selectedPaths.map((p) => pathBounds(p.d))) : null), [tool, selectedPaths])
+  const selected = editsNodes(tool) ? (selectedPaths.find((p) => p.id === props.selectedIds[0]) ?? null) : null
+  const box = useMemo(() => (picksShapes(tool) && selectedPaths.length ? union(selectedPaths.map((p) => pathBounds(p.d))) : null), [tool, selectedPaths])
   const selectedSubs = useMemo<Subpath[]>(() => (selected ? parsePath(selected.d) : []), [selected])
   const hit = useMemo(() => (coarsePointer() ? TOUCH_HIT_PX : HIT_PX), [])
   // Nodes per path, cached by path data: during a drag only one path changes,
@@ -169,7 +169,7 @@ export function Canvas(props: Props) {
     const r = (n: number) => Math.round(n * 100) / 100
     return allNodes.map((n) => `M${r(n.x - s / 2)} ${r(n.y - s / 2)}h${r(s)}v${r(s)}h${r(-s)}z`).join('')
   }, [allNodes, unit])
-  const { marquee, snapAt, onMove, onUp, startDrag, grabNode, startMarquee, onShapeDown, onShapeDouble } = useCanvasDrag(props, { tool, width, height, unit, toSvg, sheetRef, setSplit, selectedSet, selectedSubs, setPreview })
+  const { marquee, lasso, snapAt, onMove, onUp, startDrag, grabNode, startMarquee, onShapeDown, onShapeDouble } = useCanvasDrag(props, { tool, width, height, unit, toSvg, sheetRef, setSplit, selectedSet, selectedSubs, setPreview })
 
   const onSplitKey = (e: KeyboardEvent) => {
     const step = e.shiftKey ? 10 : 2
@@ -194,6 +194,8 @@ export function Canvas(props: Props) {
         style={props.rulers ? { top: RULER_PX, left: RULER_PX } : undefined}
         data-zoom={Math.round(scale * 1000) / 1000}
         data-view={props.picking ? undefined : (props.view ?? undefined)}
+        // A tool picked with the mouse keeps the focus, and its arrows would switch tools rather than nudge what's picked here.
+        onPointerDownCapture={() => document.activeElement instanceof HTMLElement && document.activeElement.closest('[data-rail]') && document.activeElement.blur()}
         onPointerMove={(e) => (pointer.current = { x: e.clientX, y: e.clientY })}
         onPointerLeave={() => (pointer.current = null)}
       >
@@ -205,7 +207,7 @@ export function Canvas(props: Props) {
           // A marquee can start in the margin round the image, which matters when a
           // background shape covers the whole canvas.
           onPointerDown={(e) => {
-            if (e.target === e.currentTarget && (tool === 'select' || tool === 'nodes')) startMarquee(e, null)
+            if (e.target === e.currentTarget && (picksShapes(tool) || editsNodes(tool))) startMarquee(e, null)
           }}
           onPointerMove={onMove}
           onPointerUp={onUp}
@@ -259,7 +261,7 @@ export function Canvas(props: Props) {
               preserveAspectRatio="none"
               onPointerDown={(e) => {
                 // Empty canvas: a drag draws a marquee, a click clears the selection.
-                if ((tool === 'select' || tool === 'nodes') && e.target === e.currentTarget) startMarquee(e, null)
+                if ((picksShapes(tool) || editsNodes(tool)) && e.target === e.currentTarget) startMarquee(e, null)
               }}
               // A right-click on a shape opens the selection's menu (not on a phone, where a long press is the canvas's own).
               onContextMenu={(e) => {
@@ -269,7 +271,7 @@ export function Canvas(props: Props) {
               }}
             >
               {tool !== 'mirror' &&
-                paths.map((p) => !props.locked?.has(p.id) && <HitPath key={p.id} id={p.id} d={p.d} stroke={p.stroke} unit={p.stroke ? unit : 1} movable={tool === 'select' && selectedSet.has(p.id)} onDown={onShapeDown} onDouble={onShapeDouble} />)}
+                paths.map((p) => !props.locked?.has(p.id) && <HitPath key={p.id} id={p.id} d={p.d} stroke={p.stroke} unit={p.stroke ? unit : 1} movable={picksShapes(tool) && selectedSet.has(p.id)} onDown={onShapeDown} onDouble={onShapeDouble} />)}
 
               {overlays.paths && (
                 <g fill="none" stroke={overlays.pathColor} strokeWidth={1} pointerEvents="none" data-outlines="">
@@ -302,6 +304,10 @@ export function Canvas(props: Props) {
               {snapAt && <circle cx={snapAt.x} cy={snapAt.y} r={6 * unit} fill="none" stroke="var(--c-accent)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" pointerEvents="none" data-snap-at="" />}
               {marquee && (
                 <rect x={marquee.x} y={marquee.y} width={marquee.w} height={marquee.h} fill="var(--c-accent-dim)" stroke="var(--c-accent)" strokeWidth={1} strokeDasharray={marquee.contain ? undefined : '3 3'} vectorEffect="non-scaling-stroke" pointerEvents="none" data-marquee={marquee.contain ? 'contain' : 'touch'} />
+              )}
+
+              {lasso && (
+                <polygon points={lasso.map((q) => `${q.x},${q.y}`).join(' ')} fill="var(--c-accent-dim)" stroke="var(--c-accent)" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" pointerEvents="none" data-lasso={lasso.length} />
               )}
 
               {tool === 'mirror' && props.axis && <AxisOverlay axis={props.axis} width={width} height={height} unit={unit} onGrab={(e) => startDrag(e, { kind: 'axis' })} />}

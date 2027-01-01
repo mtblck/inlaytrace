@@ -8,6 +8,7 @@
  */
 import { useEffect, useState } from 'react'
 import type { Tool } from './Canvas'
+import { editsNodes } from './canvas/types'
 import { MAX_SIDES, MIN_SIDES, type ShapeSettings } from '../lib/draw'
 import type { Axis } from '../lib/mirror'
 import { actionLabel } from './toolChoices'
@@ -33,7 +34,7 @@ export type ToolBarProps = {
 }
 
 /** The tools that have a bar. Knife has nothing to set, and Select works on what's selected; Direct select's bar acts on the picked nodes. */
-export const hasToolBar = (tool: Tool) => tool === 'nodes' || tool === 'pen' || tool === 'shape' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
+export const hasToolBar = (tool: Tool) => editsNodes(tool) || tool === 'pen' || tool === 'shape' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
 
 /** A small number box that keeps what you type while it has focus and applies each valid number. */
 export function Num(p: { label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; id: string }) {
@@ -113,7 +114,7 @@ export function ToolFields(p: Omit<ToolBarProps, 'onMore'>) {
           <span className="num min-w-0 truncate">{p.colour}</span>
         </>
       )}
-      {p.tool === 'nodes' &&
+      {editsNodes(p.tool) &&
         p.nodes &&
         (p.nodes.selected ? (
           <>

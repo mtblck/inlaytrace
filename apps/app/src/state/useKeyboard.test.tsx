@@ -68,7 +68,9 @@ describe('keyboard shortcuts', () => {
     press('a')
     press('m') // Mirror: this drawing has lines
     press('k') // Fill: a line trace
-    expect(vi.mocked(w.chooseTool).mock.calls).toEqual([['nodes']])
+    press('q')
+    press('Q', { shiftKey: true })
+    expect(vi.mocked(w.chooseTool).mock.calls).toEqual([['nodes'], ['lasso'], ['nodeLasso']])
   })
 
   it('duplicates with ⌘/Ctrl D and flips with Shift H and V, only with shapes selected in Edit mode', () => {

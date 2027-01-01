@@ -3,6 +3,7 @@ import { renameGroup, renamePath } from '../../lib/doc'
 import { GradientFields } from '../Gradient'
 import { BucketFields, ShapesList, StyleFields } from '../Shapes'
 import { nodeCount } from '../../lib/pathdata'
+import { editsNodes, picksShapes } from '../canvas/types'
 import { EditPanel } from '../EditPanel'
 import { BuilderFields } from '../CommandFields'
 import { ColorsSection } from './ColorsSection'
@@ -116,7 +117,7 @@ export function EditSection(w: Workspace) {
           }}
           cut={{ eraserWidth, onEraserWidth: setEraserWidth, error: cutError, note: cutNote, selected: selectedIds.length, busy: cutting }}
           detached={detached}
-          selection={selectedPaths.length ? { key: selectedIds.join(' '), shapes: selectedPaths.length, nodes: editingSubs ? nodeCount(editingSubs) : 0, selectedNodes: tool === 'nodes' ? selectedNodes.length : 0, box: selectionBox } : null}
+          selection={selectedPaths.length ? { key: selectedIds.join(' '), shapes: selectedPaths.length, nodes: editingSubs ? nodeCount(editingSubs) : 0, selectedNodes: editsNodes(tool) ? selectedNodes.length : 0, box: selectionBox } : null}
           onDeleteSelection={deleteSelection}
           onGroup={groupSelection}
           onUngroup={ungroupSelection}
@@ -155,7 +156,7 @@ export function EditSection(w: Workspace) {
           onMirror={mirror}
         />
       )}
-      {doc && tool === 'select' && selectedShown.length > 0 && <StyleFields key={selectedIds.join(' ')} paths={selectedShown} defaultStroke={Math.max(1, Math.round(Math.max(doc.width, doc.height) / 200))} onStyle={styleSelection} />}
+      {doc && picksShapes(tool) && selectedShown.length > 0 && <StyleFields key={selectedIds.join(' ')} paths={selectedShown} defaultStroke={Math.max(1, Math.round(Math.max(doc.width, doc.height) / 200))} onStyle={styleSelection} />}
       {doc && workMode === 'edit' && (
         <ShapesList
           paths={shown}

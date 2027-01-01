@@ -271,7 +271,7 @@ function segmentHits(p: Pt, q: Pt, r: Box): boolean {
 }
 
 /** Even-odd: is p inside the closed polyline? */
-function inPolygon(p: Pt, poly: Pt[]): boolean {
+export function inPolygon(p: Pt, poly: Pt[]): boolean {
   let on = false
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const a = poly[i]
