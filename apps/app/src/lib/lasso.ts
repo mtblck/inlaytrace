@@ -16,16 +16,9 @@ export function addLassoPoint(points: Pt[], p: Pt, minStep: number): Pt[] {
 /** A loop of fewer than three points holds nothing: it was a click. */
 export const isLoop = (points: Pt[]) => points.length >= 3
 
-/** The nodes of `subs` inside the loop. */
-export function nodesInLasso(subs: Subpath[], loop: Pt[]): NodeRef[] {
-  if (!isLoop(loop)) return []
-  const out: NodeRef[] = []
-  subs.forEach((s, sub) => s.nodes.forEach((n, index) => inPolygon(n, loop) && out.push({ sub, index })))
-  return out
-}
-
-/** The loop's bounds, to skip shapes nowhere near it without testing their nodes. */
-function bounds(loop: Pt[]) {
+/** Whether a point is inside the loop, its box tried first: most nodes of a drawing are nowhere near a small loop. */
+function within(loop: Pt[]): (p: Pt) => boolean {
+  if (!isLoop(loop)) return () => false
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   for (const p of loop) {
     x0 = Math.min(x0, p.x)
@@ -33,15 +26,19 @@ function bounds(loop: Pt[]) {
     x1 = Math.max(x1, p.x)
     y1 = Math.max(y1, p.y)
   }
-  return { x0, y0, x1, y1 }
+  return (p) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 && inPolygon(p, loop)
+}
+
+function nodesWithin(subs: Subpath[], inside: (p: Pt) => boolean): NodeRef[] {
+  const out: NodeRef[] = []
+  subs.forEach((s, sub) => s.nodes.forEach((n, index) => inside(n) && out.push({ sub, index })))
+  return out
 }
 
 /** Every shape with at least one node inside the loop, each on its own (not widened to its group), in paint order. */
 export function pathsInLasso(paths: readonly { id: string; d: string }[], loop: Pt[]): string[] {
-  if (!isLoop(loop)) return []
-  const b = bounds(loop)
-  const near = (n: Pt) => n.x >= b.x0 && n.x <= b.x1 && n.y >= b.y0 && n.y <= b.y1
-  return paths.filter((p) => parsePath(p.d).some((s) => s.nodes.some((n) => near(n) && inPolygon(n, loop)))).map((p) => p.id)
+  const inside = within(loop)
+  return paths.filter((p) => parsePath(p.d).some((s) => s.nodes.some(inside))).map((p) => p.id)
 }
 
 /**
@@ -51,10 +48,10 @@ export function pathsInLasso(paths: readonly { id: string; d: string }[], loop: 
  * of (the one painted on top, where two tie). Null: it holds no node of any shape.
  */
 export function lassoNodes(paths: readonly { id: string; d: string }[], loop: Pt[], editing: string | null): { id: string; refs: NodeRef[] } | null {
-  if (!isLoop(loop)) return null
+  const inside = within(loop)
   let best: { id: string; refs: NodeRef[] } | null = null
   for (const p of paths) {
-    const refs = nodesInLasso(parsePath(p.d), loop)
+    const refs = nodesWithin(parsePath(p.d), inside)
     if (!refs.length) continue
     if (p.id === editing) return { id: p.id, refs }
     if (!best || refs.length >= best.refs.length) best = { id: p.id, refs }

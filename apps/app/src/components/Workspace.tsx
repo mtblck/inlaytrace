@@ -8,19 +8,14 @@
  * (`panel-<mode>`), so the panel is announced with the mode it belongs to.
  */
 import { Fragment, useSyncExternalStore, type ReactNode } from 'react'
-import { RailButton, ToolGroup } from './ToolGroup'
+import { RailButton, type RailTool } from './RailButton'
+import { ToolGroup } from './ToolGroup'
 import type { Tool } from './Canvas'
 import { usePersisted } from '../lib/persisted'
 import { useSingleKeys } from '../lib/singleKeys'
 
 /** The modes under the steps (lib/steps.ts): Image is clean, Look trace, Make sticker; Edit shapes is edit. */
 export type WorkMode = 'clean' | 'trace' | 'edit' | 'sticker'
-
-/**
- * `groupEnd` draws a divider after the tool, closing a set of tools. Tools side by side with the same `group`
- * share one slot in the rail (components/ToolGroup.tsx): it shows one, and a held press offers the rest.
- */
-export type RailTool<T extends string> = { id: T; label: string; key: string; /** The key as aria-keyshortcuts names it, where `key` is a symbol. */ ariaKey?: string; icon: ReactNode; disabled?: string; groupEnd?: boolean; group?: string }
 
 const icon = (d: string) => (
   <svg aria-hidden="true" className="shrink-0" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">

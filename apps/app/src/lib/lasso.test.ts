@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addLassoPoint, lassoNodes, nodesInLasso, pathsInLasso } from './lasso'
-import { parsePath } from './pathdata'
+import { addLassoPoint, lassoNodes, pathsInLasso } from './lasso'
 
 // A loop round the left half of a 100 × 100 sheet.
 const left = [{ x: -1, y: -1 }, { x: 50, y: -1 }, { x: 50, y: 101 }, { x: -1, y: 101 }]
@@ -25,7 +24,7 @@ describe('the lasso', () => {
     // A triangle over the top left: (40, 40) is inside its box, not inside it.
     const tri = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 0, y: 100 }]
     expect(pathsInLasso([{ id: 'b', d: 'M40 40H60V60H40Z' }, { id: 'c', d: 'M70 70H90V90H70Z' }], tri)).toEqual(['b'])
-    expect(nodesInLasso(parsePath('M40 40H60V60H40Z'), tri)).toEqual([{ sub: 0, index: 0 }])
+    expect(lassoNodes([{ id: 'b', d: 'M40 40H60V60H40Z' }], tri, null)).toEqual({ id: 'b', refs: [{ sub: 0, index: 0 }] })
   })
 
   it('skips points closer than a step', () => {

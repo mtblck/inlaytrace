@@ -8,7 +8,7 @@ import { effective } from '../lib/zoom'
 import { useZoomGestures } from './canvas/useZoomGestures'
 import { AxisOverlay, HIT_PX, HitPath, OutlinePath, SelectedOutline, ThinMarks, VectorPath } from './canvas/parts'
 import { RULER_PX } from '../lib/rulers'
-import { editsNodes, picksShapes, type Props } from './canvas/types'
+import { editsNodes, lassos, picksShapes, type Props } from './canvas/types'
 import { AimLayer } from './canvas/AimLayer'
 import { GradientLayer } from './canvas/GradientLayer'
 import { NodeLayer, NODE_PX } from './canvas/NodeLayer'
@@ -109,7 +109,7 @@ export function Canvas(props: Props) {
     if (!(at instanceof Element)) return false
     if ((tool === 'pen' || tool === 'shape' || tool === 'erase' || tool === 'knife' || tool === 'builder') && props.draw && !props.picking) return true
     if (props.picking || tool === 'fill') return false
-    if (tool === 'gradient') return true
+    if (tool === 'gradient' || lassos(tool)) return true
     if (at.closest('[role="slider"], [data-overlay="axis"]')) return true
     if (picksShapes(tool)) return !!at.closest('[data-rotate-handle], [data-box-handle]') || selectedSet.has((at as SVGElement).dataset?.pathId ?? '')
     if (editsNodes(tool)) return !!at.closest('[data-selected]') && !at.hasAttribute('data-outline-hit')
@@ -186,6 +186,8 @@ export function Canvas(props: Props) {
         style={props.rulers ? { top: RULER_PX, left: RULER_PX } : undefined}
         data-zoom={Math.round(scale * 1000) / 1000}
         data-view={props.picking ? undefined : (props.view ?? undefined)}
+        // A tool picked with the mouse keeps the focus, and its arrows would switch tools rather than nudge what's picked here.
+        onPointerDownCapture={() => document.activeElement instanceof HTMLElement && document.activeElement.closest('[data-rail]') && document.activeElement.blur()}
         onPointerMove={(e) => (pointer.current = { x: e.clientX, y: e.clientY })}
         onPointerLeave={() => (pointer.current = null)}
       >

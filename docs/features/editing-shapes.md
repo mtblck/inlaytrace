@@ -12,7 +12,7 @@ shows the chosen tool's settings, then the layers and colors. Selecting a shape 
 goes back to the step you came from, deselects and puts the tool back to Select.
 
 Select, Direct select and the two lassos share one slot at the top of the rail. It shows the one
-in hand (or the last one used); hold the button down, right-click it, or press → on it to list all
+in hand (or the last one used); hold the button down, right-click it, or press ⌥ + ↓ (Alt + ↓) on it to list all
 four, and let go over one (or click it) to pick it. A small triangle in the slot's corner marks it.
 Their keys pick them directly.
 
@@ -105,7 +105,7 @@ instead, so **Center** then **Middle** centers it on the page. **Space
 across** and **Space down** (three or more items) make the gaps between them
 even; the two at the ends stay where they are. Each is one undo step.
 
-*Snap*, in the Select and Nodes panels, makes drags land exactly:
+*Snap*, in the Select, Lasso and Direct select panels, makes drags land exactly:
 
 - **To nodes** (on at first): a node or handle dragged within 6 screen pixels
   of another shape's node lands on it, and a ring shows where. Moving shapes
@@ -115,7 +115,8 @@ even; the two at the ends stay where they are. Each is one undo step.
   moved shapes keep the top-left of their box on one.
 
 Hold ⌘ (Ctrl on Windows and Linux) while dragging to turn snapping off for
-that drag. Both settings are remembered on this device. Scaling, rotating and
+that drag. (On a Mac, ⌘ on a smooth node's handle also bends that handle alone; to keep the pair together
+unsnapped, untick *To nodes* instead.) Both settings are remembered on this device. Scaling, rotating and
 the arrow keys don't snap.
 
 ## Combine: unite, subtract, intersect, divide
@@ -362,16 +363,20 @@ like a shape edit, the first one detaches the drawing from the trace.
   It starts over shapes as well as over empty canvas; a click picks one shape,
   ⇧ adds and ⌥ removes, and a selected shape drags, scales and rotates in
   its box as with Select. A long outline with one node inside the loop comes
-  too: ⇧-click it to take it out, or draw round it.
+  too: ⇧-click it to take it out, or draw round it. With ⇧ or ⌥ held, a loop
+  can start on a selected shape too.
 - **Node lasso** (⇧Q): draw a loop round nodes to pick them without picking
   the whole shape, then drag, delete or smooth them as with Direct select.
   It works on one shape at a time: the one being edited, if the loop holds any
   of its nodes, or else the shape it holds the most nodes of. ⇧ adds and ⌥
-  removes nodes.
+  removes nodes. Only nodes already picked move; a drag from beside any other
+  draws the loop.
+
+The lassos are in a wide screen's rail; a phone's dock doesn't have them yet.
 
 ## Direct select: move nodes and bend curves
 
-The hollow arrow under Select, like Illustrator's Direct Selection. Click a
+The hollow arrow in Select's slot, like Illustrator's Direct Selection. Click a
 shape to show its nodes. It picks that shape alone, even inside a group (an
 opened SVG's groups, or ones you made), where Select picks the whole group; a
 group's row in the Layers list still selects everything in it. Then click a

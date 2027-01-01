@@ -802,7 +802,7 @@ import { url } from './args.mjs'
     await lp.keyboard.up('Shift')
   }
   const boxed = async () => Number((await lp.locator('[data-selection-box]').getAttribute('data-selection-box').catch(() => 0)) ?? 0)
-  // A loop round the lettering along the foot, starting over the outline's group.
+  // A loop round the lettering along the foot.
   await lp.keyboard.press('q')
   const word = [[10, 140], [190, 140], [190, 185], [10, 185]]
   const drew = await loop(word)
@@ -819,10 +819,32 @@ import { url } from './args.mjs'
   check((await boxed()) === 3, `and Shift-click again puts it back (${await boxed()})`)
   await loop([[100, 140], [140, 140], [140, 180], [100, 180]], 'Alt')
   check((await boxed()) === 2, `an Alt loop takes out what it holds (${await boxed()})`)
+  // Loops that start on a shape: on one not selected it draws (and moves nothing); on a selected one it does with Alt held.
+  const ds = () => lp.locator('svg[aria-label="Traced SVG"] path').evaluateAll((els) => els.map((e) => e.getAttribute('d')).join('|'))
+  const still = await ds()
+  await lp.keyboard.press('Escape')
+  await loop([[30, 160], [90, 145], [90, 175], [30, 175]])
+  check((await boxed()) === 2 && (await ds()) === still, `a loop can start on a shape (${await boxed()} picked)`)
+  await loop([[30, 160], [45, 145], [45, 180], [10, 180], [10, 145]], 'Alt')
+  check((await boxed()) === 1 && (await ds()) === still, `and with Alt on a selected one, which stays where it is (${await boxed()} left)`)
+  // Picked from the rail with the mouse, the arrows still nudge what's picked on the canvas.
+  await lp.locator('[data-rail] [data-tool-group]').click()
+  await loop(word)
+  await lp.keyboard.press('ArrowRight')
+  check((await ds()) !== still && (await lp.locator('[data-rail]').getByRole('radio', { name: 'Lasso', exact: true }).getAttribute('aria-checked')) === 'true', 'with the tool picked by mouse, the arrows nudge rather than switch tools')
+  await lp.keyboard.press(`${MOD}+z`)
+  await lp.locator('[data-rail] [data-tool-group]').focus()
+  await lp.keyboard.press('Alt+ArrowDown')
+  check((await lp.locator('[data-tool-menu]').count()) === 1, 'Alt and the down arrow list the tools in the slot')
+  await lp.keyboard.press('Escape')
   // The Node lasso: nodes of the outline without the whole of it.
   await lp.keyboard.press('Shift+Q')
   await loop([[10, 10], [40, 10], [40, 40], [10, 40]])
   check((await lp.locator('[data-selected]').count()) === 1 && (await lp.locator('[data-node-selected]').count()) === 1, `the Node lasso picks just the outline's corner inside it (${await lp.locator('[data-node-selected]').count()} nodes)`)
+  // A loop that starts right beside another node of that shape draws, and doesn't drag the node.
+  const corner = await ds()
+  await loop([[180.5, 20.5], [190, 10], [190, 130], [170, 130], [170, 30]])
+  check((await ds()) === corner && (await lp.locator('[data-node-selected]').count()) === 1, `a Node lasso loop can start beside a node (${await lp.locator('[data-node-selected]').count()} picked)`)
   // Direct select: Shift-click adds a shape, and takes it out again.
   await lp.keyboard.press('a')
   await lp.mouse.click(...at(30, 160))

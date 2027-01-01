@@ -12,7 +12,8 @@ import type { AlignHow, DistributeHow } from '../lib/align'
 import type { SnapSettings } from '../lib/snap'
 import { actionLabel, AXIS_CHOICES, axisFor, SHAPE_KINDS } from './toolChoices'
 import { Section } from './controls/fields'
-import { ALT, MOD, SHIFT, TOUCH } from '../lib/keys'
+import { EDIT_HINT } from '../lib/hints'
+import { ALT, MOD, ONE_HANDLE, SHIFT, TOUCH } from '../lib/keys'
 import { TOOL_LABEL } from './Workspace'
 
 /** The Pen and Shape tools' settings (#210): what shape, its colour (shared with Fill) and a line's width. */
@@ -148,7 +149,7 @@ export function EditPanel(p: Props) {
               </button>
             </>
           ) : (
-            <p className="field-hint">{TOUCH ? 'Tap a shape to select it, or drag round shapes from empty space.' : `Click a shape to select it, ${SHIFT}-click to add more, or drag round shapes from empty space. Double-click a shape to edit its nodes.`}</p>
+            <p className="field-hint">{p.tool === 'lasso' ? EDIT_HINT.lasso : TOUCH ? 'Tap a shape to select it, or drag round shapes from empty space.' : `Click a shape to select it, ${SHIFT}-click to add more, or drag round shapes from empty space. Double-click a shape to edit its nodes.`}</p>
           )}
           {p.onGroupObjects && (
             <div className="space-y-1">
@@ -169,9 +170,8 @@ export function EditPanel(p: Props) {
           {p.selection ? (
             <>
               <p className="field-hint">
-                Click a node to select it and show its handles. Drag a square to move a node, a dot to bend its curve; the other handle follows on smooth nodes (hold ⌥
-                to bend one on its own). Drag around nodes to select several; double-click the outline to add one. Deleting a node re-fits the curve across it.{' '}
-                {p.selection.nodes} nodes{p.selection.selectedNodes > 1 ? `, ${p.selection.selectedNodes} selected` : ''}.
+                Click a node to select it and show its handles. Drag a square to move a node, a dot to bend its curve; the other handle follows on smooth nodes (hold {ONE_HANDLE}
+                to bend one on its own). Drag around nodes to select several; double-click the outline to add one. Deleting a node re-fits the curve across it. {p.selection.nodes} nodes{p.selection.selectedNodes > 1 ? `, ${p.selection.selectedNodes} selected` : ''}.
               </p>
               {p.selection.selectedNodes > 0 && <NodeActions count={p.selection.selectedNodes} onOp={p.onNodeOp} />}
               {p.onShareEdges && (
@@ -182,14 +182,14 @@ export function EditPanel(p: Props) {
               )}
               {p.snapping && p.onSnapping && <SnapFields value={p.snapping} onChange={p.onSnapping} />}
               <button className="btn w-full" onClick={p.onDeleteSelection}>
-                {p.selection.selectedNodes === 0 ? 'Delete shape' : p.selection.selectedNodes === 1 ? 'Delete node' : `Delete ${p.selection.selectedNodes} nodes`}
+                {p.selection.selectedNodes === 0 ? (p.selection.shapes === 1 ? 'Delete shape' : `Delete ${p.selection.shapes} shapes`) : p.selection.selectedNodes === 1 ? 'Delete node' : `Delete ${p.selection.selectedNodes} nodes`}
               </button>
               <p className="field-hint text-ink" role="status" data-node-note="">
                 {p.nodeNote ?? ''}
               </p>
             </>
           ) : (
-            <p className="field-hint">Click a shape to show its nodes, then a node to show its handles. Esc to deselect.</p>
+            <p className="field-hint">{p.tool === 'nodeLasso' ? EDIT_HINT.nodeLasso : 'Click a shape to show its nodes, then a node to show its handles. Esc to deselect.'}</p>
           )}
         </div>
       )}

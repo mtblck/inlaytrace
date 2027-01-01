@@ -3,7 +3,9 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HOLD_MS, ToolGroup } from './ToolGroup'
-import { railSlots, type RailTool } from './Workspace'
+import { installRadioGroups } from '../lib/radioGroups'
+import type { RailTool } from './RailButton'
+import { railSlots } from './Workspace'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -66,12 +68,20 @@ describe('ToolGroup', () => {
     expect(menu()).toBeNull()
   })
 
-  it('opens from the keyboard and closes on Escape', () => {
-    draw('select')
-    act(() => slot().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })))
-    expect(menu()).not.toBeNull()
-    expect(document.activeElement?.getAttribute('data-tool-option')).toBe('select')
-    act(() => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
-    expect(menu()).toBeNull()
+  it('opens with Alt + ↓ past the page’s own radio keys, and a key always gives the focus back', () => {
+    const stop = installRadioGroups()
+    act(() => root.render(<div role="radiogroup"><ToolGroup tools={group} tool="select" onTool={vi.fn()} slim={false} keys btn="" /></div>))
+    const press = (key: string, more = {}) => act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...more })))
+    for (const way of ['Escape', 'ArrowLeft', 'q']) {
+      slot().focus()
+      press('ArrowDown', { altKey: true })
+      expect(document.activeElement?.getAttribute('data-tool-option')).toBe('select')
+      press('End')
+      expect(document.activeElement?.getAttribute('data-tool-option')).toBe('lasso')
+      press(way)
+      expect(menu()).toBeNull()
+      expect(document.activeElement).toBe(slot())
+    }
+    stop()
   })
 })

@@ -13,7 +13,7 @@ import type { CleanupOp } from '../lib/cleanup'
 import { loadPaper } from '../lib/paper'
 import { sampleNamed } from '../lib/sample'
 import { track } from '../lib/track'
-import type { Tool } from '../components/Canvas'
+import { editsNodes, type Tool } from '../components/canvas/types'
 import { CLEAN_TOOLS, EDIT_TOOLS, useWide, type ViewTool, type WorkMode } from '../components/Workspace'
 import { useSteps } from './useSteps'
 import { useMake } from './useMake'
@@ -303,10 +303,10 @@ export function useWorkspace() {
     setTool(t)
     setOpenRows((r) => (r.edit === 'tool' ? r : { ...r, edit: 'tool' }))
     setPicking(null)
-    setSelectedNodes([])
+    if (!editsNodes(t)) setSelectedNodes([])
     // Nodes edits one shape and Mirror shows none, so neither keeps a
     // multi-selection that Delete could act on unseen.
-    if (t === 'nodes' || t === 'nodeLasso') setSelectedIds((ids) => ids.slice(0, 1))
+    if (editsNodes(t)) setSelectedIds((ids) => ids.slice(0, 1))
     else if (t === 'mirror' || t === 'fill') setSelectedIds([])
     if (t === 'mirror' || t === 'fill' || t === 'erase' || t === 'knife') void loadPaper().catch(() => {}) // warm it up while the user picks a side, a colour or a place
     setFillError(null)
