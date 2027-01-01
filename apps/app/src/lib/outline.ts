@@ -31,6 +31,8 @@ function write(item: Item): string {
   return d.length ? serializePath(parsePath(d.join(' '))) : ''
 }
 
+const writeAny = (item: Item | null) => (item ? write(item) : '')
+
 /** A stroke's area without the holes that aren't: a real one's middle is further than half the width from the line. */
 function withoutPinholes(area: Item, line: Pt[], half: number): Item {
   const kids = [...((area as unknown as { children?: Path[] }).children ?? [])]
@@ -53,7 +55,14 @@ function distToSegment(p: Pt, a: Pt, b: Pt): number {
 function tools(paper: Paper) {
   const s = scopeFor(paper)
   const item = (d: string) => new s.CompoundPath({ pathData: d, insert: false }) as Item
-  const unite = (a: Item, b: Item) => a.unite(b, { insert: false }) as Item
+  /** One area of several, joined in one pass: one at a time, every join would go over all that came before it. */
+  const unite = (parts: Item[]): Item => {
+    if (parts.length === 1) return parts[0]
+    const all = new s.CompoundPath({ pathData: parts.map((p) => p.pathData).join(' '), fillRule: 'nonzero', insert: false })
+    return (all as unknown as { unite: (o?: unknown, opts?: object) => Item }).unite(undefined, { insert: false })
+  }
+  /** A filled shape's area, its holes running the other way round from its outside. */
+  const fill = (d: string): Item => (item(d) as unknown as { unite: (o?: unknown, opts?: object) => Item }).unite(undefined, { insert: false })
   const stroke = (subs: Subpath[], width: number, join: Join): Item | null => {
     // Ring by ring: each is clean on its own before the next is added, and a closed line's pair makes one band.
     const parts = subs.flatMap((one) => {
@@ -62,9 +71,9 @@ function tools(paper: Paper) {
       const area = (item(serializePath(rings)) as unknown as { unite: (o?: unknown, opts?: object) => Item }).unite(undefined, { insert: false })
       return [withoutPinholes(area, flatten(one.closed ? { closed: false, nodes: [...one.nodes, one.nodes[0]] } : one, 24), width / 2)]
     })
-    return parts.length ? parts.reduce(unite) : null
+    return parts.length ? unite(parts) : null
   }
-  return { item, unite, stroke }
+  return { fill, unite, stroke }
 }
 
 /** Each selected line as a filled shape of the area its stroke covers; filled shapes stay as they are. */
@@ -101,35 +110,33 @@ export function offsetShapes(paper: Paper, doc: Doc, ids: string[], o: OffsetOpt
   if (Math.abs(o.by) > MAX_OFFSET * Math.max(doc.width, doc.height)) return { error: 'That’s further than half the drawing. Try a smaller distance.' }
   const picked = new Set(ids)
   const sel = doc.paths.filter((p) => picked.has(p.id))
-  const { item, unite, stroke } = tools(paper)
+  const { fill, unite, stroke } = tools(paper)
   const grown = (d: string): Item | null => {
-    const shape = item(d)
-    const edge = stroke(parsePath(d).filter((s) => s.closed), 2 * Math.abs(o.by), o.by > 0 ? o.join : 'miter')
+    const shape = fill(d)
+    // A filled shape left open (in an opened SVG) is filled as if closed, so its closing side moves too.
+    const edge = stroke(parsePath(d).map((s) => ({ ...s, closed: true })), 2 * Math.abs(o.by), o.by > 0 ? o.join : 'miter')
     if (!edge) return null
-    return o.by > 0 ? unite(shape, edge) : (shape.subtract(edge, { insert: false }) as Item)
+    return o.by > 0 ? unite([shape, edge]) : (shape.subtract(edge, { insert: false }) as Item)
   }
   /** One shape's offset: a line's is its stroke, wider or narrower. */
-  const offset = (p: DocPath): string => {
-    if (p.stroke) {
-      const width = p.stroke + 2 * o.by
-      const area = width > 0 ? stroke(parsePath(p.d), width, 'round') : null
-      return area ? write(area) : ''
-    }
-    const area = grown(p.d)
-    return area ? write(area) : ''
+  const area = (p: DocPath): Item | null => {
+    if (!p.stroke) return grown(p.d)
+    const width = p.stroke + 2 * o.by
+    return width > 0 ? stroke(parsePath(p.d), width, 'round') : null
   }
   const style = ({ stroke: _, name: __, ...p }: DocPath, d: string, id: string): DocPath => ({ ...p, id, d })
 
   let made: { from: DocPath; d: string }[]
   if (o.together && sel.length > 1) {
-    const all = sel
-      .map((p) => (p.stroke ? stroke(parsePath(p.d), p.stroke, 'round') : item(p.d)))
-      .filter((x) => x !== null)
-      .reduce<Item | null>((a, b) => (a ? unite(a, b) : b), null)
-    const area = all && grown(write(all))
+    const solid = (p: DocPath) => (p.stroke ? stroke(parsePath(p.d), p.stroke, 'round') : fill(p.d))
+    const some = (items: (Item | null)[]) => items.filter((x) => x !== null)
+    // Going out, each grown and then joined is the same outline as joined and then grown, and much less work.
+    const parts = some(o.by > 0 ? sel.map(area) : sel.map(solid))
+    const all = parts.length ? unite(parts) : null
+    const whole = all && o.by < 0 ? grown(write(all)) : all
     // Going out it sits under them all, in the back one's color; going in, over them all, in the front one's.
-    made = [{ from: o.by > 0 ? sel[0] : sel[sel.length - 1], d: area ? write(area) : '' }]
-  } else made = sel.map((from) => ({ from, d: offset(from) }))
+    made = [{ from: o.by > 0 ? sel[0] : sel[sel.length - 1], d: writeAny(whole) }]
+  } else made = sel.map((from) => ({ from, d: writeAny(area(from)) }))
   const kept = made.filter((m) => m.d)
   if (!kept.length) return { error: 'Nothing is left that far in. Try a smaller distance.' }
 

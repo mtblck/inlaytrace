@@ -101,3 +101,43 @@ import { url } from './args.mjs'
   check(!(await fills()).includes(fillsBefore[1]), 'an Alt-click with the Shape builder deletes the shape under it')
   await page.close()
 }
+
+// ---- Outline stroke turns a line into a shape; Offset path puts one border round two shapes ----
+{
+  const page = await newPage({ width: 1440, height: 900 })
+  await page.goto(url)
+  const file = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120">
+  <rect width="240" height="120" fill="#eeeeee"/>
+  <rect x="30" y="30" width="40" height="40" fill="#3366cc"/>
+  <rect x="75" y="30" width="40" height="40" fill="#e0a030"/>
+  <path d="M150 60H210" fill="none" stroke="#202020" stroke-width="12"/>
+</svg>`
+  await page.locator('input[type=file]').setInputFiles({ name: 'line.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
+  await page.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  const shapes = page.locator('path[data-path-id]')
+  const ids = await shapes.evaluateAll((els) => els.map((e) => e.getAttribute('data-path-id')))
+  const at = []
+  for (const id of ids.slice(1)) at.push(await pointOn(page, id))
+  const box = (id) => page.locator(`path[data-path-id="${id}"]`).evaluate((el) => (({ x, y, width, height }) => [x, y, width, height].map(Math.round).join())(el.getBBox()))
+
+  await page.mouse.click(at[0].x, at[0].y)
+  await page.keyboard.down('Shift')
+  await page.mouse.click(at[1].x, at[1].y)
+  await page.keyboard.up('Shift')
+  const offset = page.locator('[data-offset]')
+  await offset.getByLabel('Offset distance').fill('6')
+  await offset.getByRole('button', { name: 'Offset' }).click()
+  await page.waitForFunction((n) => document.querySelectorAll('path[data-path-id]').length === n, ids.length + 1, { timeout: 10_000 }).catch(() => {})
+  const now = await shapes.evaluateAll((els) => els.map((e) => e.getAttribute('data-path-id')))
+  const border = now.find((id) => !ids.includes(id))
+  const around = border && (await box(border))
+  check(now.length === ids.length + 1 && now.indexOf(border) === 1 && around === '24,24,97,52', `Offset path puts one border round both squares, just behind them (${around})`)
+
+  await page.keyboard.press('Escape')
+  await page.mouse.click(at[2].x, at[2].y)
+  await page.locator('[data-outline-stroke]').click()
+  await page.waitForFunction((id) => document.querySelector(`path[data-path-id="${id}"]`)?.getAttribute('d')?.includes('C'), ids[3], { timeout: 10_000 }).catch(() => {})
+  const drawn = page.locator(VECTOR).last()
+  check((await box(ids[3])) === '144,54,72,12' && (await drawn.getAttribute('fill')) === '#202020' && !(await drawn.getAttribute('stroke')), `Outline stroke makes the line a filled shape as wide as its stroke (${await box(ids[3])})`)
+  await page.close()
+}

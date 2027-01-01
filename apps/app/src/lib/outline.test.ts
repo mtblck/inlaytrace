@@ -93,6 +93,10 @@ describe('offset path', () => {
     expect(off(one, ['a'], { join: 'miter' }).doc.paths[0].d.match(/[LMC]/g)).toHaveLength(4)
     expect(area(off(one, ['a'], { by: -5 }).doc.paths[0].d)).toBeCloseTo(900, 1)
   })
+  it('offsets a filled shape left open as if it were closed', () => {
+    const open = drawing({ d: 'M50 50L90 50L90 90L50 90' })
+    expect(area(off(open, ['a'], { join: 'miter' }).doc.paths[0].d)).toBeCloseTo(2500, 1)
+  })
   it('closes a small hole, and shrinks a shape away only with a reason', () => {
     const holed = drawing({ d: `${square(50, 50, 40)}M68 68L68 72L72 72L72 68Z` })
     expect(parsePath(off(holed, ['a'], {}).doc.paths[0].d)).toHaveLength(1)
