@@ -333,7 +333,6 @@ import { url } from './args.mjs'
   const fields = gp.locator('[data-gradient-fields]')
   // The panel's tool row has the gradient: add one, and its Angle turns the line about its middle.
   await openRow(gp, 'tool')
-  // A click that lands while the drawing is still settling selects nothing (seen on a loaded CI runner): click again.
   for (let n = 0; n < 3 && !(await fields.locator('[data-gradient-add]').waitFor({ timeout: 5_000 }).then(() => true, () => false)); n++) await gp.mouse.click(...at(70, 100))
   await fields.locator('[data-gradient-add]').click()
   await fields.locator('[data-gradient-angle]').fill('90')
@@ -381,13 +380,18 @@ import { url } from './args.mjs'
   await ap.locator('input[type=file]').setInputFiles({ name: 'card.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
   await ap.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
   await ap.keyboard.press('g')
-  const sheet = await ap.locator('svg[aria-label="Traced SVG"]').boundingBox()
+  // Measured again until the click lands: opening Edit shapes can still be moving the drawing (seen on a loaded CI runner).
+  let sheet
   const at = (x, y) => [sheet.x + (sheet.width * x) / 200, sheet.y + (sheet.height * y) / 200]
-  await ap.mouse.click(...at(70, 100))
+  const pick = async () => {
+    sheet = await ap.locator('svg[aria-label="Traced SVG"]').boundingBox()
+    await ap.mouse.click(...at(70, 100))
+  }
+  await pick()
   const fields = ap.locator('[data-gradient-fields]')
   await openRow(ap, 'tool')
   // A click that lands while the drawing is still settling selects nothing (seen on a loaded CI runner): click again.
-  for (let n = 0; n < 3 && !(await fields.locator('[data-gradient-add]').waitFor({ timeout: 5_000 }).then(() => true, () => false)); n++) await ap.mouse.click(...at(70, 100))
+  for (let n = 0; n < 3 && !(await fields.locator('[data-gradient-add]').waitFor({ timeout: 5_000 }).then(() => true, () => false)); n++) await pick()
   await fields.locator('[data-gradient-add]').click()
   // Linear, with its angle box: the style row keeps Reverse in the panel.
   const fits = await fields.locator('[data-gradient-style-row]').evaluate((el) => el.scrollWidth <= el.clientWidth)
