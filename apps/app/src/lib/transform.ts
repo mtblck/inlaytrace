@@ -87,6 +87,9 @@ export function subsBounds(subs: Subpath[]): Box | null {
 
 export const pathBounds = (d: string) => subsBounds(parsePath(d))
 
+/** The gap between two boxes, 0 where they overlap. */
+export const gap = (a: Box, b: Box) => Math.hypot(Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w)), Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h)))
+
 export function union(boxes: (Box | null)[]): Box | null {
   let out: Box | null = null
   for (const b of boxes) {

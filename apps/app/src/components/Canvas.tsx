@@ -12,6 +12,7 @@ import { editsNodes, lassos, picksShapes, type Props } from './canvas/types'
 import { AimLayer } from './canvas/AimLayer'
 import { GradientLayer } from './canvas/GradientLayer'
 import { NodeLayer, NODE_PX } from './canvas/NodeLayer'
+import { SnapLayer } from './canvas/SnapLayer'
 import { useCanvasDrag } from './canvas/useCanvasDrag'
 import { BoxLayer } from './canvas/BoxLayer'
 import { onDemand } from './onDemand'
@@ -301,7 +302,7 @@ export function Canvas(props: Props) {
 
               {box && <BoxLayer box={box} count={props.selectedIds.length} selectedPaths={selectedPaths} unit={unit} toSvg={toSvg} startDrag={startDrag} />}
 
-              {snapAt && <circle cx={snapAt.x} cy={snapAt.y} r={6 * unit} fill="none" stroke="var(--c-accent)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" pointerEvents="none" data-snap-at="" />}
+              {snapAt && <SnapLayer snapped={snapAt} unit={unit} />}
               {marquee && (
                 <rect x={marquee.x} y={marquee.y} width={marquee.w} height={marquee.h} fill="var(--c-accent-dim)" stroke="var(--c-accent)" strokeWidth={1} strokeDasharray={marquee.contain ? undefined : '3 3'} vectorEffect="non-scaling-stroke" pointerEvents="none" data-marquee={marquee.contain ? 'contain' : 'touch'} />
               )}

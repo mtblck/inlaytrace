@@ -7,8 +7,9 @@
 import type { Pt } from './pathdata'
 import type { Box } from './transform'
 
-export type SnapSettings = { nodes: boolean; grid: boolean }
-export const SNAP_DEFAULT: SnapSettings = { nodes: true, grid: false }
+/** `shapes` is smart guides, on unless turned off: settings remembered from before them don't have it. */
+export type SnapSettings = { nodes: boolean; grid: boolean; shapes?: boolean }
+export const SNAP_DEFAULT: SnapSettings = { nodes: true, grid: false, shapes: true }
 /** How near, in screen pixels, a point must come to snap. */
 export const SNAP_PX = 6
 /** Moving shapes, at most this many of their nodes are tried, spread evenly. */

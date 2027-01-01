@@ -1,7 +1,7 @@
 /** Align and distribute the selection, and snapping for drags (#213): Edit's Select panel. */
 import type { AlignHow, DistributeHow } from '../lib/align'
 import type { SnapSettings } from '../lib/snap'
-import { MOD } from '../lib/keys'
+import { MOD, TOUCH } from '../lib/keys'
 
 const mod = MOD === '⌘' ? '⌘' : 'Ctrl+'
 
@@ -40,16 +40,21 @@ export function AlignFields(p: { onAlign: (how: AlignHow) => void; onDistribute:
 /** Snapping for drags (#213), remembered on this device. */
 export function SnapFields(p: { value: SnapSettings; onChange: (s: SnapSettings) => void }) {
   return (
-    <div className="space-y-1" title={`Hold ${mod === '⌘' ? '⌘' : 'Ctrl'} while dragging to turn snapping off`}>
+    <div className="space-y-1">
       <span className="field-label">Snap</span>
       <label className="flex items-center gap-1.5 text-[12.5px] text-ink-muted">
         <input type="checkbox" className="accent-[var(--c-accent)]" checked={p.value.nodes} onChange={(e) => p.onChange({ ...p.value, nodes: e.target.checked })} data-snap-nodes="" />
         To nodes
       </label>
       <label className="flex items-center gap-1.5 text-[12.5px] text-ink-muted">
+        <input type="checkbox" className="accent-[var(--c-accent)]" checked={p.value.shapes !== false} onChange={(e) => p.onChange({ ...p.value, shapes: e.target.checked })} data-snap-shapes="" />
+        To edges and centers
+      </label>
+      <label className="flex items-center gap-1.5 text-[12.5px] text-ink-muted">
         <input type="checkbox" className="accent-[var(--c-accent)]" checked={p.value.grid} onChange={(e) => p.onChange({ ...p.value, grid: e.target.checked })} data-snap-grid="" />
         To whole pixels
       </label>
+      {!TOUCH && <p className="field-hint">Hold {mod === '⌘' ? '⌘' : 'Ctrl'} while dragging to turn snapping off.</p>}
     </div>
   )
 }

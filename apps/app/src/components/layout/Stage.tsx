@@ -216,6 +216,7 @@ export function Stage(w: Workspace & { source: Source }) {
         onEnterNodes={enterNodes}
         onDragNode={onDragNode}
         snapping={snapping}
+        groups={doc?.groups}
         onTransform={(m, phase, copy) => (copy ? void dropCopy(m) : onTransform(m, phase))}
         onAddNode={onAddNode}
         picking={!!picking}

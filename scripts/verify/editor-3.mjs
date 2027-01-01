@@ -1,5 +1,5 @@
 /** The editor part, third: commands previewed before they run, the right-click menu, Tidy and the Shape builder. Run by verify.mjs. */
-import { check, newPage, pointOn, shot, VECTOR } from './kit.mjs'
+import { check, MOD, newPage, pointOn, shot, VECTOR } from './kit.mjs'
 import { url } from './args.mjs'
 
 {
@@ -139,5 +139,73 @@ import { url } from './args.mjs'
   await page.waitForFunction((id) => document.querySelector(`path[data-path-id="${id}"]`)?.getAttribute('d')?.includes('C'), ids[3], { timeout: 10_000 }).catch(() => {})
   const drawn = page.locator(VECTOR).last()
   check((await box(ids[3])) === '144,54,72,12' && (await drawn.getAttribute('fill')) === '#202020' && !(await drawn.getAttribute('stroke')), `Outline stroke makes the line a filled shape as wide as its stroke (${await box(ids[3])})`)
+  await page.close()
+}
+
+// ---- Smart guides: a moved shape, a resized one and a dragged node line up with what's around them ----
+{
+  const page = await newPage({ width: 1440, height: 900 })
+  await page.goto(url)
+  const file = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><path d="M60 40L120 40L120 90L60 90Z" fill="#aa1111"/><path d="M200 170L290 170L290 235L200 235Z" fill="#1111aa"/></svg>'
+  await page.locator('input[type=file]').setInputFiles({ name: 'two.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
+  await page.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  const red = page.locator('svg[aria-label="Traced SVG"] path[fill="#aa1111"]')
+  // Measured afresh for each press: opening Edit shapes can still be moving the drawing.
+  const at = async (x, y) => {
+    const s = await page.locator('svg[aria-label="Traced SVG"]').boundingBox()
+    return [s.x + (s.width * x) / 400, s.y + (s.height * y) / 300, s.width / 400]
+  }
+  const drag = async (from, to, key) => {
+    const [x, y] = await at(...from)
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    if (key) await page.keyboard.down(key)
+    const [tx, ty] = await at(...to)
+    await page.mouse.move((x + tx) / 2, (y + ty) / 2, { steps: 3 })
+    await page.mouse.move(tx, ty, { steps: 3 })
+    const lines = await page.locator('[data-smart-guide]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-smart-guide')} ${e.getAttribute('d').replace(/[\d.]+/g, (n) => Math.round(Number(n)))}`))
+    await page.mouse.up()
+    if (key) await page.keyboard.up(key)
+    return lines
+  }
+  const undo = () => page.keyboard.press(`${MOD}+z`)
+  await page.mouse.click(...(await at(90, 65)).slice(0, 2))
+  await page.locator('[data-selection-box]').waitFor({ state: 'attached' })
+  const px = 3 / (await at(0, 0))[2] // three screen pixels, in the drawing's units
+  check(await page.locator('[data-snap-shapes]').isChecked(), 'smart guides are on by default')
+  // Left edge 3 px short of the blue one's left edge; nothing near up and down.
+  const moved = await drag([90, 65], [230 - px, 77])
+  const d = await red.getAttribute('d')
+  check(d.startsWith('M200 ') && moved.join() === 'x M200 52V235', `a moved shape lines up with another's edge, with a line over both (${d}; ${moved.join()})`)
+  check(!(await page.locator('[data-smart-guide], [data-snap-at]').count()), 'the line goes when the drag ends')
+  await undo()
+  // The same move with ⌘/Ctrl held goes where the pointer does.
+  const free = await drag([90, 65], [230 - px, 77], MOD)
+  check(!free.length && !(await red.getAttribute('d')).startsWith('M200 '), `holding ${MOD} moves it free of them (${await red.getAttribute('d')})`)
+  await undo()
+  // Its bottom right corner, pulled to 3 px inside the blue one's left and bottom edges.
+  const sized = await drag([120, 90], [200 + px, 235 - px])
+  const big = await red.getAttribute('d')
+  check(sized.length === 2 && /L200 235/.test(big), `a resized shape's sides line up too (${big}; ${sized.join()})`)
+  await undo()
+  // ⇧ keeps the proportions, so no side stops at a guide; unticked, nothing does.
+  const even = await drag([120, 90], [200 + px, 235 - px], 'Shift')
+  check(!even.length, `⇧ resizes past the guides (${even.join()})`)
+  await undo()
+  await page.locator('[data-snap-shapes]').uncheck()
+  const off = await drag([90, 65], [230 - px, 77])
+  check(!off.length && !(await red.getAttribute('d')).startsWith('M200 '), `unticked, edges and centers don't catch (${await red.getAttribute('d')})`)
+  await undo()
+  await page.locator('[data-snap-shapes]').check()
+  // A corner node, pulled out and back to nearly level with its neighbor.
+  await page.keyboard.press('a')
+  const node = await drag([60, 40], [30, 40 + px])
+  const bent = await red.getAttribute('d')
+  check(node.some((l) => l.startsWith('y ')) && / 40L120 40/.test(bent), `a dragged node comes level with its neighbor (${bent}; ${node.join()})`)
+  // An ⌥-drag's copy stays level with its original.
+  await undo()
+  await page.keyboard.press('v')
+  const copied = await drag([90, 65], [160, 65 + px], 'Alt')
+  check(copied.some((l) => l.startsWith('y M')), `a copy lines up with its original (${copied.join()})`)
   await page.close()
 }

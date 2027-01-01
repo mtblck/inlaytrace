@@ -1,5 +1,5 @@
 /** The canvas's props, and the names the rest of the app uses for its tools and views (components/Canvas.tsx). */
-import type { ShownPath } from '../../lib/doc'
+import type { Doc, ShownPath } from '../../lib/doc'
 import type { StickerShapes } from '../../lib/sticker'
 import type { Axis } from '../../lib/mirror'
 import type { NodePart, NodeRef, Pt } from '../../lib/pathdata'
@@ -84,6 +84,8 @@ export type Props = {
   onFill: (at: Pt) => void
   /** The mirror axis or turn centre, dragged to a new place. */
   onAxis: (axis: Axis) => void
+  /** How the drawing's groups nest: a drag lines up with a whole group, as one shape. */
+  groups?: Doc['groups']
   /** Snapping for node and shape drags (#213); ⌘/Ctrl held turns it off for that drag. */
   snapping?: SnapSettings
   /** The Pen and Shape tools (#210), the Eraser and the Knife (#211): their settings and what they hand back. */

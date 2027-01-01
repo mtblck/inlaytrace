@@ -550,10 +550,13 @@ export async function selectChecks(page, label, id, n) {
   const editedBefore = await page.locator('[data-edited]').count()
   await page.mouse.click(cx, cy)
   check((await page.locator(`path[data-path-id="${id}"]`).getAttribute('d')) === d0 && (await page.locator('[data-edited]').count()) === editedBefore && (await page.getByRole('button', { name: 'Undo' }).isEnabled()) === pastBefore, `${label}: clicking a scale handle without dragging changes nothing`)
+  // (Snapping off here too: its sides would line up with its neighbors'.)
   await page.mouse.move(cx, cy)
   await page.mouse.down()
+  await page.keyboard.down(MOD)
   for (let i = 1; i <= 4; i++) await page.mouse.move(cx + i * 10, cy + i * 5)
   await page.mouse.up()
+  await page.keyboard.up(MOD)
   const b2 = await boxOf(page)
   check(near(b2.width - b0.width, 40) && near(b2.height - b0.height, 20) && near(b2.x, b0.x) && near(b2.y, b0.y), `${label}: dragging a corner scales from the opposite corner`)
   await shot(page, `${n}e-${label}-scaled`)
@@ -716,10 +719,13 @@ export async function editorChecks(page, label, n) {
   // Grabbed off-centre, the node moves by exactly the pointer's travel instead of jumping to it.
   const gx = nb.x + 1
   const gy = nb.y + 1
+  // (Snapping off, ⌘/Ctrl held: it would come level with a neighbor.)
   await page.mouse.move(gx, gy)
   await page.mouse.down()
+  await page.keyboard.down(MOD)
   for (let i = 1; i <= 5; i++) await page.mouse.move(gx + i * 8, gy + i * 6)
   await page.mouse.up()
+  await page.keyboard.up(MOD)
   const nb2 = await node.boundingBox()
   const off = Math.hypot(nb2.x - nb.x - 40, nb2.y - nb.y - 30)
   check(off < 1.5, `${label}: a dragged node follows the pointer exactly (${off.toFixed(2)} px off)`)
