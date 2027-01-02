@@ -54,6 +54,7 @@ import { url } from './args.mjs'
   await old.goto(url)
   await old.evaluate(async () => {
     for (const n of [1, 2, 3, 4]) await (await caches.open(`inlay-shell-old${n}`)).put(`/app/assets/old${n}.js`, new Response('old'))
+    await caches.open('inlay-shell-failed') // what an install that failed leaves
   })
   await context.unroute('**/sw.js')
   await old.reload()

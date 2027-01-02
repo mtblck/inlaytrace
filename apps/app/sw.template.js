@@ -11,7 +11,8 @@
  *   time they're used, not on install, so nobody downloads them who doesn't use them.
  *   So are the full-size sample images (about 0.7 MB); their thumbnails are in the shell.
  * - The last few versions' shells are kept: a tab opened before an update still asks for its own
- *   version's files, which the server no longer has. Older ones are deleted once the new one takes over.
+ *   version's files, which the server no longer has. (Not the AI
+ *   worker, cached only on use: an old tab is told to reload for it.) Older ones are deleted once the new one takes over.
  */
 const VERSION = '__VERSION__'
 const SHELL = __SHELL__
@@ -37,10 +38,12 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => {
-        // Oldest first: keys() gives them in the order they were made.
+      .then(async (keys) => {
+        // In the order they were first made. One left empty by an install that failed doesn't count as a version to keep.
         const shells = keys.filter((k) => k.startsWith('inlay-shell-') && k !== SHELL_CACHE)
-        const gone = [...shells.slice(0, -EARLIER), ...keys.filter((k) => k.startsWith('inlay-on-use') && k !== ON_USE_CACHE)]
+        const sizes = await Promise.all(shells.map((k) => caches.open(k).then((c) => c.keys()).then((files) => files.length)))
+        const keep = shells.filter((_, i) => sizes[i]).slice(-EARLIER)
+        const gone = [...shells.filter((k) => !keep.includes(k)), ...keys.filter((k) => k.startsWith('inlay-on-use') && k !== ON_USE_CACHE)]
         return Promise.all(gone.map((k) => caches.delete(k)))
       })
       .then(() => self.clients.claim()),

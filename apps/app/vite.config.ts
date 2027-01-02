@@ -30,7 +30,7 @@ const here = fileURLToPath(new URL('.', import.meta.url))
  * Writes sw.js (from sw.template.js) after the build, listing every built
  * file as the app shell except the AI models and runtime and the full-size
  * sample images, which the worker caches on first use instead. The version is a hash of the list's contents,
- * so any change to the app makes a new cache and the old one is cleared.
+ * so any change to the app makes a new cache; the three before it are kept.
  */
 function serviceWorker(): Plugin {
   let outDir = ''

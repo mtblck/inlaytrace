@@ -11,9 +11,9 @@ import { useText, type TextDraft } from './useText'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-/** Fonts land when a test says so, and a text is a box as wide as its words are long. */
 /** The tool's own code: whether it can be had, and whether it can draw. */
 const code = { gone: false, broken: false }
+/** Fonts land when a test says so, and a text is a box as wide as its words are long. */
 let fonts: { ok: () => void; fail: () => void }[] = []
 vi.mock('../../lib/paper', () => ({ loadPaper: async () => {
   if (code.gone) throw new TypeError('Failed to fetch dynamically imported module')

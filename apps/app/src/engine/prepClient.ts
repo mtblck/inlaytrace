@@ -30,7 +30,7 @@ export class PrepClient {
       const p = this.pending
       this.pending = undefined
       this.stop()
-      p?.resolve(new Error(e.message || 'The AI step failed to start.'))
+      p?.resolve(new Error(e.message || 'Part of the app didn’t load: check your connection, then reload the page.'))
     }
     this.worker = worker
     return worker
