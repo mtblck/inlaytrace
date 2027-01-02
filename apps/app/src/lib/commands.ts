@@ -12,6 +12,7 @@ import { breakApart } from './apart'
 import { copyStep, duplicate, flipPaths } from './clipboard'
 import { arrange, type Arrange, type Doc } from './doc'
 import { outlineStrokes, offsetShapes, type OffsetOptions } from './outline'
+import { isMask, makeMask, releaseMask } from './mask'
 import { parsePath, type NodeRef } from './pathdata'
 import { cutAtNodes, joinEnds } from './pathEnds'
 import { simplifyDoc } from './simplify'
@@ -35,6 +36,9 @@ export type Command =
   | { kind: 'flip'; axis: 'h' | 'v' }
   /** A copy of the selection, selected: a step down and to the right, or moved by `by` (⌥-drag). */
   | { kind: 'duplicate'; by?: Affine }
+  /** Crop the selection to its top shape; take the masks off it. */
+  | { kind: 'mask' }
+  | { kind: 'unmask' }
   /** The Shape builder's merge: Unite, in `keep`'s color and style, painted where the back one was. */
   | { kind: 'merge'; keep: string }
 
@@ -71,13 +75,20 @@ export function quickEnough(c: Command, doc: Doc, ids: string[]): boolean {
   return true
 }
 
+/** A mask isn't one of the shapes you see, so Combine leaves it cropping what comes of them; masks alone are combined as shapes. */
+const unmaskedIds = (doc: Doc, ids: string[]) => {
+  const masks = new Set(doc.paths.filter(isMask).map((p) => p.id))
+  const shapes = ids.filter((id) => !masks.has(id))
+  return shapes.length ? shapes : ids
+}
+
 export function runCommand(doc: Doc, ids: string[], c: Command, ctx: CommandContext = {}): CommandResult {
   const chosen = new Set(ids)
   if (!doc.paths.some((p) => chosen.has(p.id))) return { error: 'Select a shape first.' }
   switch (c.kind) {
     case 'combine':
       if (!ctx.paper) return { error: 'Still loading: try again in a moment.' }
-      return booleanOp(ctx.paper, doc, ids, c.op)
+      return booleanOp(ctx.paper, doc, unmaskedIds(doc, ids), c.op)
     case 'apart': {
       const r = breakApart(doc, ids)
       return r.doc === doc ? { error: 'Each selected shape is already one piece.' } : r
@@ -101,7 +112,7 @@ export function runCommand(doc: Doc, ids: string[], c: Command, ctx: CommandCont
       return { doc: arrange(doc, ids, c.how), selected: ids }
     case 'merge': {
       if (!ctx.paper) return { error: 'Still loading: try again in a moment.' }
-      const r = booleanOp(ctx.paper, doc, ids, 'unite')
+      const r = booleanOp(ctx.paper, doc, unmaskedIds(doc, ids), 'unite')
       if ('error' in r) return r
       const keep = doc.paths.find((p) => p.id === c.keep && chosen.has(p.id))
       const merged = r.doc.paths.find((p) => p.id === r.selected[0])
@@ -128,6 +139,10 @@ export function runCommand(doc: Doc, ids: string[], c: Command, ctx: CommandCont
       const step = copyStep(doc)
       return duplicate(doc, ids, c.by ?? translate(step, step), ctx.unpicked) ?? { error: 'Select a shape first.' }
     }
+    case 'mask':
+      return makeMask(doc, ids)
+    case 'unmask':
+      return releaseMask(doc, ids)
     case 'delete':
       return { doc: { ...doc, paths: doc.paths.filter((p) => !chosen.has(p.id)) }, selected: [] }
   }

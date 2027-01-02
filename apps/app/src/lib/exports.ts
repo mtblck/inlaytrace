@@ -5,7 +5,8 @@
  */
 import { strToU8, zipSync } from 'fflate'
 import { buildCutDxf, buildCutSvg } from './cutFile'
-import { layerFiles, visiblePaths } from './doc'
+import { visiblePaths } from './doc'
+import { layerFiles } from './layerFiles'
 import { objectFiles } from './objectFiles'
 import { MAX_PNG_PIXELS, optimizeSvg } from './save'
 import { withoutCutLine } from './sticker'

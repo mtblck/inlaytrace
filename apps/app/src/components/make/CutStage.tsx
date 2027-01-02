@@ -3,11 +3,13 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { MATERIALS } from 'inlaytrace/experimental'
 import { cutPreviewSize, drawCut, forgetCutPreview, pageOfDrawing, sheetMm } from '../../make/cutPreview'
 import { drawableOf } from '../../lib/exportSvg'
+import { useFlatDoc } from '../../lib/flat'
 import { pageSize } from '../../lib/sticker'
 import { convert } from '../../lib/exportSize'
 import type { Workspace } from '../../state/useWorkspace'
 
-export function CutStage({ doc, edits, sticker, size, jobs }: Workspace) {
+export function CutStage({ doc: whole, edits, sticker, size, jobs }: Workspace) {
+  const { flat: doc } = useFlatDoc(whole, true)
   const material = jobs.cutOn
   const kerf = jobs.cut.kerf
   const ref = useRef<HTMLCanvasElement>(null)

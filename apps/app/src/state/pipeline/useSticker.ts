@@ -2,15 +2,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { StickerOptions } from 'inlaytrace'
 import type { TraceClient } from '../../engine/client'
-import type { Doc, visiblePaths } from '../../lib/doc'
+import { visiblePaths, type Doc, type InkEdits } from '../../lib/doc'
+import { useFlatDoc } from '../../lib/flat'
 import { sideOf, stickerOptions, withoutBackground, type StickerSettings, type StickerShapes } from '../../lib/sticker'
 import type { ExportSize } from '../../lib/exportSize'
 
 type ShownPath = ReturnType<typeof visiblePaths>[number]
 
 /** `traced` is the trace the drawing started from: a backing made for another one is never shown. */
-export function useSticker(client: TraceClient, doc: Doc | null, traced: Doc | null, shown: ShownPath[], settings: StickerSettings | null, size: ExportSize) {
+export function useSticker(client: TraceClient, doc: Doc | null, traced: Doc | null, drawn: ShownPath[], inks: InkEdits, settings: StickerSettings | null, size: ExportSize) {
   const on = settings != null
+  // Round what shows: shapes cropped to their clip masks.
+  const { flat, pending } = useFlatDoc(on ? doc : null)
+  const shown = useMemo(() => (flat && flat !== doc ? visiblePaths(flat, inks) : drawn), [flat, doc, drawn, inks])
   /** With a sticker on, the shapes as drawn less the drawing's background, which the backing takes the place of. */
   const art = useMemo(() => (on && doc ? withoutBackground(shown, doc.width, doc.height) : shown), [on, doc, shown])
   const side = useMemo(() => (on ? sideOf(art) : 0), [on, art])
@@ -44,7 +48,7 @@ export function useSticker(client: TraceClient, doc: Doc | null, traced: Doc | n
   const cutContour = settings?.cutContour
   const sticker = useMemo(() => (current ? { ...current, cutColor, cutContour } : null), [current, cutColor, cutContour])
   /** A newer backing is on its way: exports wait for it, so they never save the one before a change. */
-  const busy = !!opts && !(made?.for === traced && made.shown === shown && made.opts === opts)
+  const busy = !!opts && (pending || !(made?.for === traced && made.shown === shown && made.opts === opts))
   const error = opts && !busy ? (made?.error ?? null) : null
   return { sticker, art, side, busy, error }
 }

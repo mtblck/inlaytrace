@@ -12,6 +12,7 @@
  * that joins a group stays inside that group's run.
  */
 import { ancestry, newGroupId, newId, shownFill, type Doc, type DocPath, type GroupInfo, type InkEdits } from './doc'
+import { boxOfShapes } from './mask'
 import { ownFill } from './shapeStyle'
 import { IDENTITY, pathBounds, transformShape, union, type Affine, type Box } from './transform'
 
@@ -33,7 +34,7 @@ export function clipOf(doc: Doc, ids: string[], unpicked?: ReadonlySet<string>):
   const partial = new Set(doc.paths.filter((p) => !picked.has(p.id) && !unpicked?.has(p.id)).flatMap((p) => tree.chain(p.group)))
   const whole = [...chains].filter((g) => !partial.has(g) && !tree.isLayer(g))
   const groups = Object.fromEntries([...chains].map((g) => [g, doc.groups?.[g] ?? {}]))
-  return { paths, groups, whole, box: union(paths.map((p) => pathBounds(p.d))) }
+  return { paths, groups, whole, box: boxOfShapes(doc, paths) }
 }
 
 /**
@@ -90,13 +91,13 @@ export function pasteClip(doc: Doc, clip: Clip, m: Affine = IDENTITY): { doc: Do
   for (const p of clip.paths) {
     let id = newId()
     while (ids.has(id)) id = newId()
-    const { group: _, ...rest } = p
+    const { group: _, mask, ...rest } = p
     const group = place(p.group)
     selected.push(id)
     const outer = from.chain(p.group).find((g) => whole.has(g))
     const key = outer ?? p.id
     const block = blocks.get(key) ?? { copies: [], originals: new Set<string>(), into: outer ? groups[place(outer)!].parent : group }
-    block.copies.push({ ...rest, ...transformShape(p, m), id, ...(group ? { group } : {}) })
+    block.copies.push({ ...rest, ...transformShape(p, m), id, ...(group ? { group } : {}), ...(mask && mask === p.group && renamed.has(mask) ? { mask: group } : {}) })
     block.originals.add(p.id)
     blocks.set(key, block)
   }
@@ -126,7 +127,7 @@ export function duplicate(doc: Doc, ids: string[], m: Affine, unpicked?: Readonl
 /** The selection flipped across the middle of its box, left to right (`h`) or top to bottom (`v`). */
 export function flipPaths(doc: Doc, ids: string[], axis: 'h' | 'v'): Doc {
   const picked = new Set(ids)
-  const box = union(doc.paths.filter((p) => picked.has(p.id)).map((p) => pathBounds(p.d)))
+  const box = boxOfShapes(doc, doc.paths.filter((p) => picked.has(p.id)))
   if (!box) return doc
   const m: Affine = axis === 'h' ? { a: -1, b: 0, c: 0, d: 1, e: 2 * box.x + box.w, f: 0 } : { a: 1, b: 0, c: 0, d: -1, e: 0, f: 2 * box.y + box.h }
   return { ...doc, paths: doc.paths.map((p) => (picked.has(p.id) ? { ...p, ...transformShape(p, m) } : p)) }

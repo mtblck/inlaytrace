@@ -8,6 +8,7 @@
 import { useRef, useState } from 'react'
 import { CUT_DEFAULTS, ENGRAVE_DEFAULTS, PRINT_DEFAULTS, SHADE_DEFAULTS, STENCIL_DEFAULTS, WRAP_DEFAULTS, type CutPreview, type CutSettings, type EngraveOptions, type PrintOptions, type ShadeOptions, type StencilOptions, type WrapOptions } from '../make/options'
 import type { ExportSize } from '../lib/exportSize'
+import { flatDoc } from '../lib/flat'
 import type { Doc, InkEdits } from '../lib/doc'
 import type { Source } from '../lib/image'
 import { save } from '../lib/save'
@@ -80,7 +81,7 @@ export function useMakeJobs(source: Source | null, drawing: { doc: Doc; inks: In
       attempt('tumbler', async () => {
         if (!drawing) throw new Error('There’s no drawing to wrap yet.')
         const { wrapSvg } = await import('../make/tumbler')
-        return { blob: new Blob([wrapSvg(drawing.doc, drawing.inks, wrap)], { type: 'image/svg+xml' }), name: `${name}-wrap.svg` }
+        return { blob: new Blob([wrapSvg(await flatDoc(drawing.doc), drawing.inks, wrap)], { type: 'image/svg+xml' }), name: `${name}-wrap.svg` }
       }),
     stencil: () =>
       attempt('stencil', async () => {
@@ -93,7 +94,7 @@ export function useMakeJobs(source: Source | null, drawing: { doc: Doc; inks: In
     model: () =>
       attempt('print3d', async () => {
         if (!drawing) throw new Error('There’s no drawing to print yet.')
-        return (await import('../make/print3d/file')).printFile(drawing.doc, drawing.inks, print, name)
+        return (await import('../make/print3d/file')).printFile(await flatDoc(drawing.doc), drawing.inks, print, name)
       }),
   }
 

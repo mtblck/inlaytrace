@@ -93,7 +93,7 @@ export function ShapesList(p: {
   const groups = useMemo(() => {
     if (by !== 'colour') return []
     const out = new Map<string, Group>()
-    for (const s of p.paths) {
+    for (const s of p.paths.filter((q) => !q.mask)) {
       let g = out.get(s.fill)
       if (!g) out.set(s.fill, (g = { key: s.fill, label: s.fill, swatch: s.fill, ids: [] }))
       g.ids.push(s.id)
@@ -178,7 +178,7 @@ export function ShapesList(p: {
         {kids.slice(0, shown).map((k, i) => {
           if (!isBranch(k)) {
             const n = byId.get(k.id)!.n
-            return <ShapeRow key={k.id} id={k.id} n={n} d={k.d} fill={k.fill} name={k.name} depth={depth} hidden={p.hidden.has(k.id)} locked={p.locked.has(k.id)} selected={p.selected.has(k.id)} onPick={onPickOne} onFlag={p.onFlag} onRename={onRename} />
+            return <ShapeRow key={k.id} id={k.id} n={n} d={k.d} fill={k.fill} mask={k.mask} name={k.name} depth={depth} hidden={p.hidden.has(k.id)} locked={p.locked.has(k.id)} selected={p.selected.has(k.id)} onPick={onPickOne} onFlag={p.onFlag} onRename={onRename} />
           }
           const isOpen = (open[k.g] ?? (k.layer ? 1 : 0)) > 0
           const label = k.info.name ?? (k.layer ? 'Layer' : `Group ${k.g.slice(1)}`)
@@ -324,6 +324,7 @@ const ShapeRow = memo(function ShapeRow(p: {
   d: string
   fill: string
   name?: string
+  mask?: true
   depth: number
   hidden: boolean
   locked: boolean
@@ -332,9 +333,8 @@ const ShapeRow = memo(function ShapeRow(p: {
   onFlag: (flag: ShapeFlag, ids: string[], on: boolean) => void
   onRename: (what: 'shape' | 'group', id: string, name: string) => void
 }) {
-  const b = boundsOf(p.d)
-  const off = p.hidden || p.locked
-  const label = p.name ?? `Shape ${p.n}`
+  const [b, off] = [boundsOf(p.d), p.hidden || p.locked]
+  const label = p.name ?? (p.mask ? 'Clip mask' : `Shape ${p.n}`)
   return (
     <li className={`flex items-center gap-2 pr-2 ${p.selected ? 'bg-accent-dim' : ''}`} style={{ paddingLeft: 10 + p.depth * 14 }} data-shape-row={p.id} data-row-key={p.id} data-picked={p.selected ? '' : undefined}>
       <NameButton

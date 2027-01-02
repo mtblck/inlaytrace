@@ -72,7 +72,7 @@ export function checkEdits(x: unknown): Edits {
     const paths = d.paths
       // Checked as a fresh trace is (parseTrace), since they go into markup as they are.
       .filter((p): p is Doc['paths'][number] => isObj(p) && typeof p.id === 'string' && PATH_ID.test(p.id) && typeof p.d === 'string' && PATH_DATA.test(p.d) && typeof p.fill === 'string' && !!normalizeHex(p.fill))
-      .map(({ id, d, fill, stroke, line: style, group, gradient, opacity, name, text: words }) => {
+      .map(({ id, d, fill, stroke, line: style, group, gradient, opacity, name, text: words, mask }) => {
         const line = checkLine(style)
         const text = checkText(words)
         const g = gradient === undefined ? null : checkGradient(gradient)
@@ -81,7 +81,7 @@ export function checkEdits(x: unknown): Edits {
           d,
           fill: normalizeHex(fill) as string,
           ...(typeof stroke === 'number' && Number.isFinite(stroke) && stroke > 0 ? { stroke, ...(line ? { line } : {}) } : {}),
-          ...(typeof group === 'string' && /^g\d+$/.test(group) ? { group } : {}),
+          ...(typeof group === 'string' && /^g\d+$/.test(group) ? { group, ...(mask === group ? { mask } : {}) } : {}),
           ...(g ? { gradient: g } : {}),
           ...(validOpacity(opacity) ? { opacity } : {}),
           ...(cleanName(name) ? { name: cleanName(name) } : {}),

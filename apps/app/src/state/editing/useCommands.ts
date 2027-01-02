@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { visiblePaths, type Doc, type InkEdits } from '../../lib/doc'
 import type { Command } from '../../lib/commands'
+import { withMasks } from '../../lib/mask'
 import { loadPaper } from '../../lib/paper'
 import type { Selection } from './useSelection'
 import type { ShapeEdits } from './useShapeEdits'
@@ -171,7 +172,7 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks, editing
 
   const shownPreview = preview && preview.base === doc ? preview : null
   /** The shapes to draw while a command is previewed, as `drawn` is drawn (hidden ones left out). */
-  const previewPaths = useMemo(() => (shownPreview ? visiblePaths(shownPreview.doc, inks).filter((p) => !hiddenSet.has(p.id)) : null), [shownPreview, inks, hiddenSet])
+  const previewPaths = useMemo(() => (shownPreview ? withMasks(shownPreview.doc, visiblePaths(shownPreview.doc, inks)).filter((p) => !hiddenSet.has(p.id)) : null), [shownPreview, inks, hiddenSet])
 
   return {
     /** The preview to draw, if it's of the drawing on screen. */

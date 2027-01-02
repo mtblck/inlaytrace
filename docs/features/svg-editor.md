@@ -29,5 +29,5 @@ What you can do there:
 
 It's growing into a simple vector editor that also traces
 ([ADR 0010](../adr/0010-a-simple-vector-editor-that-also-traces.md)): for now
-it fixes traces and opened SVGs, while text, masks and effects are left to
+it fixes traces and opened SVGs, while brushes, soft masks and effects are left to
 Figma, Illustrator and Inkscape. *Copy SVG* takes your shapes there.

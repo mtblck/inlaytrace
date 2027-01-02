@@ -10,6 +10,7 @@ import { PRINT_LIMITS, printModel, printProblem, problemField, type PrintModel, 
 import { previewSvg } from '../../make/print3d/preview'
 import { Row } from '../Rows'
 import type { Doc } from '../../lib/doc'
+import { useFlatDoc } from '../../lib/flat'
 import type { Workspace } from '../../state/useWorkspace'
 
 const select = 'min-w-0 flex-1 rounded-md border border-rule bg-paper px-1.5 py-1 text-[13px]'
@@ -46,7 +47,8 @@ function toKind(was: PrintOptions, kind: PrintKind): PrintOptions {
 /** The preview's model, or why there is none; `bad` when the options it was made from had a size out of range. */
 type Built = { model: PrintModel | null; error: string | null; bad: boolean }
 
-export function PrintSection({ doc, edits, jobs }: Workspace & { doc: Doc }) {
+export function PrintSection({ doc: whole, edits, jobs }: Workspace & { doc: Doc }) {
+  const { flat: doc } = useFlatDoc(whole)
   const { print: o, setPrint } = jobs
   const set = (patch: Partial<PrintOptions>) => setPrint((was) => ({ ...was, ...patch }))
   const ids = { kind: useId(), width: useId(), base: useId(), raise: useId(), height: useId(), tallest: useId(), format: useId(), note: useId() }

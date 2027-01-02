@@ -1,9 +1,10 @@
 import { useState, type PointerEvent as RPointerEvent } from 'react'
 import type { ShownPath } from '../../lib/doc'
+import { boxOfShapes } from '../../lib/mask'
 import { parsePath, type Pt, type Subpath } from '../../lib/pathdata'
 import { lineUp, linesAt, neighborsOf, partsOf, stillBoxes, targetsNear, type Parts } from '../../lib/smartGuides'
 import { SNAP_PX, SnapIndex, snapMove, snapPoint } from '../../lib/snap'
-import { hasRef, pathBounds, translate, union, type Affine, type Box } from '../../lib/transform'
+import { hasRef, translate, type Affine, type Box } from '../../lib/transform'
 import { moveBy } from './parts'
 import type { Snapped } from './SnapLayer'
 import type { Props } from './types'
@@ -70,7 +71,7 @@ export function useDragSnap(props: Props, a: { width: number; height: number; un
     }
     if (!d.snap) {
       const sel = props.paths.filter((q) => selectedSet.has(q.id))
-      d.snap = { index: on.nodes ? new SnapIndex(nodesOf(props.paths.filter((q) => !selectedSet.has(q.id))), tol) : null, moving: on.nodes ? nodesOf(sel) : [], box: union(sel.map((q) => pathBounds(q.d))), boxes: on.shapes ? stillBoxes(props, selectedSet) : [] }
+      d.snap = { index: on.nodes ? new SnapIndex(nodesOf(props.paths.filter((q) => !selectedSet.has(q.id))), tol) : null, moving: on.nodes ? nodesOf(sel) : [], box: boxOfShapes(props, sel), boxes: on.shapes ? stillBoxes(props, selectedSet) : [] }
     }
     const { box, boxes, index, moving } = d.snap
     const dx = p.x - d.start.x

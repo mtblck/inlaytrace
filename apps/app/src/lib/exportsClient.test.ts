@@ -29,7 +29,7 @@ class FakeWorker {
 const optimizeSvg = vi.fn<(svg: string) => Promise<string>>()
 vi.mock('./save', async (real) => ({ ...(await real<typeof import('./save')>()), optimizeSvg: (svg: string) => optimizeSvg(svg) }))
 
-const drawing = { name: 'badge' } as Drawing
+const drawing = { name: 'badge', doc: { width: 1, height: 1, paths: [] } } as unknown as Drawing
 const load = async () => (await import('./exportsClient')).offThread
 const tick = () => new Promise((r) => setTimeout(r, 0))
 
@@ -47,6 +47,7 @@ describe('export worker client', () => {
     const w = FakeWorker.made[0]
     w.say({ ready: true })
     const file = (await ready).pdfFile(drawing)
+    await tick()
     expect(w.sent[0]).toMatchObject({ kind: 'pdfFile', args: [drawing] })
     const blob = new Blob(['%PDF'])
     w.say({ id: w.sent[0].id, file: { blob, name: 'badge.pdf' } })
@@ -61,6 +62,7 @@ describe('export worker client', () => {
     const f = await ready
     const a = f.objectsZip(drawing)
     const b = f.dxfFile(drawing)
+    await tick()
     w.say({ id: w.sent[0].id, error: 'Nothing to export', exportError: true })
     w.say({ id: w.sent[1].id, error: 'boom', exportError: false })
     await expect(a).rejects.toThrow(ExportError)
@@ -85,6 +87,7 @@ describe('export worker client', () => {
     const w = FakeWorker.made[0]
     w.say({ ready: true })
     const file = (await ready).layersZip(drawing)
+    await tick()
     w.fail()
     await expect(file).rejects.toThrow('the export stopped unexpectedly')
     await expect(file).rejects.toBeInstanceOf(ExportError)

@@ -220,7 +220,7 @@ export function useWorkspace() {
 
   // ---- Sticker: a backing behind the drawing, worked out in the worker ------
   const stickerSettings = edits.sticker ?? null
-  const { sticker, art, side, busy: stickerBusy, error: stickerError } = useSticker(client, doc, traced, shown, stickerSettings, size)
+  const { sticker, art, side, busy: stickerBusy, error: stickerError } = useSticker(client, doc, traced, shown, edits.inks, stickerSettings, size)
   const artIds = useMemo(() => new Set(art.map((p) => p.id)), [art])
   const bands = useSyncExternalStore(onBandsReady, bandsReady) // a gradient along a line is written again once its band code has come
   const svg = useMemo(() => (doc ? buildSvg(doc, edits.inks, undefined, edits.background, sticker) : ''), [doc, edits.inks, edits.background, sticker, bands]) // eslint-disable-line react-hooks/exhaustive-deps

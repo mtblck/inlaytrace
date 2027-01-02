@@ -110,7 +110,7 @@ const isStraight = (s: Subpath) => s.nodes.length === 2 && !s.nodes[0].out && !s
  * `nodes` is what Direct select has picked on the first shape; without it, the
  * shapes' loose lines are joined whole.
  */
-export function joinOffer(paths: DocPath[], nodes?: NodeRef[]): 'close' | 'join' | null {
+export function joinOffer(paths: Pick<DocPath, 'd' | 'stroke'>[], nodes?: NodeRef[]): 'close' | 'join' | null {
   const subs = (nodes ? paths.slice(0, 1) : paths).flatMap((p) => (p.stroke ? parsePath(p.d) : []))
   const loose = subs.filter(isLoose)
   const closes = (s?: Subpath) => (s && isLoose(s) && !isStraight(s) ? 'close' : null)

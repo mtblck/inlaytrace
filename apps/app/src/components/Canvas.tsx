@@ -2,19 +2,21 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardE
 import { RAIL_ROOM, useWide } from './Workspace'
 import { CUT_COLOR } from '../lib/doc'
 import { parsePath, type Pt, type Subpath } from '../lib/pathdata'
-import { pathBounds, transformShape, union, type Affine } from '../lib/transform'
+import { boxOfShapes, moveClip } from '../lib/mask'
+import { transformShape, type Affine } from '../lib/transform'
 import { DrawLayer } from './DrawLayer'
 import { effective } from '../lib/zoom'
 import { useZoomGestures } from './canvas/useZoomGestures'
 import { AxisOverlay, HIT_PX, HitPath, OutlinePath, SelectedOutline, ThinMarks, VectorPath } from './canvas/parts'
 import { RULER_PX } from '../lib/rulers'
-import { draws, editsNodes, lassos, picksShapes, type Props } from './canvas/types'
+import { draws, editsNodes, lassos, picksShapes, type Props, type ShownPath } from './canvas/types'
 import { AimLayer } from './canvas/AimLayer'
 import { GradientLayer } from './canvas/GradientLayer'
 import { NodeLayer, NODE_PX } from './canvas/NodeLayer'
 import { SnapLayer } from './canvas/SnapLayer'
 import { useCanvasDrag } from './canvas/useCanvasDrag'
 import { BoxLayer } from './canvas/BoxLayer'
+import { ClippedRuns } from './canvas/ClippedRuns'
 import { onDemand } from './onDemand'
 export type { Overlays, SelectMode, ShownPath, Tool, ViewMode } from './canvas/types'
 // The Shape builder's layer, loaded when the tool is first picked.
@@ -133,17 +135,25 @@ export function Canvas(props: Props) {
   // With ⌥ held, a move drops a copy: the shapes are drawn where they were as well, under the copies.
   const [moving, setMoving] = useState<{ m: Affine; copy: boolean } | null>(null)
   const setPreview = useCallback((m: Affine | null, copy = false) => setMoving(m ? { m, copy } : null), [])
+  const moved = useMemo(() => new Map(moving ? props.paths.flatMap((p) => (p.clip ? [p.clip] : [])).map((c) => [c, moveClip(c, selectedSet, moving.m)]) : []), [moving, props.paths, selectedSet])
   const paths = useMemo(
     () =>
       moving
-        ? props.paths.flatMap((p) => (selectedSet.has(p.id) ? [...(moving.copy ? [{ ...p, id: `${p.id}-was` }] : []), { ...p, ...transformShape(p, moving.m) }] : [p]))
+        ? props.paths.flatMap((p): ShownPath[] => {
+            // A mask that's moving takes its clip with it.
+            const to = p.clip ? { ...p, clip: moved.get(p.clip) ?? p.clip } : p
+            return selectedSet.has(p.id) ? [...(moving.copy ? [{ ...p, id: `${p.id}-was` }] : []), { ...to, ...transformShape(p, moving.m) }] : [moving.copy ? p : to]
+          })
         : props.paths,
-    [moving, props.paths, selectedSet],
+    [moving, moved, props.paths, selectedSet],
   )
   const selectedPaths = useMemo(() => paths.filter((p) => selectedSet.has(p.id)), [paths, selectedSet])
+  // A clip mask isn't painted, and a press goes through it to what it crops, unless it's what's selected.
+  const painted = useMemo(() => paths.filter((p) => !p.mask), [paths])
+  const pressable = useMemo(() => paths.filter((p) => !props.locked?.has(p.id) && (!p.mask || (selectedPaths.includes(p) && selectedPaths.every((q) => q.mask)))), [paths, props.locked, selectedPaths])
   // Direct select edits one shape at a time.
   const selected = editsNodes(tool) ? (selectedPaths.find((p) => p.id === props.selectedIds[0]) ?? null) : null
-  const box = useMemo(() => (picksShapes(tool) && selectedPaths.length ? union(selectedPaths.map((p) => pathBounds(p.d))) : null), [tool, selectedPaths])
+  const box = useMemo(() => (picksShapes(tool) && selectedPaths.length ? boxOfShapes({ groups: props.groups }, selectedPaths) : null), [tool, selectedPaths, props.groups])
   const selectedSubs = useMemo<Subpath[]>(() => (selected ? parsePath(selected.d) : []), [selected])
   const hit = useMemo(() => (coarsePointer() ? TOUCH_HIT_PX : HIT_PX), [])
   // Nodes per path, cached by path data: during a drag only one path changes,
@@ -248,9 +258,9 @@ export function Canvas(props: Props) {
             >
               {props.sticker && <path d={props.sticker.backing} fill={props.sticker.fill} data-sticker="" />}
               {props.background && <rect width={width} height={height} fill={props.background} data-background="" />}
-              {paths.map((p) => (
-                <VectorPath key={p.id} id={p.id} d={p.d} fill={p.fill} stroke={p.stroke} line={p.line} gradient={p.gradient} opacity={p.opacity} />
-              ))}
+              <ClippedRuns paths={painted} of="v">
+                {(p) => <VectorPath key={p.id} id={p.id} d={p.d} fill={p.fill} stroke={p.stroke} line={p.line} gradient={p.gradient} opacity={p.opacity} />}
+              </ClippedRuns>
               {props.sticker?.cut && <path d={props.sticker.cut} fill="none" stroke={props.sticker.cutColor ?? CUT_COLOR} strokeWidth={1.5} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" data-cut-line="" />}
             </svg>
 
@@ -271,8 +281,11 @@ export function Canvas(props: Props) {
                 if (props.onMenu({ x: e.clientX, y: e.clientY }, id)) e.preventDefault()
               }}
             >
-              {tool !== 'mirror' &&
-                paths.map((p) => !props.locked?.has(p.id) && <HitPath key={p.id} id={p.id} d={p.d} stroke={p.stroke} unit={p.stroke ? unit : 1} movable={picksShapes(tool) && selectedSet.has(p.id)} onDown={onShapeDown} onDouble={onShapeDouble} />)}
+              {tool !== 'mirror' && (
+                <ClippedRuns paths={pressable} of="h">
+                  {(p) => <HitPath key={p.id} id={p.id} d={p.d} stroke={p.stroke} unit={p.stroke ? unit : 1} movable={picksShapes(tool) && selectedSet.has(p.id)} onDown={onShapeDown} onDouble={onShapeDouble} />}
+                </ClippedRuns>
+              )}
 
               {overlays.paths && (
                 <g fill="none" stroke={overlays.pathColor} strokeWidth={1} pointerEvents="none" data-outlines="">

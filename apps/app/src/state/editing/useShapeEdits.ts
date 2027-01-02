@@ -1,6 +1,7 @@
 /** Edits to the drawing's shapes and nodes, each one undo step. The first one detaches the drawing from its trace. */
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { arrange, deletePath, docOf, flagIds, groupPaths, replacePath, ungroupPaths, type Arrange, type Doc, type Edits } from '../../lib/doc'
+import { ancestry, arrange, deletePath, docOf, flagIds, groupPaths, replacePath, ungroupPaths, type Arrange, type Doc, type DocPath, type Edits } from '../../lib/doc'
+import { boxOfShapes, isMask, pruneMasks } from '../../lib/mask'
 import { stylePath, type StylePatch } from '../../lib/shapeStyle'
 import { breaksApart } from '../../lib/apart'
 import type { ShapeFlag } from '../../components/Shapes'
@@ -10,7 +11,7 @@ import { simplifyDoc } from '../../lib/simplify'
 import { alignMoves, distributeMoves, type AlignHow, type DistributeHow } from '../../lib/align'
 import { moveHandle, moveNode, moveNodes, nodeCount, parsePath, serializePath, type NodePart, type NodeRef, type Pt } from '../../lib/pathdata'
 import { addNode, dissolveNodes, nearestOnPath, roundNode, sharpenNode, simplifySubpaths, smoothNode } from '../../lib/nodeops'
-import { boxToBox, geometryOf, hasRef, pathBounds, rotateAbout, transformShape, translate, union, type Affine, type Box, type ShapeGeometry } from '../../lib/transform'
+import { boxToBox, geometryOf, hasRef, rotateAbout, transformShape, translate, type Affine, type Box, type ShapeGeometry } from '../../lib/transform'
 import type { Tool } from '../../components/Canvas'
 import { editsNodes, picksShapes } from '../../components/canvas/types'
 import type { Selection } from './useSelection'
@@ -34,7 +35,7 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
   const editDoc = useCallback(
     (f: (doc: Doc) => Doc, key: string | null = null) => {
       if (!traced) return
-      commit((e) => ({ ...e, doc: f(docOf(e, traced)) }), key)
+      commit((e) => ({ ...e, doc: pruneMasks(f(docOf(e, traced))) }), key)
     },
     [commit, traced],
   )
@@ -230,10 +231,14 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
     if (!doc || !selectedIds.length) return
     const sel = new Set(selectedIds)
     const items = new Map<string, string[]>()
-    for (const p of doc.paths) if (sel.has(p.id)) items.set(p.group ?? p.id, [...(items.get(p.group ?? p.id) ?? []), p.id])
+    // A masked group moves as one, whatever groups are inside it.
+    const tree = ancestry(doc)
+    const masked = new Set(doc.paths.filter(isMask).map((p) => p.group))
+    const itemOf = (p: DocPath) => tree.chain(p.group).find((g) => masked.has(g)) ?? p.group ?? p.id
+    for (const p of doc.paths) if (sel.has(p.id)) items.set(itemOf(p), [...(items.get(itemOf(p)) ?? []), p.id])
     const ids = [...items.values()]
     const byId = new Map(doc.paths.map((p) => [p.id, p]))
-    const boxes = ids.map((m) => union(m.map((id) => pathBounds(byId.get(id)!.d))))
+    const boxes = ids.map((m) => boxOfShapes(doc, m.map((id) => byId.get(id)!)))
     if (boxes.some((b) => !b)) return
     const by = new Map<string, { dx: number; dy: number }>()
     moves(boxes as Box[]).forEach((m, i) => ids[i].forEach((id) => by.set(id, m)))

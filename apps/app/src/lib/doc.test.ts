@@ -18,7 +18,6 @@ import {
   deletePath,
   docFromTrace,
   inksOf,
-  layerFiles,
   NO_INKS,
   recolorInk,
   removeInk,
@@ -27,6 +26,7 @@ import {
   visiblePaths,
   isLineTrace,
 } from './doc'
+import { layerFiles } from './layerFiles'
 import { hasEdits, NO_EDITS } from './edits'
 import { HISTORY_LIMIT, push, redo, startHistory, undo } from './history'
 

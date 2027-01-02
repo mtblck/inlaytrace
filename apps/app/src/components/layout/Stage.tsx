@@ -2,6 +2,7 @@
 import type { CSSProperties } from 'react'
 import { onDemand } from '../onDemand'
 import type { Source } from '../../lib/image'
+import { canMask, maskedGroups } from '../../lib/mask'
 import { textOf } from '../../lib/textShape'
 import { withLine, withPoints } from '../../lib/gradientEdit'
 import { addOp } from '../../lib/cleanup'
@@ -85,7 +86,7 @@ export function Stage(w: Workspace & { source: Source }) {
     prep,
     sticker,
     lockedSet,
-    drawn,
+    onCanvas,
     editing,
     selectNodes,
     onMarquee,
@@ -145,7 +146,7 @@ export function Stage(w: Workspace & { source: Source }) {
     return true
   }
   // With a sticker the drawing's background is left out, of a command's preview too.
-  const background = sticker ? new Set(drawn.filter((p) => !artIds.has(p.id)).map((p) => p.id)) : null
+  const background = sticker ? new Set(onCanvas.filter((p) => !p.mask && !artIds.has(p.id)).map((p) => p.id)) : null
   return (
     <div className="relative min-h-0 flex-1" data-stage="" data-rulers={rulersOn ? '' : undefined} style={{ '--ruler': rulersOn ? `${RULER_PX}px` : '0px' } as CSSProperties}>
       {picking && (
@@ -192,7 +193,7 @@ export function Stage(w: Workspace & { source: Source }) {
       <div className="contents" inert={showsMaterial(w)}>
       <Canvas
         imageUrl={(traceSource ?? source).url}
-        paths={background ? (previewPaths ?? drawn).filter((p) => !background.has(p.id)) : (previewPaths ?? drawn)}
+        paths={background ? (previewPaths ?? onCanvas).filter((p) => !background.has(p.id)) : (previewPaths ?? onCanvas)}
         locked={lockedSet}
         width={doc!.width}
         height={doc!.height}
@@ -251,6 +252,8 @@ export function Stage(w: Workspace & { source: Source }) {
           at={menuAt}
           paths={selectedPaths}
           breakable={breakable}
+          maskable={canMask(doc, selectedIds)}
+          masked={!!doc && maskedGroups(doc, selectedSet).length > 0}
           grouped={!!doc && doc.paths.some((p) => p.group && selectedSet.has(p.id))}
           onClose={closeMenu}
           onPreview={previewCommand}
