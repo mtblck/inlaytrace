@@ -1,20 +1,19 @@
 /** Edits to the drawing's shapes and nodes, each one undo step. The first one detaches the drawing from its trace. */
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { ancestry, arrange, deletePath, docOf, flagIds, groupPaths, replacePath, ungroupPaths, type Arrange, type Doc, type DocPath, type Edits, type ShownPath } from '../../lib/doc'
+import { ancestry, arrange, deletePath, docOf, flagIds, groupPaths, replacePath, ungroupPaths, type Arrange, type Doc, type DocPath, type Edits } from '../../lib/doc'
 import { boxOfShapes, isMask, pruneMasks } from '../../lib/mask'
 import { stylePath, type StylePatch } from '../../lib/shapeStyle'
 import { breaksApart } from '../../lib/apart'
 import type { ShapeFlag } from '../../components/Shapes'
-import { dissolveShared, followShared, simplifyShared } from '../../lib/shared'
-import { addNodeShared, nodeHit, showing, type NodeEdit, type NodeHit } from '../../lib/pathNodes'
+import { followShared } from '../../lib/shared'
 import { groupByObject } from '../../lib/objects'
-import { simplifyDoc } from '../../lib/simplify'
 import { alignMoves, distributeMoves, type AlignHow, type DistributeHow } from '../../lib/align'
 import { moveHandle, moveNode, moveNodes, nodeCount, parsePath, serializePath, type NodePart, type NodeRef, type Pt } from '../../lib/pathdata'
-import { addNode, dissolveNodes, nearestOnPath, roundNode, sharpenNode, simplifySubpaths, smoothNode } from '../../lib/nodeops'
+import { roundNode, sharpenNode, smoothNode } from '../../lib/nodeops'
 import { boxToBox, geometryOf, hasRef, rotateAbout, transformShape, translate, type Affine, type Box, type ShapeGeometry } from '../../lib/transform'
 import type { Tool } from '../../components/Canvas'
 import { editsNodes, picksShapes } from '../../components/canvas/types'
+import { usePathNodes } from './usePathNodes'
 import type { Selection } from './useSelection'
 import type { Session } from '../useSession'
 
@@ -29,7 +28,7 @@ type Input = {
 }
 
 export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: Input) {
-  const { lockedSet, docRef, editing, editingSubs, selectedPaths, selectionBox, selectedIds, setSelectedIds, selectedNodes, setSelectedNodes, nodeNote, setNodeNote, selectIds } = selection
+  const { lockedSet, editing, editingSubs, selectedPaths, selectionBox, selectedIds, setSelectedIds, selectedNodes, setSelectedNodes, setNodeNote } = selection
   const dragSeq = useRef(0)
   const editInks = (f: (inks: Edits['inks']) => Edits['inks'], key: string | null = null) => commit((e) => ({ ...e, inks: f(e.inks) }), key)
   /** A geometry edit, applied to the latest document (detaching it from the trace). */
@@ -56,6 +55,9 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
       const next = replacePath(d, id, serializePath(subs))
       return shareEdges ? followShared(next, id, before, subs, lockedSet) : next
     }, key)
+
+  const pathNodes = usePathNodes({ doc, tool, selection, editDoc, shareEdges })
+  const { removeNodes } = pathNodes
 
   const onDragNode = (ref: NodeRef, part: NodePart, to: Pt, phase: 'move' | 'end', smooth: boolean) => {
     const id = selectedIds[0]
@@ -138,86 +140,8 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
     boxSeq.current++
   }
 
-  // ---- Node and shape operations (Nodes: add, smooth, sharpen, round; Select: simplify, rotate) ----
+  // ---- Node and shape operations (Nodes: smooth, sharpen, round; Select: rotate) ----
 
-  /** Double-click on the edited shape's outline: a node there, selected. */
-  const onAddNode = (at: Pt) => {
-    if (!editing || !editingSubs) return
-    const hit = nearestOnPath(editingSubs, at)
-    if (!hit) return
-    // Ends of a segment are nodes already.
-    if (hit.t < 0.01 || hit.t > 0.99) return
-    putNode(editing.id, hit)
-    setSelectedNodes([{ sub: hit.sub, index: hit.seg + 1 }])
-  }
-  /** A node put on shape `id`'s outline, and on its neighbor's where they share that edge. */
-  const putNode = (id: string, at: { sub: number; seg: number; t: number }) =>
-    editDoc((d) => {
-      const p = d.paths.find((x) => x.id === id)
-      if (!p) return d
-      return shareEdges ? addNodeShared(d, id, at, lockedSet) : replacePath(d, id, serializePath(addNode(parsePath(p.d), at.sub, at.seg, at.t).subs))
-    })
-  /**
-   * Like Illustrator's Delete Anchor Point: the curve between the neighbors is re-fitted, so the outline
-   * stays closed and close to where it ran. On a shared edge the neighbor loses the same node; one where
-   * shapes meet stays, and the note says why. Returns the nodes kept.
-   */
-  const removeNodes = useCallback(
-    (id: string, refs: NodeRef[]): NodeRef[] => {
-      // Worked out now, on the document on screen: the edit itself runs later,
-      // when React applies it, too late to keep those nodes selected and say why
-      // (they were dropped, and the next Delete took the whole shape).
-      const current = docRef.current
-      const kept = shareEdges && current ? dissolveShared(current, id, refs, lockedSet).kept : []
-      if (kept.length < refs.length)
-        editDoc((d) => {
-          const p = d.paths.find((x) => x.id === id)
-          if (!p) return d
-          if (shareEdges) return dissolveShared(d, id, refs, lockedSet).doc
-          const subs = dissolveNodes(parsePath(p.d), refs, undefined, !!p.stroke)
-          return subs.length ? replacePath(d, id, serializePath(subs)) : deletePath(d, id)
-        })
-      const them = kept.length === 1 ? 'it' : 'them'
-      setNodeNote(
-        kept.length
-          ? `${kept.length === 1 ? 'That node is' : `${kept.length} nodes are`} where shapes meet, so deleting ${them} would open a gap. Turn off “Move shared edges with neighbors” to delete ${them} anyway.`
-          : null,
-      )
-      return kept
-    },
-    [editDoc, docRef, shareEdges, lockedSet, setNodeNote],
-  )
-  /** What a node tool did, for the panel and a screen reader. The same words twice running are told apart, or they'd be read once. */
-  const say = (text: string) => setNodeNote(nodeNote === text ? `${text}\u00a0` : text)
-  /**
-   * A click of the Pen ('either'), Add node or Delete node at `at`, on `shapes` (those on the canvas): whether
-   * it was for a path. The selected shapes come first. The Pen leaves the others alone, as it draws over them;
-   * the two node tools work on any outline that shows and pick its shape, and elsewhere on a shape pick it so its
-   * nodes show.
-   */
-  const onEditNode = (at: Pt, reach: number, edit: NodeEdit, shapes: readonly ShownPath[]): boolean => {
-    const ids = new Set(selectedIds)
-    const mine = shapes.filter((p) => ids.has(p.id))
-    let hit: NodeHit | null = nodeHit(mine, at, reach, edit)
-    let id = hit?.id
-    if (!hit && edit === 'either') {
-      setNodeNote(null)
-      return false
-    }
-    // On the selected shape's outline with nothing to do there (Delete node between two nodes): not a click on another.
-    if (!hit && !nodeHit(mine, at, reach, edit === 'add' ? 'remove' : 'add')) {
-      const view = showing(shapes, reach / 8)
-      hit = nodeHit(shapes, at, reach, edit, view.seen)
-      id = hit?.id ?? view.top(at)?.id
-    }
-    if (id && !ids.has(id)) selectIds([id])
-    if (!hit) say(id ? 'Shape selected: its nodes show.' : edit === 'add' ? 'No outline to add a node to there, or it has one already.' : 'No node there.')
-    else if (hit.kind === 'add') {
-      putNode(hit.id, hit)
-      say('Node added.')
-    } else if (!removeNodes(hit.id, [hit.ref]).length) say('Node removed.')
-    return !!id
-  }
   /**
    * Apply `f` to each selected node of the edited shape, as one step. Highest
    * index first within each subpath, so a node that `f` turns into two (round)
@@ -237,12 +161,6 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
     // Rounding replaces each node with two, so the old refs no longer point at the corner.
     if (changed && op === 'round') setSelectedNodes([])
   }
-  const simplifySelection = (tolerance: number) => {
-    if (!selectedPaths.length) return
-    const ids = selectedPaths.map((p) => p.id)
-    // The same as its preview (lib/commands): edge by edge with shared edges on (#212).
-    editDoc((d) => simplifyDoc(d, ids, tolerance, shareEdges, lockedSet))
-  }
   const rotateSelection = (degrees: number) => {
     if (selectionBox && degrees) transformSelection(rotateAbout({ x: selectionBox.x + selectionBox.w / 2, y: selectionBox.y + selectionBox.h / 2 }, degrees))
   }
@@ -255,14 +173,12 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
     return n <= PREVIEW_NODES ? n : null
   }, [selectedPaths])
   const simplifyPreview = useCallback(
-    (tolerance: number) => {
+    async (tolerance: number) => {
       if (nodesOfSelection === null || !doc) return null
-      if (!shareEdges) return selectedPaths.reduce((n, p) => n + nodeCount(simplifySubpaths(parsePath(p.d), tolerance)), 0)
-      const out = simplifyShared(doc, selectedIds, tolerance, lockedSet)
-      const ids = new Set(selectedIds)
-      return out.paths.reduce((n, p) => n + (ids.has(p.id) ? nodeCount(parsePath(p.d)) : 0), 0)
+      const { simplifiedCount } = await import('../../lib/simplify')
+      return simplifiedCount(doc, selectedIds, tolerance, shareEdges, lockedSet)
     },
-    [selectedPaths, nodesOfSelection, shareEdges, doc, selectedIds, lockedSet],
+    [nodesOfSelection, shareEdges, doc, selectedIds, lockedSet],
   )
 
   /**
@@ -357,10 +273,8 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
     onTransform,
     setBox,
     boxDone,
-    onAddNode,
-    onEditNode,
+    ...pathNodes,
     nodeOp,
-    simplifySelection,
     rotateSelection,
     nodesOfSelection,
     simplifyPreview,

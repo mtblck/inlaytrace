@@ -23,10 +23,11 @@ export const EDIT_HINT: Record<Tool, string> = {
   gradient: 'Click a shape, then drag across it to set where its gradient starts and stops.',
   pen: 'Click for corners, drag for curves. Click the first node to close the shape.',
   addNode: `Click a shape’s outline to add a node there. Hold ${ALT} to remove nodes instead.`,
-  deleteNode: `Click a node to remove it: Hold ${ALT} to add nodes instead.`,
+  deleteNode: `Click a node to remove it. Hold ${ALT} to add nodes instead.`,
   shape: 'Drag to draw. Shift keeps it square, round or at 45°.',
   text: 'Click where the text should start, then type it in the panel. Click text already there to change it.',
   erase: 'Drag over shapes to rub them out.',
+  scissors: 'Click an outline to cut it there. A filled shape takes two cuts to come apart.',
   knife: 'Drag a line across a shape to cut it in two.',
 }
 /** The Pen's while a shape is selected, whose path it also edits. */

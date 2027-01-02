@@ -1,5 +1,5 @@
 /** The editor part, first half: groups and paint order, opening SVGs, the fill, pen and shape tools, shared edges and separate areas. Run by verify.mjs. */
-import { check, chooseLook, exportSvg, fileMenu, fixturePng, MOD, modeOf, newPage, openRow, pointOn, retrace, setMode, svgOpened, traced, trySample, VECTOR, viewOf } from './kit.mjs'
+import { check, chooseLook, exportSvg, fileMenu, fixturePng, MOD, modeOf, newPage, openRow, pointOn, retrace, setMode, svgOpened, traced, trySample, VECTOR, viewOf, pickTool } from './kit.mjs'
 import { url } from './args.mjs'
 
 // ---- Groups and paint order ------------------------------------------------
@@ -254,8 +254,8 @@ import { url } from './args.mjs'
 
   // ---- Knife and Eraser (#211) ----
   await dp.keyboard.press('Escape')
-  await dp.keyboard.press('c')
-  check((await dp.locator('[data-cut-fields="knife"]').count()) === 1, 'C picks the Knife')
+  await pickTool(dp, 'Knife')
+  check((await dp.locator('[data-cut-fields="knife"]').count()) === 1, 'the Knife is in the Eraser’s slot')
   // Right through the blue square (20–60 of 200), not through the background.
   await drag([0.05, 0.2], [0.4, 0.2])
   await dp.waitForFunction(() => document.querySelectorAll('svg[aria-label="Traced SVG"] path[fill="#113388"]').length === 2, null, { timeout: 15000 }).catch(() => {})
@@ -295,8 +295,10 @@ import { url } from './args.mjs'
   // The shapes drawn above are this pink too: the rectangle is the first.
   const pinkCount = await dp.locator('svg[aria-label="Traced SVG"] path[fill="#dd2255"]').count()
   check((await pinks()).split(',').every((n) => n === '1'), `and Undo puts it back (${await pinks()})`)
-  await dp.keyboard.press('c')
+  await pickTool(dp, 'Knife')
   await target.focus()
+  // Picked with the mouse, so the crosshair shows from the first arrow.
+  await keys('ArrowLeft', 'ArrowRight')
   await goTo(90, 120)
   await keys('Space')
   check((await target.getAttribute('data-draw-start')) !== null, 'Space starts a cut')

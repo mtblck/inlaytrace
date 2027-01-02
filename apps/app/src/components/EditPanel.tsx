@@ -90,7 +90,7 @@ type Props = {
   onShareEdges?: (on: boolean) => void
   /** Nodes in the selected shapes now, and after simplifying at a tolerance; null when too many shapes to count instantly. */
   selectionNodes: number | null
-  simplifyPreview: (tolerance: number) => number | null
+  simplifyPreview: (tolerance: number) => Promise<number | null>
   onSimplify: (tolerance: number) => void
   /** Rotate the selection about its centre, clockwise, in degrees. */
   onRotate: (degrees: number) => void

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { Doc } from './doc'
 import { sharpenNode, smoothNode } from './nodeops'
 import { moveHandle, moveNode, parsePath, serializePath } from './pathdata'
-import { followShared, movedPoints, simplifyShared } from './shared'
+import { followShared, movedPoints } from './shared'
+import { simplifyShared } from './simplify'
 
 // Two squares side by side sharing the edge x = 10 (each running its own way round), a third apart, and a line.
 const doc: Doc = {

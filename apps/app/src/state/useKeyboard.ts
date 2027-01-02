@@ -17,7 +17,7 @@ const CLEAN_KEYS = { c: 'crop', l: 'straighten', b: 'brush', e: 'eraser', d: 'de
  * Edit mode's tool keys: Illustrator's, where it has the tool (ADR 0020). M, L and \\ are its Rectangle, Ellipse and
  * Line, which are one tool here. Keep `key` in Workspace.tsx's EDIT_TOOLS in step.
  */
-const TOOL_KEYS = { v: 'select', a: 'nodes', q: 'lasso', y: 'wand', p: 'pen', t: 'text', m: 'shape', l: 'shape', '\\': 'shape', g: 'gradient', k: 'fill', c: 'knife', o: 'mirror' } as const satisfies Record<string, Tool>
+const TOOL_KEYS = { v: 'select', a: 'nodes', q: 'lasso', y: 'wand', p: 'pen', t: 'text', m: 'shape', l: 'shape', '\\': 'shape', g: 'gradient', k: 'fill', c: 'scissors', o: 'mirror' } as const satisfies Record<string, Tool>
 const SHIFT_TOOL_KEYS = { m: 'builder', e: 'erase', q: 'nodeLasso' } as const satisfies Record<string, Tool>
 const KIND_KEYS = { m: 'rect', l: 'ellipse', '\\': 'line' } as const satisfies Record<string, ShapeKind>
 const VIEW_KEYS = { h: 'move', z: 'zoom', i: 'pick' } as const
@@ -191,6 +191,7 @@ export function useKeyboard(w: Workspace) {
       openMenu({ ...(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: window.innerWidth / 2, y: window.innerHeight / 2 }), keys: true })
     } else if (e.key === 'Escape') {
       if (editView) putViewDown()
+      else if (w.cutFrom) w.dropCut()
       else if (selectedNodes.length) setSelectedNodes([])
       else if (selectedIds.length) setSelectedIds([])
       else if (tool !== 'select') setTool('select')

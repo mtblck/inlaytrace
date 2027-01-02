@@ -7,7 +7,7 @@ order: 4
 **Edit shapes**, at the top left of the canvas in Look and Make (on a phone,
 *Edit* in the dock). Its tools are in the tool rail on the left, with their names (*Icons only* at its foot narrows it;
 in the dock, on a phone: see [On a phone](on-a-phone.md)): *Select* (V) for whole
-shapes and groups, *Direct select* (A) for one shape, even inside a group, and its nodes and curves, *Lasso* (Q), *Node lasso* (⇧Q) and *Magic wand* (Y), *Mirror* (O), *Fill* (K), *Pen* (P) with *Add node* (+) and *Delete node* (−), *Shape* (M), *Eraser* (⇧E) and *Knife* (C). *Undo* and *Redo* are at the canvas's top left, *Done editing* at its top right. The panel (beside the canvas; below it on a phone)
+shapes and groups, *Direct select* (A) for one shape, even inside a group, and its nodes and curves, *Lasso* (Q), *Node lasso* (⇧Q) and *Magic wand* (Y), *Mirror* (O), *Fill* (K), *Pen* (P) with *Add node* (+) and *Delete node* (−), *Shape* (M), *Eraser* (⇧E), *Scissors* (C) and *Knife*. *Undo* and *Redo* are at the canvas's top left, *Done editing* at its top right. The panel (beside the canvas; below it on a phone)
 shows the chosen tool's settings, then the layers and colors. Selecting a shape from the canvas starts Edit shapes; *Done editing*
 goes back to the step you came from, deselects and puts the tool back to Select.
 
@@ -248,8 +248,9 @@ detailed shapes show no preview: press *Offset* to see it.
 
 A line (a shape drawn as a stroke: *Outline only*, a Pen line left open, or a
 trace of lines) can be opened and joined at its nodes. A filled shape is filled
-as if closed either way, so cut those with the Knife.
+as if closed either way, so part those with the [Scissors or the Knife](#eraser-e-scissors-c-and-knife-rub-out-and-cut).
 
+- **Scissors** (C): click a line to cut it there, at a node or anywhere between two.
 - **Cut line**: with Direct select, pick one or more nodes and press *Cut line*.
   Each piece becomes a line of its own. A closed line cut at one node stays one
   line, open there; drag either end away.
@@ -422,15 +423,25 @@ plain Latin letters and the usual Western European accents (no œ or Ÿ); the
 panel says if yours has a character the font doesn't. Each is fetched from this site when you pick it
 (about 15 KB), and what you type never leaves your device.
 
-## Eraser (⇧E) and Knife (C): rub out and cut
+## Eraser (⇧E), Scissors (C) and Knife: rub out and cut
 
 The vector twins of Clean up's eraser: they change the shapes themselves, so
-nothing is traced again.
+nothing is traced again. They share a slot in the rail; hold it down for the others.
 
 The *Eraser* is a round brush (*Eraser width* in the panel). Drag over shapes to
 rub out what it covers. The edge it leaves is cut cleanly: anything thinner than
 half a pixel along it goes too, so there are no hairline slivers. A shape rubbed
 out entirely is deleted.
+
+The *Scissors* cut an outline where you click it, at a node or anywhere between
+two, as in Illustrator. A line comes apart there; a closed one opens, and a second
+cut parts it. A filled shape has no loose ends to show, so its first cut is only
+marked: click the same outline again and the shape comes apart straight between
+the two, each hole going with the piece around it. Cut a hole's outline and what
+juts into the hole comes away. Esc, or a click on the first cut, drops it. Both
+cuts have to be on one outline, with nothing but the shape between them; for
+anything else there's the Knife. The selected shapes' outlines come first, then any
+that shows. Afterwards one piece is selected, ready to drag away with *Select*.
 
 The *Knife* cuts along a straight line (⇧ keeps it to 45°). Each shape the line
 goes right through comes apart into pieces that keep its color, group and place
@@ -445,7 +456,7 @@ there instead (0.02 px, too thin to see), and says so. Cut the same strand
 again further along and the piece between the two cuts comes free as its own
 shape.
 
-Both work on the selected shapes if there are any, and otherwise on every
+The Eraser and the Knife work on the selected shapes if there are any, and otherwise on every
 visible, unlocked shape. Lines (strokes) are left alone, since they have no
 inside, and both tools are off for traces made mostly of lines (a stray line in a filled trace is passed over). Each drag is one undo
 step.

@@ -5,7 +5,8 @@
  * lib/draw.ts and lib/cut.ts; this only gathers points.
  *
  * The Pen also edits the selected shapes: over an outline a click adds a node, over
- * a node it removes it, as in Illustrator. Add node and Delete node do just that.
+ * a node it removes it, as in Illustrator. Add node and Delete node do just that, and
+ * the Scissors cut the outline there.
  *
  * Each works from the keyboard too (canvas/useDrawKeys).
  */
@@ -15,10 +16,10 @@ import type { ShownPath } from '../lib/doc'
 import { nodeHit, type NodeEdit } from '../lib/pathNodes'
 import type { Pt } from '../lib/pathdata'
 import { Crosshair } from './canvas/parts'
-import { NodeSign, PathNodes } from './canvas/PathNodes'
+import { CutLine, NodeSign, PathNodes } from './canvas/PathNodes'
 import { useDrawKeys } from './canvas/useDrawKeys'
 
-export type DrawTool = 'pen' | 'addNode' | 'deleteNode' | 'shape' | 'text' | 'erase' | 'knife'
+export type DrawTool = 'pen' | 'addNode' | 'deleteNode' | 'shape' | 'text' | 'erase' | 'scissors' | 'knife'
 /** A request from the panel to the Pen, numbered so the same one can be sent twice. */
 export type PenCommand = { kind: 'finish' | 'cancel'; seq: number }
 
@@ -45,6 +46,8 @@ export type DrawLayerProps = {
   onText: (at: Pt) => void
   /** A click that adds or removes a node, answering within `reach` SVG units: whether it did anything. */
   onEditNode: (at: Pt, reach: number, edit: NodeEdit, shapes: readonly ShownPath[]) => boolean
+  /** The Scissors' first cut on a filled shape, waiting for its second. */
+  cutFrom?: Pt | null
   /** The Eraser's width (SVG units), and its finished stroke. */
   eraserWidth: number
   onErase: (points: Pt[]) => void
@@ -72,6 +75,7 @@ const KEYS: Record<DrawTool, string> = {
   deleteNode: 'Delete node. Arrow keys move the crosshair, Space removes the node under it.',
   shape: 'Shape. Arrow keys move the crosshair, Space sets one corner, then Space again the opposite corner. Escape cancels.',
   text: 'Text. Arrow keys move the crosshair, Space puts text there, or picks the text already there.',
+  scissors: 'Scissors. Arrow keys move the crosshair, Space cuts the outline under it. A filled shape takes two cuts to come apart; Escape drops the first.',
   knife: 'Knife. Arrow keys move the crosshair, Space starts the cut, then Space again ends it. Escape cancels.',
   erase: 'Eraser. Arrow keys move the crosshair, Space starts erasing, arrows erase as they move, Space stops. Escape cancels.',
 }
@@ -128,7 +132,7 @@ export function DrawLayer(p: DrawLayerProps) {
 
   // ⇧ and ⌥ change a shape or a cut mid-drag without the pointer moving.
   // ⇧ has the Pen draw over the selected shape rather than edit it; ⌥ swaps Add node and Delete node.
-  const nodeTool = p.tool === 'addNode' || p.tool === 'deleteNode'
+  const nodeTool = p.tool === 'addNode' || p.tool === 'deleteNode' || p.tool === 'scissors'
   const canEdit = nodeTool || (p.tool === 'pen' && !nodes.length)
   const shaping = ((p.tool === 'shape' || p.tool === 'knife') && !!press) || canEdit
   useEffect(() => {
@@ -144,7 +148,7 @@ export function DrawLayer(p: DrawLayerProps) {
 
   /** What a click does to a path already there, with these keys held: null for the Pen drawing. */
   const editWith = (shift: boolean, alt: boolean): NodeEdit | null =>
-    nodeTool ? ((p.tool === 'addNode') !== alt ? 'add' : 'remove') : canEdit && !shift ? 'either' : null
+    p.tool === 'scissors' ? 'cut' : nodeTool ? ((p.tool === 'addNode') !== alt ? 'add' : 'remove') : canEdit && !shift ? 'either' : null
   // The Pen reaches less far than the node tools: a line can still start close to the shape.
   const reach = (nodeTool ? 1 : 0.6) * p.hit * p.unit
 
@@ -291,7 +295,8 @@ export function DrawLayer(p: DrawLayerProps) {
         />
       ))}
       {canEdit && <PathNodes shapes={p.selected} unit={p.unit} />}
-      {target && <NodeSign hit={target} unit={p.unit} />}
+      {p.tool === 'scissors' && p.cutFrom && <CutLine from={p.cutFrom} to={target?.at ?? pointer} unit={p.unit} />}
+      {target && <NodeSign hit={target} cut={how === 'cut'} unit={p.unit} />}
       {cross && <Crosshair at={cross} unit={p.unit} />}
       <rect
         width={p.width}

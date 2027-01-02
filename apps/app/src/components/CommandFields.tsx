@@ -145,15 +145,20 @@ export function TidyFields(p: { paths: DocPath[]; onCommand: (c: Command) => Pro
 }
 
 /** Re-fit the selection with fewer nodes. Shows the count before and after, when that's quick to work out. */
-export function SimplifyFields({ now, preview, onSimplify, shared, onPreview }: { now: number | null; preview: (t: number) => number | null; onSimplify: (t: number) => void; shared: boolean; onPreview?: Preview }) {
+export function SimplifyFields({ now, preview, onSimplify, shared, onPreview }: { now: number | null; preview: (t: number) => Promise<number | null>; onSimplify: (t: number) => void; shared: boolean; onPreview?: Preview }) {
   const [tolerance, setTolerance] = useState(1)
   // Worked out once things settle, not on every render: during a drag the
   // selection changes on every pointer move.
   const [after, setAfter] = useState<number | null>(null)
   useEffect(() => {
     setAfter(null)
-    const t = setTimeout(() => setAfter(preview(tolerance)), 250)
-    return () => clearTimeout(t)
+    let stale = false
+    // A count that can't be worked out leaves the plain "Simplify".
+    const t = setTimeout(() => preview(tolerance).then((n) => stale || setAfter(n), () => {}), 250)
+    return () => {
+      stale = true
+      clearTimeout(t)
+    }
   }, [preview, tolerance])
   const command: Command = { kind: 'simplify', tolerance }
   return (

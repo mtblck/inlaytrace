@@ -40,7 +40,7 @@ with *Steps* in the middle. It shows the step you're in: tap it to choose
 
 | Step | Left | Right |
 | --- | --- | --- |
-| Edit shapes | *Select* (with Magic wand and Mirror), *Direct* (Direct select; its bar has Delete node, Smooth and Sharpen) | *Combine* (jumps to the Combine buttons for the selected shapes), *Draw* (Pen, Add node, Delete node, Shape, Text, Fill, Gradient, Eraser, Knife) |
+| Edit shapes | *Select* (with Magic wand and Mirror), *Direct* (Direct select; its bar has Delete node, Smooth and Sharpen) | *Combine* (jumps to the Combine buttons for the selected shapes), *Draw* (Pen, Add node, Delete node, Shape, Text, Fill, Gradient, Eraser, Scissors, Knife) |
 | Image | *Crop* (and Straighten), *Brush* (and Fill, Heal, Despeckle) | *Erase* (Eraser, Magic wand, Keep, Remove), *Levels* (jumps to Levels and Threshold) |
 
 A button with a small arrow holds more than one tool. Tap it to pick its
@@ -56,7 +56,7 @@ of the image, so they're there even with the panel tucked away: the color and
 the corner radius, sides or line width for *Shape*; the color, line width,
 *Finish* and *Cancel* for *Pen*; the color for *Fill*; the width for *Eraser*; the
 tolerance for *Magic wand*;
-what to tap, and then what it did, for *Add node* and *Delete node*;
+what to tap, and then what it did, for *Add node*, *Delete node* and *Scissors*;
 and the mirror button for *Mirror*. *More*, at the bar's end, opens the panel
 at the rest.
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { addNode, cubicOf, nearestOnPath, pointAt, roundNode, sharpenNode, simplifySubpaths, smoothNode } from './nodeops'
+import { addNode, cubicOf, nearestOnPath, pointAt, roundNode, sharpenNode, smoothNode } from './nodeops'
+import { simplifySubpaths } from './simplify'
 import { isSmooth, parsePath, serializePath, type Subpath } from './pathdata'
 import { apply, rotateAbout } from './transform'
 
