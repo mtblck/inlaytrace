@@ -76,7 +76,7 @@ describe('taking an image out of a set', () => {
     takeOut(o, items[2].key)
     expect(list()).toHaveLength(3)
     const asked = (o.setPending as ReturnType<typeof vi.fn>).mock.calls[0][0]
-    expect(asked.message).toMatch(/^Take mine out of the set\? Its edits go with it/)
+    expect(asked.message).toMatch(/^The edits to mine go with it/)
     asked.run()
     expect(list()).toHaveLength(2)
   })

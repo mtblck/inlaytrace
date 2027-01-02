@@ -64,8 +64,13 @@ export function FileMenu({ name, children }: { name: string; children: ReactNode
         <>
           <div className="fixed inset-0 z-40" aria-hidden="true" onClick={() => setOpen(false)} />
           <div id={id} role="group" aria-label="Image" className="absolute top-10 left-0 z-50 w-[300px] rounded-lg border border-rule bg-paper shadow-lg"
-            // Replace and Start over act elsewhere (a file picker, a question in the panel), so the menu steps aside; renaming keeps it open.
-            onClick={(e) => (e.target as HTMLElement).closest('.btn') && setOpen(false)}
+            // Replace and Start over act elsewhere (a file picker, a popup), so the menu steps aside; renaming keeps it open.
+            onClick={(e) => {
+              if (!(e.target as HTMLElement).closest('.btn')) return
+              setOpen(false)
+              // Where focus comes back to when the picker or the popup closes: the clicked button goes with the menu.
+              button.current?.focus()
+            }}
           >
             {children}
           </div>

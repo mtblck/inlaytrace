@@ -12,6 +12,7 @@ import { onDemand } from './components/onDemand'
 import { useFocusRescue } from './lib/focusRescue'
 
 const ShortcutsDialog = onDemand(() => import('./components/Shortcuts').then((m) => m.ShortcutsDialog))
+const ConfirmDialog = onDemand(() => import('./components/layout/ConfirmDialog').then((m) => m.ConfirmDialog))
 
 export default function App() {
   const w = useWorkspace()
@@ -26,13 +27,16 @@ export default function App() {
     if (docked && matchMedia('(max-height: 560px) and (width < 64rem)').matches) window.scrollTo(0, 0)
   }, [docked])
 
+  // An open popup holds the page, so a file dropped on it is ignored, as a paste is.
+  const held = () => !!document.querySelector('dialog[open]')
+
   return (
     <div
       className={`flex flex-col ${docked ? 'h-full short:h-auto short:min-h-full' : 'min-h-full lg:h-full'}`}
       onDragOver={(e) => {
         if ([...e.dataTransfer.types].includes('Files')) {
           e.preventDefault()
-          setDragOver(true)
+          setDragOver(!held())
         }
       }}
       // Off the page (no relatedTarget, or one outside it): a drag out of a child never reaches the root itself.
@@ -43,7 +47,7 @@ export default function App() {
       onDrop={(e) => {
         e.preventDefault()
         setDragOver(false)
-        take([...e.dataTransfer.files])
+        if (!held()) take([...e.dataTransfer.files])
       }}
     >
       {/* On a phone the page scrolls under it until a trace opens; then the layout fits the screen (on a short screen the page still scrolls: index.css `short`). */}
@@ -51,6 +55,7 @@ export default function App() {
 
       {shortcutsSeen && <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />}
       <ExportWindow {...w} />
+      {w.pending?.title && <ConfirmDialog pending={w.pending} setPending={w.setPending} />}
 
       <input
         ref={fileInput}

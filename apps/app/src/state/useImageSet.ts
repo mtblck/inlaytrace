@@ -148,7 +148,7 @@ export function useImageSet({ session, settings, svg, trace, ready, broken, setP
       // Said once it has opened: opening clears what was said before.
       else void session.open(fresh[0].file, fresh[0].file.name).then(() => left && session.setError(left))
     }
-    if (source && hasEdits(session.edits)) setPending({ message: 'Opening this discards your edits. This can’t be undone.', confirm: 'Discard and open', run: start })
+    if (source && hasEdits(session.edits)) setPending({ title: 'Discard your edits?', message: 'Opening this discards them. This can’t be undone.', confirm: 'Discard and open', run: start })
     else start()
   }
 
