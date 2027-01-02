@@ -185,7 +185,7 @@ import { url } from './args.mjs'
   }
   await mobile.keyboard.press('Escape')
   await dock.locator('[data-dock-slot=draw]').click()
-  check((await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio').allInnerTexts()).join() === 'Pen,Shape,Fill,Gradient,Eraser,Knife', 'tapping Draw lists its tools')
+  check((await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio').allInnerTexts()).join() === 'Pen,Shape,Text,Fill,Gradient,Eraser,Knife', 'tapping Draw lists its tools')
   await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio', { name: 'Shape' }).click()
   check(
     (await mobile.locator('[data-dock-choice=shape]').getByRole('menuitemradio').allInnerTexts()).join() === 'Rectangle,Ellipse,Polygon,Line',

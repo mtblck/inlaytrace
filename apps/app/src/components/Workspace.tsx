@@ -40,7 +40,7 @@ const lasso = (shapes: boolean) => (
 )
 
 /** Edit mode's tools by name: the rail's buttons and the panel's heading. */
-export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Direct select', lasso: 'Lasso', nodeLasso: 'Node lasso', builder: 'Shape builder', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', shape: 'Shape', erase: 'Eraser', knife: 'Knife' }
+export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Direct select', lasso: 'Lasso', nodeLasso: 'Node lasso', builder: 'Shape builder', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', shape: 'Shape', text: 'Text', erase: 'Eraser', knife: 'Knife' }
 
 /** Edit mode's tools, as the rail shows them. */
 /** `lines`: how many of the drawing's paths are lines (strokes); `lineTrace`: the trace is mostly lines. */
@@ -86,6 +86,7 @@ export const EDIT_TOOLS = (lines: number, lineTrace = lines > 0): RailTool<Tool>
   },
   { id: 'pen', label: TOOL_LABEL.pen, key: 'P', icon: icon('M9 2l5 9-5 5-5-5zM9 2v7M9 11.5a1 1 0 100-2 1 1 0 000 2z') },
   { id: 'shape', label: TOOL_LABEL.shape, key: 'U', icon: icon('M2 9.5h6.5V16H2zM12.5 8a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM11 10l5 6h-6z') },
+  { id: 'text', label: TOOL_LABEL.text, key: 'T', icon: icon('M3.5 5.5v-2h11v2M9 3.5v11M6.5 14.5h5') },
   {
     id: 'erase',
     label: TOOL_LABEL.erase,

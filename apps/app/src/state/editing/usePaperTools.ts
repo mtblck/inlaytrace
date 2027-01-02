@@ -13,6 +13,7 @@ import type { PenCommand } from '../../components/DrawLayer'
 import { loadPaper } from '../../lib/paper'
 import type { Pt } from '../../lib/pathdata'
 import type { Tool } from '../../components/Canvas'
+import { useText } from './useText'
 import type { Selection } from './useSelection'
 import type { ShapeEdits } from './useShapeEdits'
 
@@ -47,6 +48,7 @@ export function usePaperTools({ doc, edits, inks, axis, setTool, onEdit, selecti
     setSelectedNodes([])
     onEdit()
   }
+  const text = useText({ colour: fillColour, setTool, onEdit, selection, editDoc })
   const [penCommand, setPenCommand] = useState<PenCommand | null>(null)
   const [penNodes, setPenNodes] = useState(0)
 
@@ -146,6 +148,7 @@ export function usePaperTools({ doc, edits, inks, axis, setTool, onEdit, selecti
   }
 
   return {
+    ...text,
     onDrawn,
     onErase,
     onKnife,

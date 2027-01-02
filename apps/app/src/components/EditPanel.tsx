@@ -43,11 +43,8 @@ export type DrawProps = {
 export type CutProps = { eraserWidth: number; onEraserWidth: (w: number) => void; error: string | null; note?: string | null; selected: number; busy: boolean }
 
 type Props = {
-  /** The Fill tool's colour and messages (components/Shapes.tsx), shown while it's the tool. */
-  fillFields?: ReactNode
-  /** The Gradient tool's fields (components/Gradient.tsx), and the Shape builder's (components/CommandFields.tsx). */
-  gradientFields?: ReactNode
-  builderFields?: ReactNode
+  /** The fields of a tool kept in a file of its own: Fill, Gradient, the Shape builder and Text. */
+  toolFields?: ReactNode
   /** Cut and Join ends (components/NodeFields.tsx), when Direct select is on a line. */
   lineFields?: ReactNode
   draw?: DrawProps
@@ -206,11 +203,9 @@ export function EditPanel(p: Props) {
         </div>
       )}
 
-      {p.tool === 'fill' && p.fillFields}
-      {p.tool === 'gradient' && p.gradientFields}
+      {p.toolFields}
       {(p.tool === 'pen' || p.tool === 'shape') && p.draw && <DrawFields tool={p.tool} {...p.draw} />}
       {(p.tool === 'erase' || p.tool === 'knife') && p.cut && <CutFields tool={p.tool} {...p.cut} />}
-      {p.tool === 'builder' && p.builderFields}
 
       {p.tool === 'mirror' && (
         <div className="space-y-3">

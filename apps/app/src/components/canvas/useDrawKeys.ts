@@ -28,6 +28,7 @@ export function useDrawKeys(p: DrawLayerProps, nodes: PenNode[], setNodes: Dispa
       } else setNodes([...nodes, { x: at.x, y: at.y, out: null }])
       return
     }
+    if (p.tool === 'text') return p.onText(at)
     if (!anchor) return setAnchor({ at, track: [at] })
     if (p.tool === 'erase') p.onErase(anchor.track)
     else if (p.tool === 'knife') {

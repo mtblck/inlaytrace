@@ -1,4 +1,4 @@
-// The parts of opentype.js (MIT, ships no types) that text recognition uses.
+// The parts of opentype.js (MIT, ships no types) that text recognition and the Text tool use.
 declare module 'opentype.js' {
   export type PathCommand =
     | { type: 'M' | 'L'; x: number; y: number }

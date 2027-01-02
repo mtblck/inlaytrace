@@ -12,6 +12,8 @@ import { ColorsSection } from './ColorsSection'
 import type { Workspace } from '../../state/useWorkspace'
 import { DRAW_COLOUR } from '../../lib/colors'
 import { shapePath } from '../../lib/draw'
+import { textOf } from '../../lib/textShape'
+import { TextFields, TextToolFields } from '../TextFields'
 
 export function EditSection(w: Workspace) {
   const {
@@ -88,15 +90,30 @@ export function EditSection(w: Workspace) {
     filling,
     mirroring,
     mirrorError,
+    onText,
+    setText,
+    typing,
+    typed,
+    textError,
   } = w
+  const text = picksShapes(tool) && selectedPaths.length === 1 ? textOf(selectedPaths[0]) : null
   return (
     <div role="group" id="panel-edit" aria-label="Edit options" hidden={!doc || workMode !== 'edit'}>
+      {text && <TextFields key={`text-${selectedIds[0]}`} id={selectedIds[0]} text={text} onText={setText} typing={typing === selectedIds[0]} onTyped={typed} error={textError} />}
       {doc && axis && (
         <EditPanel
           tool={tool}
-          fillFields={<BucketFields colour={fillColour} onColour={setFillColour} inks={shownInks} busy={filling} error={fillError} />}
-          gradientFields={<GradientFields {...gradientProps} />}
-          builderFields={<BuilderFields remove={buildRemoves} onRemove={setBuildRemoves} error={buildError} />}
+          toolFields={
+            tool === 'fill' ? (
+              <BucketFields colour={fillColour} onColour={setFillColour} inks={shownInks} busy={filling} error={fillError} />
+            ) : tool === 'gradient' ? (
+              <GradientFields {...gradientProps} />
+            ) : tool === 'builder' ? (
+              <BuilderFields remove={buildRemoves} onRemove={setBuildRemoves} error={buildError} />
+            ) : tool === 'text' ? (
+              <TextToolFields onAdd={() => onText({ x: doc.width / 2, y: doc.height / 2 })} error={textError} />
+            ) : undefined
+          }
           draw={{
             shape,
             onShape: setShape,

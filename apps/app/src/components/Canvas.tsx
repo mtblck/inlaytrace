@@ -8,7 +8,7 @@ import { effective } from '../lib/zoom'
 import { useZoomGestures } from './canvas/useZoomGestures'
 import { AxisOverlay, HIT_PX, HitPath, OutlinePath, SelectedOutline, ThinMarks, VectorPath } from './canvas/parts'
 import { RULER_PX } from '../lib/rulers'
-import { editsNodes, lassos, picksShapes, type Props } from './canvas/types'
+import { draws, editsNodes, lassos, picksShapes, type Props } from './canvas/types'
 import { AimLayer } from './canvas/AimLayer'
 import { GradientLayer } from './canvas/GradientLayer'
 import { NodeLayer, NODE_PX } from './canvas/NodeLayer'
@@ -108,7 +108,7 @@ export function Canvas(props: Props) {
   const touchDrags = useRef<(at: EventTarget | null) => boolean>(() => false)
   touchDrags.current = (at) => {
     if (!(at instanceof Element)) return false
-    if ((tool === 'pen' || tool === 'shape' || tool === 'erase' || tool === 'knife' || tool === 'builder') && props.draw && !props.picking) return true
+    if ((draws(tool) || tool === 'builder') && props.draw && !props.picking) return true
     if (props.picking || tool === 'fill') return false
     if (tool === 'gradient' || lassos(tool)) return true
     if (at.closest('[role="slider"], [data-overlay="axis"]')) return true
@@ -315,7 +315,7 @@ export function Canvas(props: Props) {
 
               {aiming && <AimLayer picking={!!props.picking} width={width} height={height} unit={unit} toSvg={toSvg} onPick={props.onPick} onFill={props.onFill} />}
               {tool === 'builder' && !props.picking && props.onBuild && <BuilderLayer width={width} height={height} paths={paths} toSvg={toSvg} onBuild={props.onBuild} removes={props.buildRemoves} />}
-              {(tool === 'pen' || tool === 'shape' || tool === 'erase' || tool === 'knife') && !props.picking && props.draw && (
+              {draws(tool) && !props.picking && props.draw && (
                 <DrawLayer tool={tool} width={width} height={height} unit={unit} toSvg={toSvg} {...props.draw} />
               )}
             </svg>

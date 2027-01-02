@@ -22,6 +22,7 @@ export const EDIT_HINT: Record<Tool, string> = {
   gradient: 'Click a shape, then drag across it to set where its gradient starts and stops.',
   pen: 'Click for corners, drag for curves. Click the first node to close the shape.',
   shape: 'Drag to draw. Shift keeps it square, round or at 45°.',
+  text: 'Click where the text should start, then type it in the panel. Click text already there to change it.',
   erase: 'Drag over shapes to rub them out.',
   knife: 'Drag a line across a shape to cut it in two.',
 }

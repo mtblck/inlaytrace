@@ -70,8 +70,8 @@ export function PhoneDock(w: Workspace) {
               reveal('[data-combine]')
             },
           },
-          // Draw keeps its name and lists its five tools on the first tap: none of them is the obvious one to pick.
-          { ...withChoice(toolSlot('draw', 'Draw', DOCK_ICON.draw, editTools, ['pen', 'shape', 'fill', 'gradient', 'erase', 'knife'], tool, chooseTool), 'shape', shapeChoice), label: 'Draw', listFirst: true },
+          // Draw keeps its name and lists its tools on the first tap: none of them is the obvious one to pick.
+          { ...withChoice(toolSlot('draw', 'Draw', DOCK_ICON.draw, editTools, ['pen', 'shape', 'text', 'fill', 'gradient', 'erase', 'knife'], tool, chooseTool), 'shape', shapeChoice), label: 'Draw', listFirst: true },
         ]
       : workMode === 'clean'
         ? [

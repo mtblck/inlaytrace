@@ -28,7 +28,8 @@ The optional AI steps (*Remove the background*, *Upscale 4× with AI*,
 reading text) and the fonts text is matched to (7 MB, from Google Fonts but
 served by this site) are downloaded **from this site** the first time a step is
 used; the image is processed on your device and nothing about it is sent
-anywhere. The browser tests check that the steps contact no other site.
+anywhere. The browser tests check that the steps contact no other site. The
+Text tool uses the same fonts, one at a time; what you type stays on your device.
 
 ## What the app contacts
 

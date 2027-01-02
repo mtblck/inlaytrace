@@ -1,5 +1,5 @@
 /**
- * Builds the fonts that "Recognize text" matches against (apps/app/public/models/fonts/):
+ * Builds the fonts that "Recognize text" matches against and the Text tool sets (apps/app/public/models/fonts/):
  * each family's static weights from Google Fonts, cut down to Latin and kerning, as WOFF,
  * plus index.json (what the AI worker loads) and LICENSES.txt.
  *
@@ -19,31 +19,43 @@ const OUT = new URL('../apps/app/public/models/fonts/', import.meta.url).pathnam
 // The families most used on the web and in print, across sans, serif, slab, display,
 // script and mono, and stand-ins for common system fonts. Matching cost and download
 // grow with the list (~15 KB a style).
-const FAMILIES = [
+const FAMILIES = {
   // sans
+  sans: [
   'Roboto', 'Open Sans', 'Montserrat', 'Lato', 'Poppins', 'Inter', 'Raleway', 'Nunito', 'Nunito Sans', 'Noto Sans',
   'Source Sans 3', 'Ubuntu', 'PT Sans', 'Rubik', 'Work Sans', 'Mulish', 'Kanit', 'Fira Sans', 'Barlow', 'Josefin Sans',
   'Karla', 'DM Sans', 'Manrope', 'Archivo', 'Cabin', 'Arimo', 'Hind', 'Titillium Web', 'Exo 2', 'Heebo', 'Prompt',
   'Sora', 'Outfit', 'Lexend', 'Plus Jakarta Sans', 'Figtree', 'Urbanist', 'Libre Franklin', 'Maven Pro', 'IBM Plex Sans',
   'Space Grotesk', 'Quicksand', 'Varela Round', 'Comfortaa', 'Dosis', 'Asap', 'Signika', 'Jost', 'Red Hat Display', 'Chivo',
   'Epilogue', 'Fredoka', 'Baloo 2',
+  ],
   // condensed and display
+  display: [
   'Oswald', 'Bebas Neue', 'Anton', 'Teko', 'Archivo Black', 'Righteous', 'Barlow Condensed', 'Archivo Narrow',
   'Fjalla One', 'Yanone Kaffeesatz', 'Passion One', 'Alfa Slab One', 'Abril Fatface', 'DM Serif Display', 'Cinzel',
+  ],
   // serif and slab
+  serif: [
   'Merriweather', 'Playfair Display', 'Lora', 'Libre Baskerville', 'EB Garamond', 'Crimson Text', 'Cormorant Garamond',
   'Noto Serif', 'IBM Plex Serif', 'Source Serif 4', 'PT Serif', 'Spectral', 'Alegreya', 'Libre Caslon Text', 'Bitter',
   'Roboto Slab', 'Zilla Slab', 'Arvo', 'Josefin Slab', 'Bree Serif', 'Patua One',
+  ],
   // script and hand
+  script: [
   'Pacifico', 'Lobster', 'Dancing Script', 'Caveat', 'Great Vibes', 'Satisfy', 'Permanent Marker', 'Amatic SC',
   'Shadows Into Light', 'Indie Flower', 'Kalam',
+  ],
   // mono
+  mono: [
   'Roboto Mono', 'Source Code Pro', 'Inconsolata', 'Space Mono',
   // drawn to the metrics of system fonts, so screenshots of them match: Arial
   // (Arimo, above), Courier, Calibri, Cambria, Georgia. (Tinos, for Times, has no
   // licence file in google/fonts to ship with it.)
   'Cousine', 'Carlito', 'Caladea', 'Gelasio',
-]
+  ],
+}
+/** Listed under the wrong kind above, where they sit with the other system stand-ins. */
+const KIND = { Carlito: 'sans', Caladea: 'serif', Gelasio: 'serif' }
 const WEIGHTS = [300, 400, 500, 600, 700, 800]
 // Basic Latin, Latin-1, dashes, curly quotes, ellipsis, euro: what the English OCR model reads.
 const UNICODES = 'U+0020-007E,U+00A0-00FF,U+2013-2014,U+2018-201D,U+2026,U+20AC'
@@ -73,7 +85,7 @@ rmSync(OUT, { recursive: true, force: true })
 mkdirSync(OUT, { recursive: true })
 const styles = []
 const licences = []
-for (const family of FAMILIES) {
+for (const [family, listed] of Object.entries(FAMILIES).flatMap(([kind, names]) => names.map((n) => [n, kind]))) {
   const [lic, urls] = await Promise.all([licence(family), Promise.all(WEIGHTS.map((w) => staticUrl(family, w)))])
   const seen = new Set()
   for (const [i, url] of urls.entries()) {
@@ -85,7 +97,7 @@ for (const family of FAMILIES) {
     const ttf = join(tmp, `${id}.ttf`)
     writeFileSync(ttf, Buffer.from(await (await fetch(url)).arrayBuffer()))
     execFileSync('pyftsubset', [ttf, `--unicodes=${UNICODES}`, '--layout-features=kern', '--no-hinting', '--desubroutinize', '--flavor=woff', `--output-file=${join(OUT, `${id}.woff`)}`])
-    styles.push({ id, family, weight, bytes: statSync(join(OUT, `${id}.woff`)).size })
+    styles.push({ id, family, kind: KIND[family] ?? listed, weight, bytes: statSync(join(OUT, `${id}.woff`)).size })
   }
   licences.push({ family, ...lic })
   console.log(family, styles.filter((s) => s.family === family).map((s) => s.weight).join(' '), lic.kind)
@@ -95,8 +107,8 @@ rmSync(tmp, { recursive: true, force: true })
 writeFileSync(join(OUT, 'index.json'), JSON.stringify({ styles }, null, 0) + '\n')
 const byKind = (k) => licences.filter((l) => l.kind === k).map((l) => l.family)
 const notice = [
-  'Fonts served with the Inlay app for "Recognize text", used only in your browser to match and',
-  'redraw text found in an image. From Google Fonts (https://fonts.google.com), subset to Latin.',
+  'Fonts served with the Inlay app for "Recognize text" and the Text tool, used only in your browser to match',
+  'and redraw text found in an image, and to set text you type. From Google Fonts (https://fonts.google.com), subset to Latin.',
   'Text Inlay outlines with these fonts is your artwork: font licenses do not cover documents made with a font.',
   '',
   ...['OFL-1.1', 'Apache-2.0', 'UFL-1.0'].flatMap((k) => (byKind(k).length ? [`${k}: ${byKind(k).join(', ')}`, ''] : [])),
