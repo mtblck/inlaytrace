@@ -100,7 +100,11 @@ describe('keyboard shortcuts', () => {
     const w = workspace({ selectedIds: ['a'] })
     mount(w)
     for (const k of ['h', 'z', 'i']) press(k)
-    expect(vi.mocked(w.chooseViewTool).mock.calls).toEqual([['move', true], ['zoom', true], ['pick', true]])
+    expect(vi.mocked(w.chooseViewTool).mock.calls).toEqual([['move'], ['zoom'], ['pick']])
+    // Not the Eyedropper with a Pen path half drawn: picking would drop it.
+    mount({ ...w, tool: 'pen', penNodes: 3 } as Workspace)
+    press('i')
+    expect(w.chooseViewTool).toHaveBeenCalledTimes(3)
     mount({ ...w, editView: 'move' } as Workspace)
     press('Escape')
     expect(w.putViewDown).toHaveBeenCalled()
@@ -119,10 +123,27 @@ describe('keyboard shortcuts', () => {
     press('3', { ctrlKey: true, altKey: true, code: 'Digit3' })
     expect(vi.mocked(w.flagShapes).mock.calls).toEqual([['locked', ['a'], true], ['locked', ['b'], false], ['hidden', ['a'], true], ['hidden', ['c'], false]])
     // AltGr + 2 types a character on many keyboards.
-    press('@', { ctrlKey: true, altKey: true, code: 'Digit2', modifierAltGraph: true })
+    press('@', { ctrlKey: true, altKey: true, code: 'Digit2' })
+    expect(w.flagShapes).toHaveBeenCalledTimes(4)
+    // Held down, they act once.
+    press('3', { metaKey: true, code: 'Digit3', repeat: true })
     expect(w.flagShapes).toHaveBeenCalledTimes(4)
     press('a', { metaKey: true, shiftKey: true })
     expect(w.setSelectedIds).toHaveBeenLastCalledWith([])
+  })
+
+  it('turns smart guides on and off with ⌘/Ctrl U, and the guides with ⌘/Ctrl ; while the rulers show', () => {
+    const w = workspace({ rulerPref: { on: true, guides: true, unit: 'px' } })
+    mount(w)
+    press('u', { metaKey: true })
+    const snap = vi.mocked(w.setSnapping).mock.calls[0][0] as (s: object) => object
+    expect([snap({ shapes: true }), snap({}), snap({ shapes: false })]).toEqual([{ shapes: false }, { shapes: false }, { shapes: true }])
+    press(';', { ctrlKey: true })
+    const rulers = vi.mocked(w.setRulerPref).mock.calls[0][0] as (r: object) => object
+    expect(rulers({ on: true, guides: true })).toEqual({ on: true, guides: false })
+    mount(workspace({ setRulerPref: w.setRulerPref }))
+    press(';', { ctrlKey: true })
+    expect(w.setRulerPref).toHaveBeenCalledTimes(1)
   })
 
   it('leaves those keys to the browser with nothing selected, or outside Edit mode', () => {

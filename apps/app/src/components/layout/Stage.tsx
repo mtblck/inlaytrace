@@ -226,6 +226,7 @@ export function Stage(w: Workspace & { source: Source }) {
         picking={!!picking}
         onPick={onPick}
         view={wide ? canvasView : null}
+        viewTouch={workMode === 'edit'}
         gradient={{
           line: gradientLine,
           radial: selectionGradient?.type === 'radial',

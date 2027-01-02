@@ -6,6 +6,7 @@ import { allRefs } from '../lib/transform'
 import { editsNodes, picksShapes, type Tool } from '../components/canvas/types'
 import type { ShapeKind } from '../lib/draw'
 import { isTextField } from '../lib/keys'
+import { editCommand } from './editKeys'
 import { isSingleKey, singleKeysOn } from '../lib/singleKeys'
 import type { Workspace } from './useWorkspace'
 
@@ -39,6 +40,7 @@ export function useKeyboard(w: Workspace) {
     chooseViewTool,
     editView,
     putViewDown,
+    penNodes,
     settings,
     tool,
     setTool,
@@ -50,10 +52,7 @@ export function useKeyboard(w: Workspace) {
     setPicking,
     rulerPref,
     setRulerPref,
-    setSnapping,
     setShape,
-    edits,
-    flagShapes,
     cleanTool,
     cropDraft,
     setCropDraft,
@@ -84,33 +83,6 @@ export function useKeyboard(w: Workspace) {
     window.addEventListener('keydown', listener)
     return () => window.removeEventListener('keydown', listener)
   }, [])
-  /** Illustrator's ⌘ keys for Edit mode's deselect, masks, lock, hide and smart guides; whether `e` was one. By `code`, since ⌥ changes the character (⌥2 is ™). */
-  const editCommand = (e: KeyboardEvent, key: string): boolean => {
-    if (e.shiftKey && !e.altKey && key === 'a') {
-      setSelectedNodes([])
-      setSelectedIds([])
-      return true
-    }
-    // AltGr arrives as Ctrl + Alt and types a character: not a shortcut.
-    if (e.shiftKey || e.getModifierState('AltGraph')) return false
-    const all = e.altKey
-    if (e.code === 'Digit7' && selectedIds.length) {
-      if (!e.repeat) void tryCommand({ kind: all ? 'unmask' : 'mask' })
-      return true
-    }
-    const flag = e.code === 'Digit2' ? 'locked' : e.code === 'Digit3' ? 'hidden' : null
-    if (flag) {
-      // ⌥: unlock, or show, everything.
-      const ids = all ? (edits[flag] ?? []) : selectedIds
-      if (ids.length) flagShapes(flag, ids, !all)
-      return ids.length > 0
-    }
-    if (key === 'u' && !all) {
-      setSnapping((s) => ({ ...s, shapes: s.shapes === false }))
-      return true
-    }
-    return false
-  }
   onKeyRef.current = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement | null
     if (isTextField(el) || shortcutsOpen) return
@@ -150,12 +122,12 @@ export function useKeyboard(w: Workspace) {
       e.preventDefault()
       const up = e.code === 'BracketRight'
       arrangeSelection(e.shiftKey ? (up ? 'front' : 'back') : up ? 'forward' : 'backward')
-    } else if (mod && hasDoc && workMode === 'edit' && editCommand(e, key)) {
+    } else if (mod && hasDoc && workMode === 'edit' && editCommand(e, w)) {
       e.preventDefault()
-    } else if (mod && !e.shiftKey && !e.altKey && e.key === ';' && hasDoc && workMode !== 'clean' && rulerPref.on) {
+    } else if (mod && !e.altKey && e.key === ';' && hasDoc && workMode !== 'clean' && rulerPref.on) {
       // Show or hide the guides, as in Illustrator.
       e.preventDefault()
-      setRulerPref((r) => ({ ...r, guides: !r.guides }))
+      if (!e.repeat) setRulerPref((r) => ({ ...r, guides: !r.guides }))
     } else if (mod && !e.shiftKey && key === 'a' && hasDoc && workMode !== 'clean') {
       e.preventDefault()
       if (editsNodes(tool) && editingSubs) setSelectedNodes(allRefs(editingSubs))
@@ -227,7 +199,9 @@ export function useKeyboard(w: Workspace) {
       const d = e.shiftKey ? 10 : 1
       nudge(e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0, e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0, e.repeat)
     } else if (hasDoc && wide && !e.shiftKey && has(VIEW_KEYS, key)) {
-      chooseViewTool(VIEW_KEYS[key], selectedIds.length > 0)
+      // Picking a color puts the drawing sheet away, and a Pen path half drawn with it: finish that first.
+      if (key === 'i' && tool === 'pen' && penNodes > 0 && workMode === 'edit') return
+      chooseViewTool(VIEW_KEYS[key])
     } else if (hasDoc && e.shiftKey && has(SHIFT_TOOL_KEYS, key)) {
       const picked = SHIFT_TOOL_KEYS[key]
       // Nothing, where the rail shows it disabled (a trace of lines).

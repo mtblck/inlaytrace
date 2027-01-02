@@ -70,6 +70,7 @@ export function useWorkspace() {
   /** Bumped when a colour picker closes, so the next sweep is its own undo step. */
   const recolorSeq = useRef(0)
   const backgroundSeq = useRef(0)
+  const pickSeq = useRef(0)
   const view = useView()
   const { setMode, setZoom, viewChosen, startEditing, rulerPref, setGuides } = view
   const [tool, setTool] = useState<Tool>('select')
@@ -80,7 +81,7 @@ export function useWorkspace() {
   const panels = usePanels(workMode)
   const { setOpenRows, openRow, setDockNote, setPanelDown } = panels
   const [picking, setPicking] = usePicking()
-  const viewTools = useViewTools(workMode, picking, setPicking)
+  const viewTools = useViewTools(workMode, tool, picking, setPicking)
   const { putViewDown } = viewTools
   const [axis, setAxis] = useState<Axis | null>(null)
   /** Whether the user has moved the axis since this image opened; until then a detected one replaces it. */
@@ -124,6 +125,7 @@ export function useWorkspace() {
         return inSet && imageSet.makeWith.current ? withCard(mine, imageSet.makeWith.current.card) : mine // a set's image takes the set's card (ADR 0019)
       })
     }
+    putViewDown()
     // An SVG sized in inches or mm exports at that size, as it was.
     setExportSize(next.svg?.size ?? null)
     setPicking(null)
@@ -315,7 +317,6 @@ export function useWorkspace() {
 
   /** Edit mode's tool rail: floating over the canvas on a wide screen, in the mode bar on a phone (one or the other, never both). */
   const wide = useWide()
-  /** The swatch under the tools: the selection's color, or with nothing selected the color new shapes are drawn in. */
   const { fresh, traceLine, busy, firstTrace, stats } = useStatus(pipeline, svg, source)
 
   // ---- Export -------------------------------------------------------------
@@ -345,7 +346,7 @@ export function useWorkspace() {
   const traceSettings = useTraceSettings({ settings, setSettings, source, traceSource, traceText, sizeSearch, guard, detached, commit, clearSelection: () => selection.clear(), setPicking, presetPicked, setPresetPicked, ownLook, setGuessed, jobLook: useCase?.look, sharper: prep.sharper })
   const { changeSettings } = traceSettings
 
-  const eyedropper = useEyedropper({ session, doc, inks, image: traceSource ?? base ?? source, picking, setPicking, keep: viewTools.viewPicking, settingsRef, changeSettings, setFillColour, colorSelection: (hex) => (selectedIds.length ? shapes.styleSelection({ fill: hex }, `style-pick-${hex}`) : setFillColour(hex)), editInks })
+  const eyedropper = useEyedropper({ session, doc, inks, image: traceSource ?? base ?? source, picking, setPicking, keep: viewTools.viewPicking, settingsRef, changeSettings, setFillColour, colorSelection: (hex) => selectedIds.length > 0 && shapes.styleSelection({ fill: hex }, `style-pick-${pickSeq.current++}`), editInks })
 
   const { theme, toggle } = useTheme()
 

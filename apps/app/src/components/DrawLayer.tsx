@@ -39,6 +39,8 @@ export type DrawLayerProps = {
   /** The panel's Finish and Cancel for the Pen, and how many nodes it has down. */
   penCommand?: PenCommand | null
   onPenNodes?: (n: number) => void
+  /** The Hand or Zoom is in hand over the tool: Esc puts that down, and the path waits. */
+  paused?: boolean
 }
 
 /** On-screen pixels: how near the first node a click closes the path, and how far a press must move to be a drag. */
@@ -81,6 +83,7 @@ export function DrawLayer(p: DrawLayerProps) {
       const el = e.target as HTMLElement | null
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return
       const { nodes, p } = live.current
+      if (e.key === 'Escape' && p.paused) return
       if (e.key === 'Enter' || e.key === 'Escape') {
         if (nodes.length >= 2) p.onDrawn(penPath(nodes, false), true)
         setNodes([])

@@ -4,18 +4,19 @@
  * another is picked or Esc, and the Eyedropper takes one color, for the selection or for what's drawn next.
  */
 import { useCallback, useEffect, useState } from 'react'
+import type { Tool } from '../components/canvas/types'
 import type { ViewTool, WorkMode } from '../components/Workspace'
 import { DRAW_COLOUR, SELECTION_COLOUR } from '../lib/colors'
 
-export function useViewTools(workMode: WorkMode, picking: { target: string } | null, setPicking: (p: { target: string } | null) => void) {
+export function useViewTools(workMode: WorkMode, tool: Tool, picking: { target: string } | null, setPicking: (p: { target: string } | null) => void) {
   const [viewTool, setViewTool] = useState<ViewTool>('move')
   /** Edit shapes' Hand or Zoom; null while the rail's tool is in hand. */
   const [editView, setEditView] = useState<'move' | 'zoom' | null>(null)
   const viewMode = workMode === 'trace' || workMode === 'sticker'
-  const chooseViewTool = (t: ViewTool, selected = false) => {
+  const chooseViewTool = (t: ViewTool) => {
     if (workMode === 'edit') {
       setEditView(t === 'pick' ? null : t)
-      return setPicking(t === 'pick' ? { target: selected ? SELECTION_COLOUR : DRAW_COLOUR } : null)
+      return setPicking(t === 'pick' ? { target: SELECTION_COLOUR } : null)
     }
     setViewTool(t)
     setPicking(t === 'pick' ? { target: DRAW_COLOUR } : null)
@@ -24,10 +25,10 @@ export function useViewTools(workMode: WorkMode, picking: { target: string } | n
   useEffect(() => {
     if (viewTool === 'pick' && (!viewMode || picking?.target !== DRAW_COLOUR)) setViewTool('move')
   }, [viewTool, viewMode, picking])
-  useEffect(() => setEditView(null), [workMode])
+  // However the tool or the mode changed (the menu's Edit nodes, a new image), the Hand and Zoom go with it.
+  useEffect(() => setEditView(null), [workMode, tool])
   const putViewDown = useCallback(() => setEditView(null), [])
   return {
-    viewMode,
     viewTool,
     editView,
     viewPicking: viewMode && viewTool === 'pick',

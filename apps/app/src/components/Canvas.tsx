@@ -101,15 +101,18 @@ export function Canvas(props: Props) {
 
   // ---- Zoom around a point (canvas/useZoomGestures) ----------------------------
   const sheetRef = useRef<HTMLDivElement>(null)
-  const live = useRef({ scale, fitScale, onZoom: props.onZoom, view: props.view ?? null })
-  live.current = { scale, fitScale, onZoom: props.onZoom, view: props.picking ? null : (props.view ?? null) }
+  const live = useRef({ scale, fitScale, onZoom: props.onZoom, view: props.view ?? null, viewTouch: !!props.viewTouch })
+  live.current = { scale, fitScale, onZoom: props.onZoom, view: props.picking ? null : (props.view ?? null), viewTouch: !!props.viewTouch }
+  /** The Hand or Zoom takes fingers too: none reaches the tool under it. */
+  const fingersView = !!live.current.view && live.current.viewTouch
   /** Whether a finger held still goes through as a press (not with Fill or the eyedropper, which act on a tap). */
   const holdPasses = useRef<() => boolean>(() => true)
-  holdPasses.current = () => !props.picking && tool !== 'fill'
+  holdPasses.current = () => !props.picking && tool !== 'fill' && !fingersView
   /** Whether a finger sliding from `at` drags something there (see the touch handling below) rather than panning. */
   const touchDrags = useRef<(at: EventTarget | null) => boolean>(() => false)
   touchDrags.current = (at) => {
     if (!(at instanceof Element)) return false
+    if (fingersView) return !!at.closest('[role="slider"]')
     if ((draws(tool) || tool === 'builder') && props.draw && !props.picking) return true
     if (props.picking || tool === 'fill') return false
     if (tool === 'gradient' || lassos(tool)) return true
@@ -328,7 +331,7 @@ export function Canvas(props: Props) {
               {aiming && <AimLayer picking={!!props.picking} width={width} height={height} unit={unit} toSvg={toSvg} onPick={props.onPick} onFill={props.onFill} />}
               {tool === 'builder' && !props.picking && props.onBuild && <BuilderLayer width={width} height={height} paths={paths} toSvg={toSvg} onBuild={props.onBuild} removes={props.buildRemoves} />}
               {draws(tool) && !props.picking && props.draw && (
-                <DrawLayer tool={tool} width={width} height={height} unit={unit} toSvg={toSvg} {...props.draw} />
+                <DrawLayer tool={tool} width={width} height={height} unit={unit} toSvg={toSvg} {...props.draw} paused={!!props.view} />
               )}
             </svg>
 

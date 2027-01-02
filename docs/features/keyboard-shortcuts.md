@@ -67,7 +67,7 @@ panel. The choice is kept in this browser.
 | C | Knife: drag a line through shapes to cut them in pieces (⇧ for 45°) |
 | Tab, arrows, Space | Pen, Shape, Text, Eraser and Knife without a pointer: Tab to the image, move the crosshair (⇧ for bigger steps), Space puts text or a node down (on the first node, it closes the path), or starts and then ends a shape, a stroke or a cut; Esc cancels |
 | H, Z | Hand: drag to move around; Zoom: click to zoom in, ⌥ click to zoom out. Your tool comes back when you press Esc or pick one |
-| I | Eyedropper: pick a color from the original image, for the selected shapes, or for what you draw next with nothing selected |
+| I | Eyedropper: pick a color from the original image, for what you draw next, and for the selected shapes if there are any (finish a Pen path first) |
 | Double-click a shape | Edit its nodes (from Select) |
 | Double-click the outline | Add a node there (Direct select) |
 | [ / ] | Direct select: step to the previous or next node (⇧ adds it to the selection) |
@@ -82,7 +82,7 @@ panel. The choice is kept in this browser.
 | Drag on empty canvas | Select the shapes it touches (nodes inside, with Direct select); with the lassos, a loop |
 | ⌘ drag | Select only the shapes wholly inside |
 | ⇧ drag, ⌥ drag | Add to / remove from the selection |
-| Esc | Put the eyedropper away; deselect nodes, then shapes; then go back to Select |
+| Esc | Put the Eyedropper, Hand or Zoom away; deselect nodes, then shapes; then go back to Select |
 | Right-click, Menu key, ⇧F10 | The selection's menu: Combine, Use top as mask, Release mask, Break apart, Tidy, Outline stroke, Join ends, Duplicate, Flip, Group, paint order, Delete. Pointing at (or arrowing to) a command shows its result first |
 
 ## Editing (Edit mode)
@@ -133,7 +133,7 @@ panel. The choice is kept in this browser.
 ## Coming from Illustrator
 
 Edit shapes uses Illustrator's default keys wherever the two have the same tool
-or command, so your hands don't have to relearn them. These are the exceptions:
+or command, so your hands don't have to relearn them. These are the main exceptions:
 
 | Illustrator | In Inlay |
 | --- | --- |
@@ -141,7 +141,9 @@ or command, so your hands don't have to relearn them. These are the exceptions:
 | E, Free Transform; R, Rotate; S, Scale | The box round a selection (V) does all three, so the keys do nothing |
 | ⌘R, rulers | ⇧R: ⌘R reloads the page |
 | ⌘D, Transform Again | Duplicate, a step down and to the right |
-| ⌘F and ⌘B, paste in front or at the back | ⌘F stays the browser's Find. Use ⇧⌘V, then ⌘[ and ⌘] |
+| ⌘F and ⌘B, paste in front or at the back | ⌘F stays the browser's Find. Use ⇧⌘V, which pastes in front, then ⇧⌘[ for the back |
+| ⇧H, Rotate View; ⇧V, Perspective Selection | Flip horizontal and vertical |
+| F, screen modes | Fix in image |
 | ⌘Y, Outline view | Ctrl + Y is Redo, as in other Windows apps |
 | E while dragging a marquee, only what's wholly inside | Hold ⌘ while dragging |
 

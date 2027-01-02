@@ -35,6 +35,6 @@ export function ModeRail(w: Workspace) {
       swatch={(slim) => <FillSwatch slim={slim} color={brush.color} label="Paint color" name="Color" hint="The color the Brush and Fill paint in: click to change it" onColor={(hex) => setBrush((b) => ({ ...b, color: hex }))} />}
     />
   )
-  // Look and Make have no tools of their own: Edit shapes opens the drawing's (H, Z and I still pick Move, Zoom and the Eyedropper).
+  // Look and Make have no tools of their own: Edit shapes opens the drawing's (H, Z and I still pick the Hand, Zoom and the Eyedropper).
   return workMode === 'edit' ? rail : workMode === 'clean' ? cleanRail : null
 }

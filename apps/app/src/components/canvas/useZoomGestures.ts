@@ -8,7 +8,7 @@ const TAP_PX = 10
 const HOLD_MS = 450
 
 /** What the canvas reads at the moment of an event: kept in refs, as several wheel events can arrive before React re-renders. */
-export type ZoomLive = { scale: number; fitScale: number; onZoom: (z: Zoom) => void; view: unknown }
+export type ZoomLive = { scale: number; fitScale: number; onZoom: (z: Zoom) => void; view: unknown; viewTouch: boolean }
 
 export function useZoomGestures(o: {
   matRef: RefObject<HTMLDivElement | null>
@@ -259,7 +259,10 @@ export function useZoomGestures(o: {
     let viewDrag: { id: number; x: number; y: number; left: number; top: number } | null = null
     const onViewDown = (e: PointerEvent) => {
       const view = live.current.view
-      if (!view || e.pointerType === 'touch' || e.button !== 0) return
+      if (!view || e.button !== 0) return
+      // A finger arrives here as a tap, handed on by the touch handling above (which pans and pinches itself).
+      const tap = e.pointerType === 'touch'
+      if (tap && !(replaying && live.current.viewTouch)) return
       // The Split handle still drags.
       if (e.target instanceof Element && e.target.closest('[role="slider"]')) return
       e.stopPropagation()
@@ -268,6 +271,7 @@ export function useZoomGestures(o: {
         const { fitScale } = live.current
         return zoomTo(effective(step(target.current, fitScale, e.altKey || e.shiftKey ? -1 : 1), fitScale), { x: e.clientX, y: e.clientY })
       }
+      if (tap) return
       viewDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: mat.scrollLeft, top: mat.scrollTop }
       mat.setPointerCapture(e.pointerId)
       mat.dataset.viewDrag = ''
@@ -282,6 +286,12 @@ export function useZoomGestures(o: {
       viewDrag = null
       delete mat.dataset.viewDrag
     }
+    // Two quick clicks are two zooms, not the double-click that opens a shape's nodes or adds one.
+    const onViewDouble = (e: MouseEvent) => {
+      if (!live.current.view || (e.target instanceof Element && e.target.closest('[role="slider"]'))) return
+      keep(e)
+    }
+    mat.addEventListener('dblclick', onViewDouble, true)
     mat.addEventListener('pointerdown', onViewDown, true)
     mat.addEventListener('pointermove', onViewMove)
     mat.addEventListener('pointerup', onViewUp)
@@ -304,6 +314,7 @@ export function useZoomGestures(o: {
       mat.removeEventListener('pointercancel', onTouchUp, true)
       mat.removeEventListener('contextmenu', onContextMenu)
       mat.removeEventListener('wheel', onWheel)
+      mat.removeEventListener('dblclick', onViewDouble, true)
       mat.removeEventListener('pointerdown', onViewDown, true)
       mat.removeEventListener('pointermove', onViewMove)
       mat.removeEventListener('pointerup', onViewUp)

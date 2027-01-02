@@ -54,5 +54,5 @@ export function nearestColor(hex: string, palette: string[]): string {
 export const OWN_COLORS = 'own-colours'
 /** The eyedropper's target for the Pen and Shape tools' color (#210). */
 export const DRAW_COLOUR = 'draw-colour'
-/** The eyedropper's target for the selected shapes' color (the I key in Edit shapes). */
+/** The eyedropper's target with the I key in Edit shapes: the draw color, and the selected shapes' if there are any. */
 export const SELECTION_COLOUR = 'selection-colour'

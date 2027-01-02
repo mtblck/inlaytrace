@@ -5,6 +5,7 @@
  * (components/Dock.tsx).
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { MOD } from '../lib/keys'
 
 const CHEVRON = (
   <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-ink-faint">
@@ -136,9 +137,12 @@ export function RulerMenu(p: {
                 {p.keys}
               </span>
             </button>
-            <button type="button" role="menuitemcheckbox" aria-checked={p.guidesShown} className={item} disabled={!p.on} title={p.on ? undefined : 'Guides show with the rulers'} onClick={() => p.onGuidesShown(!p.guidesShown)}>
+            <button type="button" role="menuitemcheckbox" aria-checked={p.guidesShown} aria-keyshortcuts="Meta+; Control+;" className={item} disabled={!p.on} title={p.on ? undefined : 'Guides show with the rulers'} onClick={() => p.onGuidesShown(!p.guidesShown)}>
               {tick(p.guidesShown)}
               <span className="flex-1">Show guides</span>
+              <span aria-hidden="true" className="font-mono text-[12px] text-ink-faint">
+                {MOD} ;
+              </span>
             </button>
             <button
               type="button"

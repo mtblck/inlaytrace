@@ -1,7 +1,7 @@
 /** Align and distribute the selection, and snapping for drags (#213): Edit's Select panel. */
 import type { AlignHow, DistributeHow } from '../lib/align'
 import type { SnapSettings } from '../lib/snap'
-import { MOD, TOUCH } from '../lib/keys'
+import { combo, MOD, TOUCH } from '../lib/keys'
 
 const mod = MOD === '⌘' ? '⌘' : 'Ctrl+'
 
@@ -46,7 +46,7 @@ export function SnapFields(p: { value: SnapSettings; onChange: (s: SnapSettings)
         <input type="checkbox" className="accent-[var(--c-accent)]" checked={p.value.nodes} onChange={(e) => p.onChange({ ...p.value, nodes: e.target.checked })} data-snap-nodes="" />
         To nodes
       </label>
-      <label className="flex items-center gap-1.5 text-[12.5px] text-ink-muted">
+      <label className="flex items-center gap-1.5 text-[12.5px] text-ink-muted" title={`Smart guides (${combo(MOD, 'U')})`}>
         <input type="checkbox" className="accent-[var(--c-accent)]" checked={p.value.shapes !== false} onChange={(e) => p.onChange({ ...p.value, shapes: e.target.checked })} data-snap-shapes="" />
         To edges and centers
       </label>

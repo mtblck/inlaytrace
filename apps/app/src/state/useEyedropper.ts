@@ -44,7 +44,7 @@ type Input = {
   settingsRef: { current: Settings }
   changeSettings: (next: Settings) => void
   setFillColour: (hex: string) => void
-  /** Gives the selected shapes the color (or, with none selected any more, what's drawn next). */
+  /** Gives the selected shapes the color, if there are any, as one undo step of its own. */
   colorSelection: (hex: string) => void
   editInks: ShapeEdits['editInks']
 }
@@ -57,7 +57,10 @@ export function useEyedropper({ session: { commit }, doc, inks, image, picking, 
     if (!v) return
     if (target === 'background') commit((e) => ({ ...e, background: v }))
     else if (target === DRAW_COLOUR) setFillColour(v)
-    else if (target === SELECTION_COLOUR) colorSelection(v)
+    else if (target === SELECTION_COLOUR) {
+      setFillColour(v)
+      colorSelection(v)
+    }
     else if (target === OWN_COLORS) {
       // The screen picker resolves later: build on the settings as they are then.
       const now = settingsRef.current

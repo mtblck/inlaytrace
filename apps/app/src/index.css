@@ -478,7 +478,7 @@
   --c-paper-sunk: #dae0dc;
 }
 
-/* A view tool in hand (Move, Zoom): its cursor over the whole canvas, whatever is under it; the Split handle keeps its own. */
+/* The Hand or Zoom in hand: its cursor over the whole canvas, whatever is under it; the Split handle keeps its own. */
 .mat[data-view='move'],
 .mat[data-view='move'] * {
   cursor: grab !important;
