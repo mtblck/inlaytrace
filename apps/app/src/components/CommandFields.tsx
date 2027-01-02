@@ -29,14 +29,14 @@ export const previewOn = (onPreview: Preview | undefined, c: Command) =>
  * Divide keeps every overlap as its own piece. Keyed to the selection, so an
  * error clears when it changes.
  */
-export function CombineFields(p: { shapes: number; onCombine: (op: BooleanOp) => Promise<string | null>; onPreview?: Preview }) {
+export function CombineFields(p: { shapes: number; maskable?: boolean; masked?: boolean; onCombine: (op: BooleanOp) => Promise<string | null>; onCommand?: (c: Command) => Promise<string | null>; onPreview?: Preview }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const run = async (op: BooleanOp) => {
+  const run = async (what: () => Promise<string | null> | undefined) => {
     if (busy) return
     p.onPreview?.(null)
     setBusy(true)
-    setError(await p.onCombine(op))
+    setError((await what()) ?? null)
     setBusy(false)
   }
   return (
@@ -51,11 +51,26 @@ export function CombineFields(p: { shapes: number; onCombine: (op: BooleanOp) =>
             ['divide', 'Divide', 'Split into pieces at every edge, each in the color on top'],
           ] as const
         ).map(([op, label, hint]) => (
-          <button key={op} className="btn h-7 px-1 text-[12px]" disabled={p.shapes < 2} aria-disabled={busy || undefined} onClick={() => void run(op)} title={hint} {...previewOn(p.onPreview, { kind: 'combine', op })}>
+          <button key={op} className="btn h-7 px-1 text-[12px]" disabled={p.shapes < 2} aria-disabled={busy || undefined} onClick={() => void run(() => p.onCombine(op))} title={hint} {...previewOn(p.onPreview, { kind: 'combine', op })}>
             {label}
           </button>
         ))}
       </div>
+      {(p.maskable || p.masked) && p.onCommand && (
+        // aria-disabled, not disabled: focus would move from the one pressed to the other, and show its result instead.
+        <div className="grid grid-cols-2 gap-1" role="group" aria-label="Clip mask">
+          {(
+            [
+              ['mask', 'Use top as mask', 'Show the other shapes only inside the top one, which stops being drawn itself', p.maskable],
+              ['unmask', 'Release mask', 'Show the shapes whole again, with the mask back as a shape', p.masked],
+            ] as const
+          ).map(([kind, label, hint, on]) => (
+            <button key={kind} className={`btn h-7 px-1 text-[12px] ${on ? '' : 'cursor-default opacity-45 hover:border-rule'}`} aria-disabled={busy || !on || undefined} onClick={() => on && void run(() => p.onCommand?.({ kind }))} title={hint} {...previewOn(on ? p.onPreview : undefined, { kind })}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {p.shapes < 2 ? <p className="field-hint">Select two or more shapes to combine them.</p> : p.onPreview && <p className="field-hint">Point at a button to see what it does first.</p>}
       {error && (
         <p role="alert" className="text-[12.5px] text-accent">

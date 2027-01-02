@@ -1,6 +1,7 @@
 /** Asks lib/exportsWorker.ts for an export file, with the same names and arguments as lib/exports.ts. */
 import type * as Exports from './exports'
-import { ExportError, type ExportedFile } from './exportSvg'
+import { ExportError, type Drawing, type ExportedFile } from './exportSvg'
+import { flatDrawing } from './flat'
 import { optimizeSvg } from './save'
 import { OFF_THREAD, type FromWorker, type Kind, type ToWorker } from './exportsShared'
 
@@ -49,14 +50,19 @@ function start(): Promise<Worker> {
 
 /** The export worker, started once it's asked for; rejects with NotLoaded when it can't start. */
 export async function offThread(): Promise<OffThread> {
-  const worker = await start()
+  await start()
   const ask =
     (kind: Kind) =>
-    (...args: unknown[]) =>
-      new Promise<ExportedFile>((resolve, reject) => {
+    async (...[drawing, ...options]: unknown[]) => {
+      // Cropped to its masks here, where paper.js is: lines stay lines in the files that draw them with no width.
+      const args = [await flatDrawing(drawing as Drawing, kind === 'dxfFile' || kind === 'cutFile'), ...options]
+      // Asked for again: it may have broken and been replaced meanwhile.
+      const worker = await start()
+      return new Promise<ExportedFile>((resolve, reject) => {
         const id = nextId++
         waiting.set(id, { resolve, reject })
         worker.postMessage({ id, kind, args } satisfies ToWorker)
       })
+    }
   return Object.fromEntries(OFF_THREAD.map((k) => [k, ask(k)])) as OffThread
 }

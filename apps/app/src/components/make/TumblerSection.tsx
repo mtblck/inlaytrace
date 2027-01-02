@@ -7,11 +7,13 @@ import { useDeferredValue, useId, useMemo } from 'react'
 import { artFit, inUnit, wrapProblem, wrapSvg, type WrapOptions, type WrapUnit } from '../../make/tumbler'
 import { Row } from '../Rows'
 import type { Doc } from '../../lib/doc'
+import { useFlatDoc } from '../../lib/flat'
 import type { Workspace } from '../../state/useWorkspace'
 
 const number = 'num w-20 rounded-md border border-rule bg-paper px-1.5 py-1 text-[13px]'
 
-export function TumblerSection({ doc, edits, jobs }: Workspace & { doc: Doc }) {
+export function TumblerSection({ doc: whole, edits, jobs }: Workspace & { doc: Doc }) {
+  const { flat: doc } = useFlatDoc(whole)
   const { wrap: o, setWrap } = jobs
   // The preview follows the fields a moment behind, so typing stays quick on a big drawing.
   const later = useDeferredValue(o)

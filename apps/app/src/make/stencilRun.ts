@@ -1,6 +1,7 @@
 /** The Stencil card's stencil from the drawing on screen, with paper.js loaded (the download's and the preview's): loads with either. */
 import { loadPaper } from '../lib/paper'
 import { drawableOf } from '../lib/exportSvg'
+import { flatDoc } from '../lib/flat'
 import type { Doc, InkEdits } from '../lib/doc'
 import { pxPerMm, type ExportSize } from '../lib/exportSize'
 import type { StencilOptions } from './options'
@@ -15,8 +16,9 @@ export async function stencilFor(doc: Doc, inks: InkEdits, size: ExportSize, o: 
   const key = [doc, inks, size.width, size.unit, o.cut, o.bridge, o.margin, tiled]
   if (kept && kept.key.every((v, i) => v === key[i])) return kept.shape
   const paper = await loadPaper()
+  const flat = await flatDoc(doc)
   const k = pxPerMm(doc.width, size)
-  const shape = stencilOf(paper, drawableOf({ doc, edits: { inks, background: null }, sticker: null }), { cut: o.cut, bridge: o.bridge * k, margin: o.margin * k, tiled })
+  const shape = stencilOf(paper, drawableOf({ doc: flat, edits: { inks, background: null }, sticker: null }), { cut: o.cut, bridge: o.bridge * k, margin: o.margin * k, tiled })
   kept = { key, shape }
   return shape
 }

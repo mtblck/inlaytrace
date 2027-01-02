@@ -1,8 +1,9 @@
 /** What's selected on the canvas: shapes, and with Direct select, nodes of the first one. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { visiblePaths, withGroups, type Doc, type Edits } from '../../lib/doc'
+import { withGroups, type Doc, type Edits, type ShownPath } from '../../lib/doc'
+import { boxOfShapes, clipChain, hiddenWith, withMasks, type Clip } from '../../lib/mask'
 import { parsePath, type NodeRef, type Pt } from '../../lib/pathdata'
-import { hasRef, nodesInRect, pathBounds, pathsInRect, union, type Box, type MarqueeHow } from '../../lib/transform'
+import { hasRef, nodesInRect, pathsInRect, type Box, type MarqueeHow } from '../../lib/transform'
 import type { SelectMode, Tool } from '../../components/Canvas'
 import { editsNodes } from '../../components/canvas/types'
 import { lassoNodes, pathsInLasso } from '../../lib/lasso'
@@ -13,8 +14,6 @@ function combineIds(cur: string[], ids: string[], how: SelectMode, on = false): 
   if (how === 'subtract' || (how === 'toggle' && on)) return cur.filter((x) => !ids.includes(x))
   return [...cur, ...ids.filter((x) => !cur.includes(x))]
 }
-
-export type ShownPath = ReturnType<typeof visiblePaths>[number]
 
 type Input = {
   doc: Doc | null
@@ -33,10 +32,13 @@ export function useSelection({ doc, shown, edits, tool, onEdit }: Input) {
   /** Why Delete kept some nodes (where shapes meet); cleared when you pick nodes again. */
   const [nodeNote, setNodeNote] = useState<string | null>(null)
   // Hidden shapes aren't drawn and locked ones can't be picked (#209); both still export.
-  const hiddenSet = useMemo(() => new Set(edits.hidden ?? []), [edits.hidden])
+  const hiddenSet = useMemo(() => hiddenWith(doc, edits.hidden ?? []), [doc, edits.hidden])
   const lockedSet = useMemo(() => new Set(edits.locked ?? []), [edits.locked])
   const drawn = useMemo(() => (hiddenSet.size ? shown.filter((p) => !hiddenSet.has(p.id)) : shown), [shown, hiddenSet])
-  const selectable = useMemo(() => (lockedSet.size ? drawn.filter((p) => !lockedSet.has(p.id)) : drawn), [drawn, lockedSet])
+  /** With the clip masks, which are picked and edited like any shape but never painted. */
+  const listed = useMemo(() => (doc ? withMasks(doc, shown) : shown), [doc, shown])
+  const onCanvas = useMemo(() => (hiddenSet.size ? listed.filter((p) => !hiddenSet.has(p.id)) : listed), [listed, hiddenSet])
+  const selectable = useMemo(() => (lockedSet.size ? onCanvas.filter((p) => !lockedSet.has(p.id)) : onCanvas), [onCanvas, lockedSet])
   const selectableIds = useMemo(() => new Set(selectable.map((p) => p.id)), [selectable])
   const selectableRef = useRef(selectableIds)
   selectableRef.current = selectableIds
@@ -55,7 +57,7 @@ export function useSelection({ doc, shown, edits, tool, onEdit }: Input) {
       if (kept[0] !== selectedIds[0]) setSelectedNodes([])
     }
   }, [selectableIds, selectedIds])
-  const editing = shown.find((p) => p.id === selectedIds[0]) ?? null
+  const editing = listed.find((p) => p.id === selectedIds[0]) ?? null
   const editingSubs = useMemo(() => (editing ? parsePath(editing.d) : null), [editing])
   useEffect(() => {
     if (!editingSubs) return
@@ -113,7 +115,7 @@ export function useSelection({ doc, shown, edits, tool, onEdit }: Input) {
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
   /** The selection as drawn (colours resolved), for Fill and stroke. */
   const selectedShown = useMemo(() => shown.filter((p) => selectedSet.has(p.id)), [shown, selectedSet])
-  const selectionBox = useMemo(() => union(selectedPaths.map((p) => pathBounds(p.d))), [selectedPaths])
+  const selectionBox = useMemo(() => (doc ? boxOfShapes(doc, selectedPaths) : null), [doc, selectedPaths])
 
   /** The shapes a marquee or a lasso holds, worked into the selection. */
   const pickShapes = (hits: string[], how: SelectMode) => {
@@ -127,7 +129,11 @@ export function useSelection({ doc, shown, edits, tool, onEdit }: Input) {
       if (editingSubs) selectNodes(nodesInRect(editingSubs, rect), how)
       return
     }
-    const inRect = pathsInRect(selectable, rect, pick)
+    // What a clip mask crops away isn't there to touch; a mask held whole brings its group.
+    const touched = new Map<Clip | undefined, boolean>([[undefined, true]])
+    const touches = (clip: Clip | undefined): boolean => touched.get(clip) ?? (touched.set(clip, clipChain(clip).every((c) => pathsInRect(c.masks, rect).length)), touched.get(clip)!)
+    const there = pick === 'contain' ? selectable : selectable.filter((p) => !p.mask && touches(p.clip))
+    const inRect = pathsInRect(there, rect, pick)
     const hits = (doc ? withGroups(doc, inRect) : inRect).filter((id) => selectableIds.has(id))
     pickShapes(hits, how)
   }
@@ -169,6 +175,8 @@ export function useSelection({ doc, shown, edits, tool, onEdit }: Input) {
     hiddenSet,
     lockedSet,
     drawn,
+    listed,
+    onCanvas,
     selectable,
     selectableIds,
     docRef,

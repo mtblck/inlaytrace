@@ -12,6 +12,7 @@ import { pxPerMm, type ExportSize } from '../lib/exportSize'
 import type { ThinFound } from '../make/thinParts'
 import { checkThin as check } from '../make/thinCheck'
 import { drawableOf } from '../lib/exportSvg'
+import { flatDoc } from '../lib/flat'
 
 export { THIN_CARDS } from '../make/thinCheck'
 
@@ -26,7 +27,7 @@ export function useThinParts(o: { doc: Doc | null; inks: InkEdits; size: ExportS
     let gone = false
     const t = setTimeout(async () => {
       try {
-        const found = await check(drawableOf({ doc, edits: { inks, background: null }, sticker: null }), mm * pxPerMm(doc.width, { width, height, unit }))
+        const found = await check(drawableOf({ doc: await flatDoc(doc, true), edits: { inks, background: null }, sticker: null }), mm * pxPerMm(doc.width, { width, height, unit }))
         if (!gone) setSpots({ for: [doc, inks, width, unit, mm], found })
       } catch {
         // Its code didn't load, or it failed: said in the panel, and the files still download.

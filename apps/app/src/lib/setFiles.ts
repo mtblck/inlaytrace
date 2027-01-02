@@ -11,6 +11,7 @@ import { parseTrace, type Trace } from './svg'
 import { loadSource } from './image'
 import { drawableOf, svgFile, type Drawing, type ExportedFile } from './exportSvg'
 import { pxPerMm } from './exportSize'
+import { flatDoc, flatDrawing } from './flat'
 import { checkThin, THIN_CARDS } from '../make/thinCheck'
 import { offThread } from './exportsClient'
 import { sideOf, stickerOptions, withoutBackground, type StickerSettings } from './sticker'
@@ -57,7 +58,7 @@ async function drawingOf(im: SetImage, o: SetOptions, client: () => TraceClient)
   // Each image's own sticker, as tuned on it; the one on screen for an image never opened.
   const own = im.edits?.sticker ?? o.sticker
   if (o.card === 'sticker' && own) {
-    const art = withoutBackground(visiblePaths(doc, inks), doc.width, doc.height)
+    const art = withoutBackground(visiblePaths(await flatDoc(doc), inks), doc.width, doc.height)
     const side = sideOf(art)
     if (side > 0) {
       const res = await client().sticker(doc.width, doc.height, art, { ...stickerOptions(own, side, doc.width, size), background: false })
@@ -96,7 +97,7 @@ async function fileOf(im: SetImage, o: SetOptions, client: () => TraceClient): P
       URL.revokeObjectURL(source.url)
     }
   }
-  const d = await drawingOf(im, o, client)
+  const d = await flatDrawing(await drawingOf(im, o, client), o.card === 'laser' || o.card === 'plotter')
   switch (o.card) {
     case 'cricut':
       return withThin(offThread().then((t) => t.layersZip(d)), d, o)

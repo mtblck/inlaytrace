@@ -2,6 +2,7 @@
 import { canMerge } from '../../engine/presets'
 import { normalizeHex } from '../../lib/svg'
 import { NO_INKS, recolorInk, removeInk, restoreInk } from '../../lib/doc'
+import { isMask } from '../../lib/mask'
 import { Inks } from '../Inks'
 import type { Workspace } from '../../state/useWorkspace'
 
@@ -37,7 +38,7 @@ export function ColorsSection(w: Workspace) {
       onMerge={mergeInk}
       onUnmerge={unmergeInk}
       // Keyed by the traced color, so a recolored ink still finds its shapes; hidden and locked ones are left out.
-      onSelectInk={(hex, how) => selectIds(doc.paths.filter((p) => p.fill === hex).map((p) => p.id), how)}
+      onSelectInk={(hex, how) => selectIds(doc.paths.filter((p) => p.fill === hex && !isMask(p)).map((p) => p.id), how)}
     />
   )
 }

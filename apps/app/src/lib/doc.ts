@@ -17,6 +17,8 @@
 import { checkGradient, gradientMarkup, moveGradient, normalizeHex, type Gradient, type Trace } from './svg'
 import { alongGroup, alongMarkup, clipId } from './alongMarkup'
 import { svgIdOf } from './svgIds'
+import { clipChain, clipMarkup, clipsOf, isMask, maskId, pruneMasks, type Clip } from './mask'
+import { ancestry, cleanName, GROUP, newGroupId } from './groups'
 import { mapPoints, parsePath, serializePath, type Pt } from './pathdata'
 import { NO_INKS, type Edits, type InkEdits } from './edits'
 import { checkLine, lineAttrs, type LineStyle } from './lineStyle'
@@ -31,9 +33,9 @@ import { withoutBackground, type StickerShapes } from './sticker'
  * select together, sit next to each other in paint order, and export as a <g>.
  * `opacity` (0–1, missing means 1) is the whole shape's (#209).
  */
-export type DocPath = { id: string; d: string; fill: string; stroke?: number; line?: LineStyle; group?: string; gradient?: Gradient; opacity?: number; name?: string; text?: import('./textShape').TextInfo }
-/** A path as drawn, its colour resolved. */
-export type ShownPath = DocPath
+export type DocPath = { id: string; d: string; fill: string; stroke?: number; line?: LineStyle; group?: string; gradient?: Gradient; opacity?: number; name?: string; text?: import('./textShape').TextInfo; /** The group this shape is the clip mask of (mask.ts). */ mask?: string }
+/** A path as drawn: its colour resolved, and what crops it. */
+export type ShownPath = Omit<DocPath, 'mask'> & { clip?: Clip; /** A clip mask: selected and edited, never painted. */ mask?: true }
 /**
  * What is known of a group beyond its members: its name, the group it is
  * inside (`parent`), and whether it is a layer. A path's `group` is the
@@ -46,6 +48,7 @@ export type GroupInfo = { name?: string; parent?: string; layer?: true }
 export type Doc = { width: number; height: number; paths: DocPath[]; groups?: Record<string, GroupInfo> }
 /** `shaded`: every shape in it has a gradient, so its colour is an average, not one the tracer can merge. */
 export type Ink = { hex: string; count: number; shaded?: boolean }
+export * from './groups'
 export { NO_EDITS, NO_INKS, type Edits, type InkEdits } from './edits'
 
 const PATH_DATA = /^[\d\s,.eE+\-MmLlHhVvCcSsQqTtAaZz]*$/
@@ -94,7 +97,8 @@ export function docFromTrace(trace: Trace): Doc {
     const name = cleanName(info.name)
     groups[idOf(g)] = { ...(name ? { name } : {}), ...(info.parent && trace.groups![info.parent] ? { parent: idOf(info.parent) } : {}), ...(info.layer ? { layer: true as const } : {}) }
   }
-  return {
+  // A mask whose shapes were left out (off the artboard) goes with them.
+  return pruneMasks({
     width: trace.width,
     height: trace.height,
     paths: trace.paths.map((p) => {
@@ -106,30 +110,23 @@ export function docFromTrace(trace: Trace): Doc {
         fill: p.fill,
         ...(p.stroke ? { stroke: p.stroke, ...(p.line ? { line: p.line } : {}) } : {}),
         ...(p.gradient ? { gradient: p.transform ? moveGradient(p.gradient, parseTransform(p.transform)) : p.gradient } : {}),
-        ...(p.group && trace.groups?.[p.group] ? { group: idOf(p.group) } : {}),
+        ...(p.group && trace.groups?.[p.group] ? { group: idOf(p.group), ...(p.mask === p.group ? { mask: idOf(p.group) } : {}) } : {}),
         ...(name ? { name } : {}),
       }
     }),
     ...(Object.keys(groups).length ? { groups } : {}),
-  }
-}
-
-/** A name as kept: one line of at most 80 characters, or nothing. It is only ever shown as text and written escaped. */
-export function cleanName(name: unknown): string | undefined {
-  if (typeof name !== 'string') return undefined
-  // eslint-disable-next-line no-control-regex
-  const s = name.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).trim()
-  return s || undefined
+  })
 }
 
 /** The document an edit should start from: the detached copy, or the trace. */
 export const docOf = (edits: Edits, traced: Doc) => edits.doc ?? traced
 
 /** Distinct fills, most-used first. Keyed by the traced colour, not the shown one. */
-export function inksOf(doc: { paths: { fill: string; gradient?: Gradient }[] }): Ink[] {
+export function inksOf(doc: { paths: { fill: string; gradient?: Gradient; group?: string; mask?: string }[] }): Ink[] {
   const counts = new Map<string, number>()
   const flat = new Set<string>()
   for (const p of doc.paths) {
+    if (isMask(p)) continue
     counts.set(p.fill, (counts.get(p.fill) ?? 0) + 1)
     if (!p.gradient) flat.add(p.fill)
   }
@@ -147,14 +144,16 @@ export function shownFill(inks: InkEdits, fill: string): string | null {
 /** Paths as drawn: removed inks dropped, recolours applied, anything malformed skipped. */
 export function visiblePaths(doc: Doc, inks: InkEdits, only?: string) {
   const out: ShownPath[] = []
+  const clipOf = clipsOf(doc)
   for (const p of doc.paths) {
-    if (only && p.fill !== only) continue
+    if ((only && p.fill !== only) || isMask(p)) continue
     const fill = shownFill(inks, p.fill)
     // Edited `d` is ours, but it is still checked: this string becomes markup.
     if (!fill || !isSafe(p)) continue
     // A recoloured ink is drawn flat in its new colour, gradient or not.
     const gradient = p.gradient && !validStroke(p.stroke) && !inks.recolor[p.fill] ? safeGradient(p.gradient) : null
     const line = checkLine(p.line)
+    const clip = clipOf?.(p.group)
     out.push({
       id: p.id,
       d: p.d,
@@ -164,11 +163,11 @@ export function visiblePaths(doc: Doc, inks: InkEdits, only?: string) {
       ...(gradient ? { gradient } : {}),
       ...(validOpacity(p.opacity) ? { opacity: p.opacity } : {}),
       ...(cleanName(p.name) ? { name: cleanName(p.name) } : {}),
+      ...(clip ? { clip } : {}),
     })
   }
   return out
 }
-
 
 /**
  * The SVG to export. Nothing is drawn behind the paths unless a background is
@@ -202,7 +201,7 @@ export const CUT_COLOR = '#ec008c'
 function svgOf(paths: ShownPath[], view: { x: number; y: number; w: number; h: number }, background: string | null, drawing: { w: number; h: number }, sticker: StickerShapes | null, groups?: Record<string, GroupInfo>): string {
   const { w, h } = view
   const bg = background ? normalizeHex(background) : null
-  const defs = paths.flatMap((p) => (!p.gradient || p.stroke ? [] : p.gradient.type === 'along' ? alongMarkup(p.id, p.d, p.gradient)?.defs ?? [] : [gradientMarkup(p.gradient, gradientId(p.id))]))
+  const defs = paths.flatMap((p) => (!p.gradient || p.stroke ? [] : p.gradient.type === 'along' ? alongMarkup(p.id, p.d, p.gradient)?.defs ?? [] : [gradientMarkup(p.gradient, gradientId(p.id))])).concat(clipMarkup(paths))
   const body = [
     ...(defs.length ? ['<defs>', ...defs, '</defs>'] : []),
     // First, so they sit behind every shape: the sticker's backing, then the background.
@@ -247,7 +246,8 @@ function grouped(paths: ShownPath[], groups?: Record<string, GroupInfo>) {
     open[open.length - 1].kids.push(p)
   }
   // Ids already spoken for: ours for gradients and the sticker, and every unnamed group's own.
-  const used = new Set(['sticker-backing', 'cut-line', 'CutContour', ...paths.flatMap((p) => [gradientId(p.id), clipId(p.id)])])
+  const used = new Set(['sticker-backing', 'cut-line', 'CutContour', ...paths.flatMap((p) => [gradientId(p.id), clipId(p.id), ...clipChain(p.clip).map((c) => maskId(c.group))])])
+  const clipped = new Set(paths.flatMap((p) => clipChain(p.clip).map((c) => c.group)))
   const unnamed = (n: Node | ShownPath) => ('kids' in n ? !cleanName(groups?.[n.g]?.name) : true)
   const reserve = (n: Node) => n.kids.forEach((k) => 'kids' in k && (unnamed(k) && used.add(k.g), reserve(k)))
   reserve(root)
@@ -262,8 +262,8 @@ function grouped(paths: ShownPath[], groups?: Record<string, GroupInfo>) {
     if (!('kids' in n)) return [pad + withAttrs(pathMarkup(n), named(cleanName(n.name)))]
     const name = cleanName(groups?.[n.g]?.name)
     // A group left with one member (the rest deleted) is just that member, unless it has a name to keep.
-    if (!name && n.kids.length < 2) return n.kids.flatMap((k) => emit(k, pad))
-    const open = `${pad}<g${named(name, n.g)}>`
+    if (!name && n.kids.length < 2 && !clipped.has(n.g)) return n.kids.flatMap((k) => emit(k, pad))
+    const open = `${pad}<g${named(name, n.g)}${clipped.has(n.g) ? ` clip-path="url(#${maskId(n.g)})"` : ''}>`
     // A named group's only shape gets an id of its own (one no program reads as a name): the export's
     // optimizer folds a group into a lone child that has none, and the name would land on the shape.
     const only = n.kids.length === 1 && !('kids' in n.kids[0]) && !cleanName(n.kids[0].name) ? n.kids[0] : null
@@ -282,7 +282,6 @@ export { nameOfSvgId, svgIdOf } from './svgIds'
 
 const escapeAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-const GROUP = /^g\d+$/
 const validStroke = (s: unknown): s is number => typeof s === 'number' && Number.isFinite(s) && s > 0
 /** An opacity worth writing: 0 up to (not including) 1. */
 export const validOpacity = (o: unknown): o is number => typeof o === 'number' && Number.isFinite(o) && o >= 0 && o < 1
@@ -306,26 +305,6 @@ export const strokeCount = (doc: Doc) => doc.paths.reduce((n, p) => n + (p.strok
  * Logo or Illustration doesn't make one: those tools pass over lines anyway.
  */
 export const isLineTrace = (doc: Doc) => strokeCount(doc) * 2 > doc.paths.length
-
-/**
- * One SVG per remaining ink, each in the ink's (possibly recoloured) colour,
- * plus the background as layer 00 when there is one.
- */
-export function layerFiles(doc: Doc, inks: InkEdits, baseName: string, background: string | null = null) {
-  const bg = background ? normalizeHex(background) : null
-  const files = inksOf(doc)
-    .filter((ink) => !inks.removed.includes(ink.hex))
-    .map((ink, i) => {
-      const shown = shownFill(inks, ink.hex)!
-      return {
-        name: `${baseName}-${String(i + 1).padStart(2, '0')}-${shown.slice(1)}.svg`,
-        svg: buildSvg(doc, inks, ink.hex),
-      }
-    })
-  if (!bg) return files
-  // The background alone: an only-filter no path matches, so just the rect.
-  return [{ name: `${baseName}-00-background-${bg.slice(1)}.svg`, svg: buildSvg(doc, inks, '#background', bg) }, ...files]
-}
 
 // ---- Ink edits ------------------------------------------------------------
 
@@ -363,10 +342,7 @@ export const restoreInk = (inks: InkEdits, hex: string): InkEdits => {
 
 // ---- Geometry edits ---------------------------------------------------------
 
-export const replacePath = (doc: Doc, id: string, d: string): Doc => ({
-  ...doc,
-  paths: doc.paths.map((p) => (p.id === id ? { ...p, d } : p)),
-})
+export const replacePath = (doc: Doc, id: string, d: string): Doc => ({ ...doc, paths: doc.paths.map((p) => (p.id === id ? { ...p, d } : p)) })
 
 export const deletePath = (doc: Doc, id: string): Doc => ({ ...doc, paths: doc.paths.filter((p) => p.id !== id) })
 
@@ -421,204 +397,3 @@ export const multiply = ([a, b, c, d, e, f]: Matrix, [A, B, C, D, E, F]: Matrix)
   a * E + c * F + e,
   b * E + d * F + f,
 ]
-
-// ---- Groups and paint order -------------------------------------------------
-
-let nextGroup = 1
-export const newGroupId = () => `g${nextGroup++}`
-/** After restoring a document, new group ids must not reuse its ones. */
-export function reserveGroups(doc: Doc | null) {
-  for (const g of [...(doc?.paths ?? []).map((p) => p.group), ...Object.keys(doc?.groups ?? {})]) {
-    const n = Number(g?.slice(1))
-    if (g && Number.isFinite(n) && n >= nextGroup) nextGroup = n + 1
-  }
-}
-
-/**
- * How the groups nest. `chain`: a group's ancestors and itself, outermost
- * first. `layer`: the innermost layer it is in (or is). `unit`: the outermost
- * group under those layers, the one a click on a member selects.
- */
-export function ancestry(doc: { groups?: Record<string, GroupInfo> }) {
-  const chains = new Map<string, string[]>()
-  const chain = (g: string | undefined): string[] => {
-    if (!g || !GROUP.test(g)) return []
-    let c = chains.get(g)
-    if (!c) {
-      c = [g]
-      const seen = new Set(c)
-      for (let up = doc.groups?.[g]?.parent; up && GROUP.test(up) && !seen.has(up); up = doc.groups?.[up]?.parent) {
-        c.unshift(up)
-        seen.add(up)
-      }
-      chains.set(g, c)
-    }
-    return c
-  }
-  const layers = (g: string | undefined) => {
-    const c = chain(g)
-    let n = 0
-    while (n < c.length && doc.groups?.[c[n]]?.layer) n++
-    return n
-  }
-  return {
-    chain,
-    layer: (g: string | undefined): string | undefined => chain(g)[layers(g) - 1],
-    unit: (g: string | undefined): string | undefined => chain(g)[layers(g)],
-    isLayer: (g: string) => layers(g) === chain(g).length,
-  }
-}
-
-/** Every path in a group, or in a group inside it. */
-export function groupMembers(doc: Doc, group: string): string[] {
-  const tree = ancestry(doc)
-  return doc.paths.filter((p) => tree.chain(p.group).includes(group)).map((p) => p.id)
-}
-
-/** The ids, plus every other member of the unit (the outermost group under its layers) any of them is in. */
-export function withGroups(doc: Doc, ids: string[]): string[] {
-  const tree = ancestry(doc)
-  const picked = new Set(ids)
-  const units = new Set(doc.paths.filter((p) => p.group && picked.has(p.id)).map((p) => tree.unit(p.group)))
-  units.delete(undefined)
-  if (!units.size) return ids
-  const out = [...ids]
-  for (const p of doc.paths) if (p.group && units.has(tree.unit(p.group)) && !picked.has(p.id)) out.push(p.id)
-  return out
-}
-
-/**
- * Group the paths (and the groups they're in) as one group: the groups stay
- * as groups inside it. Members move together to where the topmost of them was
- * painted, in their own order, so grouping only changes the picture where a
- * member was between two others. The new group sits in that topmost member's layer.
- */
-export function groupPaths(doc: Doc, ids: string[]): Doc {
-  const all = new Set(withGroups(doc, ids))
-  if (all.size < 2) return doc
-  const tree = ancestry(doc)
-  const members = doc.paths.filter((p) => all.has(p.id))
-  // Already one group and nothing else: nothing to do.
-  const units = new Set(members.map((p) => tree.unit(p.group) ?? p.id))
-  if (units.size < 2) return doc
-  const group = newGroupId()
-  const top = doc.paths.reduce((last, p, i) => (all.has(p.id) ? i : last), -1)
-  const layer = tree.layer(doc.paths[top].group)
-  const groups: Record<string, GroupInfo> = { ...doc.groups, [group]: layer ? { parent: layer } : {} }
-  for (const p of members) {
-    const unit = tree.unit(p.group)
-    if (unit) groups[unit] = { ...groups[unit], parent: group }
-  }
-  const moved = members.map((p) => (tree.unit(p.group) ? p : { ...p, group }))
-  const before = doc.paths.slice(0, top + 1).filter((p) => !all.has(p.id))
-  const after = doc.paths.slice(top + 1)
-  return { ...doc, paths: [...before, ...moved, ...after], groups }
-}
-
-/** Take a group apart: its shapes and the groups inside it move up into whatever it was in. */
-export function dissolveGroup(doc: Doc, group: string): Doc {
-  const parent = doc.groups?.[group]?.parent
-  const groups: Record<string, GroupInfo> = {}
-  for (const [g, info] of Object.entries(doc.groups ?? {})) {
-    if (g === group) continue
-    if (info.parent !== group) groups[g] = info
-    else {
-      const { parent: _, ...rest } = info
-      groups[g] = parent ? { ...rest, parent } : rest
-    }
-  }
-  return {
-    ...doc,
-    paths: doc.paths.map((p) => {
-      if (p.group !== group) return p
-      const { group: _, ...rest } = p
-      return parent ? { ...rest, group: parent } : rest
-    }),
-    groups,
-  }
-}
-
-/** Ungroup every group the paths are in: one level, so the groups inside come out whole. */
-export function ungroupPaths(doc: Doc, ids: string[]): Doc {
-  const tree = ancestry(doc)
-  const units = new Set(doc.paths.filter((p) => p.group && ids.includes(p.id)).map((p) => tree.unit(p.group)))
-  units.delete(undefined)
-  let out = doc
-  for (const g of units) out = dissolveGroup(out, g!)
-  return out
-}
-
-/** Name a shape or a group; an empty name takes it away. */
-export function renamePath(doc: Doc, id: string, name: string): Doc {
-  const clean = cleanName(name)
-  return {
-    ...doc,
-    paths: doc.paths.map((p) => {
-      if (p.id !== id) return p
-      const { name: _, ...rest } = p
-      return clean ? { ...rest, name: clean } : rest
-    }),
-  }
-}
-export function renameGroup(doc: Doc, group: string, name: string): Doc {
-  if (!GROUP.test(group)) return doc
-  const clean = cleanName(name)
-  const { name: _, ...rest } = doc.groups?.[group] ?? {}
-  return { ...doc, groups: { ...doc.groups, [group]: clean ? { ...rest, name: clean } : rest } }
-}
-
-/** Saved groups with anything malformed dropped, and only those some path is still in. */
-export function checkGroups(x: unknown, paths: { group?: string }[]): Record<string, GroupInfo> | undefined {
-  if (!x || typeof x !== 'object') return undefined
-  const raw = x as Record<string, unknown>
-  const all: Record<string, GroupInfo> = {}
-  for (const [g, v] of Object.entries(raw)) {
-    if (!GROUP.test(g) || !v || typeof v !== 'object') continue
-    const info = v as Record<string, unknown>
-    const name = cleanName(info.name)
-    all[g] = { ...(name ? { name } : {}), ...(typeof info.parent === 'string' && GROUP.test(info.parent) && info.parent !== g ? { parent: info.parent } : {}), ...(info.layer === true ? { layer: true as const } : {}) }
-  }
-  const tree = ancestry({ groups: all })
-  const live = new Set(paths.flatMap((p) => tree.chain(p.group)))
-  const out = Object.fromEntries(Object.entries(all).filter(([g]) => live.has(g)))
-  return Object.keys(out).length ? out : undefined
-}
-
-export type Arrange = 'forward' | 'backward' | 'front' | 'back'
-
-/**
- * Change the paint order of the paths (whole groups, since a group's members
- * stay together). Forward and backward move each past one neighbour (a path,
- * or a whole group); front and back move them to the top or bottom, keeping
- * their order among themselves.
- */
-export function arrange(doc: Doc, ids: string[], how: Arrange): Doc {
-  const picked = new Set(withGroups(doc, ids))
-  if (!picked.size) return doc
-  // Units: a group's run of paths (the groups inside it too), or a single path.
-  const tree = ancestry(doc)
-  const units: DocPath[][] = []
-  for (const p of doc.paths) {
-    const last = units[units.length - 1]
-    const unit = tree.unit(p.group)
-    if (unit && last && tree.unit(last[0].group) === unit) last.push(p)
-    else units.push([p])
-  }
-  const sel = (u: DocPath[]) => picked.has(u[0].id)
-  let out: DocPath[][]
-  if (how === 'front' || how === 'back') {
-    const mine = units.filter(sel)
-    const rest = units.filter((u) => !sel(u))
-    out = how === 'front' ? [...rest, ...mine] : [...mine, ...rest]
-  } else {
-    out = [...units]
-    // Walk against the direction of travel so a run of selected units moves as one.
-    const order = how === 'forward' ? [...out.keys()].reverse() : [...out.keys()]
-    for (const i of order) {
-      const j = how === 'forward' ? i + 1 : i - 1
-      if (j < 0 || j >= out.length || !sel(out[i]) || sel(out[j])) continue
-      ;[out[i], out[j]] = [out[j], out[i]]
-    }
-  }
-  return { ...doc, paths: out.flat() }
-}

@@ -1,5 +1,5 @@
 /**
- * The right-click menu on the selection: Combine, Break apart, Tidy, Outline stroke, Join ends, Duplicate,
+ * The right-click menu on the selection: Combine, the clip mask, Break apart, Tidy, Outline stroke, Join ends, Duplicate,
  * Flip, Group, paint order, Edit nodes and Delete, where the panel has them too. Hovering or
  * focusing a command draws its result on the canvas first (state/editing/useCommands).
  *
@@ -24,6 +24,9 @@ export type SelectionMenuProps = {
   /** The selected shapes. */
   paths: DocPath[]
   breakable: boolean
+  /** Two things or more are selected, so the top one can crop the rest; something selected has a mask. */
+  maskable?: boolean
+  masked?: boolean
   grouped: boolean
   onClose: () => void
   onPreview: (c: Command | null) => void
@@ -38,7 +41,7 @@ export type SelectionMenuProps = {
 }
 
 /** The menu's items for this selection, in groups. */
-export function menuItems(p: Pick<SelectionMenuProps, 'paths' | 'breakable' | 'grouped' | 'onGroup' | 'onUngroup' | 'onEditNodes' | 'onDeleteNodes' | 'nodes'>): Item[][] {
+export function menuItems(p: Pick<SelectionMenuProps, 'paths' | 'breakable' | 'maskable' | 'masked' | 'grouped' | 'onGroup' | 'onUngroup' | 'onEditNodes' | 'onDeleteNodes' | 'nodes'>): Item[][] {
   const filled = p.paths.filter((x) => !x.stroke)
   const combine: Item[] =
     filled.length >= 2 && filled.length === p.paths.length
@@ -72,12 +75,16 @@ export function menuItems(p: Pick<SelectionMenuProps, 'paths' | 'breakable' | 'g
     { label: 'Send to back', command: { kind: 'arrange', how: 'back' } },
     ...(p.paths.length === 1 ? [{ label: 'Edit nodes', run: () => p.onEditNodes(p.paths[0].id) }] : []),
   ]
+  const mask: Item[] = [
+    ...(p.maskable ? [{ label: 'Use top as mask', hint: 'Show the other shapes only inside the top one', command: { kind: 'mask' } } as Item] : []),
+    ...(p.masked ? [{ label: 'Release mask', hint: 'Show the shapes whole again, with the mask back as a shape', command: { kind: 'unmask' } } as Item] : []),
+  ]
   const remove: Item[] = [
     p.onDeleteNodes
       ? { label: 'Delete nodes', hint: 'Remove the selected nodes and refit the curve', run: p.onDeleteNodes, danger: true }
       : { label: p.paths.length > 1 ? `Delete ${p.paths.length} shapes` : 'Delete', command: { kind: 'delete' }, danger: true },
   ]
-  return [combine, shape, copy, order, remove].filter((g) => g.length)
+  return [combine, mask, shape, copy, order, remove].filter((g) => g.length)
 }
 
 export function SelectionMenu(p: SelectionMenuProps) {
@@ -85,7 +92,7 @@ export function SelectionMenu(p: SelectionMenuProps) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [place, setPlace] = useState(p.at)
-  const groups = useMemo(() => menuItems(p), [p.paths, p.breakable, p.grouped, !!p.onDeleteNodes, p.nodes]) // eslint-disable-line react-hooks/exhaustive-deps -- the handlers are fresh each render
+  const groups = useMemo(() => menuItems(p), [p.paths, p.breakable, p.maskable, p.masked, p.grouped, !!p.onDeleteNodes, p.nodes]) // eslint-disable-line react-hooks/exhaustive-deps -- the handlers are fresh each render
   // Focus previews only once the keyboard is in use: opened by a right-click, the drawing changes only on hover.
   const keyed = useRef(!!p.at.keys)
   const flat = groups.flat()

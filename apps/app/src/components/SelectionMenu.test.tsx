@@ -17,6 +17,15 @@ describe('menuItems', () => {
     expect(labels([square('a', 0), square('b', 20)])[0]).toEqual(['Unite', 'Subtract', 'Intersect', 'Divide'])
     expect(labels([square('a', 0), square('b', 20, { stroke: 2 })]).flat()).not.toContain('Unite')
   })
+
+  it('offers the clip mask for two things or more, and its release', () => {
+    const two = [square('a', 0), square('b', 20)]
+    const masks = (extra: object) => labels(two, extra).flat().filter((l) => l.includes('mask'))
+    expect(masks({})).toEqual([])
+    expect(masks({ maskable: true })).toEqual(['Use top as mask'])
+    expect(masks({ masked: true })).toEqual(['Release mask'])
+  })
+
   it('names what one shape would tidy into, and offers Edit nodes', () => {
     const flat = labels([square('a', 0)]).flat()
     expect(flat).toContain('Tidy into a rectangle')

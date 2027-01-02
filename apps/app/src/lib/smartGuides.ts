@@ -5,9 +5,10 @@
  * guides. Edges meet edges and centers meet centers; a ruler guide takes either. The lines that hold are drawn while the drag lasts.
  */
 import { ancestry, type GroupInfo } from './doc'
+import { boxOfShapes } from './mask'
 import type { Pt, Subpath } from './pathdata'
 import type { Guide } from './rulers'
-import { gap, pathBounds, union, type Box } from './transform'
+import { gap, type Box } from './transform'
 
 /** A detailed trace has an edge every few pixels, and would catch a drag everywhere: only this many shapes, the nearest, count. */
 const NEAREST = 12
@@ -47,18 +48,18 @@ export function partsOf(b: Box): Parts {
  * of them, as a click selects it. Beside one picked out of a group stand the
  * shapes, and the groups inside, that it shares the group with.
  */
-export function stillBoxes(doc: { paths: { id: string; d: string; group?: string }[]; groups?: Record<string, GroupInfo> }, selected: Set<string>): Box[] {
+export function stillBoxes(doc: { paths: { id: string; d: string; group?: string; mask?: true }[]; groups?: Record<string, GroupInfo> }, selected: Set<string>): Box[] {
   const tree = ancestry(doc)
   const open = new Set(doc.paths.filter((p) => selected.has(p.id)).flatMap((p) => tree.chain(p.group)))
-  const items = new Map<string, (Box | null)[]>()
+  const items = new Map<string, typeof doc.paths>()
   for (const p of doc.paths) {
     if (selected.has(p.id)) continue
     const key = tree.chain(p.group).find((g) => !tree.isLayer(g) && !open.has(g)) ?? p.id
     const item = items.get(key)
-    if (item) item.push(pathBounds(p.d))
-    else items.set(key, [pathBounds(p.d)])
+    if (item) item.push(p)
+    else items.set(key, [p])
   }
-  return [...items.values()].map(union).filter((b) => b !== null)
+  return [...items.values()].map((m) => boxOfShapes(doc, m)).filter((b) => b !== null)
 }
 
 /** A node's neighbors along its outline, for coming level with them; not any that move with it. */

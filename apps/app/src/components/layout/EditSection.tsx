@@ -12,6 +12,7 @@ import { ColorsSection } from './ColorsSection'
 import type { Workspace } from '../../state/useWorkspace'
 import { DRAW_COLOUR } from '../../lib/colors'
 import { shapePath } from '../../lib/draw'
+import { canMask, maskedGroups } from '../../lib/mask'
 import { textOf } from '../../lib/textShape'
 import { TextFields, TextToolFields } from '../TextFields'
 
@@ -21,7 +22,7 @@ export function EditSection(w: Workspace) {
     detached,
     cleanable,
     doc,
-    shown,
+    listed,
     strokes,
     moveAxis,
     fixInImage,
@@ -137,7 +138,7 @@ export function EditSection(w: Workspace) {
           cut={{ eraserWidth, onEraserWidth: setEraserWidth, error: cutError, note: cutNote, selected: selectedIds.length, busy: cutting }}
           lineFields={editsNodes(tool) && selectedPaths.find((q) => q.id === selectedIds[0])?.stroke ? <LineFields key={selectedIds[0]} nodes={selectedNodes} onCommand={doCommand} onPreview={previewCommand} /> : undefined}
           detached={detached}
-          selection={selectedPaths.length ? { key: selectedIds.join(' '), shapes: selectedPaths.length, nodes: editingSubs ? nodeCount(editingSubs) : 0, selectedNodes: editsNodes(tool) ? selectedNodes.length : 0, box: selectionBox } : null}
+          selection={selectedPaths.length ? { key: selectedIds.join(' '), shapes: selectedPaths.length, nodes: editingSubs ? nodeCount(editingSubs) : 0, selectedNodes: editsNodes(tool) ? selectedNodes.length : 0, box: selectionBox, maskable: canMask(doc, selectedIds), masked: !!doc && maskedGroups(doc, selectedSet).length > 0 } : null}
           onDeleteSelection={deleteSelection}
           onGroup={groupSelection}
           onUngroup={ungroupSelection}
@@ -179,7 +180,7 @@ export function EditSection(w: Workspace) {
       {doc && picksShapes(tool) && selectedShown.length > 0 && <StyleFields key={selectedIds.join(' ')} paths={selectedShown} defaultStroke={Math.max(1, Math.round(Math.max(doc.width, doc.height) / 200))} onStyle={styleSelection} onCommand={doCommand} onPreview={previewCommand} />}
       {doc && workMode === 'edit' && (
         <ShapesList
-          paths={shown}
+          paths={listed}
           hidden={hiddenSet}
           locked={lockedSet}
           selected={selectedSet}

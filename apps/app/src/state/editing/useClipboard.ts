@@ -13,9 +13,10 @@
 import { useEffect, useRef } from 'react'
 import { buildSvgOf, docFromTrace, type Doc, type InkEdits } from '../../lib/doc'
 import type { Clip } from '../../lib/clipboard'
+import { boxOfShapes, hasMask, loneMasks } from '../../lib/mask'
 import { isTextField } from '../../lib/keys'
 import { isSvgText } from '../../lib/svgText'
-import { pathBounds, translate, union } from '../../lib/transform'
+import { translate } from '../../lib/transform'
 import type { Selection } from './useSelection'
 import type { ShapeEdits } from './useShapeEdits'
 
@@ -59,9 +60,13 @@ export function useClipboard(input: Input) {
       // With nodes selected, Delete takes the nodes: a cut taking the whole shape instead would be a surprise.
       if (e.type === 'cut' && selection.selectedNodes.length) return
       const ids = new Set(selectedIds)
-      const box = union(doc.paths.filter((p) => ids.has(p.id)).map((p) => pathBounds(p.d)))
-      if (!box) return
-      const text = buildSvgOf(doc, inks, ids, box).trim()
+      const copied = loneMasks(doc, ids)
+      const shows = boxOfShapes(copied, copied.paths.filter((p) => ids.has(p.id)))
+      if (!shows) return
+      // A pixel round a masked group: a clip as big as its whole page reads as no clip (svgClip.ts).
+      const edge = hasMask(copied) ? 1 : 0
+      const box = { x: shows.x - edge, y: shows.y - edge, w: shows.w + 2 * edge, h: shows.h + 2 * edge }
+      const text = buildSvgOf(copied, inks, ids, box).trim()
       e.clipboardData?.setData('text/plain', text)
       e.preventDefault()
       last = { from: doc, inks, ids: selectedIds, unpicked: selection.unpicked(), text, pastes: 0 }

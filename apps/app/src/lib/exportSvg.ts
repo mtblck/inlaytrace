@@ -4,6 +4,7 @@
  */
 import { visiblePaths, type Doc, type Edits } from './doc'
 import { withSize, type ExportSize } from './exportSize'
+import { flatDrawing } from './flat'
 import { ExportError, optimizeSvg } from './save'
 import { pageSize, withoutBackground, type StickerShapes } from './sticker'
 import { normalizeHex } from './svg'
@@ -37,7 +38,10 @@ export function drawableOf({ doc, edits, sticker }: Pick<Drawing, 'doc' | 'edits
   return { width: doc.width, height: doc.height, background: edits.background ? normalizeHex(edits.background) : null, paths: sticker ? withoutBackground(paths, doc.width, doc.height) : paths, sticker }
 }
 
-export const optimizedSvg = async (d: Drawing) => d.optimized ?? (await optimizeSvg(d.svg))
+export async function optimizedSvg(drawing: Drawing): Promise<string> {
+  const d = await flatDrawing(drawing)
+  return d.optimized ?? (await optimizeSvg(d.svg))
+}
 
 /** The optimized SVG at the export size: what's copied, and what's in the SVG file. */
 export const svgText = async (d: Drawing) => withSize(await optimizedSvg(d), pageOf(d))

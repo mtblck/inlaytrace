@@ -44,6 +44,12 @@ export async function traced(page) {
   await page.getByText(/Traced in [\d,]+ ms$/).waitFor({ state: 'attached', timeout: 60_000 })
 }
 
+/** Wait for an opened SVG to be on the canvas. Its panel shows first, and until the drawing does a tool's key does nothing. */
+export async function svgOpened(page) {
+  await page.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await page.locator('svg[aria-label="Traced SVG"]').waitFor({ state: 'attached', timeout: 15_000 })
+}
+
 /** Run an action that should cause a new trace, and wait for that trace. */
 /** The rail folds each section to a row, one open at a time (components/Rows.tsx): open the one a check reaches into. */
 export async function openRow(page, id) {

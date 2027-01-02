@@ -60,8 +60,14 @@ The Look step lists anything the editor can't keep as it was:
   to 16.
 - **Transparency** is drawn opaque.
 - **Text, images, `<use>` references and embedded HTML** are left out.
-- **Filters** are left out; **clip paths and masks** are ignored (shapes drawn
-  whole).
+- **Clip paths** open as [clip masks](editing-shapes.md#clip-mask-show-shapes-only-inside-another)
+  you can move, edit or release. One that crops nothing (a frame as big as the
+  artboard, which design programs add to every file) is dropped. One measured
+  by its shape's own box, sized in percent, clipped itself, or made of text is
+  ignored, with the shapes drawn whole. Released, the clip is a gray shape
+  behind what it cropped.
+- **Filters** are left out; **masks** (`<mask>`, which fade by brightness) are
+  ignored (shapes drawn whole).
 - **`<style>` rules** aren't read (inline `style` attributes are).
 
 *Trace it as an image instead* traces the SVG as drawn, like any picture.

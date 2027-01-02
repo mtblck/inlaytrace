@@ -6,7 +6,7 @@
  * transforms) become paths in absolute M/L/C/Z written by our own serialiser,
  * with colours normalised to #rrggbb, so it goes through the same checks as a
  * trace. What the editor can't represent is reported, not dropped silently:
- * text, images, filters, clip paths and masks, <use>, opacity, style sheets.
+ * text, images, filters, masks, <use>, opacity, style sheets. Clip paths become clip masks (mask.ts).
  * Linear and radial gradient fills are kept: read into numbers and colours
  * (stops borrowed with href, objectBoundingBox or userSpaceOnUse units,
  * gradientTransform and every enclosing transform folded into one matrix),
@@ -28,12 +28,13 @@
 import { mapPoints, parsePath, serializePath } from './pathdata'
 import { cleanName, multiply, parseTransform, type Matrix } from './doc'
 import { nameOfSvgId } from './svgIds'
+import { clipReader, cropsNothing, referred, shownBoxes } from './svgClip'
+import { tidyGroups } from './svgGroups'
 import { areasOf } from './apart'
 import { applyMatrix, arcsToCubics, boxOf, normalizeHexSafe, num, shapePath, toNonzero, toSubpaths } from './svgShapes'
-
 export { arcsToCubics }
 import { checkGradient, meanOf, moveGradient, type Gradient, type Trace, type TracedPath } from './svg'
-import { coveredBox, lengthOf } from './dashes'
+import { lengthOf } from './dashes'
 import { lineOf, paintOf, styleOf, type Paint } from './svgPaint'
 import { ownAlong } from './alongMarkup'
 
@@ -94,7 +95,32 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
 
   /** `along`: a gradient along a line, from the Inlay group this shape is the first of, with that group's name. */
   let alongs = 0
-  const walk = (el: Element, m: Matrix, parent: Paint, group?: string, along?: { gradient?: Gradient; name?: string }) => {
+  type Along = { gradient?: Gradient; name?: string }
+  const areaFor = clipReader(ids)
+  /** An element with a clip path goes in a group, its own if it's a <g>, with the clip as the group's mask (mask.ts). */
+  const walk = (el: Element, m: Matrix, parent: Paint, group?: string, along?: Along): void => {
+    // (Not Inlay's own gradient along a line, whose shape is read back whole.)
+    const clip = SILENT.has(el.localName) || ownAlong(el) ? null : referred(el, 'clip-path', ids)
+    const area = clip && areaFor(clip, multiply(m, parseTransform(el.getAttribute('transform') ?? '') ?? IDENTITY))
+    if (clip && area === null) note('clip path (drawn unclipped)')
+    if (!clip || area === null) return draw(el, m, parent, group, along)
+    const before = groupCount
+    const g = `i${++groupCount}`
+    groups[g] = group ? { parent: group } : {}
+    const from = paths.length
+    draw(el, m, parent, g, along, { parent: group })
+    // An empty clip shows nothing.
+    if (!area) paths.length = from
+    // One round everything it's on, or the whole artboard, crops nothing you'd see: design programs write one for every file.
+    const box = boxOf(paths.slice(from).flatMap((p) => (p.mask ? [] : parsePath(p.d))))
+    const wide = Math.max(0, ...paths.slice(from).map((p) => (p.stroke ?? 0) * (p.line?.join === 'miter' ? 2 : 0.5)))
+    if (!box || cropsNothing(area!, { x: 0, y: 0, w: width, h: height }) || cropsNothing(area!, { x: box.x - wide, y: box.y - wide, w: box.w + 2 * wide, h: box.h + 2 * wide })) return
+    // Under what it crops, which a mask released would otherwise cover. What moves as one with its mask is a group, never a layer.
+    paths.splice(from, 0, { d: area!, fill: '#c8c8c8', group: g, mask: g })
+    for (let k = before + 1; k <= groupCount; k++) delete groups[`i${k}`]?.layer
+  }
+  /** `cropped`: this element's group is made already (`group`), inside `cropped.parent`. */
+  const draw = (el: Element, m: Matrix, parent: Paint, group?: string, along?: Along, cropped?: { parent?: string }): void => {
     const name = el.localName
     if (SILENT.has(name)) return
     const paint = paintOf(el, parent)
@@ -109,7 +135,7 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
     }
     // Inlay's own gradient along a line (alongMarkup.ts): the shape is the group's first path, the rest only draw the gradient.
     const own = name === 'g' ? ownAlong(el) : null
-    if (!own && (el.getAttribute('clip-path') || el.getAttribute('mask'))) note('clip path or mask (drawn unclipped)')
+    if (!own && el.getAttribute('mask')) note('mask (drawn unmasked)')
     if (el.getAttribute('filter')) note('filter (left out)')
     const st = styleOf(el)
     for (const prop of ['opacity', 'fill-opacity', 'stroke-opacity'])
@@ -128,16 +154,17 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
     if (CONTAINERS.has(name)) {
       let inside = group
       if (name === 'g') {
-        inside = `i${++groupCount}`
+        inside = cropped ? group! : `i${++groupCount}`
+        const around = cropped ? cropped.parent : group
         const label = nameOf(el)
         // A layer: marked as one (Inkscape), or named and directly in the file; and only inside layers.
-        const layer = (el.getAttribute('inkscape:groupmode') === 'layer' || (!!label && el.parentElement === root)) && (!group || !!groups[group].layer)
-        groups[inside] = { ...(label ? { name: label } : {}), ...(group ? { parent: group } : {}), ...(layer ? { layer: true as const } : {}) }
+        const layer = (el.getAttribute('inkscape:groupmode') === 'layer' || (!!label && el.parentElement === root)) && (!around || !!groups[around].layer)
+        groups[inside] = { ...(label ? { name: label } : {}), ...(around ? { parent: around } : {}), ...(layer ? { layer: true as const } : {}) }
       }
       for (const child of Array.from(el.children)) walk(child, mat, paint, inside)
       return
     }
-    if (UNSUPPORTED[name]) return note(UNSUPPORTED[name])
+    if (UNSUPPORTED[name]) return void note(UNSUPPORTED[name])
     if (!SHAPES.has(name)) return
     if (paint.visibility === 'hidden') return
     const d = shapePath(el)
@@ -174,7 +201,7 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
   walk(root, origin, inherit)
 
   // Shapes wholly off the artboard (a designer's spare parts, kept clipped out of sight).
-  const boxes = paths.map((p) => coveredBox(p, boxOf))
+  const boxes = shownBoxes(paths, groups)
   const off = (b: Box | null) => !!b && (b.x >= width || b.y >= height || b.x + b.w <= 0 || b.y + b.h <= 0)
   const outside = boxes.filter(off).length
   const artboardWidth = width
@@ -233,53 +260,6 @@ const GENERIC_ID = /^(g|path|rect|circle|ellipse|line|polyline|polygon|svg|use|s
 function nameOf(el: Element): string | undefined {
   const id = el.getAttribute('id')
   return cleanName(el.getAttribute('inkscape:label') ?? el.getAttribute('data-name') ?? (id && !GENERIC_ID.test(id) ? nameOfSvgId(id) : undefined))
-}
-
-/**
- * The groups worth keeping: none that are empty, no nameless group holding a
- * single thing, and no nameless group wrapped round every shape (a file's one
- * outer <g>), which would make any click select the whole drawing.
- */
-function tidyGroups(paths: TracedPath[], all: NonNullable<Trace['groups']>): { paths: TracedPath[]; groups: NonNullable<Trace['groups']> } {
-  let groups = { ...all }
-  let out = paths
-  for (let round = 0; round < 50; round++) {
-    // What each group holds directly (shapes, and groups with shapes in them), and in all.
-    const direct = new Map<string, number>()
-    const total = new Map<string, number>()
-    for (const p of out) {
-      if (p.group && groups[p.group]) direct.set(p.group, (direct.get(p.group) ?? 0) + 1)
-      for (let k = p.group, i = 0; k && groups[k] && i < 100; k = groups[k].parent, i++) total.set(k, (total.get(k) ?? 0) + 1)
-    }
-    for (const [g, v] of Object.entries(groups)) if (v.parent && groups[v.parent] && total.get(g)) direct.set(v.parent, (direct.get(v.parent) ?? 0) + 1)
-    const drop = new Set<string>()
-    for (const [g, v] of Object.entries(groups)) {
-      const n = total.get(g) ?? 0
-      if (!n || (!v.name && !v.layer && ((direct.get(g) ?? 0) < 2 || n === out.length))) drop.add(g)
-    }
-    if (!drop.size) break
-    // Whatever was in a dropped group moves up to the nearest group that stays.
-    const stays = (g: string | undefined) => {
-      let k = g
-      for (let i = 0; k && (drop.has(k) || !groups[k]) && i < 100; i++) k = groups[k]?.parent
-      return k && groups[k] && !drop.has(k) ? k : undefined
-    }
-    out = out.map((p) => {
-      if (!p.group || (groups[p.group] && !drop.has(p.group))) return p
-      const { group: _, ...rest } = p
-      const up = stays(p.group)
-      return up ? { ...rest, group: up } : rest
-    })
-    const next: typeof groups = {}
-    for (const [g, v] of Object.entries(groups)) {
-      if (drop.has(g)) continue
-      const { parent: _, ...rest } = v
-      const up = stays(v.parent)
-      next[g] = up ? { ...rest, parent: up } : rest
-    }
-    groups = next
-  }
-  return { paths: out, groups }
 }
 
 /** A path, and its gradient, moved by (dx, dy). */

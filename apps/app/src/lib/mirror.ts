@@ -17,6 +17,7 @@
  * The booleans are paper.js's. It is passed in rather than imported so the app
  * can lazy-load it (src/lib/paper.ts) and the tests can load it under jsdom.
  */
+import { dropUnshown } from './mask'
 import type PaperNS from 'paper/dist/paper-core'
 import { newId, type Doc, type DocPath } from './doc'
 import type { Symmetry } from 'inlaytrace/experimental'
@@ -160,7 +161,7 @@ export function mirrorDoc(paper: Paper, doc: Doc, axis: Axis): Doc {
     const d = serializePath(parsePath(whole.pathData))
     if (d) paths.push({ ...p, d })
   })
-  return { ...doc, paths }
+  return dropUnshown(doc, { ...doc, paths })
 }
 
 /** `mirrorDoc` on a trace as the tracer gave it: each path keeps everything but its shape, and no ids are added. */
@@ -221,7 +222,7 @@ function turnDoc(paper: Paper, doc: Doc, axis: TurnAxis): Doc {
     const d = serializePath(parsePath(whole.pathData))
     if (d) paths.push({ ...p, d })
   })
-  return { ...doc, paths }
+  return dropUnshown(doc, { ...doc, paths })
 }
 
 const areaOf = (item: Item) => Math.abs((item as InstanceType<Paper['Path']>).area ?? 0)

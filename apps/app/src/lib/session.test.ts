@@ -115,6 +115,18 @@ describe('groups in a saved session', () => {
     expect(Number(regrouped.paths.find((p) => p.id === 'p3')!.group!.slice(1))).toBeGreaterThan(7)
   })
 
+  it('keep a clip mask of their own, and drop one that isn’t', () => {
+    const d = 'M0 0L1 0L1 1Z'
+    const paths = [
+      { id: 'p1', d, fill: '#000000', group: 'g7', mask: 'g7' },
+      { id: 'p2', d, fill: '#000000', group: 'g7', mask: 'g8' },
+      { id: 'p3', d, fill: '#000000', mask: 'g7' },
+      { id: 'p4', d, fill: '#000000', group: '"><script>', mask: '"><script>' },
+    ]
+    const doc = checkEdits({ inks: { recolor: {}, removed: [] }, background: null, doc: { width: 10, height: 10, paths } }).doc!
+    expect(doc.paths.map((p) => p.mask)).toEqual(['g7', undefined, undefined, undefined])
+  })
+
   it('a group left with one shape exports as just that shape', () => {
     const doc = checkEdits({ inks: { recolor: {}, removed: [] }, background: null, doc: { width: 10, height: 10, paths: [{ id: 'p1', d: 'M0 0L1 0L1 1Z', fill: '#000000', group: 'g3' }] } }).doc!
     expect(buildSvg(doc)).not.toContain('<g')

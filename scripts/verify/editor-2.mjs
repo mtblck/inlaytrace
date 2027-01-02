@@ -1,7 +1,7 @@
 /** The editor part, second half: align and snap, the rail's rows, group by object, layers, the gradient tool, the shapes list and AI preparation. Run by verify.mjs. */
 import { unzipSync } from 'fflate'
 import { readFileSync } from 'node:fs'
-import { alphaAt, check, closeExport, exportSvg, failures, fixturePng, MOD, modeOf, newPage, openRow, pointOn, retrace, SCRIPTS, setMode, shot, traced, trySample, VECTOR } from './kit.mjs'
+import { alphaAt, check, closeExport, exportSvg, failures, fixturePng, MOD, modeOf, newPage, openRow, pointOn, retrace, SCRIPTS, setMode, shot, svgOpened, traced, trySample, VECTOR } from './kit.mjs'
 import { url } from './args.mjs'
 
 // ---- Align, distribute and snap (#213) ------------------------------------------------
@@ -10,7 +10,7 @@ import { url } from './args.mjs'
   await al.goto(url)
   const file = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><path d="M20 20L50 20L50 50L20 50Z" fill="#aa1111"/><path d="M80 40L110 40L110 70L80 70Z" fill="#11aa11"/><path d="M150 60L170 60L170 80L150 80Z" fill="#1111aa"/></svg>'
   await al.locator('input[type=file]').setInputFiles({ name: 'three.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
-  await al.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await svgOpened(al)
   const shape = (fill) => al.locator(`svg[aria-label="Traced SVG"] path[fill="${fill}"]`)
   const sheet = await al.locator('svg[aria-label="Traced SVG"]').boundingBox()
   const at = (x, y) => [sheet.x + (sheet.width * x) / 200, sheet.y + (sheet.height * y) / 120]
@@ -285,7 +285,7 @@ import { url } from './args.mjs'
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><g id="Layer_1" data-name="Background"><rect width="200" height="200" fill="#eeeeee"/></g>` +
     `<g id="Art_x20_work"><g id="Pair">${r(20, 20, '#cc3311')}${r(60, 20, '#113388')}</g><path id="Lone_x20_star" d="M120 20L150 20L150 50Z" fill="#00aa00"/></g></svg>`
   await ly.locator('input[type=file]').setInputFiles({ name: 'layers.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
-  await ly.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await svgOpened(ly)
   await openRow(ly, 'shapes')
   const tree = ly.locator('[data-layers]')
   const names = await tree.locator('> [data-layer-row="layer"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-layer-name')))
@@ -324,7 +324,7 @@ import { url } from './args.mjs'
   await gp.goto(url)
   const file = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#eeeeee"/><rect id="Card" x="40" y="40" width="120" height="120" fill="#203b4e"/></svg>`
   await gp.locator('input[type=file]').setInputFiles({ name: 'card.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
-  await gp.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await svgOpened(gp)
   await gp.keyboard.press('g')
   const sheet = await gp.locator('svg[aria-label="Traced SVG"]').boundingBox()
   const at = (x, y) => [sheet.x + (sheet.width * x) / 200, sheet.y + (sheet.height * y) / 200]
@@ -378,7 +378,7 @@ import { url } from './args.mjs'
   await ap.goto(url)
   const file = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#eeeeee"/><rect id="Card" x="40" y="40" width="120" height="120" fill="#203b4e"/></svg>`
   await ap.locator('input[type=file]').setInputFiles({ name: 'card.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
-  await ap.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await svgOpened(ap)
   await ap.keyboard.press('g')
   // Measured again until the click lands: opening Edit shapes can still be moving the drawing (seen on a loaded CI runner).
   let sheet
@@ -424,7 +424,7 @@ import { url } from './args.mjs'
   for (let j = 0; j < 50; j++) for (let i = 0; i < 50; i++) squares.push(`<rect x="${i * 20 + 5}" y="${j * 20 + 5}" width="10" height="10" fill="${(i + j) % 2 ? '#cc3311' : '#113388'}"/>`)
   const file = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"><rect width="1000" height="1000" fill="#eeeeee"/>${squares.join('')}</svg>`
   await sp.locator('input[type=file]').setInputFiles({ name: 'grid.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
-  await sp.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await svgOpened(sp)
   await openRow(sp, 'shapes')
   const list = sp.locator('[data-shapes]')
   // Layers first: the drawing front to back, a page of 100 rows at a time.
@@ -655,7 +655,7 @@ import { url } from './args.mjs'
     dt.setData('text/plain', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M10 10H90V90H10Z" fill="#aa1111"/></svg>')
     window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt }))
   })
-  await ex.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 }).catch(() => {})
+  await svgOpened(ex).catch(() => {})
   check((await ex.locator('svg[aria-label="Traced SVG"] path[fill="#aa1111"]').count()) === 1, 'SVG code pasted on the empty screen opens as an SVG')
   await ex.locator('[data-export-open]').click()
   await ex.getByRole('button', { name: 'Download PDF' }).click()
@@ -787,7 +787,7 @@ import { url } from './args.mjs'
     `<g id="Word"><g id="T">${sq(20, 150)}</g><g id="O">${sq(60, 150)}</g></g>` +
     `<path id="Stroke" d="M110 150L130 170" fill="none" stroke="#000" stroke-width="2"/></g></svg>`
   await lp.locator('input[type=file]').setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
-  await lp.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await svgOpened(lp)
   const sheet = await lp.locator('svg[aria-label="Traced SVG"]').boundingBox()
   const at = (x, y) => [sheet.x + (sheet.width * x) / 200, sheet.y + (sheet.height * y) / 200]
   const loop = async (pts, mod) => {

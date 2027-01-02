@@ -183,6 +183,32 @@ Point at a Combine button before pressing it and the canvas shows what it
 would do; move away and the drawing is back as it was. Break apart, Tidy, Simplify,
 Offset path, Outline stroke and Join ends show theirs the same way, and so does each command in the right-click menu.
 
+## Clip mask: show shapes only inside another
+
+Select the shapes to crop and the shape to crop them to, which has to be on
+top, and press *Use top as mask* under Combine (or in the right-click menu).
+The top shape stops being drawn, and the others show only inside it. Nothing is
+cut: *Release mask* brings back the whole shapes, and the mask as a shape.
+
+- The mask and what it crops are one group. **Select** moves, scales and
+  rotates them together, and its box goes round what shows.
+- To move the artwork under the mask, or the mask over it, pick one of them:
+  **Direct select** (A) picks a shape that shows, and **Layers** has the mask as
+  *Clip mask*. Direct select then moves the mask's own nodes.
+- The top of the selection can be a group, such as the separate letters of a
+  word: all of its shapes crop together. A masked group can be cropped again by
+  another shape, but can't be the mask itself until its own is released.
+- Lock the mask in Layers and Select moves the artwork under it. It has no eye,
+  since it isn't drawn: it's hidden when everything it crops is.
+- Ungroup, or deleting everything it crops, ends a mask too. Rub out a whole mask
+  with the Eraser and what it cropped goes with it.
+- **Downloads have the cropped shapes, not the mask**, since many cutting
+  machines skip SVG clip paths and would cut the whole shape. A cropped line
+  becomes an area, except in DXF and laser cut files, which keep it a line.
+  Opened again, such a file has no mask to release; the drawing in your browser
+  keeps it.
+- Fill works out its areas from the whole shapes, cropped parts included.
+
 ## Tidy: a clean circle, rectangle or star
 
 A traced shape that was meant to be a circle often comes out a little lumpy.
@@ -239,7 +265,7 @@ is one undo step.
 ## The right-click menu
 
 Right-click a shape (or press the Menu key or ⇧F10 with shapes selected) for
-the selection's commands: Combine, Break apart, Tidy, Outline stroke and Join ends (on lines), Duplicate, Flip
+the selection's commands: Combine, *Use top as mask* and *Release mask*, Break apart, Tidy, Outline stroke and Join ends (on lines), Duplicate, Flip
 horizontal, Flip vertical, Group, Bring to front, Send to back, Edit nodes and
 Delete. A shape that isn't selected is selected
 first. Pointing at a command, or moving to it with the arrow keys, shows its

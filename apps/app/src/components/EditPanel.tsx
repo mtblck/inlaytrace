@@ -53,7 +53,7 @@ type Props = {
   tool: Tool
   detached: boolean
   /** `nodes` counts the edited shape's nodes; `selectedNodes` those picked with Direct select. */
-  selection: { key: string; shapes: number; nodes: number; selectedNodes: number; box: Box | null } | null
+  selection: { key: string; shapes: number; nodes: number; selectedNodes: number; box: Box | null; maskable?: boolean; masked?: boolean } | null
   onDeleteSelection: () => void
   /** Group the selection, ungroup it, or change its paint order. `grouped`: the selection includes a group. */
   onGroup: () => void
@@ -135,7 +135,7 @@ export function EditPanel(p: Props) {
               <ArrangeFields shapes={p.selection.shapes} grouped={p.grouped} onGroup={p.onGroup} onUngroup={p.onUngroup} onBreakApart={p.onBreakApart} onArrange={p.onArrange} onPreview={p.onPreview} />
               {p.onAlign && p.onDistribute && <AlignFields onAlign={p.onAlign} onDistribute={p.onDistribute} />}
               {p.snapping && p.onSnapping && <SnapFields value={p.snapping} onChange={p.onSnapping} />}
-              <CombineFields key={`combine-${p.selection.key}`} shapes={p.selection.shapes} onCombine={p.onCombine} onPreview={p.onPreview} />
+              <CombineFields key={`combine-${p.selection.key}`} shapes={p.selection.shapes} maskable={p.selection.maskable} masked={p.selection.masked} onCombine={p.onCombine} onPreview={p.onPreview} onCommand={p.onCommand} />
               <TidyFields key={`tidy-${p.selection.key}`} paths={p.tidyPaths} onCommand={p.onCommand} onPreview={p.onPreview} />
               <OffsetFields key={`offset-${p.selection.key}`} shapes={p.selection.shapes} onCommand={p.onCommand} onPreview={p.onPreview} />
               <SimplifyFields key={`simplify-${p.selection.key}`} now={p.selectionNodes} preview={p.simplifyPreview} onSimplify={p.onSimplify} shared={p.shareEdges !== false} onPreview={p.onPreview} />

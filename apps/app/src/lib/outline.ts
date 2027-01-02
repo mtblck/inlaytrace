@@ -149,7 +149,7 @@ function offset(paper: Paper, doc: Doc, ids: string[], o: OffsetOptions): Boolea
     const width = p.stroke + 2 * o.by
     return width > 0 ? stroke(parsePath(p.d), width, 'round') : null
   }
-  const style = ({ stroke, line: _, name: __, gradient, ...p }: DocPath, d: string, id: string): DocPath => ({ ...p, ...(gradient && !stroke ? { gradient } : {}), id, d })
+  const style = ({ stroke, line: _, name: __, mask: ___, gradient, ...p }: DocPath, d: string, id: string): DocPath => ({ ...p, ...(gradient && !stroke ? { gradient } : {}), id, d })
 
   let made: { from: DocPath; d: string }[]
   if (o.together && sel.length > 1) {
