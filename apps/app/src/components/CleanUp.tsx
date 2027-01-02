@@ -285,9 +285,9 @@ export function CleanCanvas(p: {
       zoomRef.current(g.scale / last, g.clientX, g.clientY)
       last = g.scale
     }
-    const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable || !!el.closest('dialog'))
+    const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === ' ' && hovering.current && !typing(e.target)) {
+      if (e.key === ' ' && hovering.current && !typing(e.target) && !document.querySelector('dialog[open]')) {
         e.preventDefault()
         space.current = true
         return

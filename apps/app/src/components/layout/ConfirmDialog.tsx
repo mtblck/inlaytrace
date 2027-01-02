@@ -28,7 +28,7 @@ export function ConfirmDialog({ pending, setPending }: { pending: Pending; setPe
         <h2 id="confirm-title" className="font-display text-[22px] leading-tight">
           {pending.title}
         </h2>
-        <p id="confirm-msg" className="mt-2 text-[13.5px] text-ink-muted">
+        <p id="confirm-msg" className="mt-2 wrap-anywhere text-[13.5px] text-ink-muted">
           {pending.message}
         </p>
         {/* Keeping your work is the main button, and has focus; discarding it is the one you choose on purpose. Long labels wrap. */}

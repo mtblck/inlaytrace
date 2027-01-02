@@ -66,6 +66,13 @@ import { url } from './args.mjs'
   check((await popup.innerText()).includes('can’t be undone') && !!box && Math.abs(box.x + box.width / 2 - 720) < 2 && Math.abs(box.y + box.height / 2 - 450) < 2, 'Start over asks first, in a popup in the middle of the page')
   await shot(dark, '08b-start-over')
   check((await dark.evaluate(() => document.activeElement?.textContent)) === 'Keep editing', 'Keep editing has focus in the popup')
+  const dropped = await dark.evaluate(() => {
+    const data = new DataTransfer()
+    data.items.add(new File(['<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><path d="M0 0h9v9z"/></svg>'], 'dropped.svg', { type: 'image/svg+xml' }))
+    document.querySelector('dialog[open]').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }))
+    return new Promise((r) => setTimeout(() => r(document.querySelector('[data-file-menu]').textContent.includes('dropped')), 600))
+  })
+  check(!dropped, 'a file dropped on the popup doesn’t open behind it')
   await dark.keyboard.press('Escape')
   await popup.waitFor({ state: 'detached' })
   check(await dark.evaluate(() => !!document.activeElement?.closest('[data-file-menu]')), 'Esc keeps the image, and focus goes back to its menu')
