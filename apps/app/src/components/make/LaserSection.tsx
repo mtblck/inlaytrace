@@ -16,7 +16,7 @@ export function LaserSection({ jobs }: Workspace) {
     <Row id="laser" title="Preview" summary={cutOn === 'off' ? 'Outlines over the trace' : `On ${MATERIALS[cutOn].label.toLowerCase()}`}>
       <div className="space-y-2 px-5 pb-4" data-laser="">
         <div className="flex items-center gap-2">
-          <label htmlFor={id} className="field-label w-20">
+          <label htmlFor={id} className="field-label w-14">
             Show on
           </label>
           <select id={id} className="min-w-0 flex-1 rounded-md border border-rule bg-paper px-1.5 py-1 text-[13px]" value={cutOn} aria-describedby={`${id}-hint`} onChange={(e) => setCutOn(e.target.value as CutPreview)}>

@@ -42,6 +42,8 @@ import { url } from './args.mjs'
   await page.locator('[data-text-font]').selectOption('Pacifico')
   check((await until(() => last.getAttribute('d'), (v) => v !== d)) !== d, 'another font draws it in that font')
   check(await page.locator('[data-text-weight]').isDisabled(), 'a font with one weight offers no other')
+  const arrow = await page.locator('[data-text-font]').evaluate((e) => ((c) => ({ own: c.appearance === 'none' && c.backgroundImage.startsWith('url('), room: parseFloat(c.paddingRight) }))(getComputedStyle(e)))
+  check(arrow.own && arrow.room >= 28, `a dropdown's arrow is drawn in from its edge, with room kept for it (${JSON.stringify(arrow)})`)
   await shot(page, 'text')
   // Moved with the arrows, it can still be typed in where it is.
   const before = await box()

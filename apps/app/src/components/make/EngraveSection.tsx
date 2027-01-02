@@ -32,7 +32,7 @@ export function EngraveSection({ source, jobs }: Workspace) {
           {photo ? 'The canvas shows the engraving on the material. It’s a preview: real burns depend on the material and your laser’s settings.' : 'Engraving works from a photo or picture. Open one to engrave it; an opened SVG has no photo to work from.'}
         </p>
         <div className="flex items-center gap-2">
-          <label htmlFor={ids.material} className="field-label w-20">
+          <label htmlFor={ids.material} className="field-label w-14">
             Material
           </label>
           <select id={ids.material} className={select} value={o.material} onChange={(e) => setEngrave((was) => forMaterial(was, e.target.value as MaterialName))}>
@@ -45,7 +45,7 @@ export function EngraveSection({ source, jobs }: Workspace) {
         </div>
         <div>
           <div className="flex items-center gap-2">
-            <label htmlFor={ids.style} className="field-label w-20">
+            <label htmlFor={ids.style} className="field-label w-14">
               Style
             </label>
             <select id={ids.style} className={select} value={o.style} aria-describedby={`${ids.style}-hint`} onChange={(e) => set({ style: e.target.value as EngraveOptions['style'] })}>

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { AppError } from './components/AppError'
 import './index.css'
+import './selects.css'
 import { startCounting } from './lib/track'
 import { installRadioGroups } from './lib/radioGroups'
 
