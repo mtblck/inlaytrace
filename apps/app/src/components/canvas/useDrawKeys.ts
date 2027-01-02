@@ -1,5 +1,6 @@
 import { useEffect, useState, type Dispatch, type FocusEvent as RFocusEvent, type KeyboardEvent as RKeyboardEvent, type SetStateAction } from 'react'
 import { arrowStep, clampTo } from '../../lib/crosshair'
+import { pathSpot } from '../../lib/textPath'
 import { penPath, shapePath, type PenNode } from '../../lib/draw'
 import type { Pt } from '../../lib/pathdata'
 import type { NodeEdit } from '../../lib/pathNodes'
@@ -35,6 +36,7 @@ export function useDrawKeys(p: DrawLayerProps, edits: { reach: number; how: (shi
       return
     }
     if (p.tool === 'text') return p.onText(at)
+    if (p.tool === 'textPath') return p.onTextPath(at, pathSpot(p.shapes, at, p.hit * p.unit, p))
     if (!anchor) return setAnchor({ at, track: [at] })
     if (p.tool === 'pencil' || p.tool === 'smooth') p.onPencil(anchor.track, p.unit, p.tool === 'smooth' ? p.hit * p.unit : edits.reach, p.shapes, p.tool === 'smooth')
     else if (p.tool === 'erase') p.onErase(anchor.track)

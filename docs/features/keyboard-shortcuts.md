@@ -67,11 +67,11 @@ panel. The choice is kept in this browser.
 | ⌥ drag | Pencil: smooth the outline you drag along (with *Smooth* in hand, draw) |
 | ⇧W | Width: drag out from a line to widen it there, or back to narrow it; ⌥ changes one side alone. Delete takes out the width point in hand |
 | M, L, \\ | Shape: drag a rectangle, an ellipse or a line (a polygon is in the panel), or press *Add shape* there for one in the middle |
-| T | Text: click where it should start, then type in the panel, or press *Add text* there for some in the middle |
+| T | Text: click where it should start, then type in the panel, or press *Add text* there for some in the middle. *Type on a path* is in its slot, with no key, as in Illustrator |
 | ⇧ drag, ⌥ drag | Shape: a square, circle or 45° line; from the center |
 | ⇧E | Eraser: rub out part of the shapes (the selected ones, if any) |
 | C | Scissors: click an outline to cut it there, at a node or between two (a filled shape takes two cuts) |
-| Tab, arrows, Space | Pen, Add node, Delete node, Scissors, Pencil, Smooth, Width, Shape, Text, Eraser and Knife without a pointer: Tab to the image, move the crosshair (⇧ for bigger steps), Space puts text or a node down (on the first node, it closes the path), adds or removes a node on a path, cuts it, or starts and then ends a pencil line, a change of width, a shape, a stroke or a cut; Esc cancels |
+| Tab, arrows, Space | Pen, Add node, Delete node, Scissors, Pencil, Smooth, Width, Shape, Text, Type on a path, Eraser and Knife without a pointer: Tab to the image, move the crosshair (⇧ for bigger steps), Space puts text or a node down (on the first node, it closes the path), adds or removes a node on a path, cuts it, or starts and then ends a pencil line, a change of width, a shape, a stroke or a cut; Esc cancels |
 | H, Z | Hand: drag to move around; Zoom: click to zoom in, ⌥ click to zoom out. Your tool comes back when you press Esc or pick one |
 | I | Eyedropper: pick a color from the original image, for what you draw next, and for the selected shapes if there are any (finish a Pen path first) |
 | Double-click a shape | Edit its nodes (from Select) |

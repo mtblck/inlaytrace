@@ -10,7 +10,7 @@
  * anything else that changes the outline leaves a plain shape.
  */
 import { checkLine, type LineStyle } from './lineStyle'
-import { fingerprint } from './textShape'
+import { fingerprint, PATH } from './textShape'
 import type { Affine } from './transform'
 
 /** The line's width at one place: on its outline `sub`, `at` of the way along (0 to 1), reaching `l` to its left and `r` to its right. */
@@ -22,7 +22,6 @@ export type Varied = { line: string; stroke: number; style?: LineStyle; points: 
 export const drawnAs = (p: { d: string; stroke?: number; line?: LineStyle }) => JSON.stringify([p.d, p.stroke, p.line])
 
 const MAX_POINTS = 500
-const PATH = /^[\d\s,.eE+\-MmLlHhVvCcSsQqTtAaZz]+$/
 
 /** The varying line a shape still is, or null for any other. */
 export const variedOf = (p: { d: string; varied?: Varied }): Varied | null => (p.varied && p.varied.of === fingerprint(p.d) ? p.varied : null)

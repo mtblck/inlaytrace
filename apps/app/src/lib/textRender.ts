@@ -10,6 +10,7 @@ import { parse, type Font, type PathCommand } from 'opentype.js'
 import type PaperNS from 'paper/dist/paper-core'
 import { scopeFor } from './mirror'
 import { parsePath, serializePath } from './pathdata'
+import { baselineOf } from './textPath'
 import type { TextInfo } from './textShape'
 
 export type FontKind = 'sans' | 'display' | 'serif' | 'script' | 'mono'
@@ -47,37 +48,62 @@ export const fontFamilies = () =>
 
 export const loadFont = (id: string) => once(`${id}.woff`, async (r) => parse(await r.arrayBuffer()))
 
-/** The text's outlines as path data, in the drawing's units, and the characters the font doesn't have. */
-export function renderText(paper: typeof PaperNS, font: Font, t: Omit<TextInfo, 'of'>): { d: string; missing: string[] } {
+/** The text's outlines as path data, in the drawing's units, the characters the font doesn't have, and how many letters had no room round their line. */
+export function renderText(paper: typeof PaperNS, font: Font, t: Omit<TextInfo, 'of'>): { d: string; missing: string[]; left?: number } {
   const missing = new Set<string>()
   const scale = t.size / font.unitsPerEm
   const gap = (t.spacing / 100) * t.size
   const [a, b, c, e, x0, y0] = t.at
   const out: string[] = []
+  const line = t.along ? baselineOf(t.along) : null
+  if (t.along && !line) return { d: '', missing: [] }
+  let left = 0
   // Composed, so an accent typed apart from its letter finds the font's accented one.
-  t.words.normalize('NFC').split('\n').forEach((line, row) => {
-    const commands: PathCommand[] = []
+  t.words.normalize('NFC').split('\n').forEach((words, row) => {
+    /** Each letter, drawn from its own start: where that is along the words, and how wide it is. */
+    let letters: { commands: PathCommand[]; x: number; w: number }[] = []
     let x = 0
     let prev: ReturnType<Font['charToGlyph']> | null = null
-    for (const ch of line) {
+    for (const ch of words) {
       const g = font.charToGlyph(ch)
       if (!g.index) {
         if (ch.trim()) missing.add(ch)
         continue
       }
       if (prev) x += font.getKerningValue(prev, g) * scale + gap
-      commands.push(...g.getPath(x, 0, t.size).commands)
-      x += (g.advanceWidth ?? 0) * scale
+      const w = (g.advanceWidth ?? 0) * scale
+      letters.push({ commands: g.getPath(0, 0, t.size).commands, x, w })
+      x += w
       prev = g
+    }
+    if (line?.closed) {
+      // Round a shape, what doesn't fit would run into the start.
+      const from = letters.findIndex((l) => l.x + l.w > line.length + 1e-6)
+      if (from >= 0) {
+        left += letters.slice(from).filter((l) => l.commands.length).length
+        letters = letters.slice(0, from)
+        x = from ? letters[from - 1].x + letters[from - 1].w : 0
+      }
     }
     const dx = t.align === 'left' ? 0 : t.align === 'center' ? -x / 2 : -x
     const dy = row * t.leading * t.size
-    const at = (px: number, py: number) => `${a * (px + dx) + c * (py + dy) + x0} ${b * (px + dx) + e * (py + dy) + y0}`
-    for (const k of commands) out.push(k.type === 'Z' ? 'Z' : k.type === 'Q' ? `Q${at(k.x1, k.y1)} ${at(k.x, k.y)}` : k.type === 'C' ? `C${at(k.x1, k.y1)} ${at(k.x2, k.y2)} ${at(k.x, k.y)}` : `${k.type}${at(k.x, k.y)}`)
+    for (const l of letters) {
+      const on = line?.stand(line.start + dx + l.x + l.w / 2, l.w)
+      const at = (px: number, py: number) => {
+        let [u, v] = [px + l.x + dx, py + dy]
+        if (on && t.along) {
+          const [along, up] = [px - l.w / 2, t.along.off - v]
+          ;[u, v] = [on.p.x + on.t.x * along + on.n.x * up, on.p.y + on.t.y * along + on.n.y * up]
+        }
+        return `${a * u + c * v + x0} ${b * u + e * v + y0}`
+      }
+      for (const k of l.commands) out.push(k.type === 'Z' ? 'Z' : k.type === 'Q' ? `Q${at(k.x1, k.y1)} ${at(k.x, k.y)}` : k.type === 'C' ? `C${at(k.x1, k.y1)} ${at(k.x2, k.y2)} ${at(k.x, k.y)}` : `${k.type}${at(k.x, k.y)}`)
+    }
   })
-  if (!out.length) return { d: '', missing: [...missing] }
+  const rest = { missing: [...missing], ...(left ? { left } : {}) }
+  if (!out.length) return { d: '', ...rest }
   const s = scopeFor(paper)
   const letters = new s.CompoundPath({ pathData: out.join(''), insert: false })
   const welded = letters.unite(undefined as never, { insert: false }) as InstanceType<typeof PaperNS.PathItem>
-  return { d: serializePath(parsePath(welded.pathData)), missing: [...missing] }
+  return { d: serializePath(parsePath(welded.pathData)), ...rest }
 }

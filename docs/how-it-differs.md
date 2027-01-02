@@ -70,7 +70,7 @@ Everything this comparison found missing (symmetry, shape fitting, centerline
 tracing, DXF, offline install) has shipped; see the [roadmap](roadmap.md).
 
 Not yet: a full drawing program (Illustrator, Inkscape: text layout, artboards,
-effects). Inlay's Edit mode fixes a trace, with a pen, shapes, text, booleans,
+effects). Inlay's Edit mode fixes a trace, with a pen, shapes, text (on a path too), booleans,
 clip masks, a pencil, a smoothing brush, lines of varying width, eraser, scissors, knife, gradients and a Layers
 panel, and text found in an
 image can be set in a font; more editing tools are a possible next step on the [roadmap](roadmap.md).

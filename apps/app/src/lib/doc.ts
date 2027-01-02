@@ -163,7 +163,7 @@ export function visiblePaths(doc: Doc, inks: InkEdits, only?: string) {
       ...(gradient ? { gradient } : {}),
       ...(validOpacity(p.opacity) ? { opacity: p.opacity } : {}),
       ...(cleanName(p.name) ? { name: cleanName(p.name) } : {}),
-      ...(p.varied ? { varied: p.varied } : {}),
+      ...(p.varied ? { varied: p.varied } : p.text ? { text: p.text } : {}),
       ...(clip ? { clip } : {}),
     })
   }

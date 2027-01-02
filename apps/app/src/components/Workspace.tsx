@@ -40,7 +40,7 @@ const lasso = (shapes: boolean) => (
 )
 
 /** Edit mode's tools by name: the rail's buttons and the panel's heading. */
-export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Direct select', lasso: 'Lasso', nodeLasso: 'Node lasso', wand: 'Magic wand', builder: 'Shape builder', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', addNode: 'Add node', deleteNode: 'Delete node', pencil: 'Pencil', smooth: 'Smooth', width: 'Width', shape: 'Shape', text: 'Text', erase: 'Eraser', scissors: 'Scissors', knife: 'Knife' }
+export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Direct select', lasso: 'Lasso', nodeLasso: 'Node lasso', wand: 'Magic wand', builder: 'Shape builder', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', addNode: 'Add node', deleteNode: 'Delete node', pencil: 'Pencil', smooth: 'Smooth', width: 'Width', shape: 'Shape', text: 'Text', textPath: 'Type on a path', erase: 'Eraser', scissors: 'Scissors', knife: 'Knife' }
 
 /** A wand throwing sparks: Edit mode's picks shapes by color, Clean up's an area of the image. */
 const WAND = 'M2.5 15.5l8-8M9 6l2 2M12.5 1.5v3M15.5 4.5h-3M14.5 2.5l-1 1M15.5 8l-1-.5M8 2.5l.5 1'
@@ -101,7 +101,9 @@ export const EDIT_TOOLS = (lines: number, lineTrace = lines > 0): RailTool<Tool>
   { id: 'smooth', label: TOOL_LABEL.smooth, key: '', icon: icon('M2 8c1-3 2-3 3 0s2 3 3 0 2-3 3 0 2 3 5-1M2 14c4-3 9-3 14-1'), group: 'pencil' },
   { id: 'width', label: TOOL_LABEL.width, key: '⇧W', ariaKey: 'Shift+W', icon: icon('M1.5 9c4-.5 5-4 7.5-4s3.5 3.5 7.5 4c-4 .5-5 4-7.5 4s-3.5-3.5-7.5-4zM9 2v14') },
   { id: 'shape', label: TOOL_LABEL.shape, key: 'M', icon: icon('M2 9.5h6.5V16H2zM12.5 8a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM11 10l5 6h-6z') },
-  { id: 'text', label: TOOL_LABEL.text, key: 'T', icon: icon('M3.5 5.5v-2h11v2M9 3.5v11M6.5 14.5h5') },
+  { id: 'text', label: TOOL_LABEL.text, key: 'T', icon: icon('M3.5 5.5v-2h11v2M9 3.5v11M6.5 14.5h5'), group: 'text' },
+  // No key in Illustrator either. A T standing on a curve.
+  { id: 'textPath', label: TOOL_LABEL.textPath, key: '', icon: icon('M5.5 4V2.5h7V4M9 2.5V9M7.5 9h3M1.5 15.5c3-4.5 12-4.5 15 0'), group: 'text' },
   // Illustrator's slot for what rubs out and cuts.
   {
     id: 'erase',

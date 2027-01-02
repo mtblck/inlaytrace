@@ -29,6 +29,7 @@ export const EDIT_HINT: Record<Tool, string> = {
   width: `Drag out from a line to widen it there, or back to narrow it.${TOUCH ? '' : ` Hold ${ALT} for one side alone.`}`,
   shape: 'Drag to draw. Shift keeps it square, round or at 45°.',
   text: 'Click where the text should start, then type it in the panel. Click text already there to change it.',
+  textPath: `${TOUCH ? 'Tap' : 'Click'} a line, or a shape’s edge, to set words along it. They follow a copy of it, so the shape stays as it is.`,
   erase: 'Drag over shapes to rub them out.',
   scissors: 'Click an outline to cut it there. A filled shape takes two cuts to come apart.',
   knife: 'Drag a line across a shape to cut it in two.',

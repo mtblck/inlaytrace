@@ -311,7 +311,7 @@ export function useWorkspace() {
     // multi-selection that Delete could act on unseen.
     if (editsNodes(t)) setSelectedIds((ids) => ids.slice(0, 1))
     else if (t === 'mirror' || t === 'fill') setSelectedIds([])
-    if (t === 'mirror' || t === 'fill' || t === 'erase' || t === 'knife' || t === 'text') void loadPaper().catch(() => {}) // warm it up while the user picks a side, a colour or a place
+    if (t === 'mirror' || t === 'fill' || t === 'erase' || t === 'knife' || t === 'text' || t === 'textPath') void loadPaper().catch(() => {}) // warm it up while the user picks a side, a colour or a place
     setFillError(null)
     setCutError(null)
   }, [setOpenRows, setSelectedIds, setSelectedNodes, setPicking, putViewDown, setFillError, setCutError])

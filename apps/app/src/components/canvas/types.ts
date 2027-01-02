@@ -8,10 +8,11 @@ import type { DrawLayerProps, DrawTool } from '../DrawLayer'
 import type { Zoom } from '../../lib/zoom'
 import type { SnapSettings } from '../../lib/snap'
 import type { Guide } from '../../lib/rulers'
+import type { TextAlong } from '../../lib/textShape'
 import type { WidthTool } from './WidthLayer'
 
 export type ViewMode = 'split' | 'difference' | 'vector'
-export type Tool = 'select' | 'nodes' | 'lasso' | 'nodeLasso' | 'wand' | 'builder' | 'mirror' | 'fill' | 'gradient' | 'pen' | 'addNode' | 'deleteNode' | 'pencil' | 'smooth' | 'width' | 'shape' | 'text' | 'erase' | 'scissors' | 'knife'
+export type Tool = 'select' | 'nodes' | 'lasso' | 'nodeLasso' | 'wand' | 'builder' | 'mirror' | 'fill' | 'gradient' | 'pen' | 'addNode' | 'deleteNode' | 'pencil' | 'smooth' | 'width' | 'shape' | 'text' | 'textPath' | 'erase' | 'scissors' | 'knife'
 /** Select, the Lasso and the Magic wand pick whole shapes and move them in a box. */
 export const picksShapes = (t: Tool) => t === 'select' || picksAlone(t)
 /** The Lasso and the Magic wand pick each shape on its own, never its whole group. */
@@ -23,7 +24,7 @@ export const editsPaths = (t: Tool) => t === 'addNode' || t === 'deleteNode' || 
 /** The tools whose drag is a freehand stroke, its every point kept. */
 export const tracks = (t: Tool) => t === 'pencil' || t === 'smooth' || t === 'erase'
 /** The tools that work on a sheet over the drawing (components/DrawLayer.tsx). */
-export const draws = (t: Tool): t is DrawTool => t === 'pen' || editsPaths(t) || tracks(t) || t === 'shape' || t === 'text' || t === 'knife'
+export const draws = (t: Tool): t is DrawTool => t === 'pen' || editsPaths(t) || tracks(t) || t === 'shape' || t === 'text' || t === 'textPath' || t === 'knife'
 /** The tools a drag on the canvas draws a freehand loop with, instead of a box. */
 export const lassos = (t: Tool) => t === 'lasso' || t === 'nodeLasso'
 /** How a click or marquee combines with the current selection: Shift adds (or toggles), Alt removes. */
@@ -101,6 +102,8 @@ export type Props = {
   snapping?: SnapSettings
   /** The Pen and Shape tools (#210), the Eraser and the Knife (#211): their settings and what they hand back. */
   draw?: Omit<DrawLayerProps, 'tool' | 'width' | 'height' | 'unit' | 'hit' | 'selected' | 'shapes' | 'toSvg'>
+  /** Words along a line, slid by their handle (canvas/TextPathHandle.tsx): text `id`'s line as it is now. One `drag`, one undo. */
+  onSlideText?: (id: string, along: TextAlong, drag: number) => Promise<unknown>
   /** The Width tool: the width point in hand, and what a click or a drag does. */
   onWidth?: WidthTool
   /** The Shape builder's finished drag: the shapes it crossed, first touched first, to merge or (`remove`) delete. */

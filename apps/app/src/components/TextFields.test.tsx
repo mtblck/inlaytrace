@@ -104,3 +104,20 @@ it('keeps the nearest weight in a new family, and types its size as it’s drawn
   expect(host.querySelector<HTMLSelectElement>('[data-text-weight]')!.disabled).toBe(true)
   expect(host.querySelectorAll('[data-text-font] optgroup')).toHaveLength(5)
 })
+
+it('has where words are on their path, and flips them, only for words on one', async () => {
+  await show()
+  expect(host.querySelector('[data-text-along]')).toBeNull()
+  const along = { d: 'M0 0L9 0', start: 0.25, off: 3, flip: false }
+  await act(async () => root.render(<TextFields id="b" text={{ ...start, along }} typing={false} onTyped={() => {}} note={null} onText={async (_, t, key) => (sent.push({ t, key, land: () => {}, drop: () => {} }), true)} />))
+  const [where, off] = host.querySelectorAll<HTMLInputElement>('[data-text-along] input')
+  // Off it in the drawing's pixels: this text is scaled to twice its size.
+  expect([where.value, off.value]).toEqual(['25', '6'])
+  put(where, HTMLInputElement, '50')
+  put(off, HTMLInputElement, '10')
+  act(() => host.querySelector<HTMLButtonElement>('[data-text-along] button')!.click())
+  expect(sent.at(-1)!.t.along).toEqual({ ...along, start: 0.5, off: 5, flip: true })
+  // Along the words' own way, as the handle has it.
+  put(where, HTMLInputElement, '20')
+  expect(sent.at(-1)!.t.along!.start).toBeCloseTo(0.8)
+})
