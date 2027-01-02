@@ -7,7 +7,7 @@ import type { DrawLayerProps } from '../DrawLayer'
 import { tracks } from './types'
 
 /**
- * The Pen, Shape, Eraser and Knife from the keyboard, like the Fill tool (#223):
+ * The Pen, Pencil, Shape, Eraser and Knife from the keyboard, like the Fill tool (#223):
  * with the drawing focused from the keyboard, arrow keys move a crosshair and Space
  * (or Enter, but for the Pen, whose Enter ends a line) acts where it is: a Pen node, a node
  * added to a path or taken out,

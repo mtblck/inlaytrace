@@ -54,7 +54,7 @@ export function usePaperTools({ doc, edits, inks, axis, tool, image, setTool, on
     onEdit()
   }
   const text = useText({ colour: fillColour, tool, image, setTool, onEdit, showFields, selection, editDoc })
-  const freehand = useFreehand({ tool, selection, editDoc, shareEdges, colour: fillColour, width: drawStroke, onEdit })
+  const freehand = useFreehand({ tool, image, selection, editDoc, shareEdges, colour: fillColour, width: drawStroke, onEdit })
   const [penCommand, setPenCommand] = useState<PenCommand | null>(null)
   const [penNodes, setPenNodes] = useState(0)
 

@@ -77,6 +77,41 @@ describe('over a selected path', () => {
     const [s] = parsePath(go(line, [{ x: 100, y: 100 }, { x: 60, y: 160 }, { x: 20, y: 100 }])!.doc.paths[0].d)
     expect(s.closed).toBe(true)
   })
+  it('finds a line’s end from a little way along it, with no hook left there', () => {
+    const [on] = parsePath(go(line, [{ x: 96, y: 101 }, { x: 99, y: 101 }, { x: 103, y: 102 }, { x: 140, y: 120 }, { x: 180, y: 140 }])!.doc.paths[0].d)
+    expect([on.closed, on.nodes[0].x, on.nodes.some((n) => n.x === 100), on.nodes.some((n) => n.x > 85 && n.x < 100)]).toEqual([false, 20, true, false])
+    for (const [a, b] of [[100, 23], [97, 20], [97, 23]]) {
+      const [s] = parsePath(go(line, [{ x: a, y: 100 }, { x: 60, y: 160 }, { x: b, y: 100 }])!.doc.paths[0].d)
+      expect([s.closed, s.nodes.some((n) => n.x === 20 && n.y === 100), s.nodes.some((n) => n.x === 100 && n.y === 100)]).toEqual([true, true, true])
+    }
+  })
+  it('redraws the whole outline when it goes all the way round, short of the start or past it, either way', () => {
+    const inside = doc({ id: 'f', d: SQUARE, fill: '#cc3300' }, { id: 'n', d: `M0 0L200 0L200 200L0 200ZM50 50L50 150L150 150L150 50Z`, fill: '#0033cc' })
+    const edge = (n: number) => [{ x: 50 + n, y: 48 }, { x: 150 - n, y: 48 }]
+    const corners = [{ x: 152, y: 48 }, { x: 152, y: 152 }, { x: 48, y: 152 }, { x: 48, y: 48 }]
+    for (const stop of [60, 66, 74, 80]) {
+      const round = [{ x: 70, y: 48 }, ...edge(25), ...corners, { x: stop, y: 48 }]
+      for (const track of [round, [...round].reverse()]) {
+        const r = go(inside, track, { share: true })!
+        const [s, ...more] = parsePath(r.doc.paths[0].d)
+        const xs = s.nodes.flatMap((n) => [n.x, n.y])
+        expect([more.length, s.closed, s.nodes.length < 9]).toEqual([0, true, true])
+        expect([Math.min(...xs), Math.max(...xs)].map((v) => Math.round(v / 4))).toEqual([12, 38])
+        // Going round the same way as before, a shape in a hole stays one.
+        const area = s.nodes.reduce((n, p, i) => n + s.nodes.at(i - 1)!.x * p.y - p.x * s.nodes.at(i - 1)!.y, 0) / 2
+        expect(area).toBeGreaterThan(10000)
+        expect(parsePath(r.doc.paths[1].d)[1].nodes.length).toBe(s.nodes.length)
+      }
+    }
+  })
+  it('swaps the long way round when that’s what was traced', () => {
+    for (const track of [arc(100, 100, 62, 0, 330), arc(100, 100, 62, 330, 0)]) {
+      const circle = doc({ id: 'c', d: 'M160 100C160 133 133 160 100 160C67 160 40 133 40 100C40 67 67 40 100 40C133 40 160 67 160 100Z', fill: '#111111' })
+      const [s] = parsePath(go(circle, track)!.doc.paths[0].d)
+      const area = s.nodes.reduce((n, p, i) => n + s.nodes.at(i - 1)!.x * p.y - p.x * s.nodes.at(i - 1)!.y, 0) / 2
+      expect(area).toBeGreaterThan(5000)
+    }
+  })
   it('leaves the path alone when the track starts away from it, or only crosses it', () => {
     expect(go(filled, [{ x: 10, y: 10 }, { x: 40, y: 40 }])).toBeNull()
     expect(go(filled, [{ x: 100, y: 50 }, { x: 100, y: 100 }])).toBeNull()

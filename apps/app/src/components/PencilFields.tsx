@@ -1,7 +1,8 @@
 /** The Pencil's settings in the panel: how much it smooths, and whether it redraws the selected path. */
+import { ShareEdges } from './PathNodeFields'
 import { Slider } from './controls/fields'
 
-export type PencilProps = { smoothness: number; setSmoothness: (n: number) => void; redraws: boolean; setRedraws: (on: boolean) => void; error: string | null }
+export type PencilProps = { smoothness: number; setSmoothness: (n: number) => void; redraws: boolean; setRedraws: (on: boolean) => void; error: string | null; shareEdges: boolean; onShareEdges: (on: boolean) => void }
 
 export function PencilFields(p: PencilProps) {
   return (
@@ -12,6 +13,7 @@ export function PencilFields(p: PencilProps) {
         <input type="checkbox" className="mt-0.5 accent-[var(--c-accent)]" checked={p.redraws} onChange={(e) => p.setRedraws(e.target.checked)} data-pencil-redraws="" />
         Redraw the selected path when I draw along it, or carry it on from its end
       </label>
+      {p.redraws && <ShareEdges {...p} />}
       {p.error && (
         <p role="alert" className="text-[12.5px] text-accent">
           {p.error}

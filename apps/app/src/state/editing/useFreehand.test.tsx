@@ -15,6 +15,7 @@ const traced: Doc = { width: 200, height: 200, paths: [{ id: 'a', d: 'M50 50L150
 let root: Root
 let doc: Doc
 let steps: number
+let image = 'a.png'
 let selection: ReturnType<typeof useSelection>
 let free: ReturnType<typeof useFreehand>
 
@@ -26,7 +27,7 @@ function Probe() {
   const commit = (next: (e: Edits) => Edits, key: string | null = null) => setHistory((h) => push(h, next(h.present), key))
   selection = useSelection({ doc, shown: visiblePaths(doc, edits.inks), edits, tool: 'pencil', onEdit: () => {} })
   const { editDoc, shareEdges } = useShapeEdits({ doc, traced, edits, commit, tool: 'pencil', selection })
-  free = useFreehand({ tool: 'pencil', selection, editDoc, shareEdges, colour: '#00aa00', width: 3, onEdit: () => {} })
+  free = useFreehand({ tool: 'pencil', image, selection, editDoc, shareEdges, colour: '#00aa00', width: 3, onEdit: () => {} })
   return null
 }
 const draw = (...track: Pt[]) => act(async () => void (await free.onPencil(track, 1, 6, selection.onCanvas.filter((p) => selection.selectedIds.includes(p.id)))))
@@ -43,6 +44,20 @@ it('draws a line in the color and width in hand, selected, and nothing for a cli
   await draw({ x: 10, y: 10 }, { x: 40, y: 20 }, { x: 80, y: 10 })
   expect(doc.paths[1]).toMatchObject({ fill: '#00aa00', stroke: 3 })
   expect([selection.selectedIds, steps]).toEqual([[doc.paths[1].id], 1])
+})
+
+it('keeps both of two strokes that waited for it to load, and drops one drawn on another image', async () => {
+  act(() => selection.selectIds(['a']))
+  const go = (...track: Pt[]) => free.onPencil(track, 1, 6, selection.onCanvas)
+  await act(async () => void (await Promise.all([go({ x: 80, y: 50 }, { x: 100, y: 30 }, { x: 120, y: 50 }), go({ x: 80, y: 150 }, { x: 100, y: 170 }, { x: 120, y: 150 })])))
+  const ys = [...doc.paths[0].d.matchAll(/[\d.]+[ ,]([\d.]+)/g)].map((m) => Number(m[1]))
+  expect([Math.min(...ys) < 45, Math.max(...ys) > 155]).toEqual([true, true])
+  const late = go({ x: 10, y: 10 }, { x: 40, y: 20 }, { x: 80, y: 10 })
+  image = 'b.png'
+  act(() => root.render(<Probe />))
+  await act(async () => void (await late))
+  image = 'a.png'
+  expect(doc.paths.length).toBe(1)
 })
 
 it('redraws the selected path along it, unless that’s turned off', async () => {

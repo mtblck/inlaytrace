@@ -2,7 +2,7 @@
  * A phone's tool bar (below lg): the Edit tool's settings in a slim bar along the
  * foot of the canvas, so they are in reach while you draw, even with the panel
  * tucked away. Shape: color, and its corner radius, sides or line width; Pen: color,
- * line width, Finish and Cancel; Fill: color; Eraser: width; Magic wand: tolerance; Mirror: the mirror
+ * line width, Finish and Cancel; Pencil: color, line width, smoothness; Fill: color; Eraser: width; Magic wand: tolerance; Mirror: the mirror
  * itself. *More* opens the panel at the tool's full settings. Clean up's brush has
  * its own bar (CleanUp.tsx). On a wide screen the sidebar holds all of this.
  */
@@ -49,13 +49,13 @@ export function Num(p: { label: string; value: number; min: number; max: number;
     if (!editing) setText(String(p.value))
   }, [p.value, editing])
   return (
-    <label className="flex shrink-0 items-center gap-1.5" htmlFor={p.id}>
-      <span className="text-ink-muted">{p.label}</span>
+    <label className="flex min-w-0 items-center gap-1.5" htmlFor={p.id}>
+      <span className="shrink-0 text-ink-muted">{p.label}</span>
       <input
         id={p.id}
         type="number"
         inputMode="decimal"
-        className="h-8 w-14 rounded-md border border-rule bg-paper px-1.5 font-mono text-[13px]"
+        className="h-8 w-14 min-w-9 shrink rounded-md border border-rule bg-paper px-1.5 font-mono text-[13px]"
         min={p.min}
         max={p.max}
         step={p.step}

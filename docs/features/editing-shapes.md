@@ -386,7 +386,8 @@ Illustrator:
 Start anywhere else and you get a new path. To draw over a selected shape without
 changing it, untick *Redraw the selected path* in the panel. On an edge shared
 with one neighbor the neighbor changes too; a stretch that runs along several
-neighbors, or a locked one, changes only the shape you drew on. Each line is one undo step.
+neighbors, or a locked one, changes only the shape you drew on.
+*Move shared edges with neighbors* turns that off, as it does for nodes. Each line is one undo step.
 
 Without a pointer, Tab to the image, press Space to start, draw with the arrow
 keys and press Space again to end; Esc drops it.

@@ -1,6 +1,6 @@
 /**
- * The Pen and the Shape tool (#210), and the vector Eraser and Knife (#211), on
- * the canvas: a transparent sheet over the drawing that turns pointer drags
+ * The Pen, the Pencil and the Shape tool (#210), and the vector Eraser and Knife
+ * (#211), on the canvas: a transparent sheet over the drawing that turns pointer drags
  * into a path, a brush stroke or a cut, previewed as you go. The geometry is
  * lib/draw.ts and lib/cut.ts; this only gathers points.
  *
@@ -15,6 +15,7 @@ import { lineEnd, penDrag, penPath, shapePath, type PenNode, type ShapeSettings 
 import type { ShownPath } from '../lib/doc'
 import { nodeHit, type NodeEdit } from '../lib/pathNodes'
 import type { Pt } from '../lib/pathdata'
+import { closes } from '../lib/strokeEnds'
 import { tracks } from './canvas/types'
 import { Crosshair } from './canvas/parts'
 import { CutLine, NodeSign, PathNodes } from './canvas/PathNodes'
@@ -250,7 +251,10 @@ export function DrawLayer(p: DrawLayerProps) {
         // The Eraser's track, or the Pencil's line so far: a single point draws as a dot (a zero-length line with round caps).
         <polyline
           points={held!.track.length > 1 ? track : `${track} ${track}`}
-          fill="none"
+          // Filled once letting go would close it, as the shape it becomes.
+          fill={pencil && closes(held!.track, p.unit) ? p.colour : 'none'}
+          fillOpacity={0.35}
+          data-closes={pencil && closes(held!.track, p.unit) ? '' : undefined}
           stroke={pencil ? p.colour : 'var(--c-accent)'}
           strokeOpacity={pencil ? 1 : 0.35}
           strokeWidth={pencil ? p.strokeWidth : p.eraserWidth}
