@@ -24,6 +24,10 @@ export const TEXT_DEFAULT: TextStyle = { font: 'Montserrat-700', size: 48, align
 export const MAX_WORDS = 500
 export const TEXT_LIMITS = { size: [1, 5000], spacing: [-20, 200], leading: [0.5, 5] } as const
 
+/** A scaled text's own size can be past what its field takes, which is the size it's seen at; these are only sane bounds. */
+const KEPT_SIZE = [1e-4, 1e7] as const
+export const keptSize = (v: number) => Math.min(KEPT_SIZE[1], Math.max(KEPT_SIZE[0], v))
+
 /** A short fingerprint (FNV-1a) of path data. */
 export function fingerprint(d: string): string {
   let h = 0x811c9dc5
@@ -43,7 +47,7 @@ export function moveText(p: { d: string; text?: TextInfo }, m: Affine, d: string
 }
 
 /** How much bigger the text is drawn than it's set: scaling its box scales its size with it. */
-export const textScale = (t: TextInfo) => Math.sqrt(Math.abs(t.at[0] * t.at[3] - t.at[1] * t.at[2]))
+export const textScale = (t: Pick<TextInfo, 'at'>) => Math.sqrt(Math.abs(t.at[0] * t.at[3] - t.at[1] * t.at[2]))
 
 const within = (v: unknown, [lo, hi]: readonly [number, number]): v is number => typeof v === 'number' && v >= lo && v <= hi
 
@@ -54,7 +58,7 @@ export function checkText(x: unknown): TextInfo | undefined {
   if (typeof words !== 'string' || !words.trim() || words.length > MAX_WORDS || typeof of !== 'string' || of.length > 32) return undefined
   // It becomes part of a file's address.
   if (typeof font !== 'string' || !/^[A-Za-z0-9]{1,40}-\d{3}$/.test(font)) return undefined
-  if (!within(size, TEXT_LIMITS.size) || !within(spacing, TEXT_LIMITS.spacing) || !within(leading, TEXT_LIMITS.leading) || !ALIGNS.includes(align as TextAlign)) return undefined
+  if (!within(size, KEPT_SIZE) || !within(spacing, TEXT_LIMITS.spacing) || !within(leading, TEXT_LIMITS.leading) || !ALIGNS.includes(align as TextAlign)) return undefined
   if (!Array.isArray(at) || at.length !== 6 || !at.every((v) => Number.isFinite(v))) return undefined
   return { words, font, size, align: align as TextAlign, spacing, leading, at: [...at] as TextInfo['at'], of }
 }

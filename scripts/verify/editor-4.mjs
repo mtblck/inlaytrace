@@ -1,5 +1,5 @@
 /** The editor part, fourth: the Text tool. Run by verify.mjs. */
-import { check, MOD, newPage, pointOn, shot, VECTOR } from './kit.mjs'
+import { check, MOD, newPage, openRow, pointOn, shot, VECTOR } from './kit.mjs'
 import { url } from './args.mjs'
 
 {
@@ -55,6 +55,13 @@ import { url } from './args.mjs'
   await page.keyboard.insertText('Hi')
   const again = await until(box, (b) => b.w < moved.w / 2)
   check(moved.y > before.y + 1 && again.w < moved.w / 2 && Math.abs(again.x - moved.x) < 4, `moved, a double-click types in it again, in its new place (${JSON.stringify({ before, moved, again })})`)
+  // With another row of the panel open, typing in it brings its fields back.
+  await words.evaluate((e) => e.blur())
+  await openRow(page, 'shapes')
+  const hidden = !(await words.isVisible())
+  const there = await pointOn(page, await page.locator('path[data-path-id]').last().getAttribute('data-path-id'))
+  await page.mouse.dblclick(there.x, there.y)
+  check(hidden && (await until(() => words.evaluate((e) => e === document.activeElement), Boolean)) && (await words.isVisible()), 'a double-click opens its fields over another row')
   // Reshaped, it's a plain shape.
   await words.evaluate((e) => e.blur())
   const ink = await pointOn(page, await page.locator('path[data-path-id]').last().getAttribute('data-path-id'))
@@ -70,5 +77,28 @@ import { url } from './args.mjs'
   check((await until(() => page.locator('[data-text-fields]').count(), (n) => n === 0)) === 0, 'with a node moved, it is a plain shape')
   await page.keyboard.press(`${MOD}+z`)
   check((await until(() => page.locator('[data-text-fields]').count(), (n) => n === 1)) === 1, 'and Undo makes it text again')
+  // Without a mouse: Space puts a text at the crosshair.
+  const count = await page.locator(VECTOR).count()
+  await page.keyboard.press('t')
+  await page.locator('[data-draw-target]').focus()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Space')
+  check((await until(() => words.evaluateAll((e) => e[0] === document.activeElement && !!e[0]), Boolean)) && (await page.locator(VECTOR).count()) === count + 1, 'Space on the crosshair puts one there and takes its words')
   await page.close()
+
+  // On a phone, the words are in view above the dock.
+  const phone = await newPage({ width: 390, height: 844 }, 'light', { hasTouch: true, isMobile: true })
+  await phone.goto(url)
+  await phone.locator('input[type=file]').setInputFiles({ name: 'card.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
+  await phone.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await phone.locator('[data-dock-slot=draw]').click()
+  await phone.locator('[data-dock-list=draw]').getByRole('menuitemradio', { name: 'Text' }).click()
+  const sheet = await phone.locator('svg[aria-label="Traced SVG"]').boundingBox()
+  await phone.touchscreen.tap(sheet.x + sheet.width / 4, sheet.y + sheet.height / 2)
+  await phone.locator('[data-text-words]').waitFor({ timeout: 10_000 })
+  await phone.waitForTimeout(600)
+  const [field, dock] = [await phone.locator('[data-text-words]').boundingBox(), await phone.locator('[data-dock]').boundingBox()]
+  check(field && field.y > 56 && field.y + field.height <= dock.y, `on a phone, the words are above the dock (${field && Math.round(field.y + field.height)} of ${Math.round(dock.y)})`)
+  await shot(phone, 'text-phone')
+  await phone.close()
 }

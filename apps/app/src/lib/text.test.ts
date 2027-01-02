@@ -53,6 +53,9 @@ describe('setting text', () => {
     // A script font's letters join.
     expect(await outlines('nn', 'Pacifico-400')).toBe(1)
   })
+  it('finds the accented letter for a letter and its accent typed apart', async () => {
+    expect(await set({ words: 'e\u0301' })).toEqual(await set({ words: 'é' }))
+  })
   it('says which characters the font doesn’t have, and sets the rest', async () => {
     const r = await set({ words: 'Aж 字' })
     expect(r.missing).toEqual(['ж', '字'])
@@ -104,6 +107,8 @@ describe('a text’s words', () => {
     const p = await shape()
     const back = checkEdits({ inks: { recolor: {}, removed: [] }, doc: { width: 200, height: 100, paths: [p] } }).doc!.paths[0]
     expect(textOf(back)).toEqual(p.text)
+    // Scaled up and then typed small, or the other way: its own size is past what the field takes, and it's kept.
+    for (const size of [0.4, 6000]) expect(checkText({ ...p.text, size })?.size).toBe(size)
     for (const bad of [{ font: '../../x-400' }, { size: -1 }, { size: '9' }, { words: '' }, { words: 'x'.repeat(501) }, { align: 'middle' }, { at: [1, 0, 0, 1, 0] }, { at: [1, 0, 0, 1, 0, null] }]) expect(checkText({ ...p.text, ...bad })).toBeUndefined()
     expect(checkText('words')).toBeUndefined()
   })

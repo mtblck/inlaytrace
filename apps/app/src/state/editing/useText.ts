@@ -9,65 +9,95 @@ import { cleanName, newId, type Doc, type DocPath } from '../../lib/doc'
 import { addShape } from '../../lib/draw'
 import { loadPaper } from '../../lib/paper'
 import type { Pt } from '../../lib/pathdata'
-import { fingerprint, TEXT_DEFAULT, textOf, textScale, type TextInfo, type TextStyle } from '../../lib/textShape'
+import { fingerprint, TEXT_DEFAULT, TEXT_LIMITS, textOf, textScale, type TextInfo, type TextStyle } from '../../lib/textShape'
 import { pathBounds } from '../../lib/transform'
 import type { Tool } from '../../components/Canvas'
 import type { Selection } from './useSelection'
 import type { ShapeEdits } from './useShapeEdits'
 
-type Input = { colour: string; setTool: (tool: Tool) => void; onEdit: () => void; selection: Selection; editDoc: ShapeEdits['editDoc'] }
+export type TextInput = {
+  colour: string
+  /** The tool in hand, or null outside Edit shapes. */
+  tool: Tool | null
+  /** Which image is open: a font that lands once another one is changes nothing. */
+  image: string | null
+  setTool: (tool: Tool) => void
+  onEdit: () => void
+  /** Bring up the panel's tool options, where the text's fields are. */
+  showFields: () => void
+  selection: Selection
+  editDoc: ShapeEdits['editDoc']
+}
 /** A text as the panel has it: everything but the outlines' fingerprint. */
 export type TextDraft = Omit<TextInfo, 'of'>
 
 /** What a text is called in the Layers list: its own first line, until it's renamed. */
 const nameOf = (words: string) => cleanName(words.trim().split('\n')[0].slice(0, 40))
 
-export function useText({ colour, setTool, onEdit, selection, editDoc }: Input) {
+export function useText({ colour, tool, image, setTool, onEdit, showFields, selection, editDoc }: TextInput) {
   const { docRef, selectableIds, selectedIds, setSelectedIds, setSelectedNodes } = selection
   /** The text whose words to put the keyboard in, until the panel has done it (`typed`). */
   const [typing, setTyping] = useState<string | null>(null)
-  const [textError, setTextError] = useState<string | null>(null)
+  /** What the panel says of a text by its id (`null`: one being added): its font is on its way, lacks a character or didn't load. */
+  const [note, setNote] = useState<{ id: string | null; text: string } | null>(null)
   /** How the last text was set: the next one starts the same. */
   const style = useRef<TextStyle | null>(null)
   const asked = useRef(new Map<string, number>())
+  /** The text being added while its font loads: another click moves it there instead of adding a second. */
+  const placing = useRef<{ id: string; image: string | null } | null>(null)
+  /** The latest render's, for when a font lands. */
+  const now = useRef({ editDoc, image, tool })
+  now.current = { editDoc, image, tool }
 
   const typeIn = (id: string) => {
     setTool('select')
     setSelectedIds([id])
     setSelectedNodes([])
     setTyping(id)
+    showFields()
     onEdit()
   }
 
-  /** Set `t`, then hand its outlines to `put`, unless the same shape has been asked for again meanwhile. Whether it did. */
-  const draw = async (id: string, t: TextDraft, put: (d: string, text: TextInfo) => void): Promise<boolean> => {
+  /**
+   * Set `t`, then hand its outlines to `put`, unless the same text has been asked for again or another image opened
+   * meanwhile. Whether it did. `of`: the text its note is about.
+   */
+  const draw = async (id: string, of: string | null, t: TextDraft, put: (d: string, text: TextInfo) => void): Promise<boolean> => {
     const n = (asked.current.get(id) ?? 0) + 1
     asked.current.set(id, n)
-    setTextError(null)
+    const current = () => asked.current.get(id) === n && now.current.image === image
+    const say = (text: string) => current() && setNote(text ? { id: of, text } : null)
+    const slow = setTimeout(() => say('Loading the font…'), 250)
     try {
       const [paper, { loadFont, renderText }] = await Promise.all([loadPaper(), import('../../lib/textRender')])
       const font = await loadFont(t.font)
-      if (asked.current.get(id) !== n) return false
+      // Letters typed faster than a long text is set are set together.
+      await new Promise((done) => setTimeout(done, 20))
+      if (!current()) return false
       const { d, missing } = renderText(paper, font, t)
-      if (missing.length) setTextError(`This font has no ${missing.slice(0, 5).map((c) => `“${c}”`).join(', ')}${missing.length > 5 ? ' and more' : ''}, so ${missing.length === 1 ? 'it’s' : 'they’re'} left out.`)
+      say(missing.length ? `This font has no ${missing.slice(0, 5).map((c) => `“${c}”`).join(', ')}${missing.length > 5 ? ' and more' : ''}, so ${missing.length === 1 ? 'it’s' : 'they’re'} left out.` : '')
       if (!d) return false
       put(d, { ...t, of: fingerprint(d) })
       return true
     } catch {
-      if (asked.current.get(id) === n) setTextError('The font didn’t load: check your connection and try again. Your drawing is unchanged.')
+      say('The font didn’t load: check your connection and try again. Your drawing is unchanged.')
       return false
+    } finally {
+      clearTimeout(slow)
     }
   }
 
   /** A change from the panel. `key`: changes that share one undo together. */
   const setText = (id: string, t: TextDraft, key: string): Promise<boolean> => {
-    style.current = { font: t.font, size: t.size * textScale({ ...t, of: '' }), align: t.align, spacing: t.spacing, leading: t.leading }
-    return draw(id, t, (d, text) => {
-      // Moved while its font loaded: set it again where it is now.
-      const now = docRef.current?.paths.find((p) => p.id === id)
-      const at = now && textOf(now)?.at
-      if (at && at.some((v, i) => v !== t.at[i])) return void setText(id, { ...t, at }, key)
-      editDoc(
+    const size = Math.min(TEXT_LIMITS.size[1], Math.max(TEXT_LIMITS.size[0], t.size * textScale(t)))
+    style.current = { font: t.font, size, align: t.align, spacing: t.spacing, leading: t.leading }
+    return draw(id, id, t, (d, text) => {
+      // Gone, or a plain shape by now: there is nothing to set. Moved while its font loaded: set it again where it is.
+      const shape = docRef.current?.paths.find((p) => p.id === id)
+      const at = shape && textOf(shape)?.at
+      if (!at) return
+      if (at.some((v, i) => v !== t.at[i])) return void setText(id, { ...t, at }, key)
+      now.current.editDoc(
         (doc) => ({
           ...doc,
           paths: doc.paths.map((p): DocPath => {
@@ -93,18 +123,25 @@ export function useText({ colour, setTool, onEdit, selection, editDoc }: Input) 
       return !!b && at.x >= b.x && at.x <= b.x + b.w && at.y >= b.y && at.y <= b.y + b.h
     })
     if (there) return typeIn(there.id)
-    const id = newId()
+    const mine = (placing.current = { id: placing.current?.image === image ? placing.current.id : newId(), image })
+    const { id } = mine
     const above = selectedIds
     const set = style.current ?? { ...TEXT_DEFAULT, size: Math.max(1, Math.round(Math.max(doc.width, doc.height) / 10)) }
     const t: TextDraft = { ...set, words: 'Text', at: [1, 0, 0, 1, at.x, at.y] }
-    void draw(id, t, (d, text) => {
-      editDoc((current) => {
+    void draw(id, null, t, (d, text) => {
+      // Another tool by now: they've moved on.
+      if (now.current.tool !== 'text') return
+      now.current.editDoc((current) => {
         const next: Doc = addShape(current, d, colour, null, above, id).doc
         return { ...next, paths: next.paths.map((p) => (p.id === id ? { ...p, name: nameOf(t.words), text } : p)) }
       })
       typeIn(id)
+    }).finally(() => {
+      if (placing.current === mine) placing.current = null
     })
   }
 
-  return { onText, setText, typeIn, typing, typed: () => setTyping(null), textError }
+  /** What to say under the fields of text `id`, or with the Text tool (`null`). */
+  const textNote = (id: string | null) => (note && note.id === id ? note.text : null)
+  return { onText, setText, typeIn, typing, typed: () => setTyping(null), textNote }
 }

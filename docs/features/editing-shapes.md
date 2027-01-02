@@ -346,7 +346,7 @@ Click where the text should start (or press *Add text* in the panel for some in
 the middle). A word appears, selected, and the *Text* panel takes your typing:
 type over it, ⏎ for a new line. There you also pick:
 
-- the **Font**, from 112 families, and its **Weight**, where it has more than one
+- the **Font**, from 108 families, and its **Weight**, where it has more than one
 - the **Size** in pixels, the **Letter spacing** (a percentage of the size) and
   the **Line height** (1.2 is 1.2 times the size)
 - whether the lines **Align** left, centered or right, at the place you clicked
@@ -361,12 +361,13 @@ It stays text: select it, double-click it, or click it with the Text tool to
 change the words. That lasts through moving, scaling, turning, flipping and
 copying, and comes back with your saved session. Once you change its outlines
 (a node, the Eraser, Combine, *Break apart*) it's a plain shape; Undo makes it
-text again. A file you export holds the outlines only, so open that again and
-it's shapes.
+text again. A file you export holds the outlines, not the words as text, so open
+that again and it's shapes. The start of the words is the shape's name, though,
+which an SVG keeps as its `id`; rename the shape in Layers to change it.
 
 The fonts are the ones *Recognize text* uses, free for any work, cut down to
-the letters of Western European languages; the panel says if yours has a
-character the font doesn't. Each is fetched from this site when you pick it
+plain Latin letters and the usual Western European accents (no œ or Ÿ); the
+panel says if yours has a character the font doesn't. Each is fetched from this site when you pick it
 (about 15 KB), and what you type never leaves your device.
 
 ## Eraser (E) and Knife (C): rub out and cut

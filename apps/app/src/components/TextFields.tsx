@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { TextDraft } from '../state/editing/useText'
 import type { FontFamily, FontKind } from '../lib/textRender'
-import { MAX_WORDS, TEXT_LIMITS, textScale, type TextAlign, type TextInfo } from '../lib/textShape'
+import { MAX_WORDS, keptSize, TEXT_DEFAULT, TEXT_LIMITS, textScale, type TextAlign, type TextInfo } from '../lib/textShape'
 import { Choice, Section } from './controls/fields'
 
 const KINDS: [FontKind, string][] = [
@@ -17,6 +17,9 @@ const WEIGHT: Record<number, string> = { 300: 'Light', 400: 'Regular', 500: 'Med
 const nearest = (f: FontFamily, weight: number) => f.styles.reduce((a, b) => (Math.abs(b.weight - weight) < Math.abs(a.weight - weight) ? b : a))
 const same = (a: TextDraft, b: TextDraft) => JSON.stringify([a.words, a.font, a.size, a.align, a.spacing, a.leading, a.at]) === JSON.stringify([b.words, b.font, b.size, b.align, b.spacing, b.leading, b.at])
 
+/** Changes up to the next pause (a field left, a button let go) share one undo; counted here so that a text picked again starts a new one. */
+let burst = 0
+
 export function TextFields(p: {
   id: string
   text: TextInfo
@@ -24,14 +27,13 @@ export function TextFields(p: {
   /** Whether the words should take the keyboard now; `onTyped` once they have. */
   typing: boolean
   onTyped: () => void
-  error: string | null
+  note: string | null
 }) {
   const [draft, setDraft] = useState<TextDraft>(p.text)
   const [families, setFamilies] = useState<FontFamily[] | null>(null)
   const words = useRef<HTMLTextAreaElement>(null)
   /** Changes sent and not drawn yet: until they are, the fields are ahead of the drawing. */
   const sent = useRef(0)
-  const seq = useRef(0)
   // The drawing changed by something else (undo, a drag): show it.
   const shown = useRef(p.text)
   if (shown.current !== p.text) {
@@ -51,6 +53,8 @@ export function TextFields(p: {
     if (!typing) return
     words.current?.focus()
     words.current?.select()
+    // On a phone the dock covers the panel's foot, which the browser counts as in view.
+    words.current?.closest('section')?.scrollIntoView?.({ block: 'start' })
     onTyped()
   }, [typing, onTyped])
 
@@ -60,9 +64,9 @@ export function TextFields(p: {
     setDraft(next)
     if (!next.words.trim()) return
     sent.current++
-    void p.onText(p.id, next, `text-${p.id}-${key}-${seq.current}`).finally(() => sent.current--)
+    void p.onText(p.id, next, `text-${p.id}-${key}-${burst}`).finally(() => sent.current--)
   }
-  const done = () => seq.current++
+  const done = () => burst++
 
   const [name, weight] = [draft.font.slice(0, -4), Number(draft.font.slice(-3))]
   const family = families?.find((f) => f.styles.some((s) => s.id === draft.font))
@@ -75,7 +79,6 @@ export function TextFields(p: {
           <span className="field-label">Words</span>
           <textarea ref={words} className={`${field} block resize-y`} rows={2} maxLength={MAX_WORDS} value={draft.words} onChange={(e) => change({ words: e.target.value }, 'words')} data-text-words="" />
         </label>
-        {!draft.words.trim() && <p className="field-hint">Empty for now: the drawing keeps the last words until you type some. To take the text out, delete the shape.</p>}
         <label className="block space-y-1.5">
           <span className="field-label">Font</span>
           <select
@@ -121,7 +124,7 @@ export function TextFields(p: {
               ))}
             </select>
           </label>
-          <Amount label="Size (px)" value={draft.size * scale} limits={TEXT_LIMITS.size} step={1} onValue={(v) => change({ size: v / scale }, 'size')} />
+          <Amount label="Size (px)" value={draft.size * scale} limits={TEXT_LIMITS.size} step={1} onValue={(v) => change({ size: keptSize(v / scale) }, 'size')} />
           <Amount label="Letter spacing (%)" value={draft.spacing} limits={TEXT_LIMITS.spacing} step={1} onValue={(v) => change({ spacing: v }, 'spacing')} />
           <Amount label="Line height" value={draft.leading} limits={TEXT_LIMITS.leading} step={0.1} onValue={(v) => change({ leading: v }, 'leading')} />
         </div>
@@ -136,7 +139,7 @@ export function TextFields(p: {
           onChange={(align) => change({ align }, 'align')}
         />
         <p role="status" className="text-[12.5px] text-accent empty:hidden" data-text-note="">
-          {p.error}
+          {draft.words.trim() ? p.note : 'Empty for now: the drawing keeps the last words until you type some. To take the text out, delete the shape.'}
         </p>
         <p className="field-hint">It’s drawn as outlines, so every file shows it the same with no font needed. Change its nodes, cut it or combine it, and it becomes a plain shape you can no longer type in.</p>
       </div>
@@ -171,7 +174,9 @@ function Amount(p: { label: string; value: number; limits: readonly [number, num
 }
 
 /** The Text tool's own panel, before there is a text: what to do, and a way to do it without a click on the drawing. */
-export function TextToolFields(p: { onAdd: () => void; error: string | null }) {
+export function TextToolFields(p: { onAdd: () => void; note: string | null }) {
+  // The first text's font, while they pick a place for it.
+  useEffect(() => void import('../lib/textRender').then((m) => m.loadFont(TEXT_DEFAULT.font)).catch(() => {}), [])
   return (
     <div className="space-y-3" data-text-tool="">
       <p className="field-hint">Click where the text should start, then type it here. Click text already in the drawing to change it. It takes the Pen and Shape tools’ color, and goes just above the selected shape.</p>
@@ -179,7 +184,7 @@ export function TextToolFields(p: { onAdd: () => void; error: string | null }) {
         Add text
       </button>
       <p role="status" className="text-[12.5px] text-accent empty:hidden">
-        {p.error}
+        {p.note}
       </p>
     </div>
   )

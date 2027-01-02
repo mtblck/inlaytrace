@@ -186,6 +186,13 @@ import { url } from './args.mjs'
   await mobile.keyboard.press('Escape')
   await dock.locator('[data-dock-slot=draw]').click()
   check((await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio').allInnerTexts()).join() === 'Pen,Shape,Text,Fill,Gradient,Eraser,Knife', 'tapping Draw lists its tools')
+  {
+    const size = mobile.viewportSize()
+    await mobile.setViewportSize({ width: 320, height: size.height })
+    const boxes = await mobile.locator('[data-dock-list=draw] [role=menuitemradio]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => [Math.round(r.left), Math.round(r.right)]))
+    check(boxes.every(([l, r]) => l >= 0 && r <= 320), `and all of them fit a 320 px phone (${boxes.join(' ')})`)
+    await mobile.setViewportSize(size)
+  }
   await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio', { name: 'Shape' }).click()
   check(
     (await mobile.locator('[data-dock-choice=shape]').getByRole('menuitemradio').allInnerTexts()).join() === 'Rectangle,Ellipse,Polygon,Line',

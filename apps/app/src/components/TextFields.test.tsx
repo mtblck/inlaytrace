@@ -34,7 +34,7 @@ function Page() {
   const [text, setText] = useState(start)
   const [typing, setTyping] = useState(true)
   undo = () => setText({ ...start })
-  return <TextFields id="a" text={text} typing={typing} onTyped={() => setTyping(false)} error={null} onText={(_, t, key) => new Promise((done) => sent.push({ t, key, land: () => (setText({ ...t, of: 'y' }), done(true)) }))} />
+  return <TextFields id="a" text={text} typing={typing} onTyped={() => setTyping(false)} note={null} onText={(_, t, key) => new Promise((done) => sent.push({ t, key, land: () => (setText({ ...t, of: 'y' }), done(true)) }))} />
 }
 const words = () => host.querySelector<HTMLTextAreaElement>('[data-text-words]')!
 const put = (el: HTMLElement, proto: typeof HTMLInputElement | typeof HTMLTextAreaElement | typeof HTMLSelectElement, v: string) =>

@@ -258,13 +258,13 @@ export function Dock(p: { modes: WorkMode[]; labels: Record<WorkMode, string>; m
       )}
 
       {open && choice && (
-        // A slot's tools, as round buttons in one row above the dock, like the mode picker; smaller when there are more of them.
+        // A slot's tools, as round buttons in a row above the dock, like the mode picker; smaller when there are more of them, and two rows from seven.
         <div
           ref={menu}
           role="menu"
           aria-label={choice.label}
           onKeyDown={menuKeys}
-          className={`pointer-events-none fixed inset-x-0 bottom-[calc(var(--dock-h)+18px)] z-50 flex items-start justify-center lg:hidden ${choice.items.length >= 5 ? 'gap-1.5' : choice.items.length === 4 ? 'gap-2' : 'gap-5'}`}
+          className={`pointer-events-none fixed inset-x-0 bottom-[calc(var(--dock-h)+18px)] z-50 flex items-start justify-center lg:hidden ${choice.items.length >= 7 ? 'flex-wrap gap-x-1.5 gap-y-3 px-[max(8px,calc(50vw-150px))]' : choice.items.length >= 5 ? 'gap-1.5' : choice.items.length === 4 ? 'gap-2' : 'gap-5'}`}
           data-dock-list={open.id}
           data-dock-choice={follow ?? undefined}
         >

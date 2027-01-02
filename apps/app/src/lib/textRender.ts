@@ -54,7 +54,8 @@ export function renderText(paper: typeof PaperNS, font: Font, t: Omit<TextInfo, 
   const gap = (t.spacing / 100) * t.size
   const [a, b, c, e, x0, y0] = t.at
   const out: string[] = []
-  t.words.split('\n').forEach((line, row) => {
+  // Composed, so an accent typed apart from its letter finds the font's accented one.
+  t.words.normalize('NFC').split('\n').forEach((line, row) => {
     const commands: PathCommand[] = []
     let x = 0
     let prev: ReturnType<Font['charToGlyph']> | null = null

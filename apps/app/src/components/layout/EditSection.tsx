@@ -94,12 +94,12 @@ export function EditSection(w: Workspace) {
     setText,
     typing,
     typed,
-    textError,
+    textNote,
   } = w
   const text = picksShapes(tool) && selectedPaths.length === 1 ? textOf(selectedPaths[0]) : null
   return (
     <div role="group" id="panel-edit" aria-label="Edit options" hidden={!doc || workMode !== 'edit'}>
-      {text && <TextFields key={`text-${selectedIds[0]}`} id={selectedIds[0]} text={text} onText={setText} typing={typing === selectedIds[0]} onTyped={typed} error={textError} />}
+      {text && <TextFields key={`text-${selectedIds[0]}`} id={selectedIds[0]} text={text} onText={setText} typing={typing === selectedIds[0]} onTyped={typed} note={textNote(selectedIds[0])} />}
       {doc && axis && (
         <EditPanel
           tool={tool}
@@ -111,7 +111,7 @@ export function EditSection(w: Workspace) {
             ) : tool === 'builder' ? (
               <BuilderFields remove={buildRemoves} onRemove={setBuildRemoves} error={buildError} />
             ) : tool === 'text' ? (
-              <TextToolFields onAdd={() => onText({ x: doc.width / 2, y: doc.height / 2 })} error={textError} />
+              <TextToolFields onAdd={() => onText({ x: doc.width / 2, y: doc.height / 2 })} note={textNote(null)} />
             ) : undefined
           }
           draw={{

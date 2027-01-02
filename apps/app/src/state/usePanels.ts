@@ -43,5 +43,11 @@ export function usePanels(workMode: WorkMode) {
     requestAnimationFrame(() => aside.current?.querySelector(selector)?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
   }
 
-  return { openRows, setOpenRows, openRow, exportOpen, setExportOpen, panelTop, reveal, dockNote, setDockNote, aside, canvasColumn, panelDown, setPanelDown, shortcutsOpen, setShortcutsOpen, shortcutsSeen }
+  /** Show Edit's tool options, whatever row was open or however low the panel was. */
+  const showTool = () => {
+    setPanelDown(false)
+    openRow('edit', 'tool')
+  }
+
+  return { showTool, openRows, setOpenRows, openRow, exportOpen, setExportOpen, panelTop, reveal, dockNote, setDockNote, aside, canvasColumn, panelDown, setPanelDown, shortcutsOpen, setShortcutsOpen, shortcutsSeen }
 }
