@@ -11,12 +11,18 @@ import { useText, type TextDraft } from './useText'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
+/** The tool's own code: whether it can be had, and whether it can draw. */
+const code = { gone: false, broken: false }
 /** Fonts land when a test says so, and a text is a box as wide as its words are long. */
 let fonts: { ok: () => void; fail: () => void }[] = []
-vi.mock('../../lib/paper', () => ({ loadPaper: async () => ({}) }))
+vi.mock('../../lib/paper', () => ({ loadPaper: async () => {
+  if (code.gone) throw new TypeError('Failed to fetch dynamically imported module')
+  return {}
+} }))
 vi.mock('../../lib/textRender', () => ({
   loadFont: () => new Promise((ok, fail) => fonts.push({ ok: () => ok({}), fail: () => fail(new Error('offline')) })),
   renderText: (_: unknown, __: unknown, t: TextDraft) => {
+    if (code.broken) throw new Error('no outline')
     const [x, y] = [t.at[4], t.at[5]]
     return { d: `M${x} ${y}L${x + 10 * t.words.length} ${y}L${x} ${y + 10}Z`, missing: t.words.includes('œ') ? ['œ'] : [] }
   },
@@ -191,4 +197,25 @@ it('says when a font is slow, lacks a character or didn’t load, by the text it
   await land('fail')
   expect(text.textNote(id)).toMatch(/didn’t load/)
   expect(textOf(shape())!.words).toBe('Bœuf')
+})
+
+it('blames the font only when it’s the font that failed', async () => {
+  show()
+  try {
+    code.gone = true // an update took the old version's files off the server
+    await click(20, 50)
+    await wait(10)
+    expect(text.textNote(null)).toMatch(/^Part of the app didn’t load.*reload the page/)
+    code.gone = false
+    code.broken = true
+    await click(20, 50)
+    await land()
+    expect(text.textNote(null)).toMatch(/couldn’t be drawn/)
+  } finally {
+    Object.assign(code, { gone: false, broken: false })
+  }
+  await click(20, 50)
+  await land()
+  expect(text.textNote(null)).toBeNull()
+  expect(textOf(shape())!.words).toBe('Text')
 })

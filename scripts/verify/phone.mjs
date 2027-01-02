@@ -1,5 +1,5 @@
 /** The phone part: the sample picker, offline, dark theme and phones, and Clean up. Run by verify.mjs. */
-import { check, fileMenu, INKS, MOD, newPage, openRow, setMode, shot, traced, trySample } from './kit.mjs'
+import { browser, check, fileMenu, INKS, MOD, newPage, openRow, setMode, shot, traced, trySample } from './kit.mjs'
 import { url } from './args.mjs'
 
 // ---- Sample picker: four images, each opening on the look that suits it --------
@@ -44,6 +44,31 @@ import { url } from './args.mjs'
   check(true, 'offline after one visit, the app loads from its cache and traces')
   await off.context().setOffline(false)
   await off.close()
+
+  // An ad blocker refuses analytics.js, and the tab's been open through updates: the app is cached all the same, and
+  // the last three versions' files stay for it. The counter is refused on the page's own context, so no newPage().
+  const context = await browser.newContext()
+  await context.route('**/analytics.js', (r) => r.abort())
+  await context.route('**/sw.js', (r) => r.abort())
+  const old = await context.newPage()
+  await old.goto(url)
+  await old.evaluate(async () => {
+    for (const n of [1, 2, 3, 4]) await (await caches.open(`inlay-shell-old${n}`)).put(`/app/assets/old${n}.js`, new Response('old'))
+    await caches.open('inlay-shell-failed') // what an install that failed leaves
+  })
+  await context.unroute('**/sw.js')
+  await old.reload()
+  await old.evaluate(() => Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('no service worker')), 15_000))])).catch(() => {})
+  await old.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15_000 }).catch(() => {})
+  const kept = await old.evaluate(async () => ({
+    shells: (await caches.keys()).filter((k) => k.startsWith('inlay-shell-')).length,
+    text: (await (await caches.open((await caches.keys()).findLast((k) => k.startsWith('inlay-shell-')))).keys()).some((r) => r.url.includes('/textRender-')),
+    gone: !(await caches.has('inlay-shell-old1')),
+    old: await fetch('/app/assets/old2.js').then((r) => r.text()),
+  }))
+  check(kept.text && kept.shells === 4, `with analytics.js blocked the app is still cached (${JSON.stringify(kept)})`)
+  check(kept.gone && kept.old === 'old', 'an open tab from an earlier version still gets its files')
+  await context.close()
 }
 
 // ---- Dark theme and mobile ------------------------------------------------

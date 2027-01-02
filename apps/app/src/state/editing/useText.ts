@@ -74,9 +74,13 @@ export function useText({ colour, tool, image, setTool, onEdit, showFields, sele
     const current = () => asked.current.get(id) === n && now.current.image === image
     const say = (text: string, about?: string) => current() && setNote((was) => (text ? { id: of, image, text, about } : was?.id === of ? null : was))
     const slow = setTimeout(() => say('Loading the font…'), 250)
+    /** What to say if the step it's on fails. */
+    let failed = 'Part of the app didn’t load. Your work is saved in this browser: check your connection, then reload the page.'
     try {
       const [paper, { loadFont, renderText }] = await Promise.all([loadPaper(), import('../../lib/textRender')])
+      failed = 'The font didn’t load: check your connection and try again. Your drawing is unchanged.'
       const font = await loadFont(t.font)
+      failed = 'This text couldn’t be drawn. Try other words or another font.'
       // Letters typed faster than a long text is set are set together.
       await new Promise((done) => setTimeout(done, 20))
       if (!current()) return false
@@ -86,7 +90,7 @@ export function useText({ colour, tool, image, setTool, onEdit, showFields, sele
       put(d, { ...t, of: fingerprint(d) })
       return true
     } catch {
-      say('The font didn’t load: check your connection and try again. Your drawing is unchanged.')
+      say(failed)
       return false
     } finally {
       clearTimeout(slow)
