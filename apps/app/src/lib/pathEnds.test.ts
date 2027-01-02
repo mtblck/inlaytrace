@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Doc, DocPath } from './doc'
-import { cutAtNodes, joinEnds, openLines } from './pathEnds'
+import { cutAtNodes, joinEnds, joinOffer } from './pathEnds'
 
 const draw = (...paths: Partial<DocPath>[]): Doc => ({ width: 100, height: 100, paths: paths.map((p, i) => ({ id: 'abcd'[i], d: '', fill: '#000000', stroke: 2, ...p })) })
 const ds = (r: ReturnType<typeof joinEnds>) => {
@@ -69,7 +69,39 @@ describe('joining ends', () => {
     expect(r.match(/M/g)).toHaveLength(1)
     expect(r.match(/L/g)).toHaveLength(599)
   })
-  it('counts loose lines', () => {
-    expect(openLines(draw({ d: 'M0 0L9 0M0 5L9 5' }, { d: 'M0 0L9 0L9 9Z' }, { d: 'M0 0L9 0', stroke: undefined }).paths)).toBe(2)
+  it('joins into the front line that has a loose end, not a closed one in front of it', () => {
+    const r = joinEnds(draw({ d: 'M0 0L9 0' }, { d: 'M12 0L20 0' }, { d: 'M50 50L60 50L60 60Z', fill: '#ff0000', stroke: 9 }), ['a', 'b', 'c'])
+    expect(ds(r)).toEqual(['M0 0L9 0L12 0L20 0', 'M50 50L60 50L60 60Z'])
+    expect('selected' in r && r.selected).toEqual(['b'])
+  })
+  it('closes pieces that meet all the way around, as they were before a cut', () => {
+    const cut = cutAtNodes(draw({ d: 'M0 0L10 0L10 10L0 10Z' }), 'a', at(1, 3))
+    if ('error' in cut) throw new Error(cut.error)
+    expect(ds(joinEnds(cut.doc, cut.doc.paths.map((p) => p.id)))[0]).toMatch(/^M[^M]*Z$/)
+  })
+  it('in Direct select, closes the line one picked node is on, and never joins lines nobody picked', () => {
+    const three = draw({ d: 'M0 0L9 0L9 9M50 0L60 0M0 90L9 90' })
+    expect(ds(joinEnds(three, ['a'], at(0)))).toEqual(['M0 0L9 0L9 9ZM50 0L60 0M0 90L9 90'])
+    for (const nodes of [[], at(0, 1, 2)]) expect(joinEnds(three, ['a'], nodes)).toEqual({ error: expect.stringContaining('two loose ends') })
+    expect(ds(joinEnds(draw({ d: 'M0 0L9 0L9 9' }), ['a'], []))).toEqual(['M0 0L9 0L9 9Z'])
+    expect(joinEnds(draw({ d: 'M0 0L9 0L9 9Z' }), ['a'], at(1))).toEqual({ error: expect.stringContaining('closed') })
+  })
+  it('opens a closed loop of one node', () => {
+    expect(ds(cutAtNodes(draw({ d: 'M0 0C20 20 -20 20 0 0Z' }), 'a', at(0)))).toEqual(['M0 0C20 20 -20 20 0 0'])
+  })
+  it('offers only what it can do', () => {
+    const offer = (d: string, nodes?: { sub: number; index: number }[]) => joinOffer(draw({ d }).paths, nodes)
+    expect(offer('M0 0L9 0M0 5L9 5')).toBe('join')
+    expect(offer('M0 0L9 0L9 9')).toBe('close')
+    expect(offer('M0 0L9 0')).toBeNull()
+    expect(offer('M0 0L9 0L9 9Z')).toBeNull()
+    expect(joinOffer(draw({ d: 'M0 0L9 0L9 9', stroke: undefined }).paths)).toBeNull()
+    // In Direct select, by the nodes picked.
+    const two = 'M0 0L9 0L9 9M50 0L60 0'
+    expect(offer(two, [])).toBeNull()
+    expect(offer(two, at(1))).toBe('close')
+    expect(offer(two, at(0, 2))).toBe('close')
+    expect(offer(two, [{ sub: 0, index: 2 }, { sub: 1, index: 0 }])).toBe('join')
+    expect(offer(two, [{ sub: 0, index: 1 }, { sub: 1, index: 0 }])).toBeNull()
   })
 })

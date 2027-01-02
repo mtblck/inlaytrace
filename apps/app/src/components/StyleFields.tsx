@@ -7,7 +7,7 @@ import type { Command } from '../lib/commands'
 import type { ShownPath } from '../lib/doc'
 import { rescueFocus } from '../lib/focus'
 import { combo, MOD } from '../lib/keys'
-import { openLines } from '../lib/pathEnds'
+import { joinOffer } from '../lib/pathEnds'
 import { previewOn } from './CommandFields'
 import { Section, Slider } from './controls/fields'
 import type { StylePatch } from './Shapes'
@@ -34,10 +34,12 @@ export function StyleFields(p: { paths: ShownPath[]; defaultStroke: number; onSt
     setBusy(true)
     setError(await p.onCommand(c))
     setBusy(false)
+    // Several lines made one are a new selection, whose fields replace these: the keyboard goes on in them.
+    requestAnimationFrame(() => rescueFocus(document.querySelector<HTMLElement>('[data-outline-only]')))
   }
   // Done, there is no line left and the button goes: keep the keyboard's place in the panel.
   const hasLine = p.paths.some((s) => s.stroke)
-  const open = useMemo(() => openLines(p.paths), [p.paths])
+  const open = useMemo(() => joinOffer(p.paths), [p.paths])
   const hadOpen = useRef(open)
   useEffect(() => {
     if (hadOpen.current && !open) rescueFocus(outlineOnly.current)
@@ -62,6 +64,7 @@ export function StyleFields(p: { paths: ShownPath[]; defaultStroke: number; onSt
           <input
             type="checkbox"
             checked={stroke !== undefined && stroke > 0}
+            data-outline-only=""
             ref={(el) => {
               outlineOnly.current = el
               if (el) el.indeterminate = stroke === undefined
@@ -79,9 +82,9 @@ export function StyleFields(p: { paths: ShownPath[]; defaultStroke: number; onSt
             Outline stroke
           </button>
         )}
-        {open > 0 && (
-          <button className="btn w-full" aria-disabled={busy || undefined} onClick={() => void run({ kind: 'join' })} title={`${open > 1 ? 'Make one line of them, joined where their ends are nearest' : 'Join the line’s two ends'} (${combo(MOD, 'J')})`} data-join-lines="" {...previewOn(p.onPreview, { kind: 'join' })}>
-            {open > 1 ? 'Join ends' : 'Close line'}
+        {open && (
+          <button className="btn w-full" aria-disabled={busy || undefined} onClick={() => void run({ kind: 'join' })} title={`${open === 'join' ? 'Make one line of them, joined where their ends are nearest' : 'Join the line’s two ends'} (${combo(MOD, 'J')})`} data-join-lines="" {...previewOn(p.onPreview, { kind: 'join' })}>
+            {open === 'join' ? 'Join ends' : 'Close line'}
           </button>
         )}
         {error && (

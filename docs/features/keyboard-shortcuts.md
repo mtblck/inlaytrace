@@ -94,7 +94,7 @@ panel. The choice is kept in this browser.
 | ⌘C, ⌘X, ⌘V | Copy, cut, paste the selected shapes (written as SVG, so they paste into other apps too) |
 | ⇧⌘V | Paste in place |
 | ⌘D | Duplicate, a step down and to the right |
-| ⌘J | Join the ends of the selected lines: one line closes, several become one; in Direct select, the two ends picked |
+| ⌘J | Join the ends of the selected lines: one line closes, several become one; in Direct select, the two ends picked, or one node's line closes |
 | ⇧H, ⇧V | Flip horizontal / vertical |
 | ⌘G, ⇧⌘G | Group / ungroup the selected shapes |
 | ⌘], ⌘[ | Bring forward / send backward |

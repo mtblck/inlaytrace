@@ -97,10 +97,11 @@ export function useKeyboard(w: Workspace) {
       // Duplicate, a step down and to the right (the browser's bookmark key otherwise).
       e.preventDefault()
       void doCommand({ kind: 'duplicate' })
-    } else if (mod && key === 'j' && hasDoc && selectedIds.length && workMode === 'edit') {
+    } else if (mod && !e.shiftKey && key === 'j' && hasDoc && selectedIds.length && workMode === 'edit') {
       // Join ends, as in Illustrator (the browser's downloads key otherwise): the two picked in Direct select, or the selected lines' nearest.
       e.preventDefault()
-      void tryCommand({ kind: 'join', nodes: editsNodes(tool) ? selectedNodes : [] })
+      // Held down, the repeat would close what the press has just joined.
+      if (!e.repeat) void tryCommand({ kind: 'join', ...(editsNodes(tool) ? { nodes: selectedNodes } : {}) })
     } else if (mod && (e.code === 'BracketRight' || e.code === 'BracketLeft') && hasDoc && selectedIds.length) {
       e.preventDefault()
       const up = e.code === 'BracketRight'

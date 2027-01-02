@@ -181,7 +181,7 @@ be combined. One undo step each, and they detach the drawing from the trace.
 
 Point at a Combine button before pressing it and the canvas shows what it
 would do; move away and the drawing is back as it was. Break apart, Tidy, Simplify,
-Offset path and Outline stroke show theirs the same way, and so does each command in the right-click menu.
+Offset path, Outline stroke and Join ends show theirs the same way, and so does each command in the right-click menu.
 
 ## Tidy: a clean circle, rectangle or star
 
@@ -230,7 +230,8 @@ as if closed either way, so cut those with the Knife.
 - **Join ends** (⌘J): with Select, one open line closes (the button says *Close
   line*), and several become one line, joined where their ends are nearest, in
   the front one's color and width. With Direct select, pick the two ends of a
-  line, or of two lines in one shape, to join just those.
+  line, or of two lines in one shape, to join just those, or one node to close
+  the line it's on.
 
 Ends that touch become one node; others are joined with a straight line. Each
 is one undo step.
@@ -272,6 +273,8 @@ With shapes selected (Select tool), *Fill and stroke* sets their own style:
   stroke, with round ends and corners. A cutting machine cuts along a line but
   around a shape, so do this to lines meant to be as thick as they look. Filled,
   they can be combined, offset and given a gradient like any other shape.
+- **Close line** or **Join ends**, on open lines: see *Cut, join and close lines*
+  above.
 - **Opacity** makes them see-through, in the SVG and PNG too. PDF, EPS and
   DXF draw them solid.
 

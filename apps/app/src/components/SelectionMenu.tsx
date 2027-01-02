@@ -11,7 +11,8 @@ import type { Command } from '../lib/commands'
 import type { DocPath } from '../lib/doc'
 import { tidyFits, TIDY_LABEL } from '../lib/tidy'
 import { ALT, combo, MOD, SHIFT } from '../lib/keys'
-import { openLines } from '../lib/pathEnds'
+import type { NodeRef } from '../lib/pathdata'
+import { joinOffer } from '../lib/pathEnds'
 import type { MenuAt } from '../state/editing/useCommands'
 
 type Item = { label: string; hint?: string; command?: Command; run?: () => void; danger?: boolean }
@@ -32,10 +33,12 @@ export type SelectionMenuProps = {
   onEditNodes: (id: string) => void
   /** Set in Direct select with nodes selected: Delete removes those nodes, as the Delete key does. */
   onDeleteNodes?: () => void
+  /** Set in Direct select: the nodes picked, which Join ends joins. */
+  nodes?: NodeRef[]
 }
 
 /** The menu's items for this selection, in groups. */
-export function menuItems(p: Pick<SelectionMenuProps, 'paths' | 'breakable' | 'grouped' | 'onGroup' | 'onUngroup' | 'onEditNodes' | 'onDeleteNodes'>): Item[][] {
+export function menuItems(p: Pick<SelectionMenuProps, 'paths' | 'breakable' | 'grouped' | 'onGroup' | 'onUngroup' | 'onEditNodes' | 'onDeleteNodes' | 'nodes'>): Item[][] {
   const filled = p.paths.filter((x) => !x.stroke)
   const combine: Item[] =
     filled.length >= 2 && filled.length === p.paths.length
@@ -54,8 +57,9 @@ export function menuItems(p: Pick<SelectionMenuProps, 'paths' | 'breakable' | 'g
   ]
   const lines = p.paths.length - filled.length
   if (lines) shape.push({ label: lines > 1 ? 'Outline strokes' : 'Outline stroke', hint: 'Turn the line into a filled shape as wide as its stroke', command: { kind: 'outline' } })
-  const open = openLines(p.paths)
-  if (open) shape.push({ label: open > 1 ? 'Join ends' : 'Close line', hint: `${open > 1 ? 'Make one line, joined where the ends are nearest' : 'Join the line’s two ends'} (${combo(MOD, 'J')})`, command: { kind: 'join' } })
+  const join = joinOffer(p.paths, p.nodes)
+  const how = join === 'close' ? 'Join the line’s two ends' : p.nodes ? 'Join the two ends picked' : 'Make one line, joined where the ends are nearest'
+  if (join) shape.push({ label: join === 'close' ? 'Close line' : 'Join ends', hint: `${how} (${combo(MOD, 'J')})`, command: { kind: 'join', ...(p.nodes ? { nodes: p.nodes } : {}) } })
   const copy: Item[] = [
     { label: 'Duplicate', hint: `A copy, a step down and to the right (${combo(MOD, 'D')}, or ${ALT}-drag)`, command: { kind: 'duplicate' } },
     { label: 'Flip horizontal', hint: `Left to right, across the middle of the selection (${combo(SHIFT, 'H')})`, command: { kind: 'flip', axis: 'h' } },
@@ -81,7 +85,7 @@ export function SelectionMenu(p: SelectionMenuProps) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [place, setPlace] = useState(p.at)
-  const groups = useMemo(() => menuItems(p), [p.paths, p.breakable, p.grouped, !!p.onDeleteNodes]) // eslint-disable-line react-hooks/exhaustive-deps -- the handlers are fresh each render
+  const groups = useMemo(() => menuItems(p), [p.paths, p.breakable, p.grouped, !!p.onDeleteNodes, p.nodes]) // eslint-disable-line react-hooks/exhaustive-deps -- the handlers are fresh each render
   // Focus previews only once the keyboard is in use: opened by a right-click, the drawing changes only on hover.
   const keyed = useRef(!!p.at.keys)
   const flat = groups.flat()

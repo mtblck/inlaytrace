@@ -41,7 +41,7 @@ export function NodeActions({ count, onOp }: { count: number; onOp: (op: 'smooth
   )
 }
 
-/** Cut a line at the nodes picked, and join its ends: the two picked, or its only two. Shown for a line only. */
+/** Cut a line at the nodes picked, and join the two ends picked, or close it. Shown for a line only. */
 export function LineFields(p: { nodes: NodeRef[]; onCommand: (c: Command) => Promise<string | null>; onPreview?: (c: Command | null) => void }) {
   const [error, setError] = useState<string | null>(null)
   // What the last press couldn't do is about the nodes picked then.
@@ -55,11 +55,11 @@ export function LineFields(p: { nodes: NodeRef[]; onCommand: (c: Command) => Pro
         <button className="btn" onClick={() => void run({ kind: 'cut', nodes: p.nodes })} title="Cut the line at the nodes picked, so each piece is a line of its own" data-cut-line="">
           Cut line
         </button>
-        <button className="btn" onClick={() => void run(join)} title={`Join the two ends picked, or close the line (${combo(MOD, 'J')})`} data-join-ends="" {...previewOn(p.onPreview, join)}>
+        <button className="btn" onClick={() => void run(join)} title={`Join the two ends picked, or close the line that one is on (${combo(MOD, 'J')})`} data-join-ends="" {...previewOn(p.onPreview, join)}>
           Join ends
         </button>
       </div>
-      <p className="field-hint">Cut opens the line at the nodes picked. Join closes it, or links two ends you pick.</p>
+      <p className="field-hint">Cut opens the line at the nodes picked. Join links two ends you pick, or closes the line.</p>
       {error && (
         <p role="alert" className="text-[12.5px] text-accent">
           {error}

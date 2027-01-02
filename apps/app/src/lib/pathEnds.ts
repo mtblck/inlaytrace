@@ -27,7 +27,7 @@ export const isEnd = (subs: Subpath[], { sub, index }: NodeRef) => {
 function cutSub(s: Subpath, at: number[]): Subpath[] | null {
   const n = s.nodes.length
   const cuts = [...new Set(at)].filter((i) => i >= 0 && i < n && (s.closed || (i > 0 && i < n - 1))).sort((a, b) => a - b)
-  if (!cuts.length || n < 2) return null
+  if (!cuts.length) return null
   // A closed line is walked once round from its first cut, back to it.
   const walk = s.closed ? [...s.nodes.slice(cuts[0]), ...s.nodes.slice(0, cuts[0] + 1)] : s.nodes
   const stops = s.closed ? [0, ...cuts.slice(1).map((i) => i - cuts[0]), n] : [0, ...cuts, n - 1]
@@ -69,8 +69,7 @@ function link(a: Subpath, b: Subpath, tol: number): Subpath {
 function close(s: Subpath, tol: number): Subpath | null {
   const [first, last] = [s.nodes[0], s.nodes.at(-1)!]
   if (gap(first, last) <= tol && s.nodes.length > 2) return { closed: true, nodes: [{ ...first, in: last.in }, ...s.nodes.slice(1, -1)] }
-  // Two nodes with a straight line between them would only go there and back.
-  if (s.nodes.length === 2 && !first.out && !last.in) return null
+  if (isStraight(s)) return null
   return { closed: true, nodes: [{ ...first, in: null }, ...s.nodes.slice(1, -1), { ...last, out: null }] }
 }
 
@@ -102,43 +101,80 @@ function chain(lines: Subpath[], tol: number): Subpath {
   return [...chains.values()][0].s
 }
 
-/** How many loose lines the shapes have between them, which is what Join ends would do: 1 closes it, more join. */
-export const openLines = (paths: DocPath[]) => paths.reduce((n, p) => n + (p.stroke ? parsePath(p.d).filter((s) => !s.closed && s.nodes.length > 1).length : 0), 0)
+const isLoose = (s: Subpath) => !s.closed && s.nodes.length > 1
+/** Two nodes with a straight line between them: closed, it would only go there and back. */
+const isStraight = (s: Subpath) => s.nodes.length === 2 && !s.nodes[0].out && !s.nodes[1].in
 
 /**
- * Join the selected lines' loose ends. One line closes; several become one, in
- * the front one's color and width, joined where their ends are nearest. With
- * two or more `nodes` picked on a line, just those two ends.
+ * What Join ends would do: close one line, join several, or nothing (null).
+ * `nodes` is what Direct select has picked on the first shape; without it, the
+ * shapes' loose lines are joined whole.
  */
-export function joinEnds(doc: Doc, ids: string[], nodes: NodeRef[] = []): Result {
+export function joinOffer(paths: DocPath[], nodes?: NodeRef[]): 'close' | 'join' | null {
+  const subs = (nodes ? paths.slice(0, 1) : paths).flatMap((p) => (p.stroke ? parsePath(p.d) : []))
+  const loose = subs.filter(isLoose)
+  const closes = (s?: Subpath) => (s && isLoose(s) && !isStraight(s) ? 'close' : null)
+  if (!nodes) return loose.length > 1 ? 'join' : closes(loose[0])
+  if (!nodes.length) return loose.length === 1 ? closes(loose[0]) : null
+  if (nodes.length === 1) return closes(subs[nodes[0].sub])
+  const [a, b] = nodes
+  if (nodes.length > 2 || !isEnd(subs, a) || !isEnd(subs, b)) return null
+  return a.sub === b.sub ? closes(subs[a.sub]) : 'join'
+}
+
+const STRAIGHT = 'A straight line can’t close on itself. Add a node to it first.'
+
+/** In one shape: the two ends picked joined, or the line that one picked node is on (or the shape's only loose one) closed. */
+function joinPicked(doc: Doc, id: string, nodes: NodeRef[]): Result {
+  const tol = touching(doc)
+  const path = doc.paths.find((p) => p.id === id)
+  if (!path?.stroke) return { error: LINES_ONLY }
+  const subs = parsePath(path.d)
+  const loose = subs.flatMap((s, i) => (isLoose(s) ? [i] : []))
+  if (!loose.length) return { error: 'This line is closed: it has no ends to join.' }
+  const only = nodes.length === 1 ? nodes[0].sub : !nodes.length && loose.length === 1 ? loose[0] : null
+  const [a, b] = only === null ? nodes : [{ sub: only, index: 0 }, { sub: only, index: (subs[only]?.nodes.length ?? 1) - 1 }]
+  if ((only === null && nodes.length !== 2) || !isEnd(subs, a) || !isEnd(subs, b)) return { error: 'Pick the two loose ends to join.' }
+  const one = a.index ? subs[a.sub] : reverseSub(subs[a.sub])
+  const two = b.index ? reverseSub(subs[b.sub]) : subs[b.sub]
+  const joined = a.sub === b.sub ? close(subs[a.sub], tol) : link(one, two, tol)
+  if (!joined) return { error: STRAIGHT }
+  const d = serializePath(subs.flatMap((s, i) => (i === a.sub ? [joined] : i === b.sub ? [] : [s])))
+  return { doc: { ...doc, paths: doc.paths.map((p) => (p === path ? { ...p, d } : p)) }, selected: [path.id] }
+}
+
+/**
+ * Join the selected lines' loose ends. One line closes; several become one,
+ * joined where their ends are nearest, in the color and width of the front one
+ * with a loose end, and closed if its last two ends meet. With `nodes`, just
+ * the ends picked in Direct select (joinPicked).
+ */
+export function joinEnds(doc: Doc, ids: string[], nodes?: NodeRef[]): Result {
+  if (nodes) return joinPicked(doc, ids[0], nodes)
   const picked = new Set(ids)
   const lines = doc.paths.filter((p) => picked.has(p.id) && p.stroke)
   if (!lines.length) return { error: LINES_ONLY }
   const tol = touching(doc)
-  if (nodes.length > 1) {
-    const path = doc.paths.find((p) => p.id === ids[0])
-    const subs = path?.stroke ? parsePath(path.d) : []
-    const [a, b] = nodes
-    if (!path || nodes.length > 2 || !isEnd(subs, a) || !isEnd(subs, b)) return { error: 'Pick the two loose ends to join.' }
-    const one = a.index ? subs[a.sub] : reverseSub(subs[a.sub])
-    const two = b.index ? reverseSub(subs[b.sub]) : subs[b.sub]
-    const joined = a.sub === b.sub ? close(subs[a.sub], tol) : link(one, two, tol)
-    if (!joined) return { error: 'A straight line can’t close on itself. Add a node to it first.' }
-    const d = serializePath(subs.flatMap((s, i) => (i === a.sub ? [joined] : i === b.sub ? [] : [s])))
-    return { doc: { ...doc, paths: doc.paths.map((p) => (p === path ? { ...p, d } : p)) }, selected: [path.id] }
-  }
   const loose: Subpath[] = []
-  const rest = new Map(lines.map((p) => [p.id, parsePath(p.d).filter((s) => (!s.closed && s.nodes.length > 1 ? (loose.push(s), false) : true))]))
+  const rest = new Map<string, Subpath[]>()
+  let front = ''
+  for (const p of lines) {
+    const subs = parsePath(p.d)
+    if (!subs.some(isLoose)) continue
+    front = p.id
+    loose.push(...subs.filter(isLoose))
+    rest.set(p.id, subs.filter((s) => !isLoose(s)))
+  }
   if (!loose.length) return { error: lines.length > 1 ? 'These lines are closed: they have no ends to join.' : 'This line is closed: it has no ends to join.' }
   if (loose.length > MAX_ENDS / 2) return { error: `That’s ${loose.length} separate lines. Select up to ${MAX_ENDS / 2} to join.` }
-  const joined = loose.length === 1 ? close(loose[0], tol) : chain(loose, tol)
-  if (!joined) return { error: 'A straight line can’t close on itself. Add a node to it first.' }
-  const front = loose.length === 1 ? lines.find((p) => parsePath(p.d).some((s) => !s.closed && s.nodes.length > 1))! : lines.at(-1)!
+  const one = loose.length === 1 ? loose[0] : chain(loose, tol)
+  const joined = loose.length === 1 || gap(one.nodes[0], one.nodes.at(-1)!) <= tol ? close(one, tol) : one
+  if (!joined) return { error: STRAIGHT }
   const paths = doc.paths.flatMap((p) => {
     const left = rest.get(p.id)
     if (!left) return [p]
-    const subs = p.id === front.id ? [...left, joined] : left
+    const subs = p.id === front ? [...left, joined] : left
     return subs.length ? [{ ...p, d: serializePath(subs) }] : []
   })
-  return { doc: { ...doc, paths }, selected: [front.id] }
+  return { doc: { ...doc, paths }, selected: [front] }
 }

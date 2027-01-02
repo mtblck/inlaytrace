@@ -28,7 +28,7 @@ export type Command =
   /** Lines as filled shapes of the area their strokes cover. */
   | { kind: 'outline' }
   | ({ kind: 'offset' } & OffsetOptions)
-  /** Cut the selected line at these nodes; join loose ends: the two picked, or the selected lines' nearest. */
+  /** Cut the selected line at these nodes; join loose ends: with `nodes`, the ones picked, else the selected lines' nearest. */
   | { kind: 'cut'; nodes: NodeRef[] }
   | { kind: 'join'; nodes?: NodeRef[] }
   /** Flip across the middle of the selection's box: left to right (`h`) or top to bottom (`v`). */

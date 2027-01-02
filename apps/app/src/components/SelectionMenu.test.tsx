@@ -28,6 +28,15 @@ describe('menuItems', () => {
     expect(labels([square('a', 0)]).flat()).not.toContain('Outline stroke')
     expect(labels([square('a', 0, { stroke: 2 })]).flat()).toContain('Outline stroke')
   })
+  it('offers to join lines, or in Direct select the ends picked', () => {
+    const lines = square('a', 0, { stroke: 2, d: 'M0 0L9 0L9 9M20 0L30 0' })
+    const find = (nodes?: { sub: number; index: number }[]) => menuItems({ ...base, paths: [lines], nodes }).flat().find((i) => /Join ends|Close line/.test(i.label))
+    expect(find()).toMatchObject({ label: 'Join ends', command: { kind: 'join' } })
+    const ends = [{ sub: 0, index: 2 }, { sub: 1, index: 0 }]
+    expect(find(ends)).toMatchObject({ label: 'Join ends', command: { kind: 'join', nodes: ends } })
+    expect(find([ends[0]])).toMatchObject({ label: 'Close line' })
+    expect(find([])).toBeUndefined()
+  })
   it('counts what Delete takes, and offers Group, Ungroup and Break apart when they apply', () => {
     const flat = labels([square('a', 0), square('b', 20)], { breakable: true, grouped: true }).flat()
     expect(flat).toEqual(expect.arrayContaining(['Break apart', 'Group', 'Ungroup', 'Delete 2 shapes']))
