@@ -10,30 +10,39 @@
  * - The AI models, runtimes and text fonts (about 24 MB) are cached the first
  *   time they're used, not on install, so nobody downloads them who doesn't use them.
  *   So are the full-size sample images (about 0.7 MB); their thumbnails are in the shell.
- * - An old version's caches are deleted once the new one takes over.
+ * - The last few versions' shells are kept: a tab opened before an update still asks for its own
+ *   version's files, which the server no longer has. Older ones are deleted once the new one takes over.
  */
 const VERSION = '__VERSION__'
 const SHELL = __SHELL__
 const BASE = '__BASE__'
+const COUNTER = `${BASE}analytics.js`
 const SHELL_CACHE = `inlay-shell-${VERSION}`
+/** How many earlier versions' shells stay, about 3 MB each. */
+const EARLIER = 3
 // Versioned by the models' and runtime's contents, so a replaced model is fetched again.
 const ON_USE_CACHE = `inlay-on-use-${'__ON_USE_VERSION__'}`
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(SHELL_CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()))
+  event.waitUntil(
+    caches
+      .open(SHELL_CACHE)
+      // The page counter on its own: ad blockers refuse it by name, and one refused file would leave the whole shell uncached.
+      .then((c) => c.addAll(SHELL.filter((f) => f !== COUNTER)).then(() => c.add(COUNTER).catch(() => {})))
+      .then(() => self.skipWaiting()),
+  )
 })
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((k) => (k.startsWith('inlay-shell-') && k !== SHELL_CACHE) || (k.startsWith('inlay-on-use') && k !== ON_USE_CACHE))
-            .map((k) => caches.delete(k)),
-        ),
-      )
+      .then((keys) => {
+        // Oldest first: keys() gives them in the order they were made.
+        const shells = keys.filter((k) => k.startsWith('inlay-shell-') && k !== SHELL_CACHE)
+        const gone = [...shells.slice(0, -EARLIER), ...keys.filter((k) => k.startsWith('inlay-on-use') && k !== ON_USE_CACHE)]
+        return Promise.all(gone.map((k) => caches.delete(k)))
+      })
       .then(() => self.clients.claim()),
   )
 })
@@ -51,7 +60,8 @@ self.addEventListener('fetch', (event) => {
   // Keep in step with onUse in vite.config.ts: the AI worker (prep-*) is cached on use, like the models it runs.
   const onUse = /\.(onnx|wasm)$/.test(url.pathname) || /\/assets\/prep-[\w-]+\.js$/.test(url.pathname) || url.pathname.startsWith(`${BASE}models/`) || (url.pathname.startsWith(`${BASE}samples/`) && !url.pathname.endsWith('-thumb.webp'))
   event.respondWith(
-    caches.match(req).then(
+    // This version's first: files with no hash in their name are in the earlier shells too.
+    caches.match(req, { cacheName: SHELL_CACHE }).then((hit) => hit || caches.match(req)).then(
       (hit) =>
         hit ||
         fetch(req).then((res) => {

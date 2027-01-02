@@ -14,8 +14,9 @@ What's cached, and when:
 
 - **The app** (its code, styles, fonts and workers, about 1 MB) on the first
   visit, all at once. Pages check the network first, so a new version shows
-  the next time you open it; the old copy is deleted once the new one takes
-  over.
+  the next time you open it. The last three versions are kept (about 3 MB
+  each), so a tab you left open through an update still finds its own files;
+  older ones are deleted.
 - **The AI models, their runtimes and the text fonts** (*Prepare*, about 13 MB,
   and 11 MB more for *Recognize text*) only the first time you use them, then
   offline from then on. Nobody who doesn't use them downloads them. The Text
