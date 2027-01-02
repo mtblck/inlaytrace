@@ -1,6 +1,6 @@
 /**
- * The right-click menu on the selection: Combine, the clip mask, Break apart, Tidy, Outline stroke, Join ends, Duplicate,
- * Flip, Group, paint order, Edit nodes and Delete, where the panel has them too. Hovering or
+ * The right-click menu on the selection: Combine, the clip mask, Break apart, Tidy, Outline stroke, Join ends, Transform again,
+ * Duplicate, Flip, Group, paint order, Edit nodes and Delete, where the panel has them too. Hovering or
  * focusing a command draws its result on the canvas first (state/editing/useCommands).
  *
  * A menu in the ARIA sense: arrow keys, Home and End move between the items,
@@ -34,6 +34,8 @@ export type SelectionMenuProps = {
   onGroup: () => void
   onUngroup: () => void
   onEditNodes: (id: string) => void
+  /** What Transform Again would do; none before the first transform, when its key duplicates. */
+  again?: Command | null
   /** Set in Direct select with nodes selected: Delete removes those nodes, as the Delete key does. */
   onDeleteNodes?: () => void
   /** Set in Direct select: the nodes picked, which Join ends joins. */
@@ -41,7 +43,7 @@ export type SelectionMenuProps = {
 }
 
 /** The menu's items for this selection, in groups. */
-export function menuItems(p: Pick<SelectionMenuProps, 'paths' | 'breakable' | 'maskable' | 'masked' | 'grouped' | 'onGroup' | 'onUngroup' | 'onEditNodes' | 'onDeleteNodes' | 'nodes'>): Item[][] {
+export function menuItems(p: Pick<SelectionMenuProps, 'paths' | 'breakable' | 'maskable' | 'masked' | 'grouped' | 'onGroup' | 'onUngroup' | 'onEditNodes' | 'again' | 'onDeleteNodes' | 'nodes'>): Item[][] {
   const filled = p.paths.filter((x) => !x.stroke)
   const combine: Item[] =
     filled.length >= 2 && filled.length === p.paths.length
@@ -64,7 +66,8 @@ export function menuItems(p: Pick<SelectionMenuProps, 'paths' | 'breakable' | 'm
   const how = join === 'close' ? 'Join the line’s two ends' : p.nodes ? 'Join the two ends picked' : 'Make one line, joined where the ends are nearest'
   if (join) shape.push({ label: join === 'close' ? 'Close line' : 'Join ends', hint: `${how} (${combo(MOD, 'J')})`, command: { kind: 'join', ...(p.nodes ? { nodes: p.nodes } : {}) } })
   const copy: Item[] = [
-    { label: 'Duplicate', hint: `A copy, a step down and to the right (${combo(MOD, 'D')}, or ${ALT}-drag)`, command: { kind: 'duplicate' } },
+    ...(p.again ? [{ label: 'Transform again', hint: `Repeat the last move, scale, turn, flip or copy (${combo(MOD, 'D')})`, command: p.again }] : []),
+    { label: 'Duplicate', hint: `A copy, a step down and to the right (${p.again ? '' : `${combo(MOD, 'D')}, or `}${ALT}-drag)`, command: { kind: 'duplicate' } },
     { label: 'Flip horizontal', hint: `Left to right, across the middle of the selection (${combo(SHIFT, 'H')})`, command: { kind: 'flip', axis: 'h' } },
     { label: 'Flip vertical', hint: `Top to bottom, across the middle of the selection (${combo(SHIFT, 'V')})`, command: { kind: 'flip', axis: 'v' } },
   ]
@@ -92,7 +95,7 @@ export function SelectionMenu(p: SelectionMenuProps) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [place, setPlace] = useState(p.at)
-  const groups = useMemo(() => menuItems(p), [p.paths, p.breakable, p.maskable, p.masked, p.grouped, !!p.onDeleteNodes, p.nodes]) // eslint-disable-line react-hooks/exhaustive-deps -- the handlers are fresh each render
+  const groups = useMemo(() => menuItems(p), [p.paths, p.breakable, p.maskable, p.masked, p.grouped, p.again, !!p.onDeleteNodes, p.nodes]) // eslint-disable-line react-hooks/exhaustive-deps -- the handlers are fresh each render
   // Focus previews only once the keyboard is in use: opened by a right-click, the drawing changes only on hover.
   const keyed = useRef(!!p.at.keys)
   const flat = groups.flat()

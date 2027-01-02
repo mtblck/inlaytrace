@@ -13,6 +13,7 @@ import { roundNode, sharpenNode, smoothNode } from '../../lib/nodeops'
 import { boxToBox, geometryOf, hasRef, rotateAbout, transformShape, translate, type Affine, type Box, type ShapeGeometry } from '../../lib/transform'
 import type { Tool } from '../../components/Canvas'
 import { editsNodes, picksShapes } from '../../components/canvas/types'
+import { useAgain } from './useAgain'
 import { usePathNodes } from './usePathNodes'
 import type { Selection } from './useSelection'
 import type { Session } from '../useSession'
@@ -29,6 +30,7 @@ type Input = {
 
 export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: Input) {
   const { lockedSet, editing, editingSubs, selectedPaths, selectionBox, selectedIds, setSelectedIds, selectedNodes, setSelectedNodes, setNodeNote } = selection
+  const { again, remember } = useAgain(traced, selection)
   const dragSeq = useRef(0)
   const editInks = (f: (inks: Edits['inks']) => Edits['inks'], key: string | null = null) => commit((e) => ({ ...e, inks: f(e.inks) }), key)
   /** A geometry edit, applied to the latest document (detaching it from the trace). */
@@ -75,7 +77,11 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
       },
       `drag-${dragSeq.current}`,
     )
-    if (phase === 'end') dragSeq.current++
+    if (phase === 'end') {
+      dragSeq.current++
+      // ⌘D repeats what was done to whole shapes, and the last thing done wasn't.
+      remember(null)
+    }
   }
 
   /**
@@ -84,12 +90,14 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
    * compounded onto the previous update; the whole drag is one undo step.
    */
   const transformBase = useRef<Map<string, ShapeGeometry> | null>(null)
+  const transformBox = useRef<Box | null>(null)
   const onTransform = (m: Affine, phase: 'move' | 'end') => {
     if (!traced || !doc || !selectedIds.length) {
       transformBase.current = null
       return
     }
     const ids = new Set(selectedIds)
+    if (!transformBase.current) transformBox.current = selectionBox
     // Captured here, not in the updater: React may run the updater after this
     // handler has already cleared the ref at the end of the drag.
     transformBase.current ??= new Map(doc.paths.filter((p) => ids.has(p.id)).map((p) => [p.id, geometryOf(p)]))
@@ -101,6 +109,7 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
     if (phase === 'end') {
       transformBase.current = null
       dragSeq.current++
+      if (transformBox.current) remember({ by: m, ids: selectedIds, box: transformBox.current })
     }
   }
   /** Apply a transform to the selection as one step (nudges, typed sizes). */
@@ -109,8 +118,9 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
       if (!selectedIds.length) return
       const ids = new Set(selectedIds)
       editDoc((d) => ({ ...d, paths: d.paths.map((p) => (ids.has(p.id) ? { ...p, ...transformShape(p, m) } : p)) }), key)
+      if (selectionBox) remember({ by: m, ids: selectedIds, box: selectionBox })
     },
-    [editDoc, selectedIds],
+    [editDoc, selectedIds, selectionBox, remember],
   )
   /**
    * Typed X/Y/W/H. Like a drag, every keystroke is applied to the shapes as
@@ -134,6 +144,7 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
       const d = docOf(e, traced)
       return { ...e, doc: { ...d, paths: d.paths.map((p) => (paths.has(p.id) ? { ...p, ...transformShape(paths.get(p.id)!, m) } : p)) } }
     }, `box-${boxSeq.current}`)
+    remember({ by: m, ids: selectedIds, box })
   }
   const boxDone = () => {
     boxBase.current = null
@@ -230,6 +241,10 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
     moves(boxes as Box[]).forEach((m, i) => ids[i].forEach((id) => by.set(id, m)))
     if ([...by.values()].every((m) => Math.abs(m.dx) < 1e-9 && Math.abs(m.dy) < 1e-9)) return
     editDoc((d) => ({ ...d, paths: d.paths.map((p) => (by.has(p.id) ? { ...p, ...transformShape(p, translate(by.get(p.id)!.dx, by.get(p.id)!.dy)) } : p)) }))
+    // All moved alike is a move to do again; each its own way is nothing to repeat.
+    const [first, ...rest] = [...by.values()]
+    const alike = rest.every((m) => Math.hypot(m.dx - first.dx, m.dy - first.dy) < 1e-9)
+    remember(alike && selectionBox ? { by: translate(first.dx, first.dy), ids: selectedIds, box: selectionBox } : null)
   }
   const alignSelection = (how: AlignHow) => doc && moveItems((boxes) => alignMoves(boxes, how, { x: 0, y: 0, w: doc.width, h: doc.height }))
   const distributeSelection = (how: DistributeHow) => moveItems((boxes) => distributeMoves(boxes, how))
@@ -263,10 +278,13 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
     if (editsNodes(tool) && editing && selectedNodes.length) {
       const refs = selectedNodes
       editPath(editing.id, (subs) => moveNodes(subs, refs, dx, dy), key)
+      remember(null)
     } else if (picksShapes(tool)) transformSelection(translate(dx, dy), key)
   }
 
   return {
+    again,
+    remember,
     editInks,
     editDoc,
     onDragNode,

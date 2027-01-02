@@ -15,6 +15,8 @@ import { useClipboard } from './useClipboard'
 
 // The commands (and Tidy's fitting) load with the first preview or command: none is needed to open the app.
 const loadCommands = () => import('../../lib/commands')
+/** The commands Transform Again does once more. */
+const repeats = (c: Command) => c.kind === 'flip' || c.kind === 'duplicate'
 /** A stable name for a command, to tell one hover from the next. */
 const commandKey = (c: Command) => JSON.stringify(c)
 
@@ -37,12 +39,15 @@ type Input = {
   inks: InkEdits
   /** Edit mode: where ⌘C, ⌘X and ⌘V copy, cut and paste shapes. */
   editing: boolean
+  /** Transform Again's: what it would do now, and where a flip or a copy is noted for it. */
+  again: ShapeEdits['again']
+  remember: ShapeEdits['remember']
   /** Says why a paste or a dropped copy came to nothing. */
   onError: (message: string) => void
 }
 
-export function useCommands({ doc, selection, editDoc, shareEdges, inks, editing, onError }: Input) {
-  const { docRef, selectedIds, setSelectedIds, setSelectedNodes, lockedSet, hiddenSet, unpicked } = selection
+export function useCommands({ doc, selection, editDoc, shareEdges, inks, editing, again, remember, onError }: Input) {
+  const { docRef, selectedIds, selectionBox, setSelectedIds, setSelectedNodes, lockedSet, hiddenSet, unpicked } = selection
   useClipboard({ active: editing && !!doc, selection, editDoc, inks, onError })
   // Fetched as editing starts, so the first ⌥-drag's copy doesn't blink away while it loads. A failure shows when a command is used.
   useEffect(() => {
@@ -52,8 +57,8 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks, editing
   /** The command being hovered now, by key: a preview worked out for any other is dropped. */
   const wanted = useRef<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const live = useRef({ selectedIds, shareEdges, lockedSet })
-  live.current = { selectedIds, shareEdges, lockedSet }
+  const live = useRef({ selectedIds, selectionBox, shareEdges, lockedSet })
+  live.current = { selectedIds, selectionBox, shareEdges, lockedSet }
 
   const stopPreview = useCallback(() => {
     wanted.current = null
@@ -103,11 +108,19 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks, editing
       stopPreview()
       if (running.current) return null
       running.current = true
+      // Once more on other shapes is theirs from then on, so turns go on round one point there too.
+      const { selectedIds: ids, selectionBox: box } = live.current
+      const note = () => {
+        if (on) return
+        if (repeats(c)) remember({ command: c })
+        else if (c.kind === 'transform' && box) remember({ by: c.by, ids, box })
+      }
       try {
         if (!on && seen && seen.key === commandKey(c) && seen.base === docRef.current) {
           editDoc(() => seen.doc)
           setSelectedIds(seen.selected)
           setSelectedNodes([])
+          note()
           return null
         }
         const { needsPaper, runCommand } = await loadCommands()
@@ -121,6 +134,7 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks, editing
         editDoc(() => r.doc)
         setSelectedIds(r.selected)
         setSelectedNodes([])
+        note()
         return null
       } catch (error) {
         return `That didn’t work: ${error instanceof Error ? error.message : String(error)}. Your drawing is unchanged.`
@@ -128,7 +142,7 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks, editing
         running.current = false
       }
     },
-    [docRef, editDoc, setSelectedIds, setSelectedNodes, stopPreview, unpicked],
+    [docRef, editDoc, remember, setSelectedIds, setSelectedNodes, stopPreview, unpicked],
   )
 
   /** Do `c` from a key or a drag, which have no place of their own to say why it couldn't be done. */
@@ -139,6 +153,8 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks, editing
     },
     [doCommand, onError],
   )
+  /** ⌘D: the last transform or copy once more, or the first copy. */
+  const transformAgain = useCallback(() => tryCommand(again ?? { kind: 'duplicate' }), [tryCommand, again])
   /** ⌥-drag: a copy where the drag ended; the shapes stay where they were. */
   const dropCopy = useCallback(
     (by: Affine) => tryCommand({ kind: 'duplicate', by }),
@@ -182,6 +198,7 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks, editing
     doCommand,
     tryCommand,
     dropCopy,
+    transformAgain,
     buildShapes,
     buildError,
     buildRemoves,

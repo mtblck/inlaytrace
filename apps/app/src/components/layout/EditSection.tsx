@@ -73,6 +73,7 @@ export function EditSection(w: Workspace) {
     previewCommand,
     doCommand,
     tryCommand,
+    again,
     buildRemoves,
     setBuildRemoves,
     buildError,
@@ -178,6 +179,7 @@ export function EditSection(w: Workspace) {
           simplifyPreview={simplifyPreview}
           onSimplify={(tolerance) => void tryCommand({ kind: 'simplify', tolerance })}
           onRotate={rotateSelection}
+          again={again}
           onFixInImage={cleanable ? fixInImage : undefined}
           axis={axis}
           width={doc.width}

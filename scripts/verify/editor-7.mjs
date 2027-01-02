@@ -1,4 +1,4 @@
-/** The editor part, seventh: the tools Illustrator has that came after the first set (Magic wand, Scissors, Pencil, Smooth). Run by verify.mjs. */
+/** The editor part, seventh: the tools Illustrator has that came after the first set (Magic wand, Scissors, Pencil, Smooth, Transform again). Run by verify.mjs. */
 import { check, MOD, newPage, pickTool, shot, svgOpened, VECTOR } from './kit.mjs'
 import { url } from './args.mjs'
 
@@ -214,5 +214,33 @@ async function until(read, ok) {
   const bar = page.locator('[data-tool-bar]')
   await bar.getByLabel('Strength').waitFor()
   check(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth), 'on a phone Smooth’s strength fits its bar')
+  await page.close()
+}
+
+// ---- Transform again ----
+{
+  const page = await newPage({ width: 1440, height: 900 })
+  const { at, click } = await opened(page, '<path d="M10 10H30V30H10Z" fill="#2060c0"/>')
+  const lefts = () => page.locator(VECTOR).evaluateAll((els) => els.map((el) => Math.round(el.getBBox().x)).sort((a, b) => a - b))
+  await page.keyboard.press('v')
+  await click(20, 20)
+  check((await page.locator('[data-again]').count()) === 0, 'with nothing to repeat there’s no Transform again')
+  // ⌥-drag a copy 40 to the right, snapping off.
+  await page.mouse.move(...(await at(20, 20)))
+  await page.keyboard.down(MOD)
+  await page.mouse.down()
+  await page.mouse.move(...(await at(60, 20)), { steps: 8 })
+  await page.keyboard.up(MOD)
+  await page.keyboard.down('Alt')
+  await page.mouse.up()
+  await page.keyboard.up('Alt')
+  const two = await until(lefts, (l) => l.length === 2)
+  await page.keyboard.press(`${MOD}+d`)
+  await until(lefts, (l) => l.length === 3)
+  await page.locator('[data-again]').click()
+  const four = await until(lefts, (l) => l.length === 4)
+  const gaps = four.slice(1).map((x, i) => x - four[i])
+  check(four.length === 4 && gaps.every((g) => Math.abs(g - (two[1] - two[0])) <= 1), `an Alt-drag copy, then ${MOD}+D and the panel’s button, make an evenly spaced row (${four})`)
+  await shot(page, 'again')
   await page.close()
 }

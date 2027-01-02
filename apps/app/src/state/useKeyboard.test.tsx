@@ -29,7 +29,7 @@ const workspace = (over: Partial<Record<keyof Workspace, unknown>> = {}) => {
     edits: {},
     rulerPref: { on: false, guides: true, unit: 'px' },
     ...Object.fromEntries(
-      ['startEditing', 'historyStep', 'chooseCleanTool', 'editCleanup', 'applyCrop', 'fixInImage', 'chooseTool', 'chooseViewTool', 'setTool', 'setWorkMode', 'setShortcutsOpen', 'setPicking', 'setRulerPref', 'setCropDraft', 'setBrush', 'setCleanPick', 'setWand', 'setSelectedIds', 'setSelectedNodes', 'groupSelection', 'ungroupSelection', 'arrangeSelection', 'deleteSelection', 'nudge', 'doCommand', 'tryCommand', 'setShape', 'setSnapping', 'flagShapes', 'putViewDown'].map((k) => [k, fn()]),
+      ['startEditing', 'historyStep', 'chooseCleanTool', 'editCleanup', 'applyCrop', 'fixInImage', 'chooseTool', 'chooseViewTool', 'setTool', 'setWorkMode', 'setShortcutsOpen', 'setPicking', 'setRulerPref', 'setCropDraft', 'setBrush', 'setCleanPick', 'setWand', 'setSelectedIds', 'setSelectedNodes', 'groupSelection', 'ungroupSelection', 'arrangeSelection', 'deleteSelection', 'nudge', 'doCommand', 'tryCommand', 'transformAgain', 'setShape', 'setSnapping', 'flagShapes', 'putViewDown'].map((k) => [k, fn()]),
     ),
     ...over,
   } as unknown as Workspace
@@ -169,7 +169,7 @@ describe('keyboard shortcuts', () => {
     expect(vi.mocked(w.chooseTool).mock.calls).toEqual([['addNode'], ['addNode'], ['deleteNode']])
   })
 
-  it('duplicates with ⌘/Ctrl D and flips with Shift H and V, only with shapes selected in Edit mode', () => {
+  it('transforms again with ⌘/Ctrl D and flips with Shift H and V, only with shapes selected in Edit mode', () => {
     const keys = () => {
       press('d', { metaKey: true })
       press('H', { shiftKey: true })
@@ -178,11 +178,13 @@ describe('keyboard shortcuts', () => {
     const w = workspace({ selectedIds: ['a'] })
     mount(w)
     keys()
-    expect(vi.mocked(w.doCommand).mock.calls).toEqual([[{ kind: 'duplicate' }], [{ kind: 'flip', axis: 'h' }], [{ kind: 'flip', axis: 'v' }]])
+    expect(w.transformAgain).toHaveBeenCalledOnce()
+    expect(vi.mocked(w.doCommand).mock.calls).toEqual([[{ kind: 'flip', axis: 'h' }], [{ kind: 'flip', axis: 'v' }]])
     for (const other of [workspace(), workspace({ selectedIds: ['a'], workMode: 'trace' })]) {
       mount(other)
       keys()
       expect(other.doCommand).not.toHaveBeenCalled()
+      expect(other.transformAgain).not.toHaveBeenCalled()
       expect(other.chooseTool).not.toHaveBeenCalled()
     }
   })

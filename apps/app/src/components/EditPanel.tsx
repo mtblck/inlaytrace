@@ -73,6 +73,8 @@ type Props = {
   selectionNodes: number | null
   simplifyPreview: (tolerance: number) => Promise<number | null>
   onSimplify: (tolerance: number) => void
+  /** What Transform Again would do, once there's something to repeat. */
+  again?: Command | null
   /** Rotate the selection about its centre, clockwise, in degrees. */
   onRotate: (degrees: number) => void
   /** Open Clean up zoomed on the selection, to fix the pixels it was traced from (#208); absent for an SVG opened to edit. */
@@ -130,8 +132,13 @@ export function EditPanel(p: Props) {
                   <p className="field-hint">A ragged edge or a gap is often quicker to fix in the pixels. Leaving Clean up traces again.</p>
                 </div>
               )}
+              {p.again && (
+                <button className="btn w-full" onClick={() => void p.onCommand(p.again!)} title={`Repeat the last move, scale, turn, flip or copy (${mod}D)`} data-again="" {...previewOn(p.onPreview, p.again)}>
+                  Transform again
+                </button>
+              )}
               <div className="grid grid-cols-2 gap-1.5">
-                <button className="btn" onClick={() => void p.onCommand({ kind: 'duplicate' })} title={`A copy, a step down and to the right (${mod}D). ${ALT}-drag a shape to drop a copy where you let go.`} data-duplicate="">
+                <button className="btn" onClick={() => void p.onCommand({ kind: 'duplicate' })} title={`A copy, a step down and to the right${p.again ? '' : ` (${mod}D)`}. ${ALT}-drag a shape to drop a copy where you let go.`} data-duplicate="">
                   Duplicate
                 </button>
                 <button className="btn" onClick={p.onDeleteSelection}>
