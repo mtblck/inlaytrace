@@ -4,17 +4,19 @@ import type { StickerShapes } from '../../lib/sticker'
 import type { Axis } from '../../lib/mirror'
 import type { NodePart, NodeRef, Pt } from '../../lib/pathdata'
 import type { Affine, Box, MarqueeHow } from '../../lib/transform'
-import type { DrawLayerProps } from '../DrawLayer'
+import type { DrawLayerProps, DrawTool } from '../DrawLayer'
 import type { Zoom } from '../../lib/zoom'
 import type { SnapSettings } from '../../lib/snap'
 import type { Guide } from '../../lib/rulers'
 
 export type ViewMode = 'split' | 'difference' | 'vector'
-export type Tool = 'select' | 'nodes' | 'lasso' | 'nodeLasso' | 'builder' | 'mirror' | 'fill' | 'gradient' | 'pen' | 'shape' | 'erase' | 'knife'
+export type Tool = 'select' | 'nodes' | 'lasso' | 'nodeLasso' | 'builder' | 'mirror' | 'fill' | 'gradient' | 'pen' | 'shape' | 'text' | 'erase' | 'knife'
 /** Select and the Lasso pick whole shapes and move them in a box; the Lasso picks each shape on its own, never its whole group. */
 export const picksShapes = (t: Tool) => t === 'select' || t === 'lasso'
 /** Direct select and the Node lasso edit one shape's nodes. */
 export const editsNodes = (t: Tool) => t === 'nodes' || t === 'nodeLasso'
+/** The tools that work on a sheet over the drawing (components/DrawLayer.tsx). */
+export const draws = (t: Tool): t is DrawTool => t === 'pen' || t === 'shape' || t === 'text' || t === 'erase' || t === 'knife'
 /** The tools a drag on the canvas draws a freehand loop with, instead of a box. */
 export const lassos = (t: Tool) => t === 'lasso' || t === 'nodeLasso'
 /** How a click or marquee combines with the current selection: Shift adds (or toggles), Alt removes. */

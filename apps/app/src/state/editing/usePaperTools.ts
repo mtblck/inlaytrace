@@ -13,6 +13,7 @@ import type { PenCommand } from '../../components/DrawLayer'
 import { loadPaper } from '../../lib/paper'
 import type { Pt } from '../../lib/pathdata'
 import type { Tool } from '../../components/Canvas'
+import { useText } from './useText'
 import type { Selection } from './useSelection'
 import type { ShapeEdits } from './useShapeEdits'
 
@@ -22,8 +23,11 @@ type Input = {
   inks: ReturnType<typeof inksOf>
   /** Where Mirror folds the drawing. */
   axis: Axis | null
+  tool: Tool | null
+  image: string | null
   setTool: (tool: Tool) => void
   onEdit: () => void
+  showFields: () => void
   selection: Selection
   editDoc: ShapeEdits['editDoc']
 }
@@ -31,7 +35,7 @@ type Input = {
 // The Eraser's, Knife's, Fill's and Mirror's geometry loads with paper.js, when one is first used.
 const loadCut = () => import('../../lib/cut')
 
-export function usePaperTools({ doc, edits, inks, axis, setTool, onEdit, selection, editDoc }: Input) {
+export function usePaperTools({ doc, edits, inks, axis, tool, image, setTool, onEdit, showFields, selection, editDoc }: Input) {
   const { lockedSet, drawn, selectableIds, docRef, selectedIds, setSelectedIds, setSelectedNodes } = selection
   // ---- Fill tool (#193) -----------------------------------------------------------
   const [fillColour, setFillColour] = useState('#f2c14e')
@@ -47,6 +51,7 @@ export function usePaperTools({ doc, edits, inks, axis, setTool, onEdit, selecti
     setSelectedNodes([])
     onEdit()
   }
+  const text = useText({ colour: fillColour, tool, image, setTool, onEdit, showFields, selection, editDoc })
   const [penCommand, setPenCommand] = useState<PenCommand | null>(null)
   const [penNodes, setPenNodes] = useState(0)
 
@@ -146,6 +151,7 @@ export function usePaperTools({ doc, edits, inks, axis, setTool, onEdit, selecti
   }
 
   return {
+    ...text,
     onDrawn,
     onErase,
     onKnife,

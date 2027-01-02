@@ -12,7 +12,7 @@ import type { Pt } from '../lib/pathdata'
 import { Crosshair } from './canvas/parts'
 import { useDrawKeys } from './canvas/useDrawKeys'
 
-export type DrawTool = 'pen' | 'shape' | 'erase' | 'knife'
+export type DrawTool = 'pen' | 'shape' | 'text' | 'erase' | 'knife'
 /** A request from the panel to the Pen, numbered so the same one can be sent twice. */
 export type PenCommand = { kind: 'finish' | 'cancel'; seq: number }
 
@@ -29,6 +29,8 @@ export type DrawLayerProps = {
   strokeWidth: number
   /** A finished path: `open` ones are lines (a stroke), closed ones are filled. */
   onDrawn: (d: string, open: boolean) => void
+  /** The Text tool's click: text starts here, or the text there is picked to type in. */
+  onText: (at: Pt) => void
   /** The Eraser's width (SVG units), and its finished stroke. */
   eraserWidth: number
   onErase: (points: Pt[]) => void
@@ -51,6 +53,7 @@ type Press = { at: Pt; client: Pt; to: Pt | null; track: Pt[]; closing: boolean 
 const KEYS: Record<DrawTool, string> = {
   pen: 'Pen. Arrow keys move the crosshair, Space puts a node down (on the first node, it closes the shape), Enter ends the path as a line, Backspace takes back a node.',
   shape: 'Shape. Arrow keys move the crosshair, Space sets one corner, then Space again the opposite corner. Escape cancels.',
+  text: 'Text. Arrow keys move the crosshair, Space puts text there, or picks the text already there.',
   knife: 'Knife. Arrow keys move the crosshair, Space starts the cut, then Space again ends it. Escape cancels.',
   erase: 'Eraser. Arrow keys move the crosshair, Space starts erasing, arrows erase as they move, Space stops. Escape cancels.',
 }
@@ -150,7 +153,8 @@ export function DrawLayer(p: DrawLayerProps) {
     if (!press) return
     setPress(null)
     if (e.type === 'pointercancel') return
-    if (p.tool === 'erase') p.onErase(press.track)
+    if (p.tool === 'text') p.onText(press.to ?? press.at)
+    else if (p.tool === 'erase') p.onErase(press.track)
     else if (p.tool === 'knife') {
       if (press.to) p.onKnife(press.at, lineEnd(press.at, press.to, e.shiftKey))
     } else if (press.closing) {
@@ -251,7 +255,7 @@ export function DrawLayer(p: DrawLayerProps) {
         width={p.width}
         height={p.height}
         fill="transparent"
-        style={{ cursor: p.tool === 'pen' && nearFirst(hover) && canClose ? 'pointer' : p.tool === 'erase' ? 'none' : 'crosshair', touchAction: 'none', outline: 'none' }}
+        style={{ cursor: p.tool === 'pen' && nearFirst(hover) && canClose ? 'pointer' : p.tool === 'erase' ? 'none' : p.tool === 'text' ? 'text' : 'crosshair', touchAction: 'none', outline: 'none' }}
         data-draw-target=""
         data-draw-start={anchor ? `${Math.round(anchor.at.x)},${Math.round(anchor.at.y)}` : undefined}
         tabIndex={0}

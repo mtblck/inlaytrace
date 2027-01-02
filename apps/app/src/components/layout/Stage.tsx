@@ -2,6 +2,7 @@
 import type { CSSProperties } from 'react'
 import { onDemand } from '../onDemand'
 import type { Source } from '../../lib/image'
+import { textOf } from '../../lib/textShape'
 import { withLine, withPoints } from '../../lib/gradientEdit'
 import { addOp } from '../../lib/cleanup'
 import { RULER_PX } from '../../lib/rulers'
@@ -35,6 +36,8 @@ export function Stage(w: Workspace & { source: Source }) {
     size,
     artIds,
     enterNodes,
+    onText,
+    typeIn,
     moveAxis,
     wide,
     viewMode,
@@ -213,7 +216,7 @@ export function Stage(w: Workspace & { source: Source }) {
         onSelectNodes={selectNodes}
         onMarquee={onMarquee}
         onLasso={onLasso}
-        onEnterNodes={enterNodes}
+        onEnterNodes={(id) => (doc?.paths.some((q) => q.id === id && textOf(q)) ? typeIn(id) : enterNodes(id))}
         onDragNode={onDragNode}
         snapping={snapping}
         groups={doc?.groups}
@@ -234,7 +237,7 @@ export function Stage(w: Workspace & { source: Source }) {
         }}
         onFill={(at) => void fillAt(at)}
         onAxis={moveAxis}
-        draw={{ shape, colour: fillColour, strokeWidth: drawStroke, onDrawn, eraserWidth, onErase, onKnife, penCommand, onPenNodes: setPenNodes }}
+        draw={{ shape, colour: fillColour, strokeWidth: drawStroke, onDrawn, onText, eraserWidth, onErase, onKnife, penCommand, onPenNodes: setPenNodes }}
         rulers={rulersOn ? { guides, onGuides: setGuides, hideGuides: !rulerPref.guides, per: rulerPref.unit === 'px' || !doc ? 1 : convert(size.width, size.unit, rulerPref.unit) / doc.width } : null}
       />
       </div>

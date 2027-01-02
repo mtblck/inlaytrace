@@ -8,6 +8,7 @@ import { PATH_DATA, checkGradient, normalizeHex } from './svg'
 import { addColors } from './colors'
 import { checkGroups, cleanName, validOpacity, type Doc, type Edits } from './doc'
 import { checkLine } from './lineStyle'
+import { checkText } from './textShape'
 import { checkCleanup } from './cleanup'
 import { checkSticker } from './sticker'
 import { fileTitle } from './image'
@@ -71,8 +72,9 @@ export function checkEdits(x: unknown): Edits {
     const paths = d.paths
       // Checked as a fresh trace is (parseTrace), since they go into markup as they are.
       .filter((p): p is Doc['paths'][number] => isObj(p) && typeof p.id === 'string' && PATH_ID.test(p.id) && typeof p.d === 'string' && PATH_DATA.test(p.d) && typeof p.fill === 'string' && !!normalizeHex(p.fill))
-      .map(({ id, d, fill, stroke, line: style, group, gradient, opacity, name }) => {
+      .map(({ id, d, fill, stroke, line: style, group, gradient, opacity, name, text: words }) => {
         const line = checkLine(style)
+        const text = checkText(words)
         const g = gradient === undefined ? null : checkGradient(gradient)
         return {
           id,
@@ -83,6 +85,7 @@ export function checkEdits(x: unknown): Edits {
           ...(g ? { gradient: g } : {}),
           ...(validOpacity(opacity) ? { opacity } : {}),
           ...(cleanName(name) ? { name: cleanName(name) } : {}),
+          ...(text ? { text } : {}),
         }
       })
     const groups = checkGroups(d.groups, paths)

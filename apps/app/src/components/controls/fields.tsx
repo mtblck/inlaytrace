@@ -15,7 +15,7 @@ export function Section({ title, action, row, summary, tool, sub, children }: { 
       </Row>
     )
   return (
-    <section className="border-b border-rule px-5 py-5" hidden={!subOpen} data-section={slug}>
+    <section className="border-b border-rule px-5 py-5 max-lg:scroll-mt-14" hidden={!subOpen} data-section={slug}>
       <div className="mb-3 flex items-baseline justify-between">
         <h2 className="text-[13px] font-semibold text-ink">{title}</h2>
         {action}

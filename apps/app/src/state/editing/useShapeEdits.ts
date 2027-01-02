@@ -10,7 +10,7 @@ import { simplifyDoc } from '../../lib/simplify'
 import { alignMoves, distributeMoves, type AlignHow, type DistributeHow } from '../../lib/align'
 import { moveHandle, moveNode, moveNodes, nodeCount, parsePath, serializePath, type NodePart, type NodeRef, type Pt } from '../../lib/pathdata'
 import { addNode, dissolveNodes, nearestOnPath, roundNode, sharpenNode, simplifySubpaths, smoothNode } from '../../lib/nodeops'
-import { boxToBox, hasRef, pathBounds, rotateAbout, transformShape, translate, union, type Affine, type Box } from '../../lib/transform'
+import { boxToBox, geometryOf, hasRef, pathBounds, rotateAbout, transformShape, translate, union, type Affine, type Box, type ShapeGeometry } from '../../lib/transform'
 import type { Tool } from '../../components/Canvas'
 import { editsNodes, picksShapes } from '../../components/canvas/types'
 import type { Selection } from './useSelection'
@@ -79,7 +79,7 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
    * drag's start, so it is applied to the paths as they were then, not
    * compounded onto the previous update; the whole drag is one undo step.
    */
-  const transformBase = useRef<Map<string, { d: string; stroke?: number }> | null>(null)
+  const transformBase = useRef<Map<string, ShapeGeometry> | null>(null)
   const onTransform = (m: Affine, phase: 'move' | 'end') => {
     if (!traced || !doc || !selectedIds.length) {
       transformBase.current = null
@@ -88,7 +88,7 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
     const ids = new Set(selectedIds)
     // Captured here, not in the updater: React may run the updater after this
     // handler has already cleared the ref at the end of the drag.
-    transformBase.current ??= new Map(doc.paths.filter((p) => ids.has(p.id)).map((p) => [p.id, { d: p.d, stroke: p.stroke, gradient: p.gradient }]))
+    transformBase.current ??= new Map(doc.paths.filter((p) => ids.has(p.id)).map((p) => [p.id, geometryOf(p)]))
     const base = transformBase.current
     commit((e) => {
       const d = docOf(e, traced)
@@ -114,11 +114,11 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
    * W = 1 and 12, and compounding those would round the shape away.
    */
   const boxSeq = useRef(0)
-  const boxBase = useRef<{ box: Box; paths: Map<string, { d: string; stroke?: number }> } | null>(null)
+  const boxBase = useRef<{ box: Box; paths: Map<string, ShapeGeometry> } | null>(null)
   const setBox = (field: keyof Box, value: number, lock: boolean) => {
     if (!traced || !doc || !selectionBox) return
     const ids = new Set(selectedIds)
-    boxBase.current ??= { box: selectionBox, paths: new Map(doc.paths.filter((p) => ids.has(p.id)).map((p) => [p.id, { d: p.d, stroke: p.stroke, gradient: p.gradient }])) }
+    boxBase.current ??= { box: selectionBox, paths: new Map(doc.paths.filter((p) => ids.has(p.id)).map((p) => [p.id, geometryOf(p)])) }
     const { box, paths } = boxBase.current
     // Everything but the typed field comes from the captured box too, never
     // from the current one, which the previous keystroke has rounded.

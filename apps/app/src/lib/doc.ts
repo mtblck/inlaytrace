@@ -31,7 +31,7 @@ import { withoutBackground, type StickerShapes } from './sticker'
  * select together, sit next to each other in paint order, and export as a <g>.
  * `opacity` (0–1, missing means 1) is the whole shape's (#209).
  */
-export type DocPath = { id: string; d: string; fill: string; stroke?: number; line?: LineStyle; group?: string; gradient?: Gradient; opacity?: number; name?: string }
+export type DocPath = { id: string; d: string; fill: string; stroke?: number; line?: LineStyle; group?: string; gradient?: Gradient; opacity?: number; name?: string; text?: import('./textShape').TextInfo }
 /** A path as drawn, its colour resolved. */
 export type ShownPath = DocPath
 /**

@@ -253,7 +253,7 @@ export function useWorkspace() {
   const shapes = useShapeEdits({ doc, traced, edits, commit, tool, selection })
   const { editInks, editDoc,  } = shapes
   const gradients = useGradientEdits(edits, selection, editDoc)
-  const paper = usePaperTools({ doc, edits, inks, axis, setTool, onEdit: enterEdit, selection, editDoc })
+  const paper = usePaperTools({ doc, edits, inks, axis, tool: workMode === 'edit' ? tool : null, image: source?.url ?? null, setTool, onEdit: enterEdit, showFields: panels.showTool, selection, editDoc })
   const { setFillColour, setCutError, setFillError,  } = paper
   const enterNodes = useCallback(
     (id: string) => {
@@ -307,7 +307,7 @@ export function useWorkspace() {
     // multi-selection that Delete could act on unseen.
     if (editsNodes(t)) setSelectedIds((ids) => ids.slice(0, 1))
     else if (t === 'mirror' || t === 'fill') setSelectedIds([])
-    if (t === 'mirror' || t === 'fill' || t === 'erase' || t === 'knife') void loadPaper().catch(() => {}) // warm it up while the user picks a side, a colour or a place
+    if (t === 'mirror' || t === 'fill' || t === 'erase' || t === 'knife' || t === 'text') void loadPaper().catch(() => {}) // warm it up while the user picks a side, a colour or a place
     setFillError(null)
     setCutError(null)
   }, [setOpenRows, setSelectedIds, setSelectedNodes, setPicking, setFillError, setCutError])

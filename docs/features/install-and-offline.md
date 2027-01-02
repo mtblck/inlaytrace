@@ -18,7 +18,8 @@ What's cached, and when:
   over.
 - **The AI models, their runtimes and the text fonts** (*Prepare*, about 13 MB,
   and 11 MB more for *Recognize text*) only the first time you use them, then
-  offline from then on. Nobody who doesn't use them downloads them.
+  offline from then on. Nobody who doesn't use them downloads them. The Text
+  tool fetches one font at a time, about 15 KB each, as you pick it.
 - **The sample images** (*Try a sample*): their thumbnails come with the app;
   each full-size image (about 0.7 MB for all four) the first time you open it.
   Offline, one you haven't opened yet says it needs a connection; *Simple

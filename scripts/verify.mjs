@@ -60,7 +60,7 @@ if (!PART) {
 }
 
 // This copy runs one part: its files, in order, share one browser (verify/kit.mjs).
-const FILES = { desktop: ['desktop'], editor: ['editor', 'editor-2', 'editor-3'], guide: ['guide'], phone: ['phone'], site: ['site'] }
+const FILES = { desktop: ['desktop'], editor: ['editor', 'editor-2', 'editor-3', 'editor-4'], guide: ['guide'], phone: ['phone'], site: ['site'] }
 const { browser, failures } = await import('./verify/kit.mjs')
 for (const file of FILES[PART]) await import(`./verify/${file}.mjs`)
 

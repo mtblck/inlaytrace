@@ -198,8 +198,8 @@ export function useKeyboard(w: Workspace) {
     } else if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
       e.preventDefault()
       setShortcutsOpen(true)
-    } else if (hasDoc && !e.shiftKey && (key === 'v' || key === 'a' || key === 'q' || key === 'm' || key === 'k' || key === 'g' || key === 'p' || key === 'u' || key === 'e' || key === 'c')) {
-      const picked = ({ v: 'select', a: 'nodes', q: 'lasso', m: 'mirror', k: 'fill', g: 'gradient', p: 'pen', u: 'shape', e: 'erase', c: 'knife' } as const)[key]
+    } else if (hasDoc && !e.shiftKey && (key === 'v' || key === 'a' || key === 'q' || key === 'm' || key === 'k' || key === 'g' || key === 'p' || key === 'u' || key === 't' || key === 'e' || key === 'c')) {
+      const picked = ({ v: 'select', a: 'nodes', q: 'lasso', m: 'mirror', k: 'fill', g: 'gradient', p: 'pen', u: 'shape', t: 'text', e: 'erase', c: 'knife' } as const)[key]
       // A tool the rail shows disabled for this drawing isn't picked from the keyboard either.
       if (!editTools.find((t) => t.id === picked)?.disabled) chooseTool(picked)
       setWorkMode('edit')
