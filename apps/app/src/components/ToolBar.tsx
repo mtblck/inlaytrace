@@ -2,7 +2,7 @@
  * A phone's tool bar (below lg): the Edit tool's settings in a slim bar along the
  * foot of the canvas, so they are in reach while you draw, even with the panel
  * tucked away. Shape: color, and its corner radius, sides or line width; Pen: color,
- * line width, Finish and Cancel; Pencil: color, line width, smoothness; Fill: color; Eraser: width; Magic wand: tolerance; Mirror: the mirror
+ * line width, Finish and Cancel; Pencil: color, line width, smoothness; Smooth: strength, and what it did; Fill: color; Eraser: width; Magic wand: tolerance; Mirror: the mirror
  * itself. *More* opens the panel at the tool's full settings. Clean up's brush has
  * its own bar (CleanUp.tsx). On a wide screen the sidebar holds all of this.
  */
@@ -23,6 +23,10 @@ export type ToolBarProps = {
   strokeWidth: number
   onStrokeWidth: (n: number) => void
   smoothness: number
+  /** Smooth's strength, 1 to 5, and what its last stroke did. */
+  strength: number
+  onStrength: (n: number) => void
+  smoothNote: string | null
   onSmoothness: (n: number) => void
   eraserWidth: number
   onEraserWidth: (n: number) => void
@@ -39,7 +43,7 @@ export type ToolBarProps = {
 }
 
 /** The tools that have a bar. Knife has nothing to set, and Select works on what's selected; Direct select's bar acts on the picked nodes. */
-export const hasToolBar = (tool: Tool) => editsNodes(tool) || editsPaths(tool) || tool === 'wand' || tool === 'pen' || tool === 'pencil' || tool === 'shape' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
+export const hasToolBar = (tool: Tool) => editsNodes(tool) || editsPaths(tool) || tool === 'wand' || tool === 'pen' || tool === 'pencil' || tool === 'smooth' || tool === 'shape' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
 
 /** A small number box that keeps what you type while it has focus and applies each valid number. */
 export function Num(p: { label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; id: string }) {
@@ -106,6 +110,14 @@ export function ToolFields(p: Omit<ToolBarProps, 'onMore'>) {
           {colour('Drawing color')}
           {width}
           <Num id="bar-smoothness" label="Smooth" value={p.smoothness} min={1} max={5} step={1} onChange={p.onSmoothness} />
+        </>
+      )}
+      {p.tool === 'smooth' && (
+        <>
+          <Num id="bar-strength" label="Strength" value={p.strength} min={1} max={5} step={1} onChange={p.onStrength} />
+          <span className="line-clamp-2 min-w-0 leading-tight text-ink-muted" role="status">
+            {p.smoothNote}
+          </span>
         </>
       )}
       {p.tool === 'pen' && (

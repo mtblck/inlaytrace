@@ -1,5 +1,5 @@
-/** The editor part, seventh: the tools Illustrator has that came after the first set (Magic wand, Scissors, Pencil). Run by verify.mjs. */
-import { check, MOD, newPage, shot, svgOpened, VECTOR } from './kit.mjs'
+/** The editor part, seventh: the tools Illustrator has that came after the first set (Magic wand, Scissors, Pencil, Smooth). Run by verify.mjs. */
+import { check, MOD, newPage, pickTool, shot, svgOpened, VECTOR } from './kit.mjs'
 import { url } from './args.mjs'
 
 /** Open a drawing 200 by 100 and give back its places on screen. */
@@ -170,4 +170,49 @@ async function until(read, ok) {
   check((await bar.getByLabel('Smooth').count()) === 1 && (await bar.evaluate((el) => el.scrollWidth <= el.clientWidth)), 'on a phone the Pencil’s color, width and smoothness fit its bar')
   await shot(phone, 'phone-pencil')
   await phone.close()
+}
+
+// ---- Smooth ----
+{
+  const page = await newPage({ width: 1440, height: 900 })
+  const zigzag = Array.from({ length: 34 }, (_, i) => `L${15 + i * 5} ${50 + (i % 2 ? 3 : -3)}`).join('')
+  const { at } = await opened(page, `<path d="M10 90L10 50${zigzag}L190 50L190 90Z" fill="#2060c0"/>`)
+  const d = () => page.locator(VECTOR).first().getAttribute('d')
+  const nodes = (s) => s.match(/[LCHVSQ]/gi).length
+  const along = async (mod) => {
+    if (mod) await page.keyboard.down(mod)
+    await page.mouse.move(...(await at(50, 50)))
+    await page.mouse.down()
+    await page.mouse.move(...(await at(100, 50)), { steps: 12 })
+    await page.mouse.move(...(await at(150, 50)), { steps: 12 })
+    if (!mod) await shot(page, 'smooth-drag')
+    await page.mouse.up()
+    if (mod) await page.keyboard.up(mod)
+  }
+  const before = await d()
+  await pickTool(page, 'Smooth')
+  await along()
+  const after = await until(d, (now) => now !== before)
+  check(nodes(after) < nodes(before) - 10 && (await page.locator('[data-smooth-fields] [role=status]').textContent()) === 'Smoothed.', `Smooth evens out the stretch dragged along (${nodes(before)} to ${nodes(after)} nodes)`)
+  await shot(page, 'smooth')
+  await page.keyboard.press(`${MOD}+z`)
+  check((await until(d, (now) => now === before)) === before, 'one Undo brings the wobble back')
+  await page.keyboard.press('n')
+  await along('Alt')
+  check((await until(d, (now) => now !== before)) !== before && (await page.locator(VECTOR).count()) === 1, 'with the Pencil, Alt smooths instead of drawing')
+  // From the keyboard, along the wobble and back to rest; then a phone's bar, and Alt the other way round.
+  await page.keyboard.press(`${MOD}+z`)
+  await until(d, (now) => now === before)
+  await pickTool(page, 'Smooth')
+  await page.locator('[data-draw-target]').focus()
+  for (const key of ['ArrowRight', 'Space', ...Array(5).fill('Shift+ArrowRight'), 'Space']) await page.keyboard.press(key)
+  check((await until(d, (now) => now !== before)) !== before, 'the crosshair smooths from the keyboard')
+  await along('Alt')
+  check((await until(() => page.locator(VECTOR).count(), (n) => n === 2)) === 2, 'with Smooth, Alt draws a line')
+  await pickTool(page, 'Smooth')
+  await page.setViewportSize({ width: 320, height: 640 })
+  const bar = page.locator('[data-tool-bar]')
+  await bar.getByLabel('Strength').waitFor()
+  check(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth), 'on a phone Smooth’s strength fits its bar')
+  await page.close()
 }

@@ -7,7 +7,7 @@ order: 4
 **Edit shapes**, at the top left of the canvas in Look and Make (on a phone,
 *Edit* in the dock). Its tools are in the tool rail on the left, with their names (*Icons only* at its foot narrows it;
 in the dock, on a phone: see [On a phone](on-a-phone.md)): *Select* (V) for whole
-shapes and groups, *Direct select* (A) for one shape, even inside a group, and its nodes and curves, *Lasso* (Q), *Node lasso* (⇧Q) and *Magic wand* (Y), *Mirror* (O), *Fill* (K), *Pen* (P) with *Add node* (+) and *Delete node* (−), *Pencil* (N), *Shape* (M), *Eraser* (⇧E), *Scissors* (C) and *Knife*. *Undo* and *Redo* are at the canvas's top left, *Done editing* at its top right. The panel (beside the canvas; below it on a phone)
+shapes and groups, *Direct select* (A) for one shape, even inside a group, and its nodes and curves, *Lasso* (Q), *Node lasso* (⇧Q) and *Magic wand* (Y), *Mirror* (O), *Fill* (K), *Pen* (P) with *Add node* (+) and *Delete node* (−), *Pencil* (N) with *Smooth*, *Shape* (M), *Eraser* (⇧E), *Scissors* (C) and *Knife*. *Undo* and *Redo* are at the canvas's top left, *Done editing* at its top right. The panel (beside the canvas; below it on a phone)
 shows the chosen tool's settings, then the layers and colors. Selecting a shape from the canvas starts Edit shapes; *Done editing*
 goes back to the step you came from, deselects and puts the tool back to Select.
 
@@ -391,6 +391,25 @@ neighbors, or a locked one, changes only the shape you drew on.
 
 Without a pointer, Tab to the image, press Space to start, draw with the arrow
 keys and press Space again to end; Esc drops it.
+
+## Smooth: even out a wobbly outline
+
+*Smooth* shares the Pencil's slot; with the Pencil in hand, hold ⌥ and drag to
+use it (and with Smooth in hand, ⌥ draws). Drag along an outline and that stretch is evened out, usually with fewer nodes.
+The rest stays as it was, and the two run on into each other without a kink. Go
+over it again to even it out more, corners included.
+
+*Strength* (1 to 5) is how much one stroke evens out. It goes by what you see:
+zoom in to work on small detail, out for a long wobble. A selected shape comes
+first; otherwise Smooth takes the outline under the start of your drag and
+selects its shape.
+
+With *Move shared edges with neighbors* ticked, the neighbor's side of the edge changes too, so no gap opens. The
+places where three shapes meet stay put, and so does an edge shared with a locked
+shape. To even out whole shapes at once, use *Simplify* in the panel.
+
+Without a pointer it works as the Pencil does: Space to start, the arrow keys to go
+along the outline, and Space to end.
 
 ## Add and remove nodes on a path: Pen (P), Add node (+), Delete node (−)
 
