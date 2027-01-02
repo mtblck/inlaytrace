@@ -395,7 +395,7 @@ keys and press Space again to end; Esc drops it.
 ## Smooth: even out a wobbly outline
 
 *Smooth* shares the Pencil's slot; with the Pencil in hand, hold ⌥ and drag to
-use it. Drag along an outline and that stretch is evened out, usually with fewer nodes.
+use it (and with Smooth in hand, ⌥ draws). Drag along an outline and that stretch is evened out, usually with fewer nodes.
 The rest stays as it was, and the two run on into each other without a kink. Go
 over it again to even it out more, corners included.
 
@@ -407,6 +407,9 @@ selects its shape.
 With *Move shared edges with neighbors* ticked, the neighbor's side of the edge changes too, so no gap opens. The
 places where three shapes meet stay put, and so does an edge shared with a locked
 shape. To even out whole shapes at once, use *Simplify* in the panel.
+
+Without a pointer it works as the Pencil does: Space to start, the arrow keys to go
+along the outline, and Space to end.
 
 ## Add and remove nodes on a path: Pen (P), Add node (+), Delete node (−)
 

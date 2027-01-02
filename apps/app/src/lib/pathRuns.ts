@@ -44,8 +44,8 @@ function swap(s: Subpath, i: number, j: number, run: PathNode[]): Subpath {
   const last = { ...s.nodes[j], in: run[run.length - 1].in }
   const inner = run.slice(1, -1)
   if (!s.closed) return { closed: false, nodes: [...s.nodes.slice(0, i), first, ...inner, last, ...s.nodes.slice(j + 1)] }
-  // All the way round from a node back to itself.
-  if (i === j) return { closed: true, nodes: [{ ...first, in: last.in }, ...inner] }
+  // All the way round from a node back to itself, which may have moved.
+  if (i === j) return { closed: true, nodes: [{ ...run[0], in: last.in }, ...inner] }
   const rest = runOf(s, j, i).slice(1, -1)
   return { closed: true, nodes: [first, ...inner, last, ...rest] }
 }

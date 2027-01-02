@@ -40,8 +40,12 @@ export function useFreehand({ tool, image, selection, editDoc, shareEdges, colou
     const next = even(doc)
     // The same words twice running are told apart, or a screen reader would say them once.
     const say = (text: string) => setNote((was) => (was === text ? `${text}\u00a0` : text))
-    if (!next || !id) return say(id ? 'Nothing to smooth there.' : 'No outline there. Start on one.')
-    editDoc((d) => (d === doc ? next : (even(d) ?? d)))
+    if (next === 'held') return say('Its neighbor there is locked.')
+    if (!next || !id) return say(id ? 'Nothing to smooth there.' : 'Start on an outline.')
+    editDoc((d) => {
+      const on = d === doc ? next : even(d)
+      return on && on !== 'held' ? on : d
+    })
     if (!selectedIds.includes(id)) {
       setSelectedIds([id])
       setSelectedNodes([])
@@ -52,9 +56,15 @@ export function useFreehand({ tool, image, selection, editDoc, shareEdges, colou
   /** A finished stroke: its points, SVG units per screen pixel, how near an outline of `shapes` it has to start to change it, and whether it's Smooth's. */
   const onPencil = async (track: Pt[], unit: number, reach: number, shapes: readonly ShownPath[], smooths = false) => {
     const on = image
+    const fail = (why: string) => {
+      setNote(null)
+      setError(why)
+    }
     setError(null)
+    // Smooth's last words stay until its next, which it tells apart from them.
+    if (!smooths) setNote(null)
     const [pencil, smoother] = await Promise.all([smooths ? null : loadPencil(), smooths ? loadSmooth() : null]).catch(() => [null, null])
-    if (!pencil && !smoother) return setError(`${smooths ? 'Smooth' : 'The Pencil'} didn’t load. Check your connection and try again.`)
+    if (!pencil && !smoother) return fail(`${smooths ? 'Smooth' : 'The Pencil'} didn’t load. Check your connection and try again.`)
     try {
       const doc = docRef.current
       if (!doc || on !== imageRef.current) return
@@ -73,7 +83,7 @@ export function useFreehand({ tool, image, selection, editDoc, shareEdges, colou
       setSelectedNodes([])
       onEdit()
     } catch (cause) {
-      setError(`That didn’t work: ${cause instanceof Error ? cause.message : String(cause)}. Your drawing is unchanged.`)
+      fail(`That didn’t work: ${cause instanceof Error ? cause.message : String(cause)}. Your drawing is unchanged.`)
     }
   }
   return { pencil: { smoothness, setSmoothness, redraws, setRedraws, strength, setStrength, note, error }, onPencil }

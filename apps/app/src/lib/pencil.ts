@@ -145,7 +145,7 @@ export function redrawn(doc: Doc, paths: readonly Pick<ShownPath, 'id' | 'd' | '
       // Without the node put where the track ended, a few pixels off.
       const k = subsOf(start.doc)[sub].nodes.findIndex((n) => n.x === at.x && n.y === at.y)
       const same = turned(sample(s)) > 0 === turned(loop) > 0
-      return around.length < 3 ? null : { id, doc: swapRun(start.doc, id, sub, k, k, same ? around : reverseNodes(around), sharing) }
+      return k < 0 || around.length < 3 ? null : { id, doc: swapRun(start.doc, id, sub, k, k, same ? around : reverseNodes(around), sharing) }
     }
   }
   if (i === j) return null

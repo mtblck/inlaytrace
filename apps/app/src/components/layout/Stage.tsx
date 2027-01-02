@@ -291,7 +291,7 @@ export function Stage(w: Workspace & { source: Source }) {
           onSmoothness={pencil.setSmoothness}
           strength={pencil.strength}
           onStrength={pencil.setStrength}
-          smoothNote={pencil.note}
+          smoothNote={pencil.error ?? pencil.note}
           strokeWidth={drawStroke}
           onStrokeWidth={setDrawStroke}
           eraserWidth={eraserWidth}

@@ -2,7 +2,7 @@
  * A phone's tool bar (below lg): the Edit tool's settings in a slim bar along the
  * foot of the canvas, so they are in reach while you draw, even with the panel
  * tucked away. Shape: color, and its corner radius, sides or line width; Pen: color,
- * line width, Finish and Cancel; Pencil: color, line width, smoothness; Fill: color; Eraser: width; Magic wand: tolerance; Mirror: the mirror
+ * line width, Finish and Cancel; Pencil: color, line width, smoothness; Smooth: strength, and what it did; Fill: color; Eraser: width; Magic wand: tolerance; Mirror: the mirror
  * itself. *More* opens the panel at the tool's full settings. Clean up's brush has
  * its own bar (CleanUp.tsx). On a wide screen the sidebar holds all of this.
  */
@@ -115,7 +115,7 @@ export function ToolFields(p: Omit<ToolBarProps, 'onMore'>) {
       {p.tool === 'smooth' && (
         <>
           <Num id="bar-strength" label="Strength" value={p.strength} min={1} max={5} step={1} onChange={p.onStrength} />
-          <span className="min-w-0 truncate text-ink-muted" role="status">
+          <span className="line-clamp-2 min-w-0 leading-tight text-ink-muted" role="status">
             {p.smoothNote}
           </span>
         </>
