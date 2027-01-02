@@ -8,7 +8,7 @@
  */
 import { useEffect, useState } from 'react'
 import type { Tool } from './Canvas'
-import { editsNodes } from './canvas/types'
+import { editsNodes, editsPaths } from './canvas/types'
 import { MAX_SIDES, MIN_SIDES, type ShapeSettings } from '../lib/draw'
 import type { Axis } from '../lib/mirror'
 import { actionLabel } from './toolChoices'
@@ -30,11 +30,11 @@ export type ToolBarProps = {
   onMirror: () => void
   onMore: () => void
   /** Direct select: how many nodes are picked on the shape being edited (null: no shape), and what to do with them. */
-  nodes?: { shape: boolean; selected: number; onDelete: () => void; onOp: (op: 'smooth' | 'sharpen') => void }
+  nodes?: { shape: boolean; /** Why a node stayed. */ note: string | null; selected: number; onDelete: () => void; onOp: (op: 'smooth' | 'sharpen') => void }
 }
 
 /** The tools that have a bar. Knife has nothing to set, and Select works on what's selected; Direct select's bar acts on the picked nodes. */
-export const hasToolBar = (tool: Tool) => editsNodes(tool) || tool === 'pen' || tool === 'shape' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
+export const hasToolBar = (tool: Tool) => editsNodes(tool) || editsPaths(tool) || tool === 'pen' || tool === 'shape' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
 
 /** A small number box that keeps what you type while it has focus and applies each valid number. */
 export function Num(p: { label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; id: string }) {
@@ -113,6 +113,11 @@ export function ToolFields(p: Omit<ToolBarProps, 'onMore'>) {
           {colour('Fill tool color')}
           <span className="num min-w-0 truncate">{p.colour}</span>
         </>
+      )}
+      {editsPaths(p.tool) && (
+        <span className="min-w-0 truncate text-ink-muted" role="status">
+          {p.nodes?.note ? 'Shapes meet there: that node stays' : p.tool === 'addNode' ? 'Tap an outline to add a node' : 'Tap a node to take it out'}
+        </span>
       )}
       {editsNodes(p.tool) &&
         p.nodes &&

@@ -19,7 +19,7 @@ const same = (a: Pt | null, b: Pt | null) => (!a || !b ? a === b : a.x === b.x &
 const segCount = (s: Subpath) => (s.closed ? s.nodes.length : s.nodes.length - 1)
 const ends = (s: Subpath, i: number): [PathNode, PathNode] => [s.nodes[i], s.nodes[(i + 1) % s.nodes.length]]
 /** A segment as it's written: its two ends and two handles (a missing handle is its node). */
-const segKey = (a: PathNode, b: PathNode) => `${key(a)}|${key(a.out ?? a)}|${key(b.in ?? b)}|${key(b)}`
+export const segKey = (a: PathNode, b: PathNode) => `${key(a)}|${key(a.out ?? a)}|${key(b.in ?? b)}|${key(b)}`
 
 /** Every point of `before` that moved in `after`, old place → new; null when the outline changed shape (nodes added or taken away). */
 export function movedPoints(before: Subpath[], after: Subpath[]): Map<string, Pt> | null {
@@ -41,7 +41,7 @@ export function movedPoints(before: Subpath[], after: Subpath[]): Map<string, Pt
 
 // Parsing every shape on every pointer move would be slow on a big trace; most don't change during a drag.
 const parsed = new Map<string, Subpath[]>()
-const parse = (d: string) => {
+export const parse = (d: string) => {
   let subs = parsed.get(d)
   if (!subs) {
     if (parsed.size > 20_000) parsed.clear()
@@ -54,7 +54,7 @@ const parse = (d: string) => {
 /** An outline's nodes' box (a shared edge's ends are nodes of both shapes), kept with the parse. */
 type Box = { x0: number; y0: number; x1: number; y1: number }
 const boxes = new WeakMap<Subpath[], Box>()
-const boxOf = (subs: Subpath[]): Box => {
+export const boxOf = (subs: Subpath[]): Box => {
   let b = boxes.get(subs)
   if (!b) {
     b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
@@ -64,7 +64,7 @@ const boxOf = (subs: Subpath[]): Box => {
   return b
 }
 /** Can two shapes share an edge? Only if their boxes touch (to the thousandth `key` rounds to). */
-const touch = (a: Box, b: Box) => a.x0 <= b.x1 + 0.001 && b.x0 <= a.x1 + 0.001 && a.y0 <= b.y1 + 0.001 && b.y0 <= a.y1 + 0.001
+export const touch = (a: Box, b: Box) => a.x0 <= b.x1 + 0.001 && b.x0 <= a.x1 + 0.001 && a.y0 <= b.y1 + 0.001 && b.y0 <= a.y1 + 0.001
 /**
  * Who runs each segment, over the shapes that can touch `near`: on a big trace
  * a selection's neighbors are a few of thousands, and indexing them all on every

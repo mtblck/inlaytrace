@@ -4,7 +4,6 @@ import { CUT_COLOR } from '../lib/doc'
 import { parsePath, type Pt, type Subpath } from '../lib/pathdata'
 import { boxOfShapes, moveClip, withCopies } from '../lib/mask'
 import { transformShape, type Affine } from '../lib/transform'
-import { DrawLayer } from './DrawLayer'
 import { effective } from '../lib/zoom'
 import { useZoomGestures } from './canvas/useZoomGestures'
 import { AxisOverlay, HIT_PX, HitPath, OutlinePath, SelectedOutline, ThinMarks, VectorPath } from './canvas/parts'
@@ -22,6 +21,8 @@ export type { Overlays, SelectMode, ShownPath, Tool, ViewMode } from './canvas/t
 // The Shape builder's layer, loaded when the tool is first picked.
 // Rulers are off until asked for (Shift+R), so they load then.
 const Rulers = onDemand(() => import('./Rulers').then((m) => m.Rulers))
+// The Pen, Shape, Text, Eraser and Knife's sheet, too.
+const DrawLayer = onDemand(() => import('./DrawLayer').then((m) => m.DrawLayer))
 const BuilderLayer = onDemand(() => import('./canvas/BuilderLayer').then((m) => m.BuilderLayer))
 
 /** A fingertip's reach around a node or handle: about 40 px across, near the 44 px touch-target guideline. */
@@ -328,7 +329,7 @@ export function Canvas(props: Props) {
               {aiming && <AimLayer picking={!!props.picking} width={width} height={height} unit={unit} toSvg={toSvg} onPick={props.onPick} onFill={props.onFill} />}
               {tool === 'builder' && !props.picking && props.onBuild && <BuilderLayer width={width} height={height} paths={paths} toSvg={toSvg} onBuild={props.onBuild} removes={props.buildRemoves} />}
               {draws(tool) && !props.picking && props.draw && (
-                <DrawLayer tool={tool} width={width} height={height} unit={unit} toSvg={toSvg} {...props.draw} />
+                <DrawLayer tool={tool} width={width} height={height} unit={unit} hit={hit} selected={selectedPaths} toSvg={toSvg} {...props.draw} />
               )}
             </svg>
 

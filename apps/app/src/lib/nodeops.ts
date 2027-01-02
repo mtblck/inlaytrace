@@ -22,7 +22,7 @@ const norm = (a: Pt): Pt => {
 
 /** Segment `seg` of a subpath runs from node seg to node seg+1 (wrapping to 0 when closed). */
 export const segmentCount = (s: Subpath) => (s.closed ? s.nodes.length : s.nodes.length - 1)
-const ends = (s: Subpath, seg: number): [PathNode, PathNode] => [s.nodes[seg], s.nodes[(seg + 1) % s.nodes.length]]
+export const ends = (s: Subpath, seg: number): [PathNode, PathNode] => [s.nodes[seg], s.nodes[(seg + 1) % s.nodes.length]]
 export const cubicOf = (a: PathNode, b: PathNode): Cubic => [{ x: a.x, y: a.y }, a.out ?? { x: a.x, y: a.y }, b.in ?? { x: b.x, y: b.y }, { x: b.x, y: b.y }]
 
 export function pointAt([p0, p1, p2, p3]: Cubic, t: number): Pt {
@@ -359,7 +359,7 @@ export type Joined = { out: Pt | null; in: Pt | null }
 /** Fits the stretch of outline from `chain[0]` to its last node, the nodes between going away. */
 export type JoinFit = (chain: PathNode[]) => Joined
 
-/** The default join: one cubic fitted to where the old segments ran; no handles if that's a straight line. */
+/** The default join: one cubic fitted to where the old segments ran; straight if that is, or (as in Illustrator) if every old segment was. */
 export const fitJoin: JoinFit = (chain) => {
   const segs: Cubic[] = []
   for (let i = 0; i + 1 < chain.length; i++) segs.push(cubicOf(chain[i], chain[i + 1]))
@@ -374,7 +374,7 @@ export const fitJoin: JoinFit = (chain) => {
   const ta = startTangent(segs[0])
   const tb = startTangent([last[3], last[2], last[1], last[0]])
   const c = fitBetween(a, ta, b, tb, pts)
-  if (isFlat(c) && !a.out && !b.in) return { out: null, in: null }
+  if ((isFlat(c) && !a.out && !b.in) || chain.every((n, i) => (!i || !n.in) && (n === b || !n.out))) return { out: null, in: null }
   return { out: r3(c[1]), in: r3(c[2]) }
 }
 

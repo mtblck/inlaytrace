@@ -195,6 +195,47 @@ describe('undo steps', () => {
     expect(steps).toBe(0)
   })
 
+  const nodes = (id: string) => (edits.doc ?? three).paths.find((p) => p.id === id)!.d.match(/[MLC]/g)!.length
+
+  it('the Pen adds a node on the selected shape’s outline and removes one it clicks, and draws anywhere else', () => {
+    show(three, 'pen')
+    expect(shapes.onEditNode({ x: 5, y: 0 }, 1, 'either')).toBe(false)
+    act(() => selection.selectIds(['a']))
+    act(() => void shapes.onEditNode({ x: 5, y: 0.5 }, 1, 'either'))
+    expect(edits.doc!.paths[0].d).toBe('M0 0L5 0L10 0L10 10L0 10Z')
+    act(() => void shapes.onEditNode({ x: 10, y: 0 }, 1, 'either'))
+    expect(nodes('a')).toBe(4)
+    expect(steps).toBe(2)
+    // Another shape's outline, or the middle of this one, is for drawing.
+    expect(shapes.onEditNode({ x: 25, y: 0 }, 1, 'either')).toBe(false)
+    expect(shapes.onEditNode({ x: 4, y: 6 }, 1, 'either')).toBe(false)
+  })
+
+  it('Add node and Delete node work on any shape’s outline and pick it', () => {
+    show(three, 'addNode')
+    act(() => void shapes.onEditNode({ x: 25, y: 0 }, 1, 'add'))
+    expect([selection.selectedIds, nodes('b')]).toEqual([['b'], 5])
+    // On a node already there, nothing; nor does it pick another shape.
+    act(() => void expect(shapes.onEditNode({ x: 20, y: 0 }, 1, 'add')).toBe(false))
+    act(() => void shapes.onEditNode({ x: 40, y: 10 }, 1, 'remove'))
+    expect([selection.selectedIds, nodes('c')]).toEqual([['c'], 3])
+    // Inside a shape: it's picked, and its nodes show.
+    act(() => void shapes.onEditNode({ x: 5, y: 5 }, 1, 'remove'))
+    expect([selection.selectedIds, steps]).toEqual([['a'], 2])
+  })
+
+  it('a node added on a shared edge goes into both shapes, and one where shapes meet stays, saying why', () => {
+    show(drawing(square('a', 0), square('b', 10)), 'addNode')
+    act(() => selection.selectIds(['a']))
+    act(() => void shapes.onEditNode({ x: 10, y: 5 }, 1, 'add'))
+    expect(edits.doc!.paths.map((p) => p.d)).toEqual(['M0 0L10 0L10 5L10 10L0 10Z', 'M10 0L20 0L20 10L10 10L10 5Z'])
+    act(() => void shapes.onEditNode({ x: 10, y: 0 }, 1, 'remove'))
+    expect([nodes('a'), steps]).toEqual([5, 1])
+    expect(selection.nodeNote).toMatch(/where shapes meet/)
+    act(() => void shapes.onEditNode({ x: 10, y: 5 }, 1, 'remove'))
+    expect([nodes('a'), nodes('b'), selection.nodeNote]).toEqual([4, 4, null])
+  })
+
   it('undoing the first edit goes back to the trace', () => {
     show()
     act(() => selection.select('a'))

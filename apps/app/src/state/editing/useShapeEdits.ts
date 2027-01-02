@@ -1,11 +1,12 @@
 /** Edits to the drawing's shapes and nodes, each one undo step. The first one detaches the drawing from its trace. */
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { ancestry, arrange, deletePath, docOf, flagIds, groupPaths, replacePath, ungroupPaths, type Arrange, type Doc, type DocPath, type Edits } from '../../lib/doc'
-import { boxOfShapes, isMask, pruneMasks } from '../../lib/mask'
+import { boxOfShapes, clipChain, isMask, pruneMasks } from '../../lib/mask'
 import { stylePath, type StylePatch } from '../../lib/shapeStyle'
 import { breaksApart } from '../../lib/apart'
 import type { ShapeFlag } from '../../components/Shapes'
 import { dissolveShared, followShared, simplifyShared } from '../../lib/shared'
+import { addNodeShared, nodeHit, shapeAt, type NodeEdit, type NodeHit } from '../../lib/pathNodes'
 import { groupByObject } from '../../lib/objects'
 import { simplifyDoc } from '../../lib/simplify'
 import { alignMoves, distributeMoves, type AlignHow, type DistributeHow } from '../../lib/align'
@@ -28,7 +29,7 @@ type Input = {
 }
 
 export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: Input) {
-  const { lockedSet, docRef, editing, editingSubs, selectedPaths, selectionBox, selectedIds, setSelectedIds, selectedNodes, setSelectedNodes, setNodeNote } = selection
+  const { lockedSet, docRef, editing, editingSubs, selectedPaths, selectionBox, selectedIds, setSelectedIds, selectedNodes, setSelectedNodes, setNodeNote, selectable, selectIds } = selection
   const dragSeq = useRef(0)
   const editInks = (f: (inks: Edits['inks']) => Edits['inks'], key: string | null = null) => commit((e) => ({ ...e, inks: f(e.inks) }), key)
   /** A geometry edit, applied to the latest document (detaching it from the trace). */
@@ -146,9 +147,69 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
     if (!hit) return
     // Ends of a segment are nodes already.
     if (hit.t < 0.01 || hit.t > 0.99) return
-    const { ref } = addNode(editingSubs, hit.sub, hit.seg, hit.t)
-    editPath(editing.id, (subs) => addNode(subs, hit.sub, hit.seg, hit.t).subs)
-    setSelectedNodes([ref])
+    putNode(editing.id, hit)
+    setSelectedNodes([{ sub: hit.sub, index: hit.seg + 1 }])
+  }
+  /** A node put on shape `id`'s outline, and on its neighbor's where they share that edge. */
+  const putNode = (id: string, at: { sub: number; seg: number; t: number }) =>
+    editDoc((d) => {
+      const p = d.paths.find((x) => x.id === id)
+      if (!p) return d
+      return shareEdges ? addNodeShared(d, id, at, lockedSet) : replacePath(d, id, serializePath(addNode(parsePath(p.d), at.sub, at.seg, at.t).subs))
+    })
+  /**
+   * Like Illustrator's Delete Anchor Point: the curve between the neighbors is re-fitted, so the outline
+   * stays closed and close to where it ran. On a shared edge the neighbor loses the same node; one where
+   * shapes meet stays, and the note says why. Returns the nodes kept.
+   */
+  const removeNodes = useCallback(
+    (id: string, refs: NodeRef[]): NodeRef[] => {
+      // Worked out now, on the document on screen: the edit itself runs later,
+      // when React applies it, too late to keep those nodes selected and say why
+      // (they were dropped, and the next Delete took the whole shape).
+      const current = docRef.current
+      const kept = shareEdges && current ? dissolveShared(current, id, refs, lockedSet).kept : []
+      if (kept.length < refs.length)
+        editDoc((d) => {
+          const p = d.paths.find((x) => x.id === id)
+          if (!p) return d
+          if (shareEdges) return dissolveShared(d, id, refs, lockedSet).doc
+          const subs = dissolveNodes(parsePath(p.d), refs)
+          return subs.length ? replacePath(d, id, serializePath(subs)) : deletePath(d, id)
+        })
+      const them = kept.length === 1 ? 'it' : 'them'
+      setNodeNote(
+        kept.length
+          ? `${kept.length === 1 ? 'That node is' : `${kept.length} nodes are`} where shapes meet, so deleting ${them} would open a gap. Turn off “Move shared edges with neighbors” to delete ${them} anyway.`
+          : null,
+      )
+      return kept
+    },
+    [editDoc, docRef, shareEdges, lockedSet, setNodeNote],
+  )
+  /**
+   * A click of the Pen ('either'), Add node or Delete node at `at`: whether it changed or picked anything.
+   * The selected shapes come first. The Pen leaves the others alone, as it draws over them; the two node
+   * tools work on any shape's outline and pick it, and elsewhere on a shape pick it so its nodes show.
+   */
+  const onEditNode = (at: Pt, reach: number, edit: NodeEdit): boolean => {
+    const ids = new Set(selectedIds)
+    const mine = selectable.filter((p) => ids.has(p.id))
+    let hit: NodeHit | null = nodeHit(mine, at, reach, edit)
+    // On the selected shape's outline with nothing to do there (Delete node between two nodes): not a click on another.
+    if (!hit && (edit === 'either' || nodeHit(mine, at, reach, edit === 'add' ? 'remove' : 'add'))) return false
+    // What a clip mask crops away isn't there to click.
+    const others = selectable.filter((p) => !p.mask && clipChain(p.clip).every((c) => shapeAt(c.masks, at)))
+    hit ??= nodeHit(others, at, reach, edit)
+    const id = hit?.id ?? shapeAt(others, at)?.id
+    if (id && !ids.has(id)) selectIds([id])
+    if (!hit) return !!id
+    if (hit.kind === 'remove') removeNodes(hit.id, [hit.ref])
+    else {
+      setNodeNote(null)
+      putNode(hit.id, hit)
+    }
+    return true
   }
   /**
    * Apply `f` to each selected node of the edited shape, as one step. Highest
@@ -261,37 +322,14 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
   const deleteSelection = useCallback(() => {
     if (!selectedPaths.length) return
     if (editsNodes(tool) && selectedNodes.length && editing) {
-      // Like Illustrator's Delete Anchor Point: the curve between the neighbors is
-      // re-fitted, so the outline stays closed and close to where it ran. On a shared
-      // edge the neighbor loses the same node; one where shapes meet stays.
-      const id = editing.id
-      const refs = selectedNodes
-      // Worked out now, on the document on screen: the edit itself runs later,
-      // when React applies it, too late to keep those nodes selected and say why
-      // (they were dropped, and the next Delete took the whole shape).
-      const current = docRef.current
-      const kept: NodeRef[] = shareEdges && current ? dissolveShared(current, id, refs, lockedSet).kept : []
-      editDoc((d) => {
-        const p = d.paths.find((x) => x.id === id)
-        if (!p) return d
-        if (shareEdges) return dissolveShared(d, id, refs, lockedSet).doc
-        const subs = dissolveNodes(parsePath(p.d), refs)
-        return subs.length ? replacePath(d, id, serializePath(subs)) : deletePath(d, id)
-      })
-      setSelectedNodes(kept)
-      const them = kept.length === 1 ? 'it' : 'them'
-      setNodeNote(
-        kept.length
-          ? `${kept.length === 1 ? 'That node is' : `${kept.length} nodes are`} where shapes meet, so deleting ${them} would open a gap. Turn off “Move shared edges with neighbors” to delete ${them} anyway.`
-          : null,
-      )
+      setSelectedNodes(removeNodes(editing.id, selectedNodes))
     } else {
       const ids = new Set(selectedPaths.map((p) => p.id))
       editDoc((d) => ({ ...d, paths: d.paths.filter((p) => !ids.has(p.id)) }))
       setSelectedIds([])
       setSelectedNodes([])
     }
-  }, [editDoc, docRef, selectedPaths, selectedNodes, tool, editing, shareEdges, lockedSet, setSelectedIds, setSelectedNodes, setNodeNote])
+  }, [editDoc, removeNodes, selectedPaths, selectedNodes, tool, editing, setSelectedIds, setSelectedNodes])
 
   /** Arrow-key nudges in trace pixels: the selected nodes with Direct select, else the selected shapes. */
   // A held arrow key repeats; the repeats undo with the press that started them.
@@ -313,6 +351,7 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
     setBox,
     boxDone,
     onAddNode,
+    onEditNode,
     nodeOp,
     simplifySelection,
     rotateSelection,

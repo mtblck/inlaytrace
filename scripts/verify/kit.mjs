@@ -516,14 +516,14 @@ export async function shapeOpChecks(page, label, id) {
 
 /**
  * Pick a tool in the rail by name: its own button, or one in a slot that holds several (Select, Direct select
- * and the lassos share one), from the list a right-click on the slot opens.
+ * and the lassos share one, the Pen and the node tools another), from the list a right-click on the slot opens.
  */
 export async function pickTool(page, name) {
   const rail = page.locator('[data-rail]')
   const own = rail.getByRole('radio', { name, exact: true })
   if (await own.count()) return own.click()
-  const slot = rail.locator('[data-tool-group]').first()
-  await slot.click({ button: 'right' })
+  const ID = { Select: 'select', 'Direct select': 'nodes', Lasso: 'lasso', 'Node lasso': 'nodeLasso', Pen: 'pen', 'Add node': 'addNode', 'Delete node': 'deleteNode' }[name]
+  await rail.locator(`[data-tool-group~="${ID}"]`).click({ button: 'right' })
   await page.locator('[data-tool-menu]').getByRole('menuitemradio', { name, exact: true }).click()
 }
 

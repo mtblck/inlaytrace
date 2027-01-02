@@ -4,10 +4,11 @@ import { GradientFields } from '../Gradient'
 import { BucketFields, ShapesList } from '../Shapes'
 import { StyleFields } from '../StyleFields'
 import { nodeCount } from '../../lib/pathdata'
-import { editsNodes, picksShapes } from '../canvas/types'
+import { editsNodes, editsPaths, picksShapes } from '../canvas/types'
 import { EditPanel } from '../EditPanel'
 import { LineFields } from '../NodeFields'
 import { BuilderFields } from '../CommandFields'
+import { PathNodeFields } from '../PathNodeFields'
 import { ColorsSection } from './ColorsSection'
 import type { Workspace } from '../../state/useWorkspace'
 import { DRAW_COLOUR } from '../../lib/colors'
@@ -113,6 +114,8 @@ export function EditSection(w: Workspace) {
               <BuilderFields remove={buildRemoves} onRemove={setBuildRemoves} error={buildError} />
             ) : tool === 'text' ? (
               <TextToolFields onAdd={() => onText({ x: doc.width / 2, y: doc.height / 2 })} note={textNote(null)} />
+            ) : (tool === 'pen' && selectedIds.length) || editsPaths(tool) ? (
+              <PathNodeFields tool={tool} shareEdges={shareEdges} onShareEdges={setShareEdges} note={nodeNote} />
             ) : undefined
           }
           draw={{

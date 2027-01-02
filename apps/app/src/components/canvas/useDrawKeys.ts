@@ -7,12 +7,13 @@ import type { DrawLayerProps } from '../DrawLayer'
 /**
  * The Pen, Shape, Eraser and Knife from the keyboard, like the Fill tool (#223):
  * with the drawing focused from the keyboard, arrow keys move a crosshair and Space
- * (or Enter, but for the Pen, whose Enter ends a line) acts where it is: a Pen node,
+ * (or Enter, but for the Pen, whose Enter ends a line) acts where it is: a Pen node, a node
+ * added to a path or taken out,
  * or a shape's, a cut's or an eraser stroke's start, then its end. Escape drops a start.
  * Keys do nothing until the crosshair shows, so a click that focused the drawing can't
  * draw where nobody can see.
  */
-export function useDrawKeys(p: DrawLayerProps, nodes: PenNode[], setNodes: Dispatch<SetStateAction<PenNode[]>>, closes: (at: Pt) => boolean) {
+export function useDrawKeys(p: DrawLayerProps, reach: number, nodes: PenNode[], setNodes: Dispatch<SetStateAction<PenNode[]>>, closes: (at: Pt) => boolean) {
   /** The crosshair, shown while the sheet has keyboard focus, and a start it has set (with the Eraser's track from it). */
   const [cross, setCross] = useState<Pt | null>(null)
   const [focused, setFocused] = useState(false)
@@ -21,7 +22,9 @@ export function useDrawKeys(p: DrawLayerProps, nodes: PenNode[], setNodes: Dispa
   useEffect(() => setAnchor(null), [p.tool])
 
   const act = (at: Pt) => {
+    if (p.tool === 'addNode' || p.tool === 'deleteNode') return void p.onEditNode(at, reach, p.tool === 'addNode' ? 'add' : 'remove')
     if (p.tool === 'pen') {
+      if (!nodes.length && p.onEditNode(at, reach, 'either')) return
       if (closes(at)) {
         p.onDrawn(penPath(nodes, true), false)
         setNodes([])
