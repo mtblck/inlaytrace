@@ -55,6 +55,9 @@ describe('tumbler wraps', () => {
     const svg = wrapSvg(lines, NO_INKS, { ...inUnit(WRAP_DEFAULTS, 'in'), art: 3 })
     // 1 px on a 1,000 px drawing 3 in tall is 0.003 in, not rounded to 0.
     expect(svg).toContain('stroke-width="0.003"')
+    // Dashes are in the wrap's units too.
+    const dashed = wrapSvg({ ...lines, paths: [{ ...lines.paths[0], stroke: 10, line: { cap: 'butt', dash: [2, 1] } }] }, NO_INKS, { ...inUnit(WRAP_DEFAULTS, 'in'), art: 3 })
+    expect(dashed).toContain('stroke-linecap="butt" stroke-linejoin="round" stroke-dasharray="0.06 0.03"')
     expect(artFit({ ...WRAP_DEFAULTS, art: 80 }, { width: 1000, height: 50 }).wraps).toBe(true)
   })
 })

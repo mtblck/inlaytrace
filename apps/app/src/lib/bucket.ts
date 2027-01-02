@@ -16,7 +16,8 @@
  * outline let a fill leak into the next area: gap closing (#145) is the fix.
  */
 import type PaperNS from 'paper/dist/paper-core'
-import { newId, shownFill, stylePath, type Doc, type DocPath, type InkEdits } from './doc'
+import { newId, shownFill, type Doc, type DocPath, type InkEdits } from './doc'
+import { stylePath } from './shapeStyle'
 import { normalizeHex } from './svg'
 import { scopeFor } from './mirror'
 import { parsePath, serializePath, type Pt } from './pathdata'

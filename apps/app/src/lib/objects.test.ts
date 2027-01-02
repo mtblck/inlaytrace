@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { NO_INKS, type Doc, type DocPath } from './doc'
-import { findObjects, groupByObject, objectFiles } from './objects'
+import { objectFiles } from './objectFiles'
+import { findObjects, groupByObject } from './objects'
 
 const rect = (id: string, x: number, y: number, w: number, h: number, extra: Partial<DocPath> = {}): DocPath => ({
   id,
@@ -81,5 +82,10 @@ describe('objects', () => {
     expect(files[1].svg).toContain('width="40" height="40"')
     expect(files[1].svg.match(/<path/g)).toHaveLength(2)
     expect(files[1].svg).not.toContain('#ffffff')
+  })
+
+  it('leaves room for a line’s sharp corner', () => {
+    const tip: Doc = { width: 200, height: 200, paths: [{ id: 'a', d: 'M50 150L100 50L150 150', fill: '#000000', stroke: 20, line: { join: 'miter' } }] }
+    expect(objectFiles(tip, NO_INKS, 'a')[0].box.y).toBe(27)
   })
 })

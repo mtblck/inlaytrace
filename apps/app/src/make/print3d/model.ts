@@ -15,7 +15,8 @@
  * solids (mesh.ts). Everything is in millimeters.
  */
 import { oklab } from 'inlaytrace'
-import { visiblePaths, type Doc, type InkEdits } from '../../lib/doc'
+import { visiblePaths, type Doc, type InkEdits, type ShownPath } from '../../lib/doc'
+import { lineArea } from '../../lib/dashes'
 import { withoutBackground } from '../../lib/sticker'
 import { rgbOf } from '../../lib/colors'
 import type { Pt } from '../../lib/pathdata'
@@ -63,11 +64,17 @@ export function printProblem(o: PrintOptions): string | null {
 /** How light a color looks, 0 to 1 (OKLab lightness, as the eye sees it). */
 export const lightness = (hex: string): number => oklab(rgbOf(hex))[0]
 
+/** A line with its own ends, corners or dashes as the area it covers: the raster draws only round, unbroken ones. */
+function asDrawn(p: ShownPath): ShownPath {
+  const d = lineArea(p)
+  return d ? { id: p.id, d, fill: p.fill } : p
+}
+
 /** The shapes to print, in mm, scaled so the art is `width` wide (mirrored for a cutter); each with its ink's index. */
 function shapesOf(doc: Doc, inks: InkEdits, o: PrintOptions, step: number) {
   const shown = visiblePaths(doc, inks)
-  const art = o.kind === 'relief' && !o.noBackground ? shown : withoutBackground(shown, doc.width, doc.height)
-  const behind = shown.find((p) => !art.includes(p) && !p.stroke)?.fill ?? null
+  const art = (o.kind === 'relief' && !o.noBackground ? shown : withoutBackground(shown, doc.width, doc.height)).map(asDrawn)
+  const behind = shown.find((p) => !p.stroke && !art.some((q) => q.id === p.id))?.fill ?? null
   // A first pass in px finds the art's bounds, and so the scale; the second cuts curves to that scale.
   const rough = art.map((p) => ({ rings: flatten(p.d, 1, 4).map((s) => s.pts), stroke: p.stroke, ink: 0 }))
   const b = boundsOf(rough)

@@ -19,17 +19,19 @@ import { alongGroup, alongMarkup, clipId } from './alongMarkup'
 import { svgIdOf } from './svgIds'
 import { mapPoints, parsePath, serializePath, type Pt } from './pathdata'
 import { NO_INKS, type Edits, type InkEdits } from './edits'
+import { checkLine, lineAttrs, type LineStyle } from './lineStyle'
 import { withoutBackground, type StickerShapes } from './sticker'
 
 /**
  * `fill` is the path's colour; with `stroke` (a width in px) the path is
- * stroked in it, not filled. With `gradient`, the path is filled with that
+ * stroked in it, not filled, and `line` is its ends, corners and dashes
+ * (lineStyle.ts). With `gradient`, the path is filled with that
  * instead, and `fill` (its average colour) is the ink it belongs to: recolouring
  * that ink fills it flat. Paths with the same `group` are one group: they
  * select together, sit next to each other in paint order, and export as a <g>.
  * `opacity` (0–1, missing means 1) is the whole shape's (#209).
  */
-export type DocPath = { id: string; d: string; fill: string; stroke?: number; group?: string; gradient?: Gradient; opacity?: number; name?: string }
+export type DocPath = { id: string; d: string; fill: string; stroke?: number; line?: LineStyle; group?: string; gradient?: Gradient; opacity?: number; name?: string }
 /** A path as drawn, its colour resolved. */
 export type ShownPath = DocPath
 /**
@@ -102,7 +104,7 @@ export function docFromTrace(trace: Trace): Doc {
         // Transforms are baked in so every edit works in one coordinate space.
         d: p.transform ? bakeTransform(p.d, p.transform) : p.d,
         fill: p.fill,
-        ...(p.stroke ? { stroke: p.stroke } : {}),
+        ...(p.stroke ? { stroke: p.stroke, ...(p.line ? { line: p.line } : {}) } : {}),
         ...(p.gradient ? { gradient: p.transform ? moveGradient(p.gradient, parseTransform(p.transform)) : p.gradient } : {}),
         ...(p.group && trace.groups?.[p.group] ? { group: idOf(p.group) } : {}),
         ...(name ? { name } : {}),
@@ -152,11 +154,12 @@ export function visiblePaths(doc: Doc, inks: InkEdits, only?: string) {
     if (!fill || !isSafe(p)) continue
     // A recoloured ink is drawn flat in its new colour, gradient or not.
     const gradient = p.gradient && !validStroke(p.stroke) && !inks.recolor[p.fill] ? safeGradient(p.gradient) : null
+    const line = checkLine(p.line)
     out.push({
       id: p.id,
       d: p.d,
       fill,
-      ...(validStroke(p.stroke) ? { stroke: p.stroke } : {}),
+      ...(validStroke(p.stroke) ? { stroke: p.stroke, ...(line ? { line } : {}) } : {}),
       ...(p.group && GROUP.test(p.group) ? { group: p.group } : {}),
       ...(gradient ? { gradient } : {}),
       ...(validOpacity(p.opacity) ? { opacity: p.opacity } : {}),
@@ -287,11 +290,11 @@ export const validOpacity = (o: unknown): o is number => typeof o === 'number' &
 /** Attributes (an id, a name) added to a shape's own element: its <path>, or the <g> a gradient along a line is drawn in. */
 const withAttrs = (markup: string, attrs: string) => markup.replace(/^<(path|g)\b/, (m) => m + attrs)
 
-/** One path as markup: filled (with its gradient, its colour the fallback), or a round-capped stroke in its colour. */
-export function pathMarkup(p: { id?: string; d: string; fill: string; stroke?: number; gradient?: Gradient; opacity?: number }) {
+/** One path as markup: filled (with its gradient, its colour the fallback), or a stroke in its colour. */
+export function pathMarkup(p: { id?: string; d: string; fill: string; stroke?: number; line?: LineStyle; gradient?: Gradient; opacity?: number }) {
   const op = validOpacity(p.opacity) ? ` opacity="${Math.round(p.opacity * 1000) / 1000}"` : ''
   if (!p.stroke && p.gradient?.type === 'along' && p.id) return alongGroup(p.id, p.d, p.fill, p.gradient, op) ?? `<path d="${p.d}" fill="${p.fill}"${op}/>`
-  if (p.stroke) return `<path d="${p.d}" fill="none" stroke="${p.fill}" stroke-width="${Math.round(p.stroke * 100) / 100}" stroke-linecap="round" stroke-linejoin="round"${op}/>`
+  if (p.stroke) return `<path d="${p.d}" fill="none" stroke="${p.fill}" stroke-width="${Math.round(p.stroke * 100) / 100}"${lineAttrs(p.line, p.stroke)}${op}/>`
   return p.gradient && p.id ? `<path d="${p.d}" fill="url(#${gradientId(p.id)}) ${p.fill}"${op}/>` : `<path d="${p.d}" fill="${p.fill}"${op}/>`
 }
 
@@ -335,42 +338,6 @@ export function recolorInk(inks: InkEdits, hex: string, to: string | null): InkE
   if (next === hex) delete recolor[hex]
   else recolor[hex] = next
   return { recolor, removed: inks.removed.filter((h) => h !== hex) }
-}
-
-/**
- * A shape's own fill: the colour asked for, unless that's a traced colour
- * that's been replaced or removed (the shape would be drawn in the new colour
- * or vanish); then the nearest colour that isn't, one step of blue away.
- */
-export function ownFill(hex: string, inks: InkEdits): string {
-  const taken = (h: string) => !!inks.recolor[h] || inks.removed.includes(h)
-  if (!taken(hex)) return hex
-  const n = parseInt(hex.slice(1), 16)
-  for (const step of [1, -1, 2, -2, 3, -3]) {
-    const b = (n & 255) + step
-    if (b < 0 || b > 255) continue
-    const h = `#${((n & 0xffff00) | b).toString(16).padStart(6, '0')}`
-    if (!taken(h)) return h
-  }
-  return hex
-}
-
-/** A shape's own style (#209): fill (flat, out of its ink), stroke (null fills it again) and opacity (1 drops the field). */
-export function stylePath(p: DocPath, patch: { fill?: string; stroke?: number | null; opacity?: number }, inks: InkEdits): DocPath {
-  let q: DocPath = { ...p }
-  if (patch.fill) {
-    const { gradient: _, ...flat } = q
-    q = { ...flat, fill: ownFill(normalizeHex(patch.fill) ?? q.fill, inks) }
-  }
-  if (patch.stroke !== undefined) {
-    const { stroke: _, ...rest } = q
-    q = patch.stroke && patch.stroke > 0 ? { ...rest, stroke: patch.stroke } : rest
-  }
-  if (patch.opacity !== undefined) {
-    const { opacity: _, ...rest } = q
-    q = patch.opacity < 1 ? { ...rest, opacity: Math.max(0, patch.opacity) } : rest
-  }
-  return q
 }
 
 /**

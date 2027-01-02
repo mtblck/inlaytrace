@@ -110,7 +110,7 @@ import { url } from './args.mjs'
   <rect width="240" height="120" fill="#eeeeee"/>
   <rect x="30" y="30" width="40" height="40" fill="#3366cc"/>
   <rect x="75" y="30" width="40" height="40" fill="#e0a030"/>
-  <path d="M150 60H210" fill="none" stroke="#202020" stroke-width="12"/>
+  <path d="M150 60H210" fill="none" stroke="#202020" stroke-width="12" stroke-linecap="round"/>
 </svg>`
   await page.locator('input[type=file]').setInputFiles({ name: 'line.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
   await page.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
@@ -139,6 +139,34 @@ import { url } from './args.mjs'
   await page.waitForFunction((id) => document.querySelector(`path[data-path-id="${id}"]`)?.getAttribute('d')?.includes('C'), ids[3], { timeout: 10_000 }).catch(() => {})
   const drawn = page.locator(VECTOR).last()
   check((await box(ids[3])) === '144,54,72,12' && (await drawn.getAttribute('fill')) === '#202020' && !(await drawn.getAttribute('stroke')), `Outline stroke makes the line a filled shape as wide as its stroke (${await box(ids[3])})`)
+  await page.close()
+}
+
+// ---- A line's ends, corners and dashes: on the canvas, in the exported SVG, and as a shape ----
+{
+  const page = await newPage({ width: 1440, height: 900 })
+  await page.goto(url)
+  const file = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200"><path d="M40 60L220 60L220 140" fill="none" stroke="#aa1111" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  await page.locator('input[type=file]').setInputFiles({ name: 'line.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
+  await page.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await page.keyboard.press('v')
+  await page.keyboard.press(`${MOD}+a`)
+  const fields = page.locator('[data-line-style]')
+  await fields.waitFor()
+  const line = page.locator(VECTOR).first()
+  const drawn = () => line.evaluate((e) => ['stroke-linecap', 'stroke-linejoin', 'stroke-dasharray'].map((a) => e.getAttribute(a)).join(' / '))
+  check((await drawn()) === 'round / round / ', `a round line opens as one (${await drawn()})`)
+  await fields.getByRole('radio', { name: 'Flat' }).click()
+  await fields.getByRole('radio', { name: 'Sharp' }).click()
+  await fields.locator('[data-dashes]').selectOption('dashed')
+  await fields.getByRole('spinbutton', { name: 'Gap' }).fill('20')
+  check((await drawn()) === 'butt / miter / 30 20', `its ends, corners and dashes change on the canvas (${await drawn()})`)
+  await page.screenshot({ path: '/tmp/line-style.png' })
+  await page.locator('[data-outline-stroke]').click()
+  await page.waitForFunction((s) => document.querySelector(s)?.getAttribute('fill') === '#aa1111', VECTOR, { timeout: 10_000 }).catch(() => {})
+  const bars = ((await line.getAttribute('d')) ?? '').match(/M/g)?.length
+  // 260 long, a dash every 50: five whole ones and the start of a sixth.
+  check(bars === 6, `Outline stroke makes each dash an area of the shape (${bars})`)
   await page.close()
 }
 

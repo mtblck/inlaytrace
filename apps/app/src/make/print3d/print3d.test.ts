@@ -155,6 +155,15 @@ describe('3D print', () => {
     expect(key.parts[0].polygons.some((p) => p.holes.length > 0)).toBe(true)
   })
 
+  it('prints a dashed line as its dashes', () => {
+    const line = (dash?: number[]): Doc => ({ width: 100, height: 20, paths: [{ id: 'l', d: 'M5 10L95 10', fill: '#000000', stroke: 6, line: { cap: 'butt', ...(dash ? { dash } : {}) } }] })
+    const pieces = (d: Doc) => printModel(d, NO_INKS, opts({ width: 100 }))!.parts.find((p) => p.name === 'Color #000000')!.polygons.length
+    expect(pieces(line())).toBe(1)
+    expect(pieces(line([3, 2]))).toBe(3)
+    // Too many dashes to work out: printed whole.
+    expect(pieces(line([0.001, 0.001]))).toBe(1)
+  })
+
   it('walls a cookie cutter around the outline with a flange at the bottom', () => {
     const m = printModel(doc, NO_INKS, opts({ kind: 'cutter', width: 80, height: 12 }))!
     const [wall, lip] = m.parts

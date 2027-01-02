@@ -1,16 +1,18 @@
 /**
- * The drawing as PDF, EPS and DXF, built here rather than by a
+ * The drawing as PDF and EPS (dxf.ts has DXF), built here rather than by a
  * library: each is a handful of path operators per shape. Every shape becomes
- * a filled vector path (nonzero fill, as in the SVG), or for centerline a
- * round-capped stroke, so print shops, cutters and plotters get real curves,
+ * a filled vector path (nonzero fill, as in the SVG), or for a line a
+ * stroke with its ends, corners and dashes, so print shops, cutters and plotters get real curves,
  * not a picture. A gradient fill is a smooth shading clipped to its shape
  * (PDF's `sh`, PostScript 3's `shfill`; one along a line, a shading per band,
- * shading.ts); DXF has no fills, so a gradient shape is on its average colour's layer.
+ * shading.ts).
  */
 import { zlibSync, strToU8 } from 'fflate'
 import { fmt, toPt, type ExportSize } from './exportSize'
 import { parsePath } from './pathdata'
 import type { Gradient } from './svg'
+import { dashPx, type LineStyle } from './lineStyle'
+import { MITER_LIMIT } from './strokeOutline'
 import { alongOps, rgb, shadingOf } from './shading'
 
 export { shadingOf } from './shading'
@@ -20,7 +22,7 @@ export type Drawable = {
   width: number
   height: number
   background: string | null
-  paths: { d: string; fill: string; stroke?: number; gradient?: Gradient }[]
+  paths: { d: string; fill: string; stroke?: number; line?: LineStyle; gradient?: Gradient }[]
   /** A sticker: its backing (behind the background and every shape), its cut line (on top), and the page, its box, which can reach past the drawing. */
   sticker?: { backing: string; fill: string; cut: string | null; cutColor?: string; cutContour?: boolean; box: { x: number; y: number; width: number; height: number } } | null
 }
@@ -29,10 +31,8 @@ export type Drawable = {
 export const pageOf = (d: Drawable) => d.sticker?.box ?? { x: 0, y: 0, width: d.width, height: d.height }
 
 /** The cut line in PDF and EPS: magenta unless set, a hairline. */
-const CUT_HEX = '#ec008c'
+export const CUT_HEX = '#ec008c'
 const CUT_PT = 0.25
-/** The cut line's DXF layer (colour 6, magenta, unless set); CutContour when named so. */
-const CUT_LAYER = 'CUT'
 /** The name print shops' RIP software looks for: a spot colour in PDF and EPS, a layer in DXF and SVG. */
 export const CUT_CONTOUR = 'CutContour'
 /** A spot colour's CMYK at full tint, from its RGB, with its black in K (so black is K only, not rich black). */
@@ -40,8 +40,6 @@ const cmykOf = (c: number[]) => {
   const k = 1 - Math.max(c[0], c[1], c[2])
   return k >= 1 ? [0, 0, 0, 1] : [...c.map((v) => (1 - v - k) / (1 - k)), k]
 }
-/** The DXF layer of a sticker's backing, apart from the art's colours so a cutter can pick its outline alone. */
-const BACKING_LAYER = 'BACKING'
 
 /**
  * Path operators shared by PDF and PostScript (they name them differently).
@@ -80,6 +78,10 @@ type Ops = {
   color: (c: number[]) => string
   fill: string
   strokeStyle: (c: number[], width: number) => string
+  /** After a strokeStyle: other ends (0 flat, 1 round, 2 square), corners (0 pointed, 1 round, 2 cut) and dashes. */
+  lineStyle: (cap: number, join: number, dash: string) => string
+  save: string
+  restore: string
   /** A stroke in a named spot colour (a Separation) at full tint, its alternate the CMYK of `c`. */
   spotStrokeStyle: (name: string, c: number[], width: number) => string
   stroke: string
@@ -87,6 +89,14 @@ type Ops = {
   shade: (geometry: string, matrix: number[], shading: string) => string
   /** Paint `inner` clipped to a path (nonzero). */
   clip: (geometry: string, inner: string) => string
+}
+
+function lineOps(line: LineStyle | undefined, color: number[], width: number, geometry: string, ops: Ops): string {
+  const draw = `${geometry}\n${ops.stroke}`
+  const style = ops.strokeStyle(color, width)
+  if (!line) return `${style}\n${draw}`
+  const own = ops.lineStyle({ butt: 0, round: 1, square: 2 }[line.cap ?? 'round'], { miter: 0, round: 1, bevel: 2 }[line.join ?? 'round'], `[${(dashPx(line, width) ?? []).map(fmt).join(' ')}] 0`)
+  return [ops.save, style, own, draw, ops.restore].join('\n')
 }
 
 /** A shape squashed flat has a singular gradient matrix, which PostScript can't invert: it is drawn flat. */
@@ -111,7 +121,7 @@ function body(drawing: Drawable, wPt: number, hPt: number, ops: Ops) {
     const geometry = pathOps(path.d, map, ops)
     if (!geometry) continue
     // A stroke's width scales with the drawing (the mean of the two scales, for a stretched export).
-    if (path.stroke) parts.push(`${ops.strokeStyle(rgb(path.fill), (path.stroke * (sx + sy)) / 2)}\n${geometry}\n${ops.stroke}`)
+    if (path.stroke) parts.push(lineOps(path.line, rgb(path.fill), (path.stroke * (sx + sy)) / 2, geometry, ops))
     else if (path.gradient?.type === 'along') parts.push(alongOps(path.gradient, path.d, rgb(path.fill), geometry, (d) => pathOps(d, map, ops), [sx, 0, 0, -sy, -sx * page.x, hPt + sy * page.y], ops))
     else if (path.gradient && invertible(path.gradient.transform)) {
       // Gradient space → drawing pixels (its transform) → points (map).
@@ -146,6 +156,9 @@ export function buildPdf(drawing: Drawable, size: ExportSize, title = 'Inlay'): 
       if (!spots.length) spots.push(`/${name} [/Separation /${name} /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [${cmykOf(c).map(fmt).join(' ')}] /N 1 >>]`)
       return `/${name} CS 1 SCN ${fmt(width)} w 1 J 1 j`
     },
+    lineStyle: (cap, join, dash) => `${cap} J ${join} j ${MITER_LIMIT} M ${dash} d`,
+    save: 'q',
+    restore: 'Q',
     stroke: 'S',
     // Shadings are named in the page's resources; the clip is nonzero (W), as the fill is.
     shade: (geometry, matrix, shading) => {
@@ -208,6 +221,9 @@ export function buildEps(drawing: Drawable, size: ExportSize, title = 'Inlay'): 
     // The tint transform takes t to t × each of the CMYK values.
     spotStrokeStyle: (name, c, width) =>
       `[/Separation (${name}) /DeviceCMYK {${cmykOf(c).map((v, i) => `${i < 3 ? 'dup ' : ''}${fmt(v)} mul${i < 3 ? ' exch' : ''}`).join(' ')}}] setcolorspace 1 setcolor ${fmt(width)} setlinewidth 1 setlinecap 1 setlinejoin`,
+    lineStyle: (cap, join, dash) => `${cap} setlinecap ${join} setlinejoin ${MITER_LIMIT} setmiterlimit ${dash} setdash`,
+    save: 'gsave',
+    restore: 'grestore',
     stroke: 'stroke',
     shade: (geometry, matrix, shading) => `gsave\n${geometry}\nclip newpath\n[${matrix.map(fmt).join(' ')}] concat\n${shading} shfill\ngrestore`,
     clip: (geometry, inner) => `gsave\n${geometry}\nclip newpath\n${inner}\ngrestore`,
@@ -229,233 +245,4 @@ export function buildEps(drawing: Drawable, size: ExportSize, title = 'Inlay'): 
     '%%EOF',
     '',
   ].join('\n')
-}
-
-// ---- DXF ----------------------------------------------------------------------
-
-/** How far a DXF polyline may stray from the curve it stands for, in drawing (trace) pixels. */
-export const DXF_TOLERANCE = 0.05
-
-/** AutoCAD's 255 indexed colours aren't needed: the nearest of the basic and grey ones is enough to tell layers apart. */
-const ACI: [number, number[]][] = [
-  [1, [255, 0, 0]],
-  [2, [255, 255, 0]],
-  [3, [0, 255, 0]],
-  [4, [0, 255, 255]],
-  [5, [0, 0, 255]],
-  [6, [255, 0, 255]],
-  [7, [0, 0, 0]],
-  [8, [128, 128, 128]],
-  [9, [192, 192, 192]],
-  [30, [255, 127, 0]],
-  [40, [255, 191, 0]],
-]
-const nearestAci = (hex: string) => {
-  const c = rgb(hex).map((v) => v * 255)
-  return ACI.reduce((best, [i, a]) => {
-    const d = (a[0] - c[0]) ** 2 + (a[1] - c[1]) ** 2 + (a[2] - c[2]) ** 2
-    return d < best.d ? { i, d } : best
-  }, { i: 7, d: Infinity }).i
-}
-
-/** A cubic as points, split until each piece is within `tol` of a straight line. */
-export function flattenCubic(a: { x: number; y: number }, b: { x: number; y: number }, c: { x: number; y: number }, d: { x: number; y: number }, tol: number, out: { x: number; y: number }[], depth = 0) {
-  // Control points' distance from the chord bounds the curve's.
-  const dx = d.x - a.x
-  const dy = d.y - a.y
-  const len = Math.hypot(dx, dy)
-  // With the ends together (a one-node loop), the handles' distance from the end is the bound.
-  const off =
-    len < 1e-9
-      ? Math.max(Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(c.x - a.x, c.y - a.y))
-      : Math.max(Math.abs((b.x - a.x) * dy - (b.y - a.y) * dx), Math.abs((c.x - a.x) * dy - (c.y - a.y) * dx)) / len
-  if (off <= tol || depth > 16) {
-    out.push(d)
-    return
-  }
-  const m = (p: { x: number; y: number }, q: { x: number; y: number }) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 })
-  const ab = m(a, b)
-  const bc = m(b, c)
-  const cd = m(c, d)
-  const abc = m(ab, bc)
-  const bcd = m(bc, cd)
-  const mid = m(abc, bcd)
-  flattenCubic(a, ab, abc, mid, tol, out, depth + 1)
-  flattenCubic(mid, bcd, cd, d, tol, out, depth + 1)
-}
-
-/** A polyline vertex: `bulge` (DXF group 42) bends the segment to the next vertex into an arc, the tangent of a quarter of its angle, counterclockwise positive. */
-export type DxfVertex = { x: number; y: number; bulge?: number }
-
-/**
- * A cubic as circular arcs, split until each piece is within `tol` of the arc through its ends and its middle (or
- * of a straight line). Each piece sets the bulge of the vertex it starts from and adds the one it ends at. Far
- * fewer vertices than straight pieces, and a circle comes out as true arcs a cutter moves along smoothly.
- * In coordinates with y up, as DXF has them.
- */
-export function arcsOfCubic(a: DxfVertex, b: { x: number; y: number }, c: { x: number; y: number }, d: { x: number; y: number }, tol: number, out: DxfVertex[], depth = 0) {
-  const at = (t: number) => {
-    const u = 1 - t
-    return { x: u * u * u * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t * t * t * d.x, y: u * u * u * a.y + 3 * u * u * t * b.y + 3 * u * t * t * c.y + t * t * t * d.y }
-  }
-  const split = () => {
-    const m = (p: { x: number; y: number }, q: { x: number; y: number }) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 })
-    const ab = m(a, b)
-    const bc = m(b, c)
-    const cd = m(c, d)
-    const abc = m(ab, bc)
-    const bcd = m(bc, cd)
-    const mid = m(abc, bcd)
-    arcsOfCubic(a, ab, abc, mid, tol, out, depth + 1)
-    arcsOfCubic(out[out.length - 1], bcd, cd, d, tol, out, depth + 1)
-  }
-  const dx = d.x - a.x
-  const dy = d.y - a.y
-  const chord = Math.hypot(dx, dy)
-  if (depth > 16) return void out.push({ x: d.x, y: d.y })
-  if (chord < 1e-9) {
-    // No chord: a loop back to its start is split, a curve with nothing to it is its end point.
-    if (Math.hypot(b.x - a.x, b.y - a.y) <= tol && Math.hypot(c.x - a.x, c.y - a.y) <= tol) return void out.push({ x: d.x, y: d.y })
-    return split()
-  }
-  const off = Math.max(Math.abs((b.x - a.x) * dy - (b.y - a.y) * dx), Math.abs((c.x - a.x) * dy - (c.y - a.y) * dx)) / chord
-  // Straight within the tolerance (the handles lie along the chord, not past its ends).
-  const along = (p: { x: number; y: number }) => ((p.x - a.x) * dx + (p.y - a.y) * dy) / (chord * chord)
-  if (off <= tol && along(b) >= -1e-6 && along(b) <= 1 + 1e-6 && along(c) >= -1e-6 && along(c) <= 1 + 1e-6) return void out.push({ x: d.x, y: d.y })
-  // The circle through the ends and the middle of the curve.
-  const m = at(0.5)
-  const side = (dx * (m.y - a.y) - dy * (m.x - a.x)) / chord
-  if (Math.abs(side) < 1e-9) return split()
-  // Its center lies on the chord's bisector, `h` from the chord on the side away from the arc (a minor arc).
-  const half = chord / 2
-  const mx = (a.x + d.x) / 2
-  const my = (a.y + d.y) / 2
-  const along0 = ((m.x - mx) * dx + (m.y - my) * dy) / chord
-  // |m - center|² = r²: along0² + (side + h·sign)² = half² + h², h measured away from the arc's side.
-  const s = Math.abs(side)
-  const h = (half * half - along0 * along0 - s * s) / (2 * s)
-  if (h <= 0) return split() // more than a half turn: split it
-  const r = Math.hypot(half, h)
-  const sign = side > 0 ? 1 : -1
-  const cx = mx - (-dy / chord) * h * sign
-  const cy = my - (dx / chord) * h * sign
-  for (let k = 1; k < 8; k++) {
-    const p = at(k / 8)
-    if (Math.abs(Math.hypot(p.x - cx, p.y - cy) - r) > tol) return split()
-  }
-  // The arc lies to the left of a → d when `side` is positive: that is clockwise, a negative bulge.
-  a.bulge = (-sign * (r - h)) / half
-  out.push({ x: d.x, y: d.y })
-}
-
-/**
- * DXF (R12, the version every CAD and cutting program reads): one layer per
- * colour, named for it, each outline (or centerline stroke) a 2D polyline,
- * scaled to the export size in its unit (y up, as DXF has it). Curves are arcs
- * (a bulge on the polyline's vertices) within DXF_TOLERANCE px of the drawing,
- * or with `curves: 'lines'`, and when the export size stretches the drawing
- * (an arc would no longer be one), straight pieces within the same tolerance.
- * Closed outlines are closed polylines; a cutter cuts holes as their own loops.
- */
-export function buildDxf(drawing: Drawable, size: ExportSize, o: { curves?: 'arcs' | 'lines' } = {}): string {
-  // A sticker's backing on a BACKING layer, first; its cut line on a CUT (or CutContour) layer, last.
-  const sticker = drawing.sticker
-  const cutLayer = sticker?.cutContour ? CUT_CONTOUR : CUT_LAYER
-  const cutAci = !sticker?.cutColor || sticker.cutColor === CUT_HEX ? 6 : nearestAci(sticker.cutColor)
-  const items = [
-    ...(sticker?.backing ? [{ d: sticker.backing, layer: BACKING_LAYER, aci: nearestAci(sticker.fill) }] : []),
-    ...drawing.paths.map((p) => ({ d: p.d, layer: `INK_${p.fill.slice(1).toUpperCase()}`, aci: nearestAci(p.fill) })),
-    ...(sticker?.cut ? [{ d: sticker.cut, layer: cutLayer, aci: cutAci }] : []),
-  ]
-  return dxfOf(items, pageOf(drawing), size, o)
-}
-
-/** Paths on named layers as a DXF R12 file: what buildDxf and the laser cut file both write. */
-export function dxfOf(paths: { d: string; layer: string; aci: number }[], page: { x: number; y: number; width: number; height: number }, size: ExportSize, o: { curves?: 'arcs' | 'lines' } = {}): string {
-  const sx = size.width / page.width
-  const sy = size.height / page.height
-  const map = (p: { x: number; y: number }) => [(p.x - page.x) * sx, size.height - (p.y - page.y) * sy]
-  const layers = new Map<string, number>()
-  for (const p of paths) if (!layers.has(p.layer)) layers.set(p.layer, p.aci)
-  const out: (string | number)[] = []
-  const g = (code: number, value: string | number) => out.push(code, value)
-  // Header: units for programs that read them ($INSUNITS: 1 in, 4 mm; 0 unitless for px and pt).
-  g(0, 'SECTION')
-  g(2, 'HEADER')
-  g(9, '$ACADVER')
-  g(1, 'AC1009')
-  g(9, '$INSUNITS')
-  g(70, size.unit === 'mm' ? 4 : size.unit === 'in' ? 1 : 0)
-  g(9, '$EXTMIN')
-  g(10, 0)
-  g(20, 0)
-  g(9, '$EXTMAX')
-  g(10, fmt(size.width))
-  g(20, fmt(size.height))
-  g(0, 'ENDSEC')
-  g(0, 'SECTION')
-  g(2, 'TABLES')
-  g(0, 'TABLE')
-  g(2, 'LAYER')
-  g(70, layers.size)
-  for (const [name, aci] of layers) {
-    g(0, 'LAYER')
-    g(2, name)
-    g(70, 0)
-    g(62, aci)
-    g(6, 'CONTINUOUS')
-  }
-  g(0, 'ENDTAB')
-  g(0, 'ENDSEC')
-  g(0, 'SECTION')
-  g(2, 'ENTITIES')
-  const tol = DXF_TOLERANCE
-  // An arc stays an arc only when both directions scale alike.
-  const arcs = o.curves !== 'lines' && Math.abs(sx - sy) <= 1e-6 * Math.max(sx, sy)
-  for (const path of paths) {
-    for (const s of parsePath(path.d)) {
-      const n = s.nodes
-      if (n.length < 2 && !(s.closed && n.length)) continue
-      const first = map(n[0])
-      const pts: DxfVertex[] = [{ x: first[0], y: first[1] }]
-      const segs = s.closed ? n.length : n.length - 1
-      const at = (p: { x: number; y: number }) => {
-        const [x, y] = map(p)
-        return { x, y }
-      }
-      for (let i = 0; i < segs; i++) {
-        const a = n[i]
-        const b = n[(i + 1) % n.length]
-        if (!a.out && !b.in) pts.push(at(b))
-        else if (arcs) arcsOfCubic(pts[pts.length - 1], at(a.out ?? a), at(b.in ?? b), at(b), tol * sx, pts)
-        else {
-          const flat: { x: number; y: number }[] = []
-          flattenCubic(a, a.out ?? a, b.in ?? b, b, tol, flat)
-          for (const p of flat) pts.push(at(p))
-        }
-      }
-      // A closed loop ends where it starts; the closed flag draws that edge.
-      if (s.closed && pts.length > 1) pts.pop()
-      g(0, 'POLYLINE')
-      g(8, path.layer)
-      g(66, 1)
-      g(10, 0)
-      g(20, 0)
-      g(30, 0)
-      g(70, s.closed ? 1 : 0)
-      for (const p of pts) {
-        g(0, 'VERTEX')
-        g(8, path.layer)
-        g(10, fmt(p.x))
-        g(20, fmt(p.y))
-        g(30, 0)
-        if (p.bulge) g(42, Math.round(p.bulge * 1e6) / 1e6)
-      }
-      g(0, 'SEQEND')
-      g(8, path.layer)
-    }
-  }
-  g(0, 'ENDSEC')
-  g(0, 'EOF')
-  return out.join('\n') + '\n'
 }

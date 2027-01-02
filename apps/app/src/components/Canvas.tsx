@@ -249,7 +249,7 @@ export function Canvas(props: Props) {
               {props.sticker && <path d={props.sticker.backing} fill={props.sticker.fill} data-sticker="" />}
               {props.background && <rect width={width} height={height} fill={props.background} data-background="" />}
               {paths.map((p) => (
-                <VectorPath key={p.id} id={p.id} d={p.d} fill={p.fill} stroke={p.stroke} gradient={p.gradient} opacity={p.opacity} />
+                <VectorPath key={p.id} id={p.id} d={p.d} fill={p.fill} stroke={p.stroke} line={p.line} gradient={p.gradient} opacity={p.opacity} />
               ))}
               {props.sticker?.cut && <path d={props.sticker.cut} fill="none" stroke={props.sticker.cutColor ?? CUT_COLOR} strokeWidth={1.5} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" data-cut-line="" />}
             </svg>

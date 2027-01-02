@@ -6,6 +6,7 @@
  * paper or vinyl along, and the art bent to fit it, centered on the band.
  * Sizes are in the unit picked, mm or inches, and the SVG says so.
  */
+import { lineAttrs } from '../lib/lineStyle'
 import { tumblerWrap } from 'inlaytrace/experimental'
 import { pathMarkup, validOpacity, visiblePaths, type Doc, type InkEdits } from '../lib/doc'
 import { mapPoints, parsePath, serializePath } from '../lib/pathdata'
@@ -57,7 +58,7 @@ export function wrapSvg(doc: Doc, inks: InkEdits, o: WrapOptions): string {
     if (!p.stroke) return pathMarkup({ d, fill: p.fill, ...(p.opacity !== undefined ? { opacity: p.opacity } : {}) })
     // As pathMarkup writes a line, its width in the cup's unit kept finer than pathMarkup's 0.01: a hairline in inches is 0.003.
     const op = validOpacity(p.opacity) ? ` opacity="${n(p.opacity)}"` : ''
-    return `<path d="${d}" fill="none" stroke="${p.fill}" stroke-width="${Number((p.stroke * s).toPrecision(4))}" stroke-linecap="round" stroke-linejoin="round"${op}/>`
+    return `<path d="${d}" fill="none" stroke="${p.fill}" stroke-width="${Number((p.stroke * s).toPrecision(4))}"${lineAttrs(p.line, p.stroke * s)}${op}/>`
   })
   const hair = o.unit === 'mm' ? 0.1 : 0.004
   return (

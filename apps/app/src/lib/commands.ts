@@ -63,6 +63,8 @@ export function quickEnough(c: Command, doc: Doc, ids: string[]): boolean {
     for (const { nodes } of parsePath(p.d)) {
       const length = nodes.reduce((sum, n, i) => sum + Math.hypot(n.x - nodes.at(i - 1)!.x, n.y - nodes.at(i - 1)!.y), 0)
       work += nodes.length * (1 + (reach * nodes.length) / Math.max(length, 1))
+      // Each dash is a shape of its own to work out.
+      if (p.stroke && p.line?.dash) work += (4 * p.line.dash.length * length) / (p.stroke * p.line.dash.reduce((a, b) => a + b, 0))
       if (work > PREVIEW_MAX_WORK) return false
     }
   }

@@ -15,7 +15,10 @@ scale, reshape nodes, group, mirror, then export it like any trace.
   rotate, skew, matrix), which are applied to the shapes.
 - Fills and strokes from attributes or inline `style`, inherited from groups.
   Colors by hex, `rgb()` or name. A stroke stays a stroke, its width scaled
-  with its transform.
+  with its transform, with its ends, corners and dashes. Where the first dash
+  starts (`stroke-dashoffset`) and how far a sharp corner may reach
+  (`stroke-miterlimit`) aren't read: the line starts with a whole dash, and
+  corners use SVG's own limit, 4.
 - Arcs, converted to curves. Even-odd fills, rewritten as nonzero by turning
   each hole the other way, so they look the same.
 - One path that draws several separate areas (a compound path) opens as a

@@ -54,7 +54,8 @@ other formats* in the Export row.
 - **DXF**: for CAD, CNC routers and laser cutters. One layer per color (named
   for it, `INK_1E3C8C`, with the nearest CAD color; a gradient shape is on its
   average color's layer), every outline a closed
-  polyline and every Centerline stroke an open one. Curves are true arcs (a
+  polyline and every Centerline stroke an open one (a dashed line one for each
+  dash, a dotted line whole). Curves are true arcs (a
   bulge on the polyline's vertices, which a cutter follows in one smooth move)
   within 0.05 px of the drawing (0.05 mm on a 640 px trace exported at
   640 mm), at the export size in its unit, with millimeters and inches named
@@ -73,7 +74,8 @@ other formats* in the Export row.
   run on under one another, so their hidden outlines would be cut too: the app says so
   by the buttons, and Cut out or Tiled is the setting for a cut file. A stroke
   (a Centerline trace, or a thin line drawn on top of the shapes) is a score
-  line, less any stretch a cut already follows. The picture's own rectangle is
+  line (a dashed one a line for each dash, a dotted one whole), less any
+  stretch a cut already follows. The picture's own rectangle is
   left out. With a sticker, its edge (the cut line, or the backing's outline)
   is the cut and the art is scored on the piece. It's at the export size in
   its unit, the DXF's curves follow **DXF curves**, and the file is named

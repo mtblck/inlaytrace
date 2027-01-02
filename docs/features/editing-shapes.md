@@ -215,7 +215,7 @@ by the distance you type (in pixels of the trace), or in with a minus:
 Use it for a weeding border around vinyl, a backing a little bigger than the
 layer on it, or a cut line outside a print. Holes shrink as a shape grows, and
 a small one closes. A line's offset is its stroke, that much wider on
-each side, as a filled shape with round ends and corners. Very
+each side, as a filled shape. Very
 detailed shapes show no preview: press *Offset* to see it.
 
 ## Cut, join and close lines
@@ -269,8 +269,15 @@ With shapes selected (Select tool), *Fill and stroke* sets their own style:
   isn't, one step of blue away, so they don't vanish or turn another color.)
 - **Outline only** draws them as a stroke in their color instead of filling
   them, at the *stroke width* you set; untick it to fill them again.
+- On a line, its **Ends** (round, flat or square), its **Corners** (round, sharp
+  or beveled) and **Dashes**: none, dashed or dotted, with the length of a dash
+  and of the gap in pixels. Dashes grow and shrink with the line when you resize
+  it or change its width. They export as drawn to SVG, PNG, PDF and EPS; DXF and the
+  laser cut file draw a line with no width, as separate dashes (a dotted line whole).
+  A dot is all end, so *Dotted* makes flat ends round, and *Flat* turns dots
+  into short dashes.
 - **Outline stroke**, on a line, turns it into a filled shape as wide as its
-  stroke, with round ends and corners. A cutting machine cuts along a line but
+  stroke, with its ends, corners and dashes as drawn. A cutting machine cuts along a line but
   around a shape, so do this to lines meant to be as thick as they look. Filled,
   they can be combined, offset and given a gradient like any other shape.
 - **Close line** or **Join ends**, on open lines: see *Cut, join and close lines*
