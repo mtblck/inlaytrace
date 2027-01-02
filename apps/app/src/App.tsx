@@ -27,7 +27,7 @@ export default function App() {
     if (docked && matchMedia('(max-height: 560px) and (width < 64rem)').matches) window.scrollTo(0, 0)
   }, [docked])
 
-  // An open popup holds the page, so a file dropped on it waits for its answer, as a paste does.
+  // An open popup holds the page, so a file dropped on it is ignored, as a paste is.
   const held = () => !!document.querySelector('dialog[open]')
 
   return (
