@@ -67,8 +67,9 @@ Their keys pick them directly.
   the drawing as shapes, in the middle, scaled down to fit if it's bigger. Its
   colors are its own, so none joins a color you removed. Outside Edit shapes,
   pasting SVG code opens it as a new file, as before.
-- **⌘D** (or *Duplicate* in the panel or the right-click menu) makes a copy a
-  step down and to the right, selected, so pressing it again steps on.
+- ***Duplicate*** in the panel or the right-click menu makes a copy a step down
+  and to the right, selected. **⌘D** does too while there's nothing to
+  [transform again](#transform-again-d).
 - **⌥-drag** (Alt-drag) a selected shape and let go with ⌥ held to drop a copy
   there; the shapes you dragged stay where they were.
 
@@ -77,6 +78,21 @@ comes as a new group with the same name; one shape copied out of a group (with
 Direct select) joins that group. Copies sit in their originals' layer. Each
 cut, paste or duplicate is one undo step. Copy and paste need a keyboard (or the
 browser's Edit menu); *Duplicate* works by touch too.
+
+### Transform again (⌘D)
+
+⌘D repeats the last thing you did to whole shapes, as in Illustrator: a move, a
+scale, a turn, a flip, a typed size or a copy. So:
+
+- ⌥-drag a shape to drop a copy, then press ⌘D for a row of copies, evenly spaced.
+- Turn a shape 15°, then ⌘D for 15° more.
+- Nudge or scale one shape, select another and press ⌘D to do the same to it. A
+  turn or a scale is then taken about the same place in its box: its middle, or
+  the corner that stayed put.
+
+Each press is one undo step. By touch, *Transform again* is in the panel, above
+*Duplicate*, once there's something to repeat. Moving nodes isn't repeated, and
+opening or tracing another image starts afresh.
 
 The box is the exact bounds of the drawn outline, not of the curve handles
 (which usually reach past the curve), so it sits tight on the shape.
@@ -266,7 +282,7 @@ is one undo step.
 ## The right-click menu
 
 Right-click a shape (or press the Menu key or ⇧F10 with shapes selected) for
-the selection's commands: Combine, *Use top as mask* and *Release mask*, Break apart, Tidy, Outline stroke and Join ends (on lines), Duplicate, Flip
+the selection's commands: Combine, *Use top as mask* and *Release mask*, Break apart, Tidy, Outline stroke and Join ends (on lines), Transform again, Duplicate, Flip
 horizontal, Flip vertical, Group, Bring to front, Send to back, Edit nodes and
 Delete. A shape that isn't selected is selected
 first. Pointing at a command, or moving to it with the arrow keys, shows its

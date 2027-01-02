@@ -33,7 +33,7 @@ Shape moved from U to M (L starts an ellipse, \ a line), Mirror from M to O, the
 Eraser from E to ⇧E; the old letters do nothing, so a habit can't draw by
 accident, but for M. C was the Knife until
 there were Scissors, which have it in Illustrator; the Knife has no key there, so
-none here. ⌘D stays Duplicate until
-there is a Transform Again. The exceptions are listed for users in
+none here. ⌘D was Duplicate until
+there was a Transform Again; it still duplicates when there's nothing to repeat. The exceptions are listed for users in
 [Keyboard shortcuts](../features/keyboard-shortcuts.md). A new tool looks up
 Illustrator's key first.

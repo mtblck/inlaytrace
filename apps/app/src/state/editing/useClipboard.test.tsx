@@ -26,7 +26,7 @@ function Probe({ editing, tool }: { editing: boolean; tool: Tool }) {
   doc = docOf(edits, traced)
   selection = useSelection({ doc, shown: visiblePaths(doc, edits.inks), edits, tool, onEdit: () => {} })
   const { editDoc } = useShapeEdits({ doc, traced, edits, commit: (f) => setEdits(f), tool, selection })
-  commands = useCommands({ doc, selection, editDoc, shareEdges: true, inks: edits.inks, editing, onError })
+  commands = useCommands({ doc, selection, editDoc, shareEdges: true, inks: edits.inks, editing, again: null, remember: () => {}, onError })
   return <input aria-label="name" />
 }
 const show = (editing = true, tool: Tool = 'select') => act(() => root.render(<Probe editing={editing} tool={tool} />))

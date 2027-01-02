@@ -88,7 +88,7 @@ panel. The choice is kept in this browser.
 | ⌘ drag | Select only the shapes wholly inside |
 | ⇧ drag, ⌥ drag | Add to / remove from the selection |
 | Esc | Put the Eyedropper, Hand or Zoom away; deselect nodes, then shapes; then go back to Select |
-| Right-click, Menu key, ⇧F10 | The selection's menu: Combine, Use top as mask, Release mask, Break apart, Tidy, Outline stroke, Join ends, Duplicate, Flip, Group, paint order, Delete. Pointing at (or arrowing to) a command shows its result first |
+| Right-click, Menu key, ⇧F10 | The selection's menu: Combine, Use top as mask, Release mask, Break apart, Tidy, Outline stroke, Join ends, Transform again, Duplicate, Flip, Group, paint order, Delete. Pointing at (or arrowing to) a command shows its result first |
 
 ## Editing (Edit mode)
 
@@ -102,7 +102,7 @@ panel. The choice is kept in this browser.
 | Delete, Backspace | Delete the selected nodes or shapes |
 | ⌘C, ⌘X, ⌘V | Copy, cut, paste the selected shapes (written as SVG, so they paste into other apps too) |
 | ⇧⌘V | Paste in place |
-| ⌘D | Duplicate, a step down and to the right |
+| ⌘D | Transform again: repeat the last move, scale, turn, flip or copy. Before the first, duplicate, a step down and to the right |
 | ⌘J | Join the ends of the selected lines: one line closes, several become one; in Direct select, the two ends picked, or one node's line closes |
 | ⇧H, ⇧V | Flip horizontal / vertical |
 | ⌘G, ⇧⌘G | Group / ungroup the selected shapes |
@@ -144,7 +144,7 @@ or command, so your hands don't have to relearn them. These are the main excepti
 | --- | --- |
 | E, Free Transform; R, Rotate; S, Scale | The box round a selection (V) does all three, so the keys do nothing |
 | ⌘R, rulers | ⇧R: ⌘R reloads the page |
-| ⌘D, Transform Again | Duplicate, a step down and to the right |
+| ⌘D, Transform Again | The same, and with nothing to repeat yet, it duplicates, a step down and to the right |
 | ⌘F and ⌘B, paste in front or at the back | ⌘F stays the browser's Find. Use ⇧⌘V, which pastes in front, then ⇧⌘[ for the back |
 | ⇧H, Rotate View; ⇧V, Perspective Selection | Flip horizontal and vertical |
 | F, screen modes | Fix in image |

@@ -100,7 +100,7 @@ export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row
       { keys: ['Delete', 'Backspace'], does: 'Delete the selected nodes or shapes' },
       { keys: [`${MOD} C`, `${MOD} X`, `${MOD} V`], does: 'Copy, cut, paste the selected shapes (as SVG, for other apps too)' },
       { keys: [`${SHIFT} ${MOD} V`], does: 'Paste in place' },
-      { keys: [`${MOD} D`], does: 'Duplicate, a step down and to the right' },
+      { keys: [`${MOD} D`], does: 'Transform again: repeat the last move, scale, turn, flip or copy (before the first, a copy)' },
       { keys: [`${MOD} J`], does: 'Join the ends of lines: one line closes, several become one; in Direct select, the ends picked' },
       { keys: [`${SHIFT} H`, `${SHIFT} V`], does: 'Flip horizontal / vertical' },
       { keys: [`${MOD} G`, `${SHIFT} ${MOD} G`], does: 'Group / ungroup the selected shapes' },

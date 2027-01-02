@@ -75,6 +75,7 @@ export function useKeyboard(w: Workspace) {
     openMenu,
     doCommand,
     tryCommand,
+    transformAgain,
   } = w
   // The handler reads the latest render through a ref, so it is attached once.
   const onKeyRef = useRef<(e: KeyboardEvent) => void>(() => {})
@@ -110,9 +111,9 @@ export function useKeyboard(w: Workspace) {
       if (e.shiftKey) ungroupSelection()
       else groupSelection()
     } else if (mod && key === 'd' && hasDoc && selectedIds.length && workMode === 'edit') {
-      // Duplicate, a step down and to the right (the browser's bookmark key otherwise).
+      // Transform Again, as in Illustrator, or the first copy (the browser's bookmark key otherwise).
       e.preventDefault()
-      void doCommand({ kind: 'duplicate' })
+      void transformAgain()
     } else if (mod && !e.shiftKey && key === 'j' && hasDoc && selectedIds.length && workMode === 'edit') {
       // Join ends, as in Illustrator (the browser's downloads key otherwise): the two picked in Direct select, or the selected lines' nearest.
       e.preventDefault()

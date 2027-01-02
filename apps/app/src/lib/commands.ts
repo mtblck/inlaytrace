@@ -18,7 +18,7 @@ import { parsePath, type NodeRef } from './pathdata'
 import { cutAtNodes, joinEnds } from './pathEnds'
 import { simplifyDoc } from './simplify'
 import { tidyPath, type TidyKind } from './tidy'
-import { translate, type Affine } from './transform'
+import { transformShape, translate, type Affine } from './transform'
 
 export type Command =
   | { kind: 'combine'; op: BooleanOp }
@@ -37,6 +37,8 @@ export type Command =
   | { kind: 'flip'; axis: 'h' | 'v' }
   /** A copy of the selection, selected: a step down and to the right, or moved by `by` (⌥-drag). */
   | { kind: 'duplicate'; by?: Affine }
+  /** Moved, scaled or turned by `by`: Transform Again. */
+  | { kind: 'transform'; by: Affine }
   /** Crop the selection to its top shape; take the masks off it. */
   | { kind: 'mask' }
   | { kind: 'unmask' }
@@ -109,6 +111,8 @@ export function runCommand(doc: Doc, ids: string[], c: Command, ctx: CommandCont
     case 'simplify': {
       return { doc: simplifyDoc(doc, ids, c.tolerance, ctx.shareEdges !== false, ctx.locked), selected: ids }
     }
+    case 'transform':
+      return { doc: { ...doc, paths: doc.paths.map((p) => (chosen.has(p.id) ? { ...p, ...transformShape(p, c.by) } : p)) }, selected: ids }
     case 'arrange':
       return { doc: arrange(doc, ids, c.how), selected: ids }
     case 'merge': {

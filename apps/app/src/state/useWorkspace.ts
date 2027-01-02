@@ -324,7 +324,7 @@ export function useWorkspace() {
   /** What every export is made from (lib/exports.ts). */
   const jobs = useMakeJobs(source, doc ? { doc, inks: edits.inks, name: fileBase, size, tiled: tracesTiled(!source?.svg && !detached, pipeline.tracedWith ?? settings) } : null)
   const imageSet = useImageSet({ session, settings, svg, trace, setPending, outside, ready: !!svg && status.kind !== 'tracing' && !cleanupPending && (detached || JSON.stringify(pipeline.tracedWith) === JSON.stringify(settings)), broken: status.kind === 'error', pick: (s) => setImageSettings(keepOwnColors(settingsRef.current), s, useCase, guided) })
-  const commands = useCommands({ doc, selection, editDoc, shareEdges: shapes.shareEdges, inks: edits.inks, editing: workMode === 'edit' && !(imageSet.active && imageSet.grid), onError: setLoadError })
+  const commands = useCommands({ doc, selection, editDoc, shareEdges: shapes.shareEdges, again: shapes.again, remember: shapes.remember, inks: edits.inks, editing: workMode === 'edit' && !(imageSet.active && imageSet.grid), onError: setLoadError })
   const drawing = doc ? { name: fileBase, doc, edits, sticker, size, svg, optimized: fresh } : null
   const exports = { ...useExports(drawing, jobs.cut.kerf), ...jobs.files }
   /** Clean up's own download: the cleaned image as a PNG (cleanupRun loads with Clean up). */
