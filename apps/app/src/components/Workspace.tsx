@@ -40,7 +40,10 @@ const lasso = (shapes: boolean) => (
 )
 
 /** Edit mode's tools by name: the rail's buttons and the panel's heading. */
-export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Direct select', lasso: 'Lasso', nodeLasso: 'Node lasso', builder: 'Shape builder', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', shape: 'Shape', text: 'Text', erase: 'Eraser', knife: 'Knife' }
+export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Direct select', lasso: 'Lasso', nodeLasso: 'Node lasso', builder: 'Shape builder', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', addNode: 'Add node', deleteNode: 'Delete node', shape: 'Shape', text: 'Text', erase: 'Eraser', knife: 'Knife' }
+
+/** The Pen's nib, smaller and to the left, leaving room for a plus or a minus. */
+const NIB = 'M7 3.5l4.5 8L7 16l-4.5-4.5zM7 3.5v6'
 
 /** Edit mode's tools, as the rail shows them, with Illustrator's key where it has the tool (ADR 0020). */
 /** `lines`: how many of the drawing's paths are lines (strokes); `lineTrace`: the trace is mostly lines. */
@@ -84,7 +87,10 @@ export const EDIT_TOOLS = (lines: number, lineTrace = lines > 0): RailTool<Tool>
     icon: icon('M2.5 2.5h13v13h-13zM2.5 15.5l13-13M2.5 9.5l7-7M8.5 15.5l7-7'),
     ...(lineTrace ? { disabled: 'A gradient fills a shape, and this trace has lines' } : {}),
   },
-  { id: 'pen', label: TOOL_LABEL.pen, key: 'P', icon: icon('M9 2l5 9-5 5-5-5zM9 2v7M9 11.5a1 1 0 100-2 1 1 0 000 2z') },
+  // The Pen's slot, as in Illustrator: it draws, and adds or removes nodes on the selected shape; the other two do just that, on any.
+  { id: 'pen', label: TOOL_LABEL.pen, key: 'P', icon: icon('M9 2l5 9-5 5-5-5zM9 2v7M9 11.5a1 1 0 100-2 1 1 0 000 2z'), group: 'pen' },
+  { id: 'addNode', label: TOOL_LABEL.addNode, key: '+', ariaKey: 'Plus', icon: icon(`${NIB}M12 4.5h5M14.5 2v5`), group: 'pen' },
+  { id: 'deleteNode', label: TOOL_LABEL.deleteNode, key: '−', ariaKey: '-', icon: icon(`${NIB}M12 4.5h5`), group: 'pen' },
   { id: 'shape', label: TOOL_LABEL.shape, key: 'M', icon: icon('M2 9.5h6.5V16H2zM12.5 8a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM11 10l5 6h-6z') },
   { id: 'text', label: TOOL_LABEL.text, key: 'T', icon: icon('M3.5 5.5v-2h11v2M9 3.5v11M6.5 14.5h5') },
   {

@@ -81,7 +81,8 @@ describe('keyboard shortcuts', () => {
     for (const t of w.editTools) {
       vi.mocked(w.chooseTool).mockClear()
       const shift = t.key.startsWith('⇧')
-      press(shift ? t.key.slice(1) : t.key.toLowerCase(), { shiftKey: shift })
+      // Delete node's minus sign is the hyphen key.
+      press(shift ? t.key.slice(1) : t.key === '−' ? '-' : t.key.toLowerCase(), { shiftKey: shift })
       expect(vi.mocked(w.chooseTool).mock.calls, t.key).toEqual([[t.id]])
     }
     // M, L and \\ are one tool here, on three of its shapes.
@@ -154,6 +155,17 @@ describe('keyboard shortcuts', () => {
       expect(e.defaultPrevented).toBe(false)
       expect(w.flagShapes).not.toHaveBeenCalled()
     }
+  })
+
+  it('picks Add node with + (or =) and Delete node with −, but leaves ⌘ + and ⌘ − to the zoom', () => {
+    const w = workspace()
+    mount(w)
+    press('+', { shiftKey: true })
+    press('=')
+    press('-')
+    press('=', { metaKey: true })
+    press('-', { ctrlKey: true })
+    expect(vi.mocked(w.chooseTool).mock.calls).toEqual([['addNode'], ['addNode'], ['deleteNode']])
   })
 
   it('duplicates with ⌘/Ctrl D and flips with Shift H and V, only with shapes selected in Edit mode', () => {

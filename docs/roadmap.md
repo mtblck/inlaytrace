@@ -29,7 +29,7 @@ See [Editing shapes](features/editing-shapes.md), [Colors and background](featur
 
 | Item | What shipped | Ticket |
 | --- | --- | --- |
-| **Add node, convert node** | Double-click the outline to add a node (the curve is split exactly); *Smooth* and *Sharpen* on the selected nodes. | [#27](https://github.com/mtblck/inlaytrace/issues/27) |
+| **Add node, convert node** | Click the outline with the Pen or *Add node*, or double-click it with Direct select, to add a node (the curve is split exactly); click a node with the Pen or *Delete node* to remove it; *Smooth* and *Sharpen* on the selected nodes. | [#27](https://github.com/mtblck/inlaytrace/issues/27) |
 | **Merge colors** | *Merge* on a color re-traces with one fewer, so the edge between them goes; *Unmerge* takes it back. Logo and Illustration. | [#28](https://github.com/mtblck/inlaytrace/issues/28) |
 | **Eyedropper** | A pipette on every color and the background picks from the original image; *Pick from screen* in Chrome and Edge. | [#29](https://github.com/mtblck/inlaytrace/issues/29) |
 | **Corner sharpen and round** | *Sharpen* drops a node's handles; *Round corner* replaces a corner with an arc of a chosen radius. | [#30](https://github.com/mtblck/inlaytrace/issues/30) |

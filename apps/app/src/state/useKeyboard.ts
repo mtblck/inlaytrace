@@ -85,7 +85,7 @@ export function useKeyboard(w: Workspace) {
   }, [])
   onKeyRef.current = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement | null
-    if (isTextField(el) || shortcutsOpen) return
+    if (isTextField(el) || shortcutsOpen || (w.pending && document.querySelector('dialog[open]'))) return
     // All images hides the canvas: nothing may edit it unseen, and Escape closes it wherever focus is.
     if (w.imageSet.grid) {
       // Not an Escape that closes a dialog over it (Export).
@@ -219,6 +219,11 @@ export function useKeyboard(w: Workspace) {
     } else if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
       e.preventDefault()
       setShortcutsOpen(true)
+    } else if (hasDoc && (key === '+' || key === '=' || key === '-')) {
+      // + and − as in Illustrator: Add node and Delete node (= is + without Shift on many keyboards).
+      chooseTool(key === '-' ? 'deleteNode' : 'addNode')
+      setWorkMode('edit')
+      startEditing()
     } else if (hasDoc && !e.shiftKey && has(TOOL_KEYS, key)) {
       const picked = TOOL_KEYS[key]
       if (has(KIND_KEYS, key)) setShape((s) => ({ ...s, kind: KIND_KEYS[key] }))

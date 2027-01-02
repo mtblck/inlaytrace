@@ -4,15 +4,21 @@
  * into a path, a brush stroke or a cut, previewed as you go. The geometry is
  * lib/draw.ts and lib/cut.ts; this only gathers points.
  *
+ * The Pen also edits the selected shapes: over an outline a click adds a node, over
+ * a node it removes it, as in Illustrator. Add node and Delete node do just that.
+ *
  * Each works from the keyboard too (canvas/useDrawKeys).
  */
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { lineEnd, penDrag, penPath, shapePath, type PenNode, type ShapeSettings } from '../lib/draw'
+import type { ShownPath } from '../lib/doc'
+import { nodeHit, type NodeEdit } from '../lib/pathNodes'
 import type { Pt } from '../lib/pathdata'
 import { Crosshair } from './canvas/parts'
+import { NodeSign, PathNodes } from './canvas/PathNodes'
 import { useDrawKeys } from './canvas/useDrawKeys'
 
-export type DrawTool = 'pen' | 'shape' | 'text' | 'erase' | 'knife'
+export type DrawTool = 'pen' | 'addNode' | 'deleteNode' | 'shape' | 'text' | 'erase' | 'knife'
 /** A request from the panel to the Pen, numbered so the same one can be sent twice. */
 export type PenCommand = { kind: 'finish' | 'cancel'; seq: number }
 
@@ -22,6 +28,12 @@ export type DrawLayerProps = {
   height: number
   /** SVG units per screen pixel. */
   unit: number
+  /** A node's reach, in screen pixels (bigger for a finger). */
+  hit: number
+  /** The selected shapes, whose nodes the Pen and the node tools show. */
+  selected: readonly ShownPath[]
+  /** Every shape a click can reach, in paint order. */
+  shapes: readonly ShownPath[]
   toSvg: (e: { clientX: number; clientY: number }) => Pt | null
   shape: ShapeSettings
   colour: string
@@ -31,6 +43,8 @@ export type DrawLayerProps = {
   onDrawn: (d: string, open: boolean) => void
   /** The Text tool's click: text starts here, or the text there is picked to type in. */
   onText: (at: Pt) => void
+  /** A click that adds or removes a node, answering within `reach` SVG units: whether it did anything. */
+  onEditNode: (at: Pt, reach: number, edit: NodeEdit, shapes: readonly ShownPath[]) => boolean
   /** The Eraser's width (SVG units), and its finished stroke. */
   eraserWidth: number
   onErase: (points: Pt[]) => void
@@ -48,12 +62,14 @@ const CLOSE_PX = 8
 const DRAG_PX = 3
 const NODE_PX = 7
 
-/** A press under way: where it began, where the pointer is once it moved, the Eraser's track, and whether it closes the Pen's path. */
-type Press = { at: Pt; client: Pt; to: Pt | null; track: Pt[]; closing: boolean }
+/** A press under way: where it began, where the pointer is once it moved, the Eraser's track, whether it closes the Pen's path, and whether it edits a path's nodes instead. */
+type Press = { at: Pt; client: Pt; to: Pt | null; track: Pt[]; closing: boolean; edit: NodeEdit | null }
 
 /** What the keys do with each tool, for the sheet's label. */
 const KEYS: Record<DrawTool, string> = {
-  pen: 'Pen. Arrow keys move the crosshair, Space puts a node down (on the first node, it closes the shape), Enter ends the path as a line, Backspace takes back a node.',
+  pen: 'Pen. Arrow keys move the crosshair, Space puts a node down (on the first node, it closes the shape), Enter ends the path as a line, Backspace takes back a node. On the selected shape’s outline Space adds a node, on one of its nodes it removes it.',
+  addNode: 'Add node. Arrow keys move the crosshair, Space adds a node to the outline under it.',
+  deleteNode: 'Delete node. Arrow keys move the crosshair, Space removes the node under it.',
   shape: 'Shape. Arrow keys move the crosshair, Space sets one corner, then Space again the opposite corner. Escape cancels.',
   text: 'Text. Arrow keys move the crosshair, Space puts text there, or picks the text already there.',
   knife: 'Knife. Arrow keys move the crosshair, Space starts the cut, then Space again ends it. Escape cancels.',
@@ -81,6 +97,7 @@ export function DrawLayer(p: DrawLayerProps) {
     if (!penActive) return
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null
+      if (document.querySelector('dialog[open]')) return
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return
       const { nodes, p } = live.current
       if (e.key === 'Escape' && p.paused) return
@@ -110,7 +127,10 @@ export function DrawLayer(p: DrawLayerProps) {
   useEffect(() => onPenNodes?.(nodes.length), [nodes.length, onPenNodes])
 
   // ⇧ and ⌥ change a shape or a cut mid-drag without the pointer moving.
-  const shaping = (p.tool === 'shape' || p.tool === 'knife') && !!press
+  // ⇧ has the Pen draw over the selected shape rather than edit it; ⌥ swaps Add node and Delete node.
+  const nodeTool = p.tool === 'addNode' || p.tool === 'deleteNode'
+  const canEdit = nodeTool || (p.tool === 'pen' && !nodes.length)
+  const shaping = ((p.tool === 'shape' || p.tool === 'knife') && !!press) || canEdit
   useEffect(() => {
     if (!shaping) return
     const onKey = (e: KeyboardEvent) => setMods({ shift: e.shiftKey, alt: e.altKey })
@@ -121,6 +141,12 @@ export function DrawLayer(p: DrawLayerProps) {
       window.removeEventListener('keyup', onKey)
     }
   }, [shaping])
+
+  /** What a click does to a path already there, with these keys held: null for the Pen drawing. */
+  const editWith = (shift: boolean, alt: boolean): NodeEdit | null =>
+    nodeTool ? ((p.tool === 'addNode') !== alt ? 'add' : 'remove') : canEdit && !shift ? 'either' : null
+  // The Pen reaches less far than the node tools: a line can still start close to the shape.
+  const reach = (nodeTool ? 1 : 0.6) * p.hit * p.unit
 
   const nearFirst = (q: Pt | null) => !!q && nodes.length >= 2 && Math.hypot(q.x - nodes[0].x, q.y - nodes[0].y) <= CLOSE_PX * p.unit
   const canClose = nodes.length >= 3 || nodes.some((n) => n.out)
@@ -136,19 +162,22 @@ export function DrawLayer(p: DrawLayerProps) {
     if (document.activeElement instanceof HTMLElement && document.activeElement.closest('input, select, textarea')) document.activeElement.blur()
     // On the first node, the Pen closes the path when the press ends; a drag there shapes the closing curve.
     const closing = p.tool === 'pen' && nearFirst(at) && canClose
+    const how = editWith(e.shiftKey, e.altKey)
+    const edit = how === 'either' && !nodeHit(p.selected, at, reach, how) ? null : how
     try {
       e.currentTarget.setPointerCapture(e.pointerId)
     } catch {
       // A tap's press reaches the canvas as the finger lifts (Canvas's touch handling): nothing left to hold.
     }
     setMods({ shift: e.shiftKey, alt: e.altKey })
-    setPress({ at: closing ? { x: nodes[0].x, y: nodes[0].y } : at, client: { x: e.clientX, y: e.clientY }, to: null, track: [at], closing })
+    setPress({ at: closing ? { x: nodes[0].x, y: nodes[0].y } : at, client: { x: e.clientX, y: e.clientY }, to: null, track: [at], closing, edit })
   }
   const onMove = (e: RPointerEvent<SVGRectElement>) => {
     const q = p.toSvg(e)
     setHover(q)
-    if (!press || !q) return
+    if (!q || !(press || canEdit)) return
     setMods({ shift: e.shiftKey, alt: e.altKey })
+    if (!press) return
     if (p.tool === 'erase') setPress({ ...press, to: q, track: [...press.track, q] })
     else if (press.to || Math.hypot(e.clientX - press.client.x, e.clientY - press.client.y) >= DRAG_PX) setPress({ ...press, to: q })
   }
@@ -156,7 +185,11 @@ export function DrawLayer(p: DrawLayerProps) {
     if (!press) return
     setPress(null)
     if (e.type === 'pointercancel') return
-    if (p.tool === 'text') p.onText(press.to ?? press.at)
+    if (press.edit) {
+      // Dragged away: a change of mind, or a slip.
+      if (!press.to) p.onEditNode(press.at, reach, press.edit, p.shapes)
+    }
+    else if (p.tool === 'text') p.onText(press.to ?? press.at)
     else if (p.tool === 'erase') p.onErase(press.track)
     else if (p.tool === 'knife') {
       if (press.to) p.onKnife(press.at, lineEnd(press.at, press.to, e.shiftKey))
@@ -171,10 +204,14 @@ export function DrawLayer(p: DrawLayerProps) {
     }
   }
 
-  const { cross, anchor, keys } = useDrawKeys(p, nodes, setNodes, (at) => nearFirst(at) && canClose)
+  const { cross, anchor, keys } = useDrawKeys(p, { reach, how: editWith }, nodes, setNodes, (at) => nearFirst(at) && canClose)
   // The keyboard's start and crosshair stand in for a press and the pointer, in the preview.
-  const held: Press | null = press ?? (anchor && cross ? { at: anchor.at, client: anchor.at, to: cross, track: anchor.track, closing: false } : null)
+  const held: Press | null = press ?? (anchor && cross ? { at: anchor.at, client: anchor.at, to: cross, track: anchor.track, closing: false, edit: null } : null)
   const pointer = hover ?? cross
+  // What a click where the pointer (or the crosshair) is would do to the selected shapes.
+  const how = press ? press.edit : editWith(mods.shift, mods.alt)
+  const aimed = press ? press.at : pointer
+  const target = how && aimed ? nodeHit(p.selected, aimed, reach, how) : null
 
   // ---- Preview -------------------------------------------------------------------------
   let preview: { d: string; open: boolean } | null = null
@@ -184,7 +221,7 @@ export function DrawLayer(p: DrawLayerProps) {
   } else if (p.tool === 'pen' && press?.closing) {
     const all = press.to ? [penDrag(press.at, press.to), ...nodes.slice(1)] : nodes
     preview = { d: penPath(all, true), open: false }
-  } else if (p.tool === 'pen' && nodes.length + (press ? 1 : 0) > 0) {
+  } else if (p.tool === 'pen' && !press?.edit && nodes.length + (press ? 1 : 0) > 0) {
     // The nodes so far, the one being placed, and a rubber band to the pointer.
     const placing = press ? [press.to ? penDrag(press.at, press.to) : { x: press.at.x, y: press.at.y, out: null }] : []
     const next = !press && pointer ? [nearFirst(pointer) && canClose ? { ...nodes[0], out: null } : { x: pointer.x, y: pointer.y, out: null }] : []
@@ -193,7 +230,7 @@ export function DrawLayer(p: DrawLayerProps) {
   }
   const track = p.tool === 'erase' && held ? held.track.map((q) => `${q.x},${q.y}`).join(' ') : null
   const knife = p.tool === 'knife' && held?.to ? { a: held.at, b: press ? lineEnd(held.at, held.to, mods.shift) : held.to } : null
-  const handle = p.tool === 'pen' && press?.to ? { a: { x: 2 * press.at.x - press.to.x, y: 2 * press.at.y - press.to.y }, b: press.to } : null
+  const handle = p.tool === 'pen' && press?.to && !press.edit ? { a: { x: 2 * press.at.x - press.to.x, y: 2 * press.at.y - press.to.y }, b: press.to } : null
   const s = NODE_PX * p.unit
 
   return (
@@ -253,18 +290,25 @@ export function DrawLayer(p: DrawLayerProps) {
           data-pen-node=""
         />
       ))}
+      {canEdit && <PathNodes shapes={p.selected} unit={p.unit} />}
+      {target && <NodeSign hit={target} unit={p.unit} />}
       {cross && <Crosshair at={cross} unit={p.unit} />}
       <rect
         width={p.width}
         height={p.height}
         fill="transparent"
-        style={{ cursor: p.tool === 'pen' && nearFirst(hover) && canClose ? 'pointer' : p.tool === 'erase' ? 'none' : p.tool === 'text' ? 'text' : 'crosshair', touchAction: 'none', outline: 'none' }}
+        style={{ cursor: target || (p.tool === 'pen' && nearFirst(hover) && canClose) ? 'pointer' : p.tool === 'erase' ? 'none' : p.tool === 'text' ? 'text' : 'crosshair', touchAction: 'none', outline: 'none' }}
         data-draw-target=""
         data-draw-start={anchor ? `${Math.round(anchor.at.x)},${Math.round(anchor.at.y)}` : undefined}
         tabIndex={0}
         role="application"
         aria-label={KEYS[p.tool]}
         {...keys}
+        onKeyDown={(e) => {
+          // The crosshair takes over from a mouse left resting on the drawing.
+          if (e.key.startsWith('Arrow')) setHover(null)
+          keys.onKeyDown(e)
+        }}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}

@@ -61,7 +61,23 @@ import { url } from './args.mjs'
   await fileMenu(dark)
   check((await dark.locator('[data-session]').getAttribute('data-session')) === 'restored', 'the restored note shows after a reload')
   await dark.getByRole('button', { name: 'Start over' }).click() // the image menu is open from the check above
-  check((await dark.getByRole('alertdialog').innerText()).includes('can’t be undone'), 'Start over asks first')
+  const popup = dark.locator('dialog[open][role="alertdialog"]')
+  const box = await popup.boundingBox()
+  check((await popup.innerText()).includes('can’t be undone') && !!box && Math.abs(box.x + box.width / 2 - 720) < 2 && Math.abs(box.y + box.height / 2 - 450) < 2, 'Start over asks first, in a popup in the middle of the page')
+  await shot(dark, '08b-start-over')
+  check((await dark.evaluate(() => document.activeElement?.textContent)) === 'Keep editing', 'Keep editing has focus in the popup')
+  const dropped = await dark.evaluate(() => {
+    const data = new DataTransfer()
+    data.items.add(new File(['<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><path d="M0 0h9v9z"/></svg>'], 'dropped.svg', { type: 'image/svg+xml' }))
+    document.querySelector('dialog[open]').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }))
+    return new Promise((r) => setTimeout(() => r(document.querySelector('[data-file-menu]').textContent.includes('dropped')), 600))
+  })
+  check(!dropped, 'a file dropped on the popup doesn’t open behind it')
+  await dark.keyboard.press('Escape')
+  await popup.waitFor({ state: 'detached' })
+  check(await dark.evaluate(() => !!document.activeElement?.closest('[data-file-menu]')), 'Esc keeps the image, and focus goes back to its menu')
+  await fileMenu(dark)
+  await dark.getByRole('button', { name: 'Start over' }).click()
   await dark.getByRole('alertdialog').getByRole('button', { name: 'Start over' }).click()
   await dark.getByRole('button', { name: 'Try a sample' }).waitFor()
   await dark.reload()
@@ -185,7 +201,7 @@ import { url } from './args.mjs'
   }
   await mobile.keyboard.press('Escape')
   await dock.locator('[data-dock-slot=draw]').click()
-  check((await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio').allInnerTexts()).join() === 'Pen,Shape,Text,Fill,Gradient,Eraser,Knife', 'tapping Draw lists its tools')
+  check((await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio').allInnerTexts()).join() === 'Pen,Add node,Delete node,Shape,Text,Fill,Gradient,Eraser,Knife', 'tapping Draw lists its tools')
   {
     const size = mobile.viewportSize()
     await mobile.setViewportSize({ width: 320, height: size.height })

@@ -40,12 +40,12 @@ with *Steps* in the middle. It shows the step you're in: tap it to choose
 
 | Step | Left | Right |
 | --- | --- | --- |
-| Edit shapes | *Select* (and Mirror), *Direct* (Direct select; its bar has Delete node, Smooth and Sharpen) | *Combine* (jumps to the Combine buttons for the selected shapes), *Draw* (Pen, Shape, Fill, Eraser, Knife) |
+| Edit shapes | *Select* (and Mirror), *Direct* (Direct select; its bar has Delete node, Smooth and Sharpen) | *Combine* (jumps to the Combine buttons for the selected shapes), *Draw* (Pen, Add node, Delete node, Shape, Text, Fill, Gradient, Eraser, Knife) |
 | Image | *Crop* (and Straighten), *Brush* (and Fill, Heal, Despeckle) | *Erase* (Eraser, Magic wand, Keep, Remove), *Levels* (jumps to Levels and Threshold) |
 
 A button with a small arrow holds more than one tool. Tap it to pick its
 tool, then tap it again to list the others. The button then takes the name of
-the tool you picked. *Draw* is the exception: none of its five tools comes
+the tool you picked. *Draw* is the exception: none of its tools comes
 first, so a tap lists them all, and it keeps the name *Draw*. The lists, like
 the steps, are round buttons in a row over the darkened screen. Picking *Shape*
 then offers the shapes (Rectangle, Ellipse, Polygon, Line), and picking
@@ -55,6 +55,7 @@ In Edit shapes, the tool you're using puts its settings in a slim bar along the 
 of the image, so they're there even with the panel tucked away: the color and
 the corner radius, sides or line width for *Shape*; the color, line width,
 *Finish* and *Cancel* for *Pen*; the color for *Fill*; the width for *Eraser*;
+what to tap, and then what it did, for *Add node* and *Delete node*;
 and the mirror button for *Mirror*. *More*, at the bar's end, opens the panel
 at the rest.
 

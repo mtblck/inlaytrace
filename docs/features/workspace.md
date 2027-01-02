@@ -134,7 +134,7 @@ starts Edit shapes too.
 ## The header
 
 - **The file's name** opens a menu: rename it, **Replace** the image or
-  **Start over**.
+  **Start over**, which asks in a popup first.
 - Support, and **More**: the keyboard shortcuts, the theme, Docs, Privacy and
   Source.
 - **Download SVG** saves the drawing in one click (named for the Make card

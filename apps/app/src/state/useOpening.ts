@@ -9,8 +9,12 @@ import type { Session } from './useSession'
 import { isTextField } from '../lib/keys'
 import { isSvgText } from '../lib/svgText'
 
-/** An action that would throw away edits, waiting for the user to confirm. */
-export type Pending = { message: string; confirm: string; run: () => void }
+/**
+ * An action that would throw away edits, waiting for the user to confirm. With a `title` it is asked in a popup
+ * (components/layout/ConfirmDialog.tsx): what can't be undone. Without one, in the panel beside the setting that raised it
+ * (Prompts.tsx), which a popup would cut off mid-drag: what Undo brings back.
+ */
+export type Pending = { title?: string; message: string; confirm: string; run: () => void }
 
 /** `reset`: what Start over puts away besides the session. */
 export function useOpening(session: Session, reset: () => void) {
@@ -22,7 +26,8 @@ export function useOpening(session: Session, reset: () => void) {
   /** Forget everything: the saved session and what's on screen. Always asks. */
   const startOver = () =>
     setPending({
-      message: `Start over? This clears ${(outside.current?.size ?? 0) > 1 ? `the ${outside.current!.size} images of this set` : 'the image'} and all your edits, here and from this browser’s storage. It can’t be undone.`,
+      title: 'Start over?',
+      message: `This clears ${(outside.current?.size ?? 0) > 1 ? `the ${outside.current!.size} images of this set` : 'the image'} and all your edits, here and from this browser’s storage. It can’t be undone.`,
       confirm: 'Start over',
       run: () => void session.clear(reset),
     })
@@ -40,12 +45,12 @@ export function useOpening(session: Session, reset: () => void) {
     [detached],
   )
   const edited = hasEdits(edits)
-  /** Run `action` now, or ask first when it would discard any edit (opening another image does). */
-  const guardAll = useCallback(
-    (message: string, confirm: string, action: () => void) => {
+  /** Open another image with `action` now, or ask first when it would discard any edit. */
+  const guardOpen = useCallback(
+    (action: () => void) => {
       const set = outside.current?.size ?? 0
-      if (set > 1) setPending({ message: `Opening another image closes this set of ${set} images, with their edits. This can’t be undone.`, confirm: 'Close the set and open', run: action })
-      else if (edited) setPending({ message, confirm, run: action })
+      if (set > 1) setPending({ title: 'Close this set?', message: `Opening another image closes this set of ${set} images, with their edits. This can’t be undone.`, confirm: 'Close the set and open', run: action })
+      else if (edited) setPending({ title: 'Discard your edits?', message: 'Opening another image discards them. This can’t be undone.', confirm: 'Discard and open', run: action })
       else action()
     },
     [edited],
@@ -54,7 +59,7 @@ export function useOpening(session: Session, reset: () => void) {
   /** Shapes outside an opened SVG's artboard: open it again without them, or with the artboard grown round them. */
   const chooseOutside = (choice: OutsideChoice) => {
     const run = () => void session.reopen(choice)
-    if (edited) setPending({ message: 'Opening the SVG again discards your edits. This can’t be undone.', confirm: choice === 'delete' ? 'Discard and delete them' : 'Discard and keep them', run })
+    if (edited) setPending({ title: 'Discard your edits?', message: 'Opening the SVG again discards them. This can’t be undone.', confirm: choice === 'delete' ? 'Discard and delete them' : 'Discard and keep them', run })
     else run()
   }
 
@@ -63,9 +68,9 @@ export function useOpening(session: Session, reset: () => void) {
       // A file that can't open says so at once, before anything is discarded for it.
       const refused = cannotOpen(file, name ?? (file instanceof File ? file.name : 'image'))
       if (refused) return setError(refused)
-      guardAll('Opening another image discards your edits. This can’t be undone.', 'Discard and open', () => void openNow(file, name))
+      guardOpen(() => void openNow(file, name))
     },
-    [guardAll, openNow, setError],
+    [guardOpen, openNow, setError],
   )
 
   /** A sample opens on its own look and settings, with your own colors kept. */
@@ -73,7 +78,7 @@ export function useOpening(session: Session, reset: () => void) {
     const file = await fetchFile(() => sampleFile(sample), 'The sample could not be loaded.')
     if (!file) return
     const settings = (s: Settings): Settings => ({ ...settingsFor(sample.look), ...sample.settings, ownColors: s.ownColors, useOwnColors: s.useOwnColors })
-    guardAll('Opening another image discards your edits. This can’t be undone.', 'Discard and open', () => void openNow(file, sample.name, { start: { settings, picked: true } }))
+    guardOpen(() => void openNow(file, sample.name, { start: { settings, picked: true } }))
   }
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
