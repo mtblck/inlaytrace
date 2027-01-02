@@ -98,7 +98,8 @@ import { url } from './args.mjs'
   await phone.locator('[data-text-words]').waitFor({ timeout: 10_000 })
   await phone.waitForTimeout(600)
   const [field, dock] = [await phone.locator('[data-text-words]').boundingBox(), await phone.locator('[data-dock]').boundingBox()]
-  check(field && field.y > 56 && field.y + field.height <= dock.y, `on a phone, the words are above the dock (${field && Math.round(field.y + field.height)} of ${Math.round(dock.y)})`)
+  const [heading, bar] = [await phone.locator('[data-section="text"] h2').boundingBox(), await phone.locator('[data-export-bar]').boundingBox()]
+  check(heading.y >= bar.y + bar.height && field.y + field.height <= dock.y, `on a phone, the words and their heading are between the panel's bar and the dock (${[bar.y + bar.height, heading.y, field.y + field.height, dock.y].map(Math.round).join()})`)
   await shot(phone, 'text-phone')
   await phone.close()
 }

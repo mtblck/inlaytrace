@@ -34,12 +34,18 @@ export type TextDraft = Omit<TextInfo, 'of'>
 /** What a text is called in the Layers list: its own first line, until it's renamed. */
 const nameOf = (words: string) => cleanName(words.trim().split('\n')[0].slice(0, 40))
 
+/** What a text says and how it's set, wherever it is. */
+const setting = (t: TextDraft) => JSON.stringify([t.words, t.font, t.size, t.align, t.spacing, t.leading])
+
 export function useText({ colour, tool, image, setTool, onEdit, showFields, selection, editDoc }: TextInput) {
   const { docRef, selectableIds, selectedIds, setSelectedIds, setSelectedNodes } = selection
   /** The text whose words to put the keyboard in, until the panel has done it (`typed`). */
   const [typing, setTyping] = useState<string | null>(null)
-  /** What the panel says of a text by its id (`null`: one being added): its font is on its way, lacks a character or didn't load. */
-  const [note, setNote] = useState<{ id: string | null; text: string } | null>(null)
+  /**
+   * What the panel says of a text by its id (`null`: one being added): its font is on its way, lacks a character or
+   * didn't load. `about`: how the text it's true of is set, where it's about one that was drawn.
+   */
+  const [note, setNote] = useState<{ id: string | null; image: string | null; text: string; about?: string } | null>(null)
   /** How the last text was set: the next one starts the same. */
   const style = useRef<TextStyle | null>(null)
   const asked = useRef(new Map<string, number>())
@@ -66,7 +72,7 @@ export function useText({ colour, tool, image, setTool, onEdit, showFields, sele
     const n = (asked.current.get(id) ?? 0) + 1
     asked.current.set(id, n)
     const current = () => asked.current.get(id) === n && now.current.image === image
-    const say = (text: string) => current() && setNote(text ? { id: of, text } : null)
+    const say = (text: string, about?: string) => current() && setNote((was) => (text ? { id: of, image, text, about } : was?.id === of ? null : was))
     const slow = setTimeout(() => say('Loading the font…'), 250)
     try {
       const [paper, { loadFont, renderText }] = await Promise.all([loadPaper(), import('../../lib/textRender')])
@@ -75,7 +81,7 @@ export function useText({ colour, tool, image, setTool, onEdit, showFields, sele
       await new Promise((done) => setTimeout(done, 20))
       if (!current()) return false
       const { d, missing } = renderText(paper, font, t)
-      say(missing.length ? `This font has no ${missing.slice(0, 5).map((c) => `“${c}”`).join(', ')}${missing.length > 5 ? ' and more' : ''}, so ${missing.length === 1 ? 'it’s' : 'they’re'} left out.` : '')
+      say(missing.length ? `This font has no ${missing.slice(0, 5).map((c) => `“${c}”`).join(', ')}${missing.length > 5 ? ' and more' : ''}, so ${missing.length === 1 ? 'it’s' : 'they’re'} left out.` : '', d ? setting(t) : undefined)
       if (!d) return false
       put(d, { ...t, of: fingerprint(d) })
       return true
@@ -87,15 +93,20 @@ export function useText({ colour, tool, image, setTool, onEdit, showFields, sele
     }
   }
 
-  /** A change from the panel. `key`: changes that share one undo together. */
+  /** A change from the panel. `key`: changes that share one undo together. False when the drawing was changed meanwhile (an undo), which wins. */
   const setText = (id: string, t: TextDraft, key: string): Promise<boolean> => {
     const size = Math.min(TEXT_LIMITS.size[1], Math.max(TEXT_LIMITS.size[0], t.size * textScale(t)))
     style.current = { font: t.font, size, align: t.align, spacing: t.spacing, leading: t.leading }
+    const drawn = () => docRef.current?.paths.find((p) => p.id === id)
+    const before = drawn()?.text
+    let overtaken = false
     return draw(id, id, t, (d, text) => {
       // Gone, or a plain shape by now: there is nothing to set. Moved while its font loaded: set it again where it is.
-      const shape = docRef.current?.paths.find((p) => p.id === id)
-      const at = shape && textOf(shape)?.at
-      if (!at) return
+      const shape = drawn()
+      const was = shape && textOf(shape)
+      if (!was) return
+      if (before && setting(was) !== setting(before)) return void (overtaken = true)
+      const { at } = was
       if (at.some((v, i) => v !== t.at[i])) return void setText(id, { ...t, at }, key)
       now.current.editDoc(
         (doc) => ({
@@ -110,7 +121,7 @@ export function useText({ colour, tool, image, setTool, onEdit, showFields, sele
         }),
         key,
       )
-    })
+    }).then(() => !overtaken)
   }
 
   /** The Text tool's click: the text there to type in, or a new one. */
@@ -142,6 +153,10 @@ export function useText({ colour, tool, image, setTool, onEdit, showFields, sele
   }
 
   /** What to say under the fields of text `id`, or with the Text tool (`null`). */
-  const textNote = (id: string | null) => (note && note.id === id ? note.text : null)
+  const textNote = (id: string | null) => {
+    if (!note || note.id !== id || note.image !== image) return null
+    const t = note.about && docRef.current?.paths.find((p) => p.id === id)?.text
+    return t && setting(t) !== note.about ? null : note.text
+  }
   return { onText, setText, typeIn, typing, typed: () => setTyping(null), textNote }
 }

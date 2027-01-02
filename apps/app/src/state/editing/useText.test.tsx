@@ -125,6 +125,30 @@ it('leaves another image alone when a font lands after it was opened', async () 
   await land()
   expect(commits).toBe(before)
   expect(textOf(shape())!.words).toBe('Text')
+  // A note stays with its image too.
+  await click(70, 90)
+  await wait(300)
+  expect(text.textNote(null)).toBe('Loading the font…')
+  show('b')
+  expect(text.textNote(null)).toBeNull()
+})
+
+it('lets an undo win over a change whose font is still loading', async () => {
+  const t = await placed()
+  const id = shape().id
+  const placedDoc = doc
+  await act(async () => void text.setText(id, { ...t, words: 'Bœuf' }, 'k'))
+  await land()
+  let drawn: boolean | null = null
+  await act(async () => void text.setText(id, { ...t, words: 'Bœuf', font: 'Anton-400' }, 'f').then((ok) => (drawn = ok)))
+  act(() => edit(() => placedDoc))
+  const before = commits
+  await land()
+  expect(drawn).toBe(false)
+  expect(commits).toBe(before)
+  expect(textOf(shape())!.words).toBe('Text')
+  // What was said of the words undone goes with them.
+  expect(text.textNote(id)).toBeNull()
 })
 
 it('keeps its new place when it’s moved while a font loads, and renames its layer with its words', async () => {

@@ -27,14 +27,14 @@ afterEach(() => {
   host.remove()
 })
 
-const sent: { t: TextDraft; key: string; land: () => void }[] = []
+const sent: { t: TextDraft; key: string; land: () => void; drop: () => void }[] = []
 let undo: () => void
 /** The app around the fields: a change is drawn only when `land` is called, as when a font is still loading. */
 function Page() {
   const [text, setText] = useState(start)
   const [typing, setTyping] = useState(true)
   undo = () => setText({ ...start })
-  return <TextFields id="a" text={text} typing={typing} onTyped={() => setTyping(false)} note={null} onText={(_, t, key) => new Promise((done) => sent.push({ t, key, land: () => (setText({ ...t, of: 'y' }), done(true)) }))} />
+  return <TextFields id="a" text={text} typing={typing} onTyped={() => setTyping(false)} note={null} onText={(_, t, key) => new Promise((done) => sent.push({ t, key, land: () => (setText({ ...t, of: 'y' }), done(true)), drop: () => done(false) }))} />
 }
 const words = () => host.querySelector<HTMLTextAreaElement>('[data-text-words]')!
 const put = (el: HTMLElement, proto: typeof HTMLInputElement | typeof HTMLTextAreaElement | typeof HTMLSelectElement, v: string) =>
@@ -63,6 +63,24 @@ it('takes the keyboard, its words picked, and keeps up with typing while the dra
   // An undo shows in the fields.
   act(() => undo())
   expect(words().value).toBe('Text')
+})
+
+it('goes back to the drawing when a change was undone before it was drawn', async () => {
+  await show()
+  put(words(), HTMLTextAreaElement, 'Hi')
+  await act(async () => sent[0].drop())
+  expect(words().value).toBe('Text')
+})
+
+it('starts a new undo step for a text picked again', async () => {
+  await show()
+  put(words(), HTMLTextAreaElement, 'Hi')
+  // Deselected with the words still focused.
+  await act(async () => root.render(null))
+  const key = sent[0].key
+  await show()
+  put(words(), HTMLTextAreaElement, 'Ho')
+  expect(sent[0].key).not.toBe(key)
 })
 
 it('sends nothing while the words are empty', async () => {

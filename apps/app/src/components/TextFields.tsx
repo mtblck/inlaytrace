@@ -23,6 +23,7 @@ let burst = 0
 export function TextFields(p: {
   id: string
   text: TextInfo
+  /** Resolves false when the drawing was changed meanwhile and this wasn't drawn. */
   onText: (id: string, t: TextDraft, key: string) => Promise<boolean>
   /** Whether the words should take the keyboard now; `onTyped` once they have. */
   typing: boolean
@@ -48,6 +49,8 @@ export function TextFields(p: {
       .catch(() => {}) // the fonts' names only: the one in use still shows, and setting one says why it can't
     return () => void (here = false)
   }, [])
+  // Deselected from inside a field, which leaves no blur behind.
+  useEffect(() => () => void burst++, [])
   const { typing, onTyped } = p
   useEffect(() => {
     if (!typing) return
@@ -64,7 +67,10 @@ export function TextFields(p: {
     setDraft(next)
     if (!next.words.trim()) return
     sent.current++
-    void p.onText(p.id, next, `text-${p.id}-${key}-${burst}`).finally(() => sent.current--)
+    void p.onText(p.id, next, `text-${p.id}-${key}-${burst}`).then((ok) => {
+      // Undone while its font loaded: back to what the drawing says.
+      if (--sent.current === 0 && !ok) setDraft(shown.current)
+    })
   }
   const done = () => burst++
 
