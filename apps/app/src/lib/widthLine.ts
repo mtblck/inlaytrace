@@ -23,7 +23,7 @@ const unit = (v: Pt): Pt => {
   return { x: v.x / l, y: v.y / l }
 }
 /** The unit normal on the left of travel (y down), as lib/strokeOutline.ts has it. */
-const normal = (t: Pt): Pt => ({ x: t.y, y: -t.x })
+export const normal = (t: Pt): Pt => ({ x: t.y, y: -t.x })
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
 // ---- Along the line ---------------------------------------------------------------
@@ -31,9 +31,9 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const STEPS = 32
 /** Segment `i`, with how far along the line it starts and how far into it each of its steps is. */
 type Seg = { i: number; c: Cubic; from: number; run: number[] }
-type Rail = { segs: Seg[]; length: number; closed: boolean }
+export type Rail = { segs: Seg[]; length: number; closed: boolean }
 
-function railOf(s: Subpath): Rail {
+export function railOf(s: Subpath): Rail {
   let length = 0
   const segs: Seg[] = []
   for (let i = 0; i < segmentCount(s); i++) {
@@ -63,7 +63,7 @@ function frame({ c, run }: Seg, d: number): { p: Pt; t: Pt } {
   return { p: pointAt(c, t), t: unit(sub2(pointAt(c, Math.min(1, t + 1e-3)), pointAt(c, Math.max(0, t - 1e-3)))) }
 }
 
-const frameAt = (r: Rail, at: number) => {
+export const frameAt = (r: Rail, at: number) => {
   const d = at * r.length
   const seg = r.segs.findLast((s) => s.from <= d) ?? r.segs[0]
   return frame(seg, d - seg.from)
@@ -298,17 +298,22 @@ export function alongLine(v: Varied, p: Pt, only?: number): { sub: number; at: n
   const hit = nearestOnPath(only === undefined ? subs : [subs[only]], p)
   if (!hit) return null
   const sub = only ?? hit.sub
-  const s = subs[sub]
+  const at = wayAt(subs[sub], hit.seg, hit.t)
+  return at === null ? null : { sub, at, dist: hit.dist }
+}
+
+/** How far along outline `s` (0 to 1) the place `t` of its segment `i` is; null where it has no length. */
+export function wayAt(s: Subpath, i: number, t: number): number | null {
   const rail = railOf(s)
   if (!rail.segs.length) return null
   // How far along: the rail leaves out segments of no length, so by the curve itself.
-  const [from, to] = ends(s, hit.seg)
-  const seg = rail.segs.find((x) => x.i >= hit.seg)
-  const on = (d: number) => ({ sub, at: Math.round(clamp(d / rail.length, 0, 1) * 1e6) / 1e6, dist: hit.dist })
-  if (seg?.i !== hit.seg) return on(seg?.from ?? rail.length)
-  const k = Math.min(STEPS - 1, Math.floor(hit.t * STEPS))
+  const [from, to] = ends(s, i)
+  const seg = rail.segs.find((x) => x.i >= i)
+  const on = (d: number) => Math.round(clamp(d / rail.length, 0, 1) * 1e6) / 1e6
+  if (seg?.i !== i) return on(seg?.from ?? rail.length)
+  const k = Math.min(STEPS - 1, Math.floor(t * STEPS))
   // On a straight one `t` is the share of its length already.
-  const d = !from.out && !to.in ? hit.t * seg.run[STEPS] : seg.run[k] + (seg.run[k + 1] - seg.run[k]) * (hit.t * STEPS - k)
+  const d = !from.out && !to.in ? t * seg.run[STEPS] : seg.run[k] + (seg.run[k + 1] - seg.run[k]) * (t * STEPS - k)
   return on(seg.from + d)
 }
 

@@ -17,7 +17,7 @@ import { shapePath } from '../../lib/draw'
 import { canMask, maskedGroups } from '../../lib/mask'
 import { WidthFields } from '../WidthFields'
 import { textOf } from '../../lib/textShape'
-import { TextFields, TextToolFields } from '../TextFields'
+import { TextFields, TextPathToolFields, TextToolFields } from '../TextFields'
 
 /** The eyedropper is armed for the draw color, from the panel or the I key (which colors the selection too). */
 const setsDrawColor = (p: { target: string } | null) => p?.target === DRAW_COLOUR || p?.target === SELECTION_COLOUR
@@ -126,6 +126,8 @@ export function EditSection(w: Workspace) {
               <BuilderFields remove={buildRemoves} onRemove={setBuildRemoves} error={buildError} />
             ) : tool === 'text' ? (
               <TextToolFields onAdd={() => onText({ x: doc.width / 2, y: doc.height / 2 })} note={textNote(null)} />
+            ) : tool === 'textPath' ? (
+              <TextPathToolFields note={textNote(null)} />
             ) : tool === 'width' ? (
               <WidthFields width={width} />
             ) : (tool === 'pen' && selectedIds.length) || editsPaths(tool) ? (

@@ -2,7 +2,7 @@
  * A phone's tool bar (below lg): the Edit tool's settings in a slim bar along the
  * foot of the canvas, so they are in reach while you draw, even with the panel
  * tucked away. Shape: color, and its corner radius, sides or line width; Pen: color,
- * line width, Finish and Cancel; Pencil: color, line width, smoothness; Smooth: strength, and what it did; Width: the line's width at the point in hand; Fill: color; Eraser: width; Magic wand: tolerance; Mirror: the mirror
+ * line width, Finish and Cancel; Pencil: color, line width, smoothness; Smooth: strength, and what it did; Width: the line's width at the point in hand; Type on a path: color, and what to tap; Fill: color; Eraser: width; Magic wand: tolerance; Mirror: the mirror
  * itself. *More* opens the panel at the tool's full settings. Clean up's brush has
  * its own bar (CleanUp.tsx). On a wide screen the sidebar holds all of this.
  */
@@ -30,6 +30,8 @@ export type ToolBarProps = {
   smoothNote: string | null
   /** The Width tool's point in hand, and its note. */
   width: WidthState['width']
+  /** What Type on a path has to say: no line where you tapped, or its font is on its way. */
+  textNote: string | null
   onSmoothness: (n: number) => void
   eraserWidth: number
   onEraserWidth: (n: number) => void
@@ -46,7 +48,7 @@ export type ToolBarProps = {
 }
 
 /** The tools that have a bar. Knife has nothing to set, and Select works on what's selected; Direct select's bar acts on the picked nodes. */
-export const hasToolBar = (tool: Tool) => editsNodes(tool) || editsPaths(tool) || tool === 'wand' || tool === 'pen' || tool === 'pencil' || tool === 'smooth' || tool === 'width' || tool === 'shape' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
+export const hasToolBar = (tool: Tool) => editsNodes(tool) || editsPaths(tool) || tool === 'wand' || tool === 'pen' || tool === 'pencil' || tool === 'smooth' || tool === 'width' || tool === 'shape' || tool === 'textPath' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
 
 /** A small number box that keeps what you type while it has focus and applies each valid number. */
 export function Num(p: { label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; id: string }) {
@@ -120,6 +122,14 @@ export function ToolFields(p: Omit<ToolBarProps, 'onMore'>) {
           <Num id="bar-strength" label="Strength" value={p.strength} min={1} max={5} step={1} onChange={p.onStrength} />
           <span className="line-clamp-2 min-w-0 leading-tight text-ink-muted" role="status">
             {p.smoothNote}
+          </span>
+        </>
+      )}
+      {p.tool === 'textPath' && (
+        <>
+          {colour('Text color')}
+          <span className="line-clamp-2 min-w-0 leading-tight text-ink-muted" role="status">
+            {p.textNote ?? 'Tap a line or a shape’s edge'}
           </span>
         </>
       )}

@@ -56,7 +56,7 @@ export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row
       { keys: ['K'], does: 'Fill: fill a shape, or the area between shapes, with a color' },
       { keys: ['G'], does: 'Gradient: drag across a selected shape to set where its gradient starts and stops' },
       { keys: ['Tab', '← ↑ → ↓', 'Enter'], does: 'Fill or pick by keyboard: focus the image, move the crosshair, fill (or pick) under it' },
-      { keys: ['Tab', '← ↑ → ↓', 'Space'], does: 'Pen, Add node, Delete node, Scissors, Pencil, Smooth, Width, Shape, Text, Eraser and Knife by keyboard: focus the image, move the crosshair, Space to put a node or text down, or to start and end a shape, a stroke or a cut' },
+      { keys: ['Tab', '← ↑ → ↓', 'Space'], does: 'Pen, Add node, Delete node, Scissors, Pencil, Smooth, Width, Shape, Text, Type on a path, Eraser and Knife by keyboard: focus the image, move the crosshair, Space to put a node or text down, or to start and end a shape, a stroke or a cut' },
       { keys: ['[', ']'], does: 'Direct select: step to the previous or next node (with ' + SHIFT + ', add it to the selection)' },
       { keys: ['P'], does: 'Pen: click for corners, drag for curves, click the first node to close' },
       { keys: ['P'], does: `Pen, on the selected shape: click its outline to add a node, a node to remove it (${SHIFT} draws there instead)` },

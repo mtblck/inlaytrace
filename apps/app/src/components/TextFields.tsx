@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { TextDraft } from '../state/editing/useText'
 import type { FontFamily, FontKind } from '../lib/textRender'
-import { MAX_WORDS, keptSize, TEXT_DEFAULT, TEXT_LIMITS, textScale, type TextAlign, type TextInfo } from '../lib/textShape'
+import { MAX_WORDS, keptSize, TEXT_DEFAULT, TEXT_LIMITS, textScale, type TextAlign, type TextAlong, type TextInfo } from '../lib/textShape'
 import { Choice, Section } from './controls/fields'
 
 const KINDS: [FontKind, string][] = [
@@ -15,7 +15,7 @@ const KINDS: [FontKind, string][] = [
 const WEIGHT: Record<number, string> = { 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'Semibold', 700: 'Bold', 800: 'Extra bold' }
 /** The weight nearest the one in use, for a family that hasn't got it. */
 const nearest = (f: FontFamily, weight: number) => f.styles.reduce((a, b) => (Math.abs(b.weight - weight) < Math.abs(a.weight - weight) ? b : a))
-const same = (a: TextDraft, b: TextDraft) => JSON.stringify([a.words, a.font, a.size, a.align, a.spacing, a.leading, a.at]) === JSON.stringify([b.words, b.font, b.size, b.align, b.spacing, b.leading, b.at])
+const same = (a: TextDraft, b: TextDraft) => JSON.stringify([a.words, a.font, a.size, a.align, a.spacing, a.leading, a.at, a.along]) === JSON.stringify([b.words, b.font, b.size, b.align, b.spacing, b.leading, b.at, b.along])
 
 /** Changes up to the next pause (a field left, a button let go) share one undo; counted here so that a text picked again starts a new one. */
 let burst = 0
@@ -144,12 +144,29 @@ export function TextFields(p: {
           ]}
           onChange={(align) => change({ align }, 'align')}
         />
+        {draft.along && <AlongFields along={draft.along} scale={scale} onAlong={(along) => change({ along }, 'along')} />}
         <p role="status" className="text-[12.5px] text-accent empty:hidden" data-text-note="">
           {draft.words.trim() ? p.note : 'Empty for now: the drawing keeps the last words until you type some. To take the text out, delete the shape.'}
         </p>
         <p className="field-hint">It’s drawn as outlines, so every file shows it the same with no font needed. Change its nodes, cut it or combine it, and it becomes a plain shape you can no longer type in.</p>
       </div>
     </Section>
+  )
+}
+
+/** Words that follow a line: where along it, how far off it, and on which side. */
+function AlongFields({ along, scale, onAlong }: { along: TextAlong; scale: number; onAlong: (a: TextAlong) => void }) {
+  return (
+    <fieldset className="space-y-3" data-text-along="">
+      <legend className="field-label mb-1.5">On its path</legend>
+      <div className="grid grid-cols-2 gap-2">
+        <Amount label="Position (%)" value={along.start * 100} limits={[0, 100]} step={1} onValue={(v) => onAlong({ ...along, start: v / 100 })} />
+        <Amount label="Distance (px)" value={along.off * scale} limits={TEXT_LIMITS.off} step={1} onValue={(v) => onAlong({ ...along, off: v / scale })} />
+      </div>
+      <button className="btn w-full" onClick={() => onAlong({ ...along, flip: !along.flip })} title="Put the words on the other side of the path, running the other way: inside a circle instead of round it">
+        Flip to the other side
+      </button>
+    </fieldset>
   )
 }
 
@@ -179,10 +196,12 @@ function Amount(p: { label: string; value: number; limits: readonly [number, num
   )
 }
 
+/** The first text's font, while they pick a place for it. */
+const warmFont = () => void import('../lib/textRender').then((m) => m.loadFont(TEXT_DEFAULT.font)).catch(() => {})
+
 /** The Text tool's own panel, before there is a text: what to do, and a way to do it without a click on the drawing. */
 export function TextToolFields(p: { onAdd: () => void; note: string | null }) {
-  // The first text's font, while they pick a place for it.
-  useEffect(() => void import('../lib/textRender').then((m) => m.loadFont(TEXT_DEFAULT.font)).catch(() => {}), [])
+  useEffect(warmFont, [])
   return (
     <div className="space-y-3" data-text-tool="">
       <p className="field-hint">Click where the text should start, then type it here. Click text already in the drawing to change it. It takes the Pen and Shape tools’ color, and goes just above the selected shape.</p>
@@ -190,6 +209,19 @@ export function TextToolFields(p: { onAdd: () => void; note: string | null }) {
         Add text
       </button>
       <p role="status" className="text-[12.5px] text-accent empty:hidden">
+        {p.note}
+      </p>
+    </div>
+  )
+}
+
+/** Type on a path's own panel, before there is a text. */
+export function TextPathToolFields(p: { note: string | null }) {
+  useEffect(warmFont, [])
+  return (
+    <div className="space-y-3" data-text-path-tool="">
+      <p className="field-hint">Click a line, or the edge of a shape, where the words should start, then type them here. They go round the outside of a shape; flip them to run inside. They follow a copy of the line, so what you clicked stays as it is, and you can move or delete it after.</p>
+      <p role="status" className="text-[12.5px] text-accent empty:hidden" data-text-path-note="">
         {p.note}
       </p>
     </div>

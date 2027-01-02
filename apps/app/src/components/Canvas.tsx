@@ -24,6 +24,7 @@ const Rulers = onDemand(() => import('./Rulers').then((m) => m.Rulers))
 // The Pen, Shape, Text, Eraser and Knife's sheet, too.
 const DrawLayer = onDemand(() => import('./DrawLayer').then((m) => m.DrawLayer), { inSvg: true })
 const WidthLayer = onDemand(() => import('./canvas/WidthLayer').then((m) => m.WidthLayer), { inSvg: true })
+const TextPathHandle = onDemand(() => import('./canvas/TextPathHandle').then((m) => m.TextPathHandle), { inSvg: true })
 const BuilderLayer = onDemand(() => import('./canvas/BuilderLayer').then((m) => m.BuilderLayer), { inSvg: true })
 
 /** A fingertip's reach around a node or handle: about 40 px across, near the 44 px touch-target guideline. */
@@ -319,6 +320,8 @@ export function Canvas(props: Props) {
               {tool === 'gradient' && props.gradient && !props.picking && <GradientLayer gradient={props.gradient} unit={unit} toSvg={toSvg} onSelect={props.onSelect} />}
 
               {box && <BoxLayer box={box} count={props.selectedIds.length} selectedPaths={selectedPaths} unit={unit} toSvg={toSvg} startDrag={startDrag} />}
+
+              {box && selectedPaths.length === 1 && selectedPaths[0].text?.along && !moving && props.onSlideText && <TextPathHandle key={selectedPaths[0].id} shape={selectedPaths[0]} unit={unit} hit={hit} toSvg={toSvg} onSlide={props.onSlideText} />}
 
               {snapAt && <SnapLayer snapped={snapAt} unit={unit} />}
               {marquee && (

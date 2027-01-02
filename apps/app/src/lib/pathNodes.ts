@@ -17,7 +17,7 @@ export type NodeEdit = 'add' | 'remove' | 'either' | 'cut'
 export type NodeHit = { id: string; at: Pt } & ({ kind: 'remove'; ref: NodeRef } | { kind: 'add'; sub: number; seg: number; t: number })
 
 /** Is `p` within `r` of the box round a segment's ends and handles? The curve never leaves that box. */
-function nearSegment(a: PathNode, b: PathNode, p: Pt, r: number): boolean {
+export function nearSegment(a: PathNode, b: PathNode, p: Pt, r: number): boolean {
   const [q0, q1, q2, q3] = cubicOf(a, b)
   const reaches = (v: number, k: 'x' | 'y') => v >= Math.min(q0[k], q1[k], q2[k], q3[k]) - r && v <= Math.max(q0[k], q1[k], q2[k], q3[k]) + r
   return reaches(p.x, 'x') && reaches(p.y, 'y')
@@ -25,7 +25,7 @@ function nearSegment(a: PathNode, b: PathNode, p: Pt, r: number): boolean {
 
 /** A whole outline's box, handles included, kept with its parse: a hover looks at every selected shape. */
 const extents = new WeakMap<Subpath[], Subpath>()
-function extentOf(subs: Subpath[]): Subpath {
+export function extentOf(subs: Subpath[]): Subpath {
   let e = extents.get(subs)
   if (!e) {
     const lo = { x: Infinity, y: Infinity, in: null, out: null }

@@ -15,13 +15,15 @@ import { lineEnd, penDrag, penPath, shapePath, type PenNode, type ShapeSettings 
 import type { ShownPath } from '../lib/doc'
 import { nodeHit, type NodeEdit } from '../lib/pathNodes'
 import type { Pt } from '../lib/pathdata'
+import { pathSpot, type PathSpot } from '../lib/textPath'
 import { closes } from '../lib/strokeEnds'
 import { tracks } from './canvas/types'
 import { Crosshair } from './canvas/parts'
+import { PathCaret } from './canvas/TextPathHandle'
 import { CutLine, NodeSign, PathNodes } from './canvas/PathNodes'
 import { useDrawKeys } from './canvas/useDrawKeys'
 
-export type DrawTool = 'pen' | 'addNode' | 'deleteNode' | 'pencil' | 'smooth' | 'shape' | 'text' | 'erase' | 'scissors' | 'knife'
+export type DrawTool = 'pen' | 'addNode' | 'deleteNode' | 'pencil' | 'smooth' | 'shape' | 'text' | 'textPath' | 'erase' | 'scissors' | 'knife'
 /** A request from the panel to the Pen, numbered so the same one can be sent twice. */
 export type PenCommand = { kind: 'finish' | 'cancel'; seq: number }
 
@@ -46,6 +48,8 @@ export type DrawLayerProps = {
   onDrawn: (d: string, open: boolean) => void
   /** The Text tool's click: text starts here, or the text there is picked to type in. */
   onText: (at: Pt) => void
+  /** Type on a path's click: text goes along `spot`, the line or edge there, or the text there is picked to type in. */
+  onTextPath: (at: Pt, spot: PathSpot | null) => void
   /** A click that adds or removes a node, answering within `reach` SVG units: whether it did anything. */
   onEditNode: (at: Pt, reach: number, edit: NodeEdit, shapes: readonly ShownPath[]) => boolean
   /** The Scissors' first cut on a filled shape, waiting for its second. */
@@ -81,6 +85,7 @@ const KEYS: Record<DrawTool, string> = {
   smooth: 'Smooth. Arrow keys move the crosshair, Space starts at an outline, arrows go along it, Space ends it and evens out that stretch. Escape cancels.',
   shape: 'Shape. Arrow keys move the crosshair, Space sets one corner, then Space again the opposite corner. Escape cancels.',
   text: 'Text. Arrow keys move the crosshair, Space puts text there, or picks the text already there.',
+  textPath: 'Type on a path. Arrow keys move the crosshair, Space puts text along the line or the shape’s edge under it, or picks the text already there.',
   scissors: 'Scissors. Arrow keys move the crosshair, Space cuts the outline under it. A filled shape takes two cuts to come apart; Escape drops the first.',
   knife: 'Knife. Arrow keys move the crosshair, Space starts the cut, then Space again ends it. Escape cancels.',
   erase: 'Eraser. Arrow keys move the crosshair, Space starts erasing, arrows erase as they move, Space stops. Escape cancels.',
@@ -204,6 +209,7 @@ export function DrawLayer(p: DrawLayerProps) {
       if (!press.to) p.onEditNode(press.at, reach, press.edit, p.shapes)
     }
     else if (p.tool === 'text') p.onText(press.to ?? press.at)
+    else if (p.tool === 'textPath') p.onTextPath(press.at, pathSpot(p.shapes, press.at, p.hit * p.unit, p))
     else if (p.tool === 'pencil' || p.tool === 'smooth') p.onPencil(press.track, p.unit, smooths ? p.hit * p.unit : reach, p.shapes, smooths)
     else if (p.tool === 'erase') p.onErase(press.track)
     else if (p.tool === 'knife') {
@@ -227,6 +233,8 @@ export function DrawLayer(p: DrawLayerProps) {
   const how = press ? press.edit : editWith(mods.shift, mods.alt)
   const aimed = press ? press.at : pointer
   const target = how && aimed ? nodeHit(p.selected, aimed, reach, how) : null
+
+  const spot = p.tool === 'textPath' && aimed ? pathSpot(p.shapes, aimed, p.hit * p.unit, p) : null
 
   // ---- Preview -------------------------------------------------------------------------
   let preview: { d: string; open: boolean } | null = null
@@ -312,12 +320,13 @@ export function DrawLayer(p: DrawLayerProps) {
       {canEdit && <PathNodes shapes={p.selected} unit={p.unit} />}
       {p.tool === 'scissors' && p.cutFrom && <CutLine from={p.cutFrom} to={target?.at ?? pointer} unit={p.unit} />}
       {target && <NodeSign hit={target} cut={how === 'cut'} unit={p.unit} />}
+      {spot && <PathCaret spot={spot} unit={p.unit} />}
       {cross && <Crosshair at={cross} unit={p.unit} />}
       <rect
         width={p.width}
         height={p.height}
         fill="transparent"
-        style={{ cursor: target || (p.tool === 'pen' && nearFirst(hover) && canClose) ? 'pointer' : p.tool === 'erase' ? 'none' : p.tool === 'text' ? 'text' : 'crosshair', touchAction: 'none', outline: 'none' }}
+        style={{ cursor: target || (p.tool === 'pen' && nearFirst(hover) && canClose) ? 'pointer' : p.tool === 'erase' ? 'none' : p.tool === 'text' || spot ? 'text' : 'crosshair', touchAction: 'none', outline: 'none' }}
         data-draw-target=""
         data-draw-start={anchor ? `${Math.round(anchor.at.x)},${Math.round(anchor.at.y)}` : undefined}
         tabIndex={0}

@@ -7,7 +7,7 @@ order: 4
 **Edit shapes**, at the top left of the canvas in Look and Make (on a phone,
 *Edit* in the dock). Its tools are in the tool rail on the left, with their names (*Icons only* at its foot narrows it;
 in the dock, on a phone: see [On a phone](on-a-phone.md)): *Select* (V) for whole
-shapes and groups, *Direct select* (A) for one shape, even inside a group, and its nodes and curves, *Lasso* (Q), *Node lasso* (⇧Q) and *Magic wand* (Y), *Mirror* (O), *Fill* (K), *Pen* (P) with *Add node* (+) and *Delete node* (−), *Pencil* (N) with *Smooth*, *Width* (⇧W), *Shape* (M), *Eraser* (⇧E), *Scissors* (C) and *Knife*. *Undo* and *Redo* are at the canvas's top left, *Done editing* at its top right. The panel (beside the canvas; below it on a phone)
+shapes and groups, *Direct select* (A) for one shape, even inside a group, and its nodes and curves, *Lasso* (Q), *Node lasso* (⇧Q) and *Magic wand* (Y), *Mirror* (O), *Fill* (K), *Pen* (P) with *Add node* (+) and *Delete node* (−), *Pencil* (N) with *Smooth*, *Width* (⇧W), *Shape* (M), *Text* (T) with *Type on a path*, *Eraser* (⇧E), *Scissors* (C) and *Knife*. *Undo* and *Redo* are at the canvas's top left, *Done editing* at its top right. The panel (beside the canvas; below it on a phone)
 shows the chosen tool's settings, then the layers and colors. Selecting a shape from the canvas starts Edit shapes; *Done editing*
 goes back to the step you came from, deselects and puts the tool back to Select.
 
@@ -504,6 +504,32 @@ The fonts are the ones *Recognize text* uses, free for any work, cut down to
 plain Latin letters and the usual Western European accents (no œ or Ÿ); the
 panel says if yours has a character the font doesn't. Each is fetched from this site when you pick it
 (about 15 KB), and what you type never leaves your device.
+
+## Type on a path: words round a circle or along a curve
+
+*Type on a path* is in the Text tool's slot in the rail; hold *Text* down for it (on a
+phone, it's in *Draw*). Point at a line, or at the edge of a shape, and a caret shows where the words
+would start. Click, and type them in the panel, which has the same font, size and
+spacing as for any text.
+
+- **The words follow a copy of the line.** What you clicked keeps its look, and you can move or
+  delete it without the words changing. (Illustrator uses up the line itself.)
+- **Slide them** with the round handle that hangs off the line, or *Position* in the panel. With *Align* on Center
+  or Right, that's where their middle or end is.
+- **Flip them** by dragging the handle across the line, or with *Flip to the other side*: on
+  a circle, from around the outside to inside it, which puts words along the bottom the right way up.
+- ***Distance*** is how far the letters stand off the line. They start just clear of it.
+
+Each letter is turned to the line but never bent, as with Illustrator's Rainbow effect. Words
+longer than an open line run straight on past its end. Around a closed shape there's only so
+much room, so letters that don't fit are left out and the panel says how many: make the text
+smaller, or space it tighter.
+
+Like other text, it can be typed in again after it's moved, scaled, turned or flipped,
+until you change its outlines another way.
+
+Without a pointer, Tab to the image, move the crosshair to a line and press Space. Then
+Tab to the handle: the arrow keys slide the words (⇧ for bigger steps) and Enter flips them.
 
 ## Eraser (⇧E), Scissors (C) and Knife: rub out and cut
 

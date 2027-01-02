@@ -16,13 +16,22 @@ export const ALIGNS = ['left', 'center', 'right'] as const
 export type TextAlign = (typeof ALIGNS)[number]
 /** How text is set: `font` is a style's id (public/models/fonts/index.json), `spacing` between letters in hundredths of the size, `leading` from line to line in sizes. */
 export type TextStyle = { font: string; size: number; align: TextAlign; spacing: number; leading: number }
-/** `at` places the text in the drawing: its first line's baseline starts (or centers, or ends) at the origin. */
-export type TextInfo = TextStyle & { words: string; at: [number, number, number, number, number, number]; of: string }
+/**
+ * The line the words follow (Type on a path): one outline, copied from the shape it was clicked on and then the text's own,
+ * so the shape can change or go. `start` is how far along it (0 to 1) the words start, or center, or end; `off` how far off it
+ * they stand, in the size's units; `flip` puts them on its other side, running the other way.
+ */
+export type TextAlong = { d: string; start: number; off: number; flip: boolean }
+/**
+ * `at` places the text in the drawing: its first line's baseline starts (or centers, or ends) at the origin. Along a line,
+ * it places that line, words and all, so moving, scaling and turning are the same for both.
+ */
+export type TextInfo = TextStyle & { words: string; at: [number, number, number, number, number, number]; along?: TextAlong; of: string }
 
 export const TEXT_DEFAULT: TextStyle = { font: 'Montserrat-700', size: 48, align: 'left', spacing: 0, leading: 1.2 }
 /** The most one text holds, and what its settings keep to. */
 export const MAX_WORDS = 500
-export const TEXT_LIMITS = { size: [1, 5000], spacing: [-20, 200], leading: [0.5, 5] } as const
+export const TEXT_LIMITS = { size: [1, 5000], spacing: [-20, 200], leading: [0.5, 5], off: [-5000, 5000] } as const
 
 /** A scaled text's own size can be past what its field takes, which is the size it's seen at; these are only sane bounds. */
 const KEPT_SIZE = [1e-4, 1e7] as const
@@ -49,16 +58,30 @@ export function moveText(p: { d: string; text?: TextInfo }, m: Affine, d: string
 /** How much bigger the text is drawn than it's set: scaling its box scales its size with it. */
 export const textScale = (t: Pick<TextInfo, 'at'>) => Math.sqrt(Math.abs(t.at[0] * t.at[3] - t.at[1] * t.at[2]))
 
+/** Path data, and nothing else, in saved text and lines. */
+export const PATH = /^[\d\s,.eE+\-MmLlHhVvCcSsQqTtAaZz]+$/
+
+/** A saved line for words with everything checked, or null. */
+function checkAlong(x: unknown): TextAlong | null {
+  if (!x || typeof x !== 'object') return null
+  const { d, start, off, flip } = x as Record<string, unknown>
+  if (typeof d !== 'string' || !PATH.test(d) || !within(start, [0, 1]) || !within(off, [-KEPT_SIZE[1], KEPT_SIZE[1]]) || typeof flip !== 'boolean') return null
+  return { d, start, off, flip }
+}
+
 const within = (v: unknown, [lo, hi]: readonly [number, number]): v is number => typeof v === 'number' && v >= lo && v <= hi
 
 /** Saved text with everything checked, or undefined. */
 export function checkText(x: unknown): TextInfo | undefined {
   if (!x || typeof x !== 'object') return undefined
-  const { words, font, size, align, spacing, leading, at, of } = x as Record<string, unknown>
+  const { words, font, size, align, spacing, leading, at, along: line, of } = x as Record<string, unknown>
   if (typeof words !== 'string' || !words.trim() || words.length > MAX_WORDS || typeof of !== 'string' || of.length > 32) return undefined
   // It becomes part of a file's address.
   if (typeof font !== 'string' || !/^[A-Za-z0-9]{1,40}-\d{3}$/.test(font)) return undefined
   if (!within(size, KEPT_SIZE) || !within(spacing, TEXT_LIMITS.spacing) || !within(leading, TEXT_LIMITS.leading) || !ALIGNS.includes(align as TextAlign)) return undefined
   if (!Array.isArray(at) || at.length !== 6 || !at.every((v) => Number.isFinite(v))) return undefined
-  return { words, font, size, align: align as TextAlign, spacing, leading, at: [...at] as TextInfo['at'], of }
+  // Words that lost their line would be set somewhere else when next changed: a plain shape is better.
+  const along = line === undefined ? undefined : checkAlong(line)
+  if (along === null) return undefined
+  return { words, font, size, align: align as TextAlign, spacing, leading, at: [...at] as TextInfo['at'], ...(along ? { along } : {}), of }
 }

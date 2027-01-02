@@ -219,3 +219,45 @@ it('blames the font only when it’s the font that failed', async () => {
   expect(text.textNote(null)).toBeNull()
   expect(textOf(shape())!.words).toBe('Text')
 })
+
+const spot = { id: 'p1', at: { x: 50, y: 50 }, up: { x: 0, y: -1 }, along: { d: 'M0 50L90 50', start: 0.5, flip: false }, room: 90, closed: false, half: 2 }
+const pathClick = (x: number, y: number, on: typeof spot | null) => act(async () => text.onTextPath({ x, y }, on))
+
+it('sets words along the line clicked, on top, just off its stroke, in a size that fits', async () => {
+  show('a', 'textPath')
+  await pathClick(50, 50, { ...spot, room: 24 })
+  await land()
+  expect(doc.paths).toHaveLength(2)
+  expect(shape().text).toMatchObject({ words: 'Text', size: 8, at: [1, 0, 0, 1, 0, 0], along: { ...spot.along, off: 2.8 } })
+  // What was clicked is as it was.
+  expect(doc.paths[0]).toEqual(images.a.paths[0])
+  expect(text.typing).toBe(shape().id)
+  // Its letters clicked again: that text.
+  await pathClick(2, 2, spot)
+  expect(doc.paths).toHaveLength(2)
+  expect(showFields).toHaveBeenCalledTimes(2)
+})
+
+it('says so when there’s no line where it was clicked, until another tool is in hand', async () => {
+  show('a', 'textPath')
+  await pathClick(50, 50, null)
+  expect(text.textNote(null)).toMatch(/^No line or edge there/)
+  expect(doc.paths).toHaveLength(1)
+  show('a', 'text')
+  expect(text.textNote(null)).toBeNull()
+})
+
+it('slides words along their line, keeping the rest, one undo a drag', async () => {
+  show('a', 'textPath')
+  await pathClick(50, 50, spot)
+  await land()
+  const id = shape().id
+  const before = textOf(shape())!
+  for (const start of [0.6, 0.7]) {
+    await act(async () => void text.slideText(id, { ...before.along!, start }, 1))
+    await land()
+  }
+  expect(textOf(shape())).toMatchObject({ words: 'Text', size: before.size, along: { ...before.along, start: 0.7 } })
+  // A plain shape by now: nothing to slide.
+  expect(await text.slideText('p1', before.along!, 2)).toBe(false)
+})
