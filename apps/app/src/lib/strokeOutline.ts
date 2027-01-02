@@ -84,7 +84,7 @@ function piecesOf(s: Subpath, half: number, tolerance: number): Piece[] {
 }
 
 /** A ring drawn node by node. */
-class Ring {
+export class Ring {
   nodes: PathNode[] = []
   to(p: Pt) {
     const last = this.nodes.at(-1)
@@ -119,7 +119,7 @@ class Ring {
 }
 
 /** From the left side of one piece's end to the left side of the next one's start, round their shared node. */
-function joinAt(ring: Ring, at: Pt, t0: Pt, t1: Pt, half: number, join: Join) {
+export function joinAt(ring: Ring, at: Pt, t0: Pt, t1: Pt, half: number, join: Join) {
   const a = normal(t0)
   const b = normal(t1)
   const turn = Math.atan2(t0.x * t1.y - t0.y * t1.x, t0.x * t1.x + t0.y * t1.y)

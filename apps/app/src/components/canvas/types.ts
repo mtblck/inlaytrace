@@ -8,9 +8,10 @@ import type { DrawLayerProps, DrawTool } from '../DrawLayer'
 import type { Zoom } from '../../lib/zoom'
 import type { SnapSettings } from '../../lib/snap'
 import type { Guide } from '../../lib/rulers'
+import type { WidthTool } from './WidthLayer'
 
 export type ViewMode = 'split' | 'difference' | 'vector'
-export type Tool = 'select' | 'nodes' | 'lasso' | 'nodeLasso' | 'wand' | 'builder' | 'mirror' | 'fill' | 'gradient' | 'pen' | 'addNode' | 'deleteNode' | 'pencil' | 'smooth' | 'shape' | 'text' | 'erase' | 'scissors' | 'knife'
+export type Tool = 'select' | 'nodes' | 'lasso' | 'nodeLasso' | 'wand' | 'builder' | 'mirror' | 'fill' | 'gradient' | 'pen' | 'addNode' | 'deleteNode' | 'pencil' | 'smooth' | 'width' | 'shape' | 'text' | 'erase' | 'scissors' | 'knife'
 /** Select, the Lasso and the Magic wand pick whole shapes and move them in a box. */
 export const picksShapes = (t: Tool) => t === 'select' || picksAlone(t)
 /** The Lasso and the Magic wand pick each shape on its own, never its whole group. */
@@ -100,6 +101,8 @@ export type Props = {
   snapping?: SnapSettings
   /** The Pen and Shape tools (#210), the Eraser and the Knife (#211): their settings and what they hand back. */
   draw?: Omit<DrawLayerProps, 'tool' | 'width' | 'height' | 'unit' | 'hit' | 'selected' | 'shapes' | 'toSvg'>
+  /** The Width tool: the width point in hand, and what a click or a drag does. */
+  onWidth?: WidthTool
   /** The Shape builder's finished drag: the shapes it crossed, first touched first, to merge or (`remove`) delete. */
   onBuild?: (ids: string[], remove: boolean) => void
   /** Whether a Shape builder drag deletes without Alt held. */

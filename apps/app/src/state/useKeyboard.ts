@@ -18,7 +18,7 @@ const CLEAN_KEYS = { c: 'crop', l: 'straighten', b: 'brush', e: 'eraser', d: 'de
  * Line, which are one tool here. Keep `key` in Workspace.tsx's EDIT_TOOLS in step.
  */
 const TOOL_KEYS = { v: 'select', a: 'nodes', q: 'lasso', y: 'wand', p: 'pen', n: 'pencil', t: 'text', m: 'shape', l: 'shape', '\\': 'shape', g: 'gradient', k: 'fill', c: 'scissors', o: 'mirror' } as const satisfies Record<string, Tool>
-const SHIFT_TOOL_KEYS = { m: 'builder', e: 'erase', q: 'nodeLasso' } as const satisfies Record<string, Tool>
+const SHIFT_TOOL_KEYS = { m: 'builder', e: 'erase', q: 'nodeLasso', w: 'width' } as const satisfies Record<string, Tool>
 const KIND_KEYS = { m: 'rect', l: 'ellipse', '\\': 'line' } as const satisfies Record<string, ShapeKind>
 const VIEW_KEYS = { h: 'move', z: 'zoom', i: 'pick' } as const
 const has = <K extends string>(o: Record<K, unknown>, key: string): key is K => Object.hasOwn(o, key)
@@ -182,6 +182,9 @@ export function useKeyboard(w: Workspace) {
       const next = refs[(i + (e.code === 'BracketRight' ? 1 : refs.length - (i < 0 ? 0 : 1))) % refs.length]
       // With Shift it is added, or moved to the end if it's already selected, so the next step goes on from it.
       setSelectedNodes(e.shiftKey ? [...selectedNodes.filter((r) => r.sub !== next.sub || r.index !== next.index), next] : [next])
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && w.width.point) {
+      e.preventDefault()
+      w.width.removePoint()
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedIds.length && tool !== 'mirror') {
       e.preventDefault()
       deleteSelection()
@@ -193,6 +196,7 @@ export function useKeyboard(w: Workspace) {
     } else if (e.key === 'Escape') {
       if (editView) putViewDown()
       else if (w.cutFrom) w.dropCut()
+      else if (w.width.point) w.width.drop()
       else if (selectedNodes.length) setSelectedNodes([])
       else if (selectedIds.length) setSelectedIds([])
       else if (tool !== 'select') setTool('select')

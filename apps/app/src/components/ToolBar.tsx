@@ -2,11 +2,12 @@
  * A phone's tool bar (below lg): the Edit tool's settings in a slim bar along the
  * foot of the canvas, so they are in reach while you draw, even with the panel
  * tucked away. Shape: color, and its corner radius, sides or line width; Pen: color,
- * line width, Finish and Cancel; Pencil: color, line width, smoothness; Smooth: strength, and what it did; Fill: color; Eraser: width; Magic wand: tolerance; Mirror: the mirror
+ * line width, Finish and Cancel; Pencil: color, line width, smoothness; Smooth: strength, and what it did; Width: the line's width at the point in hand; Fill: color; Eraser: width; Magic wand: tolerance; Mirror: the mirror
  * itself. *More* opens the panel at the tool's full settings. Clean up's brush has
  * its own bar (CleanUp.tsx). On a wide screen the sidebar holds all of this.
  */
 import { useEffect, useState } from 'react'
+import type { WidthState } from '../state/editing/useWidth'
 import type { Tool } from './Canvas'
 import { editsNodes, editsPaths } from './canvas/types'
 import { MAX_SIDES, MIN_SIDES, type ShapeSettings } from '../lib/draw'
@@ -27,6 +28,8 @@ export type ToolBarProps = {
   strength: number
   onStrength: (n: number) => void
   smoothNote: string | null
+  /** The Width tool's point in hand, and its note. */
+  width: WidthState['width']
   onSmoothness: (n: number) => void
   eraserWidth: number
   onEraserWidth: (n: number) => void
@@ -43,7 +46,7 @@ export type ToolBarProps = {
 }
 
 /** The tools that have a bar. Knife has nothing to set, and Select works on what's selected; Direct select's bar acts on the picked nodes. */
-export const hasToolBar = (tool: Tool) => editsNodes(tool) || editsPaths(tool) || tool === 'wand' || tool === 'pen' || tool === 'pencil' || tool === 'smooth' || tool === 'shape' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
+export const hasToolBar = (tool: Tool) => editsNodes(tool) || editsPaths(tool) || tool === 'wand' || tool === 'pen' || tool === 'pencil' || tool === 'smooth' || tool === 'width' || tool === 'shape' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
 
 /** A small number box that keeps what you type while it has focus and applies each valid number. */
 export function Num(p: { label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; id: string }) {
@@ -117,6 +120,25 @@ export function ToolFields(p: Omit<ToolBarProps, 'onMore'>) {
           <Num id="bar-strength" label="Strength" value={p.strength} min={1} max={5} step={1} onChange={p.onStrength} />
           <span className="line-clamp-2 min-w-0 leading-tight text-ink-muted" role="status">
             {p.smoothNote}
+          </span>
+        </>
+      )}
+      {p.tool === 'width' && (
+        <>
+          {p.width.point && (
+            <>
+              <Num id="bar-width" label="Width" value={Math.round((p.width.point.l + p.width.point.r) * 100) / 100} min={0} max={5000} step={0.5} onChange={(n) => p.width.set(null, n)} />
+              <button className="btn h-8 shrink-0 px-2.5" onClick={p.width.removePoint} title="Take this width point out">
+                Remove
+              </button>
+            </>
+          )}
+          {/* With a point in hand there's no room beside it: above the bar, if it says more than what was just seen. */}
+          <span
+            className={!p.width.point ? 'line-clamp-2 min-w-0 leading-tight text-ink-muted' : p.width.loud ? 'pointer-events-none absolute inset-x-0 bottom-full mb-1.5 rounded-md border border-rule bg-paper px-2.5 py-1.5 shadow-md' : 'sr-only'}
+            role="status"
+          >
+            {p.width.note ?? 'Drag out from a line to widen it'}
           </span>
         </>
       )}

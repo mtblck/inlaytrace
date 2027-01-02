@@ -91,6 +91,12 @@ describe('restoring a saved session', () => {
   })
 })
 
+it('keeps the widths of a line of varying width', () => {
+  const varied = { line: 'M10 50L110 50', stroke: 4, points: [{ sub: 0, at: 0.5, l: 12, r: 6 }], of: 'x' }
+  const saved = { doc: { width: 200, height: 100, paths: [{ id: 'p1', d: 'M0 0L1 0L1 1Z', fill: '#000000', varied }] } }
+  expect(checkEdits(JSON.parse(JSON.stringify(saved))).doc!.paths[0].varied).toEqual(varied)
+})
+
 describe('groups in a saved session', () => {
   it('keep their ids, drop malformed ones, and new groups get fresh ids', () => {
     const saved = {

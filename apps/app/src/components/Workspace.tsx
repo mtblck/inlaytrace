@@ -40,7 +40,7 @@ const lasso = (shapes: boolean) => (
 )
 
 /** Edit mode's tools by name: the rail's buttons and the panel's heading. */
-export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Direct select', lasso: 'Lasso', nodeLasso: 'Node lasso', wand: 'Magic wand', builder: 'Shape builder', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', addNode: 'Add node', deleteNode: 'Delete node', pencil: 'Pencil', smooth: 'Smooth', shape: 'Shape', text: 'Text', erase: 'Eraser', scissors: 'Scissors', knife: 'Knife' }
+export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Direct select', lasso: 'Lasso', nodeLasso: 'Node lasso', wand: 'Magic wand', builder: 'Shape builder', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', addNode: 'Add node', deleteNode: 'Delete node', pencil: 'Pencil', smooth: 'Smooth', width: 'Width', shape: 'Shape', text: 'Text', erase: 'Eraser', scissors: 'Scissors', knife: 'Knife' }
 
 /** A wand throwing sparks: Edit mode's picks shapes by color, Clean up's an area of the image. */
 const WAND = 'M2.5 15.5l8-8M9 6l2 2M12.5 1.5v3M15.5 4.5h-3M14.5 2.5l-1 1M15.5 8l-1-.5M8 2.5l.5 1'
@@ -99,6 +99,7 @@ export const EDIT_TOOLS = (lines: number, lineTrace = lines > 0): RailTool<Tool>
   { id: 'pencil', label: TOOL_LABEL.pencil, key: 'N', icon: icon('M11.5 3l3.5 3.5-8 8-4.5 1 1-4.5zM9.5 5l3.5 3.5'), group: 'pencil' },
   // No key in Illustrator either: it shares the Pencil's slot, and ⌥ with the Pencil is it.
   { id: 'smooth', label: TOOL_LABEL.smooth, key: '', icon: icon('M2 8c1-3 2-3 3 0s2 3 3 0 2-3 3 0 2 3 5-1M2 14c4-3 9-3 14-1'), group: 'pencil' },
+  { id: 'width', label: TOOL_LABEL.width, key: '⇧W', ariaKey: 'Shift+W', icon: icon('M1.5 9c4-.5 5-4 7.5-4s3.5 3.5 7.5 4c-4 .5-5 4-7.5 4s-3.5-3.5-7.5-4zM9 2v14') },
   { id: 'shape', label: TOOL_LABEL.shape, key: 'M', icon: icon('M2 9.5h6.5V16H2zM12.5 8a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM11 10l5 6h-6z') },
   { id: 'text', label: TOOL_LABEL.text, key: 'T', icon: icon('M3.5 5.5v-2h11v2M9 3.5v11M6.5 14.5h5') },
   // Illustrator's slot for what rubs out and cuts.

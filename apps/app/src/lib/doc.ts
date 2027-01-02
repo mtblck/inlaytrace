@@ -33,7 +33,7 @@ import { withoutBackground, type StickerShapes } from './sticker'
  * select together, sit next to each other in paint order, and export as a <g>.
  * `opacity` (0–1, missing means 1) is the whole shape's (#209).
  */
-export type DocPath = { id: string; d: string; fill: string; stroke?: number; line?: LineStyle; group?: string; gradient?: Gradient; opacity?: number; name?: string; text?: import('./textShape').TextInfo; /** The group this shape is the clip mask of (mask.ts). */ mask?: string }
+export type DocPath = { id: string; d: string; fill: string; stroke?: number; line?: LineStyle; group?: string; gradient?: Gradient; opacity?: number; name?: string; text?: import('./textShape').TextInfo; /** The line of varying width it is (width.ts). */ varied?: import('./width').Varied; /** The group this shape is the clip mask of (mask.ts). */ mask?: string }
 /** A path as drawn: its colour resolved, and what crops it. */
 export type ShownPath = Omit<DocPath, 'mask'> & { clip?: Clip; /** A clip mask: selected and edited, never painted. */ mask?: true }
 /**
@@ -163,6 +163,7 @@ export function visiblePaths(doc: Doc, inks: InkEdits, only?: string) {
       ...(gradient ? { gradient } : {}),
       ...(validOpacity(p.opacity) ? { opacity: p.opacity } : {}),
       ...(cleanName(p.name) ? { name: cleanName(p.name) } : {}),
+      ...(p.varied ? { varied: p.varied } : {}),
       ...(clip ? { clip } : {}),
     })
   }

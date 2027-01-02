@@ -26,6 +26,7 @@ export const EDIT_HINT: Record<Tool, string> = {
   deleteNode: `Click a node to remove it. Hold ${ALT} to add nodes instead.`,
   pencil: 'Draw freehand. End near where you started to close the shape; draw along the selected path to redraw it.',
   smooth: 'Drag along an outline to even out that stretch. Go over it again for more.',
+  width: `Drag out from a line to widen it there, or back to narrow it.${TOUCH ? '' : ` Hold ${ALT} for one side alone.`}`,
   shape: 'Drag to draw. Shift keeps it square, round or at 45°.',
   text: 'Click where the text should start, then type it in the panel. Click text already there to change it.',
   erase: 'Drag over shapes to rub them out.',

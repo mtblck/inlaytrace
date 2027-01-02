@@ -23,6 +23,7 @@ export type { Overlays, SelectMode, ShownPath, Tool, ViewMode } from './canvas/t
 const Rulers = onDemand(() => import('./Rulers').then((m) => m.Rulers))
 // The Pen, Shape, Text, Eraser and Knife's sheet, too.
 const DrawLayer = onDemand(() => import('./DrawLayer').then((m) => m.DrawLayer), { inSvg: true })
+const WidthLayer = onDemand(() => import('./canvas/WidthLayer').then((m) => m.WidthLayer), { inSvg: true })
 const BuilderLayer = onDemand(() => import('./canvas/BuilderLayer').then((m) => m.BuilderLayer), { inSvg: true })
 
 /** A fingertip's reach around a node or handle: about 40 px across, near the 44 px touch-target guideline. */
@@ -115,7 +116,7 @@ export function Canvas(props: Props) {
     if (!(at instanceof Element)) return false
     if (fingersView) return !!at.closest('[role="slider"]')
     // Add node and Delete node only tap, so a slide still pans.
-    if (((draws(tool) && !editsPaths(tool)) || tool === 'builder') && props.draw && !props.picking) return true
+    if (((draws(tool) && !editsPaths(tool)) || tool === 'builder' || tool === 'width') && props.draw && !props.picking) return true
     if (props.picking || tool === 'fill') return false
     if (tool === 'gradient' || lassos(tool)) return true
     if (at.closest('[role="slider"], [data-overlay="axis"]')) return true
@@ -332,6 +333,7 @@ export function Canvas(props: Props) {
 
               {aiming && <AimLayer picking={!!props.picking} width={width} height={height} unit={unit} toSvg={toSvg} onPick={props.onPick} onFill={props.onFill} />}
               {tool === 'builder' && !props.picking && props.onBuild && <BuilderLayer width={width} height={height} paths={paths} toSvg={toSvg} onBuild={props.onBuild} removes={props.buildRemoves} />}
+              {tool === 'width' && !props.picking && props.onWidth && <WidthLayer width={width} height={height} unit={unit} hit={hit} selected={selectedPaths} shapes={pressable} toSvg={toSvg} {...props.onWidth} paused={!!props.view} />}
               {draws(tool) && !props.picking && props.draw && (
                 <DrawLayer tool={tool} width={width} height={height} unit={unit} hit={hit} selected={selectedPaths} shapes={pressable} toSvg={toSvg} {...props.draw} paused={!!props.view} />
               )}

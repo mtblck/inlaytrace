@@ -15,6 +15,7 @@ import type { Pt } from '../../lib/pathdata'
 import type { Tool } from '../../components/Canvas'
 import { useFreehand } from './useFreehand'
 import { useText } from './useText'
+import { useWidth } from './useWidth'
 import type { Selection } from './useSelection'
 import type { ShapeEdits } from './useShapeEdits'
 
@@ -55,6 +56,7 @@ export function usePaperTools({ doc, edits, inks, axis, tool, image, setTool, on
   }
   const text = useText({ colour: fillColour, tool, image, setTool, onEdit, showFields, selection, editDoc })
   const freehand = useFreehand({ tool, image, selection, editDoc, shareEdges, colour: fillColour, width: drawStroke, onEdit })
+  const widths = useWidth({ tool, selection, editDoc })
   const [penCommand, setPenCommand] = useState<PenCommand | null>(null)
   const [penNodes, setPenNodes] = useState(0)
 
@@ -156,6 +158,7 @@ export function usePaperTools({ doc, edits, inks, axis, tool, image, setTool, on
   return {
     ...text,
     ...freehand,
+    ...widths,
     onDrawn,
     onErase,
     onKnife,

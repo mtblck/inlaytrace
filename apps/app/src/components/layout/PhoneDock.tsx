@@ -71,7 +71,7 @@ export function PhoneDock(w: Workspace) {
             },
           },
           // Draw keeps its name and lists its tools on the first tap: none of them is the obvious one to pick.
-          { ...withChoice(toolSlot('draw', 'Draw', DOCK_ICON.draw, editTools, ['pen', 'addNode', 'deleteNode', 'pencil', 'smooth', 'shape', 'text', 'fill', 'gradient', 'erase', 'scissors', 'knife'], tool, chooseTool), 'shape', shapeChoice), label: 'Draw', listFirst: true },
+          { ...withChoice(toolSlot('draw', 'Draw', DOCK_ICON.draw, editTools, ['pen', 'addNode', 'deleteNode', 'pencil', 'smooth', 'width', 'shape', 'text', 'fill', 'gradient', 'erase', 'scissors', 'knife'], tool, chooseTool), 'shape', shapeChoice), label: 'Draw', listFirst: true },
         ]
       : workMode === 'clean'
         ? [
