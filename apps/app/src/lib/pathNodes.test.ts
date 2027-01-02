@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Doc } from './doc'
-import { addNodeShared, nodeHit, shapeAt } from './pathNodes'
+import { addNodeShared, nodeHit, showing } from './pathNodes'
 import { moveNode, parsePath } from './pathdata'
-import { followShared } from './shared'
+import { dissolveShared, followShared } from './shared'
 
 const square = { id: 'a', d: 'M0 0L10 0L10 10L0 10Z' }
 const line = { id: 'l', d: 'M0 20L10 20L20 20' }
@@ -37,13 +37,27 @@ describe('what a click would do', () => {
   })
 })
 
-describe('the shape under a click', () => {
-  it('is the topmost filled one, not through its hole, and never a line', () => {
-    const ring = { id: 'ring', d: 'M0 0H10V10H0ZM3 3H7V7H3Z' }
-    const over = { id: 'over', d: 'M0 0H2V2H0Z' }
-    const bar = { id: 'bar', d: 'M0 0H10V10', stroke: 1 }
-    const at = (x: number, y: number) => shapeAt([ring, over, bar], { x, y })?.id
+describe('what shows', () => {
+  const ring = { id: 'ring', d: 'M0 0H10V10H0ZM3 3H7V7H3Z' }
+  const over = { id: 'over', d: 'M0 0H2V2H0Z' }
+  const bar = { id: 'bar', d: 'M0 0H10V10', stroke: 1 }
+
+  it('the shape under a click is the topmost filled one, not through its hole, and never a line', () => {
+    const view = showing([ring, over, bar], 0.1)
+    const at = (x: number, y: number) => view.top({ x, y })?.id
     expect([at(1, 1), at(2.5, 2.5), at(5, 5), at(20, 1)]).toEqual(['over', 'ring', undefined, undefined])
+  })
+
+  it('an outline shows unless a shape above covers it or a mask crops it, a shared edge on both sides', () => {
+    const big = { id: 'big', d: 'M-5 -5H15V15H-5Z' }
+    const on = { x: 10, y: 5 }
+    expect(showing([square, big], 0.1).seen(square, on)).toBe(false)
+    expect(showing([big, square], 0.1).seen(square, on)).toBe(true)
+    const next = { id: 'next', d: 'M10 0H20V10H10Z' }
+    const side = showing([square, next], 0.1)
+    expect([side.seen(square, on), side.seen(next, on)]).toEqual([true, true])
+    const cropped = { ...square, clip: { group: 'g', masks: [{ id: 'm', d: 'M0 0H5V5H0Z' }] } }
+    expect(showing([cropped], 0.1).seen(cropped, on)).toBe(false)
   })
 })
 
@@ -71,8 +85,32 @@ describe('a node added on a shared edge', () => {
     expect(parsePath(d(moved, 'b'))[0].nodes[4]).toMatchObject({ x: 15, y: 4 })
   })
 
+  it('lands where the click showed it, on a straight side too', () => {
+    const doc: Doc = { width: 100, height: 100, paths: [{ id: 'a', fill: '#f00', d: 'M0 0L100 0L100 100L0 100Z' }] }
+    const hit = nodeHit(doc.paths, { x: 20, y: 1 }, 2, 'add')
+    expect(hit!.at.x).toBeCloseTo(20, 3)
+    expect(hit?.kind === 'add' && d(addNodeShared(doc, 'a', hit), 'a')).toBe('M0 0L20 0L100 0L100 100L0 100Z')
+  })
+
   it('stays out of a locked neighbor and a line', () => {
     expect(d(addNodeShared(curved(), 'a', { sub: 0, seg: 1, t: 0.3 }, new Set(['b'])), 'b')).toBe(d(curved(), 'b'))
     expect(d(addNodeShared(curved(2), 'a', { sub: 0, seg: 1, t: 0.3 }), 'b')).toBe(d(curved(), 'b'))
+  })
+})
+
+describe('a node removed between straight sides', () => {
+  const doc = (a: string, b: string): Doc => ({ width: 40, height: 40, paths: [{ id: 'a', fill: '#f00', d: a }, { id: 'b', fill: '#0f0', d: b }] })
+  const ds = (x: Doc) => x.paths.map((p) => p.d)
+
+  it('closes the gap straight, in the neighbor too', () => {
+    const out = dissolveShared(doc('M0 0L10 0L14 5L10 10L0 10Z', 'M10 0L20 0L20 10L10 10L14 5Z'), 'a', [{ sub: 0, index: 2 }])
+    expect(ds(out.doc)).toEqual(['M0 0L10 0L10 10L0 10Z', 'M10 0L20 0L20 10L10 10Z'])
+  })
+
+  it('a triangle less a corner goes, and so does the hole it filled; as a line it stays', () => {
+    const hole = doc('M10 10L20 10L15 20Z', 'M0 0L40 0L40 40L0 40ZM10 10L15 20L20 10Z')
+    expect(ds(dissolveShared(hole, 'a', [{ sub: 0, index: 2 }]).doc)).toEqual(['M0 0L40 0L40 40L0 40Z'])
+    const line = { ...hole, paths: [{ ...hole.paths[0], stroke: 2 }] }
+    expect(ds(dissolveShared(line, 'a', [{ sub: 0, index: 2 }]).doc)).toEqual(['M10 10L20 10Z'])
   })
 })

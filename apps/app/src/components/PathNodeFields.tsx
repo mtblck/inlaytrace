@@ -9,7 +9,7 @@ export function PathNodeFields(p: { tool: Tool; shareEdges: boolean; onShareEdge
     <div className="mb-3 space-y-2" data-path-node-fields={p.tool}>
       <p className="field-hint">
         {p.tool === 'pen'
-          ? `On the selected shape, the Pen edits: click its outline to add a node, or a node to remove it. Hold ${SHIFT} to draw there instead.`
+          ? `On the selected shape, the Pen edits: click its outline to add a node, or a node to remove it. To draw there instead, hold ${SHIFT} or deselect the shape first.`
           : p.tool === 'addNode'
             ? `Click a shape’s outline to add a node there; the shape doesn’t change until you move it with Direct select. Hold ${ALT} to remove nodes instead.`
             : `Click a node to remove it; the curve is re-fitted across the gap. Hold ${ALT} to add nodes instead.`}

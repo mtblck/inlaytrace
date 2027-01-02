@@ -30,7 +30,7 @@ export type ToolBarProps = {
   onMirror: () => void
   onMore: () => void
   /** Direct select: how many nodes are picked on the shape being edited (null: no shape), and what to do with them. */
-  nodes?: { shape: boolean; /** Why a node stayed. */ note: string | null; selected: number; onDelete: () => void; onOp: (op: 'smooth' | 'sharpen') => void }
+  nodes?: { shape: boolean; /** What the last click on a node did, or why the node stayed. */ note: string | null; selected: number; onDelete: () => void; onOp: (op: 'smooth' | 'sharpen') => void }
 }
 
 /** The tools that have a bar. Knife has nothing to set, and Select works on what's selected; Direct select's bar acts on the picked nodes. */
@@ -100,12 +100,20 @@ export function ToolFields(p: Omit<ToolBarProps, 'onMore'>) {
         <>
           {colour('Drawing color')}
           {width}
-          <button className="btn h-8 shrink-0 px-2.5" onClick={() => p.onPenCommand('finish')} disabled={p.penNodes < 2} title="End the path here, as a line">
-            Finish
-          </button>
-          <button className="btn h-8 shrink-0 px-2.5" onClick={() => p.onPenCommand('cancel')} disabled={p.penNodes < 1} title="Drop the path you’re drawing">
-            Cancel
-          </button>
+          {/* A click that edited a path: what it did, in the place of two buttons with nothing to do yet. */}
+          <span className={p.penNodes || !p.nodes?.note ? 'sr-only' : 'min-w-0 truncate text-ink-muted'} role="status">
+            {(!p.penNodes && p.nodes?.note) || ''}
+          </span>
+          {(p.penNodes > 0 || !p.nodes?.note) && (
+            <>
+              <button className="btn h-8 shrink-0 px-2.5" onClick={() => p.onPenCommand('finish')} disabled={p.penNodes < 2} title="End the path here, as a line">
+                Finish
+              </button>
+              <button className="btn h-8 shrink-0 px-2.5" onClick={() => p.onPenCommand('cancel')} disabled={p.penNodes < 1} title="Drop the path you’re drawing">
+                Cancel
+              </button>
+            </>
+          )}
         </>
       )}
       {p.tool === 'fill' && (
@@ -116,7 +124,7 @@ export function ToolFields(p: Omit<ToolBarProps, 'onMore'>) {
       )}
       {editsPaths(p.tool) && (
         <span className="min-w-0 truncate text-ink-muted" role="status">
-          {p.nodes?.note ? 'Shapes meet there: that node stays' : p.tool === 'addNode' ? 'Tap an outline to add a node' : 'Tap a node to take it out'}
+          {p.nodes?.note ? p.nodes.note : p.tool === 'addNode' ? 'Tap an outline to add a node' : 'Tap a node to take it out'}
         </span>
       )}
       {editsNodes(p.tool) &&

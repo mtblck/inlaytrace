@@ -20,14 +20,16 @@ export const EDIT_HINT: Record<Tool, string> = {
   mirror: 'Drag the axis, then mirror one side onto the other.',
   fill: 'Click a shape, or a gap between shapes, to fill it with the color in hand.',
   gradient: 'Click a shape, then drag across it to set where its gradient starts and stops.',
-  pen: 'Click for corners, drag for curves. Click the first node to close the shape. On the selected shape, click its outline to add a node, a node to remove it.',
+  pen: 'Click for corners, drag for curves. Click the first node to close the shape.',
   addNode: `Click a shape’s outline to add a node there. Hold ${ALT} to remove nodes instead.`,
-  deleteNode: `Click a node to remove it: the curve closes across the gap. Hold ${ALT} to add nodes instead.`,
+  deleteNode: `Click a node to remove it: Hold ${ALT} to add nodes instead.`,
   shape: 'Drag to draw. Shift keeps it square, round or at 45°.',
   text: 'Click where the text should start, then type it in the panel. Click text already there to change it.',
   erase: 'Drag over shapes to rub them out.',
   knife: 'Drag a line across a shape to cut it in two.',
 }
+/** The Pen's while a shape is selected, whose path it also edits. */
+export const PEN_ON_SHAPE_HINT = 'Click the outline to add a node, a node to remove it, or anywhere else to draw.'
 export const CLEAN_HINT: Record<CleanTool, string> = {
   crop: 'Drag a box on the image, then crop to it.',
   straighten: 'Drag along a line that should be level or upright.',

@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef } from 'react'
 import { ALT, REDO_KEYS, SHIFT, UNDO_KEYS } from '../../lib/keys'
-import { CLEAN_HINT, EDIT_HINT } from '../../lib/hints'
+import { CLEAN_HINT, EDIT_HINT, PEN_ON_SHAPE_HINT } from '../../lib/hints'
 import { RulerMenu } from '../Studio'
 import { IconButton, RedoIcon, UndoIcon } from '../IconButton'
 import { CompareViews } from './CompareViews'
@@ -40,7 +40,9 @@ export function CanvasFloats(w: Workspace) {
     </div>
   )
   const hint = editing
-    ? EDIT_HINT[tool]
+    ? tool === 'pen' && w.selectedIds.length && !w.penNodes
+      ? PEN_ON_SHAPE_HINT
+      : EDIT_HINT[tool]
     : clean
       ? CLEAN_HINT[cleanTool]
       : viewTool === 'zoom'

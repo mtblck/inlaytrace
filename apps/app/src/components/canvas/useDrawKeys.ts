@@ -2,6 +2,7 @@ import { useEffect, useState, type Dispatch, type FocusEvent as RFocusEvent, typ
 import { arrowStep, clampTo } from '../../lib/crosshair'
 import { penPath, shapePath, type PenNode } from '../../lib/draw'
 import type { Pt } from '../../lib/pathdata'
+import type { NodeEdit } from '../../lib/pathNodes'
 import type { DrawLayerProps } from '../DrawLayer'
 
 /**
@@ -13,7 +14,7 @@ import type { DrawLayerProps } from '../DrawLayer'
  * Keys do nothing until the crosshair shows, so a click that focused the drawing can't
  * draw where nobody can see.
  */
-export function useDrawKeys(p: DrawLayerProps, reach: number, nodes: PenNode[], setNodes: Dispatch<SetStateAction<PenNode[]>>, closes: (at: Pt) => boolean) {
+export function useDrawKeys(p: DrawLayerProps, edits: { reach: number; how: (shift: boolean, alt: boolean) => NodeEdit | null }, nodes: PenNode[], setNodes: Dispatch<SetStateAction<PenNode[]>>, closes: (at: Pt) => boolean) {
   /** The crosshair, shown while the sheet has keyboard focus, and a start it has set (with the Eraser's track from it). */
   const [cross, setCross] = useState<Pt | null>(null)
   const [focused, setFocused] = useState(false)
@@ -21,10 +22,11 @@ export function useDrawKeys(p: DrawLayerProps, reach: number, nodes: PenNode[], 
   // A tool change drops a start.
   useEffect(() => setAnchor(null), [p.tool])
 
-  const act = (at: Pt) => {
-    if (p.tool === 'addNode' || p.tool === 'deleteNode') return void p.onEditNode(at, reach, p.tool === 'addNode' ? 'add' : 'remove')
+  const act = (at: Pt, e: { shiftKey: boolean; altKey: boolean }) => {
+    // With the same keys held, the same as a click: on the Pen ⇧ draws, and ⌥ swaps Add node and Delete node.
+    const how = edits.how(e.shiftKey, e.altKey)
+    if (how && (p.onEditNode(at, edits.reach, how, p.shapes) || p.tool !== 'pen')) return
     if (p.tool === 'pen') {
-      if (!nodes.length && p.onEditNode(at, reach, 'either')) return
       if (closes(at)) {
         p.onDrawn(penPath(nodes, true), false)
         setNodes([])
@@ -46,9 +48,9 @@ export function useDrawKeys(p: DrawLayerProps, reach: number, nodes: PenNode[], 
     const at = cross ?? { x: p.width / 2, y: p.height / 2 }
     const step = arrowStep(e)
     if (e.key === 'Escape' && anchor) setAnchor(null)
-    else if (e.key === ' ' || (e.key === 'Enter' && p.tool !== 'pen')) {
+    else if (e.key === ' ' || e.code === 'Space' || (e.key === 'Enter' && p.tool !== 'pen')) {
       if (e.repeat || !focused) return e.preventDefault()
-      act(at)
+      act(at, e)
     } else if (step) {
       // An arrow shows the crosshair if a click focused the sheet, then moves it.
       setFocused(true)

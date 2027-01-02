@@ -32,6 +32,8 @@ export type DrawLayerProps = {
   hit: number
   /** The selected shapes, whose nodes the Pen and the node tools show. */
   selected: readonly ShownPath[]
+  /** Every shape a click can reach, in paint order. */
+  shapes: readonly ShownPath[]
   toSvg: (e: { clientX: number; clientY: number }) => Pt | null
   shape: ShapeSettings
   colour: string
@@ -42,7 +44,7 @@ export type DrawLayerProps = {
   /** The Text tool's click: text starts here, or the text there is picked to type in. */
   onText: (at: Pt) => void
   /** A click that adds or removes a node, answering within `reach` SVG units: whether it did anything. */
-  onEditNode: (at: Pt, reach: number, edit: NodeEdit) => boolean
+  onEditNode: (at: Pt, reach: number, edit: NodeEdit, shapes: readonly ShownPath[]) => boolean
   /** The Eraser's width (SVG units), and its finished stroke. */
   eraserWidth: number
   onErase: (points: Pt[]) => void
@@ -179,7 +181,10 @@ export function DrawLayer(p: DrawLayerProps) {
     if (!press) return
     setPress(null)
     if (e.type === 'pointercancel') return
-    if (press.edit) p.onEditNode(press.at, reach, press.edit)
+    if (press.edit) {
+      // Dragged away: a change of mind, or a slip.
+      if (!press.to) p.onEditNode(press.at, reach, press.edit, p.shapes)
+    }
     else if (p.tool === 'text') p.onText(press.to ?? press.at)
     else if (p.tool === 'erase') p.onErase(press.track)
     else if (p.tool === 'knife') {
@@ -195,7 +200,7 @@ export function DrawLayer(p: DrawLayerProps) {
     }
   }
 
-  const { cross, anchor, keys } = useDrawKeys(p, reach, nodes, setNodes, (at) => nearFirst(at) && canClose)
+  const { cross, anchor, keys } = useDrawKeys(p, { reach, how: editWith }, nodes, setNodes, (at) => nearFirst(at) && canClose)
   // The keyboard's start and crosshair stand in for a press and the pointer, in the preview.
   const held: Press | null = press ?? (anchor && cross ? { at: anchor.at, client: anchor.at, to: cross, track: anchor.track, closing: false, edit: null } : null)
   const pointer = hover ?? cross
@@ -295,6 +300,11 @@ export function DrawLayer(p: DrawLayerProps) {
         role="application"
         aria-label={KEYS[p.tool]}
         {...keys}
+        onKeyDown={(e) => {
+          // The crosshair takes over from a mouse left resting on the drawing.
+          if (e.key.startsWith('Arrow')) setHover(null)
+          keys.onKeyDown(e)
+        }}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}

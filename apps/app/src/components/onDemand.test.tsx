@@ -47,6 +47,14 @@ describe('onDemand', () => {
     expect(host.textContent).toBe('Hello there')
   })
 
+  it('says so over the page for a part drawn in an <svg>, where HTML never shows', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const Part = onDemand(async () => Promise.reject(new TypeError('Failed to fetch')) as Promise<typeof Hello>, { inSvg: true })
+    await act(async () => root.render(<svg><Part name="there" /></svg>))
+    const note = document.querySelector('[role=alert]')
+    expect([note instanceof HTMLElement, note?.closest('svg')]).toEqual([true, null])
+  })
+
   it('leaves a fault in the part itself to the page', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const Part = onDemand(async () => (): never => {

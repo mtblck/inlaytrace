@@ -378,7 +378,8 @@ or press ⌥ ↓ on it for the list. On a phone they're in *Draw*.
   draws. Hold ⇧ to start a new path right on the selected shape. The open ends
   of a line aren't removed: a click there starts a new path from that end.
 - **Add node** adds a node to the outline you click, and **Delete node** removes the
-  node you click, on any shape, selected or not (the shape becomes the selection).
+  node you click, on any shape, selected or not (the shape becomes the selection),
+  where its outline shows: one covered by another shape is left alone.
   Hold ⌥ to swap one for the other.
 
 An added node splits the curve exactly, so nothing moves until you drag it with
@@ -626,7 +627,8 @@ Delete or Backspace (or the button in the panel) removes what's selected:
   stays a corner, and only the handles' lengths change. Between straight sides
   the gap closes straight. A run of selected
   nodes is replaced by one curve. An open line's end node just goes. A subpath
-  left with one node disappears, and a shape left with none is deleted.
+  left with one node, or with two and a straight line between them, disappears (it
+  would have no area), and a shape left with none is deleted.
 - On an edge shared with a neighbor, the neighbor loses the same node and gets
   the same curve, so they still meet. A node where the neighbor changes (three
   shapes meet there, or the shared edge ends) stays, with a note in the panel:

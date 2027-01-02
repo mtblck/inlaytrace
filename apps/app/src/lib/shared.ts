@@ -371,7 +371,7 @@ export function dissolveShared(doc: Doc, id: string, refs: NodeRef[], frozen: Re
     fits.set(chainKey(chain), f)
     return f
   }
-  const mine = dissolveNodes(subs, go, join)
+  const mine = dissolveNodes(subs, go, join, !!me.stroke)
   const goneKeys = new Set(go.map((r) => key(subs[r.sub].nodes[r.index])))
   const goneSegs = new Set<string>()
   for (const r of go) {
@@ -404,6 +404,6 @@ export function dissolveShared(doc: Doc, id: string, refs: NodeRef[], frozen: Re
     if (!drop.length) return p
     return { ...p, d: serializePath(dissolveNodes(theirSubs, drop, theirs)) }
   })
-  const out = mine.length ? { ...doc, paths } : { ...doc, paths: paths.filter((p) => p.id !== id) }
-  return { doc: out, kept }
+  // A shape with nothing left goes, a neighbor's too.
+  return { doc: { ...doc, paths: paths.filter((p) => p.d) }, kept }
 }

@@ -51,12 +51,13 @@ export function splitCubic([p0, p1, p2, p3]: Cubic, t: number): [Cubic, Cubic] {
 
 export type OnPath = { sub: number; seg: number; t: number; at: Pt; dist: number }
 
-/** The nearest point on the outline to `p`: coarse samples, then a local refinement. */
+/** The nearest point on the outline to `p`: coarse samples, then a local refinement. `t` is as addNode takes it: along a straight segment, the share of its length. */
 export function nearestOnPath(subs: Subpath[], p: Pt): OnPath | null {
   let best: OnPath | null = null
   subs.forEach((s, si) => {
     for (let seg = 0; seg < segmentCount(s); seg++) {
-      const c = cubicOf(...ends(s, seg))
+      const [a, b] = ends(s, seg)
+      const c = cubicOf(a, b)
       const N = 48
       let bt = 0
       let bd = Infinity
@@ -74,7 +75,7 @@ export function nearestOnPath(subs: Subpath[], p: Pt): OnPath | null {
           if (d < bd) [bd, bt] = [d, t]
         }
       }
-      if (!best || bd < best.dist) best = { sub: si, seg, t: bt, at: pointAt(c, bt), dist: bd }
+      if (!best || bd < best.dist) best = { sub: si, seg, t: a.out || b.in ? bt : bt * bt * (3 - 2 * bt), at: pointAt(c, bt), dist: bd }
     }
   })
   return best
@@ -379,12 +380,11 @@ export const fitJoin: JoinFit = (chain) => {
 }
 
 /**
- * Remove nodes `refs` and re-fit the outline across each gap they leave (see
- * above). An open path's end node just goes, with the segment to it. A
- * subpath left with fewer than two nodes is dropped. `join` fits each stretch
- * (shared edges pass one that reuses a neighbor's fit).
+ * Remove nodes `refs` and re-fit the outline across each gap they leave (see above). An open path's end node just
+ * goes, with the segment to it. A subpath left with fewer than two nodes is dropped, or with no area (closed, two
+ * nodes, no curve), unless it's a `line`. `join` fits each stretch (shared edges pass one that reuses a neighbor's fit).
  */
-export function dissolveNodes(subs: Subpath[], refs: NodeRef[], join: JoinFit = fitJoin): Subpath[] {
+export function dissolveNodes(subs: Subpath[], refs: NodeRef[], join: JoinFit = fitJoin, line = false): Subpath[] {
   return subs
     .map((s, si) => {
       const gone = new Set(refs.filter((r) => r.sub === si).map((r) => r.index))
@@ -412,5 +412,5 @@ export function dissolveNodes(subs: Subpath[], refs: NodeRef[], join: JoinFit = 
       }
       return { closed: s.closed, nodes: out }
     })
-    .filter((s) => s.nodes.length >= 2)
+    .filter((s) => s.nodes.length >= (s.closed && !line && s.nodes.every((n) => !n.in && !n.out) ? 3 : 2))
 }

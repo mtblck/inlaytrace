@@ -87,6 +87,23 @@ import { url } from './args.mjs'
   await until(sign, (v) => v === 'add')
   await page.keyboard.press('Space')
   check((await until(() => count(1), (n) => n === 5)) === 5, `Space adds a node under the crosshair (${await count(1)} nodes)`)
+  check((await until(() => page.locator('[data-node-note]').innerText(), (t) => t.trim() === 'Node added.')).trim() === 'Node added.', 'and the panel says so')
+  await page.keyboard.press('Alt+Space')
+  check((await until(() => count(1), (n) => n === 4)) === 4, `with Alt held, Space removes it, as a click would (${await count(1)} nodes)`)
+  // Pressed on a node and dragged away: a change of mind.
+  await page.keyboard.press('-')
+  await move(100, 20)
+  await page.mouse.down()
+  await move(110, 30)
+  await page.mouse.up()
+  await page.waitForTimeout(200)
+  check((await count(1)) === 4, `a press dragged off a node leaves it (${await count(1)} nodes)`)
+  // Off the middle of a side, the node goes where the plus was.
+  await page.keyboard.press('+')
+  await click(108, 20)
+  await until(() => count(1), (n) => n === 5)
+  const xs = ((await drawing.locator('path').nth(1).getAttribute('d')).match(/-?[\d.]+/g) ?? []).map(Number)
+  check(xs.some((v) => Math.abs(v - 108) < 0.5), `a node lands where it was clicked (${xs.join(' ')})`)
   await page.close()
 
   // On a phone: both tools in Draw's list, a fingertip's reach, and what to tap in the bar along the canvas.

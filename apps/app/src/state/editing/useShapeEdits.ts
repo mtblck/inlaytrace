@@ -1,12 +1,12 @@
 /** Edits to the drawing's shapes and nodes, each one undo step. The first one detaches the drawing from its trace. */
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { ancestry, arrange, deletePath, docOf, flagIds, groupPaths, replacePath, ungroupPaths, type Arrange, type Doc, type DocPath, type Edits } from '../../lib/doc'
-import { boxOfShapes, clipChain, isMask, pruneMasks } from '../../lib/mask'
+import { ancestry, arrange, deletePath, docOf, flagIds, groupPaths, replacePath, ungroupPaths, type Arrange, type Doc, type DocPath, type Edits, type ShownPath } from '../../lib/doc'
+import { boxOfShapes, isMask, pruneMasks } from '../../lib/mask'
 import { stylePath, type StylePatch } from '../../lib/shapeStyle'
 import { breaksApart } from '../../lib/apart'
 import type { ShapeFlag } from '../../components/Shapes'
 import { dissolveShared, followShared, simplifyShared } from '../../lib/shared'
-import { addNodeShared, nodeHit, shapeAt, type NodeEdit, type NodeHit } from '../../lib/pathNodes'
+import { addNodeShared, nodeHit, showing, type NodeEdit, type NodeHit } from '../../lib/pathNodes'
 import { groupByObject } from '../../lib/objects'
 import { simplifyDoc } from '../../lib/simplify'
 import { alignMoves, distributeMoves, type AlignHow, type DistributeHow } from '../../lib/align'
@@ -29,7 +29,7 @@ type Input = {
 }
 
 export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: Input) {
-  const { lockedSet, docRef, editing, editingSubs, selectedPaths, selectionBox, selectedIds, setSelectedIds, selectedNodes, setSelectedNodes, setNodeNote, selectable, selectIds } = selection
+  const { lockedSet, docRef, editing, editingSubs, selectedPaths, selectionBox, selectedIds, setSelectedIds, selectedNodes, setSelectedNodes, nodeNote, setNodeNote, selectIds } = selection
   const dragSeq = useRef(0)
   const editInks = (f: (inks: Edits['inks']) => Edits['inks'], key: string | null = null) => commit((e) => ({ ...e, inks: f(e.inks) }), key)
   /** A geometry edit, applied to the latest document (detaching it from the trace). */
@@ -174,7 +174,7 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
           const p = d.paths.find((x) => x.id === id)
           if (!p) return d
           if (shareEdges) return dissolveShared(d, id, refs, lockedSet).doc
-          const subs = dissolveNodes(parsePath(p.d), refs)
+          const subs = dissolveNodes(parsePath(p.d), refs, undefined, !!p.stroke)
           return subs.length ? replacePath(d, id, serializePath(subs)) : deletePath(d, id)
         })
       const them = kept.length === 1 ? 'it' : 'them'
@@ -187,29 +187,36 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
     },
     [editDoc, docRef, shareEdges, lockedSet, setNodeNote],
   )
+  /** What a node tool did, for the panel and a screen reader. The same words twice running are told apart, or they'd be read once. */
+  const say = (text: string) => setNodeNote(nodeNote === text ? `${text}\u00a0` : text)
   /**
-   * A click of the Pen ('either'), Add node or Delete node at `at`: whether it changed or picked anything.
-   * The selected shapes come first. The Pen leaves the others alone, as it draws over them; the two node
-   * tools work on any shape's outline and pick it, and elsewhere on a shape pick it so its nodes show.
+   * A click of the Pen ('either'), Add node or Delete node at `at`, on `shapes` (those on the canvas): whether
+   * it was for a path. The selected shapes come first. The Pen leaves the others alone, as it draws over them;
+   * the two node tools work on any outline that shows and pick its shape, and elsewhere on a shape pick it so its
+   * nodes show.
    */
-  const onEditNode = (at: Pt, reach: number, edit: NodeEdit): boolean => {
+  const onEditNode = (at: Pt, reach: number, edit: NodeEdit, shapes: readonly ShownPath[]): boolean => {
     const ids = new Set(selectedIds)
-    const mine = selectable.filter((p) => ids.has(p.id))
+    const mine = shapes.filter((p) => ids.has(p.id))
     let hit: NodeHit | null = nodeHit(mine, at, reach, edit)
-    // On the selected shape's outline with nothing to do there (Delete node between two nodes): not a click on another.
-    if (!hit && (edit === 'either' || nodeHit(mine, at, reach, edit === 'add' ? 'remove' : 'add'))) return false
-    // What a clip mask crops away isn't there to click.
-    const others = selectable.filter((p) => !p.mask && clipChain(p.clip).every((c) => shapeAt(c.masks, at)))
-    hit ??= nodeHit(others, at, reach, edit)
-    const id = hit?.id ?? shapeAt(others, at)?.id
-    if (id && !ids.has(id)) selectIds([id])
-    if (!hit) return !!id
-    if (hit.kind === 'remove') removeNodes(hit.id, [hit.ref])
-    else {
+    let id = hit?.id
+    if (!hit && edit === 'either') {
       setNodeNote(null)
-      putNode(hit.id, hit)
+      return false
     }
-    return true
+    // On the selected shape's outline with nothing to do there (Delete node between two nodes): not a click on another.
+    if (!hit && !nodeHit(mine, at, reach, edit === 'add' ? 'remove' : 'add')) {
+      const view = showing(shapes, reach / 8)
+      hit = nodeHit(shapes, at, reach, edit, view.seen)
+      id = hit?.id ?? view.top(at)?.id
+    }
+    if (id && !ids.has(id)) selectIds([id])
+    if (!hit) say(id ? 'Shape selected: its nodes show.' : edit === 'add' ? 'No outline to add a node to there, or it has one already.' : 'No node there.')
+    else if (hit.kind === 'add') {
+      putNode(hit.id, hit)
+      say('Node added.')
+    } else if (!removeNodes(hit.id, [hit.ref]).length) say('Node removed.')
+    return !!id
   }
   /**
    * Apply `f` to each selected node of the edited shape, as one step. Highest
@@ -369,7 +376,10 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
     deleteSelection,
     nudge,
     shareEdges,
-    setShareEdges,
+    setShareEdges: (on: boolean) => {
+      setShareEdges(on)
+      setNodeNote(null)
+    },
     objectsNote,
   }
 }

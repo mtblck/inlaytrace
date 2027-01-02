@@ -93,7 +93,7 @@ export type Props = {
   /** Snapping for node and shape drags (#213); ⌘/Ctrl held turns it off for that drag. */
   snapping?: SnapSettings
   /** The Pen and Shape tools (#210), the Eraser and the Knife (#211): their settings and what they hand back. */
-  draw?: Omit<DrawLayerProps, 'tool' | 'width' | 'height' | 'unit' | 'hit' | 'selected' | 'toSvg'>
+  draw?: Omit<DrawLayerProps, 'tool' | 'width' | 'height' | 'unit' | 'hit' | 'selected' | 'shapes' | 'toSvg'>
   /** The Shape builder's finished drag: the shapes it crossed, first touched first, to merge or (`remove`) delete. */
   onBuild?: (ids: string[], remove: boolean) => void
   /** Whether a Shape builder drag deletes without Alt held. */
