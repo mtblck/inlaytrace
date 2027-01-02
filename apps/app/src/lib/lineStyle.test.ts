@@ -72,6 +72,8 @@ describe('dashes as lines of their own', () => {
   })
   it('runs a closed line’s last dash on into its first', () => {
     expect(cut('M0 0L4 0L4 4L0 4Z', [3, 2])).toBe('M0 1L0 0L3 0M4 1L4 4M2 4L0 4L0 3')
+    // One dash all the way around leaves it closed, with its first corner.
+    expect(cut('M0 0L4 0L4 4L0 4Z', [99, 99])).toBe('M0 0L4 0L4 4L0 4Z')
   })
   it('spaces them evenly along a curve', () => {
     const parts = dashed(parsePath('M0 0C0 55.2 44.8 100 100 100'), { dash: [10, 10] }, 1)!

@@ -3,9 +3,9 @@ import { checkLine, type LineStyle } from './lineStyle'
 
 export type Paint = { fill: string; stroke: string; strokeWidth: string; cap: string; join: string; dash: string; dashOffset: string; fillRule: string; display: string; visibility: string }
 
-const CAPS: Record<string, string> = { butt: 'butt', round: 'round', square: 'square', initial: 'butt' }
+const CAPS = new Map(Object.entries({ butt: 'butt', round: 'round', square: 'square', initial: 'butt' }))
 /** SVG 2's two newer corners come closest to sharp, which is what browsers without them fall back to. */
-const JOINS: Record<string, string> = { miter: 'miter', round: 'round', bevel: 'bevel', initial: 'miter', 'miter-clip': 'miter', arcs: 'miter' }
+const JOINS = new Map(Object.entries({ miter: 'miter', round: 'round', bevel: 'bevel', initial: 'miter', 'miter-clip': 'miter', arcs: 'miter' }))
 
 export function styleOf(el: Element): Record<string, string> {
   const out: Record<string, string> = {}
@@ -20,10 +20,10 @@ export function paintOf(el: Element, parent: Paint): Paint {
   const style = styleOf(el)
   const get = (name: string, prev: string) => {
     const v = style[name] ?? el.getAttribute(name)
-    return v == null || v === 'inherit' ? prev : v.trim()
+    return v == null || v === 'inherit' ? prev : v.trim().replace(/\s*!important$/i, '')
   }
   // A browser skips a value it doesn't know and keeps the one it had.
-  const pick = (name: string, known: Record<string, string>, prev: string) => known[get(name, prev).replace(/\s*!important$/i, '').toLowerCase()] ?? prev
+  const pick = (name: string, known: Map<string, string>, prev: string) => known.get(get(name, prev).toLowerCase()) ?? prev
   return {
     fill: get('fill', parent.fill),
     stroke: get('stroke', parent.stroke),

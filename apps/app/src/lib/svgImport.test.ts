@@ -89,7 +89,8 @@ describe('importing an SVG', () => {
     // pathLength: the file's own measure of the line, 90 for 9.
     expect(lineOf('pathLength="90" stroke-dasharray="20 40"')).toEqual({ dash: [1, 2] })
     // What a browser can't read, it skips; what it reads in any case, so does this.
-    expect(lineOf('stroke-linecap="Square" stroke-linejoin="wavy"')).toEqual({ cap: 'square' })
+    expect(lineOf('stroke-linecap="Square" stroke-linejoin="constructor"')).toEqual({ cap: 'square' })
+    expect(lineOf('style="stroke-dasharray:4 2 !important"')).toEqual({ dash: [2, 1] })
     expect(lineOf('style="stroke-linecap:butt !important"')).toEqual({ cap: 'butt' })
     expect(lineOf('style="stroke-linecap:square;stroke-linejoin:bevel;stroke-dasharray:0 4 2"')).toEqual({ cap: 'square', join: 'bevel', dash: [0, 2, 1, 0, 2, 1] })
     for (const bad of ['10%', '3 -1', 'none', '0']) expect(lineOf(`stroke-dasharray="${bad}"`)).toBeUndefined()

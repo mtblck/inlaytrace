@@ -155,6 +155,7 @@ function apartFromCuts(strokes: Subpath[], cuts: Edge[]): Subpath[] {
       const a = n[i]
       const b = n[(i + 1) % n.length]
       const curved = !!(a.out || b.in)
+      if (!curved && keyOf(a) === keyOf(b)) continue
       const e: Edge = { a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y }, c1: curved ? (a.out ?? a) : null, c2: curved ? (b.in ?? b) : null }
       const pts = along(e, SCORE_NEAR / 2)
       const on = pts.map(near)

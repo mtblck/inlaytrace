@@ -59,7 +59,7 @@ export function LineStyleFields(p: { paths: ShownPath[]; onStyle: (patch: StyleP
           {dashes === 'custom' && <option value="custom">As in the file</option>}
         </select>
       </label>
-      {!width && dashes !== 'solid' && <p className="text-[12px] text-ink-muted">Select lines of one width to set their lengths.</p>}
+      {!width && dashes !== 'solid' && dashes !== 'custom' && <p className="text-[12px] text-ink-muted">Select lines of one width to set their lengths.</p>}
       {dash && dashes !== 'custom' && (
         <div className="flex flex-wrap gap-x-4 gap-y-2">
           {dashes === 'dashed' && <Px label="Dash" value={dash[0] * width!} min={0.1} onValue={(v) => setDash(0, v)} />}

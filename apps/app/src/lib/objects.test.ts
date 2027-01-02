@@ -87,5 +87,8 @@ describe('objects', () => {
   it('leaves room for a line’s sharp corner', () => {
     const tip: Doc = { width: 200, height: 200, paths: [{ id: 'a', d: 'M50 150L100 50L150 150', fill: '#000000', stroke: 20, line: { join: 'miter' } }] }
     expect(objectFiles(tip, NO_INKS, 'a')[0].box.y).toBe(27)
+    // A line of no length with flat ends draws nothing, and doesn't stop the rest.
+    const dot: Doc = { ...tip, paths: [...tip.paths, { id: 'b', d: 'M12 12L12 12', fill: '#000000', stroke: 2, line: { cap: 'butt', join: 'miter' } }] }
+    expect(objectFiles(dot, NO_INKS, 'a')).toHaveLength(2)
   })
 })

@@ -77,6 +77,11 @@ export function dashed(subs: Subpath[], line: LineStyle | undefined, width: numb
         left = pattern[i]
       }
     }
+    // One dash longer than the whole way around: as it was, its first corner too.
+    if (s.closed && i === 0 && run.length && !runs.length) {
+      out.push(s)
+      continue
+    }
     if (s.closed && run.length && runs.length) runs[0].unshift(...run.splice(0))
     flush()
     for (const r of runs) out.push(fromCubics(r, false))
@@ -99,7 +104,11 @@ export function lineArea(p: { d: string; stroke?: number; line?: LineStyle }): s
 /** The box a shape covers, its line's width and any sharp corners and square ends included. `boxOf` measures a path. */
 export function coveredBox(p: { d: string; stroke?: number; line?: LineStyle }, boxOf: (subs: Subpath[]) => Box | null): Box | null {
   const subs = parsePath(p.d)
-  if (p.stroke && (p.line?.join === 'miter' || p.line?.cap === 'square')) return boxOf(strokeRings(subs, p.stroke, p.line))
+  if (p.stroke && (p.line?.join === 'miter' || p.line?.cap === 'square')) {
+    const drawn = boxOf(strokeRings(subs, p.stroke, p.line))
+    // A flat-ended line of no length covers nothing, but still has its place.
+    if (drawn) return drawn
+  }
   const b = boxOf(subs)
   const e = (p.stroke ?? 0) / 2
   return b && { x: b.x - e, y: b.y - e, w: b.w + 2 * e, h: b.h + 2 * e }
