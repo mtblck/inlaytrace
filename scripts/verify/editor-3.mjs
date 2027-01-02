@@ -1,5 +1,5 @@
 /** The editor part, third: commands previewed before they run, the right-click menu, Tidy and the Shape builder. Run by verify.mjs. */
-import { check, MOD, newPage, pointOn, shot, VECTOR } from './kit.mjs'
+import { check, MOD, newPage, pointOn, shot, svgOpened, VECTOR } from './kit.mjs'
 import { url } from './args.mjs'
 
 {
@@ -18,7 +18,7 @@ import { url } from './args.mjs'
   <rect x="150" y="45" width="50" height="50" fill="#202020"/>
 </svg>`
   await page.locator('input[type=file]').setInputFiles({ name: 'shapes.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
-  await page.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await svgOpened(page)
   const ds = () => page.locator(VECTOR).evaluateAll((els) => els.map((e) => e.getAttribute('d')))
   const fills = () => page.locator(VECTOR).evaluateAll((els) => els.map((e) => e.getAttribute('fill')))
   const ids = await page.locator('path[data-path-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-path-id')))
@@ -113,7 +113,7 @@ import { url } from './args.mjs'
   <path d="M150 60H210" fill="none" stroke="#202020" stroke-width="12" stroke-linecap="round"/>
 </svg>`
   await page.locator('input[type=file]').setInputFiles({ name: 'line.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
-  await page.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await svgOpened(page)
   const shapes = page.locator('path[data-path-id]')
   const ids = await shapes.evaluateAll((els) => els.map((e) => e.getAttribute('data-path-id')))
   const at = []
@@ -148,7 +148,7 @@ import { url } from './args.mjs'
   await page.goto(url)
   const file = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200"><path d="M40 60L220 60L220 140" fill="none" stroke="#aa1111" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   await page.locator('input[type=file]').setInputFiles({ name: 'line.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
-  await page.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await svgOpened(page)
   await page.keyboard.press('v')
   await page.keyboard.press(`${MOD}+a`)
   const fields = page.locator('[data-line-style]')
@@ -176,7 +176,7 @@ import { url } from './args.mjs'
   await page.goto(url)
   const file = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><path d="M60 40L120 40L120 90L60 90Z" fill="#aa1111"/><path d="M200 170L290 170L290 235L200 235Z" fill="#1111aa"/></svg>'
   await page.locator('input[type=file]').setInputFiles({ name: 'two.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
-  await page.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await svgOpened(page)
   const red = page.locator('svg[aria-label="Traced SVG"] path[fill="#aa1111"]')
   // Measured afresh for each press: opening Edit shapes can still be moving the drawing.
   const at = async (x, y) => {
@@ -244,7 +244,7 @@ import { url } from './args.mjs'
   await page.goto(url)
   const file = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><rect width="200" height="120" fill="#eeeeee"/><path d="M60 20L140 20L140 100L60 100Z" fill="none" stroke="#aa1111" stroke-width="6"/></svg>'
   await page.locator('input[type=file]').setInputFiles({ name: 'ring.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
-  await page.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await svgOpened(page)
   /** The line once it reads `want`, or what it reads after a few seconds. */
   const reads = async (want) => {
     const line = page.locator(VECTOR).last()

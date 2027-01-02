@@ -1,5 +1,5 @@
 /** The editor part, fourth: the Text tool. Run by verify.mjs. */
-import { check, MOD, newPage, openRow, pointOn, shot, VECTOR } from './kit.mjs'
+import { check, MOD, newPage, openRow, pointOn, shot, svgOpened, VECTOR } from './kit.mjs'
 import { url } from './args.mjs'
 
 {
@@ -7,7 +7,7 @@ import { url } from './args.mjs'
   await page.goto(url)
   const file = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120"><rect width="240" height="120" fill="#eeeeee"/></svg>'
   await page.locator('input[type=file]').setInputFiles({ name: 'card.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
-  await page.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await svgOpened(page)
   const drawing = page.locator('svg[aria-label="Traced SVG"]')
   const last = page.locator(VECTOR).last()
   const box = () => last.evaluate((e) => ((b) => ({ x: b.x, y: b.y, w: b.width, h: b.height }))(e.getBBox()))
@@ -90,7 +90,7 @@ import { url } from './args.mjs'
   const phone = await newPage({ width: 390, height: 844 }, 'light', { hasTouch: true, isMobile: true })
   await phone.goto(url)
   await phone.locator('input[type=file]').setInputFiles({ name: 'card.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
-  await phone.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await svgOpened(phone)
   await phone.locator('[data-dock-slot=draw]').click()
   await phone.locator('[data-dock-list=draw]').getByRole('menuitemradio', { name: 'Text' }).click()
   const sheet = await phone.locator('svg[aria-label="Traced SVG"]').boundingBox()

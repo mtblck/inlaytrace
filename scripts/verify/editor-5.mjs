@@ -1,6 +1,6 @@
 /** The editor part, fifth: clip masks. Run by verify.mjs. */
 import { readFile } from 'node:fs/promises'
-import { check, MOD, newPage, openRow, pointOn, shot } from './kit.mjs'
+import { check, MOD, newPage, openRow, pointOn, shot, svgOpened } from './kit.mjs'
 import { url } from './args.mjs'
 
 /** The shapes drawn, not the clips they're drawn in. */
@@ -11,7 +11,7 @@ const DRAWN = 'svg[aria-label="Traced SVG"] path:not(clipPath *)'
   await page.goto(url)
   const file = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><rect width="200" height="100" fill="#eeeeee"/><rect x="20" y="20" width="60" height="60" fill="#d03030"/><rect x="60" y="20" width="60" height="60" fill="#3050d0"/><circle cx="70" cy="50" r="20" fill="#208040"/></svg>'
   await page.locator('input[type=file]').setInputFiles({ name: 'card.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
-  await page.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await svgOpened(page)
   const drawing = page.locator('svg[aria-label="Traced SVG"]')
   const until = async (read, ok) => {
     let v = await read()
@@ -98,7 +98,7 @@ const DRAWN = 'svg[aria-label="Traced SVG"] path:not(clipPath *)'
   await second.goto(url)
   const clipped = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><defs><clipPath id="c"><circle cx="70" cy="50" r="20"/></clipPath></defs><rect width="200" height="100" fill="#eeeeee"/><g clip-path="url(#c)"><rect x="20" y="20" width="60" height="60" fill="#d03030"/><rect x="60" y="20" width="60" height="60" fill="#3050d0"/></g></svg>'
   await second.locator('input[type=file]').setInputFiles({ name: 'clipped.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(clipped) })
-  await second.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await svgOpened(second)
   const count = () => second.locator(DRAWN).count()
   check((await count()) === 3 && (await second.locator('svg[aria-label="Traced SVG"] clipPath').count()) === 1, 'an opened SVG keeps its clip path')
   await second.keyboard.press('v')

@@ -1,5 +1,5 @@
 /** The editor part, first half: groups and paint order, opening SVGs, the fill, pen and shape tools, shared edges and separate areas. Run by verify.mjs. */
-import { check, exportSvg, fileMenu, fixturePng, MOD, modeOf, newPage, openRow, pointOn, chooseLook, retrace, setMode, traced, trySample, VECTOR, viewOf } from './kit.mjs'
+import { check, chooseLook, exportSvg, fileMenu, fixturePng, MOD, modeOf, newPage, openRow, pointOn, retrace, setMode, svgOpened, traced, trySample, VECTOR, viewOf } from './kit.mjs'
 import { url } from './args.mjs'
 
 // ---- Groups and paint order ------------------------------------------------
@@ -52,7 +52,7 @@ import { url } from './args.mjs'
   <script>window.__ran = true</script>
 </svg>`
   await sv.locator('input[type=file]').setInputFiles({ name: 'drawing.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
-  await sv.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await svgOpened(sv)
   check((await modeOf(sv)) === 'edit', 'an SVG opens straight into the Edit tab')
   check((await viewOf(sv)) === 'vector', 'and in the Vector view: there is nothing to compare it with')
   check((await sv.locator(VECTOR).count()) === 3, `its three shapes are the drawing (${await sv.locator(VECTOR).count()})`)
@@ -91,7 +91,7 @@ import { url } from './args.mjs'
   exported = await exportSvg(so)
   check(/viewBox="0 0 160 140"/.test(exported) && /width="3.2in" height="2.8in"/.test(exported), `kept, the artboard grows round them at the same scale (${/<svg[^>]*>/.exec(exported)?.[0]})`)
   await so.reload()
-  await so.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await svgOpened(so)
   check((await ask.count()) === 0 && (await so.locator(VECTOR).count()) === 3, 'the choice is kept on reload, without asking again')
   await fileMenu(so)
   await so.getByRole('button', { name: 'Start over' }).click()
@@ -155,7 +155,7 @@ import { url } from './args.mjs'
   await dp.goto(url)
   const file = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#eeeeee"/><rect x="20" y="20" width="40" height="40" fill="#113388"/></svg>'
   await dp.locator('input[type=file]').setInputFiles({ name: 'blank.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
-  await dp.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await svgOpened(dp)
   const sheet = await dp.locator('svg[aria-label="Traced SVG"]').boundingBox()
   const at = (fx, fy) => [sheet.x + sheet.width * fx, sheet.y + sheet.height * fy]
   const drag = async (from, to, mods = []) => {
@@ -316,7 +316,7 @@ import { url } from './args.mjs'
   await ep.goto(url)
   const file = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><path d="M20 20L100 20L100 100L20 100Z" fill="#cc3333"/><path d="M100 20L180 20L180 100L100 100Z" fill="#3333cc"/></svg>'
   await ep.locator('input[type=file]').setInputFiles({ name: 'pair.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
-  await ep.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await svgOpened(ep)
   const sheet = await ep.locator('svg[aria-label="Traced SVG"]').boundingBox()
   const at = (x, y) => [sheet.x + (sheet.width * x) / 200, sheet.y + (sheet.height * y) / 120]
   const red = ep.locator('svg[aria-label="Traced SVG"] path[fill="#cc3333"]')
@@ -352,7 +352,7 @@ import { url } from './args.mjs'
   // One path, two squares far apart (as SVGO's mergePaths used to write a trace's same-colored neighbors).
   const file = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><path d="M20 20H50V50H20ZM150 60H180V90H150Z" fill="#aa1111"/></svg>'
   await bp.locator('input[type=file]').setInputFiles({ name: 'merged.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
-  await bp.locator('[data-svg-opened]').waitFor({ state: 'attached', timeout: 15_000 })
+  await svgOpened(bp)
   const shapes = bp.locator('path[data-path-id]')
   check((await shapes.count()) === 2, `a path of two separate squares opens as two shapes (${await shapes.count()})`)
   const sheet = await bp.locator('svg[aria-label="Traced SVG"]').boundingBox()
