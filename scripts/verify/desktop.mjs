@@ -90,7 +90,7 @@ import { shots, url } from './args.mjs'
     const st = await page.locator('[data-stage]').boundingBox()
     check(r && st && Math.abs(st.x - (r.x + r.width)) < 1, `the canvas starts where the docked rail ends (${r && r.x + r.width} vs ${st && st.x})`)
   }
-  check((await rail.getByRole('radio').count()) === 10 && (await rail.getByRole('button', { name: 'Undo' }).count()) === 0, 'Edit shapes shows the tool rail: Select (with Direct select and the lassos in its slot), Builder, Mirror, Fill, Gradient, Pen, Shape, Text, Eraser and Knife')
+  check((await rail.getByRole('radio').count()) === 9 && (await rail.getByRole('button', { name: 'Undo' }).count()) === 0, 'Edit shapes shows the tool rail: Select (with Direct select and the lassos in its slot), Builder, Mirror, Fill, Gradient, Pen, Shape, Text and Eraser (with the Scissors and the Knife)')
   {
     // The rail shows icons with names, or icons only; the tools keep their names either way.
     const named = (await rail.boundingBox()).width

@@ -1,7 +1,7 @@
 /**
  * Cutting a line at its nodes, and joining or closing its loose ends. Only
  * lines (shapes drawn as a stroke) have ends that show: a filled shape is
- * filled as if closed either way, so the Knife cuts those.
+ * filled as if closed either way, so the Scissors (two cuts) or the Knife part those.
  */
 import { newId, type Doc, type DocPath } from './doc'
 import { parsePath, serializePath, type NodeRef, type PathNode, type Pt, type Subpath } from './pathdata'
@@ -11,7 +11,7 @@ type Result = { doc: Doc; selected: string[] } | { error: string }
 
 /** Joining this many lines at once is already slower than it is useful. */
 const MAX_ENDS = 600
-const LINES_ONLY = 'Only a line has ends. Tick Outline only to make a shape a line, or cut a filled one with the Knife.'
+const LINES_ONLY = 'Only a line has ends. Tick Outline only to make a shape a line, or part a filled one with the Scissors or the Knife.'
 
 const gap = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y)
 /** Ends nearer than this are the same point, whatever the drawing's size. */

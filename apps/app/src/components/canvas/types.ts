@@ -10,15 +10,15 @@ import type { SnapSettings } from '../../lib/snap'
 import type { Guide } from '../../lib/rulers'
 
 export type ViewMode = 'split' | 'difference' | 'vector'
-export type Tool = 'select' | 'nodes' | 'lasso' | 'nodeLasso' | 'wand' | 'builder' | 'mirror' | 'fill' | 'gradient' | 'pen' | 'addNode' | 'deleteNode' | 'shape' | 'text' | 'erase' | 'knife'
+export type Tool = 'select' | 'nodes' | 'lasso' | 'nodeLasso' | 'wand' | 'builder' | 'mirror' | 'fill' | 'gradient' | 'pen' | 'addNode' | 'deleteNode' | 'shape' | 'text' | 'erase' | 'scissors' | 'knife'
 /** Select, the Lasso and the Magic wand pick whole shapes and move them in a box. */
 export const picksShapes = (t: Tool) => t === 'select' || picksAlone(t)
 /** The Lasso and the Magic wand pick each shape on its own, never its whole group. */
 export const picksAlone = (t: Tool) => t === 'lasso' || t === 'wand'
 /** Direct select and the Node lasso edit one shape's nodes. */
 export const editsNodes = (t: Tool) => t === 'nodes' || t === 'nodeLasso'
-/** Add node and Delete node, in the Pen's slot: a click puts a node on a path or takes one out. */
-export const editsPaths = (t: Tool) => t === 'addNode' || t === 'deleteNode'
+/** The tools a click on a path's outline works: Add node and Delete node, in the Pen's slot, and the Scissors. */
+export const editsPaths = (t: Tool) => t === 'addNode' || t === 'deleteNode' || t === 'scissors'
 /** The tools that work on a sheet over the drawing (components/DrawLayer.tsx). */
 export const draws = (t: Tool): t is DrawTool => t === 'pen' || editsPaths(t) || t === 'shape' || t === 'text' || t === 'erase' || t === 'knife'
 /** The tools a drag on the canvas draws a freehand loop with, instead of a box. */

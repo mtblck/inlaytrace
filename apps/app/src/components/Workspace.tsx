@@ -40,7 +40,7 @@ const lasso = (shapes: boolean) => (
 )
 
 /** Edit mode's tools by name: the rail's buttons and the panel's heading. */
-export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Direct select', lasso: 'Lasso', nodeLasso: 'Node lasso', wand: 'Magic wand', builder: 'Shape builder', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', addNode: 'Add node', deleteNode: 'Delete node', shape: 'Shape', text: 'Text', erase: 'Eraser', knife: 'Knife' }
+export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Direct select', lasso: 'Lasso', nodeLasso: 'Node lasso', wand: 'Magic wand', builder: 'Shape builder', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', addNode: 'Add node', deleteNode: 'Delete node', shape: 'Shape', text: 'Text', erase: 'Eraser', scissors: 'Scissors', knife: 'Knife' }
 
 /** A wand throwing sparks: Edit mode's picks shapes by color, Clean up's an area of the image. */
 const WAND = 'M2.5 15.5l8-8M9 6l2 2M12.5 1.5v3M15.5 4.5h-3M14.5 2.5l-1 1M15.5 8l-1-.5M8 2.5l.5 1'
@@ -98,18 +98,23 @@ export const EDIT_TOOLS = (lines: number, lineTrace = lines > 0): RailTool<Tool>
   { id: 'deleteNode', label: TOOL_LABEL.deleteNode, key: '−', ariaKey: '-', icon: icon(`${NIB}M12 4.5h5`), group: 'pen' },
   { id: 'shape', label: TOOL_LABEL.shape, key: 'M', icon: icon('M2 9.5h6.5V16H2zM12.5 8a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM11 10l5 6h-6z') },
   { id: 'text', label: TOOL_LABEL.text, key: 'T', icon: icon('M3.5 5.5v-2h11v2M9 3.5v11M6.5 14.5h5') },
+  // Illustrator's slot for what rubs out and cuts.
   {
     id: 'erase',
     label: TOOL_LABEL.erase,
     key: '⇧E',
     ariaKey: 'Shift+E',
     icon: icon('M10.5 3l4.5 4.5-7 7H4.5L2 12zM6 7.5L10.5 12M8 14.5h8'),
+    group: 'cut',
     ...(lineTrace ? { disabled: 'The Eraser works on filled shapes, and this trace has lines' } : {}),
   },
+  { id: 'scissors', label: TOOL_LABEL.scissors, key: 'C', icon: icon('M4.5 7a2 2 0 100-4 2 2 0 000 4zM4.5 15a2 2 0 100-4 2 2 0 000 4zM6.2 6L15.5 13.5M6.2 12L15.5 4.5'), group: 'cut' },
   {
     id: 'knife',
     label: TOOL_LABEL.knife,
-    key: 'C',
+    // None in Illustrator either.
+    key: '',
+    group: 'cut',
     icon: icon('M2 16L13 5l2.5 2.5L6 16zM13 5l2-2.5'),
     ...(lineTrace ? { disabled: 'The Knife works on filled shapes, and this trace has lines' } : {}),
   },

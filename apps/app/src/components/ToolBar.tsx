@@ -127,7 +127,7 @@ export function ToolFields(p: Omit<ToolBarProps, 'onMore'>) {
       )}
       {editsPaths(p.tool) && (
         <span className="min-w-0 truncate text-ink-muted" role="status">
-          {p.nodes?.note ? p.nodes.note : p.tool === 'addNode' ? 'Tap an outline to add a node' : 'Tap a node to take it out'}
+          {p.nodes?.note ? p.nodes.note : p.tool === 'scissors' ? 'Tap an outline to cut it there' : p.tool === 'addNode' ? 'Tap an outline to add a node' : 'Tap a node to take it out'}
         </span>
       )}
       {editsNodes(p.tool) &&

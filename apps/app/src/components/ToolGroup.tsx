@@ -18,7 +18,8 @@ export function ToolGroup<T extends string>(p: { tools: RailTool<T>[]; tool: T |
   const last = useRef<T>(p.tools[0].id)
   const inHand = p.tools.find((t) => t.id === p.tool)
   if (inHand) last.current = inHand.id
-  const shown = p.tools.find((t) => t.id === last.current) ?? p.tools[0]
+  // One that's off for this drawing would take the slot's others with it.
+  const shown = p.tools.find((t) => t.id === last.current && !t.disabled) ?? p.tools.find((t) => !t.disabled) ?? p.tools[0]
   const [open, setOpen] = useState<{ x: number; y: number; held: boolean } | null>(null)
   const anchor = useRef<HTMLButtonElement>(null)
   const timer = useRef<number | null>(null)
@@ -51,7 +52,7 @@ export function ToolGroup<T extends string>(p: { tools: RailTool<T>[]; tool: T |
         slim={p.slim}
         keys={p.keys}
         btn={p.btn}
-        title={shown.disabled ?? `${shown.label}${p.keys ? ` (${shown.key})` : ''}. Hold (or ${ALT} ↓) for ${p.tools.filter((t) => t !== shown).map((t) => t.label).join(', ')}`}
+        title={shown.disabled ?? `${shown.label}${p.keys && shown.key ? ` (${shown.key})` : ''}. Hold (or ${ALT} ↓) for ${p.tools.filter((t) => t !== shown).map((t) => t.label).join(', ')}`}
         aria-haspopup="menu"
         aria-describedby={hint}
         data-tool-group={p.tools.map((t) => t.id).join(' ')}

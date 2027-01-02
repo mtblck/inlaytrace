@@ -78,7 +78,8 @@ describe('keyboard shortcuts', () => {
   it('has Illustrator’s keys for the tools it shares (ADR 0020), as the rail shows them', () => {
     const w = workspace()
     mount(w)
-    for (const t of w.editTools) {
+    expect(w.editTools.filter((t) => !t.key).map((t) => t.id)).toEqual(['knife'])
+    for (const t of w.editTools.filter((t) => t.key)) {
       vi.mocked(w.chooseTool).mockClear()
       const shift = t.key.startsWith('⇧')
       // Delete node's minus sign is the hyphen key.

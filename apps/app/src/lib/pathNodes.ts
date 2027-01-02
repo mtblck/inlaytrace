@@ -11,8 +11,8 @@ import { boxOf, parse, segKey, touch } from './shared'
 import { clipChain, type Clip } from './mask'
 import { inPolygon } from './transform'
 
-/** What a click may do: only add, only remove, or (the Pen) whichever fits where it lands. */
-export type NodeEdit = 'add' | 'remove' | 'either'
+/** What a click may do: only add, only remove, or whichever fits where it lands (the Pen, and the Scissors, which cut at the node). */
+export type NodeEdit = 'add' | 'remove' | 'either' | 'cut'
 /** What a click does there: a node taken out, or one put in segment `seg` of subpath `sub` at `t`. */
 export type NodeHit = { id: string; at: Pt } & ({ kind: 'remove'; ref: NodeRef } | { kind: 'add'; sub: number; seg: number; t: number })
 
@@ -41,7 +41,7 @@ function extentOf(subs: Subpath[]): Subpath {
 /**
  * What a click at `p` does to `shapes` (in paint order), nodes and outlines answering within `reach` SVG units.
  * A node wins over the outline beside it, the nearest wins among several, and the topmost of equals. The open
- * ends of a line aren't the Pen's to remove: a click there starts a new line from that end. `seen` leaves out
+ * ends of a line aren't the Pen's to remove (a click there starts a new line from that end), nor the Scissors' to cut. `seen` leaves out
  * places that don't show.
  */
 export function nodeHit<T extends { id: string; d: string }>(shapes: readonly T[], p: Pt, reach: number, edit: NodeEdit, seen?: (shape: T, at: Pt) => boolean): NodeHit | null {
@@ -74,13 +74,13 @@ export function nodeHit<T extends { id: string; d: string }>(shapes: readonly T[
       }
     }
   }
-  if (node) return node.end && edit === 'either' ? null : node.hit
+  if (node) return node.end && (edit === 'either' || edit === 'cut') ? null : node.hit
   return edge
 }
 
 type Filled = { d: string; stroke?: number | null }
 /** Whether `p` is in a shape's fill, its holes left out. A line has none. */
-function fillHas(s: Filled, p: Pt): boolean {
+export function fillHas(s: Filled, p: Pt): boolean {
   if (s.stroke) return false
   const subs = parse(s.d)
   const [lo, hi] = extentOf(subs).nodes

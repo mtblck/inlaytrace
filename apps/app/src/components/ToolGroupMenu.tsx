@@ -73,7 +73,7 @@ export function ToolGroupMenu<T extends string>(p: Props<T>) {
           type="button"
           role="menuitemradio"
           aria-checked={p.tool === t.id}
-          aria-keyshortcuts={p.keys ? (t.ariaKey ?? t.key) : undefined}
+          aria-keyshortcuts={p.keys ? t.ariaKey || t.key || undefined : undefined}
           disabled={!!t.disabled}
           title={t.disabled}
           data-tool-option={t.id}
@@ -82,7 +82,7 @@ export function ToolGroupMenu<T extends string>(p: Props<T>) {
         >
           {t.icon}
           <span className="flex-1 translate-y-[1.5px]">{t.label}</span>
-          {p.keys && <span aria-hidden="true" data-key={t.key} className="translate-y-px font-mono text-[12px] text-ink-faint after:content-[attr(data-key)]" />}
+          {p.keys && t.key && <span aria-hidden="true" data-key={t.key} className="translate-y-px font-mono text-[12px] text-ink-faint after:content-[attr(data-key)]" />}
         </button>
       ))}
     </div>,

@@ -1,5 +1,5 @@
-/** The editor part, seventh: the tools Illustrator has that came after the first set (Magic wand). Run by verify.mjs. */
-import { check, newPage, shot, svgOpened } from './kit.mjs'
+/** The editor part, seventh: the tools Illustrator has that came after the first set (Magic wand, Scissors). Run by verify.mjs. */
+import { check, MOD, newPage, shot, svgOpened, VECTOR } from './kit.mjs'
 import { url } from './args.mjs'
 
 /** Open a drawing 200 by 100 and give back its places on screen. */
@@ -81,4 +81,29 @@ async function until(read, ok) {
   const exact = await until(() => on.getAttribute('data-selection-box', { timeout: 300 }).catch(() => null), (v) => v === '1')
   check(tapped === '2' && exact === '1', `on a phone a tap picks the color, and the bar sets the tolerance (${tapped}, then ${exact})`)
   await phone.close()
+}
+
+// ---- Scissors ----
+{
+  const page = await newPage({ width: 1440, height: 900 })
+  const { at, click } = await opened(page, '<path d="M10 20H90" fill="none" stroke="#3050d0" stroke-width="3"/><path d="M110 10H190V90H110Z" fill="#d03030"/>')
+  const count = () => page.locator(VECTOR).count()
+  const note = () => page.locator('[data-node-note]').innerText()
+  await page.keyboard.press('c')
+  check((await page.locator('[data-rail] [data-tool-group~="scissors"]').innerText()).startsWith('Scissors'), 'C picks the Scissors, in the Eraser’s slot')
+  await click(50, 20)
+  check((await until(count, (n) => n === 3)) === 3, `a click on a line cuts it there, between its nodes (${await count()} shapes: ${await note()})`)
+  await click(150, 10)
+  check((await until(() => page.locator('[data-cut-from]').count(), (n) => n === 1)) === 1 && (await count()) === 3, `the first cut on a filled shape is only marked (${await note()})`)
+  await page.mouse.move(...(await at(150, 90)))
+  await until(() => page.locator('[data-node-sign=cut]').count(), (n) => n === 1)
+  await shot(page, 'scissors')
+  await page.keyboard.press('Escape')
+  check((await until(() => page.locator('[data-cut-from]').count(), (n) => n === 0)) === 0 && (await page.locator('[data-path-nodes]').count()) === 1, 'Esc drops it, and the shape stays selected')
+  await click(150, 10)
+  await click(150, 90)
+  check((await until(count, (n) => n === 4)) === 4, `the second cut parts the shape (${await count()} shapes: ${await note()})`)
+  await page.keyboard.press(`${MOD}+z`)
+  check((await until(count, (n) => n === 3)) === 3, 'one Undo puts it back')
+  await page.close()
 }

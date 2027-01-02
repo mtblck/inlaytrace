@@ -40,6 +40,13 @@ describe('ToolGroup', () => {
   const slot = () => host.querySelector<HTMLButtonElement>('[data-tool-group]')!
   const menu = () => document.querySelector('[data-tool-menu]')
 
+  it('shows one that works when the first is off for this drawing, and no key for a tool without one', () => {
+    const off = [{ ...group[0], disabled: 'Needs filled shapes' }, { ...group[1], key: '' }]
+    act(() => root.render(<ToolGroup tools={off} tool="pen" onTool={vi.fn()} slim={false} keys btn="" />))
+    expect([slot().textContent, slot().disabled, slot().getAttribute('aria-keyshortcuts')]).toEqual(['nodes', false, null])
+    expect(slot().title).toMatch(/^nodes\. Hold/)
+  })
+
   it('shows the tool in hand, and remembers it when another tool is picked', () => {
     draw('nodes')
     // Its name is the tool's alone: the hint about holding it is a description.

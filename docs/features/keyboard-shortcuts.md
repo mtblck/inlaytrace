@@ -51,7 +51,7 @@ panel. The choice is kept in this browser.
 | Q | Lasso: draw a loop, and every shape with a node inside it is selected, on its own (not its whole group) |
 | ⇧Q | Node lasso: draw a loop round nodes to pick them, without picking the whole shape |
 | Y | Magic wand: click a shape to select every shape in a similar color (⇧ adds, ⌥ takes out) |
-| ⌥ ↓ | On Select's or the Pen's button in the rail: list the tools that share its slot (so does holding it) |
+| ⌥ ↓ | On Select's, the Pen's or the Eraser's button in the rail: list the tools that share its slot (so does holding it) |
 | ⇧M | Shape builder: drag across shapes to merge them into one, in the color of the first; hold ⌥ to delete what the drag crosses |
 | O | Mirror |
 | F | Fix in image: open Clean up zoomed on the selected shapes |
@@ -67,8 +67,8 @@ panel. The choice is kept in this browser.
 | T | Text: click where it should start, then type in the panel, or press *Add text* there for some in the middle |
 | ⇧ drag, ⌥ drag | Shape: a square, circle or 45° line; from the center |
 | ⇧E | Eraser: rub out part of the shapes (the selected ones, if any) |
-| C | Knife: drag a line through shapes to cut them in pieces (⇧ for 45°) |
-| Tab, arrows, Space | Pen, Add node, Delete node, Shape, Text, Eraser and Knife without a pointer: Tab to the image, move the crosshair (⇧ for bigger steps), Space puts text or a node down (on the first node, it closes the path), adds or removes a node on a path, or starts and then ends a shape, a stroke or a cut; Esc cancels |
+| C | Scissors: click an outline to cut it there, at a node or between two (a filled shape takes two cuts) |
+| Tab, arrows, Space | Pen, Add node, Delete node, Scissors, Shape, Text, Eraser and Knife without a pointer: Tab to the image, move the crosshair (⇧ for bigger steps), Space puts text or a node down (on the first node, it closes the path), adds or removes a node on a path, cuts it, or starts and then ends a shape, a stroke or a cut; Esc cancels |
 | H, Z | Hand: drag to move around; Zoom: click to zoom in, ⌥ click to zoom out. Your tool comes back when you press Esc or pick one |
 | I | Eyedropper: pick a color from the original image, for what you draw next, and for the selected shapes if there are any (finish a Pen path first) |
 | Double-click a shape | Edit its nodes (from Select) |
@@ -140,7 +140,6 @@ or command, so your hands don't have to relearn them. These are the main excepti
 
 | Illustrator | In Inlay |
 | --- | --- |
-| C, Scissors | Knife, the nearest tool here. To cut a line at a node, pick the node in Direct select |
 | E, Free Transform; R, Rotate; S, Scale | The box round a selection (V) does all three, so the keys do nothing |
 | ⌘R, rulers | ⇧R: ⌘R reloads the page |
 | ⌘D, Transform Again | Duplicate, a step down and to the right |
@@ -149,6 +148,8 @@ or command, so your hands don't have to relearn them. These are the main excepti
 | F, screen modes | Fix in image |
 | ⌘Y, Outline view | Ctrl + Y is Redo, as in other Windows apps |
 | E while dragging a marquee, only what's wholly inside | Hold ⌘ while dragging |
+
+The Knife has no key in either program: it's in the Eraser's slot, with the Scissors.
 
 Clean up works on pixels, not shapes, so its keys follow paint programs instead
 (B Brush, E Eraser, J Heal, W Magic wand).

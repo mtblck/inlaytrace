@@ -71,6 +71,6 @@ tracing, DXF, offline install) has shipped; see the [roadmap](roadmap.md).
 
 Not yet: a full drawing program (Illustrator, Inkscape: text layout, artboards,
 effects). Inlay's Edit mode fixes a trace, with a pen, shapes, text, booleans,
-clip masks, eraser, knife, gradients and a Layers panel, and text found in an
+clip masks, eraser, scissors, knife, gradients and a Layers panel, and text found in an
 image can be set in a font; more editing tools are a possible next step on the [roadmap](roadmap.md).
 Until then, export the SVG to one of those.
