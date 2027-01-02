@@ -307,8 +307,11 @@ describe('undo steps', () => {
     expect([selection.selectedIds, steps, shapes.cutFrom]).toEqual([['a'], 0, { x: 5, y: 0 }])
     act(() => shapes.dropCut())
     expect([shapes.cutFrom, selection.nodeNote]).toEqual([null, null])
-    await act(async () => void shapes.onEditNode({ x: 5, y: 0 }, 1, 'cut', selection.onCanvas))
-    await act(async () => void shapes.onEditNode({ x: 5, y: 10 }, 1, 'cut', selection.onCanvas))
+    // The second click may come before the first one's mark has rendered.
+    await act(async () => {
+      shapes.onEditNode({ x: 5, y: 0 }, 1, 'cut', selection.onCanvas)
+      shapes.onEditNode({ x: 5, y: 10 }, 1, 'cut', selection.onCanvas)
+    })
     expect([edits.doc!.paths.length, steps, shapes.cutFrom, selection.nodeNote]).toEqual([4, 1, null, 'Cut in two.'])
   })
 

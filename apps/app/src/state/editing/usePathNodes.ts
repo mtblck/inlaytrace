@@ -1,5 +1,5 @@
 /** The tools that work on a path where you click it: nodes added and taken out, and the Scissors' cuts. Each is one undo step. */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { deletePath, replacePath, type Doc, type ShownPath } from '../../lib/doc'
 import { addNode, dissolveNodes, nearestOnPath } from '../../lib/nodeops'
 import { addNodeShared, nodeHit, showing, type NodeEdit, type NodeHit } from '../../lib/pathNodes'
@@ -67,7 +67,10 @@ export function usePathNodes({ doc, tool, selection, editDoc, shareEdges }: Inpu
   /** What a node tool did, for the panel and a screen reader. The same words twice running are told apart, or they'd be read once. */
   const say = (text: string) => setNodeNote(nodeNote === text ? `${text}\u00a0` : text)
   /** The Scissors' first cut on a filled shape, waiting for its second; any edit or another tool drops it. */
-  const [mark, setMark] = useState<CutMark | null>(null)
+  const [mark, showMark] = useState<CutMark | null>(null)
+  // Kept beside the state too: a quick second click comes before the first one's mark has rendered.
+  const markRef = useRef<CutMark | null>(null)
+  const setMark = (m: CutMark | null) => showMark((markRef.current = m))
   useEffect(() => setMark(null), [doc, tool])
   useEffect(() => void (tool === 'scissors' && loadScissors().catch(() => {})), [tool])
   const dropCut = () => {
@@ -80,7 +83,7 @@ export function usePathNodes({ doc, tool, selection, editDoc, shareEdges }: Inpu
       const { scissorCut } = await loadScissors()
       // Edited while the Scissors loaded: the click was for the drawing as it was.
       if (!before || docRef.current !== before) return
-      const r = scissorCut(before, hit, mark, { share: shareEdges, frozen: lockedSet })
+      const r = scissorCut(before, hit, markRef.current, { share: shareEdges, frozen: lockedSet })
       if ('error' in r) return say(r.error)
       if ('mark' in r) setMark(r.mark)
       else editDoc(() => r.doc)
