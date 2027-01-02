@@ -14,7 +14,7 @@ import type { Box } from '../lib/transform'
 import type { AlignHow, DistributeHow } from '../lib/align'
 import type { SnapSettings } from '../lib/snap'
 import { actionLabel, AXIS_CHOICES, axisFor, SHAPE_KINDS } from './toolChoices'
-import { Section } from './controls/fields'
+import { Choice, Section } from './controls/fields'
 import { EDIT_HINT } from '../lib/hints'
 import { ALT, MOD, ONE_HANDLE, SHIFT, TOUCH } from '../lib/keys'
 import { TOOL_LABEL } from './Workspace'
@@ -244,27 +244,6 @@ export function EditPanel(p: Props) {
         </p>
       )}
     </Section>
-  )
-}
-
-function Choice<T extends string>(props: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
-  return (
-    <div className="space-y-1.5">
-      <span className="field-label">{props.label}</span>
-      <div role="radiogroup" aria-label={props.label} className={`grid ${props.options.length === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-px overflow-hidden rounded-md border border-rule bg-rule`}>
-        {props.options.map(([v, l]) => (
-          <button
-            key={v}
-            role="radio"
-            aria-checked={props.value === v}
-            onClick={() => props.onChange(v)}
-            className={`py-1.5 text-[13px] ${props.value === v ? 'bg-paper font-medium text-accent' : 'bg-paper-sunk text-ink hover:bg-paper'}`}
-          >
-            {l}
-          </button>
-        ))}
-      </div>
-    </div>
   )
 }
 

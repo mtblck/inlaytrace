@@ -36,6 +36,34 @@ const off = (doc: Doc, ids: string[], o: Partial<OffsetOptions>) => {
   return r
 }
 
+describe('a line with its own ends, corners and dashes', () => {
+  const shape = (p: Partial<DocPath>) => {
+    const r = outlineStrokes(paper, drawing({ fill: '#123456', ...p }), ['a'])
+    if ('error' in r) throw new Error(r.error)
+    return r.doc.paths[0]
+  }
+  it('becomes exactly the area it’s drawn as', () => {
+    const flat = shape({ d: 'M10 50L60 50', stroke: 10, line: { cap: 'butt' } })
+    expect(pathBounds(flat.d)).toEqual({ x: 10, y: 45, w: 50, h: 10 })
+    expect(flat).not.toHaveProperty('line')
+    const sharp = shape({ d: 'M10 10L60 10L60 60', stroke: 10, line: { cap: 'butt', join: 'miter' } })
+    expect(pathBounds(sharp.d)).toEqual({ x: 10, y: 5, w: 55, h: 55 })
+    expect(area(sharp.d)).toBeCloseTo(1000, 3)
+    const bars = shape({ d: 'M0 50L60 50', stroke: 10, line: { cap: 'butt', dash: [2, 1] } })
+    expect(parsePath(bars.d)).toHaveLength(2)
+    expect(area(bars.d)).toBeCloseTo(400, 3)
+  })
+  it('moves out from that area', () => {
+    const r = off(drawing({ d: 'M50 50L100 50', stroke: 10, line: { cap: 'butt' } }), ['a'], { by: 5, join: 'miter' })
+    expect(pathBounds(r.doc.paths[0].d)).toEqual({ x: 45, y: 40, w: 60, h: 20 })
+    expect(r.doc.paths[0]).not.toHaveProperty('line')
+  })
+  it('says so when it has too many dashes', () => {
+    const r = outlineStrokes(paper, drawing({ d: 'M0 50L200 50', stroke: 0.02, line: { dash: [1, 1] } }), ['a'])
+    expect(r).toEqual({ error: expect.stringContaining('more than 2,000 dashes') })
+  })
+})
+
 describe('outline stroke', () => {
   it('makes a straight line a bar with round ends', () => {
     const p = outlined('M50 50L150 50', 10)

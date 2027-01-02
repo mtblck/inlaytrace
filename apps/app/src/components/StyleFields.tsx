@@ -8,9 +8,10 @@ import type { ShownPath } from '../lib/doc'
 import { rescueFocus } from '../lib/focus'
 import { combo, MOD } from '../lib/keys'
 import { joinOffer } from '../lib/pathEnds'
+import type { StylePatch } from '../lib/shapeStyle'
 import { previewOn } from './CommandFields'
 import { Section, Slider } from './controls/fields'
-import type { StylePatch } from './Shapes'
+import { LineStyleFields } from './LineStyleFields'
 
 /** The selection's fill, outline and opacity. Shared values show; mixed ones say so. */
 export function StyleFields(p: { paths: ShownPath[]; defaultStroke: number; onStyle: (patch: StylePatch, key: string) => void; onCommand: (c: Command) => Promise<string | null>; onPreview?: (c: Command | null) => void }) {
@@ -76,7 +77,7 @@ export function StyleFields(p: { paths: ShownPath[]; defaultStroke: number; onSt
           />
           Outline only (a stroke, not filled)
         </label>
-        {!!stroke && <StrokeWidth width={stroke} onWidth={(v) => p.onStyle({ stroke: v }, key('stroke'))} />}
+        {hasLine && <LineStyleFields paths={p.paths} onStyle={(patch, k) => p.onStyle(patch, key(k))} />}
         {hasLine && (
           <button className="btn w-full" aria-disabled={busy || undefined} onClick={() => void run({ kind: 'outline' })} title="Turn the line into a filled shape as wide as its stroke, which a cutting machine cuts around instead of along" data-outline-stroke="" {...previewOn(p.onPreview, { kind: 'outline' })}>
             Outline stroke
@@ -104,40 +105,5 @@ export function StyleFields(p: { paths: ShownPath[]; defaultStroke: number; onSt
         />
       </div>
     </Section>
-  )
-}
-
-/** The width as typed: a half-typed "0." stays on screen, and only a width above 0 is applied. */
-function StrokeWidth(p: { width: number; onWidth: (v: number) => void }) {
-  const shown = String(Math.round(p.width * 100) / 100)
-  const [text, setText] = useState(shown)
-  const applied = useRef(p.width)
-  // The width changed elsewhere (undo): show it.
-  if (applied.current !== p.width) {
-    applied.current = p.width
-    if (Number(text) !== p.width) setText(shown)
-  }
-  return (
-    <label className="flex items-center gap-2 text-[13px]">
-      <span className="field-label">Stroke width</span>
-      <input
-        type="number"
-        min={0.1}
-        step={0.5}
-        className="w-20 rounded-md border border-rule bg-paper px-2 py-1 font-mono text-[13px]"
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value)
-          const v = Number(e.target.value)
-          if (e.target.value.trim() && Number.isFinite(v) && v > 0) {
-            applied.current = v
-            p.onWidth(v)
-          }
-        }}
-        onBlur={() => setText(String(Math.round(p.width * 100) / 100))}
-        aria-label="Stroke width"
-      />
-      <span className="text-ink-muted">px</span>
-    </label>
   )
 }

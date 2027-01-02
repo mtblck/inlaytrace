@@ -3,6 +3,8 @@ import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { ShownPath } from '../lib/doc'
+import { patchLine, type LineStyle } from '../lib/lineStyle'
+import { LineStyleFields } from './LineStyleFields'
 import { LineFields } from './NodeFields'
 import { StyleFields } from './StyleFields'
 
@@ -79,4 +81,30 @@ it('joins the ends picked, and says why it can’t until others are', async () =
   expect(host.querySelector('[role="alert"]')?.textContent).toContain('two loose ends')
   at(0, 2)
   expect(host.querySelector('[role="alert"]')).toBeNull()
+})
+
+it('takes a dash length as typed on a thick line, where it is kept in widths', () => {
+  function Page() {
+    const [line, setLine] = useState<LineStyle | undefined>({ dash: [3, 3] })
+    return <LineStyleFields paths={[{ id: 'a', d: 'M0 0L900 0', fill: '#000000', stroke: 30, line } as ShownPath]} onStyle={(p) => setLine((l) => patchLine(l, p.line!))} />
+  }
+  act(() => root.render(<Page />))
+  const field = host.querySelector<HTMLInputElement>('[aria-label="Dash"]')!
+  const type = (v: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, v)
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  for (const v of ['1', '15', '20']) {
+    type(v)
+    expect(field.value).toBe(v)
+  }
+})
+
+it('says what a mixed selection of lines doesn’t share', () => {
+  const line = (id: string, stroke: number, cap?: 'butt') => ({ id, d: 'M0 0L9 0', fill: '#000000', stroke, line: { dash: [3, 3], ...(cap ? { cap } : {}) } }) as ShownPath
+  act(() => root.render(<LineStyleFields paths={[line('a', 4, 'butt'), line('b', 8)]} onStyle={() => {}} />))
+  expect(host.querySelector('[aria-label="Ends, mixed"]')).not.toBeNull()
+  expect(host.querySelector('[aria-label="Corners"]')).not.toBeNull()
+  expect(host.textContent).toContain('Select lines of one width')
 })

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { unzlibSync, strFromU8 } from 'fflate'
 import { convert, pngPixels, withSize } from './exportSize'
-import { arcsOfCubic, buildDxf, DXF_TOLERANCE, flattenCubic, type DxfVertex, buildEps, buildPdf, type Drawable } from './vectorExport'
+import { arcsOfCubic, buildDxf, DXF_TOLERANCE, flattenCubic, type DxfVertex } from './dxf'
+import { buildEps, buildPdf, type Drawable } from './vectorExport'
 
 const drawing: Drawable = {
   width: 100,

@@ -28,6 +28,13 @@ describe('the laser cut file', () => {
     expect(Math.max(...xs)).toBe(80)
   })
 
+  it('scores a line for each dash, however short', () => {
+    const dashes: Drawable = { width: 24, height: 24, background: null, paths: [{ d: 'M2 4L22 4L22 20', fill: '#000000', stroke: 1, line: { dash: [1.5, 2] } }] }
+    expect(cutLines(dashes).score).toHaveLength(11)
+    // A point has no line to follow.
+    expect(cutLines({ ...dashes, paths: [{ d: 'M10 10L10 10', fill: '#000000', stroke: 1 }] }).score).toEqual([])
+  })
+
   it('keeps the frame when asked', () => {
     expect(edgeCount(cutLines(tiles, { frame: true }).cut)).toBe(11)
   })

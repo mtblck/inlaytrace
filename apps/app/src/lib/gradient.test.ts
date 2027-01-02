@@ -11,7 +11,8 @@ import { buildSvg, docFromTrace, inksOf, NO_INKS, recolorInk, ungroupPaths, grou
 import { checkEdits } from './sessionCheck'
 import { parseTrace, type PlainGradient } from './svg'
 import { transformShape, translate } from './transform'
-import { buildEps, buildPdf, buildDxf, shadingOf } from './vectorExport'
+import { buildDxf } from './dxf'
+import { buildEps, buildPdf, shadingOf } from './vectorExport'
 
 /** A sky shading from blue to pale, with a flat cream square in it. */
 function shaded() {

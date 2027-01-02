@@ -1,7 +1,8 @@
 /** The Gradient tool: the selected filled shapes' gradients. */
 import { useMemo, useRef, useState } from 'react'
 import { checkGradient, meanOf, type Gradient } from '../../lib/svg'
-import { ownFill, type Edits } from '../../lib/doc'
+import type { Edits } from '../../lib/doc'
+import { ownFill } from '../../lib/shapeStyle'
 import { baked, defaultGradient, lineOf } from '../../lib/gradientEdit'
 import { pathBounds } from '../../lib/transform'
 import type { Selection } from './useSelection'

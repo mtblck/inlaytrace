@@ -10,7 +10,7 @@
  * Group by object puts each object's shapes in one group; export can write
  * each object as its own SVG, cropped to it.
  */
-import { buildSvgOf, groupPaths, visiblePaths, type Doc, type InkEdits } from './doc'
+import { groupPaths, visiblePaths, type Doc, type InkEdits } from './doc'
 import { parsePath, type PathNode, type Pt, type Subpath } from './pathdata'
 import { gap, subsBounds, type Box } from './transform'
 import { backgroundsOf } from 'inlaytrace/experimental'
@@ -215,20 +215,4 @@ export function groupByObject(doc: Doc, inks: InkEdits): { doc: Doc; objects: nu
     if (!done) next = groupPaths(next, ids)
   }
   return { doc: next, objects: objects.length }
-}
-
-/** One SVG per object, cropped to it (whole pixels round it), named by its place in the paint order; and its box. */
-export function objectFiles(doc: Doc, inks: InkEdits, baseName: string) {
-  const boxes = new Map<string, Box>()
-  for (const p of visiblePaths(doc, inks)) {
-    const b = subsBounds(parsePath(p.d))
-    if (b) boxes.set(p.id, p.stroke ? grow(b, p.stroke / 2) : b)
-  }
-  return findObjects(doc, inks).map((ids, i) => {
-    const bs = ids.map((id) => boxes.get(id)!)
-    const x = Math.floor(Math.min(...bs.map((b) => b.x)))
-    const y = Math.floor(Math.min(...bs.map((b) => b.y)))
-    const box = { x, y, w: Math.ceil(Math.max(...bs.map((b) => b.x + b.w))) - x, h: Math.ceil(Math.max(...bs.map((b) => b.y + b.h))) - y }
-    return { name: `${baseName}-object-${String(i + 1).padStart(2, '0')}.svg`, svg: buildSvgOf(doc, inks, new Set(ids), box), box }
-  })
 }

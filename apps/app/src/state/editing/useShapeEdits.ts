@@ -1,8 +1,9 @@
 /** Edits to the drawing's shapes and nodes, each one undo step. The first one detaches the drawing from its trace. */
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { arrange, deletePath, docOf, flagIds, groupPaths, replacePath, stylePath, ungroupPaths, type Arrange, type Doc, type Edits } from '../../lib/doc'
+import { arrange, deletePath, docOf, flagIds, groupPaths, replacePath, ungroupPaths, type Arrange, type Doc, type Edits } from '../../lib/doc'
+import { stylePath, type StylePatch } from '../../lib/shapeStyle'
 import { breaksApart } from '../../lib/apart'
-import type { ShapeFlag, StylePatch } from '../../components/Shapes'
+import type { ShapeFlag } from '../../components/Shapes'
 import { dissolveShared, followShared, simplifyShared } from '../../lib/shared'
 import { groupByObject } from '../../lib/objects'
 import { simplifyDoc } from '../../lib/simplify'

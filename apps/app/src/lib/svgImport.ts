@@ -33,6 +33,8 @@ import { applyMatrix, arcsToCubics, boxOf, normalizeHexSafe, num, shapePath, toN
 
 export { arcsToCubics }
 import { checkGradient, meanOf, moveGradient, type Gradient, type Trace, type TracedPath } from './svg'
+import { coveredBox, lengthOf } from './dashes'
+import { lineOf, paintOf, styleOf, type Paint } from './svgPaint'
 import { ownAlong } from './alongMarkup'
 
 /**
@@ -63,8 +65,6 @@ const SILENT = new Set(['defs', 'title', 'desc', 'metadata', 'linearGradient', '
 /** What's reported when found, by element name. */
 const UNSUPPORTED: Record<string, string> = { text: 'text', image: 'image', use: '<use> reference', foreignObject: 'embedded HTML' }
 
-type Paint = { fill: string; stroke: string; strokeWidth: string; fillRule: string; display: string; visibility: string }
-
 export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImport {
   const doc = new DOMParser().parseFromString(text, 'image/svg+xml')
   const root = doc.documentElement
@@ -90,7 +90,7 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
   const paths: TracedPath[] = []
   const groups: NonNullable<Trace['groups']> = {}
   let groupCount = 0
-  const inherit: Paint = { fill: '#000000', stroke: 'none', strokeWidth: '1', fillRule: 'nonzero', display: 'inline', visibility: 'visible' }
+  const inherit: Paint = { fill: '#000000', stroke: 'none', strokeWidth: '1', cap: 'butt', join: 'miter', dash: 'none', dashOffset: '0', fillRule: 'nonzero', display: 'inline', visibility: 'visible' }
 
   /** `along`: a gradient along a line, from the Inlay group this shape is the first of, with that group's name. */
   let alongs = 0
@@ -146,6 +146,8 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
     if (!subs.length) return
     // A gradient fill, placed by the shape's own box (before its transforms) or the drawing.
     const shade = along?.gradient ? { fill: colourOf(paint.fill, ids, note) ?? meanOf(along.gradient), gradient: along.gradient } : name === 'line' ? null : gradientOf(paint.fill, ids, { box: () => boxOf(subs), mat, width, height }, note)
+    const pathLength = num(el, 'pathLength')
+    const unit = pathLength > 0 && paint.dash !== 'none' ? lengthOf(subs) / pathLength : 1
     subs = mapPoints(subs, (p) => applyMatrix(mat, p))
     const fill = shade ? shade.fill : colourOf(paint.fill, ids, note)
     const gradient = shade?.gradient
@@ -163,14 +165,16 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
     const sw = Number.parseFloat(paint.strokeWidth)
     if (stroke && sw > 0) {
       const scale = Math.sqrt(Math.abs(mat[0] * mat[3] - mat[1] * mat[2]))
-      const width = Math.round(sw * scale * 100) / 100
-      for (const sub of subs) paths.push({ d: serializePath([sub]), fill: stroke, stroke: width, ...kept })
+      const width = Math.round(sw * scale * 100) / 100 || sw * scale
+      const line = lineOf(paint, sw, unit)
+      if (line?.dash && Number.parseFloat(paint.dashOffset)) note('where the first dash starts (drawn from the line’s start)')
+      for (const sub of subs) paths.push({ d: serializePath([sub]), fill: stroke, stroke: width, ...(line ? { line } : {}), ...kept })
     }
   }
   walk(root, origin, inherit)
 
   // Shapes wholly off the artboard (a designer's spare parts, kept clipped out of sight).
-  const boxes = paths.map(boxOfPath)
+  const boxes = paths.map((p) => coveredBox(p, boxOf))
   const off = (b: Box | null) => !!b && (b.x >= width || b.y >= height || b.x + b.w <= 0 || b.y + b.h <= 0)
   const outside = boxes.filter(off).length
   const artboardWidth = width
@@ -278,14 +282,6 @@ function tidyGroups(paths: TracedPath[], all: NonNullable<Trace['groups']>): { p
   return { paths: out, groups }
 }
 
-/** The box a path covers: a stroke's half width included. */
-function boxOfPath(p: TracedPath): Box | null {
-  const b = boxOf(parsePath(p.d))
-  if (!b || !p.stroke) return b
-  const r = p.stroke / 2
-  return { x: b.x - r, y: b.y - r, w: b.w + 2 * r, h: b.h + 2 * r }
-}
-
 /** A path, and its gradient, moved by (dx, dy). */
 function moveBy(p: TracedPath, dx: number, dy: number): TracedPath {
   const d = serializePath(mapPoints(parsePath(p.d), (q) => ({ x: q.x + dx, y: q.y + dy })))
@@ -294,31 +290,6 @@ function moveBy(p: TracedPath, dx: number, dy: number): TracedPath {
 }
 
 // ---- Style -----------------------------------------------------------------------
-
-function styleOf(el: Element): Record<string, string> {
-  const out: Record<string, string> = {}
-  for (const decl of (el.getAttribute('style') ?? '').split(';')) {
-    const i = decl.indexOf(':')
-    if (i > 0) out[decl.slice(0, i).trim()] = decl.slice(i + 1).trim()
-  }
-  return out
-}
-
-function paintOf(el: Element, parent: Paint): Paint {
-  const style = styleOf(el)
-  const get = (name: string, prev: string) => {
-    const v = style[name] ?? el.getAttribute(name)
-    return v == null || v === 'inherit' ? prev : v.trim()
-  }
-  return {
-    fill: get('fill', parent.fill),
-    stroke: get('stroke', parent.stroke),
-    strokeWidth: get('stroke-width', parent.strokeWidth),
-    fillRule: get('fill-rule', parent.fillRule),
-    display: style.display ?? el.getAttribute('display') ?? 'inline',
-    visibility: get('visibility', parent.visibility),
-  }
-}
 
 const REF = /^url\(\s*['"]?#([^'")]+)['"]?\s*\)/
 

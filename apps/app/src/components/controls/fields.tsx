@@ -63,3 +63,28 @@ export function Slider(props: {
     </div>
   )
 }
+
+/** One of two or three, side by side; `value` undefined where the selection's differ. */
+export function Choice<T extends string>(props: { label: string; value: T | undefined; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <span className="field-label">
+        {props.label}
+        {props.value === undefined && <span className="text-ink-muted"> (mixed)</span>}
+      </span>
+      <div role="radiogroup" aria-label={props.value === undefined ? `${props.label}, mixed` : props.label} className={`grid ${props.options.length === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-px overflow-hidden rounded-md border border-rule bg-rule`}>
+        {props.options.map(([v, l]) => (
+          <button
+            key={v}
+            role="radio"
+            aria-checked={props.value === v}
+            onClick={() => props.onChange(v)}
+            className={`py-1.5 text-[13px] ${props.value === v ? 'bg-paper font-medium text-accent' : 'bg-paper-sunk text-ink hover:bg-paper'}`}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}

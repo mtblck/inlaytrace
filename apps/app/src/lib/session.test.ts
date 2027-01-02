@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { fromStored, toStored } from './session'
 import { checkEdits, checkSettings, checkTitle } from './sessionCheck'
 import { settingsFor } from '../engine/presets'
-import { buildSvg, flagIds, groupPaths, ownFill, reserveGroups, stylePath } from './doc'
+import { buildSvg, flagIds, groupPaths, reserveGroups } from './doc'
+import { ownFill, stylePath } from './shapeStyle'
 
 describe('the saved image', () => {
   const file = new Blob(['<svg/>'], { type: 'image/svg+xml' })

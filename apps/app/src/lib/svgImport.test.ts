@@ -78,7 +78,22 @@ describe('importing an SVG', () => {
 
   it('keeps strokes as strokes, their width scaled by the transform', () => {
     const { trace } = importSvg(svg('<g transform="scale(2)"><line x1="0" y1="0" x2="10" y2="0" stroke="#123456" stroke-width="3"/></g>'))
-    expect(trace.paths).toEqual([{ d: 'M0 0L20 0', fill: '#123456', stroke: 6 }])
+    // Flat ends and sharp corners are what SVG draws unless told otherwise.
+    expect(trace.paths).toEqual([{ d: 'M0 0L20 0', fill: '#123456', stroke: 6, line: { cap: 'butt', join: 'miter' } }])
+  })
+
+  it('keeps a stroke’s ends, corners and dashes, from the group or inline style', () => {
+    const lineOf = (attrs: string) => importSvg(svg(`<g stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="scale(3)"><path fill="none" d="M0 0L9 0" ${attrs}/></g>`)).trace.paths[0].line
+    expect(lineOf('')).toBeUndefined()
+    expect(lineOf('stroke-dasharray="6px, 1"')).toEqual({ dash: [3, 0.5] })
+    // pathLength: the file's own measure of the line, 90 for 9.
+    expect(lineOf('pathLength="90" stroke-dasharray="20 40"')).toEqual({ dash: [1, 2] })
+    // What a browser can't read, it skips; what it reads in any case, so does this.
+    expect(lineOf('stroke-linecap="Square" stroke-linejoin="constructor"')).toEqual({ cap: 'square' })
+    expect(lineOf('style="stroke-dasharray:4 2 !important"')).toEqual({ dash: [2, 1] })
+    expect(lineOf('style="stroke-linecap:butt !important"')).toEqual({ cap: 'butt' })
+    expect(lineOf('style="stroke-linecap:square;stroke-linejoin:bevel;stroke-dasharray:0 4 2"')).toEqual({ cap: 'square', join: 'bevel', dash: [0, 2, 1, 0, 2, 1] })
+    for (const bad of ['10%', '3 -1', 'none', '0']) expect(lineOf(`stroke-dasharray="${bad}"`)).toBeUndefined()
   })
 
   it('says what it can’t keep, rather than dropping it silently', () => {

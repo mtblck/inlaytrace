@@ -11,7 +11,12 @@ import { detectSymmetryAsync, edgeBlur, type Symmetry } from 'inlaytrace/experim
 import { runTraceAsync } from './run'
 import { SVGO } from './svgo'
 import type { Settings, TraceOptions } from './presets'
+import { lineArea } from '../lib/dashes'
+import type { LineStyle } from '../lib/lineStyle'
 import { measureCandidate, type Measured } from './targetSize'
+
+/** A shape for a sticker: `line` is how its stroke is drawn. */
+export type StickerPath = { d: string; fill: string; stroke?: number; line?: LineStyle }
 
 export type WorkerRequest =
   | { type: 'trace'; id: number; rgba: ArrayBuffer; width: number; height: number; options: TraceOptions }
@@ -21,7 +26,7 @@ export type WorkerRequest =
   /** One target-size candidate: traced, optimised and measured (`TracePool.fitSize` runs the search). */
   | { type: 'candidate'; id: number; rgba: ArrayBuffer; width: number; height: number; settings: Settings; scale: number }
   /** A sticker's backing (and cut line) for the shapes as drawn. */
-  | { type: 'sticker'; id: number; width: number; height: number; paths: { d: string; fill: string; stroke?: number }[]; options: StickerOptions }
+  | { type: 'sticker'; id: number; width: number; height: number; paths: StickerPath[]; options: StickerOptions }
   /** Stop the trace or symmetry search `id`, if it is still running: it answers `cancelled`. */
   | { type: 'cancel'; id: number }
 
@@ -72,7 +77,12 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       post({ type: 'started', id: req.id })
       post({ type: 'symmetry', id: req.id, found: await detectSymmetryAsync(new Uint8Array(req.rgba), req.width, req.height, { signal: controller.signal }) })
     } else if (req.type === 'sticker') {
-      const s = sticker({ width: req.width, height: req.height, paths: req.paths }, req.options)
+      // The package draws lines round and whole: one with its own corners or ends goes as the area it covers, less its gaps (a backing is under those too).
+      const paths = req.paths.map(({ line, ...p }) => {
+        const d = lineArea({ ...p, line: line && { ...line, dash: undefined } })
+        return d ? { d, fill: p.fill } : p
+      })
+      const s = sticker({ width: req.width, height: req.height, paths }, req.options)
       post({ type: 'sticker', id: req.id, backing: s.backing.d, fill: s.backing.fill, cut: s.cutLine ?? null, box: s.box })
     } else if (req.type === 'blur') {
       post({ type: 'blur', id: req.id, px: edgeBlur(new Uint8Array(req.rgba), req.width, req.height) })

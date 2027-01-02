@@ -6,13 +6,14 @@
 import { strToU8, zipSync } from 'fflate'
 import { buildCutDxf, buildCutSvg } from './cutFile'
 import { layerFiles, visiblePaths } from './doc'
-import { objectFiles } from './objects'
+import { objectFiles } from './objectFiles'
 import { MAX_PNG_PIXELS, optimizeSvg } from './save'
 import { withoutCutLine } from './sticker'
 import { swatchColors, swatchFile, type SwatchFormat } from './swatches'
 import { pngPixels, pxPerMm, withSize } from './exportSize'
 import { drawableOf as drawable, ExportError, optimizedSvg, pageOf, svgText, type Drawing, type DxfCurves, type ExportedFile } from './exportSvg'
-import { buildDxf, buildEps, buildPdf, pageOf as pageOfDrawable } from './vectorExport'
+import { buildDxf } from './dxf'
+import { buildEps, buildPdf, pageOf as pageOfDrawable } from './vectorExport'
 
 export const pdfFile = (d: Drawing): ExportedFile => ({ blob: new Blob([buildPdf(drawable(d), pageOf(d), d.name) as BlobPart], { type: 'application/pdf' }), name: `${d.name}.pdf` })
 export const epsFile = (d: Drawing): ExportedFile => ({ blob: new Blob([buildEps(drawable(d), pageOf(d), d.name)], { type: 'application/postscript' }), name: `${d.name}.eps` })

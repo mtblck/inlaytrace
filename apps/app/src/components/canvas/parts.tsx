@@ -1,4 +1,5 @@
 /** The canvas's drawn parts and the small geometry its drags share (components/Canvas.tsx). */
+import { dashPx, type LineStyle } from '../../lib/lineStyle'
 import { memo, useMemo, useSyncExternalStore, type PointerEvent as RPointerEvent } from 'react'
 import { alongParts, bandsReady, onBandsReady, roughBox, type AlongGradient } from '../../lib/alongGradient'
 import { turnRadius, turnSlice, type Axis } from '../../lib/mirror'
@@ -28,9 +29,9 @@ export function Crosshair({ at, unit }: { at: Pt; unit: number }) {
 
 // Each shape is its own memoised element: dragging a node changes one path,
 // and the thousands of others in a busy trace skip re-rendering entirely.
-export const VectorPath = memo(function VectorPath({ id, d, fill, stroke, gradient, opacity }: { id: string; d: string; fill: string; stroke?: number; gradient?: Gradient; opacity?: number }) {
+export const VectorPath = memo(function VectorPath({ id, d, fill, stroke, line, gradient, opacity }: { id: string; d: string; fill: string; stroke?: number; line?: LineStyle; gradient?: Gradient; opacity?: number }) {
   // A centerline stroke: drawn in its colour, not filled, as it will be exported.
-  if (stroke) return <path d={d} fill="none" stroke={fill} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" opacity={opacity} />
+  if (stroke) return <path d={d} fill="none" stroke={fill} strokeWidth={stroke} strokeLinecap={line?.cap ?? 'round'} strokeLinejoin={line?.join ?? 'round'} strokeDasharray={dashPx(line, stroke)?.join(' ')} opacity={opacity} />
   if (!gradient) return <path d={d} fill={fill} opacity={opacity} />
   if (gradient.type === 'along') return <AlongPath id={id} d={d} fill={fill} gradient={gradient} opacity={opacity} />
   // Not the export's ids: the exported SVG may be shown on the same page.

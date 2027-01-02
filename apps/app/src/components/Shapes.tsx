@@ -23,7 +23,6 @@ import type { SelectMode } from './Canvas'
 import { Section } from './controls/fields'
 
 export type ShapeFlag = 'hidden' | 'locked'
-export type StylePatch = { fill?: string; stroke?: number | null; opacity?: number }
 
 const LIST_BY = 'inlay:layers-by'
 /** Shapes listed at a time in one section; more on request. */

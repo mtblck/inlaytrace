@@ -15,7 +15,7 @@
  */
 import type { StickerOptions, TraceStage } from 'inlaytrace'
 import type { Settings, TraceOptions } from './presets'
-import type { WorkerRequest, WorkerResponse } from './worker'
+import type { StickerPath, WorkerRequest, WorkerResponse } from './worker'
 
 type Channel = 'trace' | 'detail' | 'optimize' | 'export' | 'symmetry' | 'blur' | 'candidate' | 'sticker'
 /**
@@ -108,8 +108,8 @@ export class TraceClient {
   }
 
   /** A sticker's backing for the shapes as drawn (inlaytrace's `sticker`). */
-  sticker(width: number, height: number, paths: { d: string; fill: string; stroke?: number }[], options: StickerOptions) {
-    const shapes = paths.map(({ d, fill, stroke }) => ({ d, fill, ...(stroke ? { stroke } : {}) }))
+  sticker(width: number, height: number, paths: StickerPath[], options: StickerOptions) {
+    const shapes = paths.map(({ d, fill, stroke, line }) => ({ d, fill, ...(stroke ? { stroke, line } : {}) }))
     return this.send('sticker', (id) => ({ type: 'sticker', id, width, height, paths: shapes, options }))
   }
 

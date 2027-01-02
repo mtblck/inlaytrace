@@ -22,7 +22,9 @@
  */
 import { parsePath, serializePath, type PathNode, type Pt, type Subpath } from './pathdata'
 import { toPt, type ExportSize } from './exportSize'
-import { dxfOf, pageOf, type Drawable } from './vectorExport'
+import { centerline } from './dashes'
+import { dxfOf } from './dxf'
+import { pageOf, type Drawable } from './vectorExport'
 import { growShape } from './offset'
 
 export const CUT_RED = '#ff0000'
@@ -125,7 +127,8 @@ function along(e: Edge, step: number): Pt[] {
  * Score lines less the stretches a cut already follows: where shapes meet
  * under a line drawn on top of them, their shared edge and the line are the
  * same move for a laser. A straight piece is trimmed to what the cut leaves;
- * a curved one goes when the cut covers most of it.
+ * a curved one goes when the cut covers most of it. A line, or a dash, that
+ * no cut comes near stays as it is, however short.
  */
 function apartFromCuts(strokes: Subpath[], cuts: Edge[]): Subpath[] {
   const cell = (x: number, y: number) => `${Math.floor(x / SCORE_NEAR)},${Math.floor(y / SCORE_NEAR)}`
@@ -145,15 +148,21 @@ function apartFromCuts(strokes: Subpath[], cuts: Edge[]): Subpath[] {
   const left: Edge[] = []
   for (const s of strokes) {
     const n = s.nodes
+    const edges: Edge[] = []
+    let clear = true
+    const kept: Edge[] = []
     for (let i = 0; i < (s.closed ? n.length : n.length - 1); i++) {
       const a = n[i]
       const b = n[(i + 1) % n.length]
       const curved = !!(a.out || b.in)
+      if (!curved && keyOf(a) === keyOf(b)) continue
       const e: Edge = { a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y }, c1: curved ? (a.out ?? a) : null, c2: curved ? (b.in ?? b) : null }
       const pts = along(e, SCORE_NEAR / 2)
       const on = pts.map(near)
+      edges.push(e)
+      if (on.includes(true)) clear = false
       if (curved) {
-        if (on.filter(Boolean).length < SCORE_COVERED * on.length) left.push(e)
+        if (on.filter(Boolean).length < SCORE_COVERED * on.length) kept.push(e)
         continue
       }
       // Keep each run of the line the cut leaves bare, if long enough to be a line.
@@ -163,10 +172,11 @@ function apartFromCuts(strokes: Subpath[], cuts: Edge[]): Subpath[] {
         while (k + 1 < pts.length && !on[k + 1]) k++
         const from = pts[Math.max(0, j - 1)]
         const to = pts[Math.min(pts.length - 1, k + 1)]
-        if (Math.hypot(to.x - from.x, to.y - from.y) >= SCORE_LEAST) left.push({ a: from, b: to, c1: null, c2: null })
+        if (Math.hypot(to.x - from.x, to.y - from.y) >= SCORE_LEAST) kept.push({ a: from, b: to, c1: null, c2: null })
         j = k
       }
     }
+    left.push(...(clear ? edges : kept))
   }
   return chain(left)
 }
@@ -188,7 +198,7 @@ export function cutLines(drawing: Drawable, o: CutOptions = {}): { cut: Subpath[
   const strokes: Subpath[] = []
   for (const p of drawing.paths) {
     if (p.stroke != null) {
-      strokes.push(...parsePath(p.d).filter((s) => s.nodes.length > 1))
+      strokes.push(...centerline(parsePath(p.d), p.line, p.stroke).filter((s) => s.nodes.length > 1))
       continue
     }
     for (const e of edgesOf(p.d)) {

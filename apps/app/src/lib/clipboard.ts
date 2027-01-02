@@ -11,7 +11,8 @@
  * copied group, so the copy of a group stays one run of paint order and a copy
  * that joins a group stays inside that group's run.
  */
-import { ancestry, newGroupId, newId, ownFill, shownFill, type Doc, type DocPath, type GroupInfo, type InkEdits } from './doc'
+import { ancestry, newGroupId, newId, shownFill, type Doc, type DocPath, type GroupInfo, type InkEdits } from './doc'
+import { ownFill } from './shapeStyle'
 import { IDENTITY, pathBounds, transformShape, union, type Affine, type Box } from './transform'
 
 /** Shapes copied, as they were, with what's known of their groups. */

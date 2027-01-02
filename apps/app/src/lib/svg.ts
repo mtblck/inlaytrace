@@ -15,6 +15,7 @@
  */
 import type { Gradient as TracedGradient } from 'inlaytrace'
 import { mapPoints, parsePath, serializePath } from './pathdata'
+import type { LineStyle } from './lineStyle'
 import { checkPoints, moveAlong, type AlongGradient } from './alongGradient'
 
 /**
@@ -33,7 +34,7 @@ export type { AlongGradient }
  * and `fill` is its average colour: the ink it belongs to, and what anything
  * that can't draw a gradient draws.
  */
-export type TracedPath = { d: string; fill: string; stroke?: number; transform?: string; gradient?: Gradient; group?: string; name?: string }
+export type TracedPath = { d: string; fill: string; stroke?: number; line?: LineStyle; transform?: string; gradient?: Gradient; group?: string; name?: string }
 /** `groups`: an opened SVG's groups and layers (svgImport.ts), by the ids its paths' `group` use; a trace has none. */
 export type Trace = { width: number; height: number; paths: TracedPath[]; groups?: Record<string, { name?: string; parent?: string; layer?: true }> }
 

@@ -8,10 +8,11 @@
 import type PaperNS from 'paper/dist/paper-core'
 import type { BooleanResult } from './boolean'
 import { newId, type Doc, type DocPath } from './doc'
+import { dashed, MAX_DASHES } from './dashes'
 import { scopeFor } from './mirror'
 import { parsePath, serializePath, type Pt, type Subpath } from './pathdata'
 import { distToSegment, flatten } from './polyline'
-import { strokeRings, type Join } from './strokeOutline'
+import { strokeRings, type Cap, type Join } from './strokeOutline'
 
 type Paper = typeof PaperNS
 type Item = InstanceType<Paper['PathItem']>
@@ -45,6 +46,18 @@ function withoutPinholes(area: Item, line: Pt[], half: number): Item {
   return area
 }
 
+/** A line whose dashes are too many to work out as shapes. */
+class TooManyDashes extends Error {}
+/** Runs the work, or says that a line has too many dashes for it. */
+const unlessTooMany = (work: () => BooleanResult): BooleanResult => {
+  try {
+    return work()
+  } catch (e) {
+    if (e instanceof TooManyDashes) return { error: `That line has more than ${MAX_DASHES.toLocaleString('en-US')} dashes. Make them longer, or the line unbroken, first.` }
+    throw e
+  }
+}
+
 function tools(paper: Paper) {
   const s = scopeFor(paper)
   const item = (d: string) => new s.CompoundPath({ pathData: d, insert: false }) as Item
@@ -56,10 +69,10 @@ function tools(paper: Paper) {
   }
   /** A filled shape's area, its holes running the other way round from its outside. */
   const fill = (d: string): Item => (item(d) as unknown as { unite: (o?: unknown, opts?: object) => Item }).unite(undefined, { insert: false })
-  const stroke = (subs: Subpath[], width: number, join: Join): Item | null => {
+  const stroke = (subs: Subpath[], width: number, join: Join, cap: Cap = 'round'): Item | null => {
     // Ring by ring: each is clean on its own before the next is added, and a closed line's pair makes one band.
     const parts = subs.flatMap((one) => {
-      const rings = strokeRings([one], width, { join })
+      const rings = strokeRings([one], width, { join, cap })
       if (!rings.length) return []
       const area = (item(serializePath(rings)) as unknown as { unite: (o?: unknown, opts?: object) => Item }).unite(undefined, { insert: false })
       const { width: w, height: h } = area.bounds
@@ -69,21 +82,30 @@ function tools(paper: Paper) {
     })
     return parts.length ? unite(parts) : null
   }
-  return { fill, unite, stroke }
+  /** A line's area as it's drawn, with its own ends, corners and dashes. */
+  const line = (p: DocPath): Item | null => {
+    const style = p.line ?? {}
+    const subs = dashed(parsePath(p.d), p.line, p.stroke!)
+    if (!subs) throw new TooManyDashes()
+    return stroke(subs, p.stroke!, style.join ?? 'round', style.cap)
+  }
+  return { fill, unite, stroke, line }
 }
 
 /** Each selected line as a filled shape of the area its stroke covers; filled shapes stay as they are. */
-export function outlineStrokes(paper: Paper, doc: Doc, ids: string[]): BooleanResult {
+export const outlineStrokes = (paper: Paper, doc: Doc, ids: string[]): BooleanResult => unlessTooMany(() => outlined(paper, doc, ids))
+
+function outlined(paper: Paper, doc: Doc, ids: string[]): BooleanResult {
   const picked = new Set(ids)
-  const { stroke } = tools(paper)
+  const { line } = tools(paper)
   let changed = 0
   const paths = doc.paths.map((p) => {
     if (!picked.has(p.id) || !p.stroke) return p
-    const area = stroke(parsePath(p.d), p.stroke, 'round')
+    const area = line(p)
     const d = area && write(area)
     if (!d) return p
     changed++
-    const { stroke: _, gradient: __, ...rest } = p
+    const { stroke: _, line: __, gradient: ___, ...rest } = p
     return { ...rest, d }
   })
   return changed ? { doc: { ...doc, paths }, selected: ids } : { error: 'Select a line first: a filled shape has no stroke to outline.' }
@@ -101,12 +123,14 @@ export type OffsetOptions = {
 }
 
 /** The selection moved out (or in) by a distance all around. */
-export function offsetShapes(paper: Paper, doc: Doc, ids: string[], o: OffsetOptions): BooleanResult {
+export const offsetShapes = (paper: Paper, doc: Doc, ids: string[], o: OffsetOptions): BooleanResult => unlessTooMany(() => offset(paper, doc, ids, o))
+
+function offset(paper: Paper, doc: Doc, ids: string[], o: OffsetOptions): BooleanResult {
   if (!o.by || !Number.isFinite(o.by)) return { error: 'Type a distance: above 0 to grow, below 0 to shrink.' }
   if (Math.abs(o.by) > MAX_OFFSET * Math.max(doc.width, doc.height)) return { error: 'That’s further than half the drawing. Try a smaller distance.' }
   const picked = new Set(ids)
   const sel = doc.paths.filter((p) => picked.has(p.id))
-  const { fill, unite, stroke } = tools(paper)
+  const { fill, unite, stroke, line } = tools(paper)
   const grown = (d: string): Item | null => {
     const shape = fill(d)
     // The edge of the area it fills, not its own line: that may be open, or cross itself inside the fill.
@@ -117,14 +141,19 @@ export function offsetShapes(paper: Paper, doc: Doc, ids: string[], o: OffsetOpt
   /** One shape's offset: a line's is its stroke, wider or narrower. */
   const area = (p: DocPath): Item | null => {
     if (!p.stroke) return grown(p.d)
+    // Round all over, its area moved out is just a wider line. Flat ends and sharp corners move out as a shape's do.
+    if (p.line) {
+      const own = line(p)
+      return own && grown(write(own))
+    }
     const width = p.stroke + 2 * o.by
     return width > 0 ? stroke(parsePath(p.d), width, 'round') : null
   }
-  const style = ({ stroke, name: _, gradient, ...p }: DocPath, d: string, id: string): DocPath => ({ ...p, ...(gradient && !stroke ? { gradient } : {}), id, d })
+  const style = ({ stroke, line: _, name: __, gradient, ...p }: DocPath, d: string, id: string): DocPath => ({ ...p, ...(gradient && !stroke ? { gradient } : {}), id, d })
 
   let made: { from: DocPath; d: string }[]
   if (o.together && sel.length > 1) {
-    const solid = (p: DocPath) => (p.stroke ? stroke(parsePath(p.d), p.stroke, 'round') : fill(p.d))
+    const solid = (p: DocPath) => (p.stroke ? line(p) : fill(p.d))
     const some = (items: (Item | null)[]) => items.filter((x) => x !== null)
     // Going out with round corners, each grown and then joined is the same outline as joined and then grown, and much
     // less work. Not with sharp ones: a corner inside another shape would run its point out through the edge.
