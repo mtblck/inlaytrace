@@ -280,6 +280,19 @@ import { url } from './args.mjs'
   await rp.keyboard.press('Escape')
   check((await penNodes()) === 2 && (await railOn()) === 1, `Esc puts the Hand down and keeps the Pen's path (${await penNodes()} nodes)`)
   for (let i = 0; i < 2; i++) await rp.keyboard.press('Backspace')
+  // The same for a shape started from the keyboard: nothing draws under the Hand, and the start is still there after Esc.
+  await rp.keyboard.press('m')
+  const sheet = rp.locator('[data-draw-target]')
+  await sheet.focus()
+  await rp.keyboard.press('ArrowLeft')
+  await rp.keyboard.press(' ')
+  const begun = await sheet.getAttribute('data-draw-start')
+  await rp.keyboard.press('h')
+  for (const k of ['Shift+ArrowRight', 'Shift+ArrowDown', ' ']) await rp.keyboard.press(k)
+  const underHand = await sheet.getAttribute('data-draw-start')
+  await rp.keyboard.press('Escape')
+  check(!!begun && underHand === begun && (await sheet.getAttribute('data-draw-start')) === begun && (await railOn()) === 1, `Esc puts the Hand down and keeps a shape started from the keyboard (${begun})`)
+  await rp.keyboard.press('Escape')
   await rp.keyboard.press('v')
   await rp.mouse.click(...mid)
   const shapesNow = () => rp.locator('path[data-path-id]').count()
@@ -293,6 +306,34 @@ import { url } from './args.mjs'
   await rp.keyboard.press(`${MOD}+Shift+a`)
   check(boxed === 1 && (await boxes()) === 0, '⇧⌘/Ctrl A deselects')
   await rp.close()
+}
+
+// ---- Hand and Zoom with a finger on a wide touch screen: no shape under it moves ----------
+{
+  const tp = await newPage({ width: 1280, height: 800 }, 'light', { hasTouch: true })
+  await tp.goto(url)
+  await trySample(tp)
+  await traced(tp)
+  await setMode(tp, 'Edit')
+  const st = await tp.locator('[data-stage]').boundingBox()
+  const at = [st.x + st.width / 2 - 100, st.y + st.height / 2]
+  await tp.touchscreen.tap(...at)
+  const view = () => tp.locator('.mat[data-zoom]').evaluate((m) => ({ zoom: m.dataset.zoom, left: m.scrollLeft }))
+  const state = async () => `${await tp.locator('[data-selection-box]').count()} ${await tp.locator(VECTOR).evaluateAll((all) => all.map((p) => p.getAttribute('d') + p.getAttribute('transform')).join())}`
+  const was = await state()
+  const fit = await view()
+  await tp.keyboard.press('z')
+  for (let i = 0; i < 3; i++) await tp.touchscreen.tap(...at)
+  const near = await view()
+  check(was.startsWith('1 ') && Number(near.zoom) > Number(fit.zoom) && (await state()) === was, `a tap with Zoom zooms in and leaves the selection alone (${fit.zoom} -> ${near.zoom})`)
+  await tp.keyboard.press('h')
+  const cdp = await tp.context().newCDPSession(tp)
+  const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) })
+  await touch('touchStart', [at])
+  for (let i = 1; i <= 6; i++) await touch('touchMove', [[at[0] - i * 10, at[1]]])
+  await touch('touchEnd', [])
+  check((await view()).left > near.left && (await state()) === was, `a finger's slide with the Hand moves the view, not the shape (${near.left} -> ${(await view()).left})`)
+  await tp.close()
 }
 
 // ---- Group by object (#195): an icon sheet comes apart into one group per icon ----------

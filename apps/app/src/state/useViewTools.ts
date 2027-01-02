@@ -1,7 +1,7 @@
 /**
  * The Hand, Zoom and Eyedropper, picked by their keys (H, Z and I, as in Illustrator). Look and Make have no other
  * tools, so one is always in hand there; in Edit shapes the Hand or Zoom stands in for the tool on the rail until
- * another is picked or Esc, and the Eyedropper takes one color, for the selection or for what's drawn next.
+ * another is picked or Esc, and the Eyedropper takes one color, for what's drawn next and for the selection.
  */
 import { useCallback, useEffect, useState } from 'react'
 import type { Tool } from '../components/canvas/types'

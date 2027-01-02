@@ -150,8 +150,9 @@ or command, so your hands don't have to relearn them. These are the main excepti
 Clean up works on pixels, not shapes, so its keys follow paint programs instead
 (B Brush, E Eraser, J Heal, W Magic wand).
 
-Some browsers keep ⌘ and a number for switching tabs: lock, hide and mask are
-then in the Layers list and the right-click menu.
+Some browsers keep ⌘ and a number for switching tabs, and on some Windows
+keyboards (German, for one) Ctrl+Alt and a number types a character instead.
+Lock, hide and mask are then in the Layers list and the right-click menu.
 
 ## How it works
 

@@ -65,7 +65,7 @@ export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row
       { keys: [`${SHIFT} E`], does: 'Eraser: rub out part of the shapes (the selected ones, if any)' },
       { keys: ['C'], does: 'Knife: drag a line through shapes to cut them in pieces' },
       { keys: ['H', 'Z'], does: `Hand: drag to move around; Zoom: click to zoom in, ${ALT} click to zoom out (Esc goes back to your tool)` },
-      { keys: ['I'], does: 'Eyedropper: pick a color from the original image, for the next shape, and the selection if there is one' },
+      { keys: ['I'], does: 'Eyedropper: pick a color from the original image, for the next shape, and the selection if there is one (finish a Pen path first)' },
       { keys: ['Double-click'], does: 'Edit a shape’s nodes (Select); add a node on the outline (Direct select)' },
     ],
   },

@@ -10,11 +10,14 @@ import { LineFields } from '../NodeFields'
 import { BuilderFields } from '../CommandFields'
 import { ColorsSection } from './ColorsSection'
 import type { Workspace } from '../../state/useWorkspace'
-import { DRAW_COLOUR } from '../../lib/colors'
+import { DRAW_COLOUR, SELECTION_COLOUR } from '../../lib/colors'
 import { shapePath } from '../../lib/draw'
 import { canMask, maskedGroups } from '../../lib/mask'
 import { textOf } from '../../lib/textShape'
 import { TextFields, TextToolFields } from '../TextFields'
+
+/** The eyedropper is armed for the draw color, from the panel or the I key (which colors the selection too). */
+const setsDrawColor = (p: { target: string } | null) => p?.target === DRAW_COLOUR || p?.target === SELECTION_COLOUR
 
 export function EditSection(w: Workspace) {
   const {
@@ -123,8 +126,8 @@ export function EditSection(w: Workspace) {
             colour: fillColour,
             onColour: setFillColour,
             inks: shownInks,
-            onPick: () => setPicking((p) => (p?.target === DRAW_COLOUR ? null : { target: DRAW_COLOUR })),
-            picking: picking?.target === DRAW_COLOUR,
+            onPick: () => setPicking((p) => (setsDrawColor(p) ? null : { target: DRAW_COLOUR })),
+            picking: setsDrawColor(picking),
             penNodes,
             onPenCommand: (kind) => setPenCommand((c) => ({ kind, seq: (c?.seq ?? 0) + 1 })),
             onAddShape: () => {

@@ -70,7 +70,6 @@ export function useWorkspace() {
   /** Bumped when a colour picker closes, so the next sweep is its own undo step. */
   const recolorSeq = useRef(0)
   const backgroundSeq = useRef(0)
-  const pickSeq = useRef(0)
   const view = useView()
   const { setMode, setZoom, viewChosen, startEditing, rulerPref, setGuides } = view
   const [tool, setTool] = useState<Tool>('select')
@@ -346,7 +345,7 @@ export function useWorkspace() {
   const traceSettings = useTraceSettings({ settings, setSettings, source, traceSource, traceText, sizeSearch, guard, detached, commit, clearSelection: () => selection.clear(), setPicking, presetPicked, setPresetPicked, ownLook, setGuessed, jobLook: useCase?.look, sharper: prep.sharper })
   const { changeSettings } = traceSettings
 
-  const eyedropper = useEyedropper({ session, doc, inks, image: traceSource ?? base ?? source, picking, setPicking, keep: viewTools.viewPicking, settingsRef, changeSettings, setFillColour, colorSelection: (hex) => selectedIds.length > 0 && shapes.styleSelection({ fill: hex }, `style-pick-${pickSeq.current++}`), editInks })
+  const eyedropper = useEyedropper({ session, doc, inks, image: traceSource ?? base ?? source, picking, setPicking, keep: viewTools.viewPicking, settingsRef, changeSettings, setFillColour, colorSelection: (hex, key) => selectedIds.length > 0 && shapes.styleSelection({ fill: hex }, key), editInks })
 
   const { theme, toggle } = useTheme()
 

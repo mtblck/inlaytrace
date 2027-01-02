@@ -44,13 +44,15 @@ type Input = {
   settingsRef: { current: Settings }
   changeSettings: (next: Settings) => void
   setFillColour: (hex: string) => void
-  /** Gives the selected shapes the color, if there are any, as one undo step of its own. */
-  colorSelection: (hex: string) => void
+  /** Gives the selected shapes the color, if there are any, as the undo step `key` names. */
+  colorSelection: (hex: string, key: string) => void
   editInks: ShapeEdits['editInks']
 }
 
 /** Picking a color, from the image or the whole screen, and giving it to what asked. */
 export function useEyedropper({ session: { commit }, doc, inks, image, picking, setPicking, keep, settingsRef, changeSettings, setFillColour, colorSelection, editInks }: Input) {
+  /** Each pick is its own undo step, the same color twice too. */
+  const picks = useRef(0)
   /** A picked colour lands on its target as one undo step. */
   const applyPicked = (target: string, hex: string) => {
     const v = normalizeHex(hex)
@@ -59,7 +61,7 @@ export function useEyedropper({ session: { commit }, doc, inks, image, picking, 
     else if (target === DRAW_COLOUR) setFillColour(v)
     else if (target === SELECTION_COLOUR) {
       setFillColour(v)
-      colorSelection(v)
+      colorSelection(v, `style-pick-${picks.current++}`)
     }
     else if (target === OWN_COLORS) {
       // The screen picker resolves later: build on the settings as they are then.
