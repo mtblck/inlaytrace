@@ -40,7 +40,7 @@ const lasso = (shapes: boolean) => (
 )
 
 /** Edit mode's tools by name: the rail's buttons and the panel's heading. */
-export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Direct select', lasso: 'Lasso', nodeLasso: 'Node lasso', wand: 'Magic wand', builder: 'Shape builder', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', addNode: 'Add node', deleteNode: 'Delete node', shape: 'Shape', text: 'Text', erase: 'Eraser', scissors: 'Scissors', knife: 'Knife' }
+export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Direct select', lasso: 'Lasso', nodeLasso: 'Node lasso', wand: 'Magic wand', builder: 'Shape builder', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', addNode: 'Add node', deleteNode: 'Delete node', pencil: 'Pencil', shape: 'Shape', text: 'Text', erase: 'Eraser', scissors: 'Scissors', knife: 'Knife' }
 
 /** A wand throwing sparks: Edit mode's picks shapes by color, Clean up's an area of the image. */
 const WAND = 'M2.5 15.5l8-8M9 6l2 2M12.5 1.5v3M15.5 4.5h-3M14.5 2.5l-1 1M15.5 8l-1-.5M8 2.5l.5 1'
@@ -96,6 +96,7 @@ export const EDIT_TOOLS = (lines: number, lineTrace = lines > 0): RailTool<Tool>
   { id: 'pen', label: TOOL_LABEL.pen, key: 'P', icon: icon('M9 2l5 9-5 5-5-5zM9 2v7M9 11.5a1 1 0 100-2 1 1 0 000 2z'), group: 'pen' },
   { id: 'addNode', label: TOOL_LABEL.addNode, key: '+', ariaKey: 'Plus', icon: icon(`${NIB}M12 4.5h5M14.5 2v5`), group: 'pen' },
   { id: 'deleteNode', label: TOOL_LABEL.deleteNode, key: '−', ariaKey: '-', icon: icon(`${NIB}M12 4.5h5`), group: 'pen' },
+  { id: 'pencil', label: TOOL_LABEL.pencil, key: 'N', icon: icon('M11.5 3l3.5 3.5-8 8-4.5 1 1-4.5zM9.5 5l3.5 3.5') },
   { id: 'shape', label: TOOL_LABEL.shape, key: 'M', icon: icon('M2 9.5h6.5V16H2zM12.5 8a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM11 10l5 6h-6z') },
   { id: 'text', label: TOOL_LABEL.text, key: 'T', icon: icon('M3.5 5.5v-2h11v2M9 3.5v11M6.5 14.5h5') },
   // Illustrator's slot for what rubs out and cuts.

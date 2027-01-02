@@ -112,6 +112,7 @@ export function Stage(w: Workspace & { source: Source }) {
     onErase,
     onKnife,
     cutFrom,
+    onPencil,
     fillAt,
     mirror,
     fillColour,
@@ -119,6 +120,7 @@ export function Stage(w: Workspace & { source: Source }) {
     shape,
     setShape,
     drawStroke,
+    pencil,
     setDrawStroke,
     penCommand,
     setPenCommand,
@@ -245,7 +247,7 @@ export function Stage(w: Workspace & { source: Source }) {
         }}
         onFill={(at) => void fillAt(at)}
         onAxis={moveAxis}
-        draw={{ shape, colour: fillColour, strokeWidth: drawStroke, onDrawn, onText, onEditNode, cutFrom, eraserWidth, onErase, onKnife, penCommand, onPenNodes: setPenNodes }}
+        draw={{ shape, colour: fillColour, strokeWidth: drawStroke, onDrawn, onText, onEditNode, cutFrom, onPencil, eraserWidth, onErase, onKnife, penCommand, onPenNodes: setPenNodes }}
         rulers={rulersOn ? { guides, onGuides: setGuides, hideGuides: !rulerPref.guides, per: rulerPref.unit === 'px' || !doc ? 1 : convert(size.width, size.unit, rulerPref.unit) / doc.width } : null}
       />
       </div>
@@ -285,6 +287,8 @@ export function Stage(w: Workspace & { source: Source }) {
           onShape={setShape}
           colour={fillColour}
           onColour={setFillColour}
+          smoothness={pencil.smoothness}
+          onSmoothness={pencil.setSmoothness}
           strokeWidth={drawStroke}
           onStrokeWidth={setDrawStroke}
           eraserWidth={eraserWidth}

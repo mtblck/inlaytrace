@@ -2,7 +2,7 @@
  * A phone's tool bar (below lg): the Edit tool's settings in a slim bar along the
  * foot of the canvas, so they are in reach while you draw, even with the panel
  * tucked away. Shape: color, and its corner radius, sides or line width; Pen: color,
- * line width, Finish and Cancel; Fill: color; Eraser: width; Magic wand: tolerance; Mirror: the mirror
+ * line width, Finish and Cancel; Pencil: color, line width, smoothness; Fill: color; Eraser: width; Magic wand: tolerance; Mirror: the mirror
  * itself. *More* opens the panel at the tool's full settings. Clean up's brush has
  * its own bar (CleanUp.tsx). On a wide screen the sidebar holds all of this.
  */
@@ -22,6 +22,8 @@ export type ToolBarProps = {
   onColour: (hex: string) => void
   strokeWidth: number
   onStrokeWidth: (n: number) => void
+  smoothness: number
+  onSmoothness: (n: number) => void
   eraserWidth: number
   onEraserWidth: (n: number) => void
   wandTolerance: number
@@ -37,7 +39,7 @@ export type ToolBarProps = {
 }
 
 /** The tools that have a bar. Knife has nothing to set, and Select works on what's selected; Direct select's bar acts on the picked nodes. */
-export const hasToolBar = (tool: Tool) => editsNodes(tool) || editsPaths(tool) || tool === 'wand' || tool === 'pen' || tool === 'shape' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
+export const hasToolBar = (tool: Tool) => editsNodes(tool) || editsPaths(tool) || tool === 'wand' || tool === 'pen' || tool === 'pencil' || tool === 'shape' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
 
 /** A small number box that keeps what you type while it has focus and applies each valid number. */
 export function Num(p: { label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; id: string }) {
@@ -47,13 +49,13 @@ export function Num(p: { label: string; value: number; min: number; max: number;
     if (!editing) setText(String(p.value))
   }, [p.value, editing])
   return (
-    <label className="flex shrink-0 items-center gap-1.5" htmlFor={p.id}>
-      <span className="text-ink-muted">{p.label}</span>
+    <label className="flex min-w-0 items-center gap-1.5" htmlFor={p.id}>
+      <span className="shrink-0 text-ink-muted">{p.label}</span>
       <input
         id={p.id}
         type="number"
         inputMode="decimal"
-        className="h-8 w-14 rounded-md border border-rule bg-paper px-1.5 font-mono text-[13px]"
+        className="h-8 w-14 min-w-9 shrink rounded-md border border-rule bg-paper px-1.5 font-mono text-[13px]"
         min={p.min}
         max={p.max}
         step={p.step}
@@ -97,6 +99,13 @@ export function ToolFields(p: Omit<ToolBarProps, 'onMore'>) {
           {p.shape.kind === 'rect' && <Num id="bar-radius" label="Corners" value={p.shape.radius} min={0} max={10000} step={1} onChange={(n) => set({ radius: n })} />}
           {p.shape.kind === 'polygon' && <Num id="bar-sides" label="Sides" value={p.shape.sides} min={MIN_SIDES} max={MAX_SIDES} step={1} onChange={(n) => set({ sides: Math.round(n) })} />}
           {p.shape.kind === 'line' && width}
+        </>
+      )}
+      {p.tool === 'pencil' && (
+        <>
+          {colour('Drawing color')}
+          {width}
+          <Num id="bar-smoothness" label="Smooth" value={p.smoothness} min={1} max={5} step={1} onChange={p.onSmoothness} />
         </>
       )}
       {p.tool === 'pen' && (

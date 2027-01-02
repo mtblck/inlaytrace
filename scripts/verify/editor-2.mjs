@@ -188,7 +188,7 @@ import { url } from './args.mjs'
   check(/<g id="CutContour">\s*<path id="cut-line"[^>]*stroke="#00aeef"/.test(cutSvg), 'a cut round the art exports in its color, on a CutContour layer')
   await setMode(rp, 'Edit')
   await openRow(rp, 'colors')
-  await rp.locator('[data-rail]').getByRole('radio', { name: 'Pen' }).click()
+  await rp.locator('[data-rail]').getByRole('radio', { name: 'Pen', exact: true }).click()
   check((await open()) === 'tool', 'picking a tool opens its row')
   await setMode(rp, 'Trace')
   check((await open()) === 'prepare', 'each mode keeps the row it had open')

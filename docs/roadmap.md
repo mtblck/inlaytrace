@@ -19,6 +19,7 @@ together; see [Editing shapes](features/editing-shapes.md) and
 | **Scale and move shapes** | A Select tool with a bounding box: drag to move (⇧ one axis), square handles to scale (⇧ in proportion, ⌥ from the center), typed X/Y/W/H, arrow nudges. | [#21](https://github.com/mtblck/inlaytrace/issues/21) |
 | **Drag to select** | A marquee for the shapes it touches (⌘ for only those wholly inside) and, with Direct select, nodes. ⇧ adds, ⌥ removes; ⇧-click toggles; several nodes drag together. | [#22](https://github.com/mtblck/inlaytrace/issues/22) |
 | **Lasso tools** | Lasso (Q) picks every shape with a node inside a freehand loop, each on its own rather than its whole group; Node lasso (⇧Q) picks nodes of one shape. They share Select's slot in the rail with Direct select: hold it to pick. | |
+| **Pencil** | N: draw freehand, with a smoothness setting; drawn along the selected path it redraws that stretch or carries a line on, as in Illustrator. | |
 | **Scissors** | C, in the Eraser's slot: a click cuts a line there, at a node or between two; two clicks on a filled shape's outline part it straight across. | |
 | **Magic wand** | Y, in the same slot: a click picks every shape in a similar color, with a tolerance, as in Illustrator. | |
 | **Smooth nodes** | Dragging one handle of a smooth node swings its partner round to stay in line. ⌥ (or ⌘ on a Mac) breaks the pair; corners stay independent. | [#23](https://github.com/mtblck/inlaytrace/issues/23) |

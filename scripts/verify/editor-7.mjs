@@ -1,4 +1,4 @@
-/** The editor part, seventh: the tools Illustrator has that came after the first set (Magic wand, Scissors). Run by verify.mjs. */
+/** The editor part, seventh: the tools Illustrator has that came after the first set (Magic wand, Scissors, Pencil). Run by verify.mjs. */
 import { check, MOD, newPage, shot, svgOpened, VECTOR } from './kit.mjs'
 import { url } from './args.mjs'
 
@@ -112,4 +112,62 @@ async function until(read, ok) {
   await page.keyboard.press('Space')
   check((await until(count, (n) => n === 2)) === 2, 'with the arrow keys and Space, the Scissors cut without a pointer')
   await page.close()
+}
+
+// ---- Pencil ----
+{
+  const page = await newPage({ width: 1440, height: 900 })
+  const { at } = await opened(page, '<path d="M150 20H190V60H150Z" fill="#d03030"/>')
+  const count = () => page.locator(VECTOR).count()
+  const last = () => page.locator(VECTOR).last().getAttribute('d')
+  /** Drag through places in the drawing. */
+  const stroke = async (...places) => {
+    for (const [i, p] of places.entries()) {
+      await page.mouse.move(...(await at(...p)), { steps: i ? 6 : 1 })
+      if (!i) await page.mouse.down()
+    }
+  }
+  await page.keyboard.press('n')
+  await stroke([10, 50], [25, 20], [45, 60], [65, 30])
+  check((await page.locator('[data-track=pencil]').count()) === 1, 'N picks the Pencil, and its line shows as it’s drawn')
+  await page.mouse.up()
+  const line = await until(last, (d) => d.includes('C') && !/Z/i.test(d))
+  check((await count()) === 2 && line.startsWith('M') && line.length < 260, `a drag draws a line of a few curves (${line.slice(0, 120)})`)
+  await stroke([65, 30], [85, 40], [110, 20])
+  await page.mouse.up()
+  const longer = await until(last, (d) => d !== line)
+  check((await count()) === 2 && longer.length > line.length, 'from the selected line’s end, it carries the line on')
+  await shot(page, 'pencil')
+  await stroke([100, 70], [130, 70], [130, 90], [100, 90])
+  const before = await page.locator('[data-closes]').count()
+  await page.mouse.move(...(await at(100, 72)), { steps: 6 })
+  check(before === 0 && (await page.locator('[data-closes]').count()) === 1, 'near its start, the line fills: letting go closes it')
+  await page.mouse.up()
+  check((await until(count, (n) => n === 3)) === 3 && /Z$/i.test(await last()), 'ended where it began, it closes into a filled shape')
+  await page.keyboard.press(`${MOD}+z`)
+  check((await until(count, (n) => n === 2)) === 2, 'and one Undo takes it back')
+  await page.locator('[data-draw-target]').focus()
+  const arrows = async (n) => {
+    for (let i = 0; i < n; i++) await page.keyboard.press(i % 2 ? 'Shift+ArrowDown' : 'Shift+ArrowRight')
+  }
+  await arrows(1)
+  await page.keyboard.press('Space')
+  await arrows(4)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Space')
+  await arrows(4)
+  await page.keyboard.press('Space')
+  check((await until(count, (n) => n === 3)) === 3, 'from the keyboard: Space starts a line, arrows draw it, Space ends it, and Esc drops one')
+  await page.close()
+
+  const phone = await newPage({ width: 390, height: 844 }, 'light', { hasTouch: true, isMobile: true })
+  await opened(phone, '<path d="M150 20H190V60H150Z" fill="#d03030"/>')
+  if ((await phone.locator('nav[data-dock]').getAttribute('data-dock')) !== 'edit') await phone.locator('[data-dock-slot=edit]').click()
+  await phone.locator('[data-dock-slot=draw]').click()
+  await phone.locator('[data-dock-list=draw]').getByRole('menuitemradio', { name: 'Pencil' }).click()
+  const bar = phone.locator('[data-tool-bar=pencil]')
+  await phone.setViewportSize({ width: 320, height: 640 })
+  check((await bar.getByLabel('Smooth').count()) === 1 && (await bar.evaluate((el) => el.scrollWidth <= el.clientWidth)), 'on a phone the Pencil’s color, width and smoothness fit its bar')
+  await shot(phone, 'phone-pencil')
+  await phone.close()
 }

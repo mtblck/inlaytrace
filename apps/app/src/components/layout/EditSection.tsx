@@ -84,6 +84,7 @@ export function EditSection(w: Workspace) {
     onDrawn,
     setShape,
     drawStroke,
+    pencil,
     setDrawStroke,
     setPenCommand,
     penNodes,
@@ -127,6 +128,7 @@ export function EditSection(w: Workspace) {
             ) : undefined
           }
           draw={{
+            pencil: { ...pencil, shareEdges, onShareEdges: setShareEdges },
             shape,
             onShape: setShape,
             strokeWidth: drawStroke,
