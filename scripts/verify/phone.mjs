@@ -201,7 +201,7 @@ import { url } from './args.mjs'
   }
   await mobile.keyboard.press('Escape')
   await dock.locator('[data-dock-slot=draw]').click()
-  check((await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio').allInnerTexts()).join() === 'Pen,Shape,Text,Fill,Gradient,Eraser,Knife', 'tapping Draw lists its tools')
+  check((await mobile.locator('[data-dock-list=draw]').getByRole('menuitemradio').allInnerTexts()).join() === 'Pen,Add node,Delete node,Shape,Text,Fill,Gradient,Eraser,Knife', 'tapping Draw lists its tools')
   {
     const size = mobile.viewportSize()
     await mobile.setViewportSize({ width: 320, height: size.height })

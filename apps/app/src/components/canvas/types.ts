@@ -10,13 +10,15 @@ import type { SnapSettings } from '../../lib/snap'
 import type { Guide } from '../../lib/rulers'
 
 export type ViewMode = 'split' | 'difference' | 'vector'
-export type Tool = 'select' | 'nodes' | 'lasso' | 'nodeLasso' | 'builder' | 'mirror' | 'fill' | 'gradient' | 'pen' | 'shape' | 'text' | 'erase' | 'knife'
+export type Tool = 'select' | 'nodes' | 'lasso' | 'nodeLasso' | 'builder' | 'mirror' | 'fill' | 'gradient' | 'pen' | 'addNode' | 'deleteNode' | 'shape' | 'text' | 'erase' | 'knife'
 /** Select and the Lasso pick whole shapes and move them in a box; the Lasso picks each shape on its own, never its whole group. */
 export const picksShapes = (t: Tool) => t === 'select' || t === 'lasso'
 /** Direct select and the Node lasso edit one shape's nodes. */
 export const editsNodes = (t: Tool) => t === 'nodes' || t === 'nodeLasso'
+/** Add node and Delete node, in the Pen's slot: a click puts a node on a path or takes one out. */
+export const editsPaths = (t: Tool) => t === 'addNode' || t === 'deleteNode'
 /** The tools that work on a sheet over the drawing (components/DrawLayer.tsx). */
-export const draws = (t: Tool): t is DrawTool => t === 'pen' || t === 'shape' || t === 'text' || t === 'erase' || t === 'knife'
+export const draws = (t: Tool): t is DrawTool => t === 'pen' || editsPaths(t) || t === 'shape' || t === 'text' || t === 'erase' || t === 'knife'
 /** The tools a drag on the canvas draws a freehand loop with, instead of a box. */
 export const lassos = (t: Tool) => t === 'lasso' || t === 'nodeLasso'
 /** How a click or marquee combines with the current selection: Shift adds (or toggles), Alt removes. */
@@ -91,7 +93,7 @@ export type Props = {
   /** Snapping for node and shape drags (#213); ⌘/Ctrl held turns it off for that drag. */
   snapping?: SnapSettings
   /** The Pen and Shape tools (#210), the Eraser and the Knife (#211): their settings and what they hand back. */
-  draw?: Omit<DrawLayerProps, 'tool' | 'width' | 'height' | 'unit' | 'toSvg'>
+  draw?: Omit<DrawLayerProps, 'tool' | 'width' | 'height' | 'unit' | 'hit' | 'selected' | 'shapes' | 'toSvg'>
   /** The Shape builder's finished drag: the shapes it crossed, first touched first, to merge or (`remove`) delete. */
   onBuild?: (ids: string[], remove: boolean) => void
   /** Whether a Shape builder drag deletes without Alt held. */

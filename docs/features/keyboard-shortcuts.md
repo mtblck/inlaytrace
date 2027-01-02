@@ -50,14 +50,16 @@ panel. The choice is kept in this browser.
 | A | Direct select: pick one shape, even inside a group, and edit its nodes and curves |
 | Q | Lasso: draw a loop, and every shape with a node inside it is selected, on its own (not its whole group) |
 | ⇧Q | Node lasso: draw a loop round nodes to pick them, without picking the whole shape |
-| ⌥ ↓ | On Select's button in the rail: list the tools that share its slot (so does holding it) |
+| ⌥ ↓ | On Select's or the Pen's button in the rail: list the tools that share its slot (so does holding it) |
 | ⇧M | Shape builder: drag across shapes to merge them into one, in the color of the first; hold ⌥ to delete what the drag crosses |
 | M | Mirror |
 | F | Fix in image: open Clean up zoomed on the selected shapes |
 | K | Fill: fill a shape, or the area between shapes, with a color |
 | G | Gradient: drag across a selected shape to set where its gradient starts and stops |
 | Tab, arrows, Enter | Fill or pick without a pointer: with Fill or the eyedropper on, Tab to the image, move the crosshair (⇧ for bigger steps), Enter fills or picks under it |
-| P | Pen: click for corners, drag for curves, click the first node to close |
+| P | Pen: click for corners, drag for curves, click the first node to close. On the selected shape: click its outline to add a node, a node to remove it (⇧ draws there instead) |
+| + | Add node: click any shape's outline to add a node there (⌥ removes instead) |
+| − | Delete node: click any shape's node to remove it (⌥ adds instead) |
 | Enter or Esc | Pen: end an open path as a line |
 | Backspace | Pen: take back the last node |
 | U | Shape: drag a rectangle, ellipse, polygon or line, or press *Add shape* in the panel for one in the middle |
@@ -65,7 +67,7 @@ panel. The choice is kept in this browser.
 | ⇧ drag, ⌥ drag | Shape: a square, circle or 45° line; from the center |
 | E | Eraser: rub out part of the shapes (the selected ones, if any) |
 | C | Knife: drag a line through shapes to cut them in pieces (⇧ for 45°) |
-| Tab, arrows, Space | Pen, Shape, Text, Eraser and Knife without a pointer: Tab to the image, move the crosshair (⇧ for bigger steps), Space puts text or a node down (on the first node, it closes the path), or starts and then ends a shape, a stroke or a cut; Esc cancels |
+| Tab, arrows, Space | Pen, Add node, Delete node, Shape, Text, Eraser and Knife without a pointer: Tab to the image, move the crosshair (⇧ for bigger steps), Space puts text or a node down (on the first node, it closes the path), adds or removes a node on a path, or starts and then ends a shape, a stroke or a cut; Esc cancels |
 | Double-click a shape | Edit its nodes (from Select) |
 | Double-click the outline | Add a node there (Direct select) |
 | [ / ] | Direct select: step to the previous or next node (⇧ adds it to the selection) |

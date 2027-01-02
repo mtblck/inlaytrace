@@ -7,7 +7,7 @@ order: 4
 **Edit shapes**, at the top left of the canvas in Look and Make (on a phone,
 *Edit* in the dock). Its tools are in the tool rail on the left, with their names (*Icons only* at its foot narrows it;
 in the dock, on a phone: see [On a phone](on-a-phone.md)): *Select* (V) for whole
-shapes and groups, *Direct select* (A) for one shape, even inside a group, and its nodes and curves, *Lasso* (Q) and *Node lasso* (⇧Q), *Mirror* (M), *Fill* (K), *Pen* (P), *Shape* (U), *Eraser* (E) and *Knife* (C). *Undo* and *Redo* are at the canvas's top left, *Done editing* at its top right. The panel (beside the canvas; below it on a phone)
+shapes and groups, *Direct select* (A) for one shape, even inside a group, and its nodes and curves, *Lasso* (Q) and *Node lasso* (⇧Q), *Mirror* (M), *Fill* (K), *Pen* (P) with *Add node* (+) and *Delete node* (−), *Shape* (U), *Eraser* (E) and *Knife* (C). *Undo* and *Redo* are at the canvas's top left, *Done editing* at its top right. The panel (beside the canvas; below it on a phone)
 shows the chosen tool's settings, then the layers and colors. Selecting a shape from the canvas starts Edit shapes; *Done editing*
 goes back to the step you came from, deselects and puts the tool back to Select.
 
@@ -366,6 +366,32 @@ export draws it.
 On a phone or tablet, where there's no Enter key, the panel has *Finish line*
 and *Cancel* while the Pen has nodes down.
 
+## Add and remove nodes on a path: Pen (P), Add node (+), Delete node (−)
+
+These work as Illustrator's Pen, Add Anchor Point and Delete Anchor Point tools
+do. The last two share the Pen's slot in the tool rail: hold it, right-click it
+or press ⌥ ↓ on it for the list. On a phone they're in *Draw*.
+
+- **The Pen on the selected shape.** Its nodes show. Over its outline the Pen
+  shows a plus, and a click adds a node there; over a node it shows a minus, and a
+  click removes it. Anywhere else it draws, and while a path is under way it only
+  draws. Hold ⇧ to start a new path right on the selected shape. The open ends
+  of a line aren't removed: a click there starts a new path from that end.
+- **Add node** adds a node to the outline you click, and **Delete node** removes the
+  node you click, on any shape, selected or not (the shape becomes the selection),
+  where its outline shows: one covered by another shape is left alone.
+  Hold ⌥ to swap one for the other.
+
+An added node splits the curve exactly, so nothing moves until you drag it with
+*Direct select*. A removed one leaves the curve re-fitted across the gap; between
+straight sides the gap closes straight, so a square without a corner is a
+triangle. On an edge shared with a neighbor both happen in the two shapes, and a
+node where shapes meet stays (see *Delete* below). Untick *Move shared edges with
+neighbors* in the panel to change one side only. Each click is one undo step.
+
+Without a pointer, Tab to the image, move the crosshair with the arrow keys and
+press Space on the outline or the node.
+
 ## Text (T): set words
 
 Click where the text should start (or press *Add text* in the panel for some in
@@ -546,7 +572,8 @@ hundreds of handles don't bury its nodes.
   node is a corner from then on. A corner's handles always move
   independently.
 - **Double-click the outline** to add a node there. The curve is split
-  exactly, so the shape doesn't move, and the new node is selected.
+  exactly, so the shape doesn't move, and the new node is selected. On a shared
+  edge the neighbor gets the same node. *Add node* (+) does it with one click.
 - **Smooth** gives the selected nodes two handles in line (pointing from the
   previous node towards the next), so the curve passes through without a kink.
 - **Sharpen** drops their handles, making sharp points.
@@ -597,9 +624,11 @@ Delete or Backspace (or the button in the panel) removes what's selected:
   outline (like Illustrator's Delete Anchor Point). The curve between the
   nodes either side is re-fitted to run where the old curves ran: those nodes
   keep their handles' directions, so a smooth one stays smooth and a corner
-  stays a corner, and only the handles' lengths change. A run of selected
+  stays a corner, and only the handles' lengths change. Between straight sides
+  the gap closes straight. A run of selected
   nodes is replaced by one curve. An open line's end node just goes. A subpath
-  left with one node disappears, and a shape left with none is deleted.
+  left with one node, or with two and a straight line between them, disappears (it
+  would have no area), and a shape left with none is deleted.
 - On an edge shared with a neighbor, the neighbor loses the same node and gets
   the same curve, so they still meet. A node where the neighbor changes (three
   shapes meet there, or the shared edge ends) stays, with a note in the panel:

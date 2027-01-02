@@ -195,6 +195,62 @@ describe('undo steps', () => {
     expect(steps).toBe(0)
   })
 
+  const nodes = (id: string) => (edits.doc ?? three).paths.find((p) => p.id === id)!.d.match(/[MLC]/g)!.length
+
+  it('the Pen adds a node on the selected shape’s outline and removes one it clicks, and draws anywhere else', () => {
+    show(three, 'pen')
+    expect(shapes.onEditNode({ x: 5, y: 0 }, 1, 'either', selection.onCanvas)).toBe(false)
+    act(() => selection.selectIds(['a']))
+    act(() => void shapes.onEditNode({ x: 5, y: 0.5 }, 1, 'either', selection.onCanvas))
+    expect(edits.doc!.paths[0].d).toBe('M0 0L5 0L10 0L10 10L0 10Z')
+    act(() => void shapes.onEditNode({ x: 10, y: 0 }, 1, 'either', selection.onCanvas))
+    expect(nodes('a')).toBe(4)
+    expect(steps).toBe(2)
+    // Another shape's outline, or the middle of this one, is for drawing.
+    expect(shapes.onEditNode({ x: 25, y: 0 }, 1, 'either', selection.onCanvas)).toBe(false)
+    expect(shapes.onEditNode({ x: 4, y: 6 }, 1, 'either', selection.onCanvas)).toBe(false)
+  })
+
+  it('Add node and Delete node work on any shape’s outline and pick it', () => {
+    show(three, 'addNode')
+    act(() => void shapes.onEditNode({ x: 25, y: 0 }, 1, 'add', selection.onCanvas))
+    expect([selection.selectedIds, nodes('b')]).toEqual([['b'], 5])
+    // On a node already there, nothing; nor does it pick another shape.
+    act(() => void expect(shapes.onEditNode({ x: 20, y: 0 }, 1, 'add', selection.onCanvas)).toBe(false))
+    act(() => void shapes.onEditNode({ x: 40, y: 10 }, 1, 'remove', selection.onCanvas))
+    expect([selection.selectedIds, nodes('c')]).toEqual([['c'], 3])
+    // Inside a shape: it's picked, and its nodes show.
+    act(() => void shapes.onEditNode({ x: 5, y: 5 }, 1, 'remove', selection.onCanvas))
+    expect([selection.selectedIds, steps]).toEqual([['a'], 2])
+  })
+
+  it('leaves an outline under another shape alone, and says what each click did', () => {
+    const big = { ...square('big', 0), d: 'M0 0L50 0L50 20L0 20Z' }
+    show(drawing(square('a', 20), big), 'deleteNode')
+    act(() => void shapes.onEditNode({ x: 30, y: 10 }, 1, 'remove', selection.onCanvas))
+    expect([selection.selectedIds, steps, selection.nodeNote]).toEqual([['big'], 0, 'Shape selected: its nodes show.'])
+    act(() => void shapes.onEditNode({ x: 50, y: 20 }, 1, 'remove', selection.onCanvas))
+    expect([edits.doc!.paths[1].d, selection.nodeNote]).toEqual(['M0 0L50 0L0 20Z', 'Node removed.'])
+    // A triangle less a corner has no area: the shape goes.
+    act(() => void shapes.onEditNode({ x: 50, y: 0 }, 1, 'remove', selection.onCanvas))
+    expect(edits.doc!.paths.map((p) => p.id)).toEqual(['a'])
+    // Another tool starts with nothing said.
+    show(drawing(square('a', 20), big), 'addNode')
+    expect(selection.nodeNote).toBeNull()
+  })
+
+  it('a node added on a shared edge goes into both shapes, and one where shapes meet stays, saying why', () => {
+    show(drawing(square('a', 0), square('b', 10)), 'addNode')
+    act(() => selection.selectIds(['a']))
+    act(() => void shapes.onEditNode({ x: 10, y: 5 }, 1, 'add', selection.onCanvas))
+    expect(edits.doc!.paths.map((p) => p.d)).toEqual(['M0 0L10 0L10 5L10 10L0 10Z', 'M10 0L20 0L20 10L10 10L10 5Z'])
+    act(() => void shapes.onEditNode({ x: 10, y: 0 }, 1, 'remove', selection.onCanvas))
+    expect([nodes('a'), steps]).toEqual([5, 1])
+    expect(selection.nodeNote).toMatch(/where shapes meet/)
+    act(() => void shapes.onEditNode({ x: 10, y: 5 }, 1, 'remove', selection.onCanvas))
+    expect([nodes('a'), nodes('b'), selection.nodeNote]).toEqual([4, 4, 'Node removed.'])
+  })
+
   it('undoing the first edit goes back to the trace', () => {
     show()
     act(() => selection.select('a'))

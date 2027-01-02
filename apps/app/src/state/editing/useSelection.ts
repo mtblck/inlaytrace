@@ -29,8 +29,9 @@ export function useSelection({ doc, shown, edits, tool, onEdit }: Input) {
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   /** Nodes selected in the shape Direct select is editing (the first selected shape). */
   const [selectedNodes, setSelectedNodes] = useState<NodeRef[]>([])
-  /** Why Delete kept some nodes (where shapes meet); cleared when you pick nodes again. */
+  /** Why Delete kept some nodes (where shapes meet), or what a node tool did; cleared when you pick nodes again or change tool. */
   const [nodeNote, setNodeNote] = useState<string | null>(null)
+  useEffect(() => setNodeNote(null), [tool])
   // Hidden shapes aren't drawn and locked ones can't be picked (#209); both still export.
   const hiddenSet = useMemo(() => hiddenWith(doc, edits.hidden ?? []), [doc, edits.hidden])
   const lockedSet = useMemo(() => new Set(edits.locked ?? []), [edits.locked])

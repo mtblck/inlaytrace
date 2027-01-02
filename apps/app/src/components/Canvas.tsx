@@ -4,12 +4,11 @@ import { CUT_COLOR } from '../lib/doc'
 import { parsePath, type Pt, type Subpath } from '../lib/pathdata'
 import { boxOfShapes, moveClip, withCopies } from '../lib/mask'
 import { transformShape, type Affine } from '../lib/transform'
-import { DrawLayer } from './DrawLayer'
 import { effective } from '../lib/zoom'
 import { useZoomGestures } from './canvas/useZoomGestures'
 import { AxisOverlay, HIT_PX, HitPath, OutlinePath, SelectedOutline, ThinMarks, VectorPath } from './canvas/parts'
 import { RULER_PX } from '../lib/rulers'
-import { draws, editsNodes, lassos, picksShapes, type Props, type ShownPath } from './canvas/types'
+import { draws, editsNodes, editsPaths, lassos, picksShapes, type Props, type ShownPath } from './canvas/types'
 import { AimLayer } from './canvas/AimLayer'
 import { GradientLayer } from './canvas/GradientLayer'
 import { NodeLayer, NODE_PX } from './canvas/NodeLayer'
@@ -22,7 +21,9 @@ export type { Overlays, SelectMode, ShownPath, Tool, ViewMode } from './canvas/t
 // The Shape builder's layer, loaded when the tool is first picked.
 // Rulers are off until asked for (Shift+R), so they load then.
 const Rulers = onDemand(() => import('./Rulers').then((m) => m.Rulers))
-const BuilderLayer = onDemand(() => import('./canvas/BuilderLayer').then((m) => m.BuilderLayer))
+// The Pen, Shape, Text, Eraser and Knife's sheet, too.
+const DrawLayer = onDemand(() => import('./DrawLayer').then((m) => m.DrawLayer), { inSvg: true })
+const BuilderLayer = onDemand(() => import('./canvas/BuilderLayer').then((m) => m.BuilderLayer), { inSvg: true })
 
 /** A fingertip's reach around a node or handle: about 40 px across, near the 44 px touch-target guideline. */
 const TOUCH_HIT_PX = 20
@@ -110,7 +111,8 @@ export function Canvas(props: Props) {
   const touchDrags = useRef<(at: EventTarget | null) => boolean>(() => false)
   touchDrags.current = (at) => {
     if (!(at instanceof Element)) return false
-    if ((draws(tool) || tool === 'builder') && props.draw && !props.picking) return true
+    // Add node and Delete node only tap, so a slide still pans.
+    if (((draws(tool) && !editsPaths(tool)) || tool === 'builder') && props.draw && !props.picking) return true
     if (props.picking || tool === 'fill') return false
     if (tool === 'gradient' || lassos(tool)) return true
     if (at.closest('[role="slider"], [data-overlay="axis"]')) return true
@@ -328,7 +330,7 @@ export function Canvas(props: Props) {
               {aiming && <AimLayer picking={!!props.picking} width={width} height={height} unit={unit} toSvg={toSvg} onPick={props.onPick} onFill={props.onFill} />}
               {tool === 'builder' && !props.picking && props.onBuild && <BuilderLayer width={width} height={height} paths={paths} toSvg={toSvg} onBuild={props.onBuild} removes={props.buildRemoves} />}
               {draws(tool) && !props.picking && props.draw && (
-                <DrawLayer tool={tool} width={width} height={height} unit={unit} toSvg={toSvg} {...props.draw} />
+                <DrawLayer tool={tool} width={width} height={height} unit={unit} hit={hit} selected={selectedPaths} shapes={pressable} toSvg={toSvg} {...props.draw} />
               )}
             </svg>
 

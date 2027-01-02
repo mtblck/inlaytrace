@@ -73,6 +73,17 @@ describe('keyboard shortcuts', () => {
     expect(vi.mocked(w.chooseTool).mock.calls).toEqual([['nodes'], ['lasso'], ['nodeLasso']])
   })
 
+  it('picks Add node with + (or =) and Delete node with −, but leaves ⌘ + and ⌘ − to the zoom', () => {
+    const w = workspace()
+    mount(w)
+    press('+', { shiftKey: true })
+    press('=')
+    press('-')
+    press('=', { metaKey: true })
+    press('-', { ctrlKey: true })
+    expect(vi.mocked(w.chooseTool).mock.calls).toEqual([['addNode'], ['addNode'], ['deleteNode']])
+  })
+
   it('duplicates with ⌘/Ctrl D and flips with Shift H and V, only with shapes selected in Edit mode', () => {
     const keys = () => {
       press('d', { metaKey: true })

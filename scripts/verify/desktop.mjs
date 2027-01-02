@@ -104,7 +104,7 @@ import { shots, url } from './args.mjs'
   check((await page.locator('[data-stage]').getByRole('group', { name: 'History' }).getByRole('button', { name: 'Undo' }).count()) === 1 && (await page.locator('[data-edit-done]').isVisible()), 'Undo, Redo and Done editing float over the canvas')
   {
     // Select's slot holds Direct select and the lassos: a held press opens them, and letting go over one picks it.
-    const slot = rail.locator('[data-tool-group]')
+    const slot = rail.locator('[data-tool-group~="select"]')
     const b = await slot.boundingBox()
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
     await page.mouse.down()
