@@ -130,13 +130,18 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks, editing
     [docRef, editDoc, setSelectedIds, setSelectedNodes, stopPreview, unpicked],
   )
 
-  /** ⌥-drag: a copy where the drag ended; the shapes stay where they were. */
-  const dropCopy = useCallback(
-    async (by: Affine) => {
-      const why = await doCommand({ kind: 'duplicate', by })
+  /** Do `c` from a key or a drag, which have no place of their own to say why it couldn't be done. */
+  const tryCommand = useCallback(
+    async (c: Command) => {
+      const why = await doCommand(c)
       if (why) onError(why)
     },
     [doCommand, onError],
+  )
+  /** ⌥-drag: a copy where the drag ended; the shapes stay where they were. */
+  const dropCopy = useCallback(
+    (by: Affine) => tryCommand({ kind: 'duplicate', by }),
+    [tryCommand],
   )
 
   /** The Shape builder's drag: merge the shapes it crossed, in the color of the first, or (Alt) delete them. */
@@ -174,6 +179,7 @@ export function useCommands({ doc, selection, editDoc, shareEdges, inks, editing
     previewPaths,
     previewCommand,
     doCommand,
+    tryCommand,
     dropCopy,
     buildShapes,
     buildError,

@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { editsNodes, picksShapes, type Tool } from './canvas/types'
 import type { Arrange, DocPath } from '../lib/doc'
 import type { Command } from '../lib/commands'
 import { CombineFields, previewOn, SimplifyFields, TidyFields } from './CommandFields'
 import { OffsetFields } from './OffsetFields'
 import { BoxFields, RotateFields } from './TransformFields'
+import { NodeActions } from './NodeFields'
 import { AlignFields, SnapFields } from './AlignFields'
 import type { BooleanOp } from '../lib/boolean'
 import { MAX_ORDER, MIN_ORDER, sameAxis, type Axis, type MirrorAxis, type TurnAxis } from '../lib/mirror'
@@ -47,6 +48,8 @@ type Props = {
   /** The Gradient tool's fields (components/Gradient.tsx), and the Shape builder's (components/CommandFields.tsx). */
   gradientFields?: ReactNode
   builderFields?: ReactNode
+  /** Cut and Join ends (components/NodeFields.tsx), when Direct select is on a line. */
+  lineFields?: ReactNode
   draw?: DrawProps
   cut?: CutProps
   /** The rail's tool (components/Workspace.tsx); the panel shows its properties. */
@@ -182,6 +185,7 @@ export function EditPanel(p: Props) {
                 one on its own). Drag around nodes to select several; double-click the outline to add one. Deleting a node re-fits the curve across it. {p.selection.nodes} nodes{p.selection.selectedNodes > 1 ? `, ${p.selection.selectedNodes} selected` : ''}.
               </p>
               {p.selection.selectedNodes > 0 && <NodeActions count={p.selection.selectedNodes} onOp={p.onNodeOp} />}
+              {p.lineFields}
               {p.onShareEdges && (
                 <label className="flex items-center gap-1.5 text-[12.5px] text-ink-muted" title="Shapes traced side by side share their edge: move it in both, so no gap opens">
                   <input type="checkbox" className="accent-[var(--c-accent)]" checked={!!p.shareEdges} onChange={(e) => p.onShareEdges!(e.target.checked)} data-share-edges="" />
@@ -361,42 +365,6 @@ function DrawFields(p: DrawProps & { tool: 'pen' | 'shape' }) {
           ))}
         </div>
       )}
-    </div>
-  )
-}
-
-/** Smooth, Sharpen and Round for the selected nodes. */
-function NodeActions({ count, onOp }: { count: number; onOp: (op: 'smooth' | 'sharpen' | 'round', radius?: number) => void }) {
-  const [draft, setDraft] = useState('4')
-  const radius = Number(draft) > 0 ? Number(draft) : 0
-  const what = count === 1 ? 'the node' : `the ${count} nodes`
-  return (
-    <div className="space-y-1.5">
-      <div className="grid grid-cols-2 gap-1.5">
-        <button className="btn" onClick={() => onOp('smooth')} title={`Give ${what} two handles in line, so the curve passes through smoothly`}>
-          Smooth
-        </button>
-        <button className="btn" onClick={() => onOp('sharpen')} title={`Drop the handles of ${what}, making a sharp point`}>
-          Sharpen
-        </button>
-      </div>
-      <div className="flex items-center gap-1.5">
-        <button className="btn flex-1" onClick={() => onOp('round', radius)} disabled={!radius} title={`Replace ${what} with a rounded corner (smooth nodes and open ends are left alone)`}>
-          Round corner
-        </button>
-        <label className="flex items-center gap-1 text-[12.5px] text-ink-muted">
-          <input
-            type="number"
-            min={0.5}
-            step={0.5}
-            aria-label="Corner radius"
-            className="w-16 rounded-md border border-rule bg-paper px-1.5 py-1 font-mono text-[12.5px]"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          px
-        </label>
-      </div>
     </div>
   )
 }

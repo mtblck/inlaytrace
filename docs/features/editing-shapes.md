@@ -181,7 +181,7 @@ be combined. One undo step each, and they detach the drawing from the trace.
 
 Point at a Combine button before pressing it and the canvas shows what it
 would do; move away and the drawing is back as it was. Break apart, Tidy, Simplify,
-Offset path and Outline stroke show theirs the same way, and so does each command in the right-click menu.
+Offset path, Outline stroke and Join ends show theirs the same way, and so does each command in the right-click menu.
 
 ## Tidy: a clean circle, rectangle or star
 
@@ -218,10 +218,28 @@ a small one closes. A line's offset is its stroke, that much wider on
 each side, as a filled shape with round ends and corners. Very
 detailed shapes show no preview: press *Offset* to see it.
 
+## Cut, join and close lines
+
+A line (a shape drawn as a stroke: *Outline only*, a Pen line left open, or a
+trace of lines) can be opened and joined at its nodes. A filled shape is filled
+as if closed either way, so cut those with the Knife.
+
+- **Cut line**: with Direct select, pick one or more nodes and press *Cut line*.
+  Each piece becomes a line of its own. A closed line cut at one node stays one
+  line, open there; drag either end away.
+- **Join ends** (⌘J): with Select, one open line closes (the button says *Close
+  line*), and several become one line, joined where their ends are nearest, in
+  the front one's color and width. With Direct select, pick the two ends of a
+  line, or of two lines in one shape, to join just those, or one node to close
+  the line it's on.
+
+Ends that touch become one node; others are joined with a straight line. Each
+is one undo step.
+
 ## The right-click menu
 
 Right-click a shape (or press the Menu key or ⇧F10 with shapes selected) for
-the selection's commands: Combine, Break apart, Tidy, Outline stroke (on a line), Duplicate, Flip
+the selection's commands: Combine, Break apart, Tidy, Outline stroke and Join ends (on lines), Duplicate, Flip
 horizontal, Flip vertical, Group, Bring to front, Send to back, Edit nodes and
 Delete. A shape that isn't selected is selected
 first. Pointing at a command, or moving to it with the arrow keys, shows its
@@ -255,6 +273,8 @@ With shapes selected (Select tool), *Fill and stroke* sets their own style:
   stroke, with round ends and corners. A cutting machine cuts along a line but
   around a shape, so do this to lines meant to be as thick as they look. Filled,
   they can be combined, offset and given a gradient like any other shape.
+- **Close line** or **Join ends**, on open lines: see *Cut, join and close lines*
+  above.
 - **Opacity** makes them see-through, in the SVG and PNG too. PDF, EPS and
   DXF draw them solid.
 

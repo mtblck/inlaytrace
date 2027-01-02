@@ -255,6 +255,7 @@ export function Stage(w: Workspace & { source: Source }) {
           onGroup={groupSelection}
           onUngroup={ungroupSelection}
           onEditNodes={enterNodes}
+          nodes={editsNodes(tool) ? selectedNodes : undefined}
           onDeleteNodes={editsNodes(tool) && editing && selectedNodes.length ? deleteSelection : undefined}
         />
       )}

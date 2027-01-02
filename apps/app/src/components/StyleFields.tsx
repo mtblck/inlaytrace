@@ -2,10 +2,12 @@
  * Fill and stroke (#209): the selection's own fill, outline and opacity. A fill
  * of its own takes a shape out of its ink, into one of that colour.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Command } from '../lib/commands'
 import type { ShownPath } from '../lib/doc'
 import { rescueFocus } from '../lib/focus'
+import { combo, MOD } from '../lib/keys'
+import { joinOffer } from '../lib/pathEnds'
 import { previewOn } from './CommandFields'
 import { Section, Slider } from './controls/fields'
 import type { StylePatch } from './Shapes'
@@ -26,15 +28,23 @@ export function StyleFields(p: { paths: ShownPath[]; defaultStroke: number; onSt
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const outlineOnly = useRef<HTMLInputElement | null>(null)
-  const outline = async () => {
+  const run = async (c: Command) => {
     if (busy) return
     p.onPreview?.(null)
     setBusy(true)
-    setError(await p.onCommand({ kind: 'outline' }))
+    setError(await p.onCommand(c))
     setBusy(false)
+    // Several lines made one are a new selection, whose fields replace these: the keyboard goes on in them.
+    requestAnimationFrame(() => rescueFocus(document.querySelector<HTMLElement>('[data-outline-only]')))
   }
   // Done, there is no line left and the button goes: keep the keyboard's place in the panel.
   const hasLine = p.paths.some((s) => s.stroke)
+  const open = useMemo(() => joinOffer(p.paths), [p.paths])
+  const hadOpen = useRef(open)
+  useEffect(() => {
+    if (hadOpen.current && !open) rescueFocus(outlineOnly.current)
+    hadOpen.current = open
+  }, [open])
   const hadLine = useRef(hasLine)
   useEffect(() => {
     if (hadLine.current && !hasLine) rescueFocus(outlineOnly.current)
@@ -54,6 +64,7 @@ export function StyleFields(p: { paths: ShownPath[]; defaultStroke: number; onSt
           <input
             type="checkbox"
             checked={stroke !== undefined && stroke > 0}
+            data-outline-only=""
             ref={(el) => {
               outlineOnly.current = el
               if (el) el.indeterminate = stroke === undefined
@@ -67,8 +78,13 @@ export function StyleFields(p: { paths: ShownPath[]; defaultStroke: number; onSt
         </label>
         {!!stroke && <StrokeWidth width={stroke} onWidth={(v) => p.onStyle({ stroke: v }, key('stroke'))} />}
         {hasLine && (
-          <button className="btn w-full" aria-disabled={busy || undefined} onClick={() => void outline()} title="Turn the line into a filled shape as wide as its stroke, which a cutting machine cuts around instead of along" data-outline-stroke="" {...previewOn(p.onPreview, { kind: 'outline' })}>
+          <button className="btn w-full" aria-disabled={busy || undefined} onClick={() => void run({ kind: 'outline' })} title="Turn the line into a filled shape as wide as its stroke, which a cutting machine cuts around instead of along" data-outline-stroke="" {...previewOn(p.onPreview, { kind: 'outline' })}>
             Outline stroke
+          </button>
+        )}
+        {open && (
+          <button className="btn w-full" aria-disabled={busy || undefined} onClick={() => void run({ kind: 'join' })} title={`${open === 'join' ? 'Make one line of them, joined where their ends are nearest' : 'Join the line’s two ends'} (${combo(MOD, 'J')})`} data-join-lines="" {...previewOn(p.onPreview, { kind: 'join' })}>
+            {open === 'join' ? 'Join ends' : 'Close line'}
           </button>
         )}
         {error && (
