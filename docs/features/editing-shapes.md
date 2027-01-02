@@ -196,8 +196,12 @@ cut: *Release mask* brings back the whole shapes, and the mask as a shape.
   **Direct select** (A) picks a shape that shows, and **Layers** has the mask as
   *Clip mask*. Direct select then moves the mask's own nodes.
 - The top of the selection can be a group, such as the separate letters of a
-  word: all of its shapes crop together. Masks can go inside masks.
-- Ungroup, or deleting everything it crops, ends a mask too.
+  word: all of its shapes crop together. A masked group can be cropped again by
+  another shape, but can't be the mask itself until its own is released.
+- Lock the mask in Layers and Select moves the artwork under it. It has no eye,
+  since it isn't drawn: it's hidden when everything it crops is.
+- Ungroup, or deleting everything it crops, ends a mask too. Rub out a whole mask
+  with the Eraser and what it cropped goes with it.
 - **Downloads have the cropped shapes, not the mask**, since many cutting
   machines skip SVG clip paths and would cut the whole shape. A cropped line
   becomes an area, except in DXF and laser cut files, which keep it a line.

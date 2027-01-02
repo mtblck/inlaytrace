@@ -57,6 +57,7 @@ export function CombineFields(p: { shapes: number; maskable?: boolean; masked?: 
         ))}
       </div>
       {(p.maskable || p.masked) && p.onCommand && (
+        // aria-disabled, not disabled: focus would move from the one pressed to the other, and show its result instead.
         <div className="grid grid-cols-2 gap-1" role="group" aria-label="Clip mask">
           {(
             [
@@ -64,7 +65,7 @@ export function CombineFields(p: { shapes: number; maskable?: boolean; masked?: 
               ['unmask', 'Release mask', 'Show the shapes whole again, with the mask back as a shape', p.masked],
             ] as const
           ).map(([kind, label, hint, on]) => (
-            <button key={kind} className="btn h-7 px-1 text-[12px]" disabled={!on} aria-disabled={busy || undefined} onClick={() => void run(() => p.onCommand?.({ kind }))} title={hint} {...previewOn(p.onPreview, { kind })}>
+            <button key={kind} className="btn h-7 px-1 text-[12px]" aria-disabled={busy || !on || undefined} onClick={() => on && void run(() => p.onCommand?.({ kind }))} title={hint} {...previewOn(on ? p.onPreview : undefined, { kind })}>
               {label}
             </button>
           ))}

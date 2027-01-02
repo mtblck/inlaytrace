@@ -28,13 +28,13 @@
 import { mapPoints, parsePath, serializePath } from './pathdata'
 import { cleanName, multiply, parseTransform, type Matrix } from './doc'
 import { nameOfSvgId } from './svgIds'
-import { clipArea, cropsNothing, referred } from './svgClip'
+import { clipReader, cropsNothing, referred, shownBoxes } from './svgClip'
 import { tidyGroups } from './svgGroups'
 import { areasOf } from './apart'
 import { applyMatrix, arcsToCubics, boxOf, normalizeHexSafe, num, shapePath, toNonzero, toSubpaths } from './svgShapes'
 export { arcsToCubics }
 import { checkGradient, meanOf, moveGradient, type Gradient, type Trace, type TracedPath } from './svg'
-import { coveredBox, lengthOf } from './dashes'
+import { lengthOf } from './dashes'
 import { lineOf, paintOf, styleOf, type Paint } from './svgPaint'
 import { ownAlong } from './alongMarkup'
 
@@ -96,13 +96,15 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
   /** `along`: a gradient along a line, from the Inlay group this shape is the first of, with that group's name. */
   let alongs = 0
   type Along = { gradient?: Gradient; name?: string }
+  const areaFor = clipReader(ids)
   /** An element with a clip path goes in a group, its own if it's a <g>, with the clip as the group's mask (mask.ts). */
   const walk = (el: Element, m: Matrix, parent: Paint, group?: string, along?: Along): void => {
     // (Not Inlay's own gradient along a line, whose shape is read back whole.)
     const clip = SILENT.has(el.localName) || ownAlong(el) ? null : referred(el, 'clip-path', ids)
-    const area = clip && clipArea(clip, multiply(m, parseTransform(el.getAttribute('transform') ?? '') ?? IDENTITY), ids)
+    const area = clip && areaFor(clip, multiply(m, parseTransform(el.getAttribute('transform') ?? '') ?? IDENTITY))
     if (clip && area === null) note('clip path (drawn unclipped)')
     if (!clip || area === null) return draw(el, m, parent, group, along)
+    const before = Object.keys(groups).length
     const g = `i${++groupCount}`
     groups[g] = group ? { parent: group } : {}
     const from = paths.length
@@ -113,7 +115,9 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
     const box = boxOf(paths.slice(from).flatMap((p) => (p.mask ? [] : parsePath(p.d))))
     const wide = Math.max(0, ...paths.slice(from).map((p) => (p.stroke ?? 0) * (p.line?.join === 'miter' ? 2 : 0.5)))
     if (!box || cropsNothing(area!, { x: 0, y: 0, w: width, h: height }) || cropsNothing(area!, { x: box.x - wide, y: box.y - wide, w: box.w + 2 * wide, h: box.h + 2 * wide })) return
-    paths.push({ d: area!, fill: '#c8c8c8', group: g, mask: g })
+    // Under what it crops, which a mask released would otherwise cover. What moves as one with its mask is a group, never a layer.
+    paths.splice(from, 0, { d: area!, fill: '#c8c8c8', group: g, mask: g })
+    for (const k of Object.keys(groups).slice(before)) delete groups[k].layer
   }
   /** `cropped`: this element's group is made already (`group`), inside `cropped.parent`. */
   const draw = (el: Element, m: Matrix, parent: Paint, group?: string, along?: Along, cropped?: { parent?: string }): void => {
@@ -197,7 +201,7 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
   walk(root, origin, inherit)
 
   // Shapes wholly off the artboard (a designer's spare parts, kept clipped out of sight).
-  const boxes = paths.map((p) => (p.mask ? null : coveredBox(p, boxOf)))
+  const boxes = shownBoxes(paths, groups)
   const off = (b: Box | null) => !!b && (b.x >= width || b.y >= height || b.x + b.w <= 0 || b.y + b.h <= 0)
   const outside = boxes.filter(off).length
   const artboardWidth = width

@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardE
 import { RAIL_ROOM, useWide } from './Workspace'
 import { CUT_COLOR } from '../lib/doc'
 import { parsePath, type Pt, type Subpath } from '../lib/pathdata'
-import { boxOfShapes, moveClip } from '../lib/mask'
+import { boxOfShapes, moveClip, withCopies } from '../lib/mask'
 import { transformShape, type Affine } from '../lib/transform'
 import { DrawLayer } from './DrawLayer'
 import { effective } from '../lib/zoom'
@@ -135,22 +135,21 @@ export function Canvas(props: Props) {
   // With ⌥ held, a move drops a copy: the shapes are drawn where they were as well, under the copies.
   const [moving, setMoving] = useState<{ m: Affine; copy: boolean } | null>(null)
   const setPreview = useCallback((m: Affine | null, copy = false) => setMoving(m ? { m, copy } : null), [])
-  const moved = useMemo(() => new Map(moving ? props.paths.flatMap((p) => (p.clip ? [p.clip] : [])).map((c) => [c, moveClip(c, selectedSet, moving.m)]) : []), [moving, props.paths, selectedSet])
-  const paths = useMemo(
-    () =>
-      moving
-        ? props.paths.flatMap((p): ShownPath[] => {
-            // A mask that's moving takes its clip with it.
-            const to = p.clip ? { ...p, clip: moved.get(p.clip) ?? p.clip } : p
-            return selectedSet.has(p.id) ? [...(moving.copy ? [{ ...p, id: `${p.id}-was` }] : []), { ...to, ...transformShape(p, moving.m) }] : [moving.copy ? p : to]
-          })
-        : props.paths,
-    [moving, moved, props.paths, selectedSet],
-  )
+  const paths = useMemo(() => {
+    if (!moving) return props.paths
+    // A mask that's moving takes its clip with it.
+    const clips = new Map([...new Set(props.paths.flatMap((p) => (p.clip ? [p.clip] : [])))].map((c) => [c, moveClip(c, selectedSet, moving.m)]))
+    const clipped = (p: ShownPath) => (p.clip ? { ...p, clip: clips.get(p.clip) } : p)
+    const to = (p: ShownPath): ShownPath => ({ ...clipped(p), ...transformShape(p, moving.m) })
+    return moving.copy ? withCopies(props.paths, selectedSet, to) : props.paths.map((p) => (selectedSet.has(p.id) ? to(p) : clipped(p)))
+  }, [moving, props.paths, selectedSet])
   const selectedPaths = useMemo(() => paths.filter((p) => selectedSet.has(p.id)), [paths, selectedSet])
   // A clip mask isn't painted, and a press goes through it to what it crops, unless it's what's selected.
   const painted = useMemo(() => paths.filter((p) => !p.mask), [paths])
-  const pressable = useMemo(() => paths.filter((p) => !props.locked?.has(p.id) && (!p.mask || (selectedPaths.includes(p) && selectedPaths.every((q) => q.mask)))), [paths, props.locked, selectedPaths])
+  const pressable = useMemo(() => {
+    const masks = selectedPaths.every((q) => q.mask)
+    return paths.filter((p) => !props.locked?.has(p.id) && (!p.mask || (masks && selectedSet.has(p.id))))
+  }, [paths, props.locked, selectedPaths, selectedSet])
   // Direct select edits one shape at a time.
   const selected = editsNodes(tool) ? (selectedPaths.find((p) => p.id === props.selectedIds[0]) ?? null) : null
   const box = useMemo(() => (picksShapes(tool) && selectedPaths.length ? boxOfShapes({ groups: props.groups }, selectedPaths) : null), [tool, selectedPaths, props.groups])

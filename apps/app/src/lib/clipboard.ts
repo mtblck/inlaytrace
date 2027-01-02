@@ -12,7 +12,7 @@
  * that joins a group stays inside that group's run.
  */
 import { ancestry, newGroupId, newId, shownFill, type Doc, type DocPath, type GroupInfo, type InkEdits } from './doc'
-import { boxOfShapes } from './mask'
+import { boxOfShapes, isMask } from './mask'
 import { ownFill } from './shapeStyle'
 import { IDENTITY, pathBounds, transformShape, union, type Affine, type Box } from './transform'
 
@@ -26,13 +26,16 @@ export type Clip = { paths: DocPath[]; groups: Record<string, GroupInfo>; whole:
  */
 export function clipOf(doc: Doc, ids: string[], unpicked?: ReadonlySet<string>): Clip | null {
   const picked = new Set(ids)
-  const paths = doc.paths.filter((p) => picked.has(p.id))
+  let paths = doc.paths.filter((p) => picked.has(p.id))
   if (!paths.length) return null
   const tree = ancestry(doc)
   const chains = new Set(paths.flatMap((p) => tree.chain(p.group)))
   // Groups with a shape left behind aren't whole. Layers never are.
   const partial = new Set(doc.paths.filter((p) => !picked.has(p.id) && !unpicked?.has(p.id)).flatMap((p) => tree.chain(p.group)))
   const whole = [...chains].filter((g) => !partial.has(g) && !tree.isLayer(g))
+  // Copies that stay in their originals' group are cropped there already: another of its mask would be drawn over them.
+  const shapes = paths.filter((p) => !isMask(p) || whole.includes(p.group!))
+  if (shapes.length) paths = shapes
   const groups = Object.fromEntries([...chains].map((g) => [g, doc.groups?.[g] ?? {}]))
   return { paths, groups, whole, box: boxOfShapes(doc, paths) }
 }

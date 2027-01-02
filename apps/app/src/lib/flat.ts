@@ -3,9 +3,17 @@ import { useEffect, useState } from 'react'
 import { buildSvg, type Doc } from './doc'
 import type { Drawing } from './exportSvg'
 import { hasMask } from './mask'
+import { ExportError } from './save'
 
 /** `lines`: keep cropped lines as lines, for files that draw them with no width. */
-export const flatDoc = async (doc: Doc, lines = false): Promise<Doc> => (hasMask(doc) ? (await import('./maskFlat')).flatten(doc, lines) : doc)
+export async function flatDoc(doc: Doc, lines = false): Promise<Doc> {
+  if (!hasMask(doc)) return doc
+  try {
+    return await (await import('./maskFlat')).flatten(doc, lines)
+  } catch {
+    throw new ExportError('Couldn’t crop the shapes to their clip mask: that part of the app didn’t load. Check the connection and try again, or release the mask.')
+  }
+}
 
 export async function flatDrawing(d: Drawing, lines = false): Promise<Drawing> {
   const doc = await flatDoc(d.doc, lines)
@@ -19,11 +27,17 @@ export function useFlatDoc<D extends Doc | null>(doc: D, lines = false): { flat:
   useEffect(() => {
     if (!masked || !doc) return
     let live = true
-    flatDoc(doc, lines)
-      .catch(() => doc) // paper.js didn't load: the download says so
-      .then((flat) => live && setMade({ of: doc, flat }))
-    return () => void (live = false)
+    // A nudge held down is one change, not one each.
+    const timer = setTimeout(async () => {
+      const flat = await flatDoc(doc, lines).catch(() => doc) // the download says why
+      if (live) setMade({ of: doc, flat })
+    }, 80)
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
   }, [doc, masked, lines])
   if (!masked) return { flat: doc, pending: false }
-  return { flat: (made?.flat ?? doc) as D, pending: made?.of !== doc }
+  const last = made && made.of.width === doc?.width && made.of.height === doc.height ? made.flat : doc
+  return { flat: last as D, pending: made?.of !== doc }
 }

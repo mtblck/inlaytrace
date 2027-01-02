@@ -25,7 +25,7 @@ export function useSticker(client: TraceClient, doc: Doc | null, traced: Doc | n
   /** The backing as worked out, with what it was worked out from: the trace, the shapes as drawn and the options. */
   const [made, setMade] = useState<{ for: Doc; shown: ShownPath[]; opts: StickerOptions; shapes: StickerShapes | null; error?: string } | null>(null)
   useEffect(() => {
-    if (!opts || !doc || !traced) return
+    if (!opts || !doc || !traced || pending) return
     let live = true
     const timer = setTimeout(async () => {
       // The art, its background left out here (as drawn on the canvas and exported), not again in the worker.
@@ -40,7 +40,7 @@ export function useSticker(client: TraceClient, doc: Doc | null, traced: Doc | n
       live = false
       clearTimeout(timer)
     }
-  }, [client, doc, traced, shown, art, opts])
+  }, [client, doc, traced, shown, art, opts, pending])
   // The last backing worked out for this trace, while a newer one is on its way; none for another image's.
   const current = opts && made?.for === traced && made.shapes?.backing ? made.shapes : null
   // The cut line's color and name aren't the worker's business: they go on here, so changing one draws at once.
@@ -50,5 +50,7 @@ export function useSticker(client: TraceClient, doc: Doc | null, traced: Doc | n
   /** A newer backing is on its way: exports wait for it, so they never save the one before a change. */
   const busy = !!opts && (pending || !(made?.for === traced && made.shown === shown && made.opts === opts))
   const error = opts && !busy ? (made?.error ?? null) : null
-  return { sticker, art, side, busy, error }
+  // A new shape shows at once, whole until it's cropped.
+  const artNow = useMemo(() => (pending && doc ? withoutBackground(drawn, doc.width, doc.height) : art), [pending, doc, drawn, art])
+  return { sticker, art: artNow, side, busy, error }
 }

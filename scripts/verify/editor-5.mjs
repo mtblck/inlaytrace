@@ -41,8 +41,18 @@ const DRAWN = 'svg[aria-label="Traced SVG"] path:not(clipPath *)'
   check((await until(clips, (n) => n === 1)) === 1 && (await shapes()) === 3, 'pointing at Use top as mask shows what it does')
   await use.click()
   const release = page.getByRole('button', { name: 'Release mask' })
-  await until(() => release.isEnabled(), Boolean)
-  check((await clips()) === 1 && (await shapes()) === 3, 'the top shape crops the others and is no longer drawn')
+  await until(() => release.getAttribute('aria-disabled'), (v) => v === null)
+  // Past the moment a preview takes to show: the other button's must not.
+  const focused = () => page.evaluate(() => document.activeElement?.textContent)
+  await page.waitForTimeout(500)
+  check((await clips()) === 1 && (await shapes()) === 3 && (await focused()) === 'Use top as mask', `the top shape crops the others and is no longer drawn (${await clips()} clip, ${await shapes()} shapes, focus on ${await focused()})`)
+  await release.focus()
+  await page.keyboard.press('Enter')
+  await until(shapes, (n) => n === 4)
+  await page.waitForTimeout(500)
+  check((await clips()) === 0 && (await shapes()) === 4 && (await focused()) === 'Release mask', `Release mask, from the keyboard, draws it again (${await clips()} clips, ${await shapes()} shapes, focus on ${await focused()})`)
+  await page.keyboard.press(`${MOD}+z`)
+  await until(clips, (n) => n === 1)
   check((await boxed()) === '50,30,40,40', `the selection's box is round what shows (${await boxed()})`)
   await shot(page, 'clip-mask')
   // What's cropped away isn't there to click; what shows picks the group.
@@ -78,6 +88,9 @@ const DRAWN = 'svg[aria-label="Traced SVG"] path:not(clipPath *)'
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 20_000 }), page.getByRole('button', { name: 'Download SVG' }).first().click()])
   const text = await readFile(await download.path(), 'utf8')
   check(!text.includes('clipPath') && (text.match(/<path/g) ?? []).length >= 2, `a downloaded SVG has the shapes cropped (${text.length} characters)`)
+  // Kept through a reload.
+  await page.reload()
+  check((await until(clips, (n) => n === 1)) === 1 && (await shapes()) === 3, 'a reload keeps the mask')
   await page.close()
 
   // An opened file's own clip path is a mask that can be released.

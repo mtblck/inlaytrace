@@ -18,6 +18,7 @@
  * Both work on filled shapes only (a line has no inside), and each drag is one
  * edit of the doc.
  */
+import { dropUnshown } from './mask'
 import type PaperNS from 'paper/dist/paper-core'
 import { separate } from './boolean'
 import { newId, type Doc, type DocPath } from './doc'
@@ -109,7 +110,7 @@ export function eraseDoc(paper: Paper, doc: Doc, targets: string[], points: Pt[]
   }
   if (!changed.size) return { error: 'The eraser didn’t touch a filled shape.' }
   const paths = doc.paths.flatMap((p) => (!changed.has(p.id) ? [p] : changed.get(p.id) ? [{ ...p, d: changed.get(p.id)! }] : []))
-  return { doc: { ...doc, paths }, selected: [...changed].filter(([, d]) => d).map(([id]) => id) }
+  return { doc: dropUnshown(doc, { ...doc, paths }), selected: [...changed].filter(([, d]) => d).map(([id]) => id) }
 }
 
 /**

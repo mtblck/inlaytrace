@@ -10,8 +10,8 @@
  * The canvas, the clipboard and the saved session keep the mask. Files don't:
  * cutting machines skip clip paths, so maskFlat.ts crops the shapes first.
  */
-import { ancestry, dissolveGroup, groupPaths, type Doc, type DocPath, type ShownPath } from './doc'
-import { parsePath } from './pathdata'
+import type { Doc, DocPath, ShownPath } from './doc'
+import { ancestry } from './groups'
 import { PATH_DATA } from './svg'
 import { pathBounds, transformShape, union, type Affine, type Box } from './transform'
 
@@ -50,6 +50,7 @@ export function clipChain(clip: Clip | undefined): Clip[] {
 
 /** A clip whose masks in `ids` have been moved by `m`, as a drag shows it before it's done. */
 export function moveClip(clip: Clip, ids: ReadonlySet<string>, m: Affine): Clip {
+  if (!clipChain(clip).some((c) => c.masks.some((k) => ids.has(k.id)))) return clip
   return { ...clip, masks: clip.masks.map((k) => (ids.has(k.id) ? { ...k, d: transformShape(k, m).d } : k)), ...(clip.up ? { up: moveClip(clip.up, ids, m) } : {}) }
 }
 
@@ -86,8 +87,54 @@ export function pruneMasks(doc: Doc): Doc {
   return paths.length === doc.paths.length ? doc : pruneMasks({ ...doc, paths })
 }
 
-/** Whether a shape has an inside to show things through. */
-const hasArea = (p: DocPath) => parsePath(p.d).some((s) => s.nodes.length > 2 || s.nodes.some((n) => n.in || n.out))
+/**
+ * What's left of `before` after a tool that cuts shapes (Eraser, Mirror): where nothing is left of a mask, nothing it
+ * cropped shows, so that goes too, rather than come back whole.
+ */
+export function dropUnshown(before: Doc, after: Doc): Doc {
+  if (!hasMask(before)) return after
+  const left = new Set(after.paths.filter(isMask).map((p) => p.group!))
+  const gone = new Set(before.paths.filter(isMask).map((p) => p.group!).filter((g) => !left.has(g)))
+  if (!gone.size) return after
+  const tree = ancestry(before)
+  return { ...after, paths: after.paths.filter((p) => !tree.chain(p.group).some((g) => gone.has(g))) }
+}
+
+/** The hidden shapes, with each mask hidden just when everything it crops is: left behind by a hide, it would not move with the rest. */
+export function hiddenWith(doc: Doc | null, hidden: readonly string[]): Set<string> {
+  const out = new Set(hidden)
+  if (!doc || !out.size || !hasMask(doc)) return out
+  const tree = ancestry(doc)
+  const seen = new Set(doc.paths.filter((p) => !isMask(p) && !out.has(p.id)).flatMap((p) => tree.chain(p.group)))
+  for (const p of doc.paths) if (isMask(p)) out[seen.has(p.group!) ? 'delete' : 'add'](p.id)
+  return out
+}
+
+/** Masks picked without anything they crop, as the plain shapes a copy of them is. */
+export function loneMasks(doc: Doc, ids: ReadonlySet<string>): Doc {
+  const sel = doc.paths.filter((p) => ids.has(p.id))
+  return sel.length && sel.every(isMask) ? { ...doc, paths: doc.paths.map((p) => (ids.has(p.id) ? unmasked(p) : p)) } : doc
+}
+
+/**
+ * The shapes as a ⌥-drag shows them: where they were, and the copies `moved` gives over them, a run of selected shapes
+ * cropped alike at a time, so each run stays one.
+ */
+export function withCopies(paths: ShownPath[], ids: ReadonlySet<string>, moved: (p: ShownPath) => ShownPath): ShownPath[] {
+  const out: ShownPath[] = []
+  for (let i = 0; i < paths.length; ) {
+    if (!ids.has(paths[i].id)) {
+      out.push(paths[i++])
+      continue
+    }
+    let j = i
+    while (j < paths.length && ids.has(paths[j].id) && paths[j].clip === paths[i].clip) j++
+    const run = paths.slice(i, j)
+    out.push(...run.map((p) => ({ ...p, id: `${p.id}-was` })), ...run.map(moved))
+    i = j
+  }
+  return out
+}
 
 /** Whether the selection is two things or more, for the top one to crop the rest. */
 export function canMask(doc: Doc | null, ids: string[]): boolean {
@@ -95,30 +142,6 @@ export function canMask(doc: Doc | null, ids: string[]): boolean {
   const chosen = new Set(ids)
   const tree = ancestry(doc)
   return new Set(doc.paths.filter((p) => chosen.has(p.id)).map((p) => tree.unit(p.group) ?? p.id)).size > 1
-}
-
-/** Crop the selection to its top shape (or the whole group that's on top): the selection becomes one group, with that as its mask. */
-export function makeMask(doc: Doc, ids: string[]): { doc: Doc; selected: string[] } | { error: string } {
-  const chosen = new Set(ids)
-  const sel = doc.paths.filter((p) => chosen.has(p.id))
-  const tree = ancestry(doc)
-  const unitOf = (p: DocPath) => tree.unit(p.group) ?? p.id
-  if (new Set(sel.map(unitOf)).size < 2) return { error: 'Select a shape and what it should crop: the shape on top becomes the mask.' }
-  const top = unitOf(sel.at(-1)!)
-  const over = sel.filter((p) => unitOf(p) === top)
-  // A masked group on top crops to the shape it shows.
-  const shape = over.some(isMask) ? over.filter(isMask) : over
-  if (!shape.some(hasArea)) return { error: 'The top shape is a line with no inside to show anything through: use a closed shape.' }
-  const next = groupPaths(doc, ids)
-  const members = new Set(ids)
-  const inner = ancestry(next)
-  const group = inner.unit(next.paths.find((p) => members.has(p.id))?.group)
-  if (!group) return { error: 'These shapes can’t be masked together.' }
-  const masks = new Set(shape.filter(hasArea).map((p) => p.id))
-  // The rest of a masked group used as the mask would otherwise be left painted inside.
-  const dropped = new Set(over.some(isMask) ? over.filter((p) => !isMask(p)).map((p) => p.id) : [])
-  const paths = next.paths.filter((p) => !dropped.has(p.id)).map((p) => (masks.has(p.id) ? { ...p, group, mask: group } : p))
-  return { doc: pruneMasks({ ...next, paths }), selected: ids.filter((id) => !dropped.has(id)) }
 }
 
 /** The masked groups some shapes are in, or are the masks of. */
@@ -129,19 +152,7 @@ export function maskedGroups(doc: Doc, ids: ReadonlySet<string>): string[] {
   return [...new Set(doc.paths.filter((p) => ids.has(p.id)).flatMap((p) => tree.chain(p.group).filter((g) => masked.has(g)).slice(0, 1)))]
 }
 
-/** Take the masks off the selection: what they cropped shows whole, and each mask is a shape again. */
-export function releaseMask(doc: Doc, ids: string[]): { doc: Doc; selected: string[] } | { error: string } {
-  const groups = maskedGroups(doc, new Set(ids))
-  if (!groups.length) return { error: 'Nothing selected has a mask.' }
-  const tree = ancestry(doc)
-  const selected = doc.paths.filter((p) => tree.chain(p.group).some((g) => groups.includes(g))).map((p) => p.id)
-  let out: Doc = { ...doc, paths: doc.paths.map((p) => (isMask(p) && groups.includes(p.group!) ? unmasked(p) : p)) }
-  // A group someone named, or a layer, stays one.
-  for (const g of groups) if (!doc.groups?.[g]?.name && !doc.groups?.[g]?.layer) out = dissolveGroup(out, g)
-  return { doc: out, selected }
-}
-
-const unmasked = ({ mask: _, ...p }: DocPath): DocPath => p
+export const unmasked = ({ mask: _, ...p }: DocPath): DocPath => p
 
 /** The id of a masked group's clip path in an SVG. */
 export const maskId = (group: string) => `mask-${group}`

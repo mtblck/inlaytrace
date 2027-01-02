@@ -12,7 +12,8 @@ import { breakApart } from './apart'
 import { copyStep, duplicate, flipPaths } from './clipboard'
 import { arrange, type Arrange, type Doc } from './doc'
 import { outlineStrokes, offsetShapes, type OffsetOptions } from './outline'
-import { isMask, makeMask, releaseMask } from './mask'
+import { isMask } from './mask'
+import { makeMask, releaseMask } from './maskEdit'
 import { parsePath, type NodeRef } from './pathdata'
 import { cutAtNodes, joinEnds } from './pathEnds'
 import { simplifyDoc } from './simplify'
@@ -75,7 +76,7 @@ export function quickEnough(c: Command, doc: Doc, ids: string[]): boolean {
   return true
 }
 
-/** A mask isn't one of the shapes you see, so Combine leaves it cropping what comes of them; masks alone are combined as shapes. */
+/** A mask isn't one of the shapes you see, so Combine and Offset leave it cropping what comes of them; masks alone are combined as shapes. */
 const unmaskedIds = (doc: Doc, ids: string[]) => {
   const masks = new Set(doc.paths.filter(isMask).map((p) => p.id))
   const shapes = ids.filter((id) => !masks.has(id))
@@ -128,7 +129,7 @@ export function runCommand(doc: Doc, ids: string[], c: Command, ctx: CommandCont
     case 'outline':
     case 'offset':
       if (!ctx.paper) return { error: 'Still loading: try again in a moment.' }
-      return c.kind === 'outline' ? outlineStrokes(ctx.paper, doc, ids) : offsetShapes(ctx.paper, doc, ids, c)
+      return c.kind === 'outline' ? outlineStrokes(ctx.paper, doc, ids) : offsetShapes(ctx.paper, doc, unmaskedIds(doc, ids), c)
     case 'cut':
       return cutAtNodes(doc, ids[0], c.nodes)
     case 'join':

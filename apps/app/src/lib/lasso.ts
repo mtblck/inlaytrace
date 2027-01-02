@@ -4,6 +4,8 @@
  * (Node lasso). The loop closes itself, from its last point back to its first.
  */
 import { parsePath, type NodeRef, type Pt, type Subpath } from './pathdata'
+import { clipChain, type Clip } from './mask'
+import { flatten } from './polyline'
 import { inPolygon } from './transform'
 
 /** A lasso point closer than this to the last one kept (in SVG units) adds nothing to the loop. */
@@ -35,10 +37,28 @@ function nodesWithin(subs: Subpath[], inside: (p: Pt) => boolean): NodeRef[] {
   return out
 }
 
-/** Every shape with at least one node inside the loop, each on its own (not widened to its group), in paint order. */
-export function pathsInLasso(paths: readonly { id: string; d: string }[], loop: Pt[]): string[] {
+/** Every shape with at least one node inside the loop, each on its own (not widened to its group), in paint order. A node a clip mask crops away doesn't count; the mask's own nodes do, for what it crops. */
+export function pathsInLasso(paths: readonly { id: string; d: string; clip?: Clip }[], loop: Pt[]): string[] {
   const inside = within(loop)
-  return paths.filter((p) => parsePath(p.d).some((s) => s.nodes.some(inside))).map((p) => p.id)
+  const holds = (d: string) => parsePath(d).some((s) => s.nodes.some(inside))
+  const shows = new Map<Clip, { edge: boolean; at: (p: Pt) => boolean }>()
+  const showsIn = (clip: Clip) => {
+    let v = shows.get(clip)
+    if (!v) {
+      const areas = clipChain(clip).map((c) => c.masks.map((m) => parsePath(m.d).map((s) => flatten({ ...s, closed: true }))))
+      // Inside an odd number of a mask's outlines: a hole in it shows nothing.
+      const at = (p: Pt) => areas.every((masks) => masks.some((rings) => rings.filter((r) => inPolygon(p, r)).length % 2 === 1))
+      shows.set(clip, (v = { edge: clipChain(clip).some((c) => c.masks.some((m) => holds(m.d))), at }))
+    }
+    return v
+  }
+  return paths
+    .filter((p) => {
+      if (!p.clip) return holds(p.d)
+      const { edge, at } = showsIn(p.clip)
+      return edge || parsePath(p.d).some((s) => s.nodes.some((n) => inside(n) && at(n)))
+    })
+    .map((p) => p.id)
 }
 
 /**

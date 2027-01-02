@@ -2,12 +2,15 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import type PaperNS from 'paper/dist/paper-core'
 import { pasteClip, clipOf, flipPaths } from './clipboard'
+import { eraseDoc } from './cut'
 import { runCommand } from './commands'
-import { buildSvg, docFromTrace, ungroupPaths, visiblePaths, type Doc } from './doc'
-import { boxOfShapes, canMask, isMask, pruneMasks, withMasks } from './mask'
+import { buildSvg, docFromTrace, groupPaths, ungroupPaths, visiblePaths, type Doc } from './doc'
+import { pathsInLasso } from './lasso'
+import { boxOfShapes, canMask, hiddenWith, isMask, moveClip, pruneMasks, withCopies, withMasks } from './mask'
 import { flattenMasks } from './maskFlat'
+import { mirrorDoc } from './mirror'
 import { importSvg } from './svgImport'
-import { pathBounds } from './transform'
+import { pathBounds, translate } from './transform'
 
 let paper: typeof PaperNS
 beforeAll(async () => {
@@ -61,6 +64,65 @@ describe('clip masks', () => {
     expect(canMask(masked().doc, ['p1', 'p2', 'p3'])).toBe(false)
     expect(runCommand(doc, ['p1'], { kind: 'mask' })).toHaveProperty('error')
     expect(runCommand(doc, ['p1', 'p2'], { kind: 'mask' })).toHaveProperty('error')
+  })
+
+  it('takes a whole group on top as the mask, and refuses what it couldn’t give back', () => {
+    const word = groupPaths({ ...doc, paths: [doc.paths[0], { ...doc.paths[2], id: 'a' }, { id: 'b', d: rect(5, 5, 5, 5), fill: '#000000' }] }, ['a', 'b'])
+    expect(run(word, ['p1', 'a', 'b'], 'mask').doc.paths.filter(isMask).map((p) => p.id)).toEqual(['a', 'b'])
+    const withLine = groupPaths({ ...doc, paths: [doc.paths[0], doc.paths[2], { ...doc.paths[1], id: 'l' }] }, ['p3', 'l'])
+    expect(runCommand(withLine, ['p1', 'p3', 'l'], { kind: 'mask' })).toHaveProperty('error')
+    const maskOnTop = masked().doc
+    expect(runCommand({ ...maskOnTop, paths: [doc.paths[3], ...maskOnTop.paths.slice(0, 3)] }, ['p4', 'p1', 'p2', 'p3'], { kind: 'mask' })).toHaveProperty('error')
+  })
+
+  it('released, leaves a named group a group', () => {
+    const { doc: d } = masked()
+    const g = d.paths[0].group!
+    const back = run({ ...d, groups: { ...d.groups, [g]: { name: 'Badge' } } }, ['p1'], 'unmask').doc
+    expect(back.paths.slice(0, 3).map((p) => [p.group, p.mask])).toEqual([[g, undefined], [g, undefined], [g, undefined]])
+  })
+
+  it('moves only the masks in the selection, and nothing when there are none', () => {
+    const clip = visiblePaths(masked().doc, INKS)[0].clip!
+    expect(moveClip(clip, new Set(['p1']), translate(5, 0))).toBe(clip)
+    expect(box(moveClip(clip, new Set(['p3']), translate(5, 0)).masks[0].d)).toEqual([25, 20, 60, 60])
+  })
+
+  it('goes, with what it cropped, when the Eraser or Mirror takes all of it', () => {
+    const small = run({ ...doc, paths: [{ id: 'art', d: rect(0, 0, 100, 100), fill: '#ff0000' }, { id: 'm', d: rect(80, 10, 10, 10), fill: '#000000' }] }, ['art', 'm'], 'mask').doc
+    expect(mirrorDoc(paper, small, { orientation: 'vertical', position: 50, keep: 'start' } as never).paths).toEqual([])
+    const erased = eraseDoc(paper, small, ['art', 'm'], [{ x: 78, y: 15 }, { x: 92, y: 15 }], 30)
+    expect('doc' in erased && erased.doc.paths).toEqual([])
+  })
+
+  it('stays as it is when what it crops is offset', () => {
+    const { doc: d } = masked()
+    for (const o of [{ by: -3, keep: false }, { by: -3, keep: true }, { by: 3, keep: false }]) {
+      const r = runCommand(d, ['p1', 'p3'], { kind: 'offset', join: 'miter', together: true, ...o } as never, { paper } as never)
+      if ('error' in r) throw new Error(r.error)
+      expect(r.doc.paths.filter(isMask).map((p) => p.d)).toEqual([doc.paths[2].d])
+      expect(r.doc.paths.filter((p) => !isMask(p)).length).toBeGreaterThan(2)
+    }
+  })
+
+  it('is hidden only when all it crops is, so it moves with what shows', () => {
+    const { doc: d } = masked()
+    expect([...hiddenWith(d, ['p3', 'p1'])]).toEqual(['p1'])
+    expect([...hiddenWith(d, ['p1', 'p2'])].sort()).toEqual(['p1', 'p2', 'p3'])
+  })
+
+  it('lets the Lasso take only what shows', () => {
+    const shown = visiblePaths(masked().doc, INKS)
+    const loop = (x: number, y: number, r: number) => [{ x: x - r, y: y - r }, { x: x + r, y: y - r }, { x: x + r, y: y + r }, { x: x - r, y: y + r }]
+    expect(pathsInLasso(shown, loop(0, 0, 5))).toEqual([]) // p1's corner, cropped away
+    expect(pathsInLasso(shown, loop(60, 60, 5))).toEqual(['p1']) // its corner inside the mask
+    expect(pathsInLasso(shown, loop(20, 20, 5))).toEqual(['p1', 'p2']) // the mask's own corner
+  })
+
+  it('keeps a run of shapes together while a copy is dragged out', () => {
+    const { doc: d } = masked()
+    const shown = withMasks(d, visiblePaths(d, INKS))
+    expect(withCopies(shown, new Set(['p1', 'p2', 'p3']), (p) => p).map((p) => p.id)).toEqual(['p1-was', 'p2-was', 'p1', 'p2', 'p3-was', 'p3', 'p4'])
   })
 
   it('is a shape again once released, ungrouped, or left with nothing to crop', () => {
@@ -149,8 +211,21 @@ describe('clip paths in an opened SVG', () => {
     expect(open(`<clipPath id="c"/><g clip-path="url(#c)">${art}</g><path d="${rect(1, 1, 5, 5)}"/>`).trace.paths).toHaveLength(1)
   })
 
+  it('on a named group make it a group that moves as one, not a layer', () => {
+    const d = docFromTrace(open(`<clipPath id="c"><circle cx="50" cy="50" r="20"/></clipPath><g id="Photo" clip-path="url(#c)">${art}</g><path d="M0 0H5V5H0Z"/>`).trace)
+    expect(Object.values(d.groups ?? {})).toEqual([{ name: 'Photo' }])
+    const all = pasteClip(d, clipOf(d, d.paths.map((p) => p.id))!)
+    expect(all.doc.paths.filter(isMask)).toHaveLength(2)
+    expect(visiblePaths(all.doc, INKS)).toHaveLength(6)
+  })
+
+  it('keep a shape they hide from counting as off the artboard', () => {
+    const r = open(`<clipPath id="c"><rect width="50" height="50"/></clipPath><g clip-path="url(#c)">${art}<path d="${rect(500, 0, 10, 10)}"/></g>`)
+    expect(r.outside).toBe(0)
+  })
+
   it('that can’t be read leave the shapes whole, and say so', () => {
-    for (const clip of ['<clipPath id="c" clipPathUnits="objectBoundingBox"><rect width=".5" height=".5"/></clipPath>', '<clipPath id="c"><text>A</text></clipPath>']) {
+    for (const clip of ['<clipPath id="c" clipPathUnits="objectBoundingBox"><rect width=".5" height=".5"/></clipPath>', '<clipPath id="c"><text>A</text></clipPath>', '<clipPath id="c"><rect width="100%" height="100%"/></clipPath>']) {
       const r = open(`${clip}<g clip-path="url(#c)">${art}</g>`)
       expect(r.trace.paths).toHaveLength(2)
       expect(r.notes).toEqual(['clip path (drawn unclipped)'])
