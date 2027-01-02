@@ -54,7 +54,6 @@ export function EditSection(w: Workspace) {
     setBox,
     boxDone,
     nodeOp,
-    simplifySelection,
     rotateSelection,
     nodesOfSelection,
     simplifyPreview,
@@ -174,7 +173,7 @@ export function EditSection(w: Workspace) {
           nodeNote={nodeNote}
           selectionNodes={nodesOfSelection}
           simplifyPreview={simplifyPreview}
-          onSimplify={simplifySelection}
+          onSimplify={(tolerance) => void doCommand({ kind: 'simplify', tolerance })}
           onRotate={rotateSelection}
           onFixInImage={cleanable ? fixInImage : undefined}
           axis={axis}

@@ -22,8 +22,6 @@ const LONGER = {
   'apps/app/src/engine/text/match.ts': 763,
   'apps/app/src/index.css': 497,
   'apps/app/src/lib/cleanupPixels.ts': 718,
-  'apps/app/src/lib/nodeops.ts': 416,
-  'apps/app/src/lib/shared.ts': 409,
   'apps/app/src/lib/svgImport.ts': 431,
   'apps/site/src/styles/landing.css': 719,
   'apps/site/src/styles/mat-privacy.css': 438,

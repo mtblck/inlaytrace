@@ -1,12 +1,13 @@
 /**
  * Edits on one shape's nodes beyond moving them: add a node on a segment,
- * make a node smooth or sharp, round a corner, and simplify a whole shape.
+ * make a node smooth or sharp, round a corner, and take one out.
+ * (Simplify is lib/simplify.ts.)
  *
  * All of them work on the editable subpaths of src/lib/pathdata.ts and keep
  * the outline where it was unless the edit is meant to change it: adding a
  * node splits a curve exactly (de Casteljau), so the shape doesn't move.
  */
-import { fitChain, isFlat, type Cubic } from 'inlaytrace/experimental'
+import { isFlat, type Cubic } from 'inlaytrace/experimental'
 import { isSmooth, type NodeRef, type PathNode, type Pt, type Subpath } from './pathdata'
 
 const sub = (a: Pt, b: Pt): Pt => ({ x: a.x - b.x, y: a.y - b.y })
@@ -222,7 +223,7 @@ export function roundNode(subs: Subpath[], ref: NodeRef, radius: number): Subpat
   return subs.map((x, k) => (k === ref.sub ? { closed: s.closed, nodes } : x))
 }
 
-// ---- Simplify ---------------------------------------------------------------------------------
+// ---- Sampling and re-fitting -------------------------------------------------------------------
 
 /** Points about a pixel apart along a subpath, for re-fitting. Closed loops don't repeat the start. */
 export function sample(s: Subpath): Pt[] {
@@ -251,30 +252,6 @@ export function fromCubics(cubics: Cubic[], closed: boolean): Subpath {
     nodes[0].in = last.in
   }
   return { closed, nodes }
-}
-
-/**
- * Re-fit a shape with the tracer's own fitter at `tolerance` px: the outline
- * is sampled about a pixel apart and fitted again, keeping corners sharper
- * than 45°. Smoothing is light (the input is already smooth, not a pixel
- * staircase). A subpath that would come out with fewer nodes than before is
- * replaced; one that wouldn't is kept as it was.
- */
-export function simplifySubpaths(subs: Subpath[], tolerance: number): Subpath[] {
-  return subs.map((s) => {
-    if (s.nodes.length < 3) return s
-    const pts = sample(s)
-    if (pts.length < 4) return s
-    const cubics = fitChain(pts, s.closed, { tolerance, cornerAngle: 45, smoothing: 2, snap: false })
-    if (!cubics.length) return s
-    const next = fromCubics(cubics, s.closed)
-    if (next.nodes.length < (s.closed ? 3 : 2) || next.nodes.length >= s.nodes.length) return s
-    // The fitter smooths before it fits, which can fold a thin shape's two long
-    // sides into one line (a 4 px bar became a two-node sliver with no area).
-    // Keep the result only if every point of the old outline is still near it.
-    const worst = Math.max(...pts.filter((_, k) => k % 2 === 0).map((p) => nearestOnPath([next], p)?.dist ?? Infinity))
-    return worst <= 2 * tolerance + 0.25 ? next : s
-  })
 }
 
 // ---- Delete a node, keeping the outline ------------------------------------------------

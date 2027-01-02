@@ -5,13 +5,12 @@ import { boxOfShapes, isMask, pruneMasks } from '../../lib/mask'
 import { stylePath, type StylePatch } from '../../lib/shapeStyle'
 import { breaksApart } from '../../lib/apart'
 import type { ShapeFlag } from '../../components/Shapes'
-import { dissolveShared, followShared, simplifyShared } from '../../lib/shared'
+import { dissolveShared, followShared } from '../../lib/shared'
 import { addNodeShared, nodeHit, showing, type NodeEdit, type NodeHit } from '../../lib/pathNodes'
 import { groupByObject } from '../../lib/objects'
-import { simplifyDoc } from '../../lib/simplify'
 import { alignMoves, distributeMoves, type AlignHow, type DistributeHow } from '../../lib/align'
 import { moveHandle, moveNode, moveNodes, nodeCount, parsePath, serializePath, type NodePart, type NodeRef, type Pt } from '../../lib/pathdata'
-import { addNode, dissolveNodes, nearestOnPath, roundNode, sharpenNode, simplifySubpaths, smoothNode } from '../../lib/nodeops'
+import { addNode, dissolveNodes, nearestOnPath, roundNode, sharpenNode, smoothNode } from '../../lib/nodeops'
 import { boxToBox, geometryOf, hasRef, rotateAbout, transformShape, translate, type Affine, type Box, type ShapeGeometry } from '../../lib/transform'
 import type { Tool } from '../../components/Canvas'
 import { editsNodes, picksShapes } from '../../components/canvas/types'
@@ -237,12 +236,6 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
     // Rounding replaces each node with two, so the old refs no longer point at the corner.
     if (changed && op === 'round') setSelectedNodes([])
   }
-  const simplifySelection = (tolerance: number) => {
-    if (!selectedPaths.length) return
-    const ids = selectedPaths.map((p) => p.id)
-    // The same as its preview (lib/commands): edge by edge with shared edges on (#212).
-    editDoc((d) => simplifyDoc(d, ids, tolerance, shareEdges, lockedSet))
-  }
   const rotateSelection = (degrees: number) => {
     if (selectionBox && degrees) transformSelection(rotateAbout({ x: selectionBox.x + selectionBox.w / 2, y: selectionBox.y + selectionBox.h / 2 }, degrees))
   }
@@ -255,14 +248,12 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
     return n <= PREVIEW_NODES ? n : null
   }, [selectedPaths])
   const simplifyPreview = useCallback(
-    (tolerance: number) => {
+    async (tolerance: number) => {
       if (nodesOfSelection === null || !doc) return null
-      if (!shareEdges) return selectedPaths.reduce((n, p) => n + nodeCount(simplifySubpaths(parsePath(p.d), tolerance)), 0)
-      const out = simplifyShared(doc, selectedIds, tolerance, lockedSet)
-      const ids = new Set(selectedIds)
-      return out.paths.reduce((n, p) => n + (ids.has(p.id) ? nodeCount(parsePath(p.d)) : 0), 0)
+      const { simplifiedCount } = await import('../../lib/simplify')
+      return simplifiedCount(doc, selectedIds, tolerance, shareEdges, lockedSet)
     },
-    [selectedPaths, nodesOfSelection, shareEdges, doc, selectedIds, lockedSet],
+    [nodesOfSelection, shareEdges, doc, selectedIds, lockedSet],
   )
 
   /**
@@ -360,7 +351,6 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
     onAddNode,
     onEditNode,
     nodeOp,
-    simplifySelection,
     rotateSelection,
     nodesOfSelection,
     simplifyPreview,
