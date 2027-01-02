@@ -8,6 +8,7 @@ import { push, startHistory, undo } from '../../lib/history'
 import { pathBounds, translate } from '../../lib/transform'
 import { useSelection } from './useSelection'
 import { useShapeEdits } from './useShapeEdits'
+import { useWand } from './useWand'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -18,11 +19,13 @@ const three = drawing(square('a', 0), square('b', 20), square('c', 40))
 let root: Root
 let selection: ReturnType<typeof useSelection>
 let shapes: ReturnType<typeof useShapeEdits>
+let wand: ReturnType<typeof useWand>
 let edits: Edits
 let back: () => void
 let steps: number
 const onEdit = vi.fn()
 
+let art: Set<string> | null = null
 function Probe({ traced, tool }: { traced: Doc; tool: Tool }) {
   const [history, setHistory] = useState(() => startHistory(NO_EDITS))
   edits = history.present
@@ -32,6 +35,7 @@ function Probe({ traced, tool }: { traced: Doc; tool: Tool }) {
   const shown = visiblePaths(doc, edits.inks)
   const commit = (next: (e: Edits) => Edits, key: string | null = null) => setHistory((h) => push(h, next(h.present), key))
   selection = useSelection({ doc, shown, edits, tool, onEdit })
+  wand = useWand(selection, art)
   shapes = useShapeEdits({ doc, traced, edits, commit, tool, selection })
   return null
 }
@@ -121,6 +125,63 @@ describe('selecting', () => {
     expect([selection.selectedIds, selection.selectedNodes.length]).toEqual([['a'], 1])
     act(() => selection.select('a', 'toggle'))
     expect([selection.selectedIds, selection.selectedNodes]).toEqual([[], []])
+  })
+
+  it('picks every shape in a similar color with the Magic wand', () => {
+    const colors = drawing(
+      square('red', 0, { group: 'g1' }),
+      square('blue', 10, { group: 'g1', fill: '#0000ff' }),
+      square('brick', 20, { fill: '#e01e10' }),
+      square('line', 30, { stroke: 2 }),
+      square('rust', 40, { fill: '#c02020' }),
+    )
+    show(colors, 'wand')
+    act(() => wand.onWand('red'))
+    // Not its group, and not a red more than 32 off in one channel.
+    expect(selection.selectedIds).toEqual(['red', 'brick', 'line'])
+    act(() => wand.onWand('blue', 'toggle'))
+    expect(selection.selectedIds).toEqual(['red', 'brick', 'line', 'blue'])
+    act(() => wand.onWand('brick', 'toggle'))
+    expect(selection.selectedIds).toEqual(['blue'])
+    act(() => wand.onWand('rust', 'add'))
+    act(() => wand.onWand('blue', 'subtract'))
+    expect(selection.selectedIds).toEqual(['brick', 'rust'])
+    act(() => wand.onWand(null))
+    expect(selection.selectedIds).toEqual([])
+  })
+
+  it('leaves a sticker’s undrawn background out of the wand’s pick', () => {
+    art = new Set(['b', 'c'])
+    show(three, 'wand')
+    act(() => wand.onWand('b'))
+    expect(selection.selectedIds).toEqual(['b', 'c'])
+    art = null
+  })
+
+  it('boxes shapes on their own with the wand, not their group', () => {
+    show(drawing(square('a', 0, { group: 'g1' }), square('b', 20, { group: 'g1' })), 'wand')
+    act(() => selection.onMarquee({ x: -1, y: -1, w: 5, h: 15 }, 'set', 'touch'))
+    expect(selection.selectedIds).toEqual(['a'])
+  })
+
+  it('picks again as the wand’s tolerance changes, but only while its own pick is the selection', () => {
+    show(drawing(square('a', 0), square('b', 20, { fill: '#f00000' }), square('c', 40, { fill: '#00ff00' })), 'wand')
+    act(() => wand.onWand('a'))
+    act(() => wand.setWandTolerance(0))
+    expect(selection.selectedIds).toEqual(['a'])
+    act(() => wand.setWandTolerance(255))
+    expect(selection.selectedIds).toEqual(['a', 'b', 'c'])
+    act(() => selection.selectIds(['c']))
+    act(() => wand.setWandTolerance(20))
+    expect(selection.selectedIds).toEqual(['c'])
+  })
+
+  it('leaves locked and hidden shapes out of the wand’s pick, and goes by a replaced color', () => {
+    show(drawing(square('a', 0), square('b', 20), square('c', 40, { fill: '#00ff00' })))
+    act(() => shapes.editInks((i) => ({ ...i, recolor: { '#00ff00': '#ff0000' } })))
+    act(() => shapes.flagShapes('locked', ['b'], true))
+    act(() => wand.onWand('a'))
+    expect(selection.selectedIds).toEqual(['a', 'c'])
   })
 
   it('forgets a selection whose shapes a retrace replaced', () => {

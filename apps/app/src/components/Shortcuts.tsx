@@ -48,6 +48,7 @@ export const SHORTCUTS: { mode: (typeof MODES)[number]; title: string; rows: Row
       { keys: ['A'], does: 'Direct select: pick one shape, even inside a group, and edit its nodes and curves' },
       { keys: ['Q'], does: 'Lasso: draw a loop, and every shape with a node inside it is selected on its own' },
       { keys: [`${SHIFT} Q`], does: 'Node lasso: draw a loop round nodes to pick them, without the whole shape' },
+      { keys: ['Y'], does: `Magic wand: click a shape to select every shape in a similar color (${SHIFT} adds, ${ALT} takes out)` },
       { keys: [`${ALT} ↓`, 'Hold'], does: 'On Select’s or the Pen’s button: list the tools that share its slot' },
       { keys: [`${SHIFT} M`], does: `Shape builder: drag across shapes to merge them (${ALT} deletes what you cross)` },
       { keys: ['O'], does: 'Mirror' },

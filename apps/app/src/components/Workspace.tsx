@@ -40,7 +40,10 @@ const lasso = (shapes: boolean) => (
 )
 
 /** Edit mode's tools by name: the rail's buttons and the panel's heading. */
-export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Direct select', lasso: 'Lasso', nodeLasso: 'Node lasso', builder: 'Shape builder', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', addNode: 'Add node', deleteNode: 'Delete node', shape: 'Shape', text: 'Text', erase: 'Eraser', knife: 'Knife' }
+export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Direct select', lasso: 'Lasso', nodeLasso: 'Node lasso', wand: 'Magic wand', builder: 'Shape builder', mirror: 'Mirror', fill: 'Fill', gradient: 'Gradient', pen: 'Pen', addNode: 'Add node', deleteNode: 'Delete node', shape: 'Shape', text: 'Text', erase: 'Eraser', knife: 'Knife' }
+
+/** A wand throwing sparks: Edit mode's picks shapes by color, Clean up's an area of the image. */
+const WAND = 'M2.5 15.5l8-8M9 6l2 2M12.5 1.5v3M15.5 4.5h-3M14.5 2.5l-1 1M15.5 8l-1-.5M8 2.5l.5 1'
 
 /** The Pen's nib, smaller and to the left, leaving room for a plus or a minus. */
 const NIB = 'M7 3.5l4.5 8L7 16l-4.5-4.5zM7 3.5v6'
@@ -49,11 +52,13 @@ const NIB = 'M7 3.5l4.5 8L7 16l-4.5-4.5zM7 3.5v6'
 /** `lines`: how many of the drawing's paths are lines (strokes); `lineTrace`: the trace is mostly lines. */
 export const EDIT_TOOLS = (lines: number, lineTrace = lines > 0): RailTool<Tool>[] => [
   // The selection tools share a slot: the solid arrow moves whole shapes and groups, the hollow one a single shape inside a group, and its nodes,
-  // as in Illustrator; the Lasso picks every shape a loop holds a node of, the Node lasso just those nodes.
+  // as in Illustrator; the Lasso picks every shape a loop holds a node of, the Node lasso just those nodes, and the
+  // Magic wand every shape in a similar color.
   { id: 'select', label: TOOL_LABEL.select, key: 'V', icon: arrow(true), group: 'select' },
   { id: 'nodes', label: TOOL_LABEL.nodes, key: 'A', icon: arrow(false), group: 'select' },
   { id: 'lasso', label: TOOL_LABEL.lasso, key: 'Q', icon: lasso(true), group: 'select' },
-  { id: 'nodeLasso', label: TOOL_LABEL.nodeLasso, key: '⇧Q', ariaKey: 'Shift+Q', icon: lasso(false), group: 'select', groupEnd: true },
+  { id: 'nodeLasso', label: TOOL_LABEL.nodeLasso, key: '⇧Q', ariaKey: 'Shift+Q', icon: lasso(false), group: 'select' },
+  { id: 'wand', label: TOOL_LABEL.wand, key: 'Y', icon: icon(WAND), group: 'select', groupEnd: true },
   {
     id: 'builder',
     // Short in the rail, where “Shape builder” is cut to “Shape…” beside the Shape tool's name.
@@ -121,7 +126,7 @@ export const CLEAN_TOOLS = (removeBackground: boolean): RailTool<keyof typeof CL
   { id: 'despeckle', label: CLEAN_TOOL_LABEL.despeckle, key: 'D', icon: icon('M3 3h1v1H3zM8 2h1v1H8zM14 4h1v1h-1zM5 8h1v1H5zM11 8h1v1h-1zM2 13h1v1H2zM8 13h1v1H8zM14 12h1v1h-1z') },
   { id: 'heal', label: CLEAN_TOOL_LABEL.heal, key: 'J', icon: icon('M4.5 11.5l7-7a2.1 2.1 0 013 3l-7 7a2.1 2.1 0 01-3-3zM7.5 8.5l3 3M8 6l.01.01M10 8l.01.01M6 10l.01.01M8 12l.01.01') },
   { id: 'fill', label: CLEAN_TOOL_LABEL.fill, key: 'G', icon: icon('M3.5 9.5L9 4l5.5 5.5L9 15zM9 4L7 2M14.5 9.5c.8 1.4 1.5 2.4 1.5 3.2a1.5 1.5 0 01-3 0c0-.8.7-1.8 1.5-3.2z') },
-  { id: 'wand', label: CLEAN_TOOL_LABEL.wand, key: 'W', icon: icon('M2.5 15.5l8-8M9 6l2 2M12.5 1.5v3M15.5 4.5h-3M14.5 2.5l-1 1M15.5 8l-1-.5M8 2.5l.5 1') },
+  { id: 'wand', label: CLEAN_TOOL_LABEL.wand, key: 'W', icon: icon(WAND) },
   {
     id: 'keep',
     label: CLEAN_TOOL_LABEL.keep,

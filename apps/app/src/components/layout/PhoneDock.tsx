@@ -57,7 +57,7 @@ export function PhoneDock(w: Workspace) {
   const dockSlots: [DockSlot, DockSlot, DockSlot, DockSlot] =
     workMode === 'edit'
       ? [
-          withChoice(toolSlot('select', 'Select', DOCK_ICON.select, editTools, ['select', 'mirror'], tool, chooseTool), 'mirror', axisChoice),
+          withChoice(toolSlot('select', 'Select', DOCK_ICON.select, editTools, ['select', 'wand', 'mirror'], tool, chooseTool), 'mirror', axisChoice),
           toolSlot('nodes', 'Direct', DOCK_ICON.nodes, editTools, ['nodes'], tool, chooseTool),
           {
             id: 'combine',

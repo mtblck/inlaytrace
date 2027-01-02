@@ -5,7 +5,8 @@ import type { SnapIndex } from '../../lib/snap'
 import { moveAxis, rotateBy } from './parts'
 import { useDragSnap } from './useDragSnap'
 import { addLassoPoint } from '../../lib/lasso'
-import { editsNodes, lassos, picksShapes, type Props, type SelectMode, type Tool } from './types'
+import { MAC } from '../../lib/keys'
+import { editsNodes, lassos, picksAlone, picksShapes, type Props, type SelectMode, type Tool } from './types'
 
 /** Screen pixels the pointer must travel before a press on a node becomes a drag. */
 const DRAG_PX = 3
@@ -174,6 +175,8 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
   // Read through a ref so the memoised hit paths can keep one stable callback.
   const shapeDown = useRef<(e: RPointerEvent, id: string) => void>(() => {})
   shapeDown.current = (e, id) => {
+    // A right-click (Ctrl-click on a Mac) is for the menu, which picks the shape itself if it isn't selected.
+    if (e.button !== 0 || (MAC && e.ctrlKey)) return
     // The Node lasso draws its loop from anywhere, over shapes too; a click picks the shape.
     if (tool === 'nodeLasso') return startMarquee(e, id)
     if (tool === 'nodes') {
@@ -186,9 +189,9 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
       return
     }
     if (!picksShapes(tool)) return
-    // The Lasso draws its loop from any shape not selected, so it can start over the drawing; a selected one
-    // moves, but for a loop that adds or takes out (⇧, ⌥).
-    if (tool === 'lasso' && (!selectedSet.has(id) || e.shiftKey || e.altKey)) return startMarquee(e, id)
+    // The Lasso draws its loop (and the Magic wand its box) from any shape not selected, so it can start over the
+    // drawing; a selected one moves, but for a loop or a click that adds or takes out (⇧, ⌥).
+    if (picksAlone(tool) && (!selectedSet.has(id) || e.shiftKey || e.altKey)) return startMarquee(e, id)
     if (e.shiftKey) {
       e.stopPropagation()
       props.onSelect(id, 'toggle')
@@ -197,7 +200,7 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
     const was = selectedSet.has(id)
     if (!was) props.onSelect(id, 'set')
     const p = toSvg(e)
-    if (p) startDrag(e, { kind: 'move', id, start: p, from: { x: e.clientX, y: e.clientY }, moved: false, reselect: was && props.selectedIds.length > 1, last: null })
+    if (p) startDrag(e, { kind: 'move', id, start: p, from: { x: e.clientX, y: e.clientY }, moved: false, reselect: was && (props.selectedIds.length > 1 || tool === 'wand'), last: null })
   }
   const onShapeDown = useCallback((e: RPointerEvent, id: string) => shapeDown.current(e, id), [])
   const enterNodes = useRef(props.onEnterNodes)

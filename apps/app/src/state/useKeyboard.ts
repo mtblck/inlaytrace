@@ -17,7 +17,7 @@ const CLEAN_KEYS = { c: 'crop', l: 'straighten', b: 'brush', e: 'eraser', d: 'de
  * Edit mode's tool keys: Illustrator's, where it has the tool (ADR 0020). M, L and \\ are its Rectangle, Ellipse and
  * Line, which are one tool here. Keep `key` in Workspace.tsx's EDIT_TOOLS in step.
  */
-const TOOL_KEYS = { v: 'select', a: 'nodes', q: 'lasso', p: 'pen', t: 'text', m: 'shape', l: 'shape', '\\': 'shape', g: 'gradient', k: 'fill', c: 'knife', o: 'mirror' } as const satisfies Record<string, Tool>
+const TOOL_KEYS = { v: 'select', a: 'nodes', q: 'lasso', y: 'wand', p: 'pen', t: 'text', m: 'shape', l: 'shape', '\\': 'shape', g: 'gradient', k: 'fill', c: 'knife', o: 'mirror' } as const satisfies Record<string, Tool>
 const SHIFT_TOOL_KEYS = { m: 'builder', e: 'erase', q: 'nodeLasso' } as const satisfies Record<string, Tool>
 const KIND_KEYS = { m: 'rect', l: 'ellipse', '\\': 'line' } as const satisfies Record<string, ShapeKind>
 const VIEW_KEYS = { h: 'move', z: 'zoom', i: 'pick' } as const

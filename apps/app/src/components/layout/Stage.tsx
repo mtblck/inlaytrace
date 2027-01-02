@@ -94,6 +94,9 @@ export function Stage(w: Workspace & { source: Source }) {
     selectedIds,
     selectedNodes,
     select,
+    onWand,
+    wandTolerance,
+    setWandTolerance,
     onDragNode,
     onTransform,
     onAddNode,
@@ -215,7 +218,7 @@ export function Stage(w: Workspace & { source: Source }) {
         onBuild={(ids, remove) => void buildShapes(ids, remove)}
         buildRemoves={buildRemoves}
         axis={axis}
-        onSelect={select}
+        onSelect={tool === 'wand' ? onWand : select}
         onSelectNodes={selectNodes}
         onMarquee={onMarquee}
         onLasso={onLasso}
@@ -285,6 +288,8 @@ export function Stage(w: Workspace & { source: Source }) {
           onStrokeWidth={setDrawStroke}
           eraserWidth={eraserWidth}
           onEraserWidth={setEraserWidth}
+          wandTolerance={wandTolerance}
+          onWandTolerance={setWandTolerance}
           penNodes={penNodes}
           onPenCommand={(kind) => setPenCommand((c) => ({ kind, seq: (c?.seq ?? 0) + 1 }))}
           axis={axis}
