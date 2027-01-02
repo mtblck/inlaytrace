@@ -135,7 +135,7 @@ export function ToolFields(p: Omit<ToolBarProps, 'onMore'>) {
           )}
           {/* With a point in hand there's no room beside it: above the bar, if it says more than what was just seen. */}
           <span
-            className={!p.width.point ? 'line-clamp-2 min-w-0 leading-tight text-ink-muted' : p.width.loud ? 'absolute inset-x-0 bottom-full mb-1.5 rounded-md border border-rule bg-paper px-2.5 py-1.5 shadow-md' : 'sr-only'}
+            className={!p.width.point ? 'line-clamp-2 min-w-0 leading-tight text-ink-muted' : p.width.loud ? 'pointer-events-none absolute inset-x-0 bottom-full mb-1.5 rounded-md border border-rule bg-paper px-2.5 py-1.5 shadow-md' : 'sr-only'}
             role="status"
           >
             {p.width.note ?? 'Drag out from a line to widen it'}

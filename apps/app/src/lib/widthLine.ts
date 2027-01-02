@@ -175,11 +175,39 @@ function covers(rail: Rail, l: (at: number) => number, r: (at: number) => number
   return false
 }
 
+/**
+ * Where a bend is tighter than the line is wide, its inner side runs backwards,
+ * and the ring can cancel itself out over ground the line covers. Those
+ * stretches as triangles between the line and that side, all turning one way.
+ */
+function folds(rail: Rail, sides: [(at: number) => number, (at: number) => number]): Subpath[] {
+  const out: Subpath[] = []
+  const tri = (...p: [Pt, Pt, Pt]) => {
+    const turn = (p[1].x - p[0].x) * (p[2].y - p[0].y) - (p[1].y - p[0].y) * (p[2].x - p[0].x)
+    if (Math.abs(turn) > 1e-3) out.push({ closed: true, nodes: (turn > 0 ? p : p.reverse()).map((q) => ({ ...q, in: null, out: null })) })
+  }
+  for (const seg of rail.segs)
+    sides.forEach((width, i) => {
+      const rungs = seg.run.map((d) => {
+        const { p, t } = frame(seg, d)
+        return { p, t, q: along(p, normal(t), (i ? -1 : 1) * width((seg.from + d) / rail.length)) }
+      })
+      for (let k = 1; k < rungs.length; k++) {
+        const [a, b] = [rungs[k - 1], rungs[k]]
+        const go = sub2(b.q, a.q)
+        if (go.x * a.t.x + go.y * a.t.y >= 0) continue
+        tri(a.p, b.p, a.q)
+        tri(b.p, a.q, b.q)
+      }
+    })
+  return out
+}
+
 /** A long line's area by straight steps, for a preview that keeps up with the hand. */
 function sketched(rail: Rail, l: (at: number) => number, r: (at: number) => number): Subpath[] {
   const sides: [Ring, Ring] = [new Ring(), new Ring()]
   for (const { c, from, run } of rail.segs)
-    for (let k = 0; k <= STEPS; k += 4) {
+    for (let k = 0; k <= STEPS; k += rail.segs.length > 40 ? 4 : 1) {
       const t = k / STEPS
       const n = normal(unit(sub2(pointAt(c, Math.min(1, t + 1e-3)), pointAt(c, Math.max(0, t - 1e-3)))))
       const at = (from + run[k]) / rail.length
@@ -194,9 +222,9 @@ function sketched(rail: Rail, l: (at: number) => number, r: (at: number) => numb
 /**
  * What the line covers, outline by outline: closed rings for the nonzero rule,
  * which can cross themselves in a tight bend (lib/outline.ts cleans them up),
- * and whether a place is under it. `only` one of its outlines, and `loosely`, for a drag's preview.
+ * whether a place is under it, and the stretches they can miss. `only` one of its outlines, and `loosely`, for a drag's preview.
  */
-export function variedRings(v: Varied, only?: number, loosely = 0): { rings: Subpath[]; covers: (p: Pt) => boolean }[] {
+export function variedRings(v: Varied, only?: number, loosely = 0): { rings: Subpath[]; covers: (p: Pt) => boolean; folds: () => Subpath[] }[] {
   const { cap = 'round', join = 'round' } = v.style ?? {}
   return parse(v.line).flatMap((s, sub) => {
     if (only !== undefined && only !== sub) return []
@@ -206,9 +234,10 @@ export function variedRings(v: Varied, only?: number, loosely = 0): { rings: Sub
     const back = { of: (at: number) => r.of(1 - at), keys: r.keys.map((k) => 1 - k).reverse() }
     const rail = railOf(s)
     // A point: a dot, as an even line has it.
-    if (!rail.segs.length) return [{ rings: strokeRings([s], v.stroke, { cap, join }), covers: () => false }]
-    if (loosely && rail.segs.length > 40) return [{ rings: sketched(rail, l.of, r.of), covers: () => false }]
+    if (!rail.segs.length) return [{ rings: strokeRings([s], v.stroke, { cap, join }), covers: () => false, folds: () => [] }]
+    if (loosely && rail.segs.length > 10) return [{ rings: sketched(rail, l.of, r.of), covers: () => false, folds: () => [] }]
     const under = (p: Pt) => covers(rail, l.of, r.of, p)
+    const folded = () => folds(rail, [l.of, r.of])
     const ways = [
       { s, here: l, across: r.of(1), width: l.of(1) },
       { s: turned(s), here: back, across: l.of(0), width: r.of(0) },
@@ -222,6 +251,7 @@ export function variedRings(v: Varied, only?: number, loosely = 0): { rings: Sub
             return ring.close()
           }),
           covers: under,
+          folds: folded,
         },
       ]
     const ring = new Ring()
@@ -236,7 +266,7 @@ export function variedRings(v: Varied, only?: number, loosely = 0): { rings: Sub
       else if (cap === 'round') ring.arc(mid, { x: n.x * half, y: n.y * half }, Math.PI)
       else if (cap === 'square') for (const k of [half, -half]) ring.to(along(along(mid, n, k), t, half))
     }
-    return [{ rings: [ring.close()], covers: under }]
+    return [{ rings: [ring.close()], covers: under, folds: folded }]
   })
 }
 

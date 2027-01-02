@@ -18,6 +18,9 @@ export type WidthPoint = { sub: number; at: number; l: number; r: number }
 /** `line` is the path, `stroke` its width where no point says otherwise, `style` its ends and corners. */
 export type Varied = { line: string; stroke: number; style?: LineStyle; points: WidthPoint[]; of: string }
 
+/** How a shape is drawn, as text: the same only while nothing about its line has changed. */
+export const drawnAs = (p: { d: string; stroke?: number; line?: LineStyle }) => JSON.stringify([p.d, p.stroke, p.line])
+
 const MAX_POINTS = 500
 const PATH = /^[\d\s,.eE+\-MmLlHhVvCcSsQqTtAaZz]+$/
 

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Doc, DocPath } from '../../lib/doc'
 import { loadPaper } from '../../lib/paper'
 import { fingerprint } from '../../lib/textShape'
-import { variedOf, type Varied } from '../../lib/width'
+import { drawnAs, variedOf, type Varied } from '../../lib/width'
 import type { Tool } from '../../components/Canvas'
 import type { Selection } from './useSelection'
 
@@ -56,7 +56,7 @@ export function useWidth({ tool, selection, editDoc }: Input) {
     if (busy.current) return say('Still working on the last change. Try again in a moment.', true)
     const before = docRef.current?.paths.find((p) => p.id === id)
     if (!before) return
-    if (from !== undefined && before.d !== from) return say('The line changed during that drag. Try it again.', true)
+    if (from !== undefined && drawnAs(before) !== from) return say('The line changed during that drag. Try it again.', true)
     busy.current = true
     try {
       let next: DocPath

@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent } from 'react'
 import { arrowStep, clampTo } from '../../lib/crosshair'
 import { parsePath, serializePath, type Pt } from '../../lib/pathdata'
-import type { Varied } from '../../lib/width'
+import { drawnAs, type Varied } from '../../lib/width'
 import { lineOf, spotAt, variedRings, widthDrag, widthSpot, type WidthSpot } from '../../lib/widthLine'
 import { Crosshair } from './parts'
 import type { ShownPath } from './types'
@@ -19,14 +19,14 @@ export type WidthTool = {
   picked: { id: string; index: number } | null
   /** Select a line (null: none), with the width point `index` in hand, and a word on it. */
   pick: (id: string | null, index?: number | null, why?: string) => void
-  /** A finished drag: line `id` as it is now, the point changed, and the outline `from` which it was dragged. */
+  /** A finished drag: line `id` as it is now, the point changed, and how it was drawn when it was taken hold of (`drawnAs`). */
   draw: (id: string, v: Varied, index: number, from: string) => void
 }
 type Props = WidthTool & { width: number; height: number; unit: number; hit: number; selected: readonly ShownPath[]; shapes: readonly ShownPath[]; toSvg: (e: { clientX: number; clientY: number }) => Pt | null; paused?: boolean }
 
 const DRAG_PX = 3
-/** `d` is the shape's outline as it was taken hold of. */
-type Hold = { spot: WidthSpot; d: string; from: Pt; to: Pt | null; alt: boolean }
+/** `drawn` is how the shape was drawn as it was taken hold of. */
+type Hold = { spot: WidthSpot; drawn: string; from: Pt; to: Pt | null; alt: boolean }
 
 /** A width point, or the spot one would go: a diamond on the line, hollow till it's there, and a handle on each side. */
 function Mark({ spot, unit, on }: { spot: WidthSpot; unit: number; on: boolean }) {
@@ -70,18 +70,21 @@ export function WidthLayer(p: Props) {
 
   /** The line there: a selected one first. */
   const find = (at: Pt) => widthSpot(p.selected, at, reach) ?? widthSpot(p.shapes, at, reach)
-  const outlineOf = (id: string) => p.shapes.find((s) => s.id === id)?.d ?? ''
+  const drawn = (id: string) => {
+    const shape = [...p.selected, ...p.shapes].find((s) => s.id === id)
+    return shape ? drawnAs(shape) : ''
+  }
   const finish = (h: Hold) => {
     setHold(null)
     if (h.to) {
       const { v, index } = widthDrag(h.spot, h.from, h.to, reach, h.alt)
-      return p.draw(h.spot.id, v, index, h.d)
+      return p.draw(h.spot.id, v, index, h.drawn)
     }
     // No drag: the point there is picked, or the line, to set its width by number.
     if (h.spot.index !== null) p.pick(h.spot.id, h.spot.index, 'Width point picked.')
     else if (p.selected.length === 1 && p.selected[0].id === h.spot.id) {
       const { sub, at: where, l, r, v } = h.spot
-      p.draw(h.spot.id, { ...v, points: [...v.points, { sub, at: where, l, r }] }, v.points.length, h.d)
+      p.draw(h.spot.id, { ...v, points: [...v.points, { sub, at: where, l, r }] }, v.points.length, h.drawn)
     } else p.pick(h.spot.id, null, 'Line selected. Drag out from it to widen it.')
   }
   const miss = () => {
@@ -104,7 +107,7 @@ export function WidthLayer(p: Props) {
       // A tap's press reaches the canvas as the finger lifts: nothing left to hold.
     }
     client.current = { x: e.clientX, y: e.clientY }
-    setHold({ spot, d: outlineOf(spot.id), from: at, to: null, alt: e.altKey })
+    setHold({ spot, drawn: drawn(spot.id), from: at, to: null, alt: e.altKey })
   }
   const onMove = (e: RPointerEvent<SVGRectElement>) => {
     const q = p.toSvg(e)
@@ -126,7 +129,7 @@ export function WidthLayer(p: Props) {
       if (!e.repeat && focused) {
         const spot = hold ? null : find(at)
         if (hold) finish({ ...hold, alt: e.altKey })
-        else if (spot) setHold({ spot, d: outlineOf(spot.id), from: at, to: null, alt: e.altKey })
+        else if (spot) setHold({ spot, drawn: drawn(spot.id), from: at, to: null, alt: e.altKey })
         else miss()
       }
     } else if (step) {

@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { docOf, NO_EDITS, visiblePaths, type Doc, type Edits } from '../../lib/doc'
 import { push, startHistory, undo } from '../../lib/history'
-import { variedOf } from '../../lib/width'
+import { drawnAs, variedOf } from '../../lib/width'
 import { lineOf } from '../../lib/widthLine'
 import { useSelection } from './useSelection'
 import { useShapeEdits } from './useShapeEdits'
@@ -86,9 +86,10 @@ it('keeps the sides in proportion typed through 0, and the last of numbers typed
 })
 
 it('leaves a line that changed since the drag began as it is, and says so', async () => {
-  const from = doc.paths[0].d
+  const from = drawnAs(doc.paths[0])
   await widen()
   const was = doc.paths[0]
   await change(() => w.onWidth.draw('a', { ...lineOf(traced.paths[0])!, points: [{ sub: 0, at: 0.8, l: 5, r: 5 }] }, 0, from), () => /during that drag/.test(w.width.note ?? ''))
-  expect([doc.paths[0], w.width.loud]).toEqual([was, true])
+  expect([doc.paths[0], w.width.loud]).toEqual([was, true])  // Its stroke alone counts too: the outline is the same, the line isn't.
+  expect(drawnAs({ ...traced.paths[0], stroke: 9 })).not.toBe(drawnAs(traced.paths[0]))
 })

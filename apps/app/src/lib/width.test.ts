@@ -60,6 +60,17 @@ describe('a line of varying width', () => {
     expect([parsePath(d).length, has(100, 100), has(31, 100), has(69, 100), has(75, 100), has(150, 100), has(146, 100)]).toEqual([2, false, true, true, false, true, false])
     expect(parsePath(outlineVaried(paper, varied('M20 80C20 20 40 20 40 80', [{ sub: 0, at: 0.5, l: 22, r: 22 }]))!).length).toBe(1)
   })
+  it('leaves no bite out of a bend tighter than the line is wide', () => {
+    const v = varied('M140.8 101.7C125.2 136.5 116.2 41.9 168.8 141.2', [{ sub: 0, at: 0.3, l: 4, r: 35 }], 6)
+    const d = outlineVaried(paper, v)!
+    const has = inside(d)
+    const [{ covers }] = variedRings(v)
+    expect(parsePath(d).length).toBe(1)
+    expect(flatten(parsePath(v.line)[0], 99).filter((p) => !has(p.x, p.y))).toEqual([])
+    const grid = Array.from({ length: 1600 }, (_, i) => ({ x: 90 + (i % 40) * 2.1, y: 60 + Math.floor(i / 40) * 2.1 }))
+    // A place right on the edge can fall either side of it.
+    expect(grid.filter((p) => covers(p) && !has(p.x, p.y)).length).toBeLessThan(3)
+  })
   it('keeps a hole that’s left where the line is wide, and a part that’s only a dot', () => {
     const square = outlineVaried(paper, varied('M20 20H80V80H20Z', [{ sub: 0, at: 0.125, l: 30, r: 30 }]))!
     expect([parsePath(square).length, inside(square)(40, 60), inside(square)(50, 45)]).toEqual([2, false, true])
@@ -68,7 +79,10 @@ describe('a line of varying width', () => {
   })
   it('previews a long line in time with the hand, near what it will be', () => {
     const v = varied(`M0 50${Array.from({ length: 120 }, (_, i) => `C${i * 30 + 10} 48 ${i * 30 + 20} 52 ${i * 30 + 30} 50`).join('')}`, [{ sub: 0, at: 0.5, l: 20, r: 5 }])
-    const [rough, exact] = [variedRings(v, 0, 0.3), variedRings(v)].map((x) => inside(serializePath(x.flatMap((y) => y.rings))))
+    const sketch = variedRings(v, 0, 0.3)
+    // Straight steps, with no curve to fit.
+    expect(sketch[0].rings[0].nodes.every((n) => !n.in && !n.out)).toBe(true)
+    const [rough, exact] = [sketch, variedRings(v)].map((x) => inside(serializePath(x.flatMap((y) => y.rings))))
     for (const [x, y] of [[1800, 31], [1800, 28], [1800, 54], [1800, 57], [900, 50], [900, 70]]) expect([x, y, rough(x, y)]).toEqual([x, y, exact(x, y)])
   })
   it('follows its shape when that’s moved, scaled and flipped, and is a plain shape once its outline changes', () => {

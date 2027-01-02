@@ -27,6 +27,9 @@ export const MAX_OFFSET = 0.5
 
 const areaOf = (item: Item) => Math.abs((item as unknown as { area?: number }).area ?? 0)
 
+/** Places inside a triangle, by how much of each corner is in them: its middle, and by each corner. */
+const SPOTS = [[1 / 3, 1 / 3, 1 / 3], [0.8, 0.1, 0.1], [0.1, 0.8, 0.1], [0.1, 0.1, 0.8]]
+
 /** A result as path data, without the slivers. */
 function write(item: Item): string {
   const kids = (item as unknown as { children?: Item[] }).children ?? [item]
@@ -94,7 +97,13 @@ function tools(paper: Paper) {
   }
   /** A line of varying width, as the area it covers. */
   const varied = (v: Varied): Item | null => {
-    const parts = variedRings(v).map(({ rings, covers }) => withoutPinholes(cover(rings), covers))
+    const parts = variedRings(v).map(({ rings, covers, folds }) => {
+      const area = withoutPinholes(cover(rings), covers)
+      // What a tight bend's inner side left out, put back.
+      const bare = (x: number, y: number) => !area.contains(new s.Point(x, y))
+      const lost = folds().filter(({ nodes: [a, b, c] }) => SPOTS.some(([i, j, k]) => bare(a.x * i + b.x * j + c.x * k, a.y * i + b.y * j + c.y * k)))
+      return lost.length ? withoutPinholes(unite([area, cover(lost)]), covers) : area
+    })
     return parts.length ? unite(parts) : null
   }
   return { fill, unite, stroke, line, varied }
