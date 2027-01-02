@@ -4,18 +4,19 @@ import { penPath, shapePath, type PenNode } from '../../lib/draw'
 import type { Pt } from '../../lib/pathdata'
 import type { NodeEdit } from '../../lib/pathNodes'
 import type { DrawLayerProps } from '../DrawLayer'
+import { tracks } from './types'
 
 /**
  * The Pen, Shape, Eraser and Knife from the keyboard, like the Fill tool (#223):
  * with the drawing focused from the keyboard, arrow keys move a crosshair and Space
  * (or Enter, but for the Pen, whose Enter ends a line) acts where it is: a Pen node, a node
  * added to a path or taken out,
- * or a shape's, a cut's or an eraser stroke's start, then its end. Escape drops a start.
+ * or a shape's, a cut's or a pencil or eraser stroke's start, then its end. Escape drops a start.
  * Keys do nothing until the crosshair shows, so a click that focused the drawing can't
  * draw where nobody can see.
  */
 export function useDrawKeys(p: DrawLayerProps, edits: { reach: number; how: (shift: boolean, alt: boolean) => NodeEdit | null }, nodes: PenNode[], setNodes: Dispatch<SetStateAction<PenNode[]>>, closes: (at: Pt) => boolean) {
-  /** The crosshair, shown while the sheet has keyboard focus, and a start it has set (with the Eraser's track from it). */
+  /** The crosshair, shown while the sheet has keyboard focus, and a start it has set (with the track from it). */
   const [cross, setCross] = useState<Pt | null>(null)
   const [focused, setFocused] = useState(false)
   const [anchor, setAnchor] = useState<{ at: Pt; track: Pt[] } | null>(null)
@@ -35,7 +36,8 @@ export function useDrawKeys(p: DrawLayerProps, edits: { reach: number; how: (shi
     }
     if (p.tool === 'text') return p.onText(at)
     if (!anchor) return setAnchor({ at, track: [at] })
-    if (p.tool === 'erase') p.onErase(anchor.track)
+    if (p.tool === 'pencil') p.onPencil(anchor.track, p.unit, edits.reach, p.selected)
+    else if (p.tool === 'erase') p.onErase(anchor.track)
     else if (p.tool === 'knife') {
       if (Math.hypot(at.x - anchor.at.x, at.y - anchor.at.y) > 0) p.onKnife(anchor.at, at)
     } else {
@@ -58,7 +60,7 @@ export function useDrawKeys(p: DrawLayerProps, edits: { reach: number; how: (shi
       setFocused(true)
       const to = { x: clampTo(at.x + step.dx * p.unit, p.width), y: clampTo(at.y + step.dy * p.unit, p.height) }
       setCross(to)
-      if (anchor && p.tool === 'erase') setAnchor({ ...anchor, track: [...anchor.track, to] })
+      if (anchor && tracks(p.tool)) setAnchor({ ...anchor, track: [...anchor.track, to] })
     } else return
     e.preventDefault()
     e.stopPropagation()

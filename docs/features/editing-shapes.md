@@ -7,7 +7,7 @@ order: 4
 **Edit shapes**, at the top left of the canvas in Look and Make (on a phone,
 *Edit* in the dock). Its tools are in the tool rail on the left, with their names (*Icons only* at its foot narrows it;
 in the dock, on a phone: see [On a phone](on-a-phone.md)): *Select* (V) for whole
-shapes and groups, *Direct select* (A) for one shape, even inside a group, and its nodes and curves, *Lasso* (Q), *Node lasso* (⇧Q) and *Magic wand* (Y), *Mirror* (O), *Fill* (K), *Pen* (P) with *Add node* (+) and *Delete node* (−), *Shape* (M), *Eraser* (⇧E), *Scissors* (C) and *Knife*. *Undo* and *Redo* are at the canvas's top left, *Done editing* at its top right. The panel (beside the canvas; below it on a phone)
+shapes and groups, *Direct select* (A) for one shape, even inside a group, and its nodes and curves, *Lasso* (Q), *Node lasso* (⇧Q) and *Magic wand* (Y), *Mirror* (O), *Fill* (K), *Pen* (P) with *Add node* (+) and *Delete node* (−), *Pencil* (N), *Shape* (M), *Eraser* (⇧E), *Scissors* (C) and *Knife*. *Undo* and *Redo* are at the canvas's top left, *Done editing* at its top right. The panel (beside the canvas; below it on a phone)
 shows the chosen tool's settings, then the layers and colors. Selecting a shape from the canvas starts Edit shapes; *Done editing*
 goes back to the step you came from, deselects and puts the tool back to Select.
 
@@ -366,6 +366,30 @@ export draws it.
 
 On a phone or tablet, where there's no Enter key, the panel has *Finish line*
 and *Cancel* while the Pen has nodes down.
+
+## Pencil (N): draw freehand
+
+Drag, and your line becomes a path of a few smooth curves when you let go. End it
+near where you began (within 15 pixels on screen) and it closes into a filled
+shape; otherwise it's a line, in the same color and *Line width* as the Pen's.
+*Smoothness* runs from 1, which keeps to your hand, to 5, which irons out the
+most and leaves the fewest nodes. It goes by the size you see, so zoom in to
+draw detail.
+
+With a path selected (the one you just drew is), the Pencil works on it, as in
+Illustrator:
+
+- **Start and end on its outline** to redraw the stretch between.
+- **Start at a line's loose end** to carry it on; finish at its other end to
+  close it.
+
+Start anywhere else and you get a new path. To draw over a selected shape without
+changing it, untick *Redraw the selected path* in the panel. On an edge shared
+with one neighbor the neighbor changes too; a stretch that runs along several
+neighbors, or a locked one, changes only the shape you drew on. Each line is one undo step.
+
+Without a pointer, Tab to the image, press Space to start, draw with the arrow
+keys and press Space again to end; Esc drops it.
 
 ## Add and remove nodes on a path: Pen (P), Add node (+), Delete node (−)
 

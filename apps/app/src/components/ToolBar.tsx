@@ -22,6 +22,8 @@ export type ToolBarProps = {
   onColour: (hex: string) => void
   strokeWidth: number
   onStrokeWidth: (n: number) => void
+  smoothness: number
+  onSmoothness: (n: number) => void
   eraserWidth: number
   onEraserWidth: (n: number) => void
   wandTolerance: number
@@ -37,7 +39,7 @@ export type ToolBarProps = {
 }
 
 /** The tools that have a bar. Knife has nothing to set, and Select works on what's selected; Direct select's bar acts on the picked nodes. */
-export const hasToolBar = (tool: Tool) => editsNodes(tool) || editsPaths(tool) || tool === 'wand' || tool === 'pen' || tool === 'shape' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
+export const hasToolBar = (tool: Tool) => editsNodes(tool) || editsPaths(tool) || tool === 'wand' || tool === 'pen' || tool === 'pencil' || tool === 'shape' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
 
 /** A small number box that keeps what you type while it has focus and applies each valid number. */
 export function Num(p: { label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; id: string }) {
@@ -97,6 +99,13 @@ export function ToolFields(p: Omit<ToolBarProps, 'onMore'>) {
           {p.shape.kind === 'rect' && <Num id="bar-radius" label="Corners" value={p.shape.radius} min={0} max={10000} step={1} onChange={(n) => set({ radius: n })} />}
           {p.shape.kind === 'polygon' && <Num id="bar-sides" label="Sides" value={p.shape.sides} min={MIN_SIDES} max={MAX_SIDES} step={1} onChange={(n) => set({ sides: Math.round(n) })} />}
           {p.shape.kind === 'line' && width}
+        </>
+      )}
+      {p.tool === 'pencil' && (
+        <>
+          {colour('Drawing color')}
+          {width}
+          <Num id="bar-smoothness" label="Smooth" value={p.smoothness} min={1} max={5} step={1} onChange={p.onSmoothness} />
         </>
       )}
       {p.tool === 'pen' && (

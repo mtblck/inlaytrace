@@ -8,8 +8,7 @@ import { BoxFields, RotateFields } from './TransformFields'
 import { NodeActions } from './NodeFields'
 import { AlignFields, SnapFields } from './AlignFields'
 import type { BooleanOp } from '../lib/boolean'
-import { MAX_ORDER, MIN_ORDER, sameAxis, type Axis, type MirrorAxis, type TurnAxis } from '../lib/mirror'
-import { MAX_SIDES, MIN_SIDES, type ShapeSettings } from '../lib/draw'
+import type { Axis } from '../lib/mirror'
 import type { Box } from '../lib/transform'
 import type { AlignHow, DistributeHow } from '../lib/align'
 import type { SnapSettings } from '../lib/snap'
@@ -18,27 +17,9 @@ import { Choice, Section } from './controls/fields'
 import { EDIT_HINT } from '../lib/hints'
 import { ALT, MOD, ONE_HANDLE, SHIFT, TOUCH } from '../lib/keys'
 import { TOOL_LABEL } from './Workspace'
-import { ShapeKinds } from './ShapeKinds'
-
-/** The Pen and Shape tools' settings (#210): what shape, its colour (shared with Fill) and a line's width. */
-export type DrawProps = {
-  shape: ShapeSettings
-  onShape: (s: ShapeSettings) => void
-  strokeWidth: number
-  onStrokeWidth: (w: number) => void
-  colour: string
-  onColour: (hex: string) => void
-  /** Colours in the drawing, offered as swatches. */
-  inks: string[]
-  /** Arm the eyedropper for the drawing colour; `picking` while it is. */
-  onPick: () => void
-  picking: boolean
-  /** How many nodes the Pen has down, and the panel's Finish and Cancel for it. */
-  penNodes: number
-  onPenCommand: (kind: 'finish' | 'cancel') => void
-  /** Draw the chosen shape in the middle of the drawing, without a drag. */
-  onAddShape: () => void
-}
+import { AxisNumber } from './AxisNumber'
+import { DrawFields, type DrawProps } from './DrawFields'
+import { Detected, MirrorFields, TurnFields, withoutScore } from './MirrorFields'
 
 /** The Eraser's and the Knife's settings (#211): the Eraser's width, and why the last drag changed nothing. */
 export type CutProps = { eraserWidth: number; onEraserWidth: (w: number) => void; error: string | null; note?: string | null; selected: number; busy: boolean }
@@ -205,7 +186,7 @@ export function EditPanel(p: Props) {
         </div>
       )}
 
-      {(p.tool === 'pen' || p.tool === 'shape') && p.draw && <DrawFields tool={p.tool} {...p.draw} />}
+      {(p.tool === 'pen' || p.tool === 'pencil' || p.tool === 'shape') && p.draw && <DrawFields tool={p.tool} {...p.draw} />}
       {(p.tool === 'erase' || p.tool === 'knife') && p.cut && <CutFields tool={p.tool} {...p.cut} />}
 
       {p.tool === 'mirror' && (
@@ -243,8 +224,6 @@ export function EditPanel(p: Props) {
   )
 }
 
-
-const SHIFT_HINT = `${SHIFT} makes it square, a circle or a 45° line; ${ALT} draws it from the center.`
 /** The Eraser's and the Knife's fields (#211). */
 function CutFields(p: CutProps & { tool: 'erase' | 'knife' }) {
   const on = p.selected ? 'the selected shapes' : 'any shape (select some to keep it to those)'
@@ -265,167 +244,6 @@ function CutFields(p: CutProps & { tool: 'erase' | 'knife' }) {
         </p>
       )}
     </div>
-  )
-}
-
-/** The Pen and Shape tools' fields (#210). */
-function DrawFields(p: DrawProps & { tool: 'pen' | 'shape' }) {
-  const swatches = [...new Set(p.inks.map((h) => h.toLowerCase()))].slice(0, 16)
-  const set = (patch: Partial<ShapeSettings>) => p.onShape({ ...p.shape, ...patch })
-  const lines = p.tool === 'pen' || p.shape.kind === 'line'
-  return (
-    <div className="space-y-3" data-draw-fields={p.tool}>
-      <p className="field-hint">
-        {p.tool === 'pen'
-          ? 'Click to put down corners, drag to pull out a curve. Click the first node to close the shape (filled), or press Enter or Esc to end it as a line. Backspace takes back a node.'
-          : `Drag to draw. ${SHIFT_HINT} The new shape goes just above the selected one.`}
-      </p>
-      {p.tool === 'pen' && (
-        // For a Pen without a keyboard: what Enter (or Esc) and Backspace-all do. Always there, so focus
-        // stays put when a press ends the path and the buttons turn off.
-        <div className="grid grid-cols-2 gap-2">
-          <button className="btn" onClick={() => p.onPenCommand('finish')} disabled={p.penNodes < 2} title="End the path here, as a line (Enter)">
-            Finish line
-          </button>
-          <button className="btn" onClick={() => p.onPenCommand('cancel')} disabled={p.penNodes < 1} title="Drop the path you’re drawing">
-            Cancel
-          </button>
-        </div>
-      )}
-      {p.tool === 'shape' && (
-        <>
-          <ShapeKinds kind={p.shape.kind} onKind={(kind) => set({ kind })} />
-          {p.shape.kind === 'rect' && <AxisNumber id="shape-radius" label="Corner radius" value={p.shape.radius} min={0} max={10000} step={1} onChange={(n) => set({ radius: n })} />}
-          {p.shape.kind === 'polygon' && <AxisNumber id="shape-sides" label="Sides" value={p.shape.sides} min={MIN_SIDES} max={MAX_SIDES} step={1} onChange={(n) => set({ sides: Math.round(n) })} />}
-          <button className="btn w-full" onClick={p.onAddShape} title="Draw this shape in the middle of the drawing; then move and size it with Select">
-            Add shape
-          </button>
-        </>
-      )}
-      {lines && <AxisNumber id="draw-stroke" label="Line width" value={p.strokeWidth} min={0.5} max={500} step={0.5} onChange={p.onStrokeWidth} />}
-      <div className="flex items-center gap-2">
-        <input type="color" className="size-8 shrink-0 cursor-pointer rounded border border-rule" value={p.colour} onChange={(e) => p.onColour(e.target.value)} aria-label="Drawing color" />
-        <span className="num grow text-[13px]">{p.colour}</span>
-        <button className={`btn ${p.picking ? 'text-accent' : ''}`} onClick={p.onPick} aria-pressed={p.picking} title="Pick the color from the original image">
-          Pick
-        </button>
-      </div>
-      {swatches.length > 0 && (
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Draw with a color from the drawing">
-          {swatches.map((hex) => (
-            <button
-              key={hex}
-              className={`size-6 rounded border ${hex === p.colour.toLowerCase() ? 'border-ink ring-1 ring-ink' : 'border-rule'}`}
-              style={{ background: hex }}
-              title={hex}
-              aria-label={`Draw with ${hex}`}
-              aria-pressed={hex === p.colour.toLowerCase()}
-              onClick={() => p.onColour(hex)}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-const withoutScore = ({ score: _, ...axis }: Axis & { score: number }): Axis => axis as Axis
-
-function describe(axis: Axis) {
-  if (axis.orientation === 'rotation') return `repeats ${axis.order} times round (${axis.cx}, ${axis.cy})`
-  return `mirrors across a ${axis.orientation} axis at ${axis.orientation === 'vertical' ? 'x' : 'y'} = ${axis.position}`
-}
-
-/** What the image looks like it has, and a way back to it after changing the axis. */
-function Detected({ detected, current, onUse }: { detected: Axis & { score: number }; current: Axis; onUse: () => void }) {
-  const using = sameAxis(detected, current)
-  return (
-    <div className="rounded-md border border-rule-soft bg-paper-sunk px-3 py-2 text-[12.5px]" data-detected="">
-      <p>
-        The image {describe(detected)}: {Math.floor(detected.score * 100)}% of it matches.
-      </p>
-      {!using && (
-        <button className="mt-1 text-ink-muted underline hover:text-ink" onClick={onUse}>
-          Use this axis
-        </button>
-      )}
-    </div>
-  )
-}
-
-function AxisNumber(props: { id: string; label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; action?: [string, () => void] }) {
-  return (
-    <div>
-      <div className="flex items-baseline justify-between">
-        <label htmlFor={props.id} className="field-label">
-          {props.label}
-        </label>
-        {props.action && (
-          <button className="text-[12.5px] text-ink-muted hover:text-ink" onClick={props.action[1]}>
-            {props.action[0]}
-          </button>
-        )}
-      </div>
-      <input
-        id={props.id}
-        type="number"
-        className="mt-1 w-full rounded-md border border-rule bg-paper px-2 py-1.5 font-mono text-[13px]"
-        min={props.min}
-        max={props.max}
-        step={props.step}
-        value={props.value}
-        onChange={(e) => {
-          const n = Number(e.target.value)
-          if (e.target.value !== '' && Number.isFinite(n)) props.onChange(Math.min(props.max, Math.max(props.min, n)))
-        }}
-      />
-    </div>
-  )
-}
-
-function MirrorFields({ axis, width, height, onAxis }: { axis: MirrorAxis; width: number; height: number; onAxis: (a: Axis) => void }) {
-  const v = axis.orientation === 'vertical'
-  const max = v ? width : height
-  const set = (patch: Partial<MirrorAxis>) => onAxis({ ...axis, ...patch })
-  return (
-    <>
-      <Choice
-        label="Keep"
-        value={axis.keep}
-        options={
-          v
-            ? [
-                ['start', 'Left'],
-                ['end', 'Right'],
-              ]
-            : [
-                ['start', 'Top'],
-                ['end', 'Bottom'],
-              ]
-        }
-        onChange={(k) => set({ keep: k })}
-      />
-      <div>
-        <AxisNumber id="axis-pos" label="Position" value={axis.position} min={0} max={max} step={0.5} onChange={(n) => set({ position: n })} action={['Center', () => set({ position: max / 2 })]} />
-        <p className="field-hint mt-1">Drag the dashed line on the canvas, or type a position. The faded side gets replaced.</p>
-      </div>
-    </>
-  )
-}
-
-function TurnFields({ axis, width, height, onAxis }: { axis: TurnAxis; width: number; height: number; onAxis: (a: Axis) => void }) {
-  const set = (patch: Partial<TurnAxis>) => onAxis({ ...axis, ...patch })
-  return (
-    <>
-      <AxisNumber id="turn-order" label="Repeats" value={axis.order} min={MIN_ORDER} max={MAX_ORDER} step={1} onChange={(n) => set({ order: Math.round(n) })} />
-      <div>
-        <div className="grid grid-cols-2 gap-2">
-          <AxisNumber id="turn-x" label="Center x" value={axis.cx} min={0} max={width} step={0.5} onChange={(n) => set({ cx: n })} />
-          <AxisNumber id="turn-y" label="Center y" value={axis.cy} min={0} max={height} step={0.5} onChange={(n) => set({ cy: n })} />
-        </div>
-        <p className="field-hint mt-1">Drag the dot on the canvas to move the center. Inside the circle, the slice pointing up is kept and the faded rest is replaced by copies of it. Outside the circle stays as it is.</p>
-      </div>
-    </>
   )
 }
 

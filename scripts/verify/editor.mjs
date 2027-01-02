@@ -285,7 +285,7 @@ import { url } from './args.mjs'
   await goTo(90, 120)
   await keys('Space')
   await goTo(190, 120)
-  check((await dp.locator('[data-erase-track]').count()) === 1, 'the Eraser’s keyboard stroke shows as it goes')
+  check((await dp.locator('[data-track=erase]').count()) === 1, 'the Eraser’s keyboard stroke shows as it goes')
   await keys('Space')
   await dp.waitForFunction(() => (document.querySelectorAll('svg[aria-label="Traced SVG"] path[fill="#dd2255"]')[0]?.getAttribute('d').match(/M/g) ?? []).length === 2, null, { timeout: 15000 }).catch(() => {})
   const keyed = await dp.locator('svg[aria-label="Traced SVG"] path[fill="#dd2255"]').first().getAttribute('d')

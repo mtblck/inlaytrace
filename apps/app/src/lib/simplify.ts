@@ -10,6 +10,7 @@ import { fitChain } from 'inlaytrace/experimental'
 import type { Doc } from './doc'
 import { fromCubics, nearestOnPath, sample } from './nodeops'
 import { nodeCount, parsePath, serializePath, type PathNode, type Pt, type Subpath } from './pathdata'
+import { reverseNodes } from './pathRuns'
 import { boxOf, edgeIndex, ends, key, parse, segCount } from './shared'
 
 /**
@@ -44,7 +45,6 @@ export function simplifySubpaths(subs: Subpath[], tolerance: number): Subpath[] 
 // one running each way, so neighbours still meet exactly. The run's end nodes
 // stay put, since that's where three shapes meet.
 
-const reverseNodes = (nodes: PathNode[]): PathNode[] => [...nodes].reverse().map((n) => ({ x: n.x, y: n.y, in: n.out, out: n.in }))
 const loopArea = (nodes: Pt[]) => nodes.reduce((a, p, i) => a + p.x * nodes[(i + 1) % nodes.length].y - nodes[(i + 1) % nodes.length].x * p.y, 0)
 
 type Run = { nodes: PathNode[]; sig: string; loop: boolean }

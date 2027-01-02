@@ -15,11 +15,12 @@ import { lineEnd, penDrag, penPath, shapePath, type PenNode, type ShapeSettings 
 import type { ShownPath } from '../lib/doc'
 import { nodeHit, type NodeEdit } from '../lib/pathNodes'
 import type { Pt } from '../lib/pathdata'
+import { tracks } from './canvas/types'
 import { Crosshair } from './canvas/parts'
 import { CutLine, NodeSign, PathNodes } from './canvas/PathNodes'
 import { useDrawKeys } from './canvas/useDrawKeys'
 
-export type DrawTool = 'pen' | 'addNode' | 'deleteNode' | 'shape' | 'text' | 'erase' | 'scissors' | 'knife'
+export type DrawTool = 'pen' | 'addNode' | 'deleteNode' | 'pencil' | 'shape' | 'text' | 'erase' | 'scissors' | 'knife'
 /** A request from the panel to the Pen, numbered so the same one can be sent twice. */
 export type PenCommand = { kind: 'finish' | 'cancel'; seq: number }
 
@@ -48,6 +49,8 @@ export type DrawLayerProps = {
   onEditNode: (at: Pt, reach: number, edit: NodeEdit, shapes: readonly ShownPath[]) => boolean
   /** The Scissors' first cut on a filled shape, waiting for its second. */
   cutFrom?: Pt | null
+  /** The Pencil's finished stroke: its points, SVG units per screen pixel, and how near a selected path it changes that instead. */
+  onPencil: (track: Pt[], unit: number, reach: number, selected: readonly ShownPath[]) => void
   /** The Eraser's width (SVG units), and its finished stroke. */
   eraserWidth: number
   onErase: (points: Pt[]) => void
@@ -65,7 +68,7 @@ const CLOSE_PX = 8
 const DRAG_PX = 3
 const NODE_PX = 7
 
-/** A press under way: where it began, where the pointer is once it moved, the Eraser's track, whether it closes the Pen's path, and whether it edits a path's nodes instead. */
+/** A press under way: where it began, where the pointer is once it moved, the Eraser's or Pencil's track, whether it closes the Pen's path, and whether it edits a path's nodes instead. */
 type Press = { at: Pt; client: Pt; to: Pt | null; track: Pt[]; closing: boolean; edit: NodeEdit | null }
 
 /** What the keys do with each tool, for the sheet's label. */
@@ -73,6 +76,7 @@ const KEYS: Record<DrawTool, string> = {
   pen: 'Pen. Arrow keys move the crosshair, Space puts a node down (on the first node, it closes the shape), Enter ends the path as a line, Backspace takes back a node. On the selected shape’s outline Space adds a node, on one of its nodes it removes it.',
   addNode: 'Add node. Arrow keys move the crosshair, Space adds a node to the outline under it.',
   deleteNode: 'Delete node. Arrow keys move the crosshair, Space removes the node under it.',
+  pencil: 'Pencil. Arrow keys move the crosshair, Space starts a line, arrows draw as they move, Space ends it. Escape cancels.',
   shape: 'Shape. Arrow keys move the crosshair, Space sets one corner, then Space again the opposite corner. Escape cancels.',
   text: 'Text. Arrow keys move the crosshair, Space puts text there, or picks the text already there.',
   scissors: 'Scissors. Arrow keys move the crosshair, Space cuts the outline under it. A filled shape takes two cuts to come apart; Escape drops the first.',
@@ -182,7 +186,8 @@ export function DrawLayer(p: DrawLayerProps) {
     if (!q || !(press || canEdit)) return
     setMods({ shift: e.shiftKey, alt: e.altKey })
     if (!press) return
-    if (p.tool === 'erase') setPress({ ...press, to: q, track: [...press.track, q] })
+    // Every place the hand went between two events, where the browser kept them.
+    if (tracks(p.tool)) setPress({ ...press, to: q, track: [...press.track, ...(e.nativeEvent.getCoalescedEvents?.() ?? []).map((c) => p.toSvg(c) ?? q), q] })
     else if (press.to || Math.hypot(e.clientX - press.client.x, e.clientY - press.client.y) >= DRAG_PX) setPress({ ...press, to: q })
   }
   const onUp = (e: RPointerEvent<SVGRectElement>) => {
@@ -194,6 +199,7 @@ export function DrawLayer(p: DrawLayerProps) {
       if (!press.to) p.onEditNode(press.at, reach, press.edit, p.shapes)
     }
     else if (p.tool === 'text') p.onText(press.to ?? press.at)
+    else if (p.tool === 'pencil') p.onPencil(press.track, p.unit, reach, p.selected)
     else if (p.tool === 'erase') p.onErase(press.track)
     else if (p.tool === 'knife') {
       if (press.to) p.onKnife(press.at, lineEnd(press.at, press.to, e.shiftKey))
@@ -232,7 +238,8 @@ export function DrawLayer(p: DrawLayerProps) {
     const all = [...nodes, ...placing, ...next]
     if (all.length >= 2) preview = { d: penPath(all, false), open: true }
   }
-  const track = p.tool === 'erase' && held ? held.track.map((q) => `${q.x},${q.y}`).join(' ') : null
+  const pencil = p.tool === 'pencil'
+  const track = tracks(p.tool) && held ? held.track.map((q) => `${q.x},${q.y}`).join(' ') : null
   const knife = p.tool === 'knife' && held?.to ? { a: held.at, b: press ? lineEnd(held.at, held.to, mods.shift) : held.to } : null
   const handle = p.tool === 'pen' && press?.to && !press.edit ? { a: { x: 2 * press.at.x - press.to.x, y: 2 * press.at.y - press.to.y }, b: press.to } : null
   const s = NODE_PX * p.unit
@@ -240,17 +247,17 @@ export function DrawLayer(p: DrawLayerProps) {
   return (
     <g data-draw={p.tool}>
       {track !== null && (
-        // The Eraser's track: a single point draws as a dot (a zero-length line with round caps).
+        // The Eraser's track, or the Pencil's line so far: a single point draws as a dot (a zero-length line with round caps).
         <polyline
           points={held!.track.length > 1 ? track : `${track} ${track}`}
           fill="none"
-          stroke="var(--c-accent)"
-          strokeOpacity={0.35}
-          strokeWidth={p.eraserWidth}
+          stroke={pencil ? p.colour : 'var(--c-accent)'}
+          strokeOpacity={pencil ? 1 : 0.35}
+          strokeWidth={pencil ? p.strokeWidth : p.eraserWidth}
           strokeLinecap="round"
           strokeLinejoin="round"
           pointerEvents="none"
-          data-erase-track=""
+          data-track={p.tool}
         />
       )}
       {p.tool === 'erase' && hover && !press && (

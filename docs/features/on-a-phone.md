@@ -40,7 +40,7 @@ with *Steps* in the middle. It shows the step you're in: tap it to choose
 
 | Step | Left | Right |
 | --- | --- | --- |
-| Edit shapes | *Select* (with Magic wand and Mirror), *Direct* (Direct select; its bar has Delete node, Smooth and Sharpen) | *Combine* (jumps to the Combine buttons for the selected shapes), *Draw* (Pen, Add node, Delete node, Shape, Text, Fill, Gradient, Eraser, Scissors, Knife) |
+| Edit shapes | *Select* (with Magic wand and Mirror), *Direct* (Direct select; its bar has Delete node, Smooth and Sharpen) | *Combine* (jumps to the Combine buttons for the selected shapes), *Draw* (Pen, Add node, Delete node, Pencil, Shape, Text, Fill, Gradient, Eraser, Scissors, Knife) |
 | Image | *Crop* (and Straighten), *Brush* (and Fill, Heal, Despeckle) | *Erase* (Eraser, Magic wand, Keep, Remove), *Levels* (jumps to Levels and Threshold) |
 
 A button with a small arrow holds more than one tool. Tap it to pick its
@@ -54,7 +54,8 @@ then offers the shapes (Rectangle, Ellipse, Polygon, Line), and picking
 In Edit shapes, the tool you're using puts its settings in a slim bar along the foot
 of the image, so they're there even with the panel tucked away: the color and
 the corner radius, sides or line width for *Shape*; the color, line width,
-*Finish* and *Cancel* for *Pen*; the color for *Fill*; the width for *Eraser*; the
+*Finish* and *Cancel* for *Pen*; the color for *Fill*; the color, line width and smoothness for
+*Pencil*; the width for *Eraser*; the
 tolerance for *Magic wand*;
 what to tap, and then what it did, for *Add node*, *Delete node* and *Scissors*;
 and the mirror button for *Mirror*. *More*, at the bar's end, opens the panel
@@ -68,7 +69,7 @@ The image takes deliberate gestures, so moving around never changes anything:
   the fingers land.
 - **One finger sliding** pans, unless it starts on something to drag: a
   selected shape or its handles, a node of the shape you're editing, the
-  split line or the mirror axis. While drawing (*Pen*, *Shape*, *Eraser*,
+  split line or the mirror axis. While drawing (*Pen*, *Pencil*, *Shape*, *Eraser*,
   *Knife*) it draws.
 - **A tap** selects the shape or node under it, or clears the selection on
   empty canvas. With *Fill* or the eyedropper, a tap fills or picks.
