@@ -25,9 +25,11 @@ const workspace = (over: Partial<Record<keyof Workspace, unknown>> = {}) => {
     imageSet: { grid: false },
     picking: null,
     wide: true,
-    viewMode: false,
+    editView: null,
+    edits: {},
+    rulerPref: { on: false, guides: true, unit: 'px' },
     ...Object.fromEntries(
-      ['startEditing', 'historyStep', 'chooseCleanTool', 'editCleanup', 'applyCrop', 'fixInImage', 'chooseTool', 'chooseViewTool', 'setTool', 'setWorkMode', 'setShortcutsOpen', 'setPicking', 'setRulerPref', 'setCropDraft', 'setBrush', 'setCleanPick', 'setWand', 'setSelectedIds', 'setSelectedNodes', 'groupSelection', 'ungroupSelection', 'arrangeSelection', 'deleteSelection', 'nudge', 'doCommand'].map((k) => [k, fn()]),
+      ['startEditing', 'historyStep', 'chooseCleanTool', 'editCleanup', 'applyCrop', 'fixInImage', 'chooseTool', 'chooseViewTool', 'setTool', 'setWorkMode', 'setShortcutsOpen', 'setPicking', 'setRulerPref', 'setCropDraft', 'setBrush', 'setCleanPick', 'setWand', 'setSelectedIds', 'setSelectedNodes', 'groupSelection', 'ungroupSelection', 'arrangeSelection', 'deleteSelection', 'nudge', 'doCommand', 'tryCommand', 'setShape', 'setSnapping', 'flagShapes', 'putViewDown'].map((k) => [k, fn()]),
     ),
     ...over,
   } as unknown as Workspace
@@ -66,11 +68,93 @@ describe('keyboard shortcuts', () => {
     const w = workspace({ editTools: EDIT_TOOLS(3, true) })
     mount(w)
     press('a')
-    press('m') // Mirror: this drawing has lines
+    press('o') // Mirror: this drawing has lines
     press('k') // Fill: a line trace
     press('q')
     press('Q', { shiftKey: true })
     expect(vi.mocked(w.chooseTool).mock.calls).toEqual([['nodes'], ['lasso'], ['nodeLasso']])
+  })
+
+  it('has Illustrator’s keys for the tools it shares (ADR 0020), as the rail shows them', () => {
+    const w = workspace()
+    mount(w)
+    for (const t of w.editTools) {
+      vi.mocked(w.chooseTool).mockClear()
+      const shift = t.key.startsWith('⇧')
+      // Delete node's minus sign is the hyphen key.
+      press(shift ? t.key.slice(1) : t.key === '−' ? '-' : t.key.toLowerCase(), { shiftKey: shift })
+      expect(vi.mocked(w.chooseTool).mock.calls, t.key).toEqual([[t.id]])
+    }
+    // M, L and \\ are one tool here, on three of its shapes.
+    const kinds: unknown[] = []
+    vi.mocked(w.setShape).mockImplementation((s) => void kinds.push(typeof s === 'function' ? s({ kind: 'polygon', radius: 2, sides: 5 }).kind : s))
+    for (const k of ['m', 'l', '\\']) press(k)
+    expect(kinds).toEqual(['rect', 'ellipse', 'line'])
+    // Inlay's old keys draw and erase nothing.
+    vi.mocked(w.chooseTool).mockClear()
+    press('u')
+    press('e')
+    expect(w.chooseTool).not.toHaveBeenCalled()
+  })
+
+  it('takes the Hand, Zoom and Eyedropper in Edit mode too, and Escape puts them down before it deselects', () => {
+    const w = workspace({ selectedIds: ['a'] })
+    mount(w)
+    for (const k of ['h', 'z', 'i']) press(k)
+    expect(vi.mocked(w.chooseViewTool).mock.calls).toEqual([['move'], ['zoom'], ['pick']])
+    // Not the Eyedropper with a Pen path half drawn: picking would drop it.
+    mount({ ...w, tool: 'pen', penNodes: 3 } as Workspace)
+    press('i')
+    expect(w.chooseViewTool).toHaveBeenCalledTimes(3)
+    mount({ ...w, editView: 'move' } as Workspace)
+    press('Escape')
+    expect(w.putViewDown).toHaveBeenCalled()
+    expect(w.setSelectedIds).not.toHaveBeenCalled()
+  })
+
+  it('masks, locks and hides with ⌘/Ctrl 7, 2 and 3, undoes them with Alt, and deselects with Shift A', () => {
+    const w = workspace({ selectedIds: ['a'], edits: { locked: ['b'], hidden: ['c'] } })
+    mount(w)
+    press('7', { metaKey: true, code: 'Digit7' })
+    press('¶', { metaKey: true, altKey: true, code: 'Digit7' })
+    expect(vi.mocked(w.tryCommand).mock.calls).toEqual([[{ kind: 'mask' }], [{ kind: 'unmask' }]])
+    press('2', { metaKey: true, code: 'Digit2' })
+    press('™', { metaKey: true, altKey: true, code: 'Digit2' })
+    press('3', { ctrlKey: true, code: 'Digit3' })
+    press('3', { ctrlKey: true, altKey: true, code: 'Digit3' })
+    expect(vi.mocked(w.flagShapes).mock.calls).toEqual([['locked', ['a'], true], ['locked', ['b'], false], ['hidden', ['a'], true], ['hidden', ['c'], false]])
+    // AltGr + 2 types a character on many keyboards.
+    press('@', { ctrlKey: true, altKey: true, code: 'Digit2' })
+    expect(w.flagShapes).toHaveBeenCalledTimes(4)
+    // Held down, they act once.
+    press('3', { metaKey: true, code: 'Digit3', repeat: true })
+    expect(w.flagShapes).toHaveBeenCalledTimes(4)
+    press('a', { metaKey: true, shiftKey: true })
+    expect(w.setSelectedIds).toHaveBeenLastCalledWith([])
+  })
+
+  it('turns smart guides on and off with ⌘/Ctrl U, and the guides with ⌘/Ctrl ; while the rulers show', () => {
+    const w = workspace({ rulerPref: { on: true, guides: true, unit: 'px' } })
+    mount(w)
+    press('u', { metaKey: true })
+    const snap = vi.mocked(w.setSnapping).mock.calls[0][0] as (s: object) => object
+    expect([snap({ shapes: true }), snap({}), snap({ shapes: false })]).toEqual([{ shapes: false }, { shapes: false }, { shapes: true }])
+    press(';', { ctrlKey: true })
+    const rulers = vi.mocked(w.setRulerPref).mock.calls[0][0] as (r: object) => object
+    expect(rulers({ on: true, guides: true })).toEqual({ on: true, guides: false })
+    mount(workspace({ setRulerPref: w.setRulerPref }))
+    press(';', { ctrlKey: true })
+    expect(w.setRulerPref).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves those keys to the browser with nothing selected, or outside Edit mode', () => {
+    for (const w of [workspace(), workspace({ workMode: 'trace', selectedIds: ['a'] })]) {
+      mount(w)
+      const e = new KeyboardEvent('keydown', { key: '2', code: 'Digit2', metaKey: true, bubbles: true, cancelable: true })
+      act(() => void document.body.dispatchEvent(e))
+      expect(e.defaultPrevented).toBe(false)
+      expect(w.flagShapes).not.toHaveBeenCalled()
+    }
   })
 
   it('picks Add node with + (or =) and Delete node with −, but leaves ⌘ + and ⌘ − to the zoom', () => {

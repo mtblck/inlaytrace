@@ -129,7 +129,7 @@ starts Edit shapes too.
   ([Comparing and zooming](comparing-and-zoom.md)).
 - **Rulers** at its top right: show or hide the rulers, show or hide the
   guides, clear the guides, and measure in pixels, inches or millimeters.
-- In Look and Make, H, Z and I still pick Move, Zoom and the Eyedropper.
+- H, Z and I pick the Hand, Zoom and the Eyedropper, in Look, Make and Edit shapes.
 
 ## The header
 

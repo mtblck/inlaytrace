@@ -9,6 +9,9 @@ export const SHAPE_KINDS: [ShapeKind, string][] = [
   ['line', 'Line'],
 ]
 
+/** The keys that pick the Shape tool on one of its shapes, as Illustrator's do; a polygon has none there either. */
+export const SHAPE_KEYS: Partial<Record<ShapeKind, string>> = { rect: 'M', ellipse: 'L', line: '\\' }
+
 /** The axis after choosing an orientation: centered on the drawing, keeping the side kept where it can. */
 export function axisFor(o: Axis['orientation'], axis: Axis, width: number, height: number): Axis {
   return o === 'rotation'

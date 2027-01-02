@@ -168,8 +168,8 @@ import { url } from './args.mjs'
     for (const m of mods) await dp.keyboard.up(m)
   }
   const nodesOf = (d) => (d.match(/[MLCZ]/gi) ?? []).filter((c) => !/[MZ]/i.test(c)).length
-  await dp.keyboard.press('u')
-  check((await dp.locator('[data-draw-fields="shape"]').count()) === 1, 'U picks the Shape tool')
+  await dp.keyboard.press('m')
+  check((await dp.locator('[data-draw-fields="shape"]').count()) === 1, 'M picks the Shape tool')
   await dp.getByLabel('Drawing color').fill('#dd2255')
   await drag([0.5, 0.5], [0.9, 0.7])
   check((await dp.locator(VECTOR).count()) === 3, `a drag draws a rectangle (${await dp.locator(VECTOR).count()} shapes)`)
@@ -179,9 +179,9 @@ import { url } from './args.mjs'
   check(Math.abs(rb.width - sheet.width * 0.4) < 3 && Math.abs(rb.height - sheet.height * 0.2) < 3, `the size of the drag (${Math.round(rb.width)} × ${Math.round(rb.height)})`)
   await dp.keyboard.press('v')
   check((await dp.locator('[data-selection-box]').getAttribute('data-selection-box')) === '1', 'the new shape is selected')
-  await dp.keyboard.press('u')
-  // ⇧: a circle; it lands just above the selected rectangle.
-  await dp.locator('[data-draw-fields]').getByRole('radio', { name: 'Ellipse' }).click()
+  await dp.keyboard.press('l')
+  // L is the Shape tool on its ellipse. ⇧: a circle; it lands just above the selected rectangle.
+  check((await dp.locator('[data-draw-fields]').getByRole('radio', { name: 'Ellipse' }).getAttribute('aria-checked')) === 'true', 'L picks the Shape tool on its ellipse')
   await drag([0.1, 0.6], [0.3, 0.95], ['Shift'])
   const eb = await dp.locator(VECTOR).last().boundingBox()
   check(Math.abs(eb.width - eb.height) < 2 && Math.abs(eb.width - sheet.width * 0.35) < 3, `⇧ draws a circle (${Math.round(eb.width)} × ${Math.round(eb.height)})`)
@@ -241,7 +241,7 @@ import { url } from './args.mjs'
   await dp.waitForFunction(() => document.querySelectorAll('[data-pen-node]').length === 0, null, { timeout: 5000 }).catch(() => {})
   check((await dp.locator(VECTOR).count()) === 6 && /Z$/.test(await dp.locator(VECTOR).last().getAttribute('d')), 'the Pen draws a closed shape from the keyboard')
   await dp.keyboard.press(`${MOD}+z`)
-  await dp.keyboard.press('u')
+  await dp.keyboard.press('m')
   await target.focus()
   await keys('ArrowLeft', 'ArrowRight', 'Space', ...times('ArrowRight', 6), ...times('ArrowDown', 4))
   check((await target.getAttribute('data-draw-start')) !== null && (await dp.locator('[data-draw-preview]').count()) === 1, 'Space sets a shape’s first corner, and the arrows preview it')
@@ -263,8 +263,8 @@ import { url } from './args.mjs'
   const halves = await Promise.all([0, 1].map((i) => blues.nth(i).boundingBox()))
   check((await blues.count()) === 2 && halves.every((b) => Math.abs(b.height - sheet.height * 0.1) < 2), `the Knife cuts the square into two halves of its color (${halves.map((b) => b && Math.round(b.height)).join(', ')} px tall)`)
   check((await dp.locator(VECTOR).count()) === 6, 'and leaves the background, which it didn’t cross, whole')
-  await dp.keyboard.press('e')
-  check((await dp.locator('[data-cut-fields="erase"]').count()) === 1, 'E picks the Eraser')
+  await dp.keyboard.press('Shift+E')
+  check((await dp.locator('[data-cut-fields="erase"]').count()) === 1, 'Shift E picks the Eraser')
   await dp.locator('[data-cut-fields]').getByLabel('Eraser width').fill('10')
   // Across the pink rectangle (100–180 × 100–140), through its middle.
   await drag([0.45, 0.6], [0.95, 0.6])

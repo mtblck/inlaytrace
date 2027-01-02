@@ -13,7 +13,7 @@ import { ToolGroupMenu } from './ToolGroupMenu'
 /** How long a press is held before the group's tools open. */
 export const HOLD_MS = 350
 
-export function ToolGroup<T extends string>(p: { tools: RailTool<T>[]; tool: T; onTool: (t: T) => void; slim: boolean; keys: boolean; btn: string }) {
+export function ToolGroup<T extends string>(p: { tools: RailTool<T>[]; tool: T | null; onTool: (t: T) => void; slim: boolean; keys: boolean; btn: string }) {
   // The member on show: the tool in hand if it's one of these, else the last one used here.
   const last = useRef<T>(p.tools[0].id)
   const inHand = p.tools.find((t) => t.id === p.tool)

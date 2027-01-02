@@ -9,7 +9,6 @@ import { addOp } from '../../lib/cleanup'
 import { RULER_PX } from '../../lib/rulers'
 import { Canvas } from '../Canvas'
 import { editsNodes, picksShapes } from '../canvas/types'
-import { ToolBar } from '../ToolBar'
 import { convert } from '../../lib/exportSize'
 import { BusyLabel, BusyPill } from '../Tracing'
 import { CanvasFloats } from './CanvasFloats'
@@ -18,6 +17,8 @@ import type { Workspace } from '../../state/useWorkspace'
 
 // Clean up is loaded the first time it opens, with the replay it runs.
 const CleanCanvas = onDemand(() => import('../CleanUp').then((m) => m.CleanCanvas))
+// A phone's bar for the Edit tool in hand.
+const ToolBar = onDemand(() => import('../ToolBar').then((m) => m.ToolBar))
 // The Engrave card's view of the photo on its material, loaded with the card.
 const EngraveStage = onDemand(() => import('../make/EngraveStage').then((m) => m.EngraveStage))
 const ShadeStage = onDemand(() => import('../make/ShadeStage').then((m) => m.ShadeStage))
@@ -41,7 +42,6 @@ export function Stage(w: Workspace & { source: Source }) {
     typeIn,
     moveAxis,
     wide,
-    viewMode,
     traceLine,
     busy,
     onPick,
@@ -53,7 +53,7 @@ export function Stage(w: Workspace & { source: Source }) {
     rulersOn,
     tool,
     workMode,
-    viewTool,
+    canvasView,
     picking,
     setPicking,
     axis,
@@ -227,7 +227,8 @@ export function Stage(w: Workspace & { source: Source }) {
         onAddNode={onAddNode}
         picking={!!picking}
         onPick={onPick}
-        view={wide && viewMode && viewTool !== 'pick' ? viewTool : null}
+        view={wide ? canvasView : null}
+        viewTouch={workMode === 'edit'}
         gradient={{
           line: gradientLine,
           radial: selectionGradient?.type === 'radial',

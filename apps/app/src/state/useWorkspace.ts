@@ -14,7 +14,7 @@ import { loadPaper } from '../lib/paper'
 import { sampleNamed } from '../lib/sample'
 import { track } from '../lib/track'
 import { editsNodes, type Tool } from '../components/canvas/types'
-import { CLEAN_TOOLS, EDIT_TOOLS, useWide, type ViewTool, type WorkMode } from '../components/Workspace'
+import { CLEAN_TOOLS, EDIT_TOOLS, useWide, type WorkMode } from '../components/Workspace'
 import { useSteps } from './useSteps'
 import { useMake } from './useMake'
 import type { ExportSize } from '../lib/exportSize'
@@ -31,7 +31,7 @@ import { useExports } from './useExports'
 import { useMakeJobs } from './useMakeJobs'
 import { useSavedSession, useSession, type OnOpened } from './useSession'
 import { useSizeSearch } from './useSizeSearch'
-import { DRAW_COLOUR } from '../lib/colors'
+import { useViewTools } from './useViewTools'
 import { loadParts } from '../components/onDemand'
 import { useCleanUp } from './useCleanUp'
 import { useDragOver } from './useDragOver'
@@ -77,11 +77,11 @@ export function useWorkspace() {
   const { editEntry, editFirst, consumeEditEntry, guided, useCase } = entry
   /** The workspace's mode (components/Workspace.tsx): Trace sets up the trace, Edit fixes its shapes. */
   const [workMode, setWorkMode] = useState<WorkMode>('trace')
-  /** The tool in hand where the mode has none of its own (Trace, Sticker & Cut): move around, zoom, or pick a color from the image. */
-  const [viewTool, setViewTool] = useState<ViewTool>('move')
   const panels = usePanels(workMode)
   const { setOpenRows, openRow, setDockNote, setPanelDown } = panels
   const [picking, setPicking] = usePicking()
+  const viewTools = useViewTools(workMode, tool, picking, setPicking)
+  const { putViewDown } = viewTools
   const [axis, setAxis] = useState<Axis | null>(null)
   /** Whether the user has moved the axis since this image opened; until then a detected one replaces it. */
   const axisTouched = useRef(false)
@@ -124,6 +124,7 @@ export function useWorkspace() {
         return inSet && imageSet.makeWith.current ? withCard(mine, imageSet.makeWith.current.card) : mine // a set's image takes the set's card (ADR 0019)
       })
     }
+    putViewDown()
     // An SVG sized in inches or mm exports at that size, as it was.
     setExportSize(next.svg?.size ?? null)
     setPicking(null)
@@ -302,6 +303,7 @@ export function useWorkspace() {
     setTool(t)
     setOpenRows((r) => (r.edit === 'tool' ? r : { ...r, edit: 'tool' }))
     setPicking(null)
+    putViewDown()
     if (!editsNodes(t)) setSelectedNodes([])
     // Nodes edits one shape and Mirror shows none, so neither keeps a
     // multi-selection that Delete could act on unseen.
@@ -310,21 +312,10 @@ export function useWorkspace() {
     if (t === 'mirror' || t === 'fill' || t === 'erase' || t === 'knife' || t === 'text') void loadPaper().catch(() => {}) // warm it up while the user picks a side, a colour or a place
     setFillError(null)
     setCutError(null)
-  }, [setOpenRows, setSelectedIds, setSelectedNodes, setPicking, setFillError, setCutError])
+  }, [setOpenRows, setSelectedIds, setSelectedNodes, setPicking, putViewDown, setFillError, setCutError])
 
   /** Edit mode's tool rail: floating over the canvas on a wide screen, in the mode bar on a phone (one or the other, never both). */
   const wide = useWide()
-  /** The swatch under the tools: the selection's color, or with nothing selected the color new shapes are drawn in. */
-  const viewMode = workMode === 'trace' || workMode === 'sticker'
-  const viewPicking = viewMode && viewTool === 'pick'
-  const chooseViewTool = (t: ViewTool) => {
-    setViewTool(t)
-    setPicking(t === 'pick' ? { target: DRAW_COLOUR } : null)
-  }
-  // The Eyedropper is put down when its pick is cancelled (Esc, Cancel) or another pick starts, and with the mode.
-  useEffect(() => {
-    if (viewTool === 'pick' && (!viewMode || picking?.target !== DRAW_COLOUR)) setViewTool('move')
-  }, [viewTool, viewMode, picking])
   const { fresh, traceLine, busy, firstTrace, stats } = useStatus(pipeline, svg, source)
 
   // ---- Export -------------------------------------------------------------
@@ -354,7 +345,7 @@ export function useWorkspace() {
   const traceSettings = useTraceSettings({ settings, setSettings, source, traceSource, traceText, sizeSearch, guard, detached, commit, clearSelection: () => selection.clear(), setPicking, presetPicked, setPresetPicked, ownLook, setGuessed, jobLook: useCase?.look, sharper: prep.sharper })
   const { changeSettings } = traceSettings
 
-  const eyedropper = useEyedropper({ session, doc, inks, image: traceSource ?? base ?? source, picking, setPicking, keep: viewPicking, settingsRef, changeSettings, setFillColour, editInks })
+  const eyedropper = useEyedropper({ session, doc, inks, image: traceSource ?? base ?? source, picking, setPicking, keep: viewTools.viewPicking, settingsRef, changeSettings, setFillColour, colorSelection: (hex, key) => selectedIds.length > 0 && shapes.styleSelection({ fill: hex }, key), editInks })
 
   const { theme, toggle } = useTheme()
 
@@ -382,12 +373,13 @@ export function useWorkspace() {
     ...eyedropper,
     ...panels,
     ...view,
+    ...viewTools,
     ...traceSettings,
     sizeSearch, cancelSize, recolorSeq, backgroundSeq, fileInput, session, historyStep, cleanup,
     tracedCleanup, pipeline, startOver, closeImage, detached, chooseOutside, open, openSample, sampleOpen, cleanable, cleanupPending, traced, doc, shown, size,
     stickerSettings, artIds, svg, stickerInks, inks, strokes, lineCount, lineTrace, selection, shapes, enterNodes, moveAxis, fixInImage, chooseMode, chooseTool,
-    wide, viewMode, viewPicking, chooseViewTool, traceLine, busy, firstTrace, stats, exports, downloadCleanPng, cutOverlaps, traceInstead, docked, editTools, cleanTools,
-    rulersOn, studio, jobs, thin, ...stepState, doneEditing, ...make, imageSet, settings, presetPicked, guessed, tool, setTool, workMode, setWorkMode, viewTool, picking, setPicking, axis, pending, setPending, dragOver, setDragOver,
+    wide, traceLine, busy, firstTrace, stats, exports, downloadCleanPng, cutOverlaps, traceInstead, docked, editTools, cleanTools,
+    rulersOn, studio, jobs, thin, ...stepState, doneEditing, ...make, imageSet, settings, presetPicked, guessed, tool, setTool, workMode, setWorkMode, picking, setPicking, axis, pending, setPending, dragOver, setDragOver,
     exportSize, setExportSize, source, edits, commit, fileBase, base, trace,
     traceSource, status, prep, sticker, side, stickerBusy, stickerError, fresh, theme, toggle,
     // What downloads is the drawing on screen: not during a re-trace, nor while the sticker is worked out.

@@ -17,7 +17,7 @@ import type { Workspace } from '../../state/useWorkspace'
 const FLOAT = 'rounded-md border border-rule bg-paper shadow-sm'
 
 export function CanvasFloats(w: Workspace) {
-  const { workMode, session, historyStep, chooseMode, doneEditing, detached, tool, cleanTool, viewTool, rulerPref, setRulerPref, guides, setGuides } = w
+  const { workMode, session, historyStep, chooseMode, doneEditing, detached, tool, cleanTool, viewTool, editView, rulerPref, setRulerPref, guides, setGuides } = w
   const editing = workMode === 'edit'
   const clean = workMode === 'clean'
   // Edit shapes and Done editing take each other's place, so the one pressed hands focus to the other.
@@ -39,14 +39,19 @@ export function CanvasFloats(w: Workspace) {
       </IconButton>
     </div>
   )
+  const zoomHint = `Click to zoom in, ${ALT}-click to zoom out.`
   const hint = editing
-    ? tool === 'pen' && w.selectedIds.length && !w.penNodes
-      ? PEN_ON_SHAPE_HINT
-      : EDIT_HINT[tool]
+    ? editView === 'zoom'
+      ? `${zoomHint} Esc goes back to your tool.`
+      : editView === 'move'
+        ? 'Drag to move around the drawing. Esc goes back to your tool.'
+        : tool === 'pen' && w.selectedIds.length && !w.penNodes
+          ? PEN_ON_SHAPE_HINT
+          : EDIT_HINT[tool]
     : clean
       ? CLEAN_HINT[cleanTool]
       : viewTool === 'zoom'
-        ? `Click to zoom in, ${ALT}-click to zoom out.`
+        ? zoomHint
         : null
   return (
     <>
@@ -104,6 +109,10 @@ export function CanvasFloats(w: Workspace) {
       )}
       {/* The foot: the views (not in Image, which has one canvas), and a line on the tool in hand above them. */}
       <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex flex-col items-center gap-2">
+        {/* Picked from the keyboard, with no button of their own, so a screen reader hears them from here. */}
+        <span role="status" className="sr-only">
+          {editing && editView ? `${editView === 'zoom' ? 'Zoom' : 'Hand'}. ${hint}` : ''}
+        </span>
         {hint && (
           <p className="max-w-full truncate rounded-md bg-ink/80 px-3 py-1.5 text-[12.5px] text-paper" data-canvas-hint="">
             {hint}

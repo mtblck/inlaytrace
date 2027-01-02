@@ -10,7 +10,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from '
 import type { Command } from '../lib/commands'
 import type { DocPath } from '../lib/doc'
 import { tidyFits, TIDY_LABEL } from '../lib/tidy'
-import { ALT, combo, MOD, SHIFT } from '../lib/keys'
+import { ALT, combo, MAC, MOD, SHIFT } from '../lib/keys'
 import type { NodeRef } from '../lib/pathdata'
 import { joinOffer } from '../lib/pathEnds'
 import type { MenuAt } from '../state/editing/useCommands'
@@ -76,8 +76,8 @@ export function menuItems(p: Pick<SelectionMenuProps, 'paths' | 'breakable' | 'm
     ...(p.paths.length === 1 ? [{ label: 'Edit nodes', run: () => p.onEditNodes(p.paths[0].id) }] : []),
   ]
   const mask: Item[] = [
-    ...(p.maskable ? [{ label: 'Use top as mask', hint: 'Show the other shapes only inside the top one', command: { kind: 'mask' } } as Item] : []),
-    ...(p.masked ? [{ label: 'Release mask', hint: 'Show the shapes whole again, with the mask back as a shape', command: { kind: 'unmask' } } as Item] : []),
+    ...(p.maskable ? [{ label: 'Use top as mask', hint: `Show the other shapes only inside the top one (${combo(MOD, '7')})`, command: { kind: 'mask' } } as Item] : []),
+    ...(p.masked ? [{ label: 'Release mask', hint: `Show the shapes whole again, with the mask back as a shape (${combo(MAC ? ALT + MOD : `${MOD}+${ALT}`, '7')})`, command: { kind: 'unmask' } } as Item] : []),
   ]
   const remove: Item[] = [
     p.onDeleteNodes

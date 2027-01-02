@@ -1,7 +1,7 @@
 /** The eyedropper: what it is picking a color for. */
 import { useEffect, useRef, useState } from 'react'
 import type { Settings } from '../engine/presets'
-import { addColors, DRAW_COLOUR, OWN_COLORS } from '../lib/colors'
+import { addColors, DRAW_COLOUR, OWN_COLORS, SELECTION_COLOUR } from '../lib/colors'
 import { colourAt, type Source } from '../lib/image'
 import { normalizeHex } from '../lib/svg'
 import { inksOf, recolorInk, type Doc } from '../lib/doc'
@@ -44,17 +44,25 @@ type Input = {
   settingsRef: { current: Settings }
   changeSettings: (next: Settings) => void
   setFillColour: (hex: string) => void
+  /** Gives the selected shapes the color, if there are any, as the undo step `key` names. */
+  colorSelection: (hex: string, key: string) => void
   editInks: ShapeEdits['editInks']
 }
 
 /** Picking a color, from the image or the whole screen, and giving it to what asked. */
-export function useEyedropper({ session: { commit }, doc, inks, image, picking, setPicking, keep, settingsRef, changeSettings, setFillColour, editInks }: Input) {
+export function useEyedropper({ session: { commit }, doc, inks, image, picking, setPicking, keep, settingsRef, changeSettings, setFillColour, colorSelection, editInks }: Input) {
+  /** Each pick is its own undo step, the same color twice too. */
+  const picks = useRef(0)
   /** A picked colour lands on its target as one undo step. */
   const applyPicked = (target: string, hex: string) => {
     const v = normalizeHex(hex)
     if (!v) return
     if (target === 'background') commit((e) => ({ ...e, background: v }))
     else if (target === DRAW_COLOUR) setFillColour(v)
+    else if (target === SELECTION_COLOUR) {
+      setFillColour(v)
+      colorSelection(v, `style-pick-${picks.current++}`)
+    }
     else if (target === OWN_COLORS) {
       // The screen picker resolves later: build on the settings as they are then.
       const now = settingsRef.current
@@ -66,7 +74,7 @@ export function useEyedropper({ session: { commit }, doc, inks, image, picking, 
   const onPick = (at: Pt) => {
     if (!picking || !image || !doc) return
     // An ink that a re-trace took away has nothing to recolour.
-    if (picking.target !== 'background' && picking.target !== OWN_COLORS && picking.target !== DRAW_COLOUR && !inks.some((i) => i.hex === picking.target)) return setPicking(null)
+    if (!['background', OWN_COLORS, DRAW_COLOUR, SELECTION_COLOUR].includes(picking.target) && !inks.some((i) => i.hex === picking.target)) return setPicking(null)
     const hex = colourAt(image, at.x / doc.width, at.y / doc.height)
     // A transparent pixel has no colour: stay armed for another click.
     if (!hex) return

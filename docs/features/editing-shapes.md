@@ -7,7 +7,7 @@ order: 4
 **Edit shapes**, at the top left of the canvas in Look and Make (on a phone,
 *Edit* in the dock). Its tools are in the tool rail on the left, with their names (*Icons only* at its foot narrows it;
 in the dock, on a phone: see [On a phone](on-a-phone.md)): *Select* (V) for whole
-shapes and groups, *Direct select* (A) for one shape, even inside a group, and its nodes and curves, *Lasso* (Q) and *Node lasso* (⇧Q), *Mirror* (M), *Fill* (K), *Pen* (P) with *Add node* (+) and *Delete node* (−), *Shape* (U), *Eraser* (E) and *Knife* (C). *Undo* and *Redo* are at the canvas's top left, *Done editing* at its top right. The panel (beside the canvas; below it on a phone)
+shapes and groups, *Direct select* (A) for one shape, even inside a group, and its nodes and curves, *Lasso* (Q) and *Node lasso* (⇧Q), *Mirror* (O), *Fill* (K), *Pen* (P) with *Add node* (+) and *Delete node* (−), *Shape* (M), *Eraser* (⇧E) and *Knife* (C). *Undo* and *Redo* are at the canvas's top left, *Done editing* at its top right. The panel (beside the canvas; below it on a phone)
 shows the chosen tool's settings, then the layers and colors. Selecting a shape from the canvas starts Edit shapes; *Done editing*
 goes back to the step you came from, deselects and puts the tool back to Select.
 
@@ -342,7 +342,7 @@ crosshair appears in the middle. The arrow keys move it (8 screen pixels a
 step, 40 with Shift) and Enter or Space fills under it. The eyedropper works
 the same way while it's armed.
 
-## Pen (P) and Shape (U): draw new shapes
+## Pen (P) and Shape (M): draw new shapes
 
 The *Pen* draws a path node by node. Click to put down a corner, or drag to
 pull out a curve: the handle follows the pointer and its partner mirrors it, so
@@ -422,7 +422,7 @@ plain Latin letters and the usual Western European accents (no œ or Ÿ); the
 panel says if yours has a character the font doesn't. Each is fetched from this site when you pick it
 (about 15 KB), and what you type never leaves your device.
 
-## Eraser (E) and Knife (C): rub out and cut
+## Eraser (⇧E) and Knife (C): rub out and cut
 
 The vector twins of Clean up's eraser: they change the shapes themselves, so
 nothing is traced again.

@@ -45,6 +45,8 @@ export function useDrawKeys(p: DrawLayerProps, edits: { reach: number; how: (shi
     setAnchor(null)
   }
   const onKeyDown = (e: RKeyboardEvent<SVGRectElement>) => {
+    // The Hand or Zoom is in hand: nothing draws, and Esc puts that down and keeps the start.
+    if (p.paused) return
     const at = cross ?? { x: p.width / 2, y: p.height / 2 }
     const step = arrowStep(e)
     if (e.key === 'Escape' && anchor) setAnchor(null)

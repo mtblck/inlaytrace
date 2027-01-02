@@ -45,7 +45,7 @@ export const TOOL_LABEL: Record<Tool, string> = { select: 'Select', nodes: 'Dire
 /** The Pen's nib, smaller and to the left, leaving room for a plus or a minus. */
 const NIB = 'M7 3.5l4.5 8L7 16l-4.5-4.5zM7 3.5v6'
 
-/** Edit mode's tools, as the rail shows them. */
+/** Edit mode's tools, as the rail shows them, with Illustrator's key where it has the tool (ADR 0020). */
 /** `lines`: how many of the drawing's paths are lines (strokes); `lineTrace`: the trace is mostly lines. */
 export const EDIT_TOOLS = (lines: number, lineTrace = lines > 0): RailTool<Tool>[] => [
   // The selection tools share a slot: the solid arrow moves whole shapes and groups, the hollow one a single shape inside a group, and its nodes,
@@ -68,7 +68,7 @@ export const EDIT_TOOLS = (lines: number, lineTrace = lines > 0): RailTool<Tool>
   {
     id: 'mirror',
     label: TOOL_LABEL.mirror,
-    key: 'M',
+    key: 'O',
     icon: icon('M9 2v14M7 4L3 14h4zM11 4l4 10h-4z'),
     ...(lines ? { disabled: lines === 1 ? 'Mirror works on filled shapes, and this drawing has a line: delete it to mirror' : `Mirror works on filled shapes, and this drawing has ${lines.toLocaleString()} lines` } : {}),
   },
@@ -91,12 +91,13 @@ export const EDIT_TOOLS = (lines: number, lineTrace = lines > 0): RailTool<Tool>
   { id: 'pen', label: TOOL_LABEL.pen, key: 'P', icon: icon('M9 2l5 9-5 5-5-5zM9 2v7M9 11.5a1 1 0 100-2 1 1 0 000 2z'), group: 'pen' },
   { id: 'addNode', label: TOOL_LABEL.addNode, key: '+', ariaKey: 'Plus', icon: icon(`${NIB}M12 4.5h5M14.5 2v5`), group: 'pen' },
   { id: 'deleteNode', label: TOOL_LABEL.deleteNode, key: '−', ariaKey: '-', icon: icon(`${NIB}M12 4.5h5`), group: 'pen' },
-  { id: 'shape', label: TOOL_LABEL.shape, key: 'U', icon: icon('M2 9.5h6.5V16H2zM12.5 8a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM11 10l5 6h-6z') },
+  { id: 'shape', label: TOOL_LABEL.shape, key: 'M', icon: icon('M2 9.5h6.5V16H2zM12.5 8a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM11 10l5 6h-6z') },
   { id: 'text', label: TOOL_LABEL.text, key: 'T', icon: icon('M3.5 5.5v-2h11v2M9 3.5v11M6.5 14.5h5') },
   {
     id: 'erase',
     label: TOOL_LABEL.erase,
-    key: 'E',
+    key: '⇧E',
+    ariaKey: 'Shift+E',
     icon: icon('M10.5 3l4.5 4.5-7 7H4.5L2 12zM6 7.5L10.5 12M8 14.5h8'),
     ...(lineTrace ? { disabled: 'The Eraser works on filled shapes, and this trace has lines' } : {}),
   },
@@ -150,7 +151,7 @@ export function railSlots<T extends string>(tools: RailTool<T>[]): RailTool<T>[]
   return out
 }
 
-/** Look and Make (Trace, Sticker & Cut) have no tools of their own: these are picked from the keyboard (H, Z, I) there. */
+/** The Hand, Zoom and Eyedropper, picked from the keyboard (H, Z, I) in every mode but Clean up (state/useViewTools.ts). */
 export type ViewTool = 'move' | 'zoom' | 'pick'
 
 /**
@@ -159,7 +160,7 @@ export type ViewTool = 'move' | 'zoom' | 'pick'
  * their names and keys (its last button; remembered in this browser). Under
  * the tools, the color in hand. Undo and Redo sit in the header.
  */
-export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T; onTool: (t: T) => void; swatch?: (slim: boolean) => ReactNode }) {
+export function ToolRail<T extends string>(p: { tools: RailTool<T>[]; tool: T | null; onTool: (t: T) => void; swatch?: (slim: boolean) => ReactNode }) {
   const [box, setBox] = usePersisted('inlay:tool-box', { slim: false })
   const slim = box.slim
   // With one-letter shortcuts off, their keys aren't offered.

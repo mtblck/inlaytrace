@@ -82,8 +82,10 @@ export type Props = {
   /** The eyedropper is armed: the next click on the image picks a colour from the original there (SVG units). */
   picking: boolean
   onPick: (at: Pt) => void
-  /** A view tool in hand (Trace, Sticker & Cut): a mouse drag moves around the image, or a click zooms in (Alt or Shift: out). */
+  /** The Hand or Zoom in hand: a mouse drag moves around the image, or a click zooms in (Alt or Shift: out). */
   view?: 'move' | 'zoom' | null
+  /** Whether it takes fingers too (Edit shapes, where they would use the tool under it). In Look and Make a tap still picks a shape. */
+  viewTouch?: boolean
   /** The Fill tool's click (SVG units): fill the shape or the area there. */
   onFill: (at: Pt) => void
   /** The mirror axis or turn centre, dragged to a new place. */

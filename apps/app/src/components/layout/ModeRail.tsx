@@ -5,13 +5,14 @@ import { FillSwatch } from '../Studio'
 import type { Workspace } from '../../state/useWorkspace'
 
 export function ModeRail(w: Workspace) {
-  const { chooseCleanTool, editTools, chooseTool, settings, tool, workMode, cleanTool, brush, setBrush, selectedShown, styleSelection, fillColour, setFillColour } = w
+  const { chooseCleanTool, editTools, chooseTool, settings, tool, workMode, editView, cleanTool, brush, setBrush, selectedShown, styleSelection, fillColour, setFillColour } = w
   const swatchSeq = useRef(0)
   const swatchFill = selectedShown.length ? (selectedShown.every((s) => s.fill === selectedShown[0].fill) ? selectedShown[0].fill : null) : fillColour
   const rail = (
     <ToolRail
       tools={editTools}
-      tool={tool}
+      // With the Hand or Zoom in hand (H, Z), none of these is.
+      tool={editView ? null : tool}
       onTool={chooseTool}
       swatch={(slim) => (
         <FillSwatch
@@ -34,6 +35,6 @@ export function ModeRail(w: Workspace) {
       swatch={(slim) => <FillSwatch slim={slim} color={brush.color} label="Paint color" name="Color" hint="The color the Brush and Fill paint in: click to change it" onColor={(hex) => setBrush((b) => ({ ...b, color: hex }))} />}
     />
   )
-  // Look and Make have no tools of their own: Edit shapes opens the drawing's (H, Z and I still pick Move, Zoom and the Eyedropper).
+  // Look and Make have no tools of their own: Edit shapes opens the drawing's (H, Z and I still pick the Hand, Zoom and the Eyedropper).
   return workMode === 'edit' ? rail : workMode === 'clean' ? cleanRail : null
 }
