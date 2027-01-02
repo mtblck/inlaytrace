@@ -36,7 +36,7 @@ export function useDrawKeys(p: DrawLayerProps, edits: { reach: number; how: (shi
     }
     if (p.tool === 'text') return p.onText(at)
     if (!anchor) return setAnchor({ at, track: [at] })
-    if (p.tool === 'pencil') p.onPencil(anchor.track, p.unit, edits.reach, p.selected)
+    if (p.tool === 'pencil' || p.tool === 'smooth') p.onPencil(anchor.track, p.unit, p.tool === 'smooth' ? p.hit * p.unit : edits.reach, p.shapes, p.tool === 'smooth')
     else if (p.tool === 'erase') p.onErase(anchor.track)
     else if (p.tool === 'knife') {
       if (Math.hypot(at.x - anchor.at.x, at.y - anchor.at.y) > 0) p.onKnife(anchor.at, at)

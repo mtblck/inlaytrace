@@ -78,7 +78,7 @@ describe('keyboard shortcuts', () => {
   it('has Illustrator’s keys for the tools it shares (ADR 0020), as the rail shows them', () => {
     const w = workspace()
     mount(w)
-    expect(w.editTools.filter((t) => !t.key).map((t) => t.id)).toEqual(['knife'])
+    expect(w.editTools.filter((t) => !t.key).map((t) => t.id)).toEqual(['smooth', 'knife'])
     for (const t of w.editTools.filter((t) => t.key)) {
       vi.mocked(w.chooseTool).mockClear()
       const shift = t.key.startsWith('⇧')

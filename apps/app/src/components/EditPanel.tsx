@@ -186,7 +186,7 @@ export function EditPanel(p: Props) {
         </div>
       )}
 
-      {(p.tool === 'pen' || p.tool === 'pencil' || p.tool === 'shape') && p.draw && <DrawFields tool={p.tool} {...p.draw} />}
+      {(p.tool === 'pen' || p.tool === 'pencil' || p.tool === 'smooth' || p.tool === 'shape') && p.draw && <DrawFields tool={p.tool} {...p.draw} />}
       {(p.tool === 'erase' || p.tool === 'knife') && p.cut && <CutFields tool={p.tool} {...p.cut} />}
 
       {p.tool === 'mirror' && (

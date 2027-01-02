@@ -50,7 +50,7 @@ const loopArea = (nodes: Pt[]) => nodes.reduce((a, p, i) => a + p.x * nodes[(i +
 type Run = { nodes: PathNode[]; sig: string; loop: boolean }
 
 /** Which other shapes run each segment of `s` back the other way: the segment's neighbours, '' for none. */
-function signatures(s: Subpath, id: string, index: Map<string, string[]>, frozen: ReadonlySet<string>): string[] {
+export function signatures(s: Subpath, id: string, index: Map<string, string[]>, frozen: ReadonlySet<string>): string[] {
   const out: string[] = []
   for (let i = 0; i < segCount(s); i++) {
     const [a, b] = ends(s, i)

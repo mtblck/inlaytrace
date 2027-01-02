@@ -2,7 +2,7 @@
 import { MAX_SIDES, MIN_SIDES, type ShapeSettings } from '../lib/draw'
 import { ALT, SHIFT } from '../lib/keys'
 import { AxisNumber } from './AxisNumber'
-import { PencilFields, type PencilProps } from './PencilFields'
+import { PencilFields, SmoothFields, type PencilProps } from './PencilFields'
 import { ShapeKinds } from './ShapeKinds'
 
 /** What shape, its colour (shared with Fill) and a line's width. */
@@ -28,10 +28,11 @@ export type DrawProps = {
 
 const SHIFT_HINT = `${SHIFT} makes it square, a circle or a 45° line; ${ALT} draws it from the center.`
 
-export function DrawFields(p: DrawProps & { tool: 'pen' | 'pencil' | 'shape' }) {
+export function DrawFields(p: DrawProps & { tool: 'pen' | 'pencil' | 'smooth' | 'shape' }) {
   const swatches = [...new Set(p.inks.map((h) => h.toLowerCase()))].slice(0, 16)
   const set = (patch: Partial<ShapeSettings>) => p.onShape({ ...p.shape, ...patch })
   const lines = p.tool !== 'shape' || p.shape.kind === 'line'
+  if (p.tool === 'smooth') return <SmoothFields {...p.pencil} />
   return (
     <div className="space-y-3" data-draw-fields={p.tool}>
       {p.tool === 'pencil' ? (

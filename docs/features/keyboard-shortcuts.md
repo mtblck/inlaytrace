@@ -64,12 +64,13 @@ panel. The choice is kept in this browser.
 | Enter or Esc | Pen: end an open path as a line |
 | Backspace | Pen: take back the last node |
 | N | Pencil: draw freehand; end near the start to close the shape. Along the selected path, it redraws that stretch or carries a line on from its end |
+| ⌥ drag | Pencil: smooth the outline you drag along (with *Smooth* in hand, draw) |
 | M, L, \\ | Shape: drag a rectangle, an ellipse or a line (a polygon is in the panel), or press *Add shape* there for one in the middle |
 | T | Text: click where it should start, then type in the panel, or press *Add text* there for some in the middle |
 | ⇧ drag, ⌥ drag | Shape: a square, circle or 45° line; from the center |
 | ⇧E | Eraser: rub out part of the shapes (the selected ones, if any) |
 | C | Scissors: click an outline to cut it there, at a node or between two (a filled shape takes two cuts) |
-| Tab, arrows, Space | Pen, Add node, Delete node, Scissors, Pencil, Shape, Text, Eraser and Knife without a pointer: Tab to the image, move the crosshair (⇧ for bigger steps), Space puts text or a node down (on the first node, it closes the path), adds or removes a node on a path, cuts it, or starts and then ends a pencil line, a shape, a stroke or a cut; Esc cancels |
+| Tab, arrows, Space | Pen, Add node, Delete node, Scissors, Pencil, Smooth, Shape, Text, Eraser and Knife without a pointer: Tab to the image, move the crosshair (⇧ for bigger steps), Space puts text or a node down (on the first node, it closes the path), adds or removes a node on a path, cuts it, or starts and then ends a pencil line, a shape, a stroke or a cut; Esc cancels |
 | H, Z | Hand: drag to move around; Zoom: click to zoom in, ⌥ click to zoom out. Your tool comes back when you press Esc or pick one |
 | I | Eyedropper: pick a color from the original image, for what you draw next, and for the selected shapes if there are any (finish a Pen path first) |
 | Double-click a shape | Edit its nodes (from Select) |
@@ -150,7 +151,8 @@ or command, so your hands don't have to relearn them. These are the main excepti
 | ⌘Y, Outline view | Ctrl + Y is Redo, as in other Windows apps |
 | E while dragging a marquee, only what's wholly inside | Hold ⌘ while dragging |
 
-The Knife has no key in either program: it's in the Eraser's slot, with the Scissors.
+The Knife has no key in either program: it's in the Eraser's slot, with the Scissors. Smooth has none either: it's in
+the Pencil's slot, and ⌥ with the Pencil in hand is it.
 
 Clean up works on pixels, not shapes, so its keys follow paint programs instead
 (B Brush, E Eraser, J Heal, W Magic wand).

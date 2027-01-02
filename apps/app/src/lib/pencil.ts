@@ -42,12 +42,12 @@ export function evenly(track: Pt[], step: number): Pt[] {
   return out
 }
 
-/** The track fitted with curves at smoothness `level`, its ends where they were. */
-export function fitTrack(track: Pt[], unit: number, level: number, closed = false): PathNode[] {
+/** The track fitted with curves at smoothness `level` (or as `how` says), its ends where they were. */
+export function fitTrack(track: Pt[], unit: number, level: number, closed = false, how = LEVELS[Math.round(level) - 1]): PathNode[] {
   // Worked out in screen pixels, which the fitter's distances are meant for.
   const pts = evenly(track, unit).map((p) => ({ x: p.x / unit, y: p.y / unit }))
   if (closed && pts.length > 2 && dist(pts[0], pts[pts.length - 1]) < 1) pts.pop()
-  const cubics = fitChain(pts, closed, { ...LEVELS[Math.round(level) - 1], snap: false })
+  const cubics = fitChain(pts, closed, { ...how, snap: false })
   const back = (p: Pt) => ({ x: p.x * unit, y: p.y * unit })
   return fromCubics(cubics.map((c) => c.map(back) as typeof c), closed).nodes
 }
