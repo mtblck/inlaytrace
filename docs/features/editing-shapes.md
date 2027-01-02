@@ -556,7 +556,7 @@ the drawing and whatever group it's in, as with Illustrator's Magic Wand.
   selection grows or shrinks to match.
 - **⇧-click** adds another color to the selection, or takes it out if the shape
   was already selected. **⌥-click** takes a color out. A click on empty canvas
-  deselects.
+  deselects, and a drag draws a box round shapes, as with Select.
 - A line counts by its color like any shape, and a gradient by the color it's
   listed under in *Colors*. Hidden and locked shapes are left out.
 

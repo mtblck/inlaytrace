@@ -250,7 +250,7 @@ export function useWorkspace() {
     startEditing()
   }, [startEditing])
   const selection = useSelection({ doc, shown, edits, tool, onEdit: enterEdit })
-  const wandPick = useWand(selection)
+  const wandPick = useWand(selection, sticker ? artIds : null)
   const { selectionBox, selectedIds, setSelectedIds, setSelectedNodes } = selection
   useEffect(() => setDockNote(null), [selectedIds, workMode, setDockNote])
   const shapes = useShapeEdits({ doc, traced, edits, commit, tool, selection })

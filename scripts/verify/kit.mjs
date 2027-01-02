@@ -515,7 +515,7 @@ export async function shapeOpChecks(page, label, id) {
 }
 
 /**
- * Pick a tool in the rail by name: its own button, or one in a slot that holds several (Select, Direct select
+ * Pick a tool in the rail by name: its own button, or one in a slot that holds several (Select, Direct select,
  * the lassos and the Magic wand share one, the Pen and the node tools another), from the list a right-click on the slot opens.
  */
 export async function pickTool(page, name) {

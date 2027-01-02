@@ -32,7 +32,7 @@ async function until(read, ok) {
 {
   const reds = '<path d="M10 10H40V40H10Z" fill="#d03030"/><path d="M60 10H90V40H60Z" fill="#c83838"/><path d="M10 60H40V90H10Z" fill="#3050d0"/><path d="M60 60H90V90H60Z" fill="#902020"/>'
   const page = await newPage({ width: 1440, height: 900 })
-  const { drawing, click } = await opened(page, reds)
+  const { drawing, at, click } = await opened(page, reds)
   const boxed = async () => Number(await page.locator('[data-selection-box]').getAttribute('data-selection-box', { timeout: 300 }).catch(() => 0))
   await page.keyboard.press('y')
   check((await page.locator('[data-rail] [data-tool-group~="wand"]').innerText()).startsWith('Magic wand'), 'Y picks the Magic wand, in Select’s slot')
@@ -45,6 +45,12 @@ async function until(read, ok) {
   await click(25, 75)
   await page.keyboard.up('Shift')
   check((await until(boxed, (n) => n === 4)) === 4, `Shift-click adds the blue (${await boxed()} shapes)`)
+  // A right-click on one of them is for the menu: the selection stays as it is.
+  await page.mouse.click(...(await at(25, 25)), { button: 'right' })
+  const menu = page.getByRole('menu')
+  await menu.waitFor({ timeout: 5_000 }).catch(() => {})
+  check((await menu.count()) === 1 && (await boxed()) === 4, `a right-click opens the menu on the whole selection (${await boxed()} shapes)`)
+  await page.keyboard.press('Escape')
   await page.keyboard.down('Alt')
   await click(25, 25)
   await page.keyboard.up('Alt')

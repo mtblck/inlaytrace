@@ -54,7 +54,8 @@ then offers the shapes (Rectangle, Ellipse, Polygon, Line), and picking
 In Edit shapes, the tool you're using puts its settings in a slim bar along the foot
 of the image, so they're there even with the panel tucked away: the color and
 the corner radius, sides or line width for *Shape*; the color, line width,
-*Finish* and *Cancel* for *Pen*; the color for *Fill*; the width for *Eraser*;
+*Finish* and *Cancel* for *Pen*; the color for *Fill*; the width for *Eraser*; the
+tolerance for *Magic wand*;
 what to tap, and then what it did, for *Add node* and *Delete node*;
 and the mirror button for *Mirror*. *More*, at the bar's end, opens the panel
 at the rest.

@@ -25,6 +25,7 @@ let back: () => void
 let steps: number
 const onEdit = vi.fn()
 
+let art: Set<string> | null = null
 function Probe({ traced, tool }: { traced: Doc; tool: Tool }) {
   const [history, setHistory] = useState(() => startHistory(NO_EDITS))
   edits = history.present
@@ -34,7 +35,7 @@ function Probe({ traced, tool }: { traced: Doc; tool: Tool }) {
   const shown = visiblePaths(doc, edits.inks)
   const commit = (next: (e: Edits) => Edits, key: string | null = null) => setHistory((h) => push(h, next(h.present), key))
   selection = useSelection({ doc, shown, edits, tool, onEdit })
-  wand = useWand(selection)
+  wand = useWand(selection, art)
   shapes = useShapeEdits({ doc, traced, edits, commit, tool, selection })
   return null
 }
@@ -147,6 +148,20 @@ describe('selecting', () => {
     expect(selection.selectedIds).toEqual(['brick', 'rust'])
     act(() => wand.onWand(null))
     expect(selection.selectedIds).toEqual([])
+  })
+
+  it('leaves a sticker’s undrawn background out of the wand’s pick', () => {
+    art = new Set(['b', 'c'])
+    show(three, 'wand')
+    act(() => wand.onWand('b'))
+    expect(selection.selectedIds).toEqual(['b', 'c'])
+    art = null
+  })
+
+  it('boxes shapes on their own with the wand, not their group', () => {
+    show(drawing(square('a', 0, { group: 'g1' }), square('b', 20, { group: 'g1' })), 'wand')
+    act(() => selection.onMarquee({ x: -1, y: -1, w: 5, h: 15 }, 'set', 'touch'))
+    expect(selection.selectedIds).toEqual(['a'])
   })
 
   it('picks again as the wand’s tolerance changes, but only while its own pick is the selection', () => {

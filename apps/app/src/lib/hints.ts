@@ -1,7 +1,7 @@
 /** The one-line explanations of the views and the tools: tooltips, and the line over the canvas (layout/CanvasFloats.tsx). */
 import type { Tool } from '../components/Canvas'
 import type { CleanTool } from '../components/CleanUp'
-import { ALT, ONE_HANDLE } from './keys'
+import { ALT, ONE_HANDLE, TOUCH } from './keys'
 
 /** Each way of comparing the trace with the image. */
 export const COMPARE_HINT = {
@@ -16,7 +16,7 @@ export const EDIT_HINT: Record<Tool, string> = {
   nodes: `Click a shape to show its nodes, then drag a node or its handles. Hold ${ONE_HANDLE} to bend one handle alone.`,
   lasso: `Draw a loop: every shape with a node inside it is selected, on its own. Shift adds, ${ALT} takes out.`,
   nodeLasso: `Draw a loop round nodes to pick them, one shape at a time. Shift adds, ${ALT} takes out.`,
-  wand: `Click a shape to select every shape in a similar color. Shift adds, ${ALT} takes out.`,
+  wand: TOUCH ? 'Tap a shape to select every shape in a similar color.' : `Click a shape to select every shape in a similar color. Shift adds, ${ALT} takes out.`,
   builder: `Drag across shapes to merge them into one. Hold ${ALT} to delete what you cross instead.`,
   mirror: 'Drag the axis, then mirror one side onto the other.',
   fill: 'Click a shape, or a gap between shapes, to fill it with the color in hand.',

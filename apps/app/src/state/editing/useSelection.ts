@@ -135,7 +135,7 @@ export function useSelection({ doc, shown, edits, tool, onEdit }: Input) {
     const touches = (clip: Clip | undefined): boolean => touched.get(clip) ?? (touched.set(clip, clipChain(clip).every((c) => pathsInRect(c.masks, rect).length)), touched.get(clip)!)
     const there = pick === 'contain' ? selectable : selectable.filter((p) => !p.mask && touches(p.clip))
     const inRect = pathsInRect(there, rect, pick)
-    const hits = (doc ? withGroups(doc, inRect) : inRect).filter((id) => selectableIds.has(id))
+    const hits = (doc && !picksAlone(tool) ? withGroups(doc, inRect) : inRect).filter((id) => selectableIds.has(id))
     pickShapes(hits, how)
   }
 

@@ -5,6 +5,7 @@ import type { SnapIndex } from '../../lib/snap'
 import { moveAxis, rotateBy } from './parts'
 import { useDragSnap } from './useDragSnap'
 import { addLassoPoint } from '../../lib/lasso'
+import { MAC } from '../../lib/keys'
 import { editsNodes, lassos, picksAlone, picksShapes, type Props, type SelectMode, type Tool } from './types'
 
 /** Screen pixels the pointer must travel before a press on a node becomes a drag. */
@@ -174,6 +175,8 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
   // Read through a ref so the memoised hit paths can keep one stable callback.
   const shapeDown = useRef<(e: RPointerEvent, id: string) => void>(() => {})
   shapeDown.current = (e, id) => {
+    // A right-click (Ctrl-click on a Mac) is for the menu, which picks the shape itself if it isn't selected.
+    if (e.button !== 0 || (MAC && e.ctrlKey)) return
     // The Node lasso draws its loop from anywhere, over shapes too; a click picks the shape.
     if (tool === 'nodeLasso') return startMarquee(e, id)
     if (tool === 'nodes') {
