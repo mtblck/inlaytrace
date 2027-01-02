@@ -7,13 +7,13 @@ order: 4
 **Edit shapes**, at the top left of the canvas in Look and Make (on a phone,
 *Edit* in the dock). Its tools are in the tool rail on the left, with their names (*Icons only* at its foot narrows it;
 in the dock, on a phone: see [On a phone](on-a-phone.md)): *Select* (V) for whole
-shapes and groups, *Direct select* (A) for one shape, even inside a group, and its nodes and curves, *Lasso* (Q) and *Node lasso* (⇧Q), *Mirror* (O), *Fill* (K), *Pen* (P) with *Add node* (+) and *Delete node* (−), *Shape* (M), *Eraser* (⇧E) and *Knife* (C). *Undo* and *Redo* are at the canvas's top left, *Done editing* at its top right. The panel (beside the canvas; below it on a phone)
+shapes and groups, *Direct select* (A) for one shape, even inside a group, and its nodes and curves, *Lasso* (Q), *Node lasso* (⇧Q) and *Magic wand* (Y), *Mirror* (O), *Fill* (K), *Pen* (P) with *Add node* (+) and *Delete node* (−), *Shape* (M), *Eraser* (⇧E) and *Knife* (C). *Undo* and *Redo* are at the canvas's top left, *Done editing* at its top right. The panel (beside the canvas; below it on a phone)
 shows the chosen tool's settings, then the layers and colors. Selecting a shape from the canvas starts Edit shapes; *Done editing*
 goes back to the step you came from, deselects and puts the tool back to Select.
 
-Select, Direct select and the two lassos share one slot at the top of the rail. It shows the one
+Select, Direct select, the two lassos and the Magic wand share one slot at the top of the rail. It shows the one
 in hand (or the last one used); hold the button down, right-click it, or press ⌥ + ↓ (Alt + ↓) on it to list all
-four, and let go over one (or click it) to pick it. A small triangle in the slot's corner marks it.
+five, and let go over one (or click it) to pick it. A small triangle in the slot's corner marks it.
 Their keys pick them directly.
 
 ## Select: pick, move and scale shapes
@@ -131,7 +131,7 @@ instead, so **Center** then **Middle** centers it on the page. **Space
 across** and **Space down** (three or more items) make the gaps between them
 even; the two at the ends stay where they are. Each is one undo step.
 
-*Snap*, in the Select, Lasso and Direct select panels, makes drags land exactly:
+*Snap*, in the Select, Lasso, Magic wand and Direct select panels, makes drags land exactly:
 
 - **To nodes** (on at first): a node or handle dragged within 6 screen pixels
   of another shape's node lands on it, and a ring shows where. Moving shapes
@@ -544,6 +544,24 @@ like a shape edit, the first one detaches the drawing from the trace.
   draws the loop.
 
 The lassos are in a wide screen's rail; a phone's dock doesn't have them yet.
+
+## Magic wand (Y): pick by color
+
+Click a shape and every shape in a similar color is selected, wherever it is in
+the drawing and whatever group it's in, as with Illustrator's Magic Wand.
+
+- **Tolerance**, in the panel (on a phone, in the bar under the canvas), is how far a color can be from the one you click: on a
+  scale of 0 to 255, no more than that much more or less red, green or blue. 0 takes
+  only that exact color; it starts at 32. Change it after a click and the
+  selection grows or shrinks to match.
+- **⇧-click** adds another color to the selection, or takes it out if the shape
+  was already selected. **⌥-click** takes a color out. A click on empty canvas
+  deselects.
+- A line counts by its color like any shape, and a gradient by the color it's
+  listed under in *Colors*. Hidden and locked shapes are left out.
+
+The selection then works as with Select: drag it, scale it, restyle it or delete it.
+To pick exactly one of the drawing's colors, the button beside it in *Colors* does that too.
 
 ## Direct select: move nodes and bend curves
 

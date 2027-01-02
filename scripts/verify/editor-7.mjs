@@ -1,0 +1,78 @@
+/** The editor part, seventh: the tools Illustrator has that came after the first set (Magic wand). Run by verify.mjs. */
+import { check, newPage, shot, svgOpened } from './kit.mjs'
+import { url } from './args.mjs'
+
+/** Open a drawing 200 by 100 and give back its places on screen. */
+async function opened(page, shapes) {
+  await page.goto(url)
+  const file = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">${shapes}</svg>`
+  await page.locator('input[type=file]').setInputFiles({ name: 'tools.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(file) })
+  await svgOpened(page)
+  const drawing = page.locator('svg[aria-label="Traced SVG"]')
+  let was = ''
+  await until(async () => JSON.stringify(await drawing.boundingBox()), (v) => v === was || ((was = v), false))
+  const at = async (x, y) => {
+    const b = await drawing.boundingBox()
+    return [b.x + (x / 200) * b.width, b.y + (y / 100) * b.height]
+  }
+  return { drawing, at, click: async (x, y) => page.mouse.click(...(await at(x, y))) }
+}
+
+/** Read until it's as it should be, or five seconds have gone. */
+async function until(read, ok) {
+  let v = await read()
+  for (let n = 0; n < 50 && !ok(v); n++) {
+    await new Promise((r) => setTimeout(r, 100))
+    v = await read()
+  }
+  return v
+}
+
+// ---- Magic wand ----
+{
+  const reds = '<path d="M10 10H40V40H10Z" fill="#d03030"/><path d="M60 10H90V40H60Z" fill="#c83838"/><path d="M10 60H40V90H10Z" fill="#3050d0"/><path d="M60 60H90V90H60Z" fill="#902020"/>'
+  const page = await newPage({ width: 1440, height: 900 })
+  const { drawing, click } = await opened(page, reds)
+  const boxed = async () => Number(await page.locator('[data-selection-box]').getAttribute('data-selection-box', { timeout: 300 }).catch(() => 0))
+  await page.keyboard.press('y')
+  check((await page.locator('[data-rail] [data-tool-group~="wand"]').innerText()).startsWith('Magic wand'), 'Y picks the Magic wand, in Select’s slot')
+  await click(25, 25)
+  check((await until(boxed, (n) => n === 2)) === 2, `a click with the wand selects both close reds, not the dark one or the blue (${await boxed()} shapes)`)
+  await shot(page, 'magic-wand')
+  await page.locator('[data-wand-fields] input').fill('80')
+  check((await until(boxed, (n) => n === 3)) === 3, `a wider tolerance takes in the dark red too (${await boxed()} shapes)`)
+  await page.keyboard.down('Shift')
+  await click(25, 75)
+  await page.keyboard.up('Shift')
+  check((await until(boxed, (n) => n === 4)) === 4, `Shift-click adds the blue (${await boxed()} shapes)`)
+  await page.keyboard.down('Alt')
+  await click(25, 25)
+  await page.keyboard.up('Alt')
+  check((await until(boxed, (n) => n === 1)) === 1, `Alt-click takes the reds out (${await boxed()} shape)`)
+  await page.keyboard.press('Delete')
+  check((await until(() => drawing.locator('path').count(), (n) => n === 3)) === 3, 'what the wand picked can be deleted')
+  // Clicking one of several already picked picks again, rather than narrowing to that one.
+  await click(25, 25)
+  await until(boxed, (n) => n === 3)
+  await click(75, 25)
+  await page.waitForTimeout(200)
+  check((await boxed()) === 3, `a click on a picked shape picks its color again (${await boxed()} shapes)`)
+  await click(120, 50)
+  check((await until(boxed, (n) => n === 0)) === 0, 'a click on empty canvas deselects')
+  await page.close()
+
+  const phone = await newPage({ width: 390, height: 844 }, 'light', { hasTouch: true, isMobile: true })
+  const small = await opened(phone, reds)
+  if ((await phone.locator('nav[data-dock]').getAttribute('data-dock')) !== 'edit') await phone.locator('[data-dock-slot=edit]').click()
+  await phone.locator('[data-dock-slot=select]').click()
+  await phone.locator('[data-dock-list=select]').getByRole('menuitemradio', { name: 'Magic wand' }).click()
+  await phone.waitForTimeout(400)
+  await phone.touchscreen.tap(...(await small.at(25, 25)))
+  const on = phone.locator('[data-selection-box]')
+  const tapped = await until(() => on.getAttribute('data-selection-box', { timeout: 300 }).catch(() => null), (v) => v === '2')
+  await shot(phone, 'phone-magic-wand')
+  await phone.locator('[data-tool-bar=wand] input').fill('0')
+  const exact = await until(() => on.getAttribute('data-selection-box', { timeout: 300 }).catch(() => null), (v) => v === '1')
+  check(tapped === '2' && exact === '1', `on a phone a tap picks the color, and the bar sets the tolerance (${tapped}, then ${exact})`)
+  await phone.close()
+}

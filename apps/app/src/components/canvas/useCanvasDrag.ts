@@ -5,7 +5,7 @@ import type { SnapIndex } from '../../lib/snap'
 import { moveAxis, rotateBy } from './parts'
 import { useDragSnap } from './useDragSnap'
 import { addLassoPoint } from '../../lib/lasso'
-import { editsNodes, lassos, picksShapes, type Props, type SelectMode, type Tool } from './types'
+import { editsNodes, lassos, picksAlone, picksShapes, type Props, type SelectMode, type Tool } from './types'
 
 /** Screen pixels the pointer must travel before a press on a node becomes a drag. */
 const DRAG_PX = 3
@@ -186,9 +186,9 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
       return
     }
     if (!picksShapes(tool)) return
-    // The Lasso draws its loop from any shape not selected, so it can start over the drawing; a selected one
-    // moves, but for a loop that adds or takes out (⇧, ⌥).
-    if (tool === 'lasso' && (!selectedSet.has(id) || e.shiftKey || e.altKey)) return startMarquee(e, id)
+    // The Lasso draws its loop (and the Magic wand its box) from any shape not selected, so it can start over the
+    // drawing; a selected one moves, but for a loop or a click that adds or takes out (⇧, ⌥).
+    if (picksAlone(tool) && (!selectedSet.has(id) || e.shiftKey || e.altKey)) return startMarquee(e, id)
     if (e.shiftKey) {
       e.stopPropagation()
       props.onSelect(id, 'toggle')
@@ -197,7 +197,7 @@ export function useCanvasDrag(props: Props, a: { tool: Tool; width: number; heig
     const was = selectedSet.has(id)
     if (!was) props.onSelect(id, 'set')
     const p = toSvg(e)
-    if (p) startDrag(e, { kind: 'move', id, start: p, from: { x: e.clientX, y: e.clientY }, moved: false, reselect: was && props.selectedIds.length > 1, last: null })
+    if (p) startDrag(e, { kind: 'move', id, start: p, from: { x: e.clientX, y: e.clientY }, moved: false, reselect: was && (props.selectedIds.length > 1 || tool === 'wand'), last: null })
   }
   const onShapeDown = useCallback((e: RPointerEvent, id: string) => shapeDown.current(e, id), [])
   const enterNodes = useRef(props.onEnterNodes)

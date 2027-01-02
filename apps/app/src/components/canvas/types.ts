@@ -10,9 +10,11 @@ import type { SnapSettings } from '../../lib/snap'
 import type { Guide } from '../../lib/rulers'
 
 export type ViewMode = 'split' | 'difference' | 'vector'
-export type Tool = 'select' | 'nodes' | 'lasso' | 'nodeLasso' | 'builder' | 'mirror' | 'fill' | 'gradient' | 'pen' | 'addNode' | 'deleteNode' | 'shape' | 'text' | 'erase' | 'knife'
-/** Select and the Lasso pick whole shapes and move them in a box; the Lasso picks each shape on its own, never its whole group. */
-export const picksShapes = (t: Tool) => t === 'select' || t === 'lasso'
+export type Tool = 'select' | 'nodes' | 'lasso' | 'nodeLasso' | 'wand' | 'builder' | 'mirror' | 'fill' | 'gradient' | 'pen' | 'addNode' | 'deleteNode' | 'shape' | 'text' | 'erase' | 'knife'
+/** Select, the Lasso and the Magic wand pick whole shapes and move them in a box. */
+export const picksShapes = (t: Tool) => t === 'select' || picksAlone(t)
+/** The Lasso and the Magic wand pick each shape on its own, never its whole group. */
+export const picksAlone = (t: Tool) => t === 'lasso' || t === 'wand'
 /** Direct select and the Node lasso edit one shape's nodes. */
 export const editsNodes = (t: Tool) => t === 'nodes' || t === 'nodeLasso'
 /** Add node and Delete node, in the Pen's slot: a click puts a node on a path or takes one out. */

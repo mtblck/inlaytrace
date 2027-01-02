@@ -7,6 +7,7 @@ import { nodeCount } from '../../lib/pathdata'
 import { editsNodes, editsPaths, picksShapes } from '../canvas/types'
 import { EditPanel } from '../EditPanel'
 import { LineFields } from '../NodeFields'
+import { WandFields } from '../WandFields'
 import { BuilderFields } from '../CommandFields'
 import { PathNodeFields } from '../PathNodeFields'
 import { ColorsSection } from './ColorsSection'
@@ -91,6 +92,8 @@ export function EditSection(w: Workspace) {
     cutError,
     cutNote,
     cutting,
+    wandTolerance,
+    setWandTolerance,
     fillError,
     filling,
     mirroring,
@@ -109,7 +112,9 @@ export function EditSection(w: Workspace) {
         <EditPanel
           tool={tool}
           toolFields={
-            tool === 'fill' ? (
+            tool === 'wand' ? (
+              <WandFields tolerance={wandTolerance} onTolerance={setWandTolerance} />
+            ) : tool === 'fill' ? (
               <BucketFields colour={fillColour} onColour={setFillColour} inks={shownInks} busy={filling} error={fillError} />
             ) : tool === 'gradient' ? (
               <GradientFields {...gradientProps} />

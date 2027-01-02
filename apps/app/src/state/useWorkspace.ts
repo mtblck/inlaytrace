@@ -25,6 +25,7 @@ import { usePipeline, useSticker } from './pipeline'
 import { useGradientEdits } from './editing/useGradientEdits'
 import { usePaperTools } from './editing/usePaperTools'
 import { useSelection } from './editing/useSelection'
+import { useWand } from './editing/useWand'
 import { useShapeEdits } from './editing/useShapeEdits'
 import { useCommands } from './editing/useCommands'
 import { useExports } from './useExports'
@@ -249,6 +250,7 @@ export function useWorkspace() {
     startEditing()
   }, [startEditing])
   const selection = useSelection({ doc, shown, edits, tool, onEdit: enterEdit })
+  const wandPick = useWand(selection)
   const { selectionBox, selectedIds, setSelectedIds, setSelectedNodes } = selection
   useEffect(() => setDockNote(null), [selectedIds, workMode, setDockNote])
   const shapes = useShapeEdits({ doc, traced, edits, commit, tool, selection })
@@ -366,6 +368,7 @@ export function useWorkspace() {
     ...entry,
     ...cleanUp,
     ...selection,
+    ...wandPick,
     ...shapes,
     ...gradients,
     ...paper,

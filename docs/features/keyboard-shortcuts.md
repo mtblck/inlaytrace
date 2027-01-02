@@ -50,6 +50,7 @@ panel. The choice is kept in this browser.
 | A | Direct select: pick one shape, even inside a group, and edit its nodes and curves |
 | Q | Lasso: draw a loop, and every shape with a node inside it is selected, on its own (not its whole group) |
 | ⇧Q | Node lasso: draw a loop round nodes to pick them, without picking the whole shape |
+| Y | Magic wand: click a shape to select every shape in a similar color (⇧ adds, ⌥ takes out) |
 | ⌥ ↓ | On Select's or the Pen's button in the rail: list the tools that share its slot (so does holding it) |
 | ⇧M | Shape builder: drag across shapes to merge them into one, in the color of the first; hold ⌥ to delete what the drag crosses |
 | O | Mirror |

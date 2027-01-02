@@ -5,7 +5,7 @@ import { boxOfShapes, clipChain, hiddenWith, withMasks, type Clip } from '../../
 import { parsePath, type NodeRef, type Pt } from '../../lib/pathdata'
 import { hasRef, nodesInRect, pathsInRect, type Box, type MarqueeHow } from '../../lib/transform'
 import type { SelectMode, Tool } from '../../components/Canvas'
-import { editsNodes } from '../../components/canvas/types'
+import { editsNodes, picksAlone } from '../../components/canvas/types'
 import { lassoNodes, pathsInLasso } from '../../lib/lasso'
 
 /** `ids` worked into the current selection: in place of it, taken out, or added at the end (a toggle adds or takes out by `on`, whether they count as selected). */
@@ -73,8 +73,8 @@ export function useSelection({ doc, shown, edits, tool, onEdit }: Input) {
       const next = (cur: string[]) => {
         if (id === null) return how === 'set' ? [] : cur
         // With Select a shape in a group stands for its whole group (but for any of it hidden or locked);
-        // Direct select and the Lasso tools pick the shape itself, as Illustrator's do.
-        const single = editsNodes(toolRef.current) || toolRef.current === 'lasso' || !docRef.current
+        // Direct select, the Lasso tools and the Magic wand pick the shape itself, as Illustrator's do.
+        const single = editsNodes(toolRef.current) || picksAlone(toolRef.current) || !docRef.current
         const ids = (single ? [id] : withGroups(docRef.current!, [id])).filter((x) => selectableRef.current.has(x))
         return ids.length ? combineIds(cur, ids, how, cur.includes(id)) : cur
       }

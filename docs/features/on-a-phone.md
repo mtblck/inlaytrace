@@ -40,7 +40,7 @@ with *Steps* in the middle. It shows the step you're in: tap it to choose
 
 | Step | Left | Right |
 | --- | --- | --- |
-| Edit shapes | *Select* (and Mirror), *Direct* (Direct select; its bar has Delete node, Smooth and Sharpen) | *Combine* (jumps to the Combine buttons for the selected shapes), *Draw* (Pen, Add node, Delete node, Shape, Text, Fill, Gradient, Eraser, Knife) |
+| Edit shapes | *Select* (with Magic wand and Mirror), *Direct* (Direct select; its bar has Delete node, Smooth and Sharpen) | *Combine* (jumps to the Combine buttons for the selected shapes), *Draw* (Pen, Add node, Delete node, Shape, Text, Fill, Gradient, Eraser, Knife) |
 | Image | *Crop* (and Straighten), *Brush* (and Fill, Heal, Despeckle) | *Erase* (Eraser, Magic wand, Keep, Remove), *Levels* (jumps to Levels and Threshold) |
 
 A button with a small arrow holds more than one tool. Tap it to pick its

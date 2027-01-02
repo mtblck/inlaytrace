@@ -2,7 +2,7 @@
  * A phone's tool bar (below lg): the Edit tool's settings in a slim bar along the
  * foot of the canvas, so they are in reach while you draw, even with the panel
  * tucked away. Shape: color, and its corner radius, sides or line width; Pen: color,
- * line width, Finish and Cancel; Fill: color; Eraser: width; Mirror: the mirror
+ * line width, Finish and Cancel; Fill: color; Eraser: width; Magic wand: tolerance; Mirror: the mirror
  * itself. *More* opens the panel at the tool's full settings. Clean up's brush has
  * its own bar (CleanUp.tsx). On a wide screen the sidebar holds all of this.
  */
@@ -11,6 +11,7 @@ import type { Tool } from './Canvas'
 import { editsNodes, editsPaths } from './canvas/types'
 import { MAX_SIDES, MIN_SIDES, type ShapeSettings } from '../lib/draw'
 import type { Axis } from '../lib/mirror'
+import { MAX_TOLERANCE } from '../lib/wand'
 import { actionLabel } from './toolChoices'
 
 export type ToolBarProps = {
@@ -23,6 +24,8 @@ export type ToolBarProps = {
   onStrokeWidth: (n: number) => void
   eraserWidth: number
   onEraserWidth: (n: number) => void
+  wandTolerance: number
+  onWandTolerance: (n: number) => void
   penNodes: number
   onPenCommand: (kind: 'finish' | 'cancel') => void
   axis: Axis | null
@@ -34,7 +37,7 @@ export type ToolBarProps = {
 }
 
 /** The tools that have a bar. Knife has nothing to set, and Select works on what's selected; Direct select's bar acts on the picked nodes. */
-export const hasToolBar = (tool: Tool) => editsNodes(tool) || editsPaths(tool) || tool === 'pen' || tool === 'shape' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
+export const hasToolBar = (tool: Tool) => editsNodes(tool) || editsPaths(tool) || tool === 'wand' || tool === 'pen' || tool === 'shape' || tool === 'fill' || tool === 'erase' || tool === 'mirror'
 
 /** A small number box that keeps what you type while it has focus and applies each valid number. */
 export function Num(p: { label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; id: string }) {
@@ -144,7 +147,8 @@ export function ToolFields(p: Omit<ToolBarProps, 'onMore'>) {
         ) : (
           <span className="min-w-0 truncate text-ink-muted">{p.nodes.shape ? 'Tap a node to show its handles' : 'Tap a shape to show its nodes'}</span>
         ))}
-            {p.tool === 'erase' && <Num id="bar-eraser" label="Eraser width" value={p.eraserWidth} min={1} max={500} step={1} onChange={p.onEraserWidth} />}
+      {p.tool === 'wand' && <Num id="bar-wand" label="Tolerance" value={p.wandTolerance} min={0} max={MAX_TOLERANCE} step={1} onChange={p.onWandTolerance} />}
+      {p.tool === 'erase' && <Num id="bar-eraser" label="Eraser width" value={p.eraserWidth} min={1} max={500} step={1} onChange={p.onEraserWidth} />}
       {p.tool === 'mirror' && p.axis && (
         <button className="btn btn-primary h-8 min-w-0 truncate px-3" onClick={p.onMirror} disabled={p.mirroring}>
           {p.mirroring ? 'Mirroring…' : actionLabel(p.axis)}

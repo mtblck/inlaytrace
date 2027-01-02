@@ -111,7 +111,7 @@ import { shots, url } from './args.mjs'
     await page.waitForTimeout(500)
     const menu = page.locator('[data-tool-menu]')
     const names = await menu.getByRole('menuitemradio').allInnerTexts()
-    check(names.map((t) => t.trim()).join(', ') === 'Select, Direct select, Lasso, Node lasso', `holding Select offers its tools (${names.join(', ')})`)
+    check(names.map((t) => t.trim()).join(', ') === 'Select, Direct select, Lasso, Node lasso, Magic wand', `holding Select offers its tools (${names.join(', ')})`)
     const lassoItem = await menu.getByRole('menuitemradio', { name: 'Lasso', exact: true }).boundingBox()
     await page.mouse.move(lassoItem.x + 20, lassoItem.y + lassoItem.height / 2, { steps: 4 })
     await page.mouse.up()

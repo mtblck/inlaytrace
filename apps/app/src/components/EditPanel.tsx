@@ -123,6 +123,7 @@ export function EditPanel(p: Props) {
 
   return (
     <Section title={TOOL_LABEL[p.tool]} row="tool" tool>
+      {p.toolFields}
       {picksShapes(p.tool) && (
         <div className="space-y-2">
           {p.selection ? (
@@ -158,7 +159,7 @@ export function EditPanel(p: Props) {
               </div>
             </>
           ) : (
-            <p className="field-hint">{p.tool === 'lasso' ? EDIT_HINT.lasso : TOUCH ? 'Tap a shape to select it, or drag round shapes from empty space.' : `Click a shape to select it, ${SHIFT}-click to add more, or drag round shapes from empty space. Double-click a shape to edit its nodes.`}</p>
+            <p className="field-hint">{p.tool !== 'select' ? EDIT_HINT[p.tool] : TOUCH ? 'Tap a shape to select it, or drag round shapes from empty space.' : `Click a shape to select it, ${SHIFT}-click to add more, or drag round shapes from empty space. Double-click a shape to edit its nodes.`}</p>
           )}
           {p.onGroupObjects && (
             <div className="space-y-1">
@@ -204,7 +205,6 @@ export function EditPanel(p: Props) {
         </div>
       )}
 
-      {p.toolFields}
       {(p.tool === 'pen' || p.tool === 'shape') && p.draw && <DrawFields tool={p.tool} {...p.draw} />}
       {(p.tool === 'erase' || p.tool === 'knife') && p.cut && <CutFields tool={p.tool} {...p.cut} />}
 
