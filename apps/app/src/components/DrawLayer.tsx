@@ -79,7 +79,7 @@ export function DrawLayer(p: DrawLayerProps) {
     if (!penActive) return
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable || el.closest('dialog'))) return
       const { nodes, p } = live.current
       if (e.key === 'Enter' || e.key === 'Escape') {
         if (nodes.length >= 2) p.onDrawn(penPath(nodes, false), true)

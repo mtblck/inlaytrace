@@ -12,6 +12,7 @@ import { onDemand } from './components/onDemand'
 import { useFocusRescue } from './lib/focusRescue'
 
 const ShortcutsDialog = onDemand(() => import('./components/Shortcuts').then((m) => m.ShortcutsDialog))
+const ConfirmDialog = onDemand(() => import('./components/layout/ConfirmDialog').then((m) => m.ConfirmDialog))
 
 export default function App() {
   const w = useWorkspace()
@@ -51,6 +52,7 @@ export default function App() {
 
       {shortcutsSeen && <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />}
       <ExportWindow {...w} />
+      {w.pending?.title && <ConfirmDialog pending={w.pending} setPending={w.setPending} />}
 
       <input
         ref={fileInput}

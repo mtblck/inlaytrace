@@ -1,10 +1,11 @@
-/** Questions the panel asks before going on: what to do with shapes outside an SVG's artboard, and whether to discard edits. */
+/** Questions the panel asks before going on: what to do with shapes outside an SVG's artboard, and whether a setting may discard edits (Undo brings them back; what can't be undone asks in ConfirmDialog.tsx). */
 
 import { useEffect } from 'react'
 import type { Workspace } from '../../state/useWorkspace'
 
 export function Prompts(w: Workspace) {
-  const { chooseOutside, pending, setPending, source, setPanelDown } = w
+  const { chooseOutside, setPending, source, setPanelDown } = w
+  const pending = w.pending?.title ? null : w.pending
   // A question for you never waits out of sight: on a phone, the tucked panel comes back up and scrolls to it.
   useEffect(() => {
     if (!pending) return

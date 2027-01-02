@@ -69,7 +69,7 @@ export function useKeyboard(w: Workspace) {
   }, [])
   onKeyRef.current = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement | null
-    if (isTextField(el) || shortcutsOpen) return
+    if (isTextField(el) || shortcutsOpen || w.pending?.title) return
     // All images hides the canvas: nothing may edit it unseen, and Escape closes it wherever focus is.
     if (w.imageSet.grid) {
       // Not an Escape that closes a dialog over it (Export).

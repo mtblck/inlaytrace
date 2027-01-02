@@ -79,7 +79,7 @@ export function cardForAll({ items, current, setItems, setPending }: Many, from:
   if (!edited.size) return
   const run = () => setItems((list) => list.map((i) => (edited.has(i.key) ? change(i, true) : i)))
   const them = edited.size === 1 ? 'it' : 'them'
-  setPending({ message: `${edited.size === 1 ? 'One other image has' : `${edited.size} other images have`} shape or color edits. ${to.label} traces ${them} again with its settings, which discards those edits; Keep editing leaves ${them} as ${edited.size === 1 ? 'it is' : 'they are'}. This can’t be undone.`, confirm: 'Discard and trace again', run })
+  setPending({ title: 'Trace again and discard edits?', message: `${edited.size === 1 ? 'One other image has' : `${edited.size} other images have`} shape or color edits. ${to.label} traces ${them} again with its settings, which discards those edits; Keep editing leaves ${them} as ${edited.size === 1 ? 'it is' : 'they are'}. This can’t be undone.`, confirm: 'Discard and trace again', run })
 }
 
 /** The look and settings on screen for every other image: each is traced again, after asking if any have edits to lose. */
@@ -87,7 +87,7 @@ export function lookForAll({ items, current, setItems, setPending }: Many, setti
   const edited = items.filter((i) => i.key !== current && i.edits && hasShapeEdits(i.edits)).length
   const look = { ...settings, merge: {} }
   const run = () => setItems((list) => list.map((i) => (i.key === current ? i : { ...retrace(i, look), edits: i.edits && { ...i.edits, doc: null, inks: NO_INKS } })))
-  if (edited) setPending({ message: `${edited === 1 ? 'One image has' : `${edited} images have`} shape or color edits, which a new look discards. This can’t be undone.`, confirm: 'Use it for all', run })
+  if (edited) setPending({ title: 'Use this look for all?', message: `${edited === 1 ? 'One image has' : `${edited} images have`} shape or color edits, which a new look discards. This can’t be undone.`, confirm: 'Use it for all', run })
   else run()
 }
 
@@ -106,6 +106,6 @@ export function takeOut({ items, current, setItems, setPending, now, screen, edi
     if (next) open(next, rest.length > 1)
   }
   const own = key === current ? edits : it.edits
-  if (own && hasEdits(own)) setPending({ message: `Take ${it.title ?? it.file.name} out of the set? Its edits go with it. This can’t be undone.`, confirm: 'Take it out', run })
+  if (own && hasEdits(own)) setPending({ title: 'Take it out of the set?', message: `The edits to ${it.title ?? it.file.name} go with it. This can’t be undone.`, confirm: 'Take it out', run })
   else run()
 }
