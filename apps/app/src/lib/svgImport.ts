@@ -104,7 +104,7 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
     const area = clip && areaFor(clip, multiply(m, parseTransform(el.getAttribute('transform') ?? '') ?? IDENTITY))
     if (clip && area === null) note('clip path (drawn unclipped)')
     if (!clip || area === null) return draw(el, m, parent, group, along)
-    const before = Object.keys(groups).length
+    const before = groupCount
     const g = `i${++groupCount}`
     groups[g] = group ? { parent: group } : {}
     const from = paths.length
@@ -117,7 +117,7 @@ export function importSvg(text: string, outsideChoice?: OutsideChoice): SvgImpor
     if (!box || cropsNothing(area!, { x: 0, y: 0, w: width, h: height }) || cropsNothing(area!, { x: box.x - wide, y: box.y - wide, w: box.w + 2 * wide, h: box.h + 2 * wide })) return
     // Under what it crops, which a mask released would otherwise cover. What moves as one with its mask is a group, never a layer.
     paths.splice(from, 0, { d: area!, fill: '#c8c8c8', group: g, mask: g })
-    for (const k of Object.keys(groups).slice(before)) delete groups[k].layer
+    for (let k = before + 1; k <= groupCount; k++) delete groups[`i${k}`]?.layer
   }
   /** `cropped`: this element's group is made already (`group`), inside `cropped.parent`. */
   const draw = (el: Element, m: Matrix, parent: Paint, group?: string, along?: Along, cropped?: { parent?: string }): void => {

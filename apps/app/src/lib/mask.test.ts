@@ -117,6 +117,9 @@ describe('clip masks', () => {
     expect(pathsInLasso(shown, loop(0, 0, 5))).toEqual([]) // p1's corner, cropped away
     expect(pathsInLasso(shown, loop(60, 60, 5))).toEqual(['p1']) // its corner inside the mask
     expect(pathsInLasso(shown, loop(20, 20, 5))).toEqual(['p1', 'p2']) // the mask's own corner
+    // Where a clip's own shapes overlap, it still shows.
+    const overlap = { group: 'g1', masks: [{ id: 'm', d: rect(0, 0, 50, 50) + rect(30, 30, 50, 50) }] }
+    expect(pathsInLasso([{ id: 'a', d: rect(40, 40, 100, 100), clip: overlap }], loop(40, 40, 2))).toEqual(['a'])
   })
 
   it('keeps a run of shapes together while a copy is dragged out', () => {
@@ -147,6 +150,8 @@ describe('clip masks', () => {
     expect(whole.doc.paths.filter(isMask)).toHaveLength(2)
     expect(new Set(whole.doc.paths.filter(isMask).map((p) => p.group)).size).toBe(2)
     expect(pasteClip(d, clipOf(d, ['p3'])!).doc.paths.filter(isMask)).toHaveLength(1)
+    // Locked, it still comes along.
+    expect(pasteClip(d, clipOf(d, ['p1', 'p2'], new Set(['p3']))!).doc.paths.filter(isMask)).toHaveLength(2)
     // Flipped across the middle of what shows.
     expect(box(flipPaths(d, ['p1', 'p2', 'p3'], 'h').paths[0].d)).toEqual([40, 0, 60, 60])
   })

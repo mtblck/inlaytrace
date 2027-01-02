@@ -33,9 +33,9 @@ export function clipOf(doc: Doc, ids: string[], unpicked?: ReadonlySet<string>):
   // Groups with a shape left behind aren't whole. Layers never are.
   const partial = new Set(doc.paths.filter((p) => !picked.has(p.id) && !unpicked?.has(p.id)).flatMap((p) => tree.chain(p.group)))
   const whole = [...chains].filter((g) => !partial.has(g) && !tree.isLayer(g))
-  // Copies that stay in their originals' group are cropped there already: another of its mask would be drawn over them.
-  const shapes = paths.filter((p) => !isMask(p) || whole.includes(p.group!))
-  if (shapes.length) paths = shapes
+  // A group copied whole brings its mask, locked or not. Copies that stay in their originals' group are cropped there
+  // already: another of its mask would be drawn over them.
+  if (paths.some((p) => !isMask(p))) paths = doc.paths.filter((p) => (isMask(p) ? whole.includes(p.group!) : picked.has(p.id)))
   const groups = Object.fromEntries([...chains].map((g) => [g, doc.groups?.[g] ?? {}]))
   return { paths, groups, whole, box: boxOfShapes(doc, paths) }
 }

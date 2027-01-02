@@ -208,7 +208,9 @@ export function useShapeEdits({ doc, traced, edits, commit, tool, selection }: I
       if (!traced) return
       commit((e) => {
         const d = docOf(e, traced)
-        const next = flagIds(d, e[flag] ?? [], ids, on)
+        // A mask isn't hidden itself: it follows what it crops (hiddenWith), and released it shows.
+        const masks = new Set(flag === 'hidden' ? d.paths.filter(isMask).map((p) => p.id) : [])
+        const next = flagIds(d, e[flag] ?? [], ids, on).filter((id) => !masks.has(id))
         const { [flag]: _, ...rest } = e
         return { ...rest, doc: d, ...(next.length ? { [flag]: next } : {}) }
       })

@@ -65,7 +65,7 @@ export function CombineFields(p: { shapes: number; maskable?: boolean; masked?: 
               ['unmask', 'Release mask', 'Show the shapes whole again, with the mask back as a shape', p.masked],
             ] as const
           ).map(([kind, label, hint, on]) => (
-            <button key={kind} className="btn h-7 px-1 text-[12px]" aria-disabled={busy || !on || undefined} onClick={() => on && void run(() => p.onCommand?.({ kind }))} title={hint} {...previewOn(on ? p.onPreview : undefined, { kind })}>
+            <button key={kind} className={`btn h-7 px-1 text-[12px] ${on ? '' : 'cursor-default opacity-45 hover:border-rule'}`} aria-disabled={busy || !on || undefined} onClick={() => on && void run(() => p.onCommand?.({ kind }))} title={hint} {...previewOn(on ? p.onPreview : undefined, { kind })}>
               {label}
             </button>
           ))}

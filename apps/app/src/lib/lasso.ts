@@ -45,9 +45,12 @@ export function pathsInLasso(paths: readonly { id: string; d: string; clip?: Cli
   const showsIn = (clip: Clip) => {
     let v = shows.get(clip)
     if (!v) {
-      const areas = clipChain(clip).map((c) => c.masks.map((m) => parsePath(m.d).map((s) => flatten({ ...s, closed: true }))))
-      // Inside an odd number of a mask's outlines: a hole in it shows nothing.
-      const at = (p: Pt) => areas.every((masks) => masks.some((rings) => rings.filter((r) => inPolygon(p, r)).length % 2 === 1))
+      const areas = clipChain(clip).map((c) => c.masks.map((m) => parsePath(m.d).map((s) => {
+        const pts = flatten({ ...s, closed: true })
+        return { pts, way: Math.sign(pts.reduce((n, a, i) => n + a.x * pts[(i + 1) % pts.length].y - pts[(i + 1) % pts.length].x * a.y, 0)) }
+      })))
+      // By the nonzero rule, as clips are drawn: a hole in a mask runs the other way.
+      const at = (p: Pt) => areas.every((masks) => masks.some((rings) => rings.reduce((n, r) => n + (inPolygon(p, r.pts) ? r.way : 0), 0) !== 0))
       shows.set(clip, (v = { edge: clipChain(clip).some((c) => c.masks.some((m) => holds(m.d))), at }))
     }
     return v
