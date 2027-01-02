@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Doc, DocPath } from './doc'
-import { nodeHit } from './pathNodes'
+import { fillHas, nodeHit } from './pathNodes'
 import { parsePath, type Pt } from './pathdata'
 import { scissorCut, type CutMark } from './scissors'
 
@@ -70,6 +70,17 @@ describe('scissors on a filled shape', () => {
     expect('error' in twice(doc(fill(SQUARE)), { x: 10, y: 0 }, { x: 30, y: 0 })).toBe(true)
     const notched = doc(fill('M0 0L40 0L40 40L30 40L30 10L10 10L10 40L0 40Z'))
     expect('error' in twice(notched, { x: 5, y: 40 }, { x: 35, y: 40 })).toBe(true)
+  })
+  it('cuts on from a straight edge: an arm off an L, a stem off a T', () => {
+    const areas = (d: string, a: Pt, b: Pt) => done(twice(doc(fill(d)), a, b)).paths.map((p) => p.d)
+    expect(areas('M0 0L60 0L60 30L30 30L30 60L0 60Z', { x: 30, y: 30 }, { x: 0, y: 30 })).toEqual(['M30 30L30 60L0 60L0 30Z', 'M0 30L0 0L60 0L60 30L30 30Z'])
+    expect(areas('M0 0L90 0L90 30L60 30L60 80L30 80L30 30L0 30Z', { x: 30, y: 30 }, { x: 60, y: 30 })).toHaveLength(2)
+  })
+  it('cut on a hole’s outline, takes away what juts into it, and the hole grows', () => {
+    const d = `M0 0L100 0L100 100L0 100ZM20 20L20 80L80 80L80 60L40 60L40 40L80 40L80 20Z`
+    const out = done(twice(doc(fill(d)), { x: 80, y: 40 }, { x: 80, y: 60 }))
+    const inside = (p: Pt) => out.paths.map((s) => fillHas(s, p))
+    expect([inside({ x: 60, y: 50 }), inside({ x: 30, y: 50 }), inside({ x: 90, y: 50 })]).toEqual([[false, true], [false, false], [true, false]])
   })
   it('starts over on another shape or another outline of the same one', () => {
     const two = doc(fill(SQUARE), fill('M60 0L90 0L90 40L60 40Z', 'g'))

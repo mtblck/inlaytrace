@@ -105,5 +105,11 @@ async function until(read, ok) {
   check((await until(count, (n) => n === 4)) === 4, `the second cut parts the shape (${await count()} shapes: ${await note()})`)
   await page.keyboard.press(`${MOD}+z`)
   check((await until(count, (n) => n === 3)) === 3, 'one Undo puts it back')
+  await opened(page, '<path d="M10 50H190" fill="none" stroke="#3050d0" stroke-width="3"/>')
+  await page.keyboard.press('c')
+  await page.locator('[data-draw=scissors] rect[tabindex]').focus()
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Space')
+  check((await until(count, (n) => n === 2)) === 2, 'with the arrow keys and Space, the Scissors cut without a pointer')
   await page.close()
 }

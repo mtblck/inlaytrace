@@ -67,8 +67,9 @@ export function nodeHit<T extends { id: string; d: string }>(shapes: readonly T[
         const [a, b] = ends(s, seg)
         if (!nearSegment(a, b, p, edgeBy)) continue
         const on = nearestOnPath([{ closed: false, nodes: [a, b] }], p)
-        // The ends of a segment are nodes already.
-        if (!on || on.dist > edgeBy || on.t < 0.01 || on.t > 0.99 || (seen && !seen(shape, on.at))) continue
+        // The ends of a segment are nodes already, and so is what's next to them (a hundredth of a long edge can be far off).
+        const end = on && (on.t < 0.01 ? a : on.t > 0.99 ? b : null)
+        if (!on || on.dist > edgeBy || (end && Math.hypot(end.x - on.at.x, end.y - on.at.y) <= reach) || (seen && !seen(shape, on.at))) continue
         edgeBy = on.dist
         edge = { id, kind: 'add', sub, seg, t: on.t, at: on.at }
       }

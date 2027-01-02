@@ -307,6 +307,20 @@ describe('undo steps', () => {
     expect([selection.selectedIds, steps, shapes.cutFrom]).toEqual([['a'], 0, { x: 5, y: 0 }])
     act(() => shapes.dropCut())
     expect([shapes.cutFrom, selection.nodeNote]).toEqual([null, null])
+    // So does a second click on it, for a screen with no Esc, and another tool or an edit, saying nothing.
+    const start = () => act(async () => void shapes.onEditNode({ x: 5, y: 0 }, 1, 'cut', selection.onCanvas))
+    await start()
+    await start()
+    expect([shapes.cutFrom, selection.nodeNote]).toEqual([null, 'First cut dropped.'])
+    await start()
+    show(three, 'knife')
+    expect([shapes.cutFrom, selection.nodeNote]).toEqual([null, null])
+    show(three, 'scissors')
+    await start()
+    act(() => shapes.editDoc((d) => ({ ...d, paths: [...d.paths].reverse() })))
+    expect([shapes.cutFrom, selection.nodeNote]).toEqual([null, null])
+    act(() => back())
+    expect(steps).toBe(0)
     // The second click may come before the first one's mark has rendered.
     await act(async () => {
       shapes.onEditNode({ x: 5, y: 0 }, 1, 'cut', selection.onCanvas)

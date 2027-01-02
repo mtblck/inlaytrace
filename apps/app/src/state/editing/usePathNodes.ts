@@ -71,22 +71,41 @@ export function usePathNodes({ doc, tool, selection, editDoc, shareEdges }: Inpu
   // Kept beside the state too: a quick second click comes before the first one's mark has rendered.
   const markRef = useRef<CutMark | null>(null)
   const setMark = (m: CutMark | null) => showMark((markRef.current = m))
-  useEffect(() => setMark(null), [doc, tool])
+  /** The drawing the last cut was made in, until the new one renders: clicks that waited for the Scissors to load all run at once. */
+  const spent = useRef<Doc | null>(null)
+  const toolRef = useRef(tool)
+  toolRef.current = tool
+  useEffect(() => {
+    // Undo, say: the first cut is gone, and so is what to do next.
+    if (markRef.current) setNodeNote(null)
+    setMark(null)
+    spent.current = null
+  }, [doc, tool]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => void (tool === 'scissors' && loadScissors().catch(() => {})), [tool])
   const dropCut = () => {
     setMark(null)
     setNodeNote(null)
   }
-  const cut = async (hit: NodeHit) => {
+  const cut = async (hit: NodeHit, reach: number) => {
     const before = docRef.current
     try {
       const { scissorCut } = await loadScissors()
-      // Edited while the Scissors loaded: the click was for the drawing as it was.
-      if (!before || docRef.current !== before) return
-      const r = scissorCut(before, hit, markRef.current, { share: shareEdges, frozen: lockedSet })
+      // Edited or put down while the Scissors loaded: the click was for the drawing as it was.
+      if (!before || docRef.current !== before || spent.current === before || toolRef.current !== tool) return
+      const mark = markRef.current
+      // On the first cut again: a change of mind, and the way out without an Esc key.
+      if (mark?.id === hit.id && Math.hypot(mark.at.x - hit.at.x, mark.at.y - hit.at.y) <= reach) {
+        setMark(null)
+        return say('First cut dropped.')
+      }
+      const r = scissorCut(before, hit, mark, { share: shareEdges, frozen: lockedSet })
       if ('error' in r) return say(r.error)
       if ('mark' in r) setMark(r.mark)
-      else editDoc(() => r.doc)
+      else {
+        setMark(null)
+        spent.current = before
+        editDoc(() => r.doc)
+      }
       say(r.note)
     } catch {
       say('The Scissors didn’t load. Check your connection and try again.')
@@ -115,7 +134,7 @@ export function usePathNodes({ doc, tool, selection, editDoc, shareEdges }: Inpu
     }
     if (id && !ids.has(id)) selectIds([id])
     if (!hit) say(id ? 'Shape selected: its nodes show.' : edit === 'cut' ? 'No outline to cut there.' : edit === 'add' ? 'No outline to add a node to there, or it has one already.' : 'No node there.')
-    else if (edit === 'cut') void cut(hit)
+    else if (edit === 'cut') void cut(hit, reach)
     else if (hit.kind === 'add') {
       putNode(hit.id, hit)
       say('Node added.')

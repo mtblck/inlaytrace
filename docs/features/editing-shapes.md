@@ -437,7 +437,8 @@ The *Scissors* cut an outline where you click it, at a node or anywhere between
 two, as in Illustrator. A line comes apart there; a closed one opens, and a second
 cut parts it. A filled shape has no loose ends to show, so its first cut is only
 marked: click the same outline again and the shape comes apart straight between
-the two, each hole going with the piece around it. Esc drops the first cut. Both
+the two, each hole going with the piece around it. Cut a hole's outline and what
+juts into the hole comes away. Esc, or a click on the first cut, drops it. Both
 cuts have to be on one outline, with nothing but the shape between them; for
 anything else there's the Knife. The selected shapes' outlines come first, then any
 that shows. Afterwards one piece is selected, ready to drag away with *Select*.
