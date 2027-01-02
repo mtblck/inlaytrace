@@ -68,6 +68,7 @@ Marking it ready also triggers the Claude review workflow.
 - **Edits = `{ inks, doc }`** (`apps/app/src/lib/doc.ts`): ink edits keyed by traced hex; `doc` null
   until a geometric edit detaches it, then settings changes must confirm. paper.js is
   lazy-loaded for the boolean ops only (Mirror, Text's welded letters, Combine, Outline stroke, Offset path, automatic symmetry, a Detail area, and a clip mask's cropped shapes for files); keep it out of the main chunk.
+- **Edit shapes uses Illustrator's default keys (ADR 0020)** where it has the tool or command: look one up before adding a key. Clean up keeps paint programs' keys.
 - **Free, with a tip button (ADR 0004).** No accounts, pricing or paid UI anywhere; the `tipjar` package (Matt's, on npm) links
   opens a menu (Ko-fi, the GitHub repo) from the app's header (`components/Support.tsx`) and floats on the site's pages (`Page.astro`).
 - **HD mode (paid, shelved Nov 2026, `docs/hd-mode.md`):** the server side is dormant: `server/api.ts` answers 410 to everything but

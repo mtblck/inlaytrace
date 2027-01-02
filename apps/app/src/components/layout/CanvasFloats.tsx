@@ -17,7 +17,7 @@ import type { Workspace } from '../../state/useWorkspace'
 const FLOAT = 'rounded-md border border-rule bg-paper shadow-sm'
 
 export function CanvasFloats(w: Workspace) {
-  const { workMode, session, historyStep, chooseMode, doneEditing, detached, tool, cleanTool, viewTool, rulerPref, setRulerPref, guides, setGuides } = w
+  const { workMode, session, historyStep, chooseMode, doneEditing, detached, tool, cleanTool, viewTool, editView, rulerPref, setRulerPref, guides, setGuides } = w
   const editing = workMode === 'edit'
   const clean = workMode === 'clean'
   // Edit shapes and Done editing take each other's place, so the one pressed hands focus to the other.
@@ -39,12 +39,17 @@ export function CanvasFloats(w: Workspace) {
       </IconButton>
     </div>
   )
+  const zoomHint = `Click to zoom in, ${ALT}-click to zoom out.`
   const hint = editing
-    ? EDIT_HINT[tool]
+    ? editView === 'zoom'
+      ? `${zoomHint} Esc goes back to your tool.`
+      : editView === 'move'
+        ? 'Drag to move around the drawing. Esc goes back to your tool.'
+        : EDIT_HINT[tool]
     : clean
       ? CLEAN_HINT[cleanTool]
       : viewTool === 'zoom'
-        ? `Click to zoom in, ${ALT}-click to zoom out.`
+        ? zoomHint
         : null
   return (
     <>

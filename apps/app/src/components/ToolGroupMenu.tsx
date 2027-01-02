@@ -6,7 +6,7 @@ import type { RailTool } from './RailButton'
 
 type Props<T extends string> = {
   tools: RailTool<T>[]
-  tool: T
+  tool: T | null
   label: string
   keys: boolean
   /** Top left corner, in client pixels. */

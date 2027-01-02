@@ -13,11 +13,12 @@ import { MAX_SIDES, MIN_SIDES, type ShapeSettings } from '../lib/draw'
 import type { Box } from '../lib/transform'
 import type { AlignHow, DistributeHow } from '../lib/align'
 import type { SnapSettings } from '../lib/snap'
-import { actionLabel, AXIS_CHOICES, axisFor, SHAPE_KINDS } from './toolChoices'
+import { actionLabel, AXIS_CHOICES, axisFor } from './toolChoices'
 import { Choice, Section } from './controls/fields'
 import { EDIT_HINT } from '../lib/hints'
 import { ALT, MOD, ONE_HANDLE, SHIFT, TOUCH } from '../lib/keys'
 import { TOOL_LABEL } from './Workspace'
+import { ShapeKinds } from './ShapeKinds'
 
 /** The Pen and Shape tools' settings (#210): what shape, its colour (shared with Fill) and a line's width. */
 export type DrawProps = {
@@ -293,22 +294,7 @@ function DrawFields(p: DrawProps & { tool: 'pen' | 'shape' }) {
       )}
       {p.tool === 'shape' && (
         <>
-          <div className="space-y-1.5">
-            <span className="field-label">Shape</span>
-            <div role="radiogroup" aria-label="Shape" className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-rule bg-rule">
-              {SHAPE_KINDS.map(([v, l]) => (
-                <button
-                  key={v}
-                  role="radio"
-                  aria-checked={p.shape.kind === v}
-                  onClick={() => set({ kind: v })}
-                  className={`py-1.5 text-[13px] ${p.shape.kind === v ? 'bg-paper font-medium text-accent' : 'bg-paper-sunk text-ink hover:bg-paper'}`}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
-          </div>
+          <ShapeKinds kind={p.shape.kind} onKind={(kind) => set({ kind })} />
           {p.shape.kind === 'rect' && <AxisNumber id="shape-radius" label="Corner radius" value={p.shape.radius} min={0} max={10000} step={1} onChange={(n) => set({ radius: n })} />}
           {p.shape.kind === 'polygon' && <AxisNumber id="shape-sides" label="Sides" value={p.shape.sides} min={MIN_SIDES} max={MAX_SIDES} step={1} onChange={(n) => set({ sides: Math.round(n) })} />}
           <button className="btn w-full" onClick={p.onAddShape} title="Draw this shape in the middle of the drawing; then move and size it with Select">

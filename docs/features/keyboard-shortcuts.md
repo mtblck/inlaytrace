@@ -52,7 +52,7 @@ panel. The choice is kept in this browser.
 | ⇧Q | Node lasso: draw a loop round nodes to pick them, without picking the whole shape |
 | ⌥ ↓ | On Select's button in the rail: list the tools that share its slot (so does holding it) |
 | ⇧M | Shape builder: drag across shapes to merge them into one, in the color of the first; hold ⌥ to delete what the drag crosses |
-| M | Mirror |
+| O | Mirror |
 | F | Fix in image: open Clean up zoomed on the selected shapes |
 | K | Fill: fill a shape, or the area between shapes, with a color |
 | G | Gradient: drag across a selected shape to set where its gradient starts and stops |
@@ -60,12 +60,14 @@ panel. The choice is kept in this browser.
 | P | Pen: click for corners, drag for curves, click the first node to close |
 | Enter or Esc | Pen: end an open path as a line |
 | Backspace | Pen: take back the last node |
-| U | Shape: drag a rectangle, ellipse, polygon or line, or press *Add shape* in the panel for one in the middle |
+| M, L, \\ | Shape: drag a rectangle, an ellipse or a line (a polygon is in the panel), or press *Add shape* there for one in the middle |
 | T | Text: click where it should start, then type in the panel, or press *Add text* there for some in the middle |
 | ⇧ drag, ⌥ drag | Shape: a square, circle or 45° line; from the center |
-| E | Eraser: rub out part of the shapes (the selected ones, if any) |
+| ⇧E | Eraser: rub out part of the shapes (the selected ones, if any) |
 | C | Knife: drag a line through shapes to cut them in pieces (⇧ for 45°) |
 | Tab, arrows, Space | Pen, Shape, Text, Eraser and Knife without a pointer: Tab to the image, move the crosshair (⇧ for bigger steps), Space puts text or a node down (on the first node, it closes the path), or starts and then ends a shape, a stroke or a cut; Esc cancels |
+| H, Z | Hand: drag to move around; Zoom: click to zoom in, ⌥ click to zoom out. Your tool comes back when you press Esc or pick one |
+| I | Eyedropper: pick a color from the original image, for the selected shapes, or for what you draw next with nothing selected |
 | Double-click a shape | Edit its nodes (from Select) |
 | Double-click the outline | Add a node there (Direct select) |
 | [ / ] | Direct select: step to the previous or next node (⇧ adds it to the selection) |
@@ -75,6 +77,7 @@ panel. The choice is kept in this browser.
 | Keys | Does |
 | --- | --- |
 | ⌘A | Select all shapes, or all nodes of the shape with Direct select |
+| ⇧⌘A | Deselect |
 | ⇧ click | Add to or remove from the selection |
 | Drag on empty canvas | Select the shapes it touches (nodes inside, with Direct select); with the lassos, a loop |
 | ⌘ drag | Select only the shapes wholly inside |
@@ -98,6 +101,9 @@ panel. The choice is kept in this browser.
 | ⌘J | Join the ends of the selected lines: one line closes, several become one; in Direct select, the two ends picked, or one node's line closes |
 | ⇧H, ⇧V | Flip horizontal / vertical |
 | ⌘G, ⇧⌘G | Group / ungroup the selected shapes |
+| ⌘7, ⌥⌘7 | Use the top shape as a mask / release the mask |
+| ⌘2, ⌥⌘2 | Lock the selection / unlock everything |
+| ⌘3, ⌥⌘3 | Hide the selection / show everything |
 | ⌘], ⌘[ | Bring forward / send backward |
 | ⇧⌘], ⇧⌘[ | Bring to front / send to back |
 
@@ -116,11 +122,34 @@ panel. The choice is kept in this browser.
 | ⌘ 0 | Fit to window |
 | ⌘ 1 | 100% |
 | ⌘ + scroll, pinch | Zoom around the pointer |
-| H, Z, I | Move, Zoom, Eyedropper, in Look and Make (a wide screen) |
+| H, Z, I | Hand, Zoom, Eyedropper (a wide screen; not in Clean up) |
 | ⇧ R | Show or hide the rulers (Look, Make and Edit shapes) |
+| ⌘; | Show or hide the guides, with the rulers on |
+| ⌘U | Smart guides on or off (Edit shapes) |
 | ← ↑ → ↓ (⇧ for 10), Delete | Move or remove a guide, when it has focus |
 | ← → (⇧ for bigger steps), Home, End | Move the split handle, when it has focus |
 | ? | Show the shortcuts panel |
+
+## Coming from Illustrator
+
+Edit shapes uses Illustrator's default keys wherever the two have the same tool
+or command, so your hands don't have to relearn them. These are the exceptions:
+
+| Illustrator | In Inlay |
+| --- | --- |
+| C, Scissors | Knife, the nearest tool here. To cut a line at a node, pick the node in Direct select |
+| E, Free Transform; R, Rotate; S, Scale | The box round a selection (V) does all three, so the keys do nothing |
+| ⌘R, rulers | ⇧R: ⌘R reloads the page |
+| ⌘D, Transform Again | Duplicate, a step down and to the right |
+| ⌘F and ⌘B, paste in front or at the back | ⌘F stays the browser's Find. Use ⇧⌘V, then ⌘[ and ⌘] |
+| ⌘Y, Outline view | Ctrl + Y is Redo, as in other Windows apps |
+| E while dragging a marquee, only what's wholly inside | Hold ⌘ while dragging |
+
+Clean up works on pixels, not shapes, so its keys follow paint programs instead
+(B Brush, E Eraser, J Heal, W Magic wand).
+
+Some browsers keep ⌘ and a number for switching tabs: lock, hide and mask are
+then in the Layers list and the right-click menu.
 
 ## How it works
 

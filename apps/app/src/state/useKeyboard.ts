@@ -3,13 +3,24 @@ import { useEffect, useRef } from 'react'
 import { addOp, BRUSH_MAX, BRUSH_MIN } from '../lib/cleanup'
 import type { CleanTool } from '../components/CleanUp'
 import { allRefs } from '../lib/transform'
-import { editsNodes, picksShapes } from '../components/canvas/types'
+import { editsNodes, picksShapes, type Tool } from '../components/canvas/types'
+import type { ShapeKind } from '../lib/draw'
 import { isTextField } from '../lib/keys'
 import { isSingleKey, singleKeysOn } from '../lib/singleKeys'
 import type { Workspace } from './useWorkspace'
 
 /** Clean up's tool keys. */
 const CLEAN_KEYS = { c: 'crop', l: 'straighten', b: 'brush', e: 'eraser', d: 'despeckle', j: 'heal', g: 'fill', w: 'wand', k: 'keep', r: 'remove', t: 'detail', y: 'plain' } as const satisfies Record<string, CleanTool>
+
+/**
+ * Edit mode's tool keys: Illustrator's, where it has the tool (ADR 0020). M, L and \\ are its Rectangle, Ellipse and
+ * Line, which are one tool here. Keep `key` in Workspace.tsx's EDIT_TOOLS in step.
+ */
+const TOOL_KEYS = { v: 'select', a: 'nodes', q: 'lasso', p: 'pen', t: 'text', m: 'shape', l: 'shape', '\\': 'shape', g: 'gradient', k: 'fill', c: 'knife', o: 'mirror' } as const satisfies Record<string, Tool>
+const SHIFT_TOOL_KEYS = { m: 'builder', e: 'erase', q: 'nodeLasso' } as const satisfies Record<string, Tool>
+const KIND_KEYS = { m: 'rect', l: 'ellipse', '\\': 'line' } as const satisfies Record<string, ShapeKind>
+const VIEW_KEYS = { h: 'move', z: 'zoom', i: 'pick' } as const
+const has = <K extends string>(o: Record<K, unknown>, key: string): key is K => Object.hasOwn(o, key)
 
 export function useKeyboard(w: Workspace) {
   const {
@@ -25,8 +36,9 @@ export function useKeyboard(w: Workspace) {
     fixInImage,
     chooseTool,
     wide,
-    viewMode,
     chooseViewTool,
+    editView,
+    putViewDown,
     settings,
     tool,
     setTool,
@@ -36,7 +48,12 @@ export function useKeyboard(w: Workspace) {
     setShortcutsOpen,
     picking,
     setPicking,
+    rulerPref,
     setRulerPref,
+    setSnapping,
+    setShape,
+    edits,
+    flagShapes,
     cleanTool,
     cropDraft,
     setCropDraft,
@@ -67,6 +84,33 @@ export function useKeyboard(w: Workspace) {
     window.addEventListener('keydown', listener)
     return () => window.removeEventListener('keydown', listener)
   }, [])
+  /** Illustrator's ⌘ keys for Edit mode's deselect, masks, lock, hide and smart guides; whether `e` was one. By `code`, since ⌥ changes the character (⌥2 is ™). */
+  const editCommand = (e: KeyboardEvent, key: string): boolean => {
+    if (e.shiftKey && !e.altKey && key === 'a') {
+      setSelectedNodes([])
+      setSelectedIds([])
+      return true
+    }
+    // AltGr arrives as Ctrl + Alt and types a character: not a shortcut.
+    if (e.shiftKey || e.getModifierState('AltGraph')) return false
+    const all = e.altKey
+    if (e.code === 'Digit7' && selectedIds.length) {
+      if (!e.repeat) void tryCommand({ kind: all ? 'unmask' : 'mask' })
+      return true
+    }
+    const flag = e.code === 'Digit2' ? 'locked' : e.code === 'Digit3' ? 'hidden' : null
+    if (flag) {
+      // ⌥: unlock, or show, everything.
+      const ids = all ? (edits[flag] ?? []) : selectedIds
+      if (ids.length) flagShapes(flag, ids, !all)
+      return ids.length > 0
+    }
+    if (key === 'u' && !all) {
+      setSnapping((s) => ({ ...s, shapes: s.shapes === false }))
+      return true
+    }
+    return false
+  }
   onKeyRef.current = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement | null
     if (isTextField(el) || shortcutsOpen) return
@@ -106,7 +150,13 @@ export function useKeyboard(w: Workspace) {
       e.preventDefault()
       const up = e.code === 'BracketRight'
       arrangeSelection(e.shiftKey ? (up ? 'front' : 'back') : up ? 'forward' : 'backward')
-    } else if (mod && key === 'a' && hasDoc && workMode !== 'clean') {
+    } else if (mod && hasDoc && workMode === 'edit' && editCommand(e, key)) {
+      e.preventDefault()
+    } else if (mod && !e.shiftKey && !e.altKey && e.key === ';' && hasDoc && workMode !== 'clean' && rulerPref.on) {
+      // Show or hide the guides, as in Illustrator.
+      e.preventDefault()
+      setRulerPref((r) => ({ ...r, guides: !r.guides }))
+    } else if (mod && !e.shiftKey && key === 'a' && hasDoc && workMode !== 'clean') {
       e.preventDefault()
       if (editsNodes(tool) && editingSubs) setSelectedNodes(allRefs(editingSubs))
       else {
@@ -168,24 +218,21 @@ export function useKeyboard(w: Workspace) {
       const r = document.querySelector('[data-selection-box], [data-selection-outline]')?.getBoundingClientRect()
       openMenu({ ...(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: window.innerWidth / 2, y: window.innerHeight / 2 }), keys: true })
     } else if (e.key === 'Escape') {
-      if (selectedNodes.length) setSelectedNodes([])
+      if (editView) putViewDown()
+      else if (selectedNodes.length) setSelectedNodes([])
       else if (selectedIds.length) setSelectedIds([])
       else if (tool !== 'select') setTool('select')
     } else if (e.key.startsWith('Arrow') && selectedIds.length && !(el && (el.tagName === 'INPUT' || el.getAttribute('role') === 'slider'))) {
       e.preventDefault()
       const d = e.shiftKey ? 10 : 1
       nudge(e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0, e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0, e.repeat)
-    } else if (hasDoc && viewMode && wide && !e.shiftKey && (key === 'h' || key === 'z' || key === 'i')) {
-      chooseViewTool(({ h: 'move', z: 'zoom', i: 'pick' } as const)[key])
-    } else if (hasDoc && e.shiftKey && key === 'm' && !mod) {
-      // Shift+M, as in Illustrator: the Shape builder (nothing, where a trace of lines turns it off).
-      if (editTools.find((t) => t.id === 'builder')?.disabled) return
-      chooseTool('builder')
-      setWorkMode('edit')
-      startEditing()
-    } else if (hasDoc && e.shiftKey && key === 'q' && !mod) {
-      // Shift+Q: the Node lasso (Q alone is the Lasso).
-      chooseTool('nodeLasso')
+    } else if (hasDoc && wide && !e.shiftKey && has(VIEW_KEYS, key)) {
+      chooseViewTool(VIEW_KEYS[key], selectedIds.length > 0)
+    } else if (hasDoc && e.shiftKey && has(SHIFT_TOOL_KEYS, key)) {
+      const picked = SHIFT_TOOL_KEYS[key]
+      // Nothing, where the rail shows it disabled (a trace of lines).
+      if (editTools.find((t) => t.id === picked)?.disabled) return
+      chooseTool(picked)
       setWorkMode('edit')
       startEditing()
     } else if (hasDoc && e.shiftKey && (key === 'h' || key === 'v') && selectedIds.length && workMode === 'edit') {
@@ -198,8 +245,9 @@ export function useKeyboard(w: Workspace) {
     } else if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
       e.preventDefault()
       setShortcutsOpen(true)
-    } else if (hasDoc && !e.shiftKey && (key === 'v' || key === 'a' || key === 'q' || key === 'm' || key === 'k' || key === 'g' || key === 'p' || key === 'u' || key === 't' || key === 'e' || key === 'c')) {
-      const picked = ({ v: 'select', a: 'nodes', q: 'lasso', m: 'mirror', k: 'fill', g: 'gradient', p: 'pen', u: 'shape', t: 'text', e: 'erase', c: 'knife' } as const)[key]
+    } else if (hasDoc && !e.shiftKey && has(TOOL_KEYS, key)) {
+      const picked = TOOL_KEYS[key]
+      if (has(KIND_KEYS, key)) setShape((s) => ({ ...s, kind: KIND_KEYS[key] }))
       // A tool the rail shows disabled for this drawing isn't picked from the keyboard either.
       if (!editTools.find((t) => t.id === picked)?.disabled) chooseTool(picked)
       setWorkMode('edit')
