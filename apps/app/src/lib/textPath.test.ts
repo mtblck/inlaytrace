@@ -3,7 +3,7 @@ import paper from 'paper/dist/paper-core'
 import { describe, expect, it, vi } from 'vitest'
 import type { ShownPath } from './doc'
 import { parsePath, type Pt } from './pathdata'
-import { grabOf, pathSpot as spotOn, slid, startOf } from './textPath'
+import { handleOf, pathSpot as spotOn, slid, startOf } from './textPath'
 import { loadFont, renderText } from './textRender'
 import { checkText, fingerprint, TEXT_DEFAULT, textOf, type TextAlong, type TextInfo } from './textShape'
 import { pathBounds, rotateAbout, transformShape } from './transform'
@@ -51,6 +51,11 @@ describe('where words can start', () => {
     const text = shape(d, { text: { ...draft(), of: fingerprint(d) } })
     const on = parsePath(d)[0].nodes[0]
     expect(pathSpot([text], on, 3)).toBeNull()
+    // A click on a letter picks its text, whatever line is under it.
+    const ink = middles(d)[0]
+    const line = shape(`M0 ${ink.y}L200 ${ink.y}`, { id: 'b', stroke: 1 })
+    expect(pathSpot([line], ink, 3)).not.toBeNull()
+    expect(pathSpot([line, text], ink, 3)).toBeNull()
   })
   it('isn’t an edge that another shape hides', () => {
     expect(pathSpot([shape(RING), shape('M0 0L200 0L200 200L0 200Z', { id: 'b' })], { x: 100, y: 50 }, 5)).toBeNull()
@@ -80,6 +85,13 @@ describe('words along a line', () => {
     for (const m of ms) expect(out(m)).toBeCloseTo(50 - 3.5, 0)
     expect(ms[0].y).toBeGreaterThan(100)
   })
+  it('start from the same place when flipped', async () => {
+    const b = pathBounds((await set({ along: along({ start: 0.25, flip: true }) })).d)!
+    // From 50, back the way they came, under the line.
+    expect(b.x + b.w).toBeCloseTo(50, -1)
+    expect(b.x + b.w).toBeLessThanOrEqual(50)
+    expect(b.y).toBeCloseTo(100, 1)
+  })
   it('center on the place they start from', async () => {
     const b = pathBounds((await set({ align: 'center', along: along({ d: RING, start: 0.25 }) })).d)!
     expect(b.x + b.w / 2).toBeCloseTo(100, 0)
@@ -89,6 +101,14 @@ describe('words along a line', () => {
     const n = middles(r.d).length
     expect(n).toBeLessThan(50)
     expect(r.left).toBe(50 - n)
+    // What's left still centers.
+    const mid = pathBounds((await set({ words: 'H'.repeat(50), align: 'center', along: along({ d: RING, start: 0.25 }) })).d)!
+    const ends = middles((await set({ words: 'H'.repeat(50), align: 'center', along: along({ d: RING, start: 0.25 }) })).d)
+    expect(mid.x + mid.w / 2).toBeCloseTo(100, 0)
+    expect((ends[0].x + ends.at(-1)!.x) / 2).toBeCloseTo(100, 0)
+    // The cut is at the first that has no room, though a narrower one after it would fit.
+    const tight = 'M0 0L3 0Z'
+    expect(await set({ words: 'T.', spacing: -20, along: along({ d: tight }) })).toMatchObject({ d: '', left: 2 })
     const on = await set({ along: along({ start: 1 }) })
     expect(on.left).toBeUndefined()
     const b = pathBounds(on.d)!
@@ -113,32 +133,47 @@ describe('words along a line', () => {
 
 describe('sliding', () => {
   const t = { ...draft({ along: along({ d: RING, start: 0.25 }) }) }
-  const none = { run: 0, up: 0 }
+  const size = { width: 200, height: 200 }
   it('follows the pointer along the line, and goes over to the other side past the reach', () => {
     expect(startOf(t)).toMatchObject({ p: { x: expect.closeTo(100, 1), y: expect.closeTo(50, 1) }, up: { y: expect.closeTo(-1, 2) }, run: { x: expect.closeTo(1, 2) } })
-    expect(slid(t, { x: 155, y: 100 }, none, 10)).toMatchObject({ start: expect.closeTo(0.5, 2), flip: false })
-    const over = slid(t, { x: 165, y: 100 }, none, 10)!
-    expect(over).toMatchObject({ start: expect.closeTo(0.5, 2), flip: true })
+    // Held inside the circle, and taken out past it.
+    expect(slid(t, { x: 155, y: 100 }, -1, 10)).toMatchObject({ along: { start: expect.closeTo(0.5, 2), flip: false }, side: -1 })
+    const over = slid(t, { x: 165, y: 100 }, -1, 10)!
+    expect(over).toMatchObject({ along: { start: expect.closeTo(0.5, 2), flip: true }, side: 1 })
     // And stays there until it's pulled back as far.
-    expect(slid({ ...t, along: over }, { x: 145, y: 100 }, none, 10)!.flip).toBe(true)
-    expect(slid({ ...t, along: over }, { x: 135, y: 100 }, none, 10)!.flip).toBe(false)
+    expect(slid({ ...t, along: over.along }, { x: 145, y: 100 }, over.side, 10)).toMatchObject({ along: { flip: true }, side: 1 })
+    expect(slid({ ...t, along: over.along }, { x: 135, y: 100 }, over.side, 10)).toMatchObject({ along: { flip: false }, side: -1 })
   })
-  it('keeps hold of a handle that hangs off the line, round a bend', () => {
-    // Held 30 inside the circle, nearer its middle than its edge.
-    const grab = grabOf(t, { x: 100, y: 80 })
-    expect(grab).toEqual({ run: expect.closeTo(0, 1), up: expect.closeTo(30, 1) })
-    let along = t.along!
-    for (let k = 0; k <= 12; k++) along = slid({ ...t, along }, { x: 100 + 20 * Math.sin((k * Math.PI) / 24), y: 100 - 20 * Math.cos((k * Math.PI) / 24) }, grab, 10)!
-    expect(along).toMatchObject({ start: expect.closeTo(0.5, 2), flip: false })
+  it('has a handle whose nearest place on the line is where the words start, however tight the bend', () => {
+    for (const r of [8, 15, 20, 30, 50, 90])
+      for (const flip of [false, true]) {
+        const k = r * 0.55228
+        const d = `M${100 - r} 100C${100 - r} ${100 - k} ${100 - k} ${100 - r} 100 ${100 - r}C${100 + k} ${100 - r} ${100 + r} ${100 - k} ${100 + r} 100C${100 + r} ${100 + k} ${100 + k} ${100 + r} 100 ${100 + r}C${100 - k} ${100 + r} ${100 - r} ${100 + k} ${100 - r} 100Z`
+        const text = { ...t, along: along({ d, start: 0.3, flip }) }
+        const h = handleOf(text, 36, size)!
+        expect(slid(text, h.at, h.side, 12)).toMatchObject({ along: { start: expect.closeTo(0.3, 2), flip }, side: h.side })
+      }
+  })
+  it('has its handle on the drawing, over the letters if need be', () => {
+    const edge = (y: number, flip = false) => handleOf({ ...t, along: along({ d: `M0 ${y}L200 ${y}`, start: 0.5, flip }) }, 36, size)!
+    expect(edge(100)).toMatchObject({ at: { x: expect.closeTo(100, 2), y: expect.closeTo(136, 5) }, side: -1 })
+    // Nearer the line where there's no room for more, and above it at the very edge.
+    expect(edge(180).at.y).toBeLessThanOrEqual(200)
+    expect(edge(180).side).toBe(-1)
+    expect(edge(200)).toMatchObject({ at: { y: expect.closeTo(164, 5) }, side: 1 })
+    expect(edge(0, true)).toMatchObject({ at: { y: expect.closeTo(36, 5) }, side: -1 })
   })
   it('works on a text that’s been turned, scaled or mirrored', async () => {
     const { d } = await set({ along: t.along })
     const text = { ...t, of: fingerprint(d) }
     const turned = textOf(transformShape({ d, text }, rotateAbout({ x: 100, y: 100 }, 90)))!
     expect(startOf(turned)).toMatchObject({ p: { x: expect.closeTo(150, 1), y: expect.closeTo(100, 1) }, up: { x: expect.closeTo(1, 2) } })
-    expect(slid(turned, { x: 100, y: 152 }, none, 10)).toMatchObject({ start: expect.closeTo(0.5, 2), flip: false })
-    const mirrored = textOf(transformShape({ d, text }, { a: -2, b: 0, c: 0, d: 2, e: 200, f: 0 }))!
-    expect(startOf(mirrored)).toMatchObject({ p: { x: expect.closeTo(0, 1), y: expect.closeTo(100, 1) }, up: { y: expect.closeTo(-1, 2) } })
+    expect(slid(turned, { x: 100, y: 148 }, -1, 10)).toMatchObject({ along: { start: expect.closeTo(0.5, 2), flip: false } })
+    const mirrored = textOf(transformShape({ d, text }, { a: -1, b: 0, c: 0, d: 1, e: 200, f: 0 }))!
+    expect(startOf(mirrored)).toMatchObject({ p: { x: expect.closeTo(100, 1), y: expect.closeTo(50, 1) }, up: { y: expect.closeTo(-1, 2) } })
+    const h = handleOf(mirrored, 20, size)!
+    expect(h.at.y).toBeCloseTo(70, 0)
+    expect(slid(mirrored, h.at, h.side, 10)).toMatchObject({ along: { start: expect.closeTo(0.25, 2), flip: false } })
   })
 })
 

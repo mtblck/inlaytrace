@@ -117,4 +117,7 @@ it('has where words are on their path, and flips them, only for words on one', a
   put(off, HTMLInputElement, '10')
   act(() => host.querySelector<HTMLButtonElement>('[data-text-along] button')!.click())
   expect(sent.at(-1)!.t.along).toEqual({ ...along, start: 0.5, off: 5, flip: true })
+  // Along the words' own way, as the handle has it.
+  put(where, HTMLInputElement, '20')
+  expect(sent.at(-1)!.t.along!.start).toBeCloseTo(0.8)
 })

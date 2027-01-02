@@ -79,13 +79,21 @@ export function nodeHit<T extends { id: string; d: string }>(shapes: readonly T[
   return edge
 }
 
+/** An outline as a polygon, kept with its parse: a hover asks about every shape over the pointer. */
+const polygons = new WeakMap<Subpath, Pt[]>()
+function polygon(s: Subpath): Pt[] {
+  let p = polygons.get(s)
+  if (!p) polygons.set(s, (p = sample(s)))
+  return p
+}
+
 type Filled = { d: string; stroke?: number | null }
 /** Whether `p` is in a shape's fill, its holes left out. A line has none. */
 export function fillHas(s: Filled, p: Pt): boolean {
   if (s.stroke) return false
   const subs = parse(s.d)
   const [lo, hi] = extentOf(subs).nodes
-  return nearSegment(lo, hi, p, 0) && subs.reduce((inside, sub) => inside !== inPolygon(p, sample(sub)), false)
+  return nearSegment(lo, hi, p, 0) && subs.reduce((inside, sub) => inside !== inPolygon(p, polygon(sub)), false)
 }
 
 /**

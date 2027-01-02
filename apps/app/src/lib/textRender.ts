@@ -78,10 +78,12 @@ export function renderText(paper: typeof PaperNS, font: Font, t: Omit<TextInfo, 
     }
     if (line?.closed) {
       // Round a shape, what doesn't fit would run into the start.
-      const fits = letters.filter((l) => l.x + l.w <= line.length + 1e-6)
-      left += letters.filter((l) => l.commands.length && !fits.includes(l)).length
-      if (fits.length < letters.length) x = fits.length ? fits[fits.length - 1].x + fits[fits.length - 1].w : 0
-      letters = fits
+      const from = letters.findIndex((l) => l.x + l.w > line.length + 1e-6)
+      if (from >= 0) {
+        left += letters.slice(from).filter((l) => l.commands.length).length
+        letters = letters.slice(0, from)
+        x = from ? letters[from - 1].x + letters[from - 1].w : 0
+      }
     }
     const dx = t.align === 'left' ? 0 : t.align === 'center' ? -x / 2 : -x
     const dy = row * t.leading * t.size

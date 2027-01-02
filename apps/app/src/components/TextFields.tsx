@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { TextDraft } from '../state/editing/useText'
 import type { FontFamily, FontKind } from '../lib/textRender'
+import { TOUCH } from '../lib/keys'
 import { MAX_WORDS, keptSize, TEXT_DEFAULT, TEXT_LIMITS, textScale, type TextAlign, type TextAlong, type TextInfo } from '../lib/textShape'
 import { Choice, Section } from './controls/fields'
 
@@ -38,7 +39,10 @@ export function TextFields(p: {
   // The drawing changed by something else (undo, a drag): show it.
   const shown = useRef(p.text)
   if (shown.current !== p.text) {
+    const was = JSON.stringify(shown.current.along)
     shown.current = p.text
+    // Slid by their handle while a change is on its way: the next one is from where they are now.
+    if (sent.current && was !== JSON.stringify(p.text.along) && was === JSON.stringify(draft.along)) setDraft({ ...draft, along: p.text.along })
     if (!sent.current && !same(draft, p.text)) setDraft(p.text)
   }
   useEffect(() => {
@@ -156,16 +160,19 @@ export function TextFields(p: {
 
 /** Words that follow a line: where along it, how far off it, and on which side. */
 function AlongFields({ along, scale, onAlong }: { along: TextAlong; scale: number; onAlong: (a: TextAlong) => void }) {
+  /** Along the words' own way, as the handle has it. */
+  const way = (v: number) => (along.flip ? 1 - v : v)
   return (
     <fieldset className="space-y-3" data-text-along="">
       <legend className="field-label mb-1.5">On its path</legend>
       <div className="grid grid-cols-2 gap-2">
-        <Amount label="Position (%)" value={along.start * 100} limits={[0, 100]} step={1} onValue={(v) => onAlong({ ...along, start: v / 100 })} />
+        <Amount label="Position (%)" value={way(along.start) * 100} limits={[0, 100]} step={1} onValue={(v) => onAlong({ ...along, start: way(v / 100) })} />
         <Amount label="Distance (px)" value={along.off * scale} limits={TEXT_LIMITS.off} step={1} onValue={(v) => onAlong({ ...along, off: v / scale })} />
       </div>
       <button className="btn w-full" onClick={() => onAlong({ ...along, flip: !along.flip })} title="Put the words on the other side of the path, running the other way: inside a circle instead of round it">
         Flip to the other side
       </button>
+      <p className="field-hint">Or drag the round handle on the drawing: along the path to slide them, across it to flip.</p>
     </fieldset>
   )
 }
@@ -220,7 +227,7 @@ export function TextPathToolFields(p: { note: string | null }) {
   useEffect(warmFont, [])
   return (
     <div className="space-y-3" data-text-path-tool="">
-      <p className="field-hint">Click a line, or the edge of a shape, where the words should start, then type them here. They go round the outside of a shape; flip them to run inside. They follow a copy of the line, so what you clicked stays as it is, and you can move or delete it after.</p>
+      <p className="field-hint">{TOUCH ? 'Tap' : 'Click'} a line, or the edge of a shape, where the words should start, then type them here. They go round the outside of a shape; flip them to run inside. They follow a copy of the line, so the shape stays as it is, and you can move or delete it after.</p>
       <p role="status" className="text-[12.5px] text-accent empty:hidden" data-text-path-note="">
         {p.note}
       </p>

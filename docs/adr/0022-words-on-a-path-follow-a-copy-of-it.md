@@ -31,5 +31,5 @@ bent (Illustrator's default, Rainbow); its four other effects are left out.
 Words don't follow a shape that is reshaped later: they're added again. They
 start just off the line, since it's still there to run into. Text too long for an open
 line runs straight on rather than being hidden, and round a closed one is cut
-off with a note, where Illustrator hides both behind a small red mark. The
-document and its exports hold only the letters' outlines, as for any text.
+off with a note, where Illustrator hides both behind a small red mark. Exports
+hold only the letters' outlines, as for any text; the document also keeps the words and their line.

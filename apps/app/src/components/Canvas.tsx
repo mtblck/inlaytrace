@@ -319,9 +319,9 @@ export function Canvas(props: Props) {
 
               {tool === 'gradient' && props.gradient && !props.picking && <GradientLayer gradient={props.gradient} unit={unit} toSvg={toSvg} onSelect={props.onSelect} />}
 
+              {/* Under the box, whose own small handles stay in reach. */}
+              {box && selectedPaths.length === 1 && selectedPaths[0].text?.along && !moving && props.onSlideText && <TextPathHandle key={selectedPaths[0].id} shape={selectedPaths[0]} width={width} height={height} unit={unit} hit={hit} toSvg={toSvg} onSlide={props.onSlideText} paused={!!props.view} />}
               {box && <BoxLayer box={box} count={props.selectedIds.length} selectedPaths={selectedPaths} unit={unit} toSvg={toSvg} startDrag={startDrag} />}
-
-              {box && selectedPaths.length === 1 && selectedPaths[0].text?.along && !moving && props.onSlideText && <TextPathHandle key={selectedPaths[0].id} shape={selectedPaths[0]} unit={unit} hit={hit} toSvg={toSvg} onSlide={props.onSlideText} />}
 
               {snapAt && <SnapLayer snapped={snapAt} unit={unit} />}
               {marquee && (

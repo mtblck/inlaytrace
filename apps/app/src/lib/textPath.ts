@@ -6,7 +6,7 @@
  */
 import type { ShownPath } from './doc'
 import { ends, nearestOnPath, sample, segmentCount } from './nodeops'
-import { extentOf, nearSegment, showing } from './pathNodes'
+import { extentOf, fillHas, nearSegment, showing } from './pathNodes'
 import { serializePath, type Pt, type Subpath } from './pathdata'
 import { parse } from './shared'
 import { textOf, type TextAlong, type TextInfo } from './textShape'
@@ -15,14 +15,20 @@ import { frameAt, normal, railOf, wayAt, type Rail } from './widthLine'
 /** A place words can start: on a shape's outline there, `up` the way they'd stand, `room` the outline's length, and `half` the line's width to each side of it. */
 export type PathSpot = { id: string; at: Pt; up: Pt; along: Pick<TextAlong, 'd' | 'start' | 'flip'>; room: number; closed: boolean; half: number }
 
+type Sheet = { width: number; height: number }
+const onSheet = (p: Pt, s: Sheet) => p.x >= 0 && p.y >= 0 && p.x <= s.width && p.y <= s.height
+
 /** Twice the area a closed outline holds; positive when it runs clockwise on screen. */
 const turning = (s: Subpath) => {
   const pts = sample(s)
   return pts.reduce((sum, p, i) => ((q) => sum + p.x * q.y - q.x * p.y)(pts[(i + 1) % pts.length]), 0)
 }
 
-/** The outline of `shapes` (in paint order) nearest to `p`, within `reach`, that shows there. Letters aren't lines to follow. `sheet` is the drawing's size. */
-export function pathSpot(shapes: readonly ShownPath[], p: Pt, reach: number, sheet: { width: number; height: number }): PathSpot | null {
+/**
+ * The outline of `shapes` (in paint order) nearest to `p`, within `reach`, that shows there. Letters aren't lines to follow. None where a click
+ * would pick the text there instead. `sheet` is the drawing's size. */
+export function pathSpot(shapes: readonly ShownPath[], p: Pt, reach: number, sheet: Sheet): PathSpot | null {
+  if (shapes.some((s) => textOf(s) && fillHas(s, p))) return null
   const { seen } = showing(shapes, reach / 8)
   let best: { shape: ShownPath; s: Subpath; seg: number; t: number; at: Pt } | null = null
   let by = reach
@@ -52,9 +58,11 @@ export function pathSpot(shapes: readonly ShownPath[], p: Pt, reach: number, she
   // Outside a shape, reading clockwise; along a line, left to right where it was clicked.
   let flip = s.closed ? turning(s) < 0 : t.x < -1e-6
   const n = normal(t)
-  const onSheet = (k: number) => ((x, y) => x >= 0 && y >= 0 && x <= sheet.width && y <= sheet.height)(at.x + n.x * k * reach, at.y + n.y * k * reach)
+  // A letter's share of the drawing, whatever the zoom.
+  const tall = 0.03 * Math.max(sheet.width, sheet.height)
+  const fits = (k: number) => onSheet({ x: at.x + n.x * k * tall, y: at.y + n.y * k * tall }, sheet)
   // Round a background they'd be off the drawing: inside it, then.
-  if (!onSheet(flip ? -1 : 1) && onSheet(flip ? 1 : -1)) flip = !flip
+  if (!fits(flip ? -1 : 1) && fits(flip ? 1 : -1)) flip = !flip
   return { id: shape.id, at, up: flip ? { x: -n.x, y: -n.y } : n, along: { d: serializePath([s]), start, flip }, room: rail.length, closed: s.closed, half: (shape.stroke ?? 0) / 2 }
 }
 
@@ -115,35 +123,62 @@ export function startOf(t: Placed): { p: Pt; up: Pt; run: Pt } | null {
   return { p: { x: at.x + x, y: at.y + y }, up: { x: side * up.x, y: side * up.y }, run }
 }
 
-/** Where a pointer has hold of a text's start: how far back from it, along the words and up. */
-export type Grab = { run: number; up: number }
-export function grabOf(t: Placed, at: Pt): Grab {
+/** `to` in the space of a text's line, which is where nearest is measured; null for a text squashed flat. */
+function inLine(at: TextInfo['at'], to: Pt): Pt | null {
+  const [a, b, c, e, x, y] = at
+  const det = a * e - b * c
+  return det ? { x: (e * (to.x - x) - c * (to.y - y)) / det, y: (a * (to.y - y) - b * (to.x - x)) / det } : null
+}
+
+/** The place on `s` nearest to `q`, if any is nearer than `by`. */
+function nearer(s: Subpath, q: Pt, by: number): { seg: number; t: number } | null {
+  let best: { seg: number; t: number } | null = null
+  for (let seg = 0; seg < segmentCount(s); seg++) {
+    const [m, n] = ends(s, seg)
+    if (!nearSegment(m, n, q, by)) continue
+    const on = nearestOnPath([{ closed: false, nodes: [m, n] }], q)
+    if (!on || on.dist >= by) continue
+    by = on.dist
+    best = { seg, t: on.t }
+  }
+  return best
+}
+
+/** Which side of the line: 1 for the left of the way it was drawn, whichever side the words are on. */
+export type Side = 1 | -1
+
+/**
+ * Where a text's handle goes, and on which side of its line: `hang` off it, below the letters, or nearer where the line bends round
+ * it or another stretch is as near, so that the place nearest to the handle is always where the words start. Over
+ * the letters only where below them is off the drawing.
+ */
+export function handleOf(t: Placed, hang: number, sheet: Sheet): { at: Pt; side: Side } | null {
   const s = startOf(t)
-  if (!s) return { run: 0, up: 0 }
-  const d = { x: s.p.x - at.x, y: s.p.y - at.y }
-  return { run: d.x * s.run.x + d.y * s.run.y, up: d.x * s.up.x + d.y * s.up.y }
+  const line = t.along && parse(t.along.d)[0]
+  const from = s && inLine(t.at, s.p)
+  if (!s || !t.along || !line || !from) return null
+  const clear = (to: Pt) => ((q) => !!q && !nearer(line, q, 0.97 * Math.hypot(q.x - from.x, q.y - from.y)))(inLine(t.at, to))
+  const spot = (k: number) => ({ at: { x: s.p.x + s.up.x * k * hang, y: s.p.y + s.up.y * k * hang }, side: (k > 0 === t.along!.flip ? -1 : 1) as Side })
+  for (const k of [-1, -0.7, -0.45, -0.25, 1, 0.7, 0.45, 0.25]) {
+    const h = spot(k)
+    if (onSheet(h.at, sheet) && clear(h.at)) return h
+  }
+  return spot(-0.25)
 }
 
 /**
- * A text's line with the pointer that has hold of its start moved to `to`. Pulled over the line to the
- * letters' side by more than `reach`, the words go to the other side.
+ * A text's line with its handle, held on `side` of it, dragged to `to`. Pulled over to the other side by more than
+ * `reach`, it takes the words across.
  */
-export function slid(t: Placed, to: Pt, grab: Grab, reach: number): TextAlong | null {
-  const { at, along } = t
-  const s = along && parse(along.d)[0]
-  const [a, b, c, e, x, y] = at
-  const det = a * e - b * c
-  if (!along || !s || !det) return null
-  let next = along
-  // The handle turns with the line, so where it points is found in a few steps.
-  for (let i = 0; i < 4; i++) {
-    const f = startOf({ at, along: next })
-    if (!f) return null
-    const aim = { x: to.x + f.up.x * grab.up + f.run.x * grab.run - x, y: to.y + f.up.y * grab.up + f.run.y * grab.run - y }
-    const hit = nearestOnPath([s], { x: (e * aim.x - c * aim.y) / det, y: (a * aim.y - b * aim.x) / det })
-    const start = hit && wayAt(s, hit.seg, hit.t)
-    if (start === null) return null
-    next = { ...next, start }
-  }
-  return -grabOf({ at, along: next }, to).up > reach ? { ...next, flip: !along.flip } : next
+export function slid(t: Placed, to: Pt, side: Side, reach: number): { along: TextAlong; side: Side } | null {
+  const line = t.along && parse(t.along.d)[0]
+  const q = inLine(t.at, to)
+  const on = line && q && nearer(line, q, Infinity)
+  const start = on && wayAt(line, on.seg, on.t)
+  if (!t.along || typeof start !== 'number') return null
+  const along = { ...t.along, start }
+  const s = startOf({ at: t.at, along })
+  if (!s) return null
+  const over = ((to.x - s.p.x) * s.up.x + (to.y - s.p.y) * s.up.y) * (along.flip ? -1 : 1)
+  return over * side < -reach ? { along: { ...along, flip: !along.flip }, side: side === 1 ? -1 : 1 } : { along, side }
 }

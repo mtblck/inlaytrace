@@ -171,6 +171,21 @@ import { url } from './args.mjs'
   await page.waitForTimeout(300)
   await page.keyboard.press(`${MOD}+z`)
   check((await until(d, (v) => v === before)) === before, 'and one Undo brings them back')
+  // Let go of in the middle of a quick drag, they stay where they were let go.
+  {
+    const g = await page.locator('[data-text-grip]').boundingBox()
+    const off = Math.hypot(g.x + g.width / 2 - cx, g.y + g.height / 2 - cy)
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2)
+    await page.mouse.down()
+    for (let k = 1; k <= 40; k++) await page.mouse.move(cx + off * Math.sin((k * Math.PI) / 60), cy - off * Math.cos((k * Math.PI) / 60))
+    await page.mouse.up()
+    await page.waitForTimeout(500)
+    const e = await page.locator('[data-text-grip]').boundingBox()
+    const turn = (Math.atan2(e.x + e.width / 2 - cx, cy - e.y - e.height / 2) * 180) / Math.PI
+    check(Math.abs(turn - 120) < 2, `let go of at 120°, they stay at ${turn.toFixed(1)}°`)
+    await page.keyboard.press(`${MOD}+z`)
+    await until(d, (v) => v === before)
+  }
   // Flipped, they run inside; moved, they're still words on their path.
   await page.locator('[data-text-along]').getByRole('button').click()
   const inside = await until(ring, ([, max]) => max < 36)

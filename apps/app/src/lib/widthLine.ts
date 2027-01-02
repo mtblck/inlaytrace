@@ -33,7 +33,11 @@ const STEPS = 32
 type Seg = { i: number; c: Cubic; from: number; run: number[] }
 export type Rail = { segs: Seg[]; length: number; closed: boolean }
 
+const rails = new WeakMap<Subpath, Rail>()
+/** An outline measured along, kept with its parse: a drag asks at every step. */
 export function railOf(s: Subpath): Rail {
+  const known = rails.get(s)
+  if (known) return known
   let length = 0
   const segs: Seg[] = []
   for (let i = 0; i < segmentCount(s); i++) {
@@ -44,7 +48,9 @@ export function railOf(s: Subpath): Rail {
     segs.push({ i, c, from: length, run })
     length += run[STEPS]
   }
-  return { segs, length, closed: s.closed }
+  const rail = { segs, length, closed: s.closed }
+  rails.set(s, rail)
+  return rail
 }
 
 /** The place `d` into a segment, and which way the line goes there. */

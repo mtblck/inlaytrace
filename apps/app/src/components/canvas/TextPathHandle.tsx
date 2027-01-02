@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent } from 'react'
 import type { Pt } from '../../lib/pathdata'
-import { grabOf, slid, startOf, type Grab, type PathSpot } from '../../lib/textPath'
+import { handleOf, slid, startOf, type PathSpot, type Side } from '../../lib/textPath'
 import { textOf, type TextAlong, type TextInfo } from '../../lib/textShape'
 import type { ShownPath } from './types'
 
@@ -16,6 +16,8 @@ const CARET_PX = 22
 const HANG_PX = 36
 /** How far across the line a drag goes before the words follow it over: sliding them along isn't that straight. */
 const ACROSS_PX = 12
+/** A press only becomes a drag past this. */
+const DRAG_PX = 3
 
 /** A line twice, light under dark, so it shows on any color. */
 const Seen = ({ d }: { d: string }) => (
@@ -43,15 +45,19 @@ let drags = 0
 
 export function TextPathHandle(p: {
   shape: ShownPath
+  width: number
+  height: number
   unit: number
   hit: number
   toSvg: (e: { clientX: number; clientY: number }) => Pt | null
   onSlide: (id: string, along: TextAlong, drag: number) => Promise<unknown>
+  /** The Hand or Zoom is in hand: a press is theirs. */
+  paused?: boolean
 }) {
   const text = textOf(p.shape)
   /** The line as the drag has it, ahead of the words while they're set. */
   const [ahead, setAhead] = useState<TextAlong | null>(null)
-  const drag = useRef<{ n: number; grab: Grab } | null>(null)
+  const drag = useRef<{ n: number; from: { x: number; y: number }; off: Pt; side: Side; moved: boolean } | null>(null)
   /** One setting at a time, the newest next: each takes longer than a pointer's step. */
   const queue = useRef<{ busy: boolean; next: TextAlong | null }>({ busy: false, next: null })
   const live = useRef(p)
@@ -77,12 +83,11 @@ export function TextPathHandle(p: {
   }
   const shown: TextInfo | null = text && ahead ? { ...text, along: ahead } : text
   const start = shown && startOf(shown)
-  if (!shown?.along || !start) return null
-  const hang = HANG_PX * p.unit
-  const grip = { x: start.p.x - start.up.x * hang, y: start.p.y - start.up.y * hang }
+  const handle = shown && handleOf(shown, HANG_PX * p.unit, p)
+  if (!shown?.along || !start || !handle) return null
+  const grip = handle.at
 
-  const slideTo = (along: TextAlong | null, n: number) => {
-    if (!along) return
+  const slideTo = (along: TextAlong, n: number) => {
     setAhead(along)
     void send(along, n)
   }
@@ -98,16 +103,18 @@ export function TextPathHandle(p: {
     } catch {
       // A tap's press reaches the canvas as the finger lifts: nothing left to hold.
     }
-    drag.current = { n: ++drags, grab: grabOf(shown, at) }
+    drag.current = { n: ++drags, from: { x: e.clientX, y: e.clientY }, off: { x: grip.x - at.x, y: grip.y - at.y }, side: handle.side, moved: false }
   }
   const onMove = (e: RPointerEvent<SVGGElement>) => {
-    const at = drag.current && p.toSvg(e)
-    if (!drag.current || !at) return
+    const d = drag.current
+    const at = d && p.toSvg(e)
+    if (!d || !at) return
     e.stopPropagation()
-    const along = slid(shown, at, drag.current.grab, ACROSS_PX * p.unit)
-    // Over on the other side, the handle is too: take hold of it there.
-    if (along && along.flip !== shown.along?.flip) drag.current.grab = grabOf({ ...shown, along }, at)
-    slideTo(along, drag.current.n)
+    d.moved ||= Math.hypot(e.clientX - d.from.x, e.clientY - d.from.y) >= DRAG_PX
+    const to = d.moved && slid(shown, { x: at.x + d.off.x, y: at.y + d.off.y }, d.side, ACROSS_PX * p.unit)
+    if (!to) return
+    d.side = to.side
+    slideTo(to.along, d.n)
   }
   const onUp = (e: RPointerEvent<SVGGElement>) => {
     if (!drag.current) return
@@ -123,6 +130,7 @@ export function TextPathHandle(p: {
     if (to === undefined && e.key !== 'Enter' && e.key !== ' ') return
     e.preventDefault()
     e.stopPropagation()
+    if (to === undefined && e.repeat) return
     // Round a closed outline they go on past where it starts.
     const wraps = /z\s*$/i.test(along.d) && e.key.startsWith('Arrow')
     const start = to === undefined ? along.start : Math.round((wraps ? (to + 1) % 1 : Math.min(1, Math.max(0, to))) * 1e6) / 1e6
@@ -141,7 +149,7 @@ export function TextPathHandle(p: {
       aria-valuetext={`${percent}% along${shown.along.flip ? ', flipped' : ''}`}
       data-text-handle={shown.along.flip ? 'flipped' : ''}
       className="group outline-none"
-      style={{ cursor: 'grab', touchAction: 'none' }}
+      style={{ cursor: 'grab', touchAction: 'none', pointerEvents: p.paused ? 'none' : undefined }}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}

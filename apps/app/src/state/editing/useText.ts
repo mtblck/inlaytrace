@@ -4,14 +4,18 @@
  * code that sets it load on first use, so a change is drawn when they arrive,
  * and only the last one asked for.
  */
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cleanName, newId, type Doc, type DocPath } from '../../lib/doc'
 import { addShape } from '../../lib/draw'
+import { TOUCH } from '../../lib/keys'
 import { loadPaper } from '../../lib/paper'
-import { boxOf, parse } from '../../lib/shared'
+import { nearestOnPath } from '../../lib/nodeops'
+import { fillHas } from '../../lib/pathNodes'
+import { parse } from '../../lib/shared'
 import type { PathSpot } from '../../lib/textPath'
-import type { Pt, Subpath } from '../../lib/pathdata'
+import type { Pt } from '../../lib/pathdata'
 import { fingerprint, TEXT_DEFAULT, TEXT_LIMITS, textOf, textScale, type TextAlong, type TextInfo, type TextStyle } from '../../lib/textShape'
+import { pathBounds } from '../../lib/transform'
 import type { Tool } from '../../components/Canvas'
 import type { Selection } from './useSelection'
 import type { ShapeEdits } from './useShapeEdits'
@@ -42,10 +46,9 @@ const several = (n: number, one: string, many: string) => (n === 1 ? one : many)
 /** What to say of a text that was drawn with something left out of it. */
 function leftOut(missing: string[], left = 0): string {
   const chars = missing.length ? `This font has no ${missing.slice(0, 5).map((c) => `“${c}”`).join(', ')}${missing.length > 5 ? ' and more' : ''}, so ${several(missing.length, 'it’s', 'they’re')} left out. ` : ''
-  return `${chars}${left ? `The shape’s edge is too short for ${several(left, 'the last letter', `the last ${left} letters`)}. Make the text smaller to fit ${several(left, 'it', 'them')}.` : ''}`.trim()
+  return `${chars}${left ? `The shape’s edge is too short for ${several(left, 'the last letter', `the last ${left} letters`)}. Make the text smaller, or its letter spacing tighter, to fit ${several(left, 'it', 'them')}.` : ''}`.trim()
 }
 
-const inBox = (subs: Subpath[], at: Pt, near = 0) => ((b) => at.x >= b.x0 - near && at.x <= b.x1 + near && at.y >= b.y0 - near && at.y <= b.y1 + near)(boxOf(subs))
 
 export function useText({ colour, tool, image, setTool, onEdit, showFields, selection, editDoc }: TextInput) {
   const { docRef, selectableIds, selectedIds, setSelectedIds, setSelectedNodes } = selection
@@ -56,9 +59,13 @@ export function useText({ colour, tool, image, setTool, onEdit, showFields, sele
    * didn't load (`tool`: only with that tool in hand). `about`: how the text it's true of is set, where it's about one that was drawn.
    */
   const [note, setNote] = useState<{ id: string | null; image: string | null; text: string; about?: string; tool?: Tool } | null>(null)
-  /** How the last text was set: the next one starts the same. */
-  const style = useRef<TextStyle | null>(null)
+  useEffect(() => setNote((n) => (n?.tool && n.tool !== tool ? null : n)), [tool])
+  /** How the last text was set: the next one starts the same. Its size only once they've chosen one. */
+  const style = useRef<Omit<TextStyle, 'size'> & { size?: number } | null>(null)
   const asked = useRef(new Map<string, number>())
+  /** By text: the change on its way to the drawing, and how the last one to get there was set. */
+  const pending = useRef(new Map<string, TextDraft>())
+  const landed = useRef(new Map<string, string>())
   /** The text being added while its font loads: another click moves it there instead of adding a second. */
   const placing = useRef<{ id: string; image: string | null } | null>(null)
   /** The latest render's, for when a font lands. */
@@ -110,18 +117,23 @@ export function useText({ colour, tool, image, setTool, onEdit, showFields, sele
   /** A change from the panel. `key`: changes that share one undo together. False when the drawing was changed meanwhile (an undo), which wins. */
   const setText = (id: string, t: TextDraft, key: string): Promise<boolean> => {
     const size = Math.min(TEXT_LIMITS.size[1], Math.max(TEXT_LIMITS.size[0], t.size * textScale(t)))
-    style.current = { font: t.font, size, align: t.align, spacing: t.spacing, leading: t.leading }
     const drawn = () => docRef.current?.paths.find((p) => p.id === id)
     const before = drawn()?.text
+    // A size picked to fit a small shape isn't one they chose.
+    const chosen = t.along && t.size === before?.size ? style.current?.size : size
+    style.current = { font: t.font, size: chosen, align: t.align, spacing: t.spacing, leading: t.leading }
     let overtaken = false
+    pending.current.set(id, t)
     return draw(id, id, t, (d, text) => {
       // Gone, or a plain shape by now: there is nothing to set. Moved while its font loaded: set it again where it is.
       const shape = drawn()
       const was = shape && textOf(shape)
       if (!was) return
-      if (before && setting(was) !== setting(before)) return void (overtaken = true)
+      // Not as it was when this was asked for, nor as the change before this one left it, which may not have been on screen yet.
+      if (before && setting(was) !== setting(before) && setting(was) !== landed.current.get(id)) return void (overtaken = true)
       const { at } = was
       if (at.some((v, i) => v !== t.at[i])) return void setText(id, { ...t, at }, key)
+      landed.current.set(id, setting(t))
       now.current.editDoc(
         (doc) => ({
           ...doc,
@@ -135,19 +147,24 @@ export function useText({ colour, tool, image, setTool, onEdit, showFields, sele
         }),
         key,
       )
-    }).then(() => !overtaken)
+    }).then(() => {
+      if (pending.current.get(id) === t) pending.current.delete(id)
+      return !overtaken
+    })
   }
 
   /**
-   * The topmost text at `at`, to type in: on one of its letters, or (`loosely`) between two. Anywhere in its box counts
-   * then, but for words round a shape, whose box is the whole shape.
+   * The topmost text at `at`, to type in: on its letters, or (`loosely`) anywhere in its box. Words on a path only take
+   * a click on or close to a letter: round a shape, their box is the whole shape.
    */
   const textAt = (at: Pt, loosely: boolean) =>
     docRef.current?.paths.findLast((p) => {
       const t = p.text && selectableIds.has(p.id) && textOf(p)
       if (!t) return false
-      const near = loosely ? t.size * textScale(t) * 0.35 : 0
-      return loosely && !t.along ? inBox(parse(p.d), at) : parse(p.d).some((s) => inBox([s], at, near))
+      if (!loosely) return fillHas(p, at)
+      if (t.along) return fillHas(p, at) || (nearestOnPath(parse(p.d), at)?.dist ?? Infinity) <= t.size * textScale(t) * 0.25
+      const b = pathBounds(p.d)
+      return !!b && at.x >= b.x && at.x <= b.x + b.w && at.y >= b.y && at.y <= b.y + b.h
     })
 
   /** Add a text, just above the shapes `above` (none: on top), and take its words. */
@@ -167,7 +184,7 @@ export function useText({ colour, tool, image, setTool, onEdit, showFields, sele
     })
   }
   /** How the next text is set. */
-  const styleNow = (doc: Doc) => style.current ?? { ...TEXT_DEFAULT, size: Math.max(1, Math.round(Math.max(doc.width, doc.height) / 10)) }
+  const styleNow = (doc: Doc): TextStyle => ({ ...TEXT_DEFAULT, ...style.current, size: style.current?.size ?? Math.max(1, Math.round(Math.max(doc.width, doc.height) / 10)) })
 
   /** The Text tool's click: the text there to type in, or a new one. */
   const onText = (at: Pt) => {
@@ -184,7 +201,7 @@ export function useText({ colour, tool, image, setTool, onEdit, showFields, sele
     if (!doc) return
     const there = textAt(at, false)
     if (there) return typeIn(there.id)
-    if (!spot) return setNote({ id: null, image, tool: 'textPath', text: 'No line or edge there. Click right on a line, or on the edge of a shape.' })
+    if (!spot) return setNote({ id: null, image, tool: 'textPath', text: `No line or edge there. ${TOUCH ? 'Tap' : 'Click'} closer to one.` })
     const set = styleNow(doc)
     // Small enough for a word to fit with room to spare: a shape's edge bends under it all the way round.
     const size = Math.max(TEXT_LIMITS.size[0], Math.min(set.size, Math.round((spot.room / (spot.closed ? 6 : 3)) * 10) / 10))
@@ -197,7 +214,8 @@ export function useText({ colour, tool, image, setTool, onEdit, showFields, sele
   const slideText = (id: string, along: TextAlong, drag: number) => {
     const p = docRef.current?.paths.find((q) => q.id === id)
     const t = p && textOf(p)
-    return t ? setText(id, { ...t, along }, `text-${id}-along-${drag}`) : Promise.resolve(false)
+    // With a change from the panel still on its way (its font loading), on top of that.
+    return t ? setText(id, { ...(pending.current.get(id) ?? t), at: t.at, along }, `text-${id}-slide-${drag}`) : Promise.resolve(false)
   }
 
   /** What to say under the fields of text `id`, or with the Text tool (`null`). */

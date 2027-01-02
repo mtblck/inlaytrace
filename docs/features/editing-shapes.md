@@ -514,7 +514,7 @@ spacing as for any text.
 
 - **The words follow a copy of the line.** What you clicked keeps its look, and you can move or
   delete it without the words changing. (Illustrator uses up the line itself.)
-- **Slide them** with the round handle that hangs off the line, or *Position* in the panel. With *Align* on Center
+- **Slide them** with the round handle beside the line, or *Position* in the panel. With *Align* on Center
   or Right, that's where their middle or end is.
 - **Flip them** by dragging the handle across the line, or with *Flip to the other side*: on
   a circle, from around the outside to inside it, which puts words along the bottom the right way up.
@@ -526,7 +526,8 @@ much room, so letters that don't fit are left out and the panel says how many: m
 smaller, or space it tighter.
 
 Like other text, it can be typed in again after it's moved, scaled, turned or flipped,
-until you change its outlines another way.
+until you change its outlines another way. To pick it with the Text tool, click on a letter or close to one: round a
+shape, the space inside the words is free for more text.
 
 Without a pointer, Tab to the image, move the crosshair to a line and press Space. Then
 Tab to the handle: the arrow keys slide the words (⇧ for bigger steps) and Enter flips them.
