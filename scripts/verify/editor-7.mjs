@@ -1,4 +1,4 @@
-/** The editor part, seventh: the tools Illustrator has that came after the first set (Magic wand, Scissors, Pencil, Smooth, Transform again). Run by verify.mjs. */
+/** The editor part, seventh: the tools Illustrator has that came after the first set (Magic wand, Scissors, Pencil, Smooth, Width, Transform again). Run by verify.mjs. */
 import { check, MOD, newPage, pickTool, shot, svgOpened, VECTOR } from './kit.mjs'
 import { url } from './args.mjs'
 
@@ -242,5 +242,67 @@ async function until(read, ok) {
   const gaps = four.slice(1).map((x, i) => x - four[i])
   check(four.length === 4 && gaps.every((g) => Math.abs(g - (two[1] - two[0])) <= 1), `an Alt-drag copy, then ${MOD}+D and the panel’s button, make an evenly spaced row (${four})`)
   await shot(page, 'again')
+  await page.close()
+}
+
+// ---- Width ----
+{
+  const page = await newPage({ width: 1440, height: 900 })
+  const { at, click } = await opened(page, '<path d="M20 30H180" fill="none" stroke="#2060c0" stroke-width="4"/><path d="M20 60H60V90H20Z" fill="#d03030"/>')
+  const line = () => page.locator(VECTOR).evaluateAll((els) => els.map((el) => ({ h: Math.round(el.getBBox().height * 10) / 10, filled: el.getAttribute('fill') !== 'none' }))[0])
+  const note = () => page.locator('[data-width-note]').textContent()
+  const drag = async (from, to, mod) => {
+    await page.mouse.move(...(await at(...from)))
+    await page.mouse.down()
+    if (mod) await page.keyboard.down(mod)
+    await page.mouse.move(...(await at(...to)), { steps: 8 })
+    const preview = await page.locator('[data-width-preview]').count()
+    await shot(page, 'width-drag')
+    await page.mouse.up()
+    if (mod) await page.keyboard.up(mod)
+    return preview
+  }
+  await page.keyboard.press('Shift+W')
+  await page.mouse.move(...(await at(100, 30)))
+  check((await page.locator('[data-width-mark=spot]').count()) === 1, '⇧W picks Width, and a diamond shows on the line under the pointer')
+  const preview = await drag([100, 30], [100, 18])
+  const wide = await until(line, (l) => l.filled)
+  check(preview === 1 && wide.filled && Math.abs(wide.h - 28) < 0.5, `dragged 12 out, the line is 28 wide there (${wide.h})`)
+  check((await page.locator('#width-all').inputValue()) === '28', 'and the panel has that as a number')
+  await drag([100, 42], [100, 50], 'Alt')
+  const one = await until(line, (l) => l.h > wide.h + 1)
+  check(Math.abs(one.h - 36) < 0.5, `with Alt, one side alone (${one.h})`)
+  await page.locator('#width-all').fill('10')
+  check(Math.abs((await until(line, (l) => l.h < 11)).h - 10) < 0.5, 'a number in the panel sets it')
+  await drag([100, 30], [140, 31])
+  const slid = await until(() => page.locator('[data-width-mark=picked]').getAttribute('data-at'), (v) => !v.startsWith('100'))
+  check(Math.abs(Number(slid.split(',')[0]) - 140) < 2, `by its diamond, the point slides along the line (${slid})`)
+  await shot(page, 'width')
+  await page.keyboard.press('Delete')
+  const plain = await until(line, (l) => !l.filled)
+  check(!plain.filled && (await page.locator(VECTOR).count()) === 2, `Delete takes the point out, and the line is plain again (${await note()})`)
+  await page.keyboard.press(`${MOD}+z`)
+  check((await until(line, (l) => l.filled)).filled, 'one Undo brings it back')
+  await click(40, 75)
+  check(/^No line there/.test(await note()), 'on a filled shape it says there’s no line')
+  // By keyboard, from the middle of the drawing up to the line, then out from it.
+  const before = await line()
+  await page.locator('[data-width-target]').focus()
+  for (const key of ['ArrowUp', 'Shift+ArrowUp', 'Shift+ArrowUp', 'Space', 'Shift+ArrowUp', 'Shift+ArrowUp', 'Space']) await page.keyboard.press(key)
+  check((await until(line, (l) => l.h > before.h + 4)).h > before.h + 4, 'the crosshair widens a line from the keyboard')
+  // Esc puts the point down; a click on it picks it, and one elsewhere on the line adds one.
+  const points = () => page.locator('[data-width-mark=point], [data-width-mark=picked]').count()
+  const had = await points()
+  await page.keyboard.press('Escape')
+  check((await until(() => page.locator('#width-all').count(), (n) => !n)) === 0, 'Esc puts the width point down')
+  await click(140, 30)
+  check((await until(() => page.locator('#width-all').count(), (n) => n === 1)) === 1, 'a click on a width point picks it')
+  await click(40, 30)
+  check((await until(points, (n) => n === had + 1)) === had + 1, 'a click elsewhere on the line adds one')
+  await page.setViewportSize({ width: 320, height: 640 })
+  const bar = page.locator('[data-tool-bar=width]')
+  await bar.getByLabel('Width').waitFor()
+  check(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth), 'on a phone the point’s width and Remove fit the bar')
+  await shot(page, 'phone-width')
   await page.close()
 }

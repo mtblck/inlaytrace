@@ -12,6 +12,8 @@ import { dashed, MAX_DASHES } from './dashes'
 import { scopeFor } from './mirror'
 import { parsePath, serializePath, type Pt, type Subpath } from './pathdata'
 import { distToSegment, flatten } from './polyline'
+import type { Varied } from './width'
+import { variedRings } from './widthLine'
 import { strokeRings, type Cap, type Join } from './strokeOutline'
 
 type Paper = typeof PaperNS
@@ -34,14 +36,13 @@ function write(item: Item): string {
 
 const writeAny = (item: Item | null) => (item ? write(item) : '')
 
-/** A stroke's area without the holes that aren't: a real one's middle is further than half the width from the line. */
-function withoutPinholes(area: Item, line: Pt[], half: number): Item {
+/** A stroke's area without the holes that aren't: a real one's middle isn't under the line. */
+function withoutPinholes(area: Item, under: (p: Pt) => boolean): Item {
   const kids = [...((area as unknown as { children?: Path[] }).children ?? [])]
   for (const k of kids) {
     // paper's results run clockwise outside and the other way round a hole.
     if (k.clockwise) continue
-    const p = k.interiorPoint
-    if (line.some((a, i) => i > 0 && distToSegment(p, line[i - 1], a) < half)) k.remove()
+    if (under(k.interiorPoint)) k.remove()
   }
   return area
 }
@@ -69,16 +70,18 @@ function tools(paper: Paper) {
   }
   /** A filled shape's area, its holes running the other way round from its outside. */
   const fill = (d: string): Item => (item(d) as unknown as { unite: (o?: unknown, opts?: object) => Item }).unite(undefined, { insert: false })
+  /** What closed rings cover by the nonzero rule, as clean outlines. */
+  const cover = (rings: Subpath[]): Item => (item(serializePath(rings)) as unknown as { unite: (o?: unknown, opts?: object) => Item }).unite(undefined, { insert: false })
   const stroke = (subs: Subpath[], width: number, join: Join, cap: Cap = 'round'): Item | null => {
     // Ring by ring: each is clean on its own before the next is added, and a closed line's pair makes one band.
     const parts = subs.flatMap((one) => {
       const rings = strokeRings([one], width, { join, cap })
       if (!rings.length) return []
-      const area = (item(serializePath(rings)) as unknown as { unite: (o?: unknown, opts?: object) => Item }).unite(undefined, { insert: false })
+      const area = cover(rings)
       const { width: w, height: h } = area.bounds
       // Steps short enough that the line's own curves stay within a tenth of a pixel or so, however large.
       const line = flatten(one.closed ? { closed: false, nodes: [...one.nodes, one.nodes[0]] } : one, Math.max(24, Math.ceil(2 * Math.sqrt(Math.max(w, h)))))
-      return [withoutPinholes(area, line, width / 2)]
+      return [withoutPinholes(area, (p) => line.some((a, i) => i > 0 && distToSegment(p, line[i - 1], a) < width / 2))]
     })
     return parts.length ? unite(parts) : null
   }
@@ -89,8 +92,16 @@ function tools(paper: Paper) {
     if (!subs) throw new TooManyDashes()
     return stroke(subs, p.stroke!, style.join ?? 'round', style.cap)
   }
-  return { fill, unite, stroke, line }
+  /** A line of varying width, as the area it covers. */
+  const varied = (v: Varied): Item | null => {
+    const parts = variedRings(v).map(({ rings, covers }) => withoutPinholes(cover(rings), covers))
+    return parts.length ? unite(parts) : null
+  }
+  return { fill, unite, stroke, line, varied }
 }
+
+/** The path data of a line of varying width, or null where it covers nothing. */
+export const outlineVaried = (paper: Paper, v: Varied): string | null => writeAny(tools(paper).varied(v)) || null
 
 /** Each selected line as a filled shape of the area its stroke covers; filled shapes stay as they are. */
 export const outlineStrokes = (paper: Paper, doc: Doc, ids: string[]): BooleanResult => unlessTooMany(() => outlined(paper, doc, ids))

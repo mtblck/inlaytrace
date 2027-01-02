@@ -162,8 +162,11 @@ import { url } from './args.mjs'
   await items.nth(0).hover()
   await items.nth(0).getByRole('button', { name: /^Take .* out of the set$/ }).click()
   await strip.waitFor({ state: 'detached' })
+  // The one taken out hands over: till the other's name is up, "Traced in" is still the last one's.
+  await bt.locator('header').getByText('pinwheel').first().waitFor({ timeout: 30_000 })
   await traced(bt)
-  check((await bt.getByText(/Traced in [\d,]+ ms$/).count()) > 0, 'one image left ends the set, with that image still on screen')
+  await bt.locator(VECTOR).first().waitFor({ state: 'attached', timeout: 30_000 }).catch(() => {})
+  check((await bt.locator(VECTOR).count()) > 0, 'one image left ends the set, with that image on screen')
   await bt.close()
 }
 

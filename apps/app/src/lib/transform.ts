@@ -8,6 +8,7 @@
 import { mapPoints, parsePath, serializePath, type NodeRef, type PathNode, type Pt, type Subpath } from './pathdata'
 import { moveGradient, type Gradient } from './svg'
 import { moveText, type TextInfo } from './textShape'
+import { moveVaried, variedOf, type Varied } from './width'
 
 export type Box = { x: number; y: number; w: number; h: number }
 /** x' = a·x + c·y + e, y' = b·x + d·y + f: SVG's matrix(a b c d e f). */
@@ -37,9 +38,9 @@ export function transformPath(d: string, m: Affine): string {
 }
 
 /** What a transform changes of a shape. */
-export type ShapeGeometry = { d: string; stroke?: number; gradient?: Gradient; text?: TextInfo }
+export type ShapeGeometry = { d: string; stroke?: number; gradient?: Gradient; text?: TextInfo; varied?: Varied }
 /** Just that of a shape, to start a drag from. */
-export const geometryOf = ({ d, stroke, gradient, text }: ShapeGeometry): ShapeGeometry => ({ d, stroke, gradient, text })
+export const geometryOf = ({ d, stroke, gradient, text, varied }: ShapeGeometry): ShapeGeometry => ({ d, stroke, gradient, text, varied })
 
 /**
  * A path's geometry under a transform, and a stroke's width with it (by the
@@ -49,11 +50,13 @@ export const geometryOf = ({ d, stroke, gradient, text }: ShapeGeometry): ShapeG
 export function transformShape(p: ShapeGeometry, m: Affine): ShapeGeometry {
   const d = transformPath(p.d, m)
   const text = moveText(p, m, d)
+  const varied = variedOf(p)
   return {
     d,
     ...(p.stroke ? { stroke: Math.round(p.stroke * Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) * 100) / 100 } : {}),
     ...(p.gradient ? { gradient: moveGradient(p.gradient, [m.a, m.b, m.c, m.d, m.e, m.f]) } : {}),
     ...(text ? { text } : {}),
+    ...(varied ? { varied: moveVaried(varied, m, d, transformPath(varied.line, m)) } : {}),
   }
 }
 

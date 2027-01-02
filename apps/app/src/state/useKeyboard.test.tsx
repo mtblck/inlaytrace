@@ -13,6 +13,7 @@ const workspace = (over: Partial<Record<keyof Workspace, unknown>> = {}) => {
   const fn = () => vi.fn()
   return {
     doc: { width: 10, height: 10, paths: [] },
+    width: { point: undefined },
     editTools: EDIT_TOOLS(0, false),
     workMode: 'edit',
     tool: 'select',

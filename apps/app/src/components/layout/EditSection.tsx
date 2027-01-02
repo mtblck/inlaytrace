@@ -15,6 +15,7 @@ import type { Workspace } from '../../state/useWorkspace'
 import { DRAW_COLOUR, SELECTION_COLOUR } from '../../lib/colors'
 import { shapePath } from '../../lib/draw'
 import { canMask, maskedGroups } from '../../lib/mask'
+import { WidthFields } from '../WidthFields'
 import { textOf } from '../../lib/textShape'
 import { TextFields, TextToolFields } from '../TextFields'
 
@@ -86,6 +87,7 @@ export function EditSection(w: Workspace) {
     setShape,
     drawStroke,
     pencil,
+    width,
     setDrawStroke,
     setPenCommand,
     penNodes,
@@ -124,6 +126,8 @@ export function EditSection(w: Workspace) {
               <BuilderFields remove={buildRemoves} onRemove={setBuildRemoves} error={buildError} />
             ) : tool === 'text' ? (
               <TextToolFields onAdd={() => onText({ x: doc.width / 2, y: doc.height / 2 })} note={textNote(null)} />
+            ) : tool === 'width' ? (
+              <WidthFields width={width} />
             ) : (tool === 'pen' && selectedIds.length) || editsPaths(tool) ? (
               <PathNodeFields tool={tool} shareEdges={shareEdges} onShareEdges={setShareEdges} note={nodeNote} />
             ) : undefined

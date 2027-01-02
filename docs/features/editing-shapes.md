@@ -7,7 +7,7 @@ order: 4
 **Edit shapes**, at the top left of the canvas in Look and Make (on a phone,
 *Edit* in the dock). Its tools are in the tool rail on the left, with their names (*Icons only* at its foot narrows it;
 in the dock, on a phone: see [On a phone](on-a-phone.md)): *Select* (V) for whole
-shapes and groups, *Direct select* (A) for one shape, even inside a group, and its nodes and curves, *Lasso* (Q), *Node lasso* (⇧Q) and *Magic wand* (Y), *Mirror* (O), *Fill* (K), *Pen* (P) with *Add node* (+) and *Delete node* (−), *Pencil* (N) with *Smooth*, *Shape* (M), *Eraser* (⇧E), *Scissors* (C) and *Knife*. *Undo* and *Redo* are at the canvas's top left, *Done editing* at its top right. The panel (beside the canvas; below it on a phone)
+shapes and groups, *Direct select* (A) for one shape, even inside a group, and its nodes and curves, *Lasso* (Q), *Node lasso* (⇧Q) and *Magic wand* (Y), *Mirror* (O), *Fill* (K), *Pen* (P) with *Add node* (+) and *Delete node* (−), *Pencil* (N) with *Smooth*, *Width* (⇧W), *Shape* (M), *Eraser* (⇧E), *Scissors* (C) and *Knife*. *Undo* and *Redo* are at the canvas's top left, *Done editing* at its top right. The panel (beside the canvas; below it on a phone)
 shows the chosen tool's settings, then the layers and colors. Selecting a shape from the canvas starts Edit shapes; *Done editing*
 goes back to the step you came from, deselects and puts the tool back to Select.
 
@@ -426,6 +426,28 @@ shape. To even out whole shapes at once, use *Simplify* in the panel.
 
 Without a pointer it works as the Pencil does: Space to start, the arrow keys to go
 along the outline, and Space to end.
+
+## Width (⇧W): a line that's thick here and thin there
+
+*Width* works on lines: one drawn with the Pen, the Pencil or Shape, or a traced
+centerline. Point at a line and a diamond shows on it, with a handle out to each side.
+
+- **Drag out** from the line to widen it there, or back towards it to narrow it,
+  down to nothing for a tapered end. Hold ⌥ to change one side alone. The width runs smoothly to the next point, or to the line's own
+  width at its ends.
+- **Each drag leaves a width point**, a filled diamond. Drag it by the diamond to
+  slide it along the line (with ⌥, a copy), or by its sides to change it.
+- **Click a point** to pick it: the panel has its width as numbers, for both sides or each. Delete or *Remove
+  point* takes it out, and a click on the selected line adds one.
+- ***Make even*** takes them all out: a plain line again, as wide as it was.
+
+It looks the same in every file, because the line becomes a filled shape of the area it
+covers. It still knows its line, so you can change its widths again after moving, scaling
+or recoloring it. Once you change its outline another way (its nodes, the
+Eraser, *Combine*), it's an ordinary filled shape. Dashes are dropped.
+
+Without a pointer, Tab to the image, move the crosshair to the line, press Space, move away from
+the line to widen it and press Space again; Esc drops it.
 
 ## Add and remove nodes on a path: Pen (P), Add node (+), Delete node (−)
 
